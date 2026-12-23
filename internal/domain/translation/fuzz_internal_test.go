@@ -59,7 +59,7 @@ func FuzzLoadGlossary(f *testing.F) {
 // parts and joined unanswered, it is the sentence again (Part).
 func FuzzForms(f *testing.F) {
 	for _, s := range []string{"Die Linie [1] endet an [2].", "Linie X77 ab [1].", "Gleis {2} statt [1].", "Linie[1] fährt.",
-		"[1]5 Minuten", "{[1]}", "[ 1 ] und [\u00a02 ]", "X1 X2 {3} [4]", "", "In [1], [2] (Stand [3], neu) bis [ 4 ]: zu - [5].", "[999] [1000]"} {
+		"[1]5 Minuten", "{[1]}", "[ 1 ] und [\u00a02 ]", "X1 X2 {3} [4]", "", "In [1], [2] und [3] - Bis [ 4 ]: Zu [5] (Stand [6]).; [7]", "[999] [1000]"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {

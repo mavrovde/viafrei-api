@@ -25,7 +25,9 @@
 //   - Waits for an answer that is coming. Taken (the translator keeps the
 //     answer) and loading (it reads the model in) are asked again after
 //     Settings.WaitPoll, at most Settings.WaitAsks times, and only then
-//     counted as failed; a translator that cannot take the sentence just
+//     counted as failed; the answers it gave by then are kept. A
+//     sentence of many calls waits the same way: it lets go of its row
+//     after Settings.AskTime and goes on. A translator that cannot take the sentence just
 //     now (busy, too slow, unreachable) is asked again after
 //     Settings.RetryCool.
 //   - One model at a time where it can. The next job is one whose route
@@ -77,9 +79,12 @@ type Settings struct {
 	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers int
 	// PartSlots is how many placeholders a clause of a sentence no form
 	// carried may hold when it is asked by itself (0: never asked again in
-	// parts), and PartCalls the most calls such a sentence may take.
-	PartSlots, PartCalls                                                                int
-	FailureCool, RefusedCool, RetryCool, WaitPoll, TouchFlush, DrainTimeout, StatsEvery time.Duration
+	// parts), and PartCalls the most calls such a sentence may take. AskTime
+	// is how long one ask may hold the row's lock before it begins no other
+	// call: it is held in a transaction, which the database ends when it
+	// idles too long.
+	PartSlots, PartCalls                                                                         int
+	FailureCool, RefusedCool, RetryCool, WaitPoll, TouchFlush, DrainTimeout, StatsEvery, AskTime time.Duration
 }
 
 // Result is what Enqueue did with a sentence.
@@ -366,7 +371,8 @@ func (q *Queue) work() {
 		q.busy[id] = true
 		q.mu.Unlock()
 
-		got := q.ensure(job, job.Lang)
+		a := &asking{answers: map[string]translation.Outcome{}, parts: map[string]int{}}
+		got := q.ensure(a, job, job.Lang)
 		for asked := 1; got.wait != "" && asked < q.set.WaitAsks; asked++ {
 			q.sleep(q.ctx, q.set.WaitPoll)
 			if q.ctx.Err() != nil {
@@ -376,7 +382,7 @@ func (q *Queue) work() {
 				got = outcome{stopped: true}
 				break
 			}
-			got = q.ensure(job, job.Lang)
+			got = q.ensure(a, job, job.Lang)
 		}
 		if got.wait != "" {
 			q.count(func(n *Counts) { n.Failed++ })
@@ -453,7 +459,7 @@ type outcome struct {
 
 // ensure is the cached translation of the job in lang under its route's
 // model, translated (and its English pivot) when absent.
-func (q *Queue) ensure(job translation.Job, lang string) outcome {
+func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 	steps := translation.Routes[lang]
 	model, _ := translation.CacheModel(lang)
 	have, found, err := q.w.Has(q.inflight, job.Key, lang, model)
@@ -465,7 +471,7 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 	}
 	input := job.Text
 	if len(steps) == 2 {
-		en := q.ensure(job, "en")
+		en := q.ensure(a, job, "en")
 		if !en.ok {
 			return en
 		}
@@ -479,12 +485,13 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 			got = outcome{text: have, ok: true}
 			return "", false
 		}
-		out, intact, used := q.translate(step, input, job)
+		a.since = q.now()
+		out, intact, used := q.translate(a, step, input, job)
 		q.mu.Lock()
 		q.lastModel = step
 		q.mu.Unlock()
 		switch {
-		case out.Reason == translation.Taken || out.Reason == translation.Loading:
+		case out.Reason == translation.Taken || out.Reason == translation.Loading || out.Reason == later:
 			got = outcome{wait: string(out.Reason), model: step}
 		case !out.OK():
 			q.count(func(n *Counts) { n.Failed++ })
@@ -513,6 +520,9 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 		return outcome{}
 	}
 	if inserted {
+		if form != translation.Forms[0].Name {
+			q.log.Info("a translation the brackets broke was stored another way", "kind", "translation_rescued", "key", job.Key, "lang", lang, "model", model, "way", form)
+		}
 		q.count(func(n *Counts) {
 			n.Stored++
 			switch form {
@@ -536,6 +546,21 @@ const (
 	clauses  = "clauses"
 )
 
+// later is the reason of a sentence whose asking stopped at
+// Settings.AskTime: it goes on with the next ask.
+const later translation.Reason = "time"
+
+// asking is what one sentence's asking keeps while it lasts, over every ask
+// of it (Settings.WaitAsks) and both steps of a pivot: the answers the
+// translator gave, by step and text, so none is asked for twice, and the
+// calls made in parts, by step. since is when the ask that holds the row's
+// lock began.
+type asking struct {
+	answers map[string]translation.Outcome
+	parts   map[string]int
+	since   time.Time
+}
+
 // translate asks the translator for input in step until an answer carries
 // every placeholder of the job exactly once (#105 E1): in each form (ask),
 // then whole with fewer placeholders (translation.WholePart), then clause by
@@ -543,20 +568,19 @@ const (
 // It answers the translation, whether it did, and the name of the form or
 // the way that carried it. A call the translator does not answer, or
 // answers from another model version, ends the asking.
-func (q *Queue) translate(step, input string, job translation.Job) (translation.Outcome, bool, string) {
-	out, intact, form := q.ask(step, input, job.Slots, nil)
+func (q *Queue) translate(a *asking, step, input string, job translation.Job) (translation.Outcome, bool, string) {
+	out, intact, form := q.ask(a, step, input, job.Slots, false)
 	if intact || !pinned(out, step) || q.set.PartSlots == 0 {
 		return out, intact, form
 	}
-	left := q.set.PartCalls
 	whole := translation.WholePart(input, job.Kinds, translation.Models[step])
 	if whole.Slots < job.Slots {
-		if out, intact = q.askParts(step, []translation.Part{whole}, job.Slots, &left); intact || !pinned(out, step) {
+		if out, intact = q.askParts(a, step, []translation.Part{whole}, job.Slots); intact || !pinned(out, step) {
 			return out, intact, together
 		}
 	}
 	if parts := translation.PartsOf(whole, q.set.PartSlots); parts != nil {
-		out, intact = q.askParts(step, parts, job.Slots, &left)
+		out, intact = q.askParts(a, step, parts, job.Slots)
 	}
 	return out, intact, clauses
 }
@@ -569,14 +593,14 @@ func pinned(out translation.Outcome, step string) bool {
 // askParts asks for each part that holds a word and joins the answers, which
 // must carry the sentence's slots placeholders like any other; it ends at
 // the first part no form carries.
-func (q *Queue) askParts(step string, parts []translation.Part, slots int, left *int) (translation.Outcome, bool) {
+func (q *Queue) askParts(a *asking, step string, parts []translation.Part, slots int) (translation.Outcome, bool) {
 	answers := make([]string, len(parts))
 	for i, p := range parts {
 		if !p.Asks() {
 			answers[i] = p.Text
 			continue
 		}
-		got, intact, _ := q.ask(step, p.Text, p.Slots, left)
+		got, intact, _ := q.ask(a, step, p.Text, p.Slots, true)
 		if !intact {
 			return got, false
 		}
@@ -588,34 +612,46 @@ func (q *Queue) askParts(step string, parts []translation.Part, slots int, left 
 
 // ask asks the translator for input in step, in each placeholder form that
 // fits it (translation.Forms) until an answer carries every one of its slots
-// placeholders exactly once: the answer, read back into brackets, whether
-// it did, and the name of the form that carried it. A form whose call the
-// translator does not answer, or answers from another model version, ends
-// the asking with that answer; the next form is asked only for a
-// translation that dropped, doubled or broke a placeholder. Each call of a
-// part is counted (PartCalls) and taken off left, the calls the sentence may
-// still make; without left, each call after the brackets (FormCalls).
-func (q *Queue) ask(step, input string, slots int, left *int) (translation.Outcome, bool, string) {
+// placeholders exactly once, and, for a part, holds a word: the answer, read
+// back into brackets, whether it did, and the name of the form that carried
+// it. A form whose call the translator does not answer, or answers from
+// another model version, ends the asking with that answer; the next form is
+// asked only for a translation that dropped, doubled or broke a
+// placeholder. An answer the asking already holds is not asked for again.
+// No call begins once the lock is held for Settings.AskTime (later), and
+// none for a part once Settings.PartCalls were made, waits for a slow
+// translator counted too.
+func (q *Queue) ask(a *asking, step, input string, slots int, part bool) (translation.Outcome, bool, string) {
 	out := translation.Outcome{Model: translation.ModelVersion(step)}
 	for i, f := range translation.Forms {
 		if !f.Fits(input) {
 			continue
 		}
-		switch {
-		case left != nil && *left == 0:
-			return out, false, ""
-		case left != nil:
-			*left--
-			q.count(func(n *Counts) { n.PartCalls++ })
-		case i > 0:
-			q.count(func(n *Counts) { n.FormCalls++ })
+		text := f.Encode(input)
+		got, held := a.answers[step+":"+text]
+		if !held {
+			if part && a.parts[step] >= q.set.PartCalls {
+				return out, false, ""
+			}
+			if q.now().Sub(a.since) >= q.set.AskTime {
+				return translation.Outcome{Reason: later}, false, ""
+			}
+			switch {
+			case part:
+				a.parts[step]++
+				q.count(func(n *Counts) { n.PartCalls++ })
+			case i > 0:
+				q.count(func(n *Counts) { n.FormCalls++ })
+			}
+			got = q.tr.Translate(q.inflight, step, text)
+			if !pinned(got, step) {
+				return got, false, ""
+			}
+			a.answers[step+":"+text] = got
 		}
-		out = q.tr.Translate(q.inflight, step, f.Encode(input))
-		if !pinned(out, step) {
-			return out, false, ""
-		}
+		out = got
 		out.Text = f.Decode(out.Text)
-		if translation.PlaceholdersIntact(out.Text, slots) {
+		if translation.PlaceholdersIntact(out.Text, slots) && (!part || translation.HasWord(out.Text)) {
 			return out, true, f.Name
 		}
 	}

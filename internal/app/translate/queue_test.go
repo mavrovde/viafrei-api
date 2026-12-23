@@ -118,7 +118,7 @@ func echo(model, text string) translation.Outcome {
 }
 
 var settings = translate.Settings{MaxPending: 4, CoolingMax: 3, TouchedMax: 100, WaitAsks: 3, Workers: 1,
-	FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Minute, DrainTimeout: time.Minute}
+	FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Minute, DrainTimeout: time.Minute, AskTime: 5 * time.Second}
 
 type clock struct {
 	mu sync.Mutex

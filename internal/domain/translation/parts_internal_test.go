@@ -50,6 +50,16 @@ func TestAWholePartHoldsFewerPlaceholders(t *testing.T) {
 			"Davon [1] bis [2] in [3].", "Of it [1] to [2] in [3].", "Of it [1] to [2] in [3]."},
 		{"a list of names", "In [1], [2] und [3] entfällt der Halt.", []SlotKind{n, n, n}, deEn,
 			"In [1] und [2] entfällt der Halt.", "In [1] and [2] the stop is cancelled.", "In [1], [2] and [3] the stop is cancelled."},
+		{"a comma that ends a clause", "Die Linie [1] endet in [2], [3] entfällt.", []SlotKind{n, n, n}, deEn,
+			"Die Linie [1] endet in [2], [3] entfällt.", "Line [1] ends in [2], [3] is cancelled.", "Line [1] ends in [2], [3] is cancelled."},
+		{"a full stop, a slash and a dash between spaces", "Linie [1] - [2]. [3].[4] zu", []SlotKind{n, n, n, n}, deEn,
+			"Linie [1] - [2]. [3].[4] zu", "Line [1] - [2]. [3].[4] shut", "Line [1] - [2]. [3].[4] shut"},
+		{"a dash from a date to a date", "Linie [1]: [2] - [3] / [4] zu", []SlotKind{n, d, d, n}, deEn,
+			"Linie [1]: [2] zu", "Line [1]: [2] shut", "Line [1]: [2] - [3] / [4] shut"},
+		{"a list of dates", "Am [1], [2] und [3] zu", []SlotKind{d, d, d}, deEn,
+			"Am [1], [2] und [3] zu", "On [1], [2] and [3] shut", "On [1], [2] and [3] shut"},
+		{"an expected end", "Die [1] ist von [2] bis voraussichtlich [3] zu.", []SlotKind{n, d, d}, deEn,
+			"Die [1] ist von [2] bis voraussichtlich [3] zu.", "The [1] is shut from [2] to probably [3].", "The [1] is shut from [2] to probably [3]."},
 		{"a number counts the word after it", "Auf der [1], [2] Fahrstreifen frei, [3] km/h", []SlotKind{n, num, num}, deEn,
 			"Auf der [1], [2] Fahrstreifen frei, [3] km/h", "On the [1], [2] lanes free, [3] km/h", "On the [1], [2] lanes free, [3] km/h"},
 		{"a number without a space", "Hotline [1]-[2]/[3] der Stadt", []SlotKind{num, num, num}, deEn,
@@ -68,27 +78,66 @@ func TestAWholePartHoldsFewerPlaceholders(t *testing.T) {
 	}
 }
 
-// TestASentenceIsCutAtItsSignsOnly (#105 E1): clauses are kept together up
-// to the limit, which moves the cuts; a remark in brackets is apart only
-// when it holds a placeholder; a clause over the limit stays whole.
-func TestASentenceIsCutAtItsSignsOnly(t *testing.T) {
-	const long = "Die [1] ist gesperrt, eine Umleitung über [2] ist da; Busse halten an [3]: bitte warten - Ende [4]"
+// TestASentenceIsCutWhereItMeansTheSame (#105 E1): clauses are kept together
+// up to the limit, which moves the cuts; a remark in brackets is apart only
+// when it ends its clause and holds a placeholder; a clause over the limit
+// stays whole.
+func TestASentenceIsCutWhereItMeansTheSame(t *testing.T) {
+	const long = "Die [1] ist gesperrt; Umleitung: Baustelle [2]; Busse halten an [3] - Ende [4]"
 	for _, k := range []struct {
 		name, masked string
 		most         int
 		asked        []string
 	}{
-		{"two at a time", long, 2, []string{"Die [1] ist gesperrt, eine Umleitung über [2] ist da", "Busse halten an [1]: bitte warten - Ende [2]"}},
-		{"one at a time", long, 1, []string{"Die [1] ist gesperrt", "eine Umleitung über [1] ist da", "Busse halten an [1]: bitte warten", "Ende [1]"}},
+		{"two at a time", long, 2, []string{"Die [1] ist gesperrt; Umleitung: Baustelle [2]", "Busse halten an [1] - Ende [2]"}},
+		{"one at a time", long, 1, []string{"Die [1] ist gesperrt; Umleitung", "Baustelle [1]", "Busse halten an [1]", "Ende [1]"}},
 		{"all at a time", long, 4, nil},
 		{"no sign", "Die [1] an [2] bei [3] ruht.", 2, nil},
-		{"a clause over the limit", "Die [1] an [2] bei [3] ruht, Ende [4].", 2, []string{"Die [1] an [2] bei [3] ruht", "Ende [1]."}},
-		{"a remark with a value", "Die [1] an [2] ruht (Stand [3]).", 2, []string{"Die [1] an [2] ruht", "Stand [1]", "."}},
-		{"a remark without one", "Die [1] an [2] (alt, neu) ruht, Ende [3]", 2, []string{"Die [1] an [2] (alt, neu) ruht", "Ende [1]"}},
-		{"signs inside a word or a remark", "Nord/Süd-Tor 8:30, siehe (a, [1]) da", 2, []string{"Nord/Süd-Tor 8:30, siehe", "a, [1]", "da"}},
+		{"a clause over the limit", "Die [1] an [2] bei [3] ruht; Ende [4].", 2, []string{"Die [1] an [2] bei [3] ruht", "Ende [1]."}},
+		{"a remark with a value", "Die [1] an [2] ruht (Stand [3]).", 2, []string{"Die [1] an [2] ruht", "Stand [1]", ""}},
+		{"a remark, then a clause", "Die [1] an [2] ruht (Stand [3]); Ende [4]", 2, []string{"Die [1] an [2] ruht", "Stand [1]", "", "Ende [1]"}},
+		{"a remark without one", "Die [1] an [2] ruht (alt; neu); Ende [3]", 2, []string{"Die [1] an [2] ruht (alt; neu)", "Ende [1]"}},
+		{"a value without a word", "Hotline der Stadt [1] am [2]: [3]", 2, []string{"Hotline der Stadt [1] am [2]", "[1]"}},
 	} {
 		if got := textsOf(PartsOf(WholePart(k.masked, nil, deEn), k.most)); !slices.Equal(got, k.asked) {
 			t.Errorf("%s: %q, want %q", k.name, got, k.asked)
+		}
+	}
+}
+
+// TestAClauseIsNeverCutFromItsVerbOrItsDenial (#105 E1): a sentence whose
+// verb or whose "nicht" stands behind a sign is not cut there, whatever the
+// sign, in German or in the pivot's English; it stays German.
+func TestAClauseIsNeverCutFromItsVerbOrItsDenial(t *testing.T) {
+	for _, masked := range []string{
+		"Die Linie [1] fährt die Halte [2] (Nord), [3] (Tor) und [4] nicht an.",
+		"Die Linie [1] wird ab [2], wie am [3] gemeldet, umgeleitet.",
+		"Die Linie [1] fährt [2] an, [3] jedoch nicht.",
+		"Die Linie [1] hält an [2] (Halt [3]) nicht.",
+		"Die Linie [1] hält an [2] (nicht an [3]).",
+		"Die Linie [1] hält an [2] (Halt an [3] nicht).",
+		"Die Linie [1] hält an [2] (Halt [3]) und [4].",
+		"Die Linie [1] wird an [2] (Halt [3]) Montag umgeleitet.",
+		"Die Linie [1] hält an [2] - nicht an [3].",
+		"Die Linie [1] hält an [2] - Halt [3] entfällt nicht",
+		"Die Linie [1] hält an [2] - Halt nicht an [3]",
+		"Die Linie [1] wird an [2] - Halt [3] - umgeleitet.",
+		"Die Linie [1] wird an [2] - Halt [3] - Montag umgeleitet.",
+		"Die Linie [1] wird an [2] vorbei - Halt [3] - Montag über [4] geleitet.",
+		"Die Linie [1] an [2] wird - Montag [3]",
+		"Die Linie [1] hält an [2]; [3] und [4] entfallen.",
+		"Die Linie [1] fährt die Halte Nord [2]; Tor [3] und Markt [4] an.",
+		"Es werden an [1] und [2] die Halte: Nord [3] umfahren.",
+		"Für [1] an [2] gilt: Kein Halt an [3]",
+		"Nur [1] an [2]: Halt ohne [3]",
+		"Line [1] stops at [2]; Stop [3] is not served.",
+		"Line [1] stops at [2]: No stop at [3]",
+		"Line [1] stops at [2] - Trains don't stop at [3]",
+		"Line [1] stops at [2] - Except at [3]",
+		"Die [1] an [2] (Nord; Tor [3]",
+	} {
+		if got := textsOf(PartsOf(WholePart(masked, nil, deEn), 2)); got != nil {
+			t.Errorf("%q cut into %q", masked, got)
 		}
 	}
 }
@@ -98,15 +147,15 @@ func TestASentenceIsCutAtItsSignsOnly(t *testing.T) {
 // an answer that drops, doubles or invents a placeholder of its part joins
 // nothing.
 func TestPartsAreJoinedInTheSentencesPlaceholders(t *testing.T) {
-	parts := PartsOf(WholePart("Ab [1] ist die [2] zu, die [3] hält an [4] (EU [5]).", nil, deEn), 2)
-	if got := textsOf(parts); !slices.Equal(got, []string{"Ab [1] ist die [2] zu", "die [1] hält an [2]", "EU [1]", "."}) {
+	parts := PartsOf(WholePart("ab [1] ist die [2] zu; Die [3] hält an [4] (EU [5]).", nil, deEn), 2)
+	if got := textsOf(parts); !slices.Equal(got, []string{"ab [1] ist die [2] zu", "Die [1] hält an [2]", "EU [1]", ""}) {
 		t.Fatalf("parts %q", got)
 	}
 	if !parts[2].Asks() || parts[3].Asks() {
 		t.Error("a part without a word is asked, or one with a word is not")
 	}
-	answers := []string{"From [1] the [2] is closed.", "The [2] is where [1] stops.", "EU [1]", "."}
-	const want = "From [1] the [2] is closed, the [4] is where [3] stops (EU [5])."
+	answers := []string{"From [1] the [2] is closed.", "The [2] is where [1] stops.", "EU [1]", ""}
+	const want = "from [1] the [2] is closed; The [4] is where [3] stops (EU [5])."
 	if got, ok := JoinParts(parts, answers); !ok || got != want {
 		t.Errorf("joined %v %q, want %q", ok, got, want)
 	}

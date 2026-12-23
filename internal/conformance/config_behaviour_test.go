@@ -321,6 +321,7 @@ func behaviours() map[string]behaviour {
 		"translation.wait_asks":         {"5", translationFill},
 		"translation.part_placeholders": {"3", translationFill},
 		"translation.part_calls":        {"6", translationFill},
+		"translation.ask_time":          {"4s", translationFill},
 		"translation.touch_flush":       {"30s", translationFill},
 		"translation.touched_max":       {"100", translationFill},
 		"translation.drain_timeout":     {"3s", translationFill},

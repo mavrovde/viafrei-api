@@ -17,9 +17,9 @@ import (
 //   - whole (WholePart), a stretch or a span of time the template table has
 //     words for ("vom [2] bis [3]", "zwischen [1] und [2]") written as one
 //     placeholder and filled back with the table's words in the language,
-//     and neighbours ("[4] [5]", "[2], [3]") written as one;
-//   - then clause by clause (PartsOf), cut only at a sign the publisher
-//     wrote.
+//     and neighbours ("[4] [5]", a list "[1], [2] und [3]") written as one;
+//   - then clause by clause (PartsOf), cut only at a sign after which
+//     something of its own begins, never at a comma.
 //
 // Like a Form it is only the wire to the translator: the key and the row
 // are the whole sentence's, and the joined answer is checked like any other.
@@ -38,16 +38,28 @@ type Part struct {
 }
 
 var (
-	// between is what may stand between two neighbours: nothing, or a
-	// space, a comma, a dash, a slash, a full stop or a sign of addition.
-	between = regexp.MustCompile(`^[` + jsSpaceClass + `.,/+&–—-]{0,3}$`)
-	// apart is a space or a comma in it.
-	apart = regexp.MustCompile(`[` + jsSpaceClass + `,]`)
-	// clauseEnd is a sign that ends a clause, with the spaces around it (a
-	// dash, a slash, a bar or a dot only between spaces), or a remark in
-	// brackets with those around it, read whole so that nothing inside it
-	// is a cut.
-	clauseEnd = regexp.MustCompile(`[,;:] +| +[-–—/|·] +|( *\()([^()]*)(\) *)`)
+	// tight is what may stand between any two neighbours, and spaced what
+	// may between two where the second is no number. A comma and a full
+	// stop are neither: a clause may end there ("endet in [2], [3]
+	// entfällt"). Nor is a dash between spaces, but from one date to
+	// another (dateDash).
+	tight    = regexp.MustCompile(`^[/+&–—-]?$`)
+	spaced   = regexp.MustCompile(`^ (?:[/+&] )?$`)
+	dateDash = regexp.MustCompile(`^ [–—-] $`)
+	// nameList is a list written out to its last name, the only place where
+	// a comma joins neighbours.
+	nameList = regexp.MustCompile(`\[\d+\](?:, \[\d+\])+,? (?:und|oder|sowie|and|or) \[\d+\]`)
+	// clauseEnd is a sign a clause may end at, with the spaces around it,
+	// or a remark in brackets, read whole so that nothing in it is a cut.
+	clauseEnd = regexp.MustCompile(`\([^()]*\)|[;:] +| +[-–—] +`)
+	// lastRemark is a remark in brackets that ends its clause.
+	lastRemark = regexp.MustCompile(`^(.*[^ ])( *\()([^()]+)(\)[^\pL\pN(\[]*)$`)
+	// denies is a word that turns or narrows what stands before it, in the
+	// languages the models read.
+	denies = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:nicht\pL*|kein\pL*|nie|niemals|nirgends|weder|ohne|außer|ausgenommen|nur|not|no|none|never|nowhere|neither|nor|cannot|\pL+n['’]t|without|except|only)(?:[^\pL]|$)`)
+	// lowerEnd is a last word in lower case: in German the verb, or the
+	// part of it, a clause was waiting for ("... wird umgeleitet").
+	lowerEnd = regexp.MustCompile(`(?:^|[^\pL])\p{Ll}\pL*[^\pL\pN\[\]]*$`)
 	// spanHole is a hole of a phrase, with its type or without.
 	spanHole = regexp.MustCompile(`\{(\w+)(?::\w+)?\}`)
 )
@@ -72,7 +84,9 @@ const (
 var spansDe = func() []spanWords {
 	var out []spanWords
 	for _, c := range slices.Concat(roadText.compiled, thePhrases.phrases) {
-		if len(c.holes) > 1 {
+		// "bis voraussichtlich" is no plain span: the table leaves the
+		// "expected" out
+		if len(c.holes) > 1 && !strings.Contains(c.de, "voraussichtlich") {
 			out = append(out, spanWords{key: c.key, words: c.de})
 		}
 	}
@@ -159,21 +173,34 @@ func (p Part) kindOf(one string, kinds []SlotKind) SlotKind {
 	return ""
 }
 
-// neighbours is the part with neighbouring placeholders as one, so a list
-// of names ("in [1], [2] und [3]") is never cut inside: its verb stands
-// after it. A number after a space or a comma is no neighbour, for it
-// counts the word that follows ("[1], [2] Fahrstreifen gesperrt").
+// neighbours is the part with neighbouring placeholders as one. A number
+// after a space is no neighbour, for it counts the word that follows ("[1]
+// [2] Fahrstreifen gesperrt").
 func (p Part) neighbours(kinds []SlotKind) Part {
-	var runs [][]int
-	for _, m := range placeholder.FindAllStringIndex(p.Text, -1) {
-		if n := len(runs); n > 0 {
-			gap := p.Text[runs[n-1][1]:m[0]]
-			if between.MatchString(gap) && (!apart.MatchString(gap) || p.kindOf(p.Text[m[0]:m[1]], kinds) != SlotNumber) {
-				runs[n-1][1] = m[1]
-				continue
-			}
+	lists := nameList.FindAllStringIndex(p.Text, -1)
+	kind := func(m []int) SlotKind { return p.kindOf(p.Text[m[0]:m[1]], kinds) }
+	joined := func(a, b []int) bool {
+		gap := p.Text[a[1]:b[0]]
+		switch {
+		case tight.MatchString(gap):
+			return true
+		case spaced.MatchString(gap):
+			return kind(b) != SlotNumber
+		case dateDash.MatchString(gap):
+			return kind(a) == SlotDateTime && kind(b) == SlotDateTime
 		}
-		runs = append(runs, m)
+		return gap == ", " && kind(a) == SlotName && kind(b) == SlotName &&
+			slices.ContainsFunc(lists, func(l []int) bool { return l[0] <= a[0] && b[1] <= l[1] })
+	}
+	var runs [][]int
+	var before []int
+	for _, m := range placeholder.FindAllStringIndex(p.Text, -1) {
+		if before != nil && joined(before, m) {
+			runs[len(runs)-1][1] = m[1]
+		} else {
+			runs = append(runs, slices.Clone(m))
+		}
+		before = m
 	}
 	return p.regroup(runs, p.fill)
 }
@@ -234,38 +261,32 @@ func (p Part) fill(text string) string {
 	return placeholder.ReplaceAllStringFunc(text, func(one string) string { return p.stands[number(placeholder, one)-1] })
 }
 
+// piece is a piece of a sentence's text and what stands before it.
+type piece struct{ join, text string }
+
 // PartsOf is a whole sentence (WholePart) cut into clauses, neighbours kept
-// together while they hold at most most placeholders between them. A clause
-// that holds more by itself stays whole, and a remark in brackets is one of
-// its own when it holds a placeholder, else it stays in its clause. Nil when
-// there is nowhere to cut.
+// together while they hold at most most placeholders between them. Its
+// signs are a semicolon, a colon, its only dash between spaces and the
+// brackets of a remark that ends a clause and holds a placeholder. A cut is
+// made only where what follows is something of its own (standsAlone): a
+// clause cut off from its verb or its "nicht" would say the opposite. A
+// clause that holds more placeholders by itself stays whole. Nil when there
+// is nowhere to cut.
 func PartsOf(whole Part, most int) []Part {
 	var parts []Part
-	add := func(join, text string, apart bool) {
-		n := len(placeholder.FindAllString(text, -1))
-		if len(parts) > 0 && !apart {
-			if last := &parts[len(parts)-1]; last.Slots+n <= most {
-				last.Text += join + text
-				last.Slots += n
-				return
+	for _, c := range clausesOf(whole.Text) {
+		for i, x := range remarkOf(c) {
+			n := len(placeholder.FindAllString(x.text, -1))
+			if len(parts) > 0 && i == 0 {
+				if last := &parts[len(parts)-1]; last.Slots+n <= most && !strings.Contains(last.join, ")") {
+					last.Text += x.join + x.text
+					last.Slots += n
+					continue
+				}
 			}
-		}
-		parts = append(parts, Part{Text: text, Slots: n, join: join})
-	}
-	join, at, apart := "", 0, false
-	for _, c := range clauseEnd.FindAllStringSubmatchIndex(whole.Text, -1) {
-		if c[2] < 0 {
-			add(join, whole.Text[at:c[0]], apart)
-			join, at, apart = whole.Text[c[0]:c[1]], c[1], false
-			continue
-		}
-		if remark := whole.Text[c[4]:c[5]]; placeholder.MatchString(remark) {
-			add(join, whole.Text[at:c[0]], apart)
-			add(whole.Text[c[2]:c[3]], remark, true)
-			join, at, apart = whole.Text[c[6]:c[7]], c[1], true
+			parts = append(parts, Part{Text: x.text, Slots: n, join: x.join})
 		}
 	}
-	add(join, whole.Text[at:], apart)
 	if len(parts) == 1 {
 		return nil
 	}
@@ -277,9 +298,72 @@ func PartsOf(whole Part, most int) []Part {
 	return parts
 }
 
+// clausesOf are a text's clauses. They are read from the end, so a piece
+// that does not stand alone takes the one before it with it.
+func clausesOf(text string) []piece {
+	signs := slices.DeleteFunc(clauseEnd.FindAllStringIndex(text, -1), func(m []int) bool { return text[m[0]] == '(' })
+	isDash := func(m []int) bool { return !strings.ContainsAny(text[m[0]:m[1]], ";:") }
+	dashes := 0
+	for _, m := range signs {
+		if isDash(m) {
+			dashes++
+		}
+	}
+	var out []piece
+	end := len(text)
+	for i := len(signs) - 1; i >= 0; i-- {
+		m := signs[i]
+		start := 0
+		if i > 0 {
+			start = signs[i-1][1]
+		}
+		head, tail := text[start:m[0]], text[m[1]:end]
+		// two dashes put something in, and the clause goes on after it; and
+		// a clause that ends in a small word before a dash or a colon may
+		// still wait for its verb ("wird - ...")
+		if isDash(m) && dashes > 1 || bracketOpen(text[:m[0]]) || text[m[0]] != ';' && lowerEnd.MatchString(head) || !standsAlone(tail) {
+			continue
+		}
+		out = append(out, piece{text[m[0]:m[1]], tail})
+		end = m[0]
+	}
+	out = append(out, piece{"", text[:end]})
+	slices.Reverse(out)
+	return out
+}
+
+// bracketOpen tells whether a text ends inside brackets.
+func bracketOpen(text string) bool { return strings.Count(text, "(") != strings.Count(text, ")") }
+
+// standsAlone tells whether a text after a sign is something of its own: it
+// holds no word at all, or it begins with a capital letter, does not end in
+// a small word (a verb the clause before may wait for), and denies
+// nothing.
+func standsAlone(text string) bool {
+	if wordless(text) {
+		return true
+	}
+	first, _ := utf8.DecodeRuneInString(text)
+	return unicode.IsUpper(first) && !lowerEnd.MatchString(text) && !denies.MatchString(text)
+}
+
+// remarkOf is a clause and the remark in brackets it ends with, when that
+// holds a placeholder and stands alone; else the clause.
+func remarkOf(c piece) []piece {
+	m := lastRemark.FindStringSubmatch(c.text)
+	if m == nil || !placeholder.MatchString(m[3]) || !standsAlone(m[3]) || bracketOpen(m[1]) {
+		return []piece{c}
+	}
+	return []piece{{c.join, m[1]}, {m[2], m[3]}, {m[4], ""}}
+}
+
+// HasWord tells whether a masked text holds a letter outside its
+// placeholders.
+func HasWord(masked string) bool { return !wordless(masked) }
+
 // Asks tells whether the part holds a word for the machine; one that holds
 // none is its own translation.
-func (p Part) Asks() bool { return !wordless(p.Text) }
+func (p Part) Asks() bool { return HasWord(p.Text) }
 
 // JoinParts is the sentence's translation from the translation of each of
 // its parts, in the sentence's placeholders again; false when an answer

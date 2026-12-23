@@ -41,12 +41,13 @@ func Registered() []answers.Registered {
 
 // Set is the set of the seeded sources and of more.
 func Set(more ...answers.Registered) *answers.Set {
-	s, wrong := answers.NewSet(append(Registered(), more...))
-	if len(wrong) > 0 {
+	if _, wrong := answers.NewSet(Registered()); len(wrong) > 0 {
 		panic("answerseed: the seed is not of its form")
 	}
+	s, _ := answers.NewSet(append(Registered(), more...))
 	return s
 }
 
-// Use answers by the seeded sources, as a process that has read its register.
-func Use() { answers.Use(Set()) }
+// Use answers by the seeded sources and more, as a process that has read its
+// register.
+func Use(more ...answers.Registered) { answers.Use(Set(more...)) }

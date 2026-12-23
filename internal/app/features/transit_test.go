@@ -704,8 +704,8 @@ func TestDeparturesArePlacedOnTheTrackRegister(t *testing.T) {
 func TestStopBoardsCarryTheirSurvey(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-002", "SEC-030")
 	reg := append(slices.Clone(trRegister),
-		access.Terms{Family: "bfrk_spnv", Domain: "accessibility", UseClasses: all, Version: "v1"},
-		access.Terms{Family: "vbb_haltestellenzugaenge", Domain: "accessibility", UseClasses: all, Version: "v1"})
+		access.Terms{Family: "bfrk_spnv", Domain: "accessibility", UseClasses: all, Version: "v1", Rows: []string{access.RowsStopSurvey}},
+		access.Terms{Family: "vbb_haltestellenzugaenge", Domain: "accessibility", UseClasses: all, Version: "v1", Rows: []string{access.RowsStopSurvey}})
 	stop := func(root string, ids ...string) transit.StopBoard {
 		return transit.StopBoard{Stop: transit.NearStop{StopNear: transit.StopNear{Root: root, Family: "t1", StopIDs: ids}, Roots: []string{root}}}
 	}

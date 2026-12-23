@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // TestTheLicenceListIsThePlatforms: for every source family the platform
@@ -63,5 +66,28 @@ func TestTheLicenceListIsThePlatforms(t *testing.T) {
 	}
 	if len(g.RegisterFamilies) != 3 {
 		t.Errorf("%d register families", len(g.RegisterFamilies))
+	}
+}
+
+// TestOneAuthorThatForbidsForbids: a message relayed from several publishers
+// is translated only when none of them, nor its own source, forbids it,
+// whatever the licences permit.
+func TestOneAuthorThatForbidsForbids(t *testing.T) {
+	defer answers.Use(answers.Use(answerseed.Set(
+		answers.Registered{Source: "free", MayTranslate: true},
+		answers.Registered{Source: "also_free", MayTranslate: true},
+		answers.Registered{Source: "forbids", MayTranslate: true, Answers: []byte(`{"never_translate": true}`)},
+		answers.Registered{Source: "malformed", MayTranslate: true, Answers: []byte(`{"never_translate": "no"}`)})))
+	for _, c := range []struct {
+		family  string
+		credits []string
+		want    bool
+	}{
+		{"free", nil, true}, {"free", []string{"also_free"}, true}, {"forbids", nil, false}, {"malformed", nil, false},
+		{"free", []string{"also_free", "forbids"}, false}, {"free", []string{"malformed", "also_free"}, false}, {"forbids", []string{"free"}, false},
+	} {
+		if got := MayTranslate(c.family, c.credits); got != c.want {
+			t.Errorf("%s %v: %v", c.family, c.credits, got)
+		}
 	}
 }

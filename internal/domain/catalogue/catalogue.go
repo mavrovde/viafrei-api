@@ -16,6 +16,8 @@ import (
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // Kind is a kind of reference record.
@@ -105,14 +107,14 @@ var landISO = map[string]string{
 	"09": "by", "10": "sl", "11": "be", "12": "bb", "13": "mv", "14": "sn", "15": "st", "16": "th",
 }
 
-// RoadPageFamilies are the families whose situations the site's road pages
-// read, each with the Land it covers: a Land's road (L, S) is that Land's
+// RoadPageLand is the Land the source covers whose situations the site's road
+// pages read, false for one they do not: a Land's road (L, S) is that Land's
 // page, a federal road (B) one page for every Land.
-var RoadPageFamilies = map[string]string{
-	"roadworks_ald_ni": "03", "roadworks_ald_sn": "14", "roadworks_ald_th": "16", "roadworks_nlstbv": "03",
-	"traffic_bw": "08", "traffic_sh": "01", "bemas_bw": "08", "roadworks_bayern": "09", "roadworks_mv": "13",
-	"traffic_lms_berlin": "11", "sperrinfosys_sn": "14", "roadworks_nrw_lvz": "05", "roadworks_mv_planned": "13",
-	"roadworks_he": "06", "roadworks_he_gesammelt": "06",
+func RoadPageLand(family string) (string, bool) {
+	if !slices.Contains(answers.Current().Reading(answers.ReadRoadPages), family) {
+		return "", false
+	}
+	return answers.Of(family).Land, true
 }
 
 // RoadPageID is the page slug of a road key (B51, L249, S177, B96N; the

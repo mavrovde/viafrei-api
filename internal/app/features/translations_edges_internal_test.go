@@ -123,7 +123,7 @@ func TestNoRawCodeReachesAnAnsweredText(t *testing.T) {
 	items := []roads.Situation{
 		{Family: "nms_events", Headline: "roadClosed", Description: text("roadClosed zwischen A und B. heavyTraffic")},
 		{Family: "nms_events", Headline: "Stau"},
-		{Family: "traffic_berlin", Kind: roads.KindClosure, Headline: "roadClosed", Description: text("roadClosed zwischen A und B."), Subtitle: text("laneClosures"), PlaceText: text("Nord, roadClosed"),
+		{Family: "left_untranslated", Kind: roads.KindClosure, Headline: "roadClosed", Description: text("roadClosed zwischen A und B."), Subtitle: text("laneClosures"), PlaceText: text("Nord, roadClosed"),
 			Towards: text("slowTraffic"), JamEnd: &roads.JamEnd{Text: "zwischen heavyTraffic und B"}},
 		{Family: "autobahn", Headline: "A1 | AS McDorf", Description: &plain, Subtitle: &plain, PlaceText: &plain, JamEnd: &end},
 	}

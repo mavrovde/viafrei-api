@@ -53,7 +53,7 @@ func (s slowStops) service() *features.Service {
 func shownStop() *trFake {
 	reg := append([]access.Terms{
 		{Family: "delfi_static", Domain: "transit", UseClasses: all, Version: "v1"},
-		{Family: "bfrk_spnv", Domain: "accessibility", UseClasses: all, Version: "v1"},
+		{Family: "bfrk_spnv", Domain: "accessibility", UseClasses: all, Version: "v1", Rows: []string{access.RowsStopSurvey}},
 	}, trRegister...)
 	return &trFake{
 		fake: &fake{reg: reg},

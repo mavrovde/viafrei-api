@@ -306,20 +306,19 @@ nothing, so that family contributed nothing and neither side credits it.
   the families of planned works of what it asks about, and no weather
   warning, as the platform's roadworks-ahead answer reads each road class
   from its own planning data: a motorway BASt's planning data and its twins
-  (`roads.planned_families`), a federal road and a state road the Länder's
-  roadworks families together (`roads.planned_federal_families`,
-  `roads.planned_state_families`), since a federal road crosses Länder and
+  (its sources state `planned_for` motorway), a federal road and a state road the Länder's
+  roadworks families together (`planned_for` federal and state), since a federal road crosses Länder and
   each Land publishes its own stretch, and a road of any other class as a
   motorway. Around a position it reads the Land road administrations'
   roadworks placed by a point and the city roadworks around it
-  (`roads.planned_place_families`, and every other source the key may read
+  (`planned_for` place, and every other source the key may read
   that has rows in the store of the cities' roadworks); for a Land it reads the same Land
   road administrations' roadworks without the city roadworks
-  (`roads.planned_land_families`), since a Land's list reads no city
+  (`planned_for` land), since a Land's list reads no city
   roadworks, together with the planning data of each road class it asks
   (all three when it asks none), as the platform's week of a Land lists the
   motorway planning families' plans in it (viafrei-api#382). With `starting`,
-  a row of the motorway planning data (`roads.planned_families`) counts as
+  a row of the motorway planning data counts as
   a works whatever its record type, in the list and in its counts
   elsewhere, so a plan typed as lane management is listed as a works,
   shown from its next window's start. The lamp of such an answer sees those families alone, and only

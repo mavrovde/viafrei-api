@@ -108,7 +108,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 		tiles[i] = NowTile{Topic: topic, Cadence: s.set.NowCadence, Seen: now.Seen{StaleAfter: stale}, Sources: []string{}, Missing: []string{}}
 		t := &tiles[i]
 		if topic == now.Reports {
-			permitted, missing := split(append(slices.Clone(now.ReportFamilies), catalogue.ExitRegisterFamily)...)
+			permitted, missing := split(append(slices.Clone(now.ReportFamilies()), catalogue.ExitRegisterFamily)...)
 			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.ReportsStaleS*time.Second
 			if slices.Equal(permitted, []string{catalogue.ExitRegisterFamily}) || len(permitted) == 0 {
 				t.Outcome = now.OutcomeWithheld
@@ -122,7 +122,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 			continue
 		}
 		if topic == now.Jams {
-			permitted, missing := split(append(slices.Clone(now.JamPoliceFamilies), now.JamMotorwayFamily, now.JamPlacesFamily)...)
+			permitted, missing := split(append(slices.Clone(now.JamPoliceFamilies()), now.JamMotorwayFamily, now.JamPlacesFamily)...)
 			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.JamsStaleS*time.Second
 			if !slices.Contains(permitted, now.NationwideJamFamily) || !slices.Contains(permitted, now.JamPlacesFamily) {
 				t.Outcome = now.OutcomeWithheld
@@ -261,7 +261,7 @@ func (s *Service) nowReports(ctx context.Context, t *NowTile, permitted []string
 // cities. Without the nationwide relay current the tile counts nothing
 // and says so: no count is never an all-clear.
 func (s *Service) nowJams(ctx context.Context, t *NowTile, permitted []string) {
-	police := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(now.JamPoliceFamilies, f) })
+	police := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(now.JamPoliceFamilies(), f) })
 	at := s.now()
 	places := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return f != now.JamPlacesFamily })
 	rows, err := s.repos.Now.NowJamsPolice(ctx, police, places, at)

@@ -36,6 +36,8 @@ type Terms struct {
 
 // The kinds of rows of Terms.Rows.
 const (
+	// RowsStopSurvey are what a survey counted at a stop.
+	RowsStopSurvey = "stop_survey"
 	// RowsRoadEvents are road messages, of any publisher.
 	RowsRoadEvents = "road_messages"
 	// RowsCityWorks are rows of the two stores of the cities' and Länder's

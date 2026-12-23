@@ -10,6 +10,8 @@ import (
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // Jams is the topic of the jams reported now in the ten largest cities.
@@ -45,7 +47,7 @@ const NationwideJamFamily = "nms_events"
 
 // JamPoliceFamilies are the police sources that report jams by point; the
 // relay among them carries the others' messages under their own ids.
-var JamPoliceFamilies = []string{"nms_events", "traffic_bw", "traffic_sh"}
+func JamPoliceFamilies() []string { return answers.Current().Reading(answers.ReadJams) }
 
 // JamMotorwayFamily is the road operator, whose jam warnings count beside
 // the police's.

@@ -4,8 +4,9 @@
 // named in the code, and the set is replaced while the service runs, as its
 // register is read again.
 //
-// A field left out, or not of its type, is its default: the source is shown,
-// and what is wrong is named once per read of the register. Nothing here
+// A field left out is its default: the source is shown. One that is not of its
+// form is its default too, or the restricting value where the default is the
+// more permissive side, and is named once per version of the register. Nothing here
 // opens, widens or un-holds a source: that is the licence gate's alone
 // (access).
 package answers
@@ -44,6 +45,16 @@ const (
 	ByID    = "id"
 	ByNode  = "node"
 	ByPlace = "place"
+)
+
+// What a question about planned works is asked of, as planned_for names it: a
+// road by its class, a Land or a place.
+const (
+	PlannedMotorway = "motorway"
+	PlannedFederal  = "federal"
+	PlannedState    = "state"
+	PlannedLand     = "land"
+	PlannedPlace    = "place"
 )
 
 // The answers a source's reads fact names.
@@ -93,6 +104,8 @@ type Facts struct {
 	// Scope is how far the source reaches: a Land's or a city's own row of a
 	// message stands before a national relay's.
 	Scope string
+	// DuplicateRank says which of two rows of one event stays, the lower.
+	DuplicateRank int
 	// Reads are the answers that read the source whatever its rows are; nil
 	// leaves that to its rows.
 	Reads          []string
@@ -132,7 +145,7 @@ type Facts struct {
 
 // Defaults are the facts of a source that states none.
 func Defaults(source string) Facts {
-	return Facts{Rank: DefaultRank, Scope: ScopeCity, PublicName: source, Plan: PlanNone, Police: PoliceNone, Network: source, ListKind: ListCurrent}
+	return Facts{Rank: DefaultRank, DuplicateRank: DefaultRank, Scope: ScopeCity, PublicName: source, Plan: PlanNone, Police: PoliceNone, Network: source, ListKind: ListCurrent}
 }
 
 // reader reads the fields of one answers object, noting each that is not of
@@ -141,6 +154,8 @@ type reader struct {
 	fields map[string]json.RawMessage
 	known  map[string]bool
 	wrong  []string
+	// broken is an answers object that is no object.
+	broken bool
 }
 
 // take reads the field name into dst, which holds its default: a field left
@@ -160,6 +175,20 @@ func take[T any](r *reader, name string, dst *T, wrong T, ok func(T) bool) {
 	*dst = v
 }
 
+// restrict is take for a field whose default is the more permissive side: a
+// value that is not of its form, null among them, is restricting, never the
+// default. The fields that go through it are the ones an answers object that
+// is no object restricts as a whole (Read).
+func restrict[T any](r *reader, name string, dst *T, restricting T, ok func(T) bool) {
+	if raw, there := r.fields[name]; r.broken || there && string(raw) == "null" {
+		r.known[name] = true
+		r.wrong = append(r.wrong, name)
+		*dst = restricting
+		return
+	}
+	take(r, name, dst, restricting, ok)
+}
+
 func oneOf(all ...string) func(string) bool {
 	return func(v string) bool { return slices.Contains(all, v) }
 }
@@ -167,31 +196,32 @@ func oneOf(all ...string) func(string) bool {
 var (
 	landKey  = regexp.MustCompile(`^(0[1-9]|1[0-6])$`)
 	roles    = []string{"client", "contractor", "responsible", "requester"}
-	planAsks = []string{"motorway", "federal", "state", "land", "place"}
+	planAsks = []string{PlannedMotorway, PlannedFederal, PlannedState, PlannedLand, PlannedPlace}
 	readers  = []string{ReadRoadStatus, ReadMotorwayMessages, ReadRoadPages, ReadNational, ReadJams}
 )
 
 // Read is the facts of source from the JSON of its answers object, and the
-// fields that are unknown or not of their type, sorted; each of those has its
-// default, or the value that hides nothing (closure_in_text, live_caveat and
-// never_translate and states_change are then true).
+// fields that are unknown or not of their form, sorted; each of those has its
+// default or, where the default is the more permissive side, the restricting
+// value (restrict): a text is then not translated, a closure and a warning are
+// not hidden, a credit is not left out and a reading is not called current. An
+// object that is none restricts every such field and is named "answers".
 func Read(source string, object []byte) (Facts, []string) {
 	f := Defaults(source)
 	r := &reader{known: map[string]bool{}}
-	if json.Unmarshal(object, &r.fields) != nil {
-		return f, []string{"answers"}
-	}
+	r.broken = json.Unmarshal(object, &r.fields) != nil || r.fields == nil
 	text := func(v string) bool { return v != "" }
 	metres := func(v float64) bool { return v >= 0 }
 	take(r, "rank", &f.Rank, DefaultRank, nil)
+	take(r, "duplicate_rank", &f.DuplicateRank, DefaultRank, nil)
 	take(r, "land", &f.Land, "", landKey.MatchString)
 	take(r, "scope", &f.Scope, ScopeCity, oneOf(ScopeNational, ScopeLand, ScopeCity))
 	take(r, "reads", &f.Reads, nil, func(v []string) bool {
 		return !slices.ContainsFunc(v, func(a string) bool { return !slices.Contains(readers, a) })
 	})
 	take(r, "own_headline", &f.OwnHeadline, false, nil)
-	take(r, "never_translate", &f.NeverTranslate, true, nil)
-	take(r, "states_change", &f.StatesChange, true, nil)
+	restrict(r, "never_translate", &f.NeverTranslate, true, nil)
+	restrict(r, "states_change", &f.StatesChange, true, nil)
 	take(r, "public_name", &f.PublicName, source, text)
 	take(r, "copies", &f.Copies, nil, func(v []Copy) bool {
 		return !slices.ContainsFunc(v, func(c Copy) bool { return c.Source == "" || c.Source == source || !oneOf(ByID, ByNode, ByPlace)(c.By) })
@@ -201,17 +231,17 @@ func Read(source string, object []byte) (Facts, []string) {
 	})
 	take(r, "plan", &f.Plan, PlanNone, oneOf(PlanNone, PlanTerm, PlansOnly))
 	take(r, "programme", &f.Programme, false, nil)
-	take(r, "permit", &f.Permit, false, nil)
+	restrict(r, "permit", &f.Permit, true, nil)
 	take(r, "strategy", &f.Strategy, false, nil)
 	take(r, "block", &f.Block, "", oneOf(BlockBridges, BlockDetours))
 	take(r, "place_in_text", &f.PlaceInText, false, nil)
-	take(r, "closure_in_text", &f.ClosureInText, true, nil)
-	take(r, "end_is_next_read", &f.EndIsNextRead, false, nil)
-	take(r, "time_is_publication", &f.TimeIsPublication, false, nil)
-	take(r, "by_location_code", &f.ByLocationCode, false, nil)
+	restrict(r, "closure_in_text", &f.ClosureInText, true, nil)
+	restrict(r, "end_is_next_read", &f.EndIsNextRead, true, nil)
+	restrict(r, "time_is_publication", &f.TimeIsPublication, true, nil)
+	restrict(r, "by_location_code", &f.ByLocationCode, true, nil)
 	take(r, "police", &f.Police, PoliceNone, oneOf(PoliceNone, PoliceLand, PoliceRelay))
-	take(r, "current_only", &f.CurrentOnly, false, nil)
-	take(r, "relayed", &f.Relayed, nil, func(v []Relayed) bool {
+	restrict(r, "current_only", &f.CurrentOnly, true, nil)
+	restrict(r, "relayed", &f.Relayed, nil, func(v []Relayed) bool {
 		return !slices.ContainsFunc(v, func(x Relayed) bool {
 			_, err := regexp.Compile(x.IDPattern)
 			return err != nil || x.IDPattern == "" || x.Credit == "" && x.Land == nil || x.Land != nil && !landKey.MatchString(*x.Land)
@@ -232,14 +262,19 @@ func Read(source string, object []byte) (Facts, []string) {
 		return !slices.ContainsFunc(v, func(x Twin) bool { return x.Source == "" || x.WithinM <= 0 || x.SameNameWithinM < 0 })
 	})
 	take(r, "yields_within_m", &f.YieldsWithinM, 0, metres)
-	take(r, "reading_max_age_s", &f.ReadingMaxAgeS, 0, func(v int) bool { return v > 0 })
-	take(r, "live_caveat", &f.LiveCaveat, true, nil)
+	restrict(r, "reading_max_age_s", &f.ReadingMaxAgeS, 1, func(v int) bool { return v > 0 })
+	restrict(r, "live_caveat", &f.LiveCaveat, true, nil)
 	take(r, "network", &f.Network, source, text)
-	take(r, "list_kind", &f.ListKind, ListCurrent, oneOf(ListCurrent, ListYearlyStatistic))
+	restrict(r, "list_kind", &f.ListKind, ListYearlyStatistic, oneOf(ListCurrent, ListYearlyStatistic))
 	for name := range r.fields {
 		if !r.known[name] {
 			r.wrong = append(r.wrong, name)
 		}
+	}
+	// Whom a source relays decides whose licence is asked and who is credited.
+	f.NeverTranslate = f.NeverTranslate || slices.Contains(r.wrong, "relayed")
+	if r.broken {
+		return f, []string{"answers"}
 	}
 	slices.Sort(r.wrong)
 	return f, r.wrong
@@ -333,9 +368,13 @@ func (s *Set) Of(name string) Facts {
 	return Defaults(name)
 }
 
-// MayTranslate reports whether the licence of the source's text permits a
-// translation; false for a source the database does not state.
-func (s *Set) MayTranslate(name string) bool { return s.sources[name].translate }
+// MayTranslate reports whether the source's text may be translated: its
+// licence permits it and its facts do not forbid it (never_translate); false
+// for a source the database does not state.
+func (s *Set) MayTranslate(name string) bool {
+	v := s.sources[name]
+	return v.translate && !v.facts.NeverTranslate
+}
 
 // Which are the sources whose facts are as is says, by rank, then by name.
 func (s *Set) Which(is func(Facts) bool) []string {

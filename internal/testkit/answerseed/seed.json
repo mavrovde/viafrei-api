@@ -291,6 +291,7 @@
  },
  "autobahn": {
   "answers": {
+   "duplicate_rank": 0,
    "rank": 10,
    "reads": [
     "road_status",
@@ -1019,6 +1020,7 @@
  "nms_events": {
   "answers": {
    "closure_in_text": true,
+   "duplicate_rank": 1,
    "place_in_text": true,
    "police": "relay",
    "rank": 50,
@@ -1431,6 +1433,7 @@
  },
  "roadworks_bast": {
   "answers": {
+   "duplicate_rank": 2,
    "plan": "plan",
    "planned_for": [
     "motorway"

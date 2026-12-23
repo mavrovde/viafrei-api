@@ -23,7 +23,7 @@ func TestJamsAreBuiltAtOnceOnManyRequests(t *testing.T) {
 	for c := 1; c <= 3; c++ {
 		police = append(police, PoliceJamRow{City: c, CurrentFeeds: []string{"nms_events"}, CheckedAt: &checked})
 	}
-	alone, _ := BuildJams(police, JamPoliceFamilies, many, true, time.Hour)
+	alone, _ := BuildJams(police, JamPoliceFamilies(), many, true, time.Hour)
 	if len(alone.Longest) == 0 {
 		t.Fatalf("no jams to order: %+v", alone)
 	}
@@ -32,7 +32,7 @@ func TestJamsAreBuiltAtOnceOnManyRequests(t *testing.T) {
 	for i := range got {
 		wg.Go(func() {
 			for range 50 {
-				got[i], _ = BuildJams(police, JamPoliceFamilies, many, true, time.Hour)
+				got[i], _ = BuildJams(police, JamPoliceFamilies(), many, true, time.Hour)
 			}
 		})
 	}

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,38 +23,6 @@ func TestDefaultsValidate(t *testing.T) {
 	}
 	if cfg.Deadline.Request.String() != "2s" {
 		t.Fatalf("deadline.request default = %s", cfg.Deadline.Request)
-	}
-}
-
-// TestAPlaceAheadReadsTheCityRoadworksByDefault: over a window ahead a
-// place reads, beside the Länder's roadworks, Hamburg's Bauweiser and every
-// city roadworks family the platform's place answer reads, and no
-// motorway planning family.
-func TestAPlaceAheadReadsTheCityRoadworksByDefault(t *testing.T) {
-	req.Covers(t, "CFG-001", "FR-ROAD-006")
-	cfg, err := config.Load(config.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range []string{"hh_bauweiser", "kiel_baustellen", "sh_baustellen", "bb_baustellen", "freiburg_baustellen", "stuttgart_baustellen",
-		"karlsruhe_baustellen", "karlsruhe_veranstaltungen", "frankfurt_verkehr", "berlin_planb", "duisburg_baustellen", "aachen_baustellen",
-		"ingolstadt_baustellen", "koeln_baustellen", "muenster_baustellen", "dortmund_baustellen", "muenchen_baustellen", "bemas_bw",
-		"bochum-baustellen", "norderstedt-baustellen", "rostock-baustellen"} {
-		if !slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) {
-			t.Errorf("roads.planned_place_families %v lacks %s", cfg.Roads.PlannedPlaceFamilies, f)
-		}
-	}
-	// A Land's list reads no city roadworks, so its families are the
-	// place's without them.
-	for _, f := range cfg.Roads.PlannedLandFamilies {
-		if !slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) || f == "hh_bauweiser" || strings.HasSuffix(f, "_baustellen") || strings.HasSuffix(f, "-baustellen") {
-			t.Errorf("roads.planned_land_families holds %s", f)
-		}
-	}
-	for _, f := range cfg.Roads.PlannedFamilies {
-		if slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) {
-			t.Errorf("roads.planned_place_families reads the motorway planning family %s", f)
-		}
 	}
 }
 
@@ -373,20 +340,4 @@ func TestTheFuelBoardMaxAgeIsCappedAtAMinute(t *testing.T) {
 	}
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_CACHE_FUEL_BOARD=61s"}})
 	assertRefused(t, err, "cache.fuel_board: above the maximum 60s")
-}
-
-// TestTheNationalMotorwayFamiliesAreFamilyKeys: the national picture counts
-// the motorway reports' families on the motorways by default, and a name
-// that is not a family key, or none at all, refuses the configuration.
-func TestTheNationalMotorwayFamiliesAreFamilyKeys(t *testing.T) {
-	req.Covers(t, "CFG-001")
-	cfg, err := config.Load(config.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(cfg.Roads.NationalMotorwayFamilies, ","); got != "autobahn,roadworks_bast,ald_14d,nms_events,bab_messages" {
-		t.Errorf("roads.national_motorway_families: %s", got)
-	}
-	_, err = config.Load(config.Options{Environ: []string{"VFAPI_ROADS_NATIONAL_MOTORWAY_FAMILIES=autobahn,Bad Name"}})
-	assertRefused(t, err, "fails the family rule")
 }

@@ -37,6 +37,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/fixtures"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
@@ -75,7 +76,7 @@ var (
 var db *pgtest.DB
 
 func TestMain(m *testing.M) {
-	answerseed.Use()
+	answerseed.Use(answers.Registered{Source: "roads_alpha", Answers: []byte(`{"scope": "national", "reads": ["national"]}`)})
 	flag.Parse()
 	// Starting the container is setup, outside every test body's bound.
 	// Seeding the fixture set is setup too: done in the first test body
@@ -106,7 +107,6 @@ func TestMain(m *testing.M) {
 func load(t *testing.T) (*config.Config, *store.Store) {
 	t.Helper()
 	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + examplePepper,
-		"VFAPI_ROADS_NATIONAL_MOTORWAY_FAMILIES=roads_alpha",
 		"VFAPI_REFRESH_SOURCES_FILE=" + filepath.Join(root, "test", "live", "registry.json")}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)

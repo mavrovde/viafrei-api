@@ -82,14 +82,14 @@ func translating(c *cacheFake, f TranslationFill) *Service {
 	if c != nil {
 		repos.Translations = c
 	}
-	return New(repos, Settings{UntranslatedFamilies: []string{"traffic_berlin"}, StreetNearM: 150, StreetReads: 2}, time.Now)
+	return New(repos, Settings{StreetNearM: 150, StreetReads: 2}, time.Now)
 }
 
 func text(s string) *string { return &s }
 
 // A message is translated only in a language other than German asked, from
-// a family the platform's licence list permits and the settings do not
-// leave untranslated: done from the cache, its names filled back into the
+// a source whose licence permits it and whose facts do not leave it
+// untranslated: done from the cache, its names filled back into the
 // masked translation, pending with its missing masked sentences handed to
 // the fill, the rows read touched, in one read; the road operator's items
 // carry no note and are never translated, nor a text the entry rule
@@ -105,7 +105,7 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 		{Family: "traffic_bw", Description: text("Die A1 ist gesperrt.")},
 		{Family: "nms_events"},
 		{Family: roads.MotorwayFamily, Description: text("Die A1 ist gesperrt.")},
-		{Family: "traffic_berlin", Description: text("Die A1 ist gesperrt.")},
+		{Family: "left_untranslated", Description: text("Die A1 ist gesperrt.")},
 		{Family: "nms_events", Description: text("null - null")},
 	}
 	s.translateSituations(WithMessageLanguage(context.Background(), "fr"), items, "")

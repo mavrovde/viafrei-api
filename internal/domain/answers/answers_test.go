@@ -140,13 +140,27 @@ func TestANewSourceIsReadByItsRows(t *testing.T) {
 	}
 }
 
-// TestAWrongFieldIsNamedAndHidesNothing walks every field: a value of
-// another type, or one that is not known, is named and has its default, or
-// the value that hides no closure and no warning.
-func TestAWrongFieldIsNamedAndHidesNothing(t *testing.T) {
-	hides := map[string]func(answers.Facts) bool{
-		"closure_in_text": func(f answers.Facts) bool { return f.ClosureInText }, "live_caveat": func(f answers.Facts) bool { return f.LiveCaveat }, "never_translate": func(f answers.Facts) bool { return f.NeverTranslate }, "states_change": func(f answers.Facts) bool { return f.StatesChange },
-	}
+// restricting are the fields whose default is the more permissive side, each
+// with whether f has the restricting value.
+var restricting = map[string]func(f answers.Facts) bool{
+	"never_translate":     func(f answers.Facts) bool { return f.NeverTranslate },
+	"states_change":       func(f answers.Facts) bool { return f.StatesChange },
+	"closure_in_text":     func(f answers.Facts) bool { return f.ClosureInText },
+	"live_caveat":         func(f answers.Facts) bool { return f.LiveCaveat },
+	"permit":              func(f answers.Facts) bool { return f.Permit },
+	"end_is_next_read":    func(f answers.Facts) bool { return f.EndIsNextRead },
+	"time_is_publication": func(f answers.Facts) bool { return f.TimeIsPublication },
+	"by_location_code":    func(f answers.Facts) bool { return f.ByLocationCode },
+	"current_only":        func(f answers.Facts) bool { return f.CurrentOnly },
+	"reading_max_age_s":   func(f answers.Facts) bool { return f.ReadingMaxAgeS == 1 },
+	"list_kind":           func(f answers.Facts) bool { return f.ListKind == answers.ListYearlyStatistic },
+	"relayed":             func(f answers.Facts) bool { return f.NeverTranslate && f.Relayed == nil },
+}
+
+// TestAWrongFieldIsNamedAndRestricts walks every field: a value of another
+// form is named and has its default, or, where the default is the more
+// permissive side, the restricting value; null is no value there either.
+func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 	for field, values := range map[string][]string{
 		"rank": {`"1"`, `1.5`}, "land": {`"17"`, `5`}, "scope": {`"world"`}, "reads": {`["everything"]`, `"road_status"`}, "own_headline": {`"yes"`}, "never_translate": {`1`}, "states_change": {`1`},
 		"public_name": {`""`, `7`}, "copies": {`[{"source": "s", "by": "id"}]`, `[{"source": "x", "by": "luck"}]`, `[{"by": "id"}]`, `"x"`},
@@ -162,18 +176,29 @@ func TestAWrongFieldIsNamedAndHidesNothing(t *testing.T) {
 			if !slices.Equal(wrong, []string{field}) {
 				t.Errorf("%s = %s: named %v", field, v, wrong)
 			}
-			if on := hides[field]; on != nil && !on(f) {
-				t.Errorf("%s = %s hides something", field, v)
+			if on := restricting[field]; on != nil && !on(f) {
+				t.Errorf("%s = %s does not restrict", field, v)
 			} else if on == nil && (f.Rank != answers.DefaultRank || f.Plan != answers.PlanNone || f.Strategy || f.CurrentOnly || f.PublicName != "s" || f.Copies != nil || f.ParkingTwins != nil || f.Reads != nil || f.ReadingMaxAgeS != 0) {
 				t.Errorf("%s = %s: %+v", field, v, f)
 			}
 		}
-		if _, wrong := answers.Read("s", []byte(`{"`+field+`": null}`)); field != "no_such_field" && wrong != nil {
+		f, wrong := answers.Read("s", []byte(`{"`+field+`": null}`))
+		if on := restricting[field]; on != nil && (!on(f) || !slices.Equal(wrong, []string{field})) {
+			t.Errorf("%s null does not restrict: %v", field, wrong)
+		} else if on == nil && field != "no_such_field" && wrong != nil {
 			t.Errorf("%s null: %v", field, wrong)
 		}
 	}
-	if _, wrong := answers.Read("s", []byte(`[]`)); !slices.Equal(wrong, []string{"answers"}) {
-		t.Errorf("no object: %v", wrong)
+	for _, object := range []string{`[]`, `null`, `"x"`, `{`} {
+		f, wrong := answers.Read("s", []byte(object))
+		if !slices.Equal(wrong, []string{"answers"}) {
+			t.Errorf("%s: %v", object, wrong)
+		}
+		for field, on := range restricting {
+			if !on(f) {
+				t.Errorf("%s does not restrict %s", object, field)
+			}
+		}
 	}
 	if _, wrong := answers.NewSet([]answers.Registered{{Source: "s", Answers: []byte(`{"rank": "x"}`)}}); len(wrong["s"]) != 1 {
 		t.Errorf("the set names %v", wrong)
@@ -186,5 +211,17 @@ func TestUseReplacesTheSetTheProcessAnswersBy(t *testing.T) {
 	defer answers.Use(before)
 	if !answers.Of("one").Permit || answers.Current() != s {
 		t.Error("the set in use is not the one given")
+	}
+}
+
+// TestAForbiddenTranslationOutranksTheLicence: never_translate forbids what
+// the licence permits, and one that is not of its form forbids too.
+func TestAForbiddenTranslationOutranksTheLicence(t *testing.T) {
+	for object, want := range map[string]bool{`{}`: true, `{"never_translate": false}`: true, `{"never_translate": true}`: false, `{"never_translate": "no"}`: false,
+		`{"never_translate": null}`: false, `[]`: false} {
+		s, _ := answers.NewSet([]answers.Registered{{Source: "s", MayTranslate: true, Answers: []byte(object)}})
+		if got := s.MayTranslate("s"); got != want {
+			t.Errorf("%s: %v", object, got)
+		}
 	}
 }

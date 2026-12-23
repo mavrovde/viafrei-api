@@ -3,7 +3,6 @@ package wire_test
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,9 +21,7 @@ func TestTranslationSettingsAreThePlatformsByDefault(t *testing.T) {
 	if got := wire.TranslationSettings(cfg); got != want {
 		t.Fatalf("settings %+v", got)
 	}
-	if cfg.Translation.Timeout != 1800*time.Millisecond || cfg.Translation.TranslatorURL != "" ||
-		!slices.Equal(cfg.Translation.UntranslatedFamilies, []string{"mobilithek_traffic_bw"}) ||
-		!slices.Equal(wire.FeatureSettings(cfg).UntranslatedFamilies, []string{"mobilithek_traffic_bw"}) {
+	if cfg.Translation.Timeout != 1800*time.Millisecond || cfg.Translation.TranslatorURL != "" {
 		t.Fatalf("translation %+v", cfg.Translation)
 	}
 }

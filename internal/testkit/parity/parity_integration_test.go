@@ -30,6 +30,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 	"github.com/mavrovde/viafrei-api/internal/fixtures"
@@ -55,7 +56,7 @@ const testBound = 2 * time.Second
 var db *pgtest.DB
 
 func TestMain(m *testing.M) {
-	answerseed.Use()
+	answerseed.Use(answers.Registered{Source: "roads_alpha", Answers: []byte(`{"scope": "national", "reads": ["national"]}`)})
 	flag.Parse()
 	// Starting the container is setup, outside every test body's bound.
 	// Generating and loading the questions' fixture rows is setup too: it
@@ -409,7 +410,6 @@ func ownerCount(t *testing.T, q string, args ...any) int {
 func open(t *testing.T) asker {
 	t.Helper()
 	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + parityPepper,
-		"VFAPI_ROADS_NATIONAL_MOTORWAY_FAMILIES=roads_alpha",
 		"VFAPI_REFRESH_SOURCES_FILE=" + liveSources}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)

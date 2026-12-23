@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 )
 
@@ -356,10 +357,10 @@ type ContextRow struct {
 	Flagged    *int
 }
 
-// OccupancyCaveatFamilies are the families whose publisher warns about its
+// HasOccupancyCaveat reports whether the family's publisher warns about its
 // live figures: the warning (its register condition) is shown only with a
 // figure of theirs.
-var OccupancyCaveatFamilies = []string{"hh_parkhaeuser", "park_dortmund_portal"}
+func HasOccupancyCaveat(family string) bool { return answers.Of(family).LiveCaveat }
 
 // Around is what a parking answer carries beside its list: per listed site
 // the amenities near it, the OpenStreetMap car parks (nil when not asked)

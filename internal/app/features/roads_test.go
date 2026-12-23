@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -186,14 +187,8 @@ func roadService(f *roadFake) *features.Service {
 	}
 	f.reg = roadRegister
 	return features.New(features.Repositories{Register: f, Roads: f},
-		features.Settings{Language: "en", EndedRetention: 24 * time.Hour, PlannedWorks: plannedWorks}, func() time.Time { return now })
+		features.Settings{Language: "en", EndedRetention: 24 * time.Hour}, func() time.Time { return now })
 }
-
-// plannedWorks are the families of planned works of each class in the
-// tests: a motorway and a place read r2, a federal road and a Land r1, a
-// state road both (r9 is not in the register).
-var plannedWorks = features.PlannedWorks{Motorway: []string{"r2", "r9"}, Federal: []string{"r1", "r9"},
-	State: []string{"r1", "r2"}, Place: []string{"r2", "r9"}, Land: []string{"r1", "r9"}}
 
 var (
 	roadsScope   = []access.Scope{"roads"}
@@ -461,7 +456,7 @@ func TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass(t *testing.T) {
 		// count as works when it lists what starts, whatever the class
 		// asked; a place's is not.
 		if want := c.q.State != ""; (len(f.gotFams.MotorwayPlans) > 0) != want ||
-			(want && !slices.Equal(f.gotFams.MotorwayPlans, plannedWorks.Motorway)) {
+			(want && !slices.Equal(f.gotFams.MotorwayPlans, features.PlannedWorksOf(answers.Current()).Motorway)) {
 			t.Errorf("%+v: motorway plans %v", c.q, f.gotFams.MotorwayPlans)
 		}
 	}
@@ -497,10 +492,10 @@ func TestALandWindowReadsTheMotorwayPlanningFamilies(t *testing.T) {
 	for _, cl := range [][]roads.Class{nil, {roads.ClassMotorway}, {roads.ClassFederal}} {
 		f := &roadFake{fake: &fake{}}
 		svc := features.New(features.Repositories{Register: f, Roads: f},
-			features.Settings{Language: "en", EndedRetention: 24 * time.Hour, PlannedWorks: p}, func() time.Time { return now })
+			features.Settings{Language: "en", EndedRetention: 24 * time.Hour}, func() time.Time { return now })
 		f.reg = roadRegister
 		if _, err := svc.RoadConditions(context.Background(), key("consumer", roadsScope, "r1"), roads.AreaQuery{State: "05", Classes: cl, Filter: roads.Filter{Ahead: true}}); err != nil ||
-			!slices.Equal(f.gotFams.MotorwayPlans, motorway) {
+			!slices.Equal(f.gotFams.MotorwayPlans, features.PlannedWorksOf(answers.Current()).Motorway) {
 			t.Errorf("%v: motorway plans %v: %v", cl, f.gotFams.MotorwayPlans, err)
 		}
 	}

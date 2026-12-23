@@ -344,7 +344,7 @@ func catalogueChargingPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fa
 func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
 	var read []string
 	for _, f := range families {
-		if _, ok := catalogue.RoadPageFamilies[f]; ok {
+		if _, ok := catalogue.RoadPageLand(f); ok {
 			read = append(read, f)
 		}
 	}
@@ -372,7 +372,8 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 		if next != nil && next.After(now) && (changes.IsZero() || next.Before(changes)) {
 			changes = *next
 		}
-		id, ok := catalogue.RoadPageID(key, catalogue.RoadPageFamilies[family])
+		land, _ := catalogue.RoadPageLand(family)
+		id, ok := catalogue.RoadPageID(key, land)
 		if !ok {
 			return nil
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -145,7 +146,7 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 // and warning in the scope with the sight of every group read.
 //
 // An answer over a window ahead (ahead) reads only the families of planned
-// works asked about (planned: Settings.PlannedWorks of the road's class or
+// works asked about (planned: PlannedWorksOf of the road's class or
 // of a place) and no weather warning, as the platform's roadworks-ahead
 // answer reads the planned works of the road's class, or of a place, alone;
 // its lamp sees those families alone.
@@ -311,7 +312,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		return Conditions{}, err
 	}
 	q.Road = road.Ref
-	onRoad := func([]access.Terms) []string { return s.set.PlannedWorks.OnRoad(road.Class) }
+	onRoad := func([]access.Terms) []string { return PlannedWorksOf(answers.Current()).OnRoad(road.Class) }
 	c, err := s.conditions(ctx, key, q.Ahead, onRoad, "", func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsOnRoad(ctx, q, fams, now)
 	})
@@ -431,13 +432,14 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 // (FR-ROAD-006), with the lamp over every situation in the scope and every
 // weather warning in force there, as a Land's answer (q.State) has it.
 func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (Conditions, error) {
-	planned := s.set.PlannedWorks.Around
+	works := PlannedWorksOf(answers.Current())
+	planned := works.Around
 	if q.State != "" {
-		planned = func([]access.Terms) []string { return s.set.PlannedWorks.InLand(q.Classes) }
+		planned = func([]access.Terms) []string { return works.InLand(q.Classes) }
 	}
 	return s.conditions(ctx, key, q.Ahead, planned, q.Place, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		if q.State != "" {
-			fams.MotorwayPlans = s.set.PlannedWorks.Motorway
+			fams.MotorwayPlans = works.Motorway
 		}
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)
 	})

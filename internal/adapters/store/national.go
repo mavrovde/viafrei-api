@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 )
 
@@ -316,7 +317,7 @@ func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, familie
 	case "energy":
 		args = append(args, int(fuelWindow.Seconds()))
 	case "roads":
-		args = append(args, s.motorwayFamilies)
+		args = append(args, answers.Current().Reading(answers.ReadNational))
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]national.Row, error) {
 		rows, _ := run(ctx, tx, sql, args...)
@@ -332,7 +333,3 @@ func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, familie
 		})
 	})
 }
-
-// NationalMotorwayFamilies are the families whose situations the national
-// picture counts on the motorways (roads.national_motorway_families).
-func (s *Store) NationalMotorwayFamilies() []string { return s.motorwayFamilies }

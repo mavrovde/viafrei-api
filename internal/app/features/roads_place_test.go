@@ -27,7 +27,7 @@ func placeService(f *roadFake) *features.Service {
 	f.fake = &fake{}
 	f.reg = placeRegister
 	return features.New(features.Repositories{Register: f, Roads: f},
-		features.Settings{Language: "en", EndedRetention: 24 * time.Hour, PlannedWorks: plannedWorks}, func() time.Time { return now })
+		features.Settings{Language: "en", EndedRetention: 24 * time.Hour}, func() time.Time { return now })
 }
 
 // A situation's junctions are read only by a key that may read the

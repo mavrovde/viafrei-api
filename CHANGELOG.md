@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.23.0](https://github.com/mavrovde/viafrei-api/compare/v2.22.0...v2.23.0) (2026-12-23)
+
+
+### Added
+
+* city traffic, road context and coach departures around a position, and the parking forecast ([#544](https://github.com/mavrovde/viafrei-api/issues/544)) ([eeab7de](https://github.com/mavrovde/viafrei-api/commit/eeab7dea9bd5f913c72ccf46d342f25d24c73285))
+
 ## [2.22.0](https://github.com/mavrovde/viafrei-api/compare/v2.21.0...v2.22.0) (2026-12-23)
 
 

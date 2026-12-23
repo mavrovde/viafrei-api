@@ -82,7 +82,8 @@ func TestTheAnswersOfASourceAreReadWhileTheServiceRuns(t *testing.T) {
 func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	var got *answers.Set
-	st, _ := private(t)
+	st, cp := private(t)
+	ownerExec(t, cp, answerseed.SourcesSQL())
 	st.WithAnswers(func(s *answers.Set) { got = s })
 	if _, err := st.Register(bounded(t)); err != nil {
 		t.Fatal(err)
@@ -129,12 +130,12 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	read(st)
 	// A service that starts without the values finds a source of road messages by
 	// its rows; one with tables of its own (the motorways') is known by its
 	// values alone.
 	const plans, messages = "roadworks_akd", "traffic_nrw"
-	ownerExec(t, cp, eventOf(messages))
+	ownerExec(t, cp, answerseed.SourcesSQL(), eventOf(messages))
+	read(st)
 	// The warnings' source, and the name a plan has for it.
 	const warns, warnsAs = "dwd-warnungen-gemeinden", "dwd_warnings"
 	ownerExec(t, cp, warningOf(warns))

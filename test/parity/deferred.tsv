@@ -132,3 +132,34 @@ C	getPlaceOverview	extra	data.charging.sites[*].alsoFamilies	the other sources t
 C	listParkingOptions	extra	data[*].occupancy.sourceFamily	the source of the occupancy report, which may be another than the site's; its attribution already credited it
 C	listMotorwayParking	extra	data[*].occupancy.sourceFamily	the source of the occupancy report, which may be another than the site's; its attribution already credited it
 C	getPlaceOverview	extra	data.parking.sites[*].occupancy.sourceFamily	the source of the occupancy report, which may be another than the site's; its attribution already credited it
+C	listChargingOptions	extra	data[*].fromRegister	whether the site is the national charging register's own record; a new field of the site
+C	getChargingSite	extra	data.fromRegister	whether the site is the national charging register's own record; a new field of the site
+C	getPlaceOverview	extra	data.charging.sites[*].fromRegister	whether the site is the national charging register's own record; a new field of the site
+C	listRoadConditions	extra	data.situations[*].motorwayOperator	whether the message is the motorway operator's own, by the facts of its source
+C	listRoadConditions	extra	data.situations[*].plannedOnly	whether the source publishes planned works alone, by its facts
+C	listRoadConditions	extra	data.situations[*].precedence	the order of the source among several that tell of one event, by its facts
+C	listRoadConditions	extra	data.situations[*].scope	the area the source speaks for, by its facts
+C	getMotorwayConditions	extra	data.situations[*].motorwayOperator	whether the message is the motorway operator's own, by the facts of its source
+C	getMotorwayConditions	extra	data.situations[*].plannedOnly	whether the source publishes planned works alone, by its facts
+C	getMotorwayConditions	extra	data.situations[*].precedence	the order of the source among several that tell of one event, by its facts
+C	getMotorwayConditions	extra	data.situations[*].scope	the area the source speaks for, by its facts
+C	listStateRoadConditions	extra	data.situations[*].motorwayOperator	whether the message is the motorway operator's own, by the facts of its source
+C	listStateRoadConditions	extra	data.situations[*].plannedOnly	whether the source publishes planned works alone, by its facts
+C	listStateRoadConditions	extra	data.situations[*].precedence	the order of the source among several that tell of one event, by its facts
+C	listStateRoadConditions	extra	data.situations[*].scope	the area the source speaks for, by its facts
+C	listStationFacilities	extra	data.facilities[*].descriptionShown	false where the source's terms ask that its own description is not shown as the unit's name
+C	listStationFacilities	extra	data.facilities[*].label	what to call the unit where its own description is not shown: its number
+C	listSpeedCameras	extra	data.officialWithoutPoint	how many official checks of the place have no position
+C	listSources	extra	data[*].changesNote	what was changed in the publisher's data; a new field of the list of sources
+C	listSources	extra	data[*].conditions	the conditions of its use, in every language held; a new field of the list of sources
+C	listSources	extra	data[*].creditParts	further sources a row of this source may also be credited to; a new field of the list of sources
+C	listSources	extra	data[*].databaseName	the name of the database, where the licence asks for it; a new field of the list of sources
+C	listSources	extra	data[*].exportUrl	where the share-alike database is offered; a new field of the list of sources
+C	listSources	extra	data[*].licenceTextUrl	the licence's own text; a new field of the list of sources
+C	listSources	extra	data[*].licenceUrlKind	what the licence's link leads to: its text, a statute, the source's own terms or a page of the provider; a new field of the list of sources
+C	listSources	extra	data[*].publisherName	the publisher's name alone; a new field of the list of sources
+C	listSources	extra	data[*].shown	whether its rows are shown; a new field of the list of sources
+C	listSources	extra	data[*].sourceName	the offer's name alone; a new field of the list of sources
+C	listSources	extra	data[*].summaryText	the credit to use where the source's texts are shown summarised or translated; a new field of the list of sources
+C	listSources	extra	data[*].termsCheckedAt	the day its terms were last read; a new field of the list of sources
+C	listSources	extra	data[*].usage	how its rows are answered, by its facts; a new field of the list of sources

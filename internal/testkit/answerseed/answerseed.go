@@ -72,11 +72,17 @@ func SQL() string {
  where r.source_id = s.register_id;`
 }
 
-// SourcesSQL registers the seeded sources whose row the register of a test
-// database has (register, else the source's own name) and that no fixture
-// registered, so each is a source with its values (SQL) as in production.
-func SourcesSQL() string {
-	return `select vf_test.seed_older(v.key, coalesce(v.value ->> 'register', v.key)) from ` + seedRows() + `;`
+// SourcesSQL registers the seeded sources only, or every one without only,
+// whose row the register of a test database has (register, else the source's
+// own name) and that no fixture registered, and writes their values (SQL): a
+// test of the whole register reads it as in production.
+func SourcesSQL(only ...string) string {
+	where := ""
+	if len(only) > 0 {
+		where = ` where v.key in ('` + strings.Join(only, "', '") + `')`
+	}
+	return `select vf_test.seed_older(v.key, coalesce(v.value ->> 'register', v.key)) from ` + seedRows() + where + `;
+` + SQL()
 }
 
 // Set is the set of the seeded sources and of more.

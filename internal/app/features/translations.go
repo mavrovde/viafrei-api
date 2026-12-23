@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -22,11 +23,17 @@ type TranslationCache interface {
 	// StreetsNear reads the nearest street within maxM metres of each
 	// point, by its key (the platform's road card's street read).
 	StreetsNear(ctx context.Context, keys []string, at []geo.Point, maxM float64) (map[string]string, error)
+	// NewMessages reads up to limit publishers' messages of the families in
+	// force at now, as an answer lists each, that changed or came into
+	// force after since, the newest first.
+	NewMessages(ctx context.Context, families []string, now, since time.Time, limit int) ([]roads.Situation, error)
 }
 
 // TranslationFill is the background fill: the sentences an answer misses
-// are handed to it, never awaited, and the rows it read are touched.
+// are handed to it, never awaited, and the rows it read are touched. Early
+// hands over those no answer has shown yet, in the place of the ones before.
 type TranslationFill interface {
+	Early(langs []string, jobs []translation.Job)
 	Enqueue(translation.Job) translate.Result
 	Touch(lang, model string, keys []string)
 }
@@ -59,25 +66,11 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	if !ok {
 		return out
 	}
-	plans := make([]*translation.Plan, len(msgs))
-	whole := make([]translation.Plan, len(msgs))
-	notes := make([]string, len(msgs))
-	names := make([]translation.NameSet, len(msgs))
+	plans := make([]*planned, len(msgs))
 	var keys []string
 	for i, m := range msgs {
-		note := s.plannable(m)
-		if note == nil {
-			continue
-		}
-		notes[i] = *note
-		names[i] = translation.NamesOf(m.Row)
-		p := planMessage(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names[i])
-		plans[i] = &p
-		whole[i] = planWhole(*note, lang, names[i])
-		for _, k := range wanted(p, whole[i]) {
-			if !slices.Contains(keys, k) {
-				keys = append(keys, k)
-			}
+		if plans[i] = s.plan(m, lang); plans[i] != nil {
+			keys = plans[i].wanted(keys)
 		}
 	}
 	fill := s.repos.TranslationFill
@@ -99,6 +92,9 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		default:
 			cached = got
 		}
+		if !gone {
+			s.readers.asked(lang)
+		}
 		if len(cached) > 0 {
 			read := slices.Sorted(maps.Keys(cached))
 			fill.Touch(lang, model, read)
@@ -108,16 +104,11 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		if p == nil {
 			continue
 		}
-		text, missing, done := p.Assemble(cached)
-		if !done {
-			if t, _, held := whole[i].Assemble(cached); held {
-				text, done = t, true
-			}
-		}
-		terms, outside := translation.TermsOf(notes[i], lang, names[i])
+		text, missing, done := p.assemble(cached)
+		terms, outside := translation.TermsOf(p.note, lang, p.names)
 		switch {
 		case done:
-			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.Keys()) > 0, Terms: terms}
+			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.lines.Keys()) > 0, Terms: terms}
 		case fill == nil || slices.ContainsFunc(missing, overLimit):
 			// no fill, or a sentence no translation could carry: German
 			out[i] = &translation.Result{State: translation.None, Lang: lang, Terms: terms, LeftOut: outside}
@@ -125,7 +116,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		default:
 			for _, m := range missing {
-				fill.Enqueue(translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots), Kinds: m.Masked.Kinds()})
+				fill.Enqueue(jobOf(m, lang))
 			}
 			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		}
@@ -133,14 +124,54 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	return out
 }
 
-// wanted are the keys to read for a message: its plan's and, when that has
-// any, those of its whole text, which may be held from before.
-func wanted(p, whole translation.Plan) []string {
-	keys := p.Keys()
-	if len(keys) == 0 {
+// planned is a message's note as it is planned in a language: line by line,
+// and as one text, as its held translations were asked before.
+type planned struct {
+	note         string
+	names        translation.NameSet
+	lines, whole translation.Plan
+}
+
+// plan plans a message in lang; nil when it is not planned (plannable).
+func (s *Service) plan(m translation.Message, lang string) *planned {
+	note := s.plannable(m)
+	if note == nil {
 		return nil
 	}
-	return slices.Concat(keys, whole.Keys())
+	names := translation.NamesOf(m.Row)
+	return &planned{*note, names, planMessage(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names), planWhole(*note, lang, names)}
+}
+
+// wanted is keys with those to read for the message: its lines' and, when
+// these have any, those of its whole text, which may be held from before.
+func (p *planned) wanted(keys []string) []string {
+	own := p.lines.Keys()
+	if len(own) == 0 {
+		return keys
+	}
+	for _, k := range slices.Concat(own, p.whole.Keys()) {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// assemble is the message's text from the cached sentences, those its lines
+// miss, and whether it is whole.
+func (p *planned) assemble(cached map[string]string) (string, []translation.Sentence, bool) {
+	text, missing, done := p.lines.Assemble(cached)
+	if !done {
+		if t, _, held := p.whole.Assemble(cached); held {
+			return t, nil, true
+		}
+	}
+	return text, missing, done
+}
+
+// jobOf is a missing sentence as the fill takes it.
+func jobOf(m translation.Sentence, lang string) translation.Job {
+	return translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots), Kinds: m.Masked.Kinds()}
 }
 
 // cancelled reports whether ctx was cancelled: its caller went away. A
@@ -235,6 +266,19 @@ func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []trans
 // translate (roads.NoteTranslated: the road operator's, a city roadwork's)
 // is never translated.
 func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
+	msgs, asks := s.messagesOf(ctx, items, place)
+	s.streetsAt(ctx, asks, msgs)
+	res := s.translate(ctx, msgs)
+	for i := range items {
+		items[i].Translation = res[i]
+	}
+}
+
+// messagesOf are the messages of the situations as they are translated on
+// the page of place, one a situation (empty for one that is not), with the
+// point each asks the nearest street of; the situations' raw codes are
+// taken out first.
+func (s *Service) messagesOf(ctx context.Context, items []roads.Situation, place string) ([]translation.Message, []*geo.Point) {
 	for i := range items {
 		s.situationWithoutCodes(ctx, &items[i])
 	}
@@ -245,11 +289,7 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 			msgs[i] = translation.Message{Text: *v.Description, Family: v.Family, Row: rows[i]}
 		}
 	}
-	s.streetsAt(ctx, asks, msgs)
-	res := s.translate(ctx, msgs)
-	for i := range items {
-		items[i].Translation = res[i]
-	}
+	return msgs, asks
 }
 
 // wordHeadlines words the headline of every traffic message of items in

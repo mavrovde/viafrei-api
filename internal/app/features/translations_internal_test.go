@@ -34,6 +34,13 @@ type cacheFake struct {
 	asked     [][]string
 	at        []geo.Point
 	maxM      float64
+	// news are the new messages, newsErr their read's error, and newOf,
+	// newSince and newLimit what was asked of it.
+	news     []roads.Situation
+	newsErr  error
+	newOf    []string
+	newSince time.Duration
+	newLimit int
 }
 
 func (c *cacheFake) StreetsNear(_ context.Context, keys []string, at []geo.Point, maxM float64) (map[string]string, error) {
@@ -65,9 +72,22 @@ func (c *cacheFake) Translations(_ context.Context, lang, model string, keys []s
 	return out, nil
 }
 
+func (c *cacheFake) NewMessages(_ context.Context, families []string, now, since time.Time, limit int) ([]roads.Situation, error) {
+	c.newOf, c.newSince, c.newLimit = families, now.Sub(since), limit
+	return slices.Clone(c.news), c.newsErr
+}
+
 type fillFake struct {
-	jobs    []translation.Job
-	touched []string
+	jobs      []translation.Job
+	touched   []string
+	langs     []string
+	early     []translation.Job
+	handOvers int
+}
+
+func (f *fillFake) Early(langs []string, jobs []translation.Job) {
+	f.langs, f.early = langs, jobs
+	f.handOvers++
 }
 
 func (f *fillFake) Enqueue(j translation.Job) translate.Result {

@@ -311,19 +311,25 @@ func behaviours() map[string]behaviour {
 				"VFAPI_TRANSLATION_WRITER_CONNECTION_SHARE=" + strconv.Itoa(c.Translation.WriterConnectionShare)}})
 			return fmt.Sprint(err == nil)
 		}},
-		"translation.workers":       {"2", translationFill},
-		"translation.queue_max":     {"50", translationFill},
-		"translation.failure_cool":  {"2h", translationFill},
-		"translation.refused_cool":  {"48h", translationFill},
-		"translation.retry_cool":    {"30s", translationFill},
-		"translation.cooling_max":   {"100", translationFill},
-		"translation.wait_poll":     {"200ms", translationFill},
-		"translation.wait_asks":     {"5", translationFill},
-		"translation.ask_time":      {"4s", translationFill},
-		"translation.touch_flush":   {"30s", translationFill},
-		"translation.touched_max":   {"100", translationFill},
-		"translation.drain_timeout": {"3s", translationFill},
-		"translation.stats_every":   {"0s", translationFill},
+		"translation.workers":               {"2", translationFill},
+		"translation.queue_max":             {"50", translationFill},
+		"translation.failure_cool":          {"2h", translationFill},
+		"translation.refused_cool":          {"48h", translationFill},
+		"translation.retry_cool":            {"30s", translationFill},
+		"translation.cooling_max":           {"100", translationFill},
+		"translation.wait_poll":             {"200ms", translationFill},
+		"translation.wait_asks":             {"5", translationFill},
+		"translation.ask_time":              {"4s", translationFill},
+		"translation.early_calls":           {"40", translationFill},
+		"translation.early_languages":       {"4", translationEarly},
+		"translation.early_every":           {"2m", translationEarly},
+		"translation.early_window":          {"1h", translationEarly},
+		"translation.early_messages":        {"100", translationEarly},
+		"translation.early_language_memory": {"12h", translationEarly},
+		"translation.touch_flush":           {"30s", translationFill},
+		"translation.touched_max":           {"100", translationFill},
+		"translation.drain_timeout":         {"3s", translationFill},
+		"translation.stats_every":           {"0s", translationFill},
 		"translation.untranslated_families": {"a,b", func(_ *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).UntranslatedFamilies)
 		}},
@@ -780,6 +786,12 @@ func translationPool(t *testing.T, c *config.Config) string {
 // translationFill is the fill's queue settings.
 func translationFill(_ *testing.T, c *config.Config) string {
 	return fmt.Sprintf("%+v", wire.TranslationSettings(c))
+}
+
+// translationEarly is the settings of the pass that translates new messages
+// before an answer shows them.
+func translationEarly(_ *testing.T, c *config.Config) string {
+	return fmt.Sprintf("%+v", wire.FeatureSettings(c).Early)
 }
 
 func accessPool(t *testing.T, c *config.Config) string {

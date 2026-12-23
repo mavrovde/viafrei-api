@@ -32,6 +32,11 @@
 //     Settings.RetryCool.
 //   - One model at a time where it can. The next job is one whose route
 //     ends in the model just used, when one waits.
+//   - Visitors first. Sentences no answer has shown yet (Early) wait in a
+//     list of their own, served one at a time and only while no sentence an
+//     answer showed waits or is in flight, within Settings.EarlyCalls calls
+//     an hour; one under way lets go before its next call when such a
+//     sentence comes, and becomes a visitor's own when an answer shows it.
 //   - Touches. The rows an answer read have their last use moved at most
 //     once a day each, written every Settings.TouchFlush.
 //   - Drains on shutdown. Once the queue's context ends no sentence is
@@ -47,6 +52,7 @@ package translate
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -77,6 +83,9 @@ type Writer interface {
 // Settings bound the queue.
 type Settings struct {
 	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers int
+	// EarlyCalls is the most calls an hour for sentences no answer has
+	// shown yet (Early); 0: none.
+	EarlyCalls int
 	// AskTime is how long one ask may hold the row's lock before it begins
 	// no other call: it is held in a transaction, which the database ends
 	// when it idles too long.
@@ -104,11 +113,20 @@ const (
 // a form after the brackets. RescuedTogether are those no form carried
 // until placeholders that belong together were written as one
 // (translation.Group), and TogetherCalls the calls made for them.
+//
+// The Early counts are of the sentences no answer had shown (Early), none of
+// them in the counts before: queued (again after it was left), and of these
+// stored, refused and failed; Left is one given up for the next hand-over,
+// because its row is another process's, a visitor's sentence came or the
+// hour's calls were spent; Calls the translator calls made for them. One an answer shows
+// meanwhile is counted as a visitor's from then on.
 type Counts struct {
 	Stored, Refused, Failed, Full, Skipped int
 	Shown, Queued, Joined, Held, Stopped   int
 	RescuedCurly, RescuedX, FormCalls      int
 	RescuedTogether, TogetherCalls         int
+	EarlyQueued, EarlyStored, EarlyRefused int
+	EarlyFailed, EarlyLeft, EarlyCalls     int
 }
 
 // Queue is the background fill.
@@ -134,6 +152,18 @@ type Queue struct {
 	idle      chan struct{}
 	n         Counts
 	reported  Counts
+	// shown are the sentences answers showed pending in the window, each
+	// once, at most Settings.CoolingMax.
+	shown map[string]bool
+	// early are the sentences no answer has shown yet, in their order, and
+	// earlyJobs these by id; earlyNow the one in flight, empty for none;
+	// earlyCalls when the calls of the last hour were made; earlyLangs the
+	// languages they were chosen for.
+	early      []string
+	earlyJobs  map[string]translation.Job
+	earlyNow   string
+	earlyCalls []time.Time
+	earlyLangs []string
 	// ctx is the queue's: its end stops it (no sentence begun, none asked
 	// again). inflight is the context of the calls in flight, ended only by
 	// abort.
@@ -156,7 +186,7 @@ func New(ctx context.Context, w Writer, tr Translator, set Settings, now func() 
 			}
 		},
 		jobs: map[string]translation.Job{}, busy: map[string]bool{}, cooling: map[string]time.Time{},
-		touches: map[string]map[string]bool{}, touched: map[string]string{}, lastFlush: now()}
+		touches: map[string]map[string]bool{}, touched: map[string]string{}, shown: map[string]bool{}, lastFlush: now()}
 }
 
 // WithSleep replaces the pause between two asks (the tests' door).
@@ -180,6 +210,14 @@ func (q *Queue) Enqueue(j translation.Job) Result {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.n.Shown++
+	if q.set.StatsEvery > 0 && len(q.shown) < q.set.CoolingMax {
+		q.shown[id] = true
+	}
+	if q.earlyNow == id {
+		// asked already for nobody: from now on for this visitor
+		q.jobs[id], q.earlyNow = j, ""
+		q.kick()
+	}
 	if _, ok := q.jobs[id]; ok {
 		q.n.Joined++
 		return InFlight
@@ -196,10 +234,85 @@ func (q *Queue) Enqueue(j translation.Job) Result {
 		return Full
 	}
 	q.n.Queued++
+	q.dropEarly(id)
 	q.jobs[id] = j
 	q.order = append(q.order, id)
 	q.kick()
 	return Queued
+}
+
+// Early hands over the sentences no answer has shown yet, the most wanted
+// first, with the languages they were chosen for: they take the place of
+// those handed over before that still wait, so one no longer wanted is not
+// asked. One a visitor waits for, one in flight and one cooling are left
+// out, and so are those over Settings.MaxPending.
+func (q *Queue) Early(langs []string, jobs []translation.Job) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	was := q.earlyJobs
+	q.early, q.earlyJobs, q.earlyLangs = nil, map[string]translation.Job{}, langs
+	for _, j := range jobs {
+		if len(q.early) >= q.set.MaxPending {
+			break
+		}
+		id := idOf(j.Lang, j.Key)
+		_, served := translation.Routes[j.Lang]
+		_, shown := q.jobs[id]
+		_, twice := q.earlyJobs[id]
+		if !served || shown || twice || j.Slots > translation.MaxSlots || q.earlyNow == id || q.cooling[id].After(q.now()) {
+			continue
+		}
+		if _, ok := was[id]; !ok {
+			q.n.EarlyQueued++
+		}
+		q.early, q.earlyJobs[id] = append(q.early, id), j
+	}
+	q.kick()
+}
+
+// dropEarly takes a sentence out of those no answer has shown. Under q.mu.
+func (q *Queue) dropEarly(id string) {
+	if _, ok := q.earlyJobs[id]; ok {
+		delete(q.earlyJobs, id)
+		q.early = slices.DeleteFunc(q.early, func(e string) bool { return e == id })
+	}
+}
+
+// earlyLeft is how many calls for sentences no answer has shown may still
+// be made in the hour before now. Under q.mu.
+func (q *Queue) earlyLeft() int {
+	since := q.now().Add(-time.Hour)
+	q.earlyCalls = slices.DeleteFunc(q.earlyCalls, func(t time.Time) bool { return !t.After(since) })
+	return q.set.EarlyCalls - len(q.earlyCalls)
+}
+
+// mayCall is whether the asking's next call may be made: always for a
+// visitor's sentence; for one no answer has shown only while no visitor's
+// waits or is in flight, for it holds a writer connection the visitor's
+// needs, and while the hour's calls are not spent; and it is counted.
+func (q *Queue) mayCall(a *asking) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.earlyNow != a.id {
+		return true
+	}
+	if len(q.jobs) > 0 || q.earlyLeft() <= 0 {
+		return false
+	}
+	q.earlyCalls = append(q.earlyCalls, q.now())
+	q.n.EarlyCalls++
+	return true
+}
+
+// tally counts one sentence of the asking: in visitor, or in early while no
+// answer has shown it.
+func (q *Queue) tally(a *asking, visitor, early *int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.earlyNow == a.id {
+		visitor = early
+	}
+	*visitor++
 }
 
 // Touch records that an answer read the rows (lang, model, keys): each is
@@ -300,19 +413,29 @@ func (q *Queue) LogStats() {
 	n, was := q.n, q.reported
 	q.reported = n
 	pending, cooling := len(q.jobs), len(q.cooling)
+	shown, early, langs := len(q.shown), len(q.early), strings.Join(q.earlyLangs, ",")
+	clear(q.shown)
 	q.mu.Unlock()
 	q.log.Info("translation fill: the window's sentences", "kind", "translation_fill_stats", "window", q.set.StatsEvery.String(),
-		"shown_pending", n.Shown-was.Shown, "queued", n.Queued-was.Queued, "joined", n.Joined-was.Joined, "cooling_hit", n.Held-was.Held,
+		"shown_pending", n.Shown-was.Shown, "shown_sentences", shown, "queued", n.Queued-was.Queued, "joined", n.Joined-was.Joined, "cooling_hit", n.Held-was.Held,
 		"full", n.Full-was.Full, "stored", n.Stored-was.Stored, "refused", n.Refused-was.Refused, "failed", n.Failed-was.Failed,
 		"skipped", n.Skipped-was.Skipped, "stopped", n.Stopped-was.Stopped,
 		"rescued_curly", n.RescuedCurly-was.RescuedCurly, "rescued_x", n.RescuedX-was.RescuedX, "form_calls", n.FormCalls-was.FormCalls,
 		"rescued_together", n.RescuedTogether-was.RescuedTogether, "together_calls", n.TogetherCalls-was.TogetherCalls,
+		"early_queued", n.EarlyQueued-was.EarlyQueued, "early_stored", n.EarlyStored-was.EarlyStored, "early_refused", n.EarlyRefused-was.EarlyRefused,
+		"early_failed", n.EarlyFailed-was.EarlyFailed, "early_left", n.EarlyLeft-was.EarlyLeft, "early_calls", n.EarlyCalls-was.EarlyCalls,
+		"early_languages", langs, "early_now", early,
 		"pending_now", pending, "cooling_now", cooling)
 }
 
-// kick starts workers up to Settings.Workers while jobs wait. Under q.mu.
+// kick starts workers up to Settings.Workers while jobs wait, one of them
+// for the sentences no answer has shown. Under q.mu.
 func (q *Queue) kick() {
-	for q.running < min(q.set.Workers, len(q.jobs)) {
+	early := 0
+	if q.earlyNow != "" || len(q.early) > 0 && len(q.jobs) == 0 && q.earlyLeft() > 0 {
+		early = 1
+	}
+	for q.running < min(q.set.Workers, len(q.jobs)+early) {
 		if q.running == 0 {
 			q.idle = make(chan struct{})
 		}
@@ -322,15 +445,32 @@ func (q *Queue) kick() {
 }
 
 // pick is the oldest waiting job not in flight whose route ends in the
-// model just used, else the oldest. Under q.mu.
+// model just used, else the oldest; when none waits nor is in flight, one no
+// answer has shown is picked the same way, one at a time and within the
+// hour's calls. Under q.mu.
 func (q *Queue) pick() (string, translation.Job, bool) {
 	if q.ctx.Err() != nil {
 		// Shutting down: no new sentence is begun; those waiting are
 		// asked again by the next process's answers.
 		return "", translation.Job{}, false
 	}
+	if id := q.next(q.order, q.jobs); id != "" {
+		return id, q.jobs[id], true
+	}
+	if len(q.jobs) > 0 || q.earlyNow != "" || q.earlyLeft() <= 0 {
+		return "", translation.Job{}, false
+	}
+	id := q.next(q.early, q.earlyJobs)
+	job := q.earlyJobs[id]
+	q.dropEarly(id)
+	q.earlyNow = id
+	return id, job, id != ""
+}
+
+// next is the id of order pick takes; empty when none waits. Under q.mu.
+func (q *Queue) next(order []string, jobs map[string]translation.Job) string {
 	first := ""
-	for _, id := range q.order {
+	for _, id := range order {
 		if q.busy[id] {
 			continue
 		}
@@ -340,14 +480,11 @@ func (q *Queue) pick() (string, translation.Job, bool) {
 		if q.lastModel == "" {
 			break
 		}
-		if r := translation.Routes[q.jobs[id].Lang]; r[len(r)-1] == q.lastModel {
-			return id, q.jobs[id], true
+		if r := translation.Routes[jobs[id].Lang]; r[len(r)-1] == q.lastModel {
+			return id
 		}
 	}
-	if first == "" {
-		return "", translation.Job{}, false
-	}
-	return first, q.jobs[first], true
+	return first
 }
 
 func (q *Queue) work() {
@@ -366,21 +503,21 @@ func (q *Queue) work() {
 		q.busy[id] = true
 		q.mu.Unlock()
 
-		a := &asking{answers: map[string]translation.Outcome{}}
+		a := &asking{id: id, answers: map[string]translation.Outcome{}}
 		got := q.ensure(a, job, job.Lang)
 		for asked := 1; got.wait != "" && asked < q.set.WaitAsks; asked++ {
 			q.sleep(q.ctx, q.set.WaitPoll)
 			if q.ctx.Err() != nil {
 				// shutting down: not asked again; the next process's
 				// answers hand the sentence over again
-				q.count(func(n *Counts) { n.Stopped++ })
+				q.tally(a, &q.n.Stopped, &q.n.EarlyLeft)
 				got = outcome{stopped: true}
 				break
 			}
 			got = q.ensure(a, job, job.Lang)
 		}
 		if got.wait != "" {
-			q.count(func(n *Counts) { n.Failed++ })
+			q.tally(a, &q.n.Failed, &q.n.EarlyFailed)
 			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", got.wait, "model", got.model, "asks", q.set.WaitAsks)
 			got = outcome{retry: true}
 		}
@@ -388,6 +525,9 @@ func (q *Queue) work() {
 		q.mu.Lock()
 		delete(q.jobs, id)
 		delete(q.busy, id)
+		if q.earlyNow == id {
+			q.earlyNow = ""
+		}
 		for i, o := range q.order {
 			if o == id {
 				q.order = append(q.order[:i], q.order[i+1:]...)
@@ -395,7 +535,7 @@ func (q *Queue) work() {
 			}
 		}
 		switch {
-		case got.stopped:
+		case got.stopped, got.left:
 		case got.retry:
 			q.cool(id, q.now().Add(q.set.RetryCool))
 		case got.refused:
@@ -443,11 +583,13 @@ func (q *Queue) cool(id string, until time.Time) {
 }
 
 // outcome is ensure's answer: the text (ok), or a retry soon, or a wait
-// for an answer that is coming, or refused (the pinned model's own answer
+// for an answer that is coming, or left for the next hand-over (a sentence
+// no answer has shown), or refused (the pinned model's own answer
 // breaks a placeholder in every form, grouped too), or nothing (none of these).
 type outcome struct {
 	text               string
 	ok, retry, stopped bool
+	left               bool
 	refused            bool
 	wait, model        string
 }
@@ -459,7 +601,7 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 	model, _ := translation.CacheModel(lang)
 	have, found, err := q.w.Has(q.inflight, job.Key, lang, model)
 	if err != nil {
-		return q.stored(err)
+		return q.stored(a, err)
 	}
 	if found {
 		return outcome{text: have, ok: true}
@@ -488,12 +630,14 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 		switch {
 		case out.Reason == translation.Taken || out.Reason == translation.Loading || out.Reason == later:
 			got = outcome{wait: string(out.Reason), model: step}
+		case out.Reason == yielded:
+			got = q.leave(a)
 		case !out.OK():
-			q.count(func(n *Counts) { n.Failed++ })
+			q.tally(a, &q.n.Failed, &q.n.EarlyFailed)
 			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", string(out.Reason), "model", step)
 			got = outcome{retry: out.Reason == translation.Busy || out.Reason == translation.Timeout || out.Reason == translation.Unavailable}
 		case out.Model != translation.ModelVersion(step) || !intact:
-			q.count(func(n *Counts) { n.Refused++ })
+			q.tally(a, &q.n.Refused, &q.n.EarlyRefused)
 			why := "placeholders"
 			if out.Model != translation.ModelVersion(step) {
 				why = "model"
@@ -508,18 +652,17 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 		return "", false
 	})
 	if err != nil {
-		return q.stored(err)
+		return q.stored(a, err)
 	}
 	if !locked {
-		q.count(func(n *Counts) { n.Skipped++ })
-		return outcome{}
+		return q.leave(a)
 	}
 	if inserted {
 		if form != translation.Forms[0].Name {
 			q.log.Info("a translation the brackets broke was stored another way", "kind", "translation_rescued", "key", job.Key, "lang", lang, "model", model, "way", form)
 		}
+		q.tally(a, &q.n.Stored, &q.n.EarlyStored)
 		q.count(func(n *Counts) {
-			n.Stored++
 			switch form {
 			case "curly":
 				n.RescuedCurly++
@@ -533,6 +676,18 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 	return got
 }
 
+// leave is the outcome of a sentence not asked for now: another holds its
+// row, or it gave way (yielded). One no answer has shown is left for the next
+// hand-over; a visitor's is asked again soon, for whoever holds the row may
+// let go of it without a translation.
+func (q *Queue) leave(a *asking) outcome {
+	q.mu.Lock()
+	early := q.earlyNow == a.id
+	q.mu.Unlock()
+	q.tally(a, &q.n.Skipped, &q.n.EarlyLeft)
+	return outcome{left: early, retry: !early}
+}
+
 // together is the way after the forms that carried a sentence, named as a
 // form is: what belongs together as one placeholder.
 const together = "together"
@@ -541,11 +696,17 @@ const together = "together"
 // Settings.AskTime: it goes on with the next ask.
 const later translation.Reason = "time"
 
+// yielded is the reason of a sentence no answer has shown that made no
+// further call (mayCall).
+const yielded translation.Reason = "yielded"
+
 // asking is what one sentence's asking keeps while it lasts, over every ask
 // of it (Settings.WaitAsks) and both steps of a pivot: the answers the
 // translator gave, by step and text, so none is asked for twice. since is
 // when the ask that holds the row's lock began.
 type asking struct {
+	// id is the sentence's in the queue.
+	id      string
 	answers map[string]translation.Outcome
 	since   time.Time
 }
@@ -590,7 +751,8 @@ func pinned(out translation.Outcome, step string) bool {
 // answers from another model version, ends the asking with that answer; the
 // next form is asked only for a translation that dropped, doubled or broke
 // a placeholder. An answer the asking already holds is not asked for again.
-// No call begins once the lock is held for Settings.AskTime (later).
+// No call begins once the lock is held for Settings.AskTime (later), nor for
+// a sentence no answer has shown that has to give way (yielded).
 func (q *Queue) ask(a *asking, step, input string, slots int, grouped bool) (translation.Outcome, bool, string) {
 	out := translation.Outcome{Model: translation.ModelVersion(step)}
 	for i, f := range translation.Forms {
@@ -602,6 +764,9 @@ func (q *Queue) ask(a *asking, step, input string, slots int, grouped bool) (tra
 		if !held {
 			if q.now().Sub(a.since) >= q.set.AskTime {
 				return translation.Outcome{Reason: later}, false, ""
+			}
+			if !q.mayCall(a) {
+				return translation.Outcome{Reason: yielded}, false, ""
 			}
 			switch {
 			case grouped:
@@ -625,8 +790,8 @@ func (q *Queue) ask(a *asking, step, input string, slots int, grouped bool) (tra
 }
 
 // stored counts and logs a cache that could not be read or written.
-func (q *Queue) stored(err error) outcome {
-	q.count(func(n *Counts) { n.Failed++ })
+func (q *Queue) stored(a *asking, err error) outcome {
+	q.tally(a, &q.n.Failed, &q.n.EarlyFailed)
 	q.log.Warn("a translation could not be stored", "kind", "translation_failed", "reason", "db", "err", err.Error())
 	return outcome{}
 }

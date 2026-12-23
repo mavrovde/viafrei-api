@@ -399,7 +399,8 @@ func TestCoolingIsBounded(t *testing.T) {
 	}
 	q.Enqueue(job("en", "E.")) // nothing lapsed: the oldest (B.) goes
 	q.Drain(context.Background())
-	if q.Enqueue(job("en", "B.")) != translate.Queued || q.Enqueue(job("en", "C.")) != translate.Cooling {
+	// C. first: B., asked again, cools again and takes C.'s place
+	if q.Enqueue(job("en", "C.")) != translate.Cooling || q.Enqueue(job("en", "B.")) != translate.Queued {
 		t.Error("eviction order")
 	}
 	q.Drain(context.Background())

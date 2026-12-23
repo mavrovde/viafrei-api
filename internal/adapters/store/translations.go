@@ -2,10 +2,12 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // translationRead is one answer's read of the translation cache: the cached
@@ -72,5 +74,31 @@ func (s *Store) StreetsNear(ctx context.Context, keys []string, at []geo.Point, 
 			return nil
 		})
 		return out, err
+	})
+}
+
+// newMessages are the traffic messages of the families $1 in force at $2, as
+// an answer lists them (situationFilter's rules, no kind left out), that
+// changed or came into force after $3, the newest first, at most $4: what
+// may not be translated yet (#105 E1). The road operator's rows, whose words
+// are never translated, are not read. It reads the open messages by their
+// partial index (road_events, closed_at and deleted_at null) and a message's
+// stored payload only for the rows it keeps.
+var newMessages = opaqueNamed("api_new_messages", situationSelect("$2::timestamptz", `null::float8 x1, null::int x2`, 2,
+	`from `+trafficEventsOf("", "$2::timestamptz")+` e
+  where e.record_class = 'traffic_message' and e.withdrawn_at is null
+    and e.source_ref = any($1)
+    and `+eventPermitted+`
+    and e.valid_from <= $2 and (e.valid_to is null or e.valid_to > $2)
+    and greatest(e.changed_at, e.valid_from) > $3`, `greatest(e.changed_at, e.valid_from) desc, e.event_id`, `
+  limit $4`), "text[]", "timestamptz", "timestamptz", "int8")
+
+// NewMessages reads up to limit traffic messages of the families in force at
+// now that changed or came into force after since, the newest first, each
+// as an answer lists it.
+func (s *Store) NewMessages(ctx context.Context, families []string, now, since time.Time, limit int) ([]roads.Situation, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Situation, error) {
+		rows, _ := run(ctx, tx, newMessages, families, now, since, limit)
+		return pgx.CollectRows(rows, scanSituation)
 	})
 }

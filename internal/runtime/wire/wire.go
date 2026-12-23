@@ -55,6 +55,8 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		UntranslatedFamilies: cfg.Translation.UntranslatedFamilies,
 		StreetNearM:          float64(cfg.Translation.StreetNearM),
 		StreetReads:          cfg.Translation.StreetReads,
+		Early: features.EarlySettings{Languages: cfg.Translation.EarlyLanguages, Every: cfg.Translation.EarlyEvery, Window: cfg.Translation.EarlyWindow,
+			Messages: cfg.Translation.EarlyMessages, Memory: cfg.Translation.EarlyLanguageMemory},
 		PartDeadline:         cfg.Compose.PartDeadline,
 		AlongPartDeadline:    cfg.Compose.AlongPartDeadline,
 		EndedRetention:       time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,

@@ -36,6 +36,8 @@ type Terms struct {
 
 // The kinds of rows of Terms.Rows.
 const (
+	// RowsRoadEvents are road messages, of any publisher.
+	RowsRoadEvents = "road_messages"
 	// RowsCityWorks are rows of the two stores of the cities' and Länder's
 	// open roadworks portals, which hold planned and running works alone.
 	RowsCityWorks = "city_works"

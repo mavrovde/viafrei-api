@@ -65,7 +65,7 @@ func TestTheOpaqueStrategiesAnswerAsWritten(t *testing.T) {
 		for _, road := range [][]string{{"A101"}, {"A99"}, {"A99", "A101"}} {
 			for _, at := range []time.Time{now, now.Add(30 * time.Hour), now.Add(-2 * time.Hour)} {
 				for _, most := range []int{roads.StrategyPlanMax, 1} {
-					args := []any{fams, road, at, at.Add(days), most, roads.StrategyFamilies}
+					args := []any{fams, road, at, at.Add(days), most, roads.StrategyFamilies()}
 					want := rowsOf(written, args)
 					answered += len(want)
 					if got := rowsOf(sent, args); !reflect.DeepEqual(got, want) {

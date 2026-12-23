@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // What the motorway operator plans or recommends on a motorway, as the
@@ -18,14 +20,14 @@ import (
 // read only while it is current; a stale one is named with its last check.
 // Nothing here is read by a count or a lamp.
 
-// TMCLocatedStrategyFamilies are the strategy sources whose rows are located
-// through the location code list, which their own credit does not carry:
-// the list is credited beside a strategy of theirs.
-var TMCLocatedStrategyFamilies = []string{"routing_bab"}
+// LocatedByCode reports whether the source's rows are located through the
+// location code list, which its own credit does not carry: the list is
+// credited beside a row of its.
+func LocatedByCode(family string) bool { return answers.Of(family).ByLocationCode }
 
 // PlanReadFamilies are the sources a motorway's plans read: the strategy
 // sources, then the plans-only ones.
-func PlanReadFamilies() []string { return append(slices.Clone(StrategyFamilies), PlansOnlyFamilies...) }
+func PlanReadFamilies() []string { return append(StrategyFamilies(), PlansOnlyFamilies()...) }
 
 // EntryFacts are what a plan's record valid at its moment states: its
 // location codes, its directions, its lanes, hard shoulder and speed limit,
@@ -401,7 +403,7 @@ func MotorwayPlansOf(rows []StrategyRow, stale []SourceCheck, reg *Register) Mot
 	out := MotorwayPlans{Strategies: StrategiesOf(rows), Plans: []Plan{}, Stale: nonNil(stale)}
 	counted := 0
 	for _, r := range rows {
-		if slices.Contains(StrategyFamilies, r.Family) || !slices.Contains(PlansOnlyFamilies, r.Family) {
+		if answers.Of(r.Family).Strategy || !plansOnly(answers.Of(r.Family)) {
 			continue
 		}
 		p := Plan{Road: r.Road, Family: r.Family, ID: r.SourceID + "#" + r.PublicationID, Where: PlanWhereOf(r.Section, r.Name, r.Road),

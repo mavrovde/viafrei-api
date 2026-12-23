@@ -47,8 +47,8 @@ func TestRoadStatusPlannedPayloadOnce(t *testing.T) {
 		}
 		// EXECUTE takes no bound parameters: the arguments are literals.
 		return tx.QueryRow(ctx, fmt.Sprintf("explain (verbose, format json) execute rp('{A3}', now(), now() + interval '3 days', %s, 10, null, null, null, '{A3}', %s, %s, %s, %s)",
-			arr(roads.RoadStatusFamilies), arr(roads.RoadStatusClosesTextFamilies), arr(roads.RoadStatusMessageFamilies),
-			arr(roads.RoadStatusPlanFamilies), arr(roads.RoadStatusProgrammeFamilies))).Scan(&raw)
+			arr(roads.RoadStatusFamilies()), arr(roads.RoadStatusClosesTextFamilies()), arr(roads.RoadStatusMessageFamilies()),
+			arr(roads.RoadStatusPlanFamilies()), arr(roads.RoadStatusProgrammeFamilies()))).Scan(&raw)
 	})
 	if err != nil {
 		t.Fatal(err)

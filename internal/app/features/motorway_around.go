@@ -393,7 +393,7 @@ func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate acc
 		in.Rows, in.Slippery = append(in.Rows, rows...), slip
 	}
 	var readable []string
-	for _, f := range roads.MessageFamilies {
+	for _, f := range roads.MessageFamilies() {
 		if gate.Permits(f) {
 			readable = append(readable, f)
 		} else {

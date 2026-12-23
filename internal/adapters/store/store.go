@@ -27,6 +27,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/breaker"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -149,10 +150,16 @@ type Store struct {
 	// when off.
 	motorwayKept *kept[keptValue[any]]
 
-	refs    references
-	facts   schemaFacts
-	regKept registerKept
-	cells   officialCells
+	refs  references
+	facts schemaFacts
+	// useAnswers takes how the sources are answered, as each read of the
+	// register finds it (WithAnswers).
+	useAnswers func(*answers.Set)
+	// regFailed is whether the last background read of the register failed
+	// (RegisterRefreshed).
+	regFailed atomic.Bool
+	regKept   registerKept
+	cells     officialCells
 	// jamHist keeps the oldest hour of the jam history (db.jam_history_ttl).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).

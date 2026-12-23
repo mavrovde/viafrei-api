@@ -37,9 +37,6 @@ const (
 // MotorwayKinds are the kinds the tool lists.
 var MotorwayKinds = []string{"warning", "roadworks", "closure"}
 
-// MotorwayPlanFamilies are the plan sources of the short-duration works.
-var MotorwayPlanFamilies = []string{"roadworks_akd"}
-
 // The families the motorway answer reads beside its situations.
 const MotorwayFamily = "autobahn"
 
@@ -68,7 +65,7 @@ func MotorwayQueryOf(road string, limit int, now time.Time, permitted []string) 
 	all := func(fams []string) bool {
 		return !slices.ContainsFunc(fams, func(f string) bool { return !slices.Contains(permitted, f) })
 	}
-	plans := slices.DeleteFunc(slices.Clone(MotorwayPlanFamilies), func(f string) bool { return !slices.Contains(permitted, f) })
+	plans := slices.DeleteFunc(PlansOnlyFamilies(), func(f string) bool { return !slices.Contains(permitted, f) })
 	measured := all(MeasuredFamilies)
 	return MotorwayQuery{Road: road, Limit: limit, Now: now, Plans: plans, Measured: measured, Lanes: measured && all(LaneFamilies)},
 		slices.Contains(permitted, MotorwayFamily)

@@ -37,6 +37,7 @@ type Result struct {
 // Checker runs the readiness check.
 type Checker struct {
 	reader   ContractReader
+	register SourceRegister
 	expected service.ContractVersion
 	timeout  time.Duration
 	unlogged *Unlogged
@@ -63,6 +64,12 @@ func (c *Checker) Check(ctx context.Context) Result {
 		res.Checks[CheckBoundValuesUnlogged] = Fail
 		if c.unlogged.Check(ctx) {
 			res.Checks[CheckBoundValuesUnlogged] = Pass
+		}
+	}
+	if c.register != nil {
+		res.Checks[CheckSourceRegister] = Fail
+		if c.register.RegisterRefreshed() {
+			res.Checks[CheckSourceRegister] = Pass
 		}
 	}
 	if c.punct != nil {
@@ -245,5 +252,23 @@ type PunctualitySnapshot interface {
 // to log; it never changes Ready.
 func (c *Checker) WithPunctuality(p PunctualitySnapshot, log *slog.Logger) *Checker {
 	c.punct, c.log = p, log
+	return c
+}
+
+// CheckSourceRegister is the detail of whether the sources, their terms and
+// how they are answered are being read again.
+const CheckSourceRegister = "source_register"
+
+// SourceRegister tells whether the last read of the source register
+// succeeded.
+type SourceRegister interface {
+	RegisterRefreshed() bool
+}
+
+// WithRegister makes every readiness check also report r, as the detail
+// CheckSourceRegister; it never changes Ready, for after a failed read the
+// last good one stays in use.
+func (c *Checker) WithRegister(r SourceRegister) *Checker {
+	c.register = r
 	return c
 }

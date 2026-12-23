@@ -24,7 +24,7 @@ func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *fe
 		r.fake = &fake{}
 	}
 	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"})
-	for _, f := range append(append(slices.Clone(roads.MessageFamilies), contextFamilies...), roads.LorryODbLFamilies...) {
+	for _, f := range append(append(slices.Clone(roads.MessageFamilies()), contextFamilies...), roads.LorryODbLFamilies...) {
 		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1"})
 	}
 	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m},
@@ -119,15 +119,15 @@ func TestTheMotorwayAlongReadsTheMessagesOnce(t *testing.T) {
 	}
 	place, closed := "A1 Hamburg", "gesperrt"
 	r, m := &roadFake{road: roads.Road{Ref: "A1"}}, &motorwaysFake{messages: roads.MessagesRead{
-		Rows:   []roads.MessageRow{row("traffic_sh", "1", "accident", &place, nil), row(roads.BridgeFamily, "2", "roadworks", nil, &closed)},
+		Rows:   []roads.MessageRow{row("traffic_sh", "1", "accident", &place, nil), row("bridges_sh", "2", "roadworks", nil, &closed)},
 		Checks: map[string]ampel.Confirmation{"traffic_sh": {At: &checked, IntervalS: &iv}}, Lands: []string{"01"},
 		Exits: []roads.Junction{{ID: "j", Name: "Rendsburg", Lat: 54.3, Lon: 9.7}},
 	}}
 	s := alongService(r, m, nil)
 	ctx := context.Background()
-	k := key("commercial", []access.Scope{"roads"}, append([]string{roads.WebcamsFamily}, roads.MessageFamilies...)...)
+	k := key("commercial", []access.Scope{"roads"}, append([]string{roads.WebcamsFamily}, roads.MessageFamilies()...)...)
 	a, err := s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongMessages, roads.AlongBridges}})
-	if err != nil || m.messagesHit != 1 || len(m.gotMsgFams) != len(roads.MessageFamilies) || !m.gotMsgAt.Equal(now) || m.gotMsgRoad != "A1" || a.Webcams != nil {
+	if err != nil || m.messagesHit != 1 || len(m.gotMsgFams) != len(roads.MessageFamilies()) || !m.gotMsgAt.Equal(now) || m.gotMsgRoad != "A1" || a.Webcams != nil {
 		t.Fatalf("read %+v %v hits %d fams %v", a, err, m.messagesHit, m.gotMsgFams)
 	}
 	if a.Messages.Outcome != roads.OutcomeOK || len(a.Messages.Items) != 1 || a.Messages.Items[0].Junction.Name != "Rendsburg" || a.Messages.Sight[0] != (roads.PoliceSight{Land: "01", Sight: ampel.SightFresh}) ||
@@ -135,10 +135,10 @@ func TestTheMotorwayAlongReadsTheMessagesOnce(t *testing.T) {
 		t.Errorf("parts %+v %+v %+v", a.Messages, a.Bridges, a.Meta.Families)
 	}
 	// only the bridges readable: the messages withheld, the read of the bridges' source alone
-	kb := key("commercial", []access.Scope{"roads"}, roads.BridgeFamily)
+	kb := key("commercial", []access.Scope{"roads"}, "bridges_sh")
 	if a, err = s.MotorwayAlong(ctx, kb, "A1", features.AlongQuery{Needs: []string{roads.AlongMessages, roads.AlongBridges}}); err != nil ||
 		a.Messages.Outcome != roads.OutcomeWithheld || a.Messages.Items == nil || a.Messages.Sight == nil || !a.Meta.Partial ||
-		len(m.gotMsgFams) != 1 || m.gotMsgFams[0] != roads.BridgeFamily || a.Bridges.Outcome != roads.OutcomeOK {
+		len(m.gotMsgFams) != 1 || m.gotMsgFams[0] != "bridges_sh" || a.Bridges.Outcome != roads.OutcomeOK {
 		t.Errorf("withheld %+v %v %v", a, err, m.gotMsgFams)
 	}
 	// a failed read fails both parts

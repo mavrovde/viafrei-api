@@ -168,8 +168,15 @@ func (s *Store) KeepRegister(ctx context.Context) {
 // under the request's permit (RATE-011), and never queues outside
 // admission for the status connection.
 func (s *Store) refreshRegister(ctx context.Context) error {
-	return s.reg.refresh(onStatus(ctx), s.nowFn, s.readRegister)
+	err := s.reg.refresh(onStatus(ctx), s.nowFn, s.readRegister)
+	s.regFailed.Store(err != nil)
+	return err
 }
+
+// RegisterRefreshed reports whether the last background read of the
+// register (refreshRegister) succeeded: after one that failed the sources,
+// their terms and how they are answered are those of the last good read.
+func (s *Store) RegisterRefreshed() bool { return !s.regFailed.Load() }
 
 // keep is the loop of KeepRegister and KeepRoads: step at once and every
 // ttl until ctx ends; a failed step is logged at warn with the message warn.
@@ -421,9 +428,13 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 			k.mu.Unlock()
 			return items, nil
 		}
+		changed := k.probe != probe
 		k.mu.Unlock()
 		items, err := s.readRegisterRows(ctx, tx)
 		if err != nil {
+			return nil, err
+		}
+		if err := s.readAnswers(ctx, tx, items, changed); err != nil {
 			return nil, err
 		}
 		k.mu.Lock()

@@ -22,6 +22,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -32,6 +33,7 @@ const testBound = 2 * time.Second
 var db *pgtest.DB
 
 func TestMain(m *testing.M) {
+	answerseed.Use()
 	flag.Parse()
 	if err := setShard("."); err != nil {
 		fmt.Fprintln(os.Stderr, "sharding the run:", err)

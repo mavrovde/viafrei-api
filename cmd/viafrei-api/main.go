@@ -43,6 +43,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/invariant"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -115,7 +116,7 @@ func serve(environ []string, stderr io.Writer) int {
 	}
 	defer st.Close()
 	adm := admission.New(wire.AdmissionSettings(cfg), nil)
-	st.WithAdmission(adm).WithSharedBudget(wire.SharedBudget(cfg)).WithLogger(log).WithBreaker(wire.Breaker(cfg, log))
+	st.WithAdmission(adm).WithSharedBudget(wire.SharedBudget(cfg)).WithLogger(log).WithBreaker(wire.Breaker(cfg, log)).WithAnswers(func(set *answers.Set) { answers.Use(set) })
 	go st.KeepRegister(ctx)
 	go st.KeepProvenance(ctx)
 	// The versions are read in the background, so no request waits on
@@ -157,8 +158,13 @@ func serve(environ []string, stderr io.Writer) int {
 	if !unlogged.Check(bootCtx) {
 		log.Warn("locateSpot is switched off: the reader session may log bound values (log_parameter_max_length, log_parameter_max_length_on_error not both 0)")
 	}
+	err = st.CheckAnswers(bootCtx)
 	bootCancel()
-	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged).WithPunctuality(st, log), cfg.Health.ReadyCacheTTL, time.Now))
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return config.ExitCode
+	}
+	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged).WithPunctuality(st, log).WithRegister(st), cfg.Health.ReadyCacheTTL, time.Now))
 	deps := httpapi.Deps{
 		Config:          cfg,
 		Readiness:       ready,

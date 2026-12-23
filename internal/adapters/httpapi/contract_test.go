@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/oascheck"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -59,6 +60,7 @@ func checkContract(t *testing.T, method, target string, w *httptest.ResponseReco
 // when it does not load, and prints the operation × status coverage of the
 // handler tests after them.
 func TestMain(m *testing.M) {
+	answerseed.Use()
 	var err error
 	if doc, err = loadContract(); err != nil {
 		fmt.Fprintln(os.Stderr, "the contract (api/openapi.json) does not load:", err)

@@ -78,7 +78,7 @@ func plansIn(ctx context.Context, tx pgx.Tx, list, families []string, now time.T
 		return nil, stale, nil
 	}
 	rows, _ = run(ctx, tx, roadStatusStrategy, current, list, now, now.Add(roads.StrategyPlanDays*24*time.Hour),
-		roads.StrategyPlanMax, roads.StrategyFamilies)
+		roads.StrategyPlanMax, roads.StrategyFamilies())
 	all, err := pgx.CollectRows(rows, scanStrategyRow)
 	byRoad := map[string][]roads.StrategyRow{}
 	for _, r := range all {

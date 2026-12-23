@@ -6,46 +6,58 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
-// The platform's road status by road number: its register's sources, in its
-// order, and the lists its statements branch on.
-var (
-	// RoadStatusFamilies are the sources the road status reads, in the
-	// order it names them.
-	RoadStatusFamilies = []string{"autobahn", "roadworks_bast", "ald_14d", "bab_messages", "nms_events", "roadworks_ald_ni", "roadworks_ald_sn",
-		"roadworks_ald_th", "roadworks_nlstbv", "traffic_bw", "traffic_sh", "traffic_berlin", "traffic_koeln_events", "traffic_hannover",
-		"roadworks_bremen", "traffic_ruesselsheim", "traffic_kassel", "traffic_leipzig", "bridges_sh", "bemas_bw", "hh_bauweiser",
-		"kiel_baustellen", "sh_baustellen", "bb_baustellen", "freiburg_baustellen", "stuttgart_baustellen", "karlsruhe_baustellen",
-		"karlsruhe_veranstaltungen", "frankfurt_verkehr", "berlin_planb", "duisburg_baustellen", "aachen_baustellen", "ingolstadt_baustellen",
-		"koeln_baustellen", "muenster_baustellen", "dortmund_baustellen", "muenchen_baustellen", "roadworks_bayern", "roadworks_mv",
-		"detours_nrw", "traffic_lms_berlin", "viz_berlin", "sperrinfosys_sn", "roadworks_nrw_lvz", "roadworks_mv_planned", "traffic_nrw",
-		"traffic_hamburg", "roadworks_akd", "roadworks_he", "roadworks_he_gesammelt"}
-	// RoadStatusMessageFamilies are the message sources (their words name
-	// the place); RoadStatusClosesTextFamilies add the works source whose
-	// words may say a closure.
-	RoadStatusMessageFamilies = []string{"nms_events", "bab_messages", "traffic_bw", "traffic_berlin", "viz_berlin", "traffic_koeln_events",
-		"traffic_sh", "traffic_hannover", "roadworks_bremen", "traffic_ruesselsheim", "traffic_kassel", "traffic_leipzig", "bridges_sh",
-		"roadworks_bayern", "detours_nrw", "traffic_lms_berlin", "traffic_nrw", "traffic_nrw_einzel", "traffic_hamburg"}
-	RoadStatusClosesTextFamilies = append(slices.Clone(RoadStatusMessageFamilies), "bemas_bw")
-	// RoadStatusPlanFamilies are the motorway plan sources: one in force on a
-	// road the road operator's live sweep answers is current works.
-	RoadStatusPlanFamilies = []string{"roadworks_bast", "ald_14d", "roadworks_akd"}
-	// RoadStatusProgrammeFamilies are the works programmes: a started
-	// record is no restriction in force.
-	RoadStatusProgrammeFamilies = []string{"roadworks_ald_ni"}
-	// PlansOnlyFamilies list plans alone: their entries are planned, and
-	// their silence answers nothing.
-	PlansOnlyFamilies = []string{"roadworks_akd"}
-	// StrategyFamilies are the road operators' switched strategies;
-	// HeartbeatEndFamilies those whose stated end is the next pull.
-	StrategyFamilies     = []string{"routing_bab", "routing_bayern", "routing_dvl_ni"}
-	HeartbeatEndFamilies = []string{"routing_bayern"}
-	// StrategyEventTypes are the strategies' kinds.
-	StrategyEventTypes = []string{"generalNetworkManagement", "reroutingManagement", "reroutingManagementEnhanced"}
-	// PublicationTimeFamilies state their change as the publication's time.
-	PublicationTimeFamilies = []string{"bemas_bw"}
-)
+// The sources of the road status by road number, and the kinds of them its
+// statements branch on, as each source's facts state them (answers).
+
+// RoadStatusFamilies are the sources the road status reads, in the order it
+// names them.
+func RoadStatusFamilies() []string { return answers.Current().Reading(answers.ReadRoadStatus) }
+
+// RoadStatusMessageFamilies are the message sources: their words name the
+// place.
+func RoadStatusMessageFamilies() []string {
+	return answers.Current().Which(func(f answers.Facts) bool { return f.PlaceInText })
+}
+
+// RoadStatusClosesTextFamilies are the sources whose words may say a closure.
+func RoadStatusClosesTextFamilies() []string {
+	return answers.Current().Which(func(f answers.Facts) bool { return f.ClosureInText })
+}
+
+// RoadStatusPlanFamilies are the motorway plan sources: one in force on a
+// road the road operator's live sweep answers is current works.
+func RoadStatusPlanFamilies() []string {
+	return answers.Current().Which(func(f answers.Facts) bool { return f.Plan != answers.PlanNone })
+}
+
+// RoadStatusProgrammeFamilies are the works programmes: a started record is
+// no restriction in force.
+func RoadStatusProgrammeFamilies() []string {
+	return answers.Current().Which(func(f answers.Facts) bool { return f.Programme })
+}
+
+// PlansOnlyFamilies list plans alone: their entries are planned, and their
+// silence answers nothing.
+func PlansOnlyFamilies() []string { return answers.Current().Which(plansOnly) }
+
+func plansOnly(f answers.Facts) bool { return f.Plan == answers.PlansOnly }
+
+// StrategyFamilies are the road operators' switched strategies.
+func StrategyFamilies() []string {
+	return answers.Current().Which(func(f answers.Facts) bool { return f.Strategy })
+}
+
+// PublicationTimeFamilies state their change as the publication's time.
+func PublicationTimeFamilies() []string {
+	return answers.Current().Which(func(f answers.Facts) bool { return f.TimeIsPublication })
+}
+
+// StrategyEventTypes are the strategies' kinds.
+var StrategyEventTypes = []string{"generalNetworkManagement", "reroutingManagement", "reroutingManagementEnhanced"}
 
 // The road status's bounds, as the platform's tool sets them.
 const (
@@ -79,12 +91,12 @@ func RoadStatusQueryOf(road string, class Class, limit int, now, until time.Time
 	in := func(list []string) []string {
 		return slices.DeleteFunc(slices.Clone(list), func(f string) bool { return !slices.Contains(permitted, f) })
 	}
-	q := RoadStatusQuery{Road: road, Now: now, WindowEnd: until, Open: in(RoadStatusFamilies), Limit: min(max(limit, 1), RoadStatusMaxLimit)}
+	q := RoadStatusQuery{Road: road, Now: now, WindowEnd: until, Open: in(RoadStatusFamilies()), Limit: min(max(limit, 1), RoadStatusMaxLimit)}
 	if until.IsZero() {
 		q.WindowEnd = now.Add(RoadStatusHorizonDays * 24 * time.Hour)
 	}
 	if class == ClassMotorway {
-		q.Strategies = in(StrategyFamilies)
+		q.Strategies = in(StrategyFamilies())
 	}
 	return q, len(q.Open) > 0
 }
@@ -258,7 +270,7 @@ func RoadEventTerm(eventType *string, family string) string {
 	switch {
 	case eventType != nil && closureType.MatchString(*eventType):
 		return "closure"
-	case slices.Contains(RoadStatusProgrammeFamilies, family):
+	case answers.Of(family).Programme:
 		return "roadworks"
 	case eventType != nil && worksType.MatchString(*eventType):
 		return "roadworks"
@@ -275,13 +287,13 @@ func plannedStatus(r RoadStatusPlannedRow, now time.Time, live bool) string {
 		closes = closes || closureType.MatchString(*r.EventType)
 	}
 	switch {
-	case r.Start != nil && r.Start.After(now), slices.Contains(PlansOnlyFamilies, r.Family), isTrue(r.Windowed) && !isTrue(r.WindowNow):
+	case r.Start != nil && r.Start.After(now), plansOnly(answers.Of(r.Family)), isTrue(r.Windowed) && !isTrue(r.WindowNow):
 		return "planned"
 	case closes:
 		return "closed"
-	case live && slices.Contains(RoadStatusPlanFamilies, r.Family):
+	case live && answers.Of(r.Family).Plan != answers.PlanNone:
 		return "current"
-	case slices.Contains(RoadStatusProgrammeFamilies, r.Family):
+	case answers.Of(r.Family).Programme:
 		return "programme"
 	}
 	return "restricted"
@@ -504,7 +516,7 @@ func RoadStatusAnswerOf(q RoadStatusQuery, r RoadStatusRead) RoadStatusAnswer {
 func answeredOf(q RoadStatusQuery, r RoadStatusRead, answered []string) []SourceAnswered {
 	keys := slices.DeleteFunc(slices.Clone(q.Open), func(f string) bool { return !slices.Contains(answered, f) })
 	if len(keys) == 0 {
-		can := slices.DeleteFunc(slices.Clone(q.Open), func(f string) bool { return slices.Contains(PlansOnlyFamilies, f) })
+		can := slices.DeleteFunc(slices.Clone(q.Open), func(f string) bool { return plansOnly(answers.Of(f)) })
 		keys = slices.DeleteFunc(slices.Clone(can), func(f string) bool { return f == "autobahn" && r.Tick.IsZero() })
 		if len(keys) == 0 {
 			keys = can
@@ -565,7 +577,7 @@ func firstIn(vs []langText, lang string) *string {
 func StrategiesOf(rows []StrategyRow) []Strategy {
 	out := []Strategy{}
 	for _, r := range rows {
-		if !slices.Contains(StrategyFamilies, r.Family) || !r.NowInForce || r.EventType == nil || !slices.Contains(StrategyEventTypes, *r.EventType) {
+		if !answers.Of(r.Family).Strategy || !r.NowInForce || r.EventType == nil || !slices.Contains(StrategyEventTypes, *r.EventType) {
 			continue
 		}
 		causes, comments := langTexts(r.CauseValues), langTexts(r.CommentValues)
@@ -591,7 +603,7 @@ func StrategiesOf(rows []StrategyRow) []Strategy {
 				s.Via = &v
 			}
 		}
-		if slices.Contains(HeartbeatEndFamilies, r.Family) {
+		if answers.Of(r.Family).EndIsNextRead {
 			s.Until = nil
 		}
 		out = append(out, s)

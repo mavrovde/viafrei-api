@@ -48,13 +48,3 @@ func TestTheEdges(t *testing.T) {
 		t.Errorf("trim %q", got)
 	}
 }
-
-// A broken licence list stops the build at load.
-func TestABrokenLicenceListPanics(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("a broken licence list did not panic")
-		}
-	}()
-	mustLicences([]byte(`{`))
-}

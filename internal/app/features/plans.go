@@ -56,7 +56,7 @@ func (s *Service) MotorwayPlans(ctx context.Context, key access.Record, road str
 		// through it is not said.
 		read.Register = nil
 		read.Rows = slices.DeleteFunc(read.Rows, func(x roads.StrategyRow) bool {
-			return slices.Contains(roads.TMCLocatedStrategyFamilies, x.Family)
+			return roads.LocatedByCode(x.Family)
 		})
 	}
 	p := roads.MotorwayPlansOf(read.Rows, read.Stale, read.Register)
@@ -64,7 +64,7 @@ func (s *Service) MotorwayPlans(ctx context.Context, key access.Record, road str
 	var credited []string
 	for _, st := range p.Strategies {
 		credited = append(credited, st.Family)
-		if slices.Contains(roads.TMCLocatedStrategyFamilies, st.Family) {
+		if roads.LocatedByCode(st.Family) {
 			credited = append(credited, CorridorFamily)
 		}
 	}

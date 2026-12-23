@@ -284,3 +284,18 @@ func TestAnUnreadablePunctualitySnapshotIsLoggedAndToldApart(t *testing.T) {
 		t.Fatalf("the failed read is not logged with its error: %s", line)
 	}
 }
+
+type registerState bool
+
+func (r registerState) RegisterRefreshed() bool { return bool(r) }
+
+// A source register that could not be read again is a detail: the last good
+// read stays in use, so the instance stays ready.
+func TestTheSourceRegisterIsADetail(t *testing.T) {
+	for ok, outcome := range map[registerState]string{true: health.Pass, false: health.Fail} {
+		res := health.NewChecker(reader{version: "0.2"}, want, time.Second).WithRegister(ok).Check(context.Background())
+		if !res.Ready || res.Checks[health.CheckSourceRegister] != outcome {
+			t.Errorf("%v: %+v", ok, res)
+		}
+	}
+}

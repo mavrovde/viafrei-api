@@ -398,7 +398,7 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 	if err != nil {
 		return nil, err
 	}
-	permitted := slices.DeleteFunc(append(slices.Clone(roads.RoadStatusFamilies), roads.StrategyFamilies...), func(f string) bool { return !gate.Permits(f) })
+	permitted := slices.DeleteFunc(append(slices.Clone(roads.RoadStatusFamilies()), roads.StrategyFamilies()...), func(f string) bool { return !gate.Permits(f) })
 	until := time.Time{}
 	if q.Ahead {
 		until = q.Until

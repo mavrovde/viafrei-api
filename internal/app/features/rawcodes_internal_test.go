@@ -166,7 +166,7 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
 	s.bridgesWithoutCodes(nil)
 	b := &roads.Bridges{Items: []roads.Bridge{
-		{Family: roads.BridgeFamily, Name: "Brücke roadClosed", Text: "laneClosures, Gewicht 7,5 t"},
+		{Family: "bridges_sh", Name: "Brücke roadClosed", Text: "laneClosures, Gewicht 7,5 t"},
 		{Family: "traffic_berlin", Name: "Brücke roadClosed", Text: "roadClosed"},
 	}}
 	s.bridgesWithoutCodes(b)
@@ -177,7 +177,7 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 		t.Errorf("a code in words that may not be changed: %+v", v)
 	}
 	plain := "Kreuz Kaiserberg"
-	m := &roads.Messages{Detours: []roads.Detour{{Family: roads.NRWDetourFamily, Title: "roadClosed A1", Place: text("bei B roadClosed"), Via: text("laneClosures U1")}, {Family: roads.NRWDetourFamily, Place: &plain}, {Family: roads.NRWDetourFamily}}}
+	m := &roads.Messages{Detours: []roads.Detour{{Family: "detours_nrw", Title: "roadClosed A1", Place: text("bei B roadClosed"), Via: text("laneClosures U1")}, {Family: "detours_nrw", Place: &plain}, {Family: "detours_nrw"}}}
 	s.translateAlong(t.Context(), m)
 	if *m.Detours[0].Place != "bei B Vollsperrung" || m.Detours[0].Title != "Vollsperrung A1" || *m.Detours[0].Via != "Sperrung U1" || m.Detours[1].Place != &plain || m.Detours[2].Place != nil {
 		t.Errorf("%+v", m.Detours)

@@ -347,7 +347,7 @@ func (s *Store) MotorwayMessages(ctx context.Context, road string, families []st
 				return out, err
 			}
 		}
-		rows, _ := run(ctx, tx, feedChecks, roads.PoliceSightFamilies)
+		rows, _ := run(ctx, tx, feedChecks, roads.PoliceSightFamilies())
 		var (
 			key string
 			c   ampel.Confirmation

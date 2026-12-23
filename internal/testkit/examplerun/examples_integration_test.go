@@ -40,6 +40,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/fixtures"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/fakelive"
 	"github.com/mavrovde/viafrei-api/internal/testkit/oascheck"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
@@ -74,6 +75,7 @@ var (
 var db *pgtest.DB
 
 func TestMain(m *testing.M) {
+	answerseed.Use()
 	flag.Parse()
 	// Starting the container is setup, outside every test body's bound.
 	// Seeding the fixture set is setup too: done in the first test body

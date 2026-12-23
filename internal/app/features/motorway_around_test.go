@@ -266,7 +266,7 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	f.reg = append(f.reg,
 		access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"},
 		access.Terms{Family: "traffic_sh", Domain: "roads", UseClasses: all, Version: "v1"},
-		access.Terms{Family: roads.BridgeFamily, Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "bridges_sh", Domain: "roads", UseClasses: all, Version: "v1"},
 		access.Terms{Family: "rw", Domain: "weather", UseClasses: all, Version: "v1"})
 	interval := 300.0
 	m.webcams = roads.WebcamsRead{Rows: []roads.WebcamRow{{ID: "k1", Label: "Cam", Location: geo.Point{Lat: 50.105, Lon: 9}}},
@@ -278,13 +278,13 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	message := nowRow("traffic_sh", "1", "accident", &lat, &lon)
 	message.Title = cpStr("A3 roadClosed")
 	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: message, PlaceText: &place},
-		{ReportRow: nowRow(roads.BridgeFamily, "2", "roadworks", &lat, &lon), PlaceText: &bridge, DetailText: &state}},
+		{ReportRow: nowRow("bridges_sh", "2", "roadworks", &lat, &lon), PlaceText: &bridge, DetailText: &state}},
 		Checks: map[string]ampel.Confirmation{"traffic_sh": {At: &read, IntervalS: &interval}}, Lands: []string{"01"}}
 	r.road.States = []string{"01"}
 	r.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure", Headline: "A3 roadClosed"}}
 	f.notes = map[string][]provenance.Note{roads.MotorwayFamily: {{Kind: provenance.TranslatedCredit, Text: "Zeile, bearbeitet"}}}
 	k := aroundKey()
-	k.Plan.Sources = append(k.Plan.Sources, roads.WebcamsFamily, "traffic_sh", roads.BridgeFamily, "rw")
+	k.Plan.Sources = append(k.Plan.Sources, roads.WebcamsFamily, "traffic_sh", "bridges_sh", "rw")
 	ctx := context.Background()
 	at := roads.LatLon{Lat: 50.1, Lon: 9}
 	q := features.AroundQuery{Road: "A3", At: &at, RadiusM: 5000}

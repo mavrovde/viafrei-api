@@ -72,7 +72,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	// The messages and the bridges are one read of every message source
 	// the key may read, as the page reads them together.
 	var readable []string
-	for _, f := range roads.MessageFamilies {
+	for _, f := range roads.MessageFamilies() {
 		if gate.Permits(f) {
 			readable = append(readable, f)
 		}
@@ -128,7 +128,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	var lorryFailed []error
 	parts := map[string]alongPart{
 		roads.AlongMessages: {
-			families: slices.DeleteFunc(slices.Clone(roads.MessageFamilies), func(f string) bool { return f == roads.BridgeFamily }),
+			families: slices.DeleteFunc(slices.Clone(roads.MessageFamilies()), func(f string) bool { return slices.Contains(roads.BridgeFamilies(), f) }),
 			read: func(context.Context) (string, []string, error) {
 				if err := messagesOf(); err != nil {
 					return "", nil, err
@@ -142,7 +142,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 			},
 		},
 		roads.AlongBridges: {
-			families: []string{roads.BridgeFamily},
+			families: roads.BridgeFamilies(),
 			read: func(context.Context) (string, []string, error) {
 				if err := messagesOf(); err != nil {
 					return "", nil, err

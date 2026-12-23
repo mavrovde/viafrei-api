@@ -140,7 +140,7 @@ func (s *Store) roadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (road
 			live = road
 		}
 		rows, _ := run(ctx, tx, roadStatusPlanned, road, q.Now, q.WindowEnd, q.Open, q.Limit, nil, nil, nil, live,
-			roads.RoadStatusClosesTextFamilies, roads.RoadStatusMessageFamilies, roads.RoadStatusPlanFamilies, roads.RoadStatusProgrammeFamilies)
+			roads.RoadStatusClosesTextFamilies(), roads.RoadStatusMessageFamilies(), roads.RoadStatusPlanFamilies(), roads.RoadStatusProgrammeFamilies())
 		var err error
 		out.Planned, err = pgx.CollectRows(rows, scanRoadStatusPlanned)
 		errs = append(errs, err, readChecked(ctx, tx, &out), readStrategies(ctx, tx, q, &out))
@@ -213,7 +213,7 @@ func readStrategies(ctx context.Context, tx pgx.Tx, q roads.RoadStatusQuery, out
 		return err
 	}
 	rows, _ = run(ctx, tx, roadStatusStrategy, current, []string{q.Road}, q.Now, q.Now.Add(roads.StrategyPlanDays*24*time.Hour),
-		roads.StrategyPlanMax, roads.StrategyFamilies)
+		roads.StrategyPlanMax, roads.StrategyFamilies())
 	out.Strategies, err = pgx.CollectRows(rows, scanStrategyRow)
 	return err
 }

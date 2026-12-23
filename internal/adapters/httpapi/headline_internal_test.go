@@ -100,7 +100,7 @@ func TestNoRecordTypeIsShownInAnyRoadAnswer(t *testing.T) {
 				t.Errorf("a report of %s: %v", typ, c)
 			}
 			gesperrt := "gesperrt"
-			for _, source := range []string{family, roads.BridgeFamily, roads.NRWDetourFamily} {
+			for _, source := range []string{family, "bridges_sh", "detours_nrw"} {
 				row.Source = source
 				m, b := roads.MessagesAlong(roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: row, DetailText: &gesperrt}}}, a7, at)
 				if c := append(codesIn(t, m), codesIn(t, b)...); c != nil || len(m.Items)+len(m.Detours)+len(b.Items) != 1 {

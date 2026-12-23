@@ -227,9 +227,37 @@ func WithNames(name string, args []any) []any {
 	return args
 }
 
+// frozenParams are how many parameters the frozen statement of a named one
+// has, where the named one takes, behind them, the sources the frozen one
+// names in its text.
+var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13}
+
+// unknownToPlatform are the tests, by name, that answer from sources the
+// platform never knew.
+var unknownToPlatform sync.Map
+
+// UnknownToThePlatform says that t and its subtests register a source the
+// platform never knew, or state how one is answered otherwise than it did:
+// the frozen statements name their sources in their text and their register
+// reads no facts of a source, so there is nothing to compare; t asserts the
+// rows itself.
+func UnknownToThePlatform(t testing.TB) {
+	unknownToPlatform.Store(t.Name(), true)
+	t.Cleanup(func() { unknownToPlatform.Delete(t.Name()) })
+}
+
+func isUnknownToPlatform(t testing.TB) bool {
+	parent, _, _ := strings.Cut(t.Name(), "/")
+	_, ok := unknownToPlatform.Load(parent)
+	return ok
+}
+
 // withoutNames are the arguments of the named statement as the frozen one it
 // replaced takes them: that one has the names as text of its own.
 func withoutNames(name string, args []any) []any {
+	if n := frozenParams[name]; n > 0 && len(args) > n {
+		return args[:n]
+	}
 	if takes, n := takesNames(name); takes && len(args) == n {
 		return args[:n-1]
 	}
@@ -388,6 +416,9 @@ var noPlatformRead = map[string]string{
 	"api_bound_value_log":             "the API's own read of the reader session's two bound-value log limits, which locateSpot is served under (health.Unlogged); it answers no question (TestTheReaderLogsNoBoundValue)",
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
 	"api_register_differences":        "the API's own check of the terms a source's facts and its register row state differently, for its log; it answers no question",
+	"api_register_rows":               "the API's own read of which tables hold rows of a source, so that a new source is read by its rows (TestASourceNobodyKnowsAnswersByItsRowAlone); the platform holds that in its code",
+	"api_source_legal":                "the legal details of the list of sources (publisher, licence text, conditions), new in this API; the platform lists none, and its rows are asserted on their own",
+	"api_source_answers":              "the API's own read of how the sources are answered, as the database states it (TestTheRegisterAnswersTheOlderSourcesAsItsValuesState); the platform holds that in its code",
 	"api_register_probe":              "the API's own probe of the row versions its register cache is read from; it answers no question",
 	"api_provenance_static_probe":     "the API's own probe of the row versions the register half of its provenance (api_provenance_static) is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",
@@ -506,6 +537,12 @@ var noPlatformRead = map[string]string{
 	"api_road_points":                 "a read the site's pages added in this API (the motorway points a road's ends are read from); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
 }
 
+func init() {
+	for _, t := range rowTables {
+		noPlatformRead[t.alone.Name] = noPlatformRead[rowKindsRead.Name]
+	}
+}
+
 // NoPlatformRead is why a named statement has no platform statement to
 // compare with; empty when it has one.
 func NoPlatformRead(name string) string { return noPlatformRead[name] }
@@ -520,6 +557,10 @@ func ParityOn() bool { return *parity }
 // its budget.
 func EnableParity() {
 	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
+		t, inTest := ctx.Value(testKey{}).(testing.TB)
+		if inTest && isUnknownToPlatform(t) {
+			return
+		}
 		legacy, ok := legacyReads[s.Name]
 		if !ok {
 			// A twin over the stops' stored fold (foldedStops), the
@@ -548,7 +589,6 @@ func EnableParity() {
 		}
 		key := fmt.Sprintf("%s\x1f%s\x1f%#v", s.Name, own, args)
 		c := parityCheck{name: s.Name, sql: s.SQL, legacy: legacy, args: slices.Clone(args), own: own}
-		t, inTest := ctx.Value(testKey{}).(testing.TB)
 		if inTest {
 			key = t.Name() + "\x1f" + key
 		}
@@ -927,4 +967,29 @@ func (s *Store) CityCountsPast(ctx context.Context, sites []int64, starts []time
 // ReadCovered reads the covered cells once, as KeepCovered does.
 func (s *Store) ReadCovered(ctx context.Context) error {
 	return s.covers.refresh(ctx, s.nowFn, s.readCovered)
+}
+
+// AtStatement runs do before every run of the named statement, until the
+// function it returns is called.
+func AtStatement(name string, do func()) func() {
+	before := beside
+	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
+		if s.Name == name {
+			do()
+		} else if before != nil {
+			before(ctx, tx, s, args)
+		}
+	}
+	return func() { beside = before }
+}
+
+// RowKindsAfterTheEnd reads the kinds of rows in a transaction that has
+// ended; nil when none begins.
+func (s *Store) RowKindsAfterTheEnd(ctx context.Context) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil // the test expects the error of the read alone
+	}
+	_ = tx.Rollback(ctx)
+	return addRowKinds(ctx, tx, rowKindsRead, map[string][]string{})
 }

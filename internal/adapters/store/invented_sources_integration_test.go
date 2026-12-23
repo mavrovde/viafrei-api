@@ -38,6 +38,7 @@ var lorryTables = map[string]string{access.RowsLorry + "sevas": "lorry_sevas", a
 // show it, or a lorry network's only row is closed, it is in none. A table whose own check names the sources it takes
 // (viafrei-database) is asked without that check: this is the API's side.
 func TestASourceNobodyKnowsAnswersByItsRowAlone(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	now := time.Now()
 	lorry := func(vehicle string) func(context.Context, *store.Store, []string) ([]string, error) {

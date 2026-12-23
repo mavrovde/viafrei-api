@@ -290,7 +290,7 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 		t.Helper()
 		before := count.read()
 		for range rounds {
-			if err := store.RefreshRegister(ctx, st); err != nil {
+			if err := store.RefreshRegister(bounded(t), st); err != nil {
 				t.Fatalf("a register refresh while requests hold every permit: %v", err)
 			}
 		}

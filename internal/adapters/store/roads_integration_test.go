@@ -153,6 +153,9 @@ func TestSituationsOnRoadFollowTheRoad(t *testing.T) {
 	for _, f := range p.Sources {
 		read = append(read, f.Source.Family)
 	}
+	// They come in the order of the database's language, which sorts the
+	// hyphen of a name otherwise than Go does.
+	slices.Sort(read)
 	if want := append(slices.Clone(fams), weather...); len(weather) == 0 || !slices.Equal(read, slices.Sorted(slices.Values(want))) {
 		t.Errorf("sources %v, want %v", read, want)
 	}

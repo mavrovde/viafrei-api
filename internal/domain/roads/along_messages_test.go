@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // msgRow is a message row of family at the point, of the event type, with
@@ -200,6 +202,12 @@ func TestRelayKeysAndClosures(t *testing.T) {
 	}
 	if relayOriginLandOf("traffic_bw", "a_LMS-TH/58") != "" || relayOriginLandOf("traffic_hamburg", "a_LMS-HB/64") != "04" || relayOriginLandOf("nms_events", "plain") != "" {
 		t.Error("origin land")
+	}
+	// A relay whose source states whose messages it carries, and their Land.
+	before := answers.Use(answerseed.Set(answers.Registered{Source: "invented_relay", Answers: []byte(`{"police": "relay", "relayed": [{"id_pattern": "^x-", "credit": "x", "land": "07"}, {"id_pattern": "^y-", "credit": "y"}]}`)}))
+	defer answers.Use(before)
+	if a, b := relayOriginLandOf("invented_relay", "x-1"), relayOriginLandOf("invented_relay", "y-1"); a != "07" || b != "" {
+		t.Errorf("a stated Land %q, none stated %q", a, b)
 	}
 }
 

@@ -244,6 +244,7 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 // a plan of every source. A source with a register row too has the stricter
 // terms of the two, and the log says which differ.
 func TestASourceIsReadByItsOwnFacts(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	var logs bytes.Buffer
@@ -442,6 +443,7 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 // whose facts do not show it, or that is for another audience and a public
 // key, does not.
 func TestAnInventedCityIsAnsweredByItsFactsAndOneRow(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030", "FR-ROAD-006")
 	const invented = "invented-town-works"
 	st, cp := private(t)
@@ -505,6 +507,7 @@ func TestAnInventedCityIsAnsweredByItsFactsAndOneRow(t *testing.T) {
 // TestARowInEitherStoreOfCityRoadworksIsKnown: a source with one row in the
 // second store of the cities' roadworks is a city with roadworks too.
 func TestARowInEitherStoreOfCityRoadworksIsKnown(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	const source = "invented-second-store"
 	st, cp := private(t)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
@@ -532,6 +535,7 @@ func TestARowInEitherStoreOfCityRoadworksIsKnown(t *testing.T) {
 // name lets its warning pass from the next read of the register on. A key that
 // may read the warnings' family is all the statement is asked with.
 func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	const source, name = "invented-warnings", "dwd_warnings"
 	st, cp := private(t)

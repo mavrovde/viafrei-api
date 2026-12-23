@@ -211,6 +211,10 @@ func TestCityCountsPastAreTheNewestReadingOfTheSameInterval(t *testing.T) {
 		t.Errorf("another family %+v %v", got, err)
 	}
 	fst, f := faultyOn(t, cp.ReaderURL)
+	failEach(t, fst, f, "CityCounts, its three reads", func(ctx context.Context, s *store.Store) error {
+		_, err := s.CityCounts(ctx, cityQuery(time.Now()), func(string, time.Time) string { return "workday" }, cityTrafficFamilies)
+		return err
+	})
 	failEnds(t, fst, f, "CityCountsPast", func(ctx context.Context, s *store.Store) error {
 		_, err := s.CityCountsPast(ctx, sites, starts, 15*time.Minute, cityTrafficFamilies)
 		return err

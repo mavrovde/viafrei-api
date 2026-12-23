@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"slices"
@@ -31,6 +32,7 @@ func eventOf(source string) string {
 // answered; a fact not of its form is its default and logged once; and a
 // read that fails leaves the last good one in use.
 func TestTheAnswersOfASourceAreReadWhileTheServiceRuns(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
@@ -116,6 +118,7 @@ func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 // written again are taken at the next read. One source's values are not
 // enough.
 func TestLostAnswersAreNoOutage(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
@@ -181,6 +184,7 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 // the sources known to have rows in it keep them, the other tables' are read
 // anew, and it is told. A service that starts then does not know them.
 func TestATableThatCannotBeReadCostsItsOwnRowsAlone(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
@@ -209,6 +213,37 @@ func TestATableThatCannotBeReadCostsItsOwnRowsAlone(t *testing.T) {
 	ownerExec(t, cp, `grant select on public.lorry_city to api_reader`)
 	if got := rows(st); !slices.Equal(got, []string{city, access.RowsRoadEvents}) || !st.RegisterRefreshed() {
 		t.Errorf("the table again: rows %v, refreshed %t", got, st.RegisterRefreshed())
+	}
+}
+
+// TestARegisterReadCutShortFails: a read whose time ends at the tables of the
+// rows, at the first of them read alone, or at the answers is an error, never
+// a register that lacks them.
+func TestARegisterReadCutShortFails(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	st, cp := private(t)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
+	cut := func(at string) error {
+		ctx, cancel := context.WithCancel(bounded(t))
+		defer cancel()
+		defer store.AtStatement(at, cancel)()
+		_, err := st.Register(ctx)
+		return err
+	}
+	for _, at := range []string{"api_register_rows", "api_source_answers"} {
+		if err := cut(at); err == nil {
+			t.Errorf("cut at %s: no error", at)
+		}
+	}
+	ownerExec(t, cp, `revoke select on public.lorry_city from api_reader`)
+	if err := cut("api_register_rows_road_events"); err == nil {
+		t.Error("cut at a table read alone: no error")
+	}
+	if err := cut("no such statement"); err != nil {
+		t.Errorf("not cut: %v", err)
+	}
+	if err := st.RowKindsAfterTheEnd(bounded(t)); err == nil {
+		t.Error("in a transaction that has ended: no error")
 	}
 }
 

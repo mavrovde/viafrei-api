@@ -714,6 +714,9 @@ func Current() *Set { return current.Load() }
 // Use makes s the set the process answers by, and returns the one before.
 func Use(s *Set) *Set { return current.Swap(s) }
 
+// Take makes s the set the process answers by (Use).
+func (s *Set) Take() { current.Store(s) }
+
 // First is the first source the answer reads now, empty when there is none:
 // the source of an answer whose table names none.
 func First(answer string) string {

@@ -4,10 +4,13 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // stated is an invented source that states every fact an answer's rows show.
@@ -67,6 +70,18 @@ func TestAUnitIsCalledByItsNumber(t *testing.T) {
 		if got == nil && c.want != "" || got != nil && *got != c.want {
 			t.Errorf("%s %v: %v", c.id, c.position, got)
 		}
+	}
+}
+
+// TestAUnitWithoutItsDescriptionIsCalledByItsNumber: a source whose terms ask
+// that its description is not shown as the unit's name says so, with the number
+// to call the unit by; another's unit has no label.
+func TestAUnitWithoutItsDescriptionIsCalledByItsNumber(t *testing.T) {
+	before := answers.Use(answerseed.Set(answers.Registered{Source: "invented_units", Answers: []byte(`{"units": "number"}`)}))
+	defer answers.Use(before)
+	d := facilitiesData(features.StationFacilities{Items: []transit.Facility{{ID: "u1", Family: "invented_units", Position: text("Aufzug 7")}, {ID: "u2", Family: "invented_bare", Position: text("Aufzug 8")}}})
+	if f := d.Facilities; f[0].DescriptionShown || f[0].Label == nil || *f[0].Label != "7" || !f[1].DescriptionShown || f[1].Label != nil {
+		t.Errorf("%+v", f)
 	}
 }
 

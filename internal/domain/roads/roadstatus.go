@@ -51,11 +51,6 @@ func StrategyFamilies() []string {
 	return answers.Current().Which(func(f answers.Facts) bool { return f.Strategy })
 }
 
-// PublicationTimeFamilies state their change as the publication's time.
-func PublicationTimeFamilies() []string {
-	return answers.Current().Which(func(f answers.Facts) bool { return f.TimeIsPublication })
-}
-
 // StrategyEventTypes are the strategies' kinds.
 var StrategyEventTypes = []string{"generalNetworkManagement", "reroutingManagement", "reroutingManagementEnhanced"}
 

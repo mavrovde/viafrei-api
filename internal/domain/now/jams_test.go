@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // TestJamWordsReadThePoliceMessage: the roads it opens with, the direction
@@ -148,5 +150,16 @@ func TestBuildJamsCountsAndRanks(t *testing.T) {
 	}
 	if f, _ := BuildJams(nil, nil, nil, true, time.Hour); f.Current {
 		t.Error("current without a read")
+	}
+}
+
+// TestWithoutARelayNoFamilyIsTheNationwideOne: no source a police relay, none
+// is named.
+func TestWithoutARelayNoFamilyIsTheNationwideOne(t *testing.T) {
+	none, _ := answers.NewSet(nil)
+	before := answers.Use(none)
+	defer answers.Use(before)
+	if got := NationwideJamFamily(); got != "" {
+		t.Errorf("%q", got)
 	}
 }

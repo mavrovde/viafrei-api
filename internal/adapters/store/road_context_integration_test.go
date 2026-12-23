@@ -145,6 +145,7 @@ var inventedKindSeed = []string{
 // within the radius asked; and once the source is held neither its rows are
 // given nor is it one whose kinds are.
 func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "FR-ROAD-002", "SEC-030")
 	st, cp := private(t, inventedKindSeed...)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)

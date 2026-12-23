@@ -215,6 +215,13 @@ func TestUseReplacesTheSetTheProcessAnswersBy(t *testing.T) {
 	if !answers.Of("one").Permit || answers.Current() != s {
 		t.Error("the set in use is not the one given")
 	}
+	// No source is registered as one the forecast is read from.
+	if got := answers.First(answers.ReadRoadForecast); got != "" {
+		t.Errorf("the forecast is read from %q", got)
+	}
+	if before.Take(); answers.Current() != before {
+		t.Error("the set before is not taken again")
+	}
 }
 
 // TestAForbiddenTranslationOutranksTheLicence: never_translate forbids what

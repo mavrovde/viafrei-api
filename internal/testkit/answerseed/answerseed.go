@@ -23,10 +23,15 @@ type row struct {
 
 func rows() map[string]row {
 	var out map[string]row
-	if err := json.Unmarshal(seedJSON, &out); err != nil {
+	must(json.Unmarshal(seedJSON, &out))
+	return out
+}
+
+// must stops a test whose seed cannot be read.
+func must(err error) {
+	if err != nil {
 		panic("answerseed: " + err.Error())
 	}
-	return out
 }
 
 // Registered are the seeded sources, by name.
@@ -36,11 +41,6 @@ func Registered() []answers.Registered {
 	for _, name := range slices.Sorted(maps.Keys(all)) {
 		r := all[name]
 		out = append(out, answers.Registered{Source: name, Answers: r.Answers, MayTranslate: r.MayTranslate, Rows: tableRows[name], Older: true, MayBeNamed: true})
-	}
-	for _, name := range slices.Sorted(maps.Keys(tableRows)) {
-		if _, seeded := all[name]; !seeded {
-			out = append(out, answers.Registered{Source: name, MayTranslate: true, Rows: tableRows[name], MayBeNamed: true})
-		}
 	}
 	return out
 }
@@ -87,9 +87,6 @@ func SourcesSQL(only ...string) string {
 
 // Set is the set of the seeded sources and of more.
 func Set(more ...answers.Registered) *answers.Set {
-	if _, wrong := answers.NewSet(Registered()); len(wrong) > 0 {
-		panic("answerseed: the seed is not of its form")
-	}
 	s, _ := answers.NewSet(append(Registered(), more...))
 	return s
 }

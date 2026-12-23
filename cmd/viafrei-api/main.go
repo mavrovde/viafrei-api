@@ -116,7 +116,7 @@ func serve(environ []string, stderr io.Writer) int {
 	}
 	defer st.Close()
 	adm := admission.New(wire.AdmissionSettings(cfg), nil)
-	st.WithAdmission(adm).WithSharedBudget(wire.SharedBudget(cfg)).WithLogger(log).WithBreaker(wire.Breaker(cfg, log)).WithAnswers(func(set *answers.Set) { answers.Use(set) })
+	st.WithAdmission(adm).WithSharedBudget(wire.SharedBudget(cfg)).WithLogger(log).WithBreaker(wire.Breaker(cfg, log)).WithAnswers((*answers.Set).Take)
 	go st.KeepRegister(ctx)
 	go st.KeepProvenance(ctx)
 	// The versions are read in the background, so no request waits on

@@ -429,6 +429,16 @@ heap, which the trigram GIN cannot narrow further.
 `TestPlaceCandidatesPlan` holds the plan's shape (no read of a whole index,
 each fold by its name, nothing read for a repeated spelling).
 
+## Motorway conditions: the plan sources' checks
+
+`api_road_status_plan_checks` was planned at every call (prod, 2026-12-23),
+though both its plans are the same index scan. Bound, its array showed the
+planner its length: 55 for three families, where the generic plan assumes ten
+and costs 180, so the plan cache never took it. Read opaquely
+(`namedOpaque`), both cost 180. Nine runs in one session on prod: nine custom
+plans before, five custom and four generic after. Rows: 82 sets of families
+(every source, none, unknown and repeated ones), the same before and after.
+
 ## Motorway conditions: the plan sources' texts (#290)
 
 `api_road_shapes`, which the issue named, is not read on a request: it is

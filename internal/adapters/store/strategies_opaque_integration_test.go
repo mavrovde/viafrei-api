@@ -86,3 +86,49 @@ func TestTheOpaqueStrategiesAnswerAsWritten(t *testing.T) {
 		t.Error("no case answered a row: the parity proves nothing")
 	}
 }
+
+// The checks of a road's plan sources (api_road_status_plan_checks) read
+// their families opaquely: with the few a request asks for, the plan cache
+// left to choose settles on the generic plan, and the statement answers the
+// rows the statement as written answers.
+func TestThePlanChecksKeepTheirPlan(t *testing.T) {
+	ctx := bounded(t)
+	conn, err := pgx.Connect(ctx, db.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	const name = "api_road_status_plan_checks"
+	var sent string
+	for _, n := range store.NamedReads() {
+		if n.Name == name {
+			sent = n.SQL
+		}
+	}
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	var all []string
+	if err := tx.QueryRow(ctx, "select array_agg(source_ref order by source_ref) from public.contract_sources").Scan(&all); err != nil || len(all) < 3 {
+		t.Fatalf("%d sources: %v", len(all), err)
+	}
+	if _, err := tx.Conn().Prepare(ctx, name, sent); err != nil {
+		t.Fatal(err)
+	}
+	if err := settlesGeneric(ctx, tx, name, []any{all[:3]}); err != nil {
+		t.Error(err)
+	}
+	answered := 0
+	for _, fams := range [][]string{all, all[:3], all[1:2], {all[0], all[0], "nope"}, {}} {
+		want := collect(t, ctx, tx, store.LegacyRead(name), []any{fams})
+		answered += len(want)
+		if got := collect(t, ctx, tx, name, []any{fams}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%v: %q, as written %q", fams, got, want)
+		}
+	}
+	if answered == 0 {
+		t.Error("no case answered a row: the parity proves nothing")
+	}
+}

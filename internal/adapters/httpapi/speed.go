@@ -61,10 +61,11 @@ func basisOf(kind, family string) string {
 
 // SpeedData is the data of listSpeedCameras.
 type SpeedData struct {
-	Official      []SpeedCamera `json:"official" doc:"The towns' official lists, by kind (fixed, section control, announced, measuring site), then first day and street; an announced check only until its last day."`
-	OfficialTotal int           `json:"officialTotal" doc:"Official locations in the area before the limit."`
-	OSM           []SpeedCamera `json:"osm" doc:"Fixed cameras OpenStreetMap maps, by name; none in a municipality (the nearest official municipality point) whose fixed cameras an official list holds."`
-	OSMTotal      int           `json:"osmTotal" doc:"OpenStreetMap's cameras kept in the area before the limit."`
+	Official             []SpeedCamera `json:"official" doc:"The towns' official lists, by kind (fixed, section control, announced, measuring site), then first day and street; an announced check only until its last day."`
+	OfficialTotal        int           `json:"officialTotal" doc:"Official locations in the area before the limit."`
+	OfficialWithoutPoint int           `json:"officialWithoutPoint" doc:"Those of officialTotal with no point: a street of a municipality's list, which no map can show."`
+	OSM                  []SpeedCamera `json:"osm" doc:"Fixed cameras OpenStreetMap maps, by name; none in a municipality (the nearest official municipality point) whose fixed cameras an official list holds."`
+	OSMTotal             int           `json:"osmTotal" doc:"OpenStreetMap's cameras kept in the area before the limit."`
 }
 
 // SpeedEnvelope is the enveloped answer of listSpeedCameras.
@@ -129,7 +130,7 @@ func registerSpeed(api huma.API, s *server, op huma.Operation) {
 }
 
 func speedEnvelope(s *server, ctx context.Context, a features.SpeedAnswer, limit int) SpeedEnvelope {
-	data := SpeedData{Official: speedCameras(a.Official), OfficialTotal: a.OfficialTotal, OSM: speedCameras(a.OSM), OSMTotal: a.OSMTotal}
+	data := SpeedData{Official: speedCameras(a.Official), OfficialTotal: a.OfficialTotal, OfficialWithoutPoint: a.OfficialWithoutPoint, OSM: speedCameras(a.OSM), OSMTotal: a.OSMTotal}
 	more := a.OfficialTotal > len(a.Official) || a.OSMTotal > len(a.OSM)
 	m := s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail)
 	if a.Notice != "" {

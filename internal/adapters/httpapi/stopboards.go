@@ -69,7 +69,7 @@ type StopBoard struct {
 // StopSurvey is what a step-free survey counted at a stop: a count, never
 // a statement that a lift works.
 type StopSurvey struct {
-	Source    string              `json:"source" example:"vbb_haltestellenzugaenge" doc:"The survey's source family (in meta.attribution)."`
+	Source    string              `json:"source" example:"city_survey" doc:"The survey's source family (in meta.attribution)."`
 	Validated *bool               `json:"validated" nullable:"true" doc:"Whether the publisher checked the stop's row; null when it states no data status (the city surveys)."`
 	Lifts     int                 `json:"lifts" minimum:"0" doc:"The lifts the survey counted."`
 	Ramps     int                 `json:"ramps" minimum:"0" doc:"The ramps the survey counted."`
@@ -111,7 +111,7 @@ type StopAlert struct {
 	Lines          []string   `json:"lines" doc:"The stop's lines the alert names; empty when it names none of them."`
 	Until          *time.Time `json:"until" nullable:"true" doc:"When it ends, as published; null when open-ended."`
 	NamesStop      bool       `json:"namesStop" doc:"True when the alert names one of the stop's own stops; false when it is told the stop only by one of its lines within its Kreis."`
-	SourceFamilies []string   `json:"sourceFamilies" example:"[\"delfi_rt_sa\"]" doc:"The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily."`
+	SourceFamilies []string   `json:"sourceFamilies" example:"[\"service_alerts\"]" doc:"The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily."`
 }
 
 // StopBoardsWindow is the window the boards cover.

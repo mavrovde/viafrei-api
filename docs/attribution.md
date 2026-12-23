@@ -126,3 +126,25 @@ The API's terms of use require you to pass attribution and notes on to your
 users wherever you display the data. They are linked from the OpenAPI
 document (`info.license`) and will be versioned and published with the first
 public release.
+
+## How a new source reaches the answers
+
+The API holds no list of sources. Which answers read a source follows from
+the database: from the rows it has and from the facts stated of it. Both are
+read again while the service runs, so a source that is registered, or that is
+no longer to be shown, reaches the answers without a release. The only
+sources named in the code are registers the answers are built on; each is
+listed with its reason in `test/scope/source_names.tsv`, and a test refuses
+any other.
+
+A source of roadworks that does not state which questions about the future it
+answers (`planned_for`) is still found:
+
+- around a place, now, and around a place in a period ahead when its rows are
+  in one of the two tables of city roadworks;
+- by its id, and in the list of its road's situations, now.
+
+It is **not** found in a period ahead on a motorway, a federal road, a state
+road or in a Land; nor in a period ahead around a place when its rows are in
+the table of road messages, which also holds accidents and traffic
+strategies: from such a row alone nobody can tell that it is a planned work.

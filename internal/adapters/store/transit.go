@@ -2072,8 +2072,8 @@ func (s *Store) StopStation(ctx context.Context, id string, families []string) (
 // stationAlerts are the alerts in force at $1 of the families $2 naming a
 // stop of $3, or a line of $4 within a Kreis of $5, at most $6, those
 // naming a stop first: today's STATION_ALERTS_NEAR_SQL on its table (the
-// live view's rule: open, unrestricted), the secondary feed's alert only
-// when seen within a day. Each row says the Kreise the alert is placed in
+// live view's rule: open, unrestricted), an alert of any feed but the
+// primary one only when seen within a day. Each row says the Kreise the alert is placed in
 // and how many messages ($7, $8: line and Kreis pairs) are told before the
 // limit: those naming a stop of $3 or naming a pair's line placed in its
 // Kreis (a message several feeds carry counted once).
@@ -2085,7 +2085,7 @@ with in_force as materialized (
   from delfi_service_alerts a
   where a.closed_at is null and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
     and a.source_feed = any((select $2::text[])::text[])
-    and (a.source_id <> 'delfi_siri_sx' or a.last_seen_at > (select $1::timestamptz) - interval '1 day')
+    and (a.source_id = 'delfi_rt_sa' or a.last_seen_at > (select $1::timestamptz) - interval '1 day')
     and (jsonb_array_length(a.active_periods) = 0
          or exists (select 1 from jsonb_array_elements(a.active_periods) p
                     where (p->>'start' is null or (p->>'start')::timestamptz <= (select $1::timestamptz))

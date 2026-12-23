@@ -23982,6 +23982,11 @@
             "format": "int64",
             "type": "integer"
           },
+          "officialWithoutPoint": {
+            "description": "Those of officialTotal with no point: a street of a municipality's list, which no map can show.",
+            "format": "int64",
+            "type": "integer"
+          },
           "osm": {
             "description": "Fixed cameras OpenStreetMap maps, by name; none in a municipality (the nearest official municipality point) whose fixed cameras an official list holds.",
             "items": {
@@ -23998,6 +24003,7 @@
         "required": [
           "official",
           "officialTotal",
+          "officialWithoutPoint",
           "osm",
           "osmTotal"
         ],
@@ -25634,7 +25640,7 @@
             "description": "The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily.",
             "examples": [
               [
-                "delfi_rt_sa"
+                "service_alerts"
               ]
             ],
             "items": {
@@ -25871,7 +25877,7 @@
           "source": {
             "description": "The survey's source family (in meta.attribution).",
             "examples": [
-              "vbb_haltestellenzugaenge"
+              "city_survey"
             ],
             "type": "string"
           },

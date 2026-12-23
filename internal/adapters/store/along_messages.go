@@ -72,7 +72,7 @@ road as (
            jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
            jsonb_path_query_first(dp.p, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}'
          ) end as place_text,
-         case when $10::boolean then jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' end as detail_text,
+         case when $10::boolean then coalesce(told.words, jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}') end as detail_text,
          case when e.event_type = 'abnormalTraffic' then ` + jamNow("dp.p", "$1::timestamptz") + ` end as jam_record,
          case when e.event_type = 'abnormalTraffic' then ` + worksText("dp.p") + ` end as works_text,
          case when $10::boolean and e.event_type = 'reroutingManagement' then (select string_agg(v.n, ', ' order by v.o) from (
@@ -123,11 +123,12 @@ road as (
               case when f.lanes_restricted ~ '^[0-9]+([.][0-9]+)?$' then (f.lanes_restricted)::numeric end desc nulls last,
               f.n
      limit 1) x
-  ), '{}'::jsonb)) end as entry_facts
+  ), '{}'::jsonb) || ` + worksKindTold + `) end as entry_facts
     from (select * from road_events where deleted_at is null) e
    cross join lateral (
      select case when $10::boolean and jsonb_typeof(e.payload) = 'object' then e.payload || '{}'::jsonb else e.payload end as p
      offset 0) dp
+    left join lateral (` + recordTold("e", "dp.p", "$1::timestamptz") + `) told on $10::boolean
    where e.closed_at is null
      and e.feed_key = any((` + ruledFamilies("$2::text[]") + `)::text[])
      and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'

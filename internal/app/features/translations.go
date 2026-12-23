@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
@@ -139,6 +140,19 @@ func (s *Service) plan(m translation.Message, lang string) *planned {
 		return nil
 	}
 	names := translation.NamesOf(m.Row)
+	if over, under := strings.CutSuffix(m.Text, "\n"+m.Under); under && m.Under != "" {
+		// two texts, each through the entry rule by itself: a marker that ends
+		// the first is none of the second's words
+		lines, whole := translation.Plan{Lang: lang}, translation.Plan{Lang: lang}
+		var said []string
+		for _, text := range []string{over, m.Under} {
+			if n := roads.NoteOf(&text); n != nil {
+				said = append(said, *n)
+				lines, whole = lines.Under(planMessage(roads.NoteLines(text, *n), lang, names)), whole.Under(planWhole(*n, lang, names))
+			}
+		}
+		return &planned{strings.Join(said, " "), names, lines, whole}
+	}
 	return &planned{*note, names, planMessage(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names), planWhole(*note, lang, names)}
 }
 
@@ -287,6 +301,9 @@ func (s *Service) messagesOf(ctx context.Context, items []roads.Situation, place
 	for i, v := range items {
 		if v.Description != nil && roads.NoteTranslated(v) {
 			msgs[i] = translation.Message{Text: *v.Description, Family: v.Family, Row: rows[i]}
+			if v.Note.WorksKind != nil {
+				msgs[i].Under = *v.Note.WorksKind
+			}
 		}
 	}
 	return msgs, asks

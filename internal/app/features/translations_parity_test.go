@@ -106,7 +106,11 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 		for i, j := range c.Jobs {
 			jobs[i] = translation.Job{Key: j.Key, Lang: j.Lang, Text: j.Masked, Slots: j.Slots}
 		}
-		if !slices.Equal(f.jobs, jobs) && (len(f.jobs) > 0 || len(jobs) > 0) {
+		for i := range f.jobs {
+			// What the placeholders stand for is the API's own (#105 E1).
+			f.jobs[i].Kinds = nil
+		}
+		if !reflect.DeepEqual(f.jobs, jobs) && (len(f.jobs) > 0 || len(jobs) > 0) {
 			t.Errorf("%s: jobs %+v, the platform %+v", c.Name, f.jobs, jobs)
 		}
 	}

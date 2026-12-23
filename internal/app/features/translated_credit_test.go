@@ -31,12 +31,18 @@ func (echoCache) StreetsNear(context.Context, []string, []geo.Point, float64) (m
 	return map[string]string{}, nil
 }
 
+func (echoCache) NewMessages(context.Context, []string, time.Time, time.Time, int) ([]roads.Situation, error) {
+	return nil, nil
+}
+
 // noFill takes no sentence: the cache holds every one.
 type noFill struct{}
 
 func (noFill) Enqueue(translation.Job) (r translate.Result) { return r }
 
 func (noFill) Touch(string, string, []string) {}
+
+func (noFill) Early([]string, []translation.Job) {}
 
 // A road answer that shows a translated text of a source under DL-DE BY 2.0
 // credits it with the line that says so; the German answer keeps the

@@ -34,6 +34,13 @@ type cacheFake struct {
 	asked     [][]string
 	at        []geo.Point
 	maxM      float64
+	// news are the new messages, newsErr their read's error, and newOf,
+	// newSince and newLimit what was asked of it.
+	news     []roads.Situation
+	newsErr  error
+	newOf    []string
+	newSince time.Duration
+	newLimit int
 }
 
 func (c *cacheFake) StreetsNear(_ context.Context, keys []string, at []geo.Point, maxM float64) (map[string]string, error) {
@@ -65,9 +72,22 @@ func (c *cacheFake) Translations(_ context.Context, lang, model string, keys []s
 	return out, nil
 }
 
+func (c *cacheFake) NewMessages(_ context.Context, families []string, now, since time.Time, limit int) ([]roads.Situation, error) {
+	c.newOf, c.newSince, c.newLimit = families, now.Sub(since), limit
+	return slices.Clone(c.news), c.newsErr
+}
+
 type fillFake struct {
-	jobs    []translation.Job
-	touched []string
+	jobs      []translation.Job
+	touched   []string
+	langs     []string
+	early     []translation.Job
+	handOvers int
+}
+
+func (f *fillFake) Early(langs []string, jobs []translation.Job) {
+	f.langs, f.early = langs, jobs
+	f.handOvers++
 }
 
 func (f *fillFake) Enqueue(j translation.Job) translate.Result {
@@ -124,7 +144,8 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 			t.Errorf("%d is left German: %+v", i, items[i].Translation)
 		}
 	}
-	if len(f.jobs) != 1 || f.jobs[0] != (translation.Job{Key: translation.Key("[1] auf [2]."), Lang: "fr", Text: "[1] auf [2].", Slots: 2}) ||
+	if len(f.jobs) != 1 || !reflect.DeepEqual(f.jobs[0], translation.Job{Key: translation.Key("[1] auf [2]."), Lang: "fr", Text: "[1] auf [2].", Slots: 2,
+		Kinds: []translation.SlotKind{translation.SlotTerm, translation.SlotMeasure}}) ||
 		!slices.Equal(f.touched, []string{hit}) {
 		t.Errorf("fill %+v touched %v", f.jobs, f.touched)
 	}
@@ -322,7 +343,7 @@ func TestAPhraseIsPendingOnceForEveryPlace(t *testing.T) {
 		f := &fillFake{}
 		answer(translating(&cacheFake{}, f))
 		for _, j := range f.jobs {
-			if j != (translation.Job{Key: key, Lang: "en", Text: "Hang abgerutscht"}) {
+			if !reflect.DeepEqual(j, translation.Job{Key: key, Lang: "en", Text: "Hang abgerutscht"}) {
 				t.Errorf("%s: asked %+v", name, j)
 			}
 		}

@@ -118,7 +118,7 @@ func echo(model, text string) translation.Outcome {
 }
 
 var settings = translate.Settings{MaxPending: 4, CoolingMax: 3, TouchedMax: 100, WaitAsks: 3, Workers: 1,
-	FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Minute, DrainTimeout: time.Minute}
+	FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Minute, DrainTimeout: time.Minute, AskTime: 5 * time.Second}
 
 type clock struct {
 	mu sync.Mutex
@@ -399,7 +399,8 @@ func TestCoolingIsBounded(t *testing.T) {
 	}
 	q.Enqueue(job("en", "E.")) // nothing lapsed: the oldest (B.) goes
 	q.Drain(context.Background())
-	if q.Enqueue(job("en", "B.")) != translate.Queued || q.Enqueue(job("en", "C.")) != translate.Cooling {
+	// C. first: B., asked again, cools again and takes C.'s place
+	if q.Enqueue(job("en", "C.")) != translate.Cooling || q.Enqueue(job("en", "B.")) != translate.Queued {
 		t.Error("eviction order")
 	}
 	q.Drain(context.Background())

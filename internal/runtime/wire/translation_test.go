@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
@@ -16,11 +17,14 @@ import (
 // The fill's settings are the platform's by default.
 func TestTranslationSettingsAreThePlatformsByDefault(t *testing.T) {
 	cfg := config.Defaults()
-	want := translate.Settings{MaxPending: 200, CoolingMax: 20000, TouchedMax: 50000, WaitAsks: 20, Workers: 1,
+	want := translate.Settings{MaxPending: 200, CoolingMax: 20000, TouchedMax: 50000, WaitAsks: 20, Workers: 1, EarlyCalls: 300, AskTime: 5 * time.Second,
 		FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: 400 * time.Millisecond, TouchFlush: time.Minute,
 		DrainTimeout: 5 * time.Second, StatsEvery: 15 * time.Minute}
 	if got := wire.TranslationSettings(cfg); got != want {
 		t.Fatalf("settings %+v", got)
+	}
+	if got, want := wire.FeatureSettings(cfg).Early, (features.EarlySettings{Languages: 0, Every: time.Minute, Window: 30 * time.Minute, Messages: 500, Memory: 6 * time.Hour}); got != want {
+		t.Fatalf("early %+v, want %+v", got, want)
 	}
 	if cfg.Translation.Timeout != 1800*time.Millisecond || cfg.Translation.TranslatorURL != "" ||
 		!slices.Equal(cfg.Translation.UntranslatedFamilies, []string{"mobilithek_traffic_bw"}) ||

@@ -32,6 +32,8 @@ func (f *askedFill) Enqueue(j translation.Job) (r translate.Result) {
 
 func (*askedFill) Touch(string, string, []string) {}
 
+func (*askedFill) Early([]string, []translation.Job) {}
+
 // TestNoNameOfAWorkIsAnsweredOrTranslated: a name and a telephone number a
 // publisher writes into any text of a city roadwork (its street, its place
 // where it states no street, its title, its description) are nowhere in the

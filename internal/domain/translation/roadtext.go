@@ -59,6 +59,8 @@ type compiled struct {
 	key   string
 	holes [][2]string
 	re    *regexp.Regexp
+	// de is the pattern as the table writes it.
+	de string
 	// head is the pattern's literal text before its first hole, its first
 	// letter in either case (as re): a text that does not begin with it is
 	// no match, and re is not run on it.
@@ -181,7 +183,7 @@ func compile(pattern string, values map[string]string) (compiled, error) {
 	var src strings.Builder
 	var c compiled
 	last := 0
-	c.head = pattern
+	c.head, c.de = pattern, pattern
 	for _, m := range hole.FindAllStringSubmatchIndex(pattern, -1) {
 		if last == 0 {
 			c.head = pattern[:m[0]]

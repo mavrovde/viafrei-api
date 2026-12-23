@@ -236,6 +236,10 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	"api_translation_read": casesOf(`select v.l, v.m, v.k from (values
   ('fr', 'opus-mt-de-fr@0123456789ab', (select coalesce(array_agg(key), '{}') from (select key from public.translation_cache limit 20) k)),
   ('ru', 'opus-mt-de-en@0123456789ab', '{}'::text[])) v(l, m, k)`),
+	// every family and none, the messages of the last day and of the last
+	// year, and a limit of one
+	"api_new_messages": casesOf(`select f.f, v.t, v.s, v.n from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (now(), now() - interval '1 day', 500), (now(), now() - interval '1 year', 500), (now(), now() - interval '1 year', 1)) v(t, s, n)`),
 	"api_street_near_each": casesOf(`select v.k, v.x, v.y, v.m from (values
   (array['0', '1'], array[(select st_x(a.geom::geometry) from public.osm_addresses a where a.closed_at is null order by a.id limit 1), 9.5]::float8[],
    array[(select st_y(a.geom::geometry) from public.osm_addresses a where a.closed_at is null order by a.id limit 1), 51.3]::float8[], 150.0::float8),

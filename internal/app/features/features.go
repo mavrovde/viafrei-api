@@ -221,6 +221,9 @@ type Settings struct {
 	// messages of one answer get a street read (translation.street_reads).
 	StreetNearM float64
 	StreetReads int
+	// Early is the translation of new messages before an answer shows them
+	// (translation.early_*).
+	Early EarlySettings
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
 	// AlongPartDeadline bounds each part of what lies along a motorway;
@@ -302,11 +305,16 @@ type Service struct {
 	// log takes the panics of the reads an answer runs on goroutines of
 	// their own (partPanics); slog's default until WithLogger.
 	log *slog.Logger
+	// readers are the languages the answers were asked in, and settled the
+	// new messages known to be translated (EarlyPass).
+	readers *readers
+	settled map[string]bool
 }
 
 // New returns the service.
 func New(repos Repositories, set Settings, now func() time.Time) *Service {
-	return &Service{repos: repos, set: set, now: now, gates: access.NewGates(set.Disabled).TermsGatedOff(set.TermsGatedOff), log: slog.Default()}
+	return &Service{repos: repos, set: set, now: now, gates: access.NewGates(set.Disabled).TermsGatedOff(set.TermsGatedOff), log: slog.Default(),
+		readers: newReaders(set.Early, now)}
 }
 
 // WithLogger has the service log to log.

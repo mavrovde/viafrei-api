@@ -5170,6 +5170,24 @@
               "null"
             ]
           },
+          "directionCode": {
+            "description": "The compass direction the traffic heads to, read from direction (Nord nach Süd: south); null when direction is null, or in words without a code.",
+            "enum": [
+              "north",
+              "northeast",
+              "east",
+              "southeast",
+              "south",
+              "southwest",
+              "west",
+              "northwest",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "heavyVehicles": {
             "description": "The lorries and buses among them; null when not counted apart.",
             "format": "int64",
@@ -5207,6 +5225,7 @@
         },
         "required": [
           "direction",
+          "directionCode",
           "towards",
           "vehicles",
           "heavyVehicles",
@@ -5355,7 +5374,21 @@
             ]
           },
           "streetClass": {
-            "description": "The publisher's class of the street, verbatim in German (Hauptverkehrsstraße); null when not published.",
+            "description": "The publisher's class of the street, verbatim in German (Hauptverkehrsstraße); null when not published, or when the publisher says it is not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "streetClassCode": {
+            "description": "streetClass as a code; null when it is null, or a word without a code. Open enumeration.",
+            "enum": [
+              "motorway",
+              "main_road",
+              "connecting_road",
+              "residents_road",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -5374,6 +5407,7 @@
           "since",
           "street",
           "streetClass",
+          "streetClassCode",
           "location",
           "distanceM"
         ],
@@ -17863,7 +17897,7 @@
         "additionalProperties": false,
         "properties": {
           "bands": {
-            "description": "The band of the hour asked first, then the later ones of the same forecast day.",
+            "description": "The bands from now on, never empty: the first always holds the Berlin clock hour of meta.generatedAt, the later ones follow in the same forecast day. A site with no band for that hour has no forecast (null). An answer with a forecast is fresh until the next full hour at most (max-age).",
             "items": {
               "$ref": "#/components/schemas/ParkingForecastBand"
             },
@@ -18533,7 +18567,7 @@
             "description": "The body the card's own operation answers with, the same JSON, compacted: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."
           },
           "status": {
-            "description": "The status the card's own operation answers with: 200, or the status of its problem.",
+            "description": "The status the card's own operation answers with: 200, or the status of its problem. A 403 (the key's plan, its sources or terms not yet accepted do not give it the card) and a 404 (the operation is switched off here, or it knows no such place) mean that the card is not offered for this request: they never stand for a passing failure, and asking again gives the same until the key, the settings or the data change. A passing failure is a 5xx, 408 or 429.",
             "format": "int64",
             "type": "integer"
           }
@@ -20883,7 +20917,7 @@
             "type": "integer"
           },
           "total": {
-            "description": "Every entry of the kind in that radius, the parts of one street or route counted one by one.",
+            "description": "How many there are in that radius, before the limit. detour, motorway_detour and winter_service: the routes or streets by name, each once in however many parts it is published. Every other kind: each entry, so two loading bays of one street are two.",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -20893,7 +20927,7 @@
               "format": "int64",
               "type": "integer"
             },
-            "description": "total by variant; null when the kind has none.",
+            "description": "total by variant, a route or street under the variant of its item; null when the kind has none.",
             "type": [
               "object",
               "null"
@@ -29162,7 +29196,206 @@
                 "examples": {
                   "example": {
                     "summary": "City traffic measured around a position",
-                    "value": {}
+                    "value": {
+                      "data": {
+                        "location": {
+                          "lat": 48.388,
+                          "lon": 7.521
+                        },
+                        "radiusM": 1000,
+                        "states": [
+                          {
+                            "sourceFamily": "hh_verkehrslage",
+                            "measuredUtc": "2026-03-29T23:56:00Z",
+                            "measuredLocal": "2026-03-30T01:56:00+02:00",
+                            "listsAll": false,
+                            "counts": [
+                              {
+                                "level": "heavy",
+                                "word": "dicht",
+                                "count": 1
+                              },
+                              {
+                                "level": "congested",
+                                "word": "zäh",
+                                "count": 1
+                              }
+                            ],
+                            "notFlowing": 2,
+                            "segments": [
+                              {
+                                "id": "990001",
+                                "level": "heavy",
+                                "word": "dicht",
+                                "speed": null,
+                                "since": "2026-03-29T23:40:00Z",
+                                "street": null,
+                                "streetClass": "Hauptverkehrsstraße",
+                                "streetClassCode": "main_road",
+                                "location": {
+                                  "lat": 48.39,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 222
+                              },
+                              {
+                                "id": "990002",
+                                "level": "congested",
+                                "word": "zäh",
+                                "speed": null,
+                                "since": "2026-03-29T23:51:00Z",
+                                "street": null,
+                                "streetClass": "Sammelstraße",
+                                "streetClassCode": null,
+                                "location": {
+                                  "lat": 48.392,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 445
+                              }
+                            ]
+                          }
+                        ],
+                        "counts": [
+                          {
+                            "id": "ex:1",
+                            "sourceFamilies": [
+                              "hh_verkehrszaehlstellen",
+                              "hh_verkehrszaehlung"
+                            ],
+                            "name": "Zählstelle Sausneskamp",
+                            "street": null,
+                            "location": {
+                              "lat": 48.389,
+                              "lon": 7.521
+                            },
+                            "distanceM": 111,
+                            "countedFrom": "2026-03-29T23:30:00Z",
+                            "countedTo": "2026-03-29T23:45:00Z",
+                            "vehicles": 64,
+                            "summed": false,
+                            "heavyVehicles": 5,
+                            "directions": [
+                              {
+                                "direction": "Nord nach Süd",
+                                "directionCode": "south",
+                                "towards": null,
+                                "vehicles": 29,
+                                "heavyVehicles": null,
+                                "usualVehicles": 50
+                              },
+                              {
+                                "direction": "Süd nach Nord",
+                                "directionCode": "north",
+                                "towards": null,
+                                "vehicles": 35,
+                                "heavyVehicles": null,
+                                "usualVehicles": 50
+                              }
+                            ],
+                            "usual": {
+                              "vehicles": 95,
+                              "basis": "recorded_counts",
+                              "dayKind": "workday",
+                              "holidays": "nationwide",
+                              "fromTime": "01:30",
+                              "toTime": "01:45",
+                              "days": 5,
+                              "month": null,
+                              "firstDay": "2026-03-23",
+                              "lastDay": "2026-03-27"
+                            },
+                            "usualMissing": null,
+                            "percentOfUsual": 67
+                          }
+                        ],
+                        "countsTotal": 1
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "hh_verkehrslage",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlstellen",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlung",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "hh_verkehrslage",
+                            "domain": "roads",
+                            "publisher": "Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "text": "Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16",
+                            "sourceUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlstellen",
+                            "domain": "roads",
+                            "publisher": "Zählstellen",
+                            "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+                          },
+                          {
+                            "family": "hh_verkehrszaehlung",
+                            "domain": "roads",
+                            "publisher": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/city-traffic"
+                      }
+                    }
                   }
                 },
                 "schema": {
@@ -29422,7 +29655,151 @@
                 "examples": {
                   "example": {
                     "summary": "Coach departures around a position",
-                    "value": {}
+                    "value": {
+                      "data": {
+                        "location": {
+                          "lat": 48.388,
+                          "lon": 7.521
+                        },
+                        "radiusM": 5000,
+                        "window": {
+                          "from": "2026-03-30T00:00:00Z",
+                          "until": "2026-03-30T06:00:00Z"
+                        },
+                        "departures": [
+                          {
+                            "line": "N05",
+                            "vehicle": "coach",
+                            "operator": "Reisebus Beispiel",
+                            "destination": "Fernhafen",
+                            "planned": "2026-03-30T00:20:00Z",
+                            "plannedLocal": "2026-03-30T02:20:00+02:00",
+                            "expected": "2026-03-30T00:25:00Z",
+                            "delayMinutes": 5,
+                            "predictedAt": "2026-03-29T23:59:00Z",
+                            "cancelled": false,
+                            "stop": {
+                              "id": "ex-zob",
+                              "name": "Sausneskamp ZOB",
+                              "location": {
+                                "lat": 48.387,
+                                "lon": 7.524
+                              },
+                              "distanceM": 248
+                            },
+                            "sourceFamily": "flix-stops"
+                          },
+                          {
+                            "line": "N05",
+                            "vehicle": "coach",
+                            "operator": "Reisebus Beispiel",
+                            "destination": "Fernhafen",
+                            "planned": "2026-03-30T00:50:00Z",
+                            "plannedLocal": "2026-03-30T02:50:00+02:00",
+                            "expected": null,
+                            "delayMinutes": null,
+                            "predictedAt": "2026-03-29T23:30:00Z",
+                            "cancelled": true,
+                            "stop": {
+                              "id": "ex-zob",
+                              "name": "Sausneskamp ZOB",
+                              "location": {
+                                "lat": 48.387,
+                                "lon": 7.524
+                              },
+                              "distanceM": 248
+                            },
+                            "sourceFamily": "flix-stops"
+                          },
+                          {
+                            "line": "X10",
+                            "vehicle": "train",
+                            "operator": "Reisebus Beispiel",
+                            "destination": "Fernhafen",
+                            "planned": "2026-03-30T01:20:00Z",
+                            "plannedLocal": "2026-03-30T03:20:00+02:00",
+                            "expected": null,
+                            "delayMinutes": null,
+                            "predictedAt": null,
+                            "cancelled": false,
+                            "stop": {
+                              "id": "ex-zob",
+                              "name": "Sausneskamp ZOB",
+                              "location": {
+                                "lat": 48.387,
+                                "lon": 7.524
+                              },
+                              "distanceM": 248
+                            },
+                            "sourceFamily": "flix-stops"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "flix-stops",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "flix-trip-updates",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "flix-stops",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Halte",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                          },
+                          {
+                            "family": "flix-trip-updates",
+                            "domain": "transit",
+                            "publisher": "Fernbus: Prognosen",
+                            "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/coach-departures"
+                      }
+                    }
                   }
                 },
                 "schema": {
@@ -49558,6 +49935,121 @@
                             }
                           }
                         },
+                        "cityTraffic": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "location": {
+                                "lat": 52.52,
+                                "lon": 13.405
+                              },
+                              "radiusM": 2000,
+                              "states": [],
+                              "counts": [],
+                              "countsTotal": 0
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ]
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/city-traffic"
+                            }
+                          }
+                        },
+                        "roadContext": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "location": {
+                                "lat": 52.52,
+                                "lon": 13.405
+                              },
+                              "kinds": [],
+                              "cameras": {
+                                "radiusM": 5000,
+                                "total": 0,
+                                "items": []
+                              }
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ]
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/road-context"
+                            }
+                          }
+                        },
+                        "coaches": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "location": {
+                                "lat": 52.52,
+                                "lon": 13.405
+                              },
+                              "radiusM": 5000,
+                              "window": {
+                                "from": "2026-03-30T00:00:00Z",
+                                "until": "2026-03-30T06:00:00Z"
+                              },
+                              "departures": []
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ]
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/coach-departures"
+                            }
+                          }
+                        },
                         "rules": {
                           "status": 200,
                           "answer": {
@@ -54576,7 +55068,177 @@
                 "examples": {
                   "example": {
                     "summary": "Winter service, detours and cameras around a position",
-                    "value": {}
+                    "value": {
+                      "data": {
+                        "location": {
+                          "lat": 48.388,
+                          "lon": 7.521
+                        },
+                        "kinds": [
+                          {
+                            "kind": "detour",
+                            "radiusM": 1500,
+                            "total": 1,
+                            "variants": {
+                              "motor_vehicles": 1
+                            },
+                            "items": [
+                              {
+                                "id": "ex-d1",
+                                "sourceFamily": "karlsruhe_winterdienst",
+                                "variant": "motor_vehicles",
+                                "name": "B 5, Ortsdurchfahrt",
+                                "ref": null,
+                                "detail": null,
+                                "detourState": "dated",
+                                "validFrom": "2026-03-01",
+                                "validTo": "2026-04-30",
+                                "facts": {
+                                  "extra_km": 9.1,
+                                  "extra_min": 9,
+                                  "valid_from": "2026-03-01",
+                                  "valid_to": "2026-04-30"
+                                },
+                                "location": {
+                                  "lat": 48.391,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 334,
+                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                              }
+                            ]
+                          },
+                          {
+                            "kind": "winter_service",
+                            "radiusM": 1000,
+                            "total": 2,
+                            "variants": {
+                              "priority_1": 1,
+                              "priority_2": 1
+                            },
+                            "items": [
+                              {
+                                "id": "ex-w1",
+                                "sourceFamily": "karlsruhe_winterdienst",
+                                "variant": "priority_1",
+                                "name": "Hauptstraße",
+                                "ref": null,
+                                "detail": null,
+                                "detourState": null,
+                                "validFrom": null,
+                                "validTo": null,
+                                "facts": {},
+                                "location": {
+                                  "lat": 48.389,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 111,
+                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                              },
+                              {
+                                "id": "ex-w2",
+                                "sourceFamily": "karlsruhe_winterdienst",
+                                "variant": "priority_2",
+                                "name": "Brückenweg",
+                                "ref": null,
+                                "detail": null,
+                                "detourState": null,
+                                "validFrom": null,
+                                "validTo": null,
+                                "facts": {},
+                                "location": {
+                                  "lat": 48.39,
+                                  "lon": 7.521
+                                },
+                                "distanceM": 222,
+                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                              }
+                            ]
+                          }
+                        ],
+                        "cameras": {
+                          "radiusM": 5000,
+                          "total": 1,
+                          "items": [
+                            {
+                              "id": "ex-1",
+                              "label": "Hauptstraße / Brückenweg",
+                              "location": {
+                                "lat": 48.39,
+                                "lon": 7.521
+                              },
+                              "distanceM": 222,
+                              "publishedSeenAt": "2026-03-29T23:00:00Z",
+                              "sourceFamily": "hh_verkehrskameras"
+                            }
+                          ]
+                        }
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "hh_verkehrskameras",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 10800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "karlsruhe_winterdienst",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "hh_verkehrskameras",
+                            "domain": "roads",
+                            "publisher": "Verkehrskameras",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          },
+                          {
+                            "family": "karlsruhe_winterdienst",
+                            "domain": "roads",
+                            "publisher": "karlsruhe_winterdienst",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/road-context"
+                      }
+                    }
                   }
                 },
                 "schema": {

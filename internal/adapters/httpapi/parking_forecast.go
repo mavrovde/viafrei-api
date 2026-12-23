@@ -18,7 +18,7 @@ type ParkingForecastBand struct {
 type ParkingForecast struct {
 	Class        string                `json:"class" enum:"green,yellow,red" doc:"The class of the hour asked: green (spaces likely), yellow (few), red (likely full). A forecast, never a count of now: occupancy is the live report. Open enumeration."`
 	DayType      string                `json:"dayType" enum:"weekday,saturday,sunday" doc:"The type of day it is the forecast for. A forecast day runs from 06:00 to 06:00 of the next morning; a public holiday is no type of its own."`
-	Bands        []ParkingForecastBand `json:"bands" doc:"The band of the hour asked first, then the later ones of the same forecast day."`
+	Bands        []ParkingForecastBand `json:"bands" doc:"The bands from now on, never empty: the first always holds the Berlin clock hour of meta.generatedAt, the later ones follow in the same forecast day. A site with no band for that hour has no forecast (null). An answer with a forecast is fresh until the next full hour at most (max-age)."`
 	ValidFrom    string                `json:"validFrom" format:"date" doc:"The day the publisher's edition is valid from."`
 	SourceFamily string                `json:"sourceFamily" doc:"The source family of the forecast; its attribution is in meta.attribution."`
 }

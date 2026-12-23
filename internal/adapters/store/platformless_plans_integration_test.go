@@ -445,6 +445,7 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
   (values (interval '6 hours'), (interval '1 hour')) w(w), (values ('{flix-agencies,flix-routes,flix-service-dates,flix-stop-times,flix-stops,flix-trip-updates,flix-trips}'::text[]), ('{}'::text[])) f(f)`),
 	"api_traffic_cameras_near": casesOf(`select 4.7::float8, y.y, 5000::float8, l.l, f.f, now() from (values (54.7::float8), (10::float8)) y(y), (values (5::bigint), (1::bigint)) l(l), (values ('{hh_verkehrskameras}'::text[]), ('{}'::text[])) f(f)`),
 	"api_parking_forecast":     forecastCases,
+	"api_road_context_near":    roadContextCases,
 	"api_charging_bays":        chargingBaysCases,
 	// sources of bodies, of none and unknown, one alone, none
 	"api_charging_last_bodies": casesOf(`select '{ended_alpha,ended_beta,never_read}'::text[] union all select '{ended_alpha}' union all select '{}'`),
@@ -659,6 +660,7 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_city_counts_past":     platformlessCopy(cityTrafficSeed...),
 	"api_coach_departures":     platformlessCopy(coachSeed...),
 	"api_traffic_cameras_near": platformlessCopy(contextNearSeed...),
+	"api_road_context_near":    platformlessCopy(contextNearSeed...),
 	"api_parking_forecast":     platformlessCopy(forecastSeed...),
 	// The runs of TestAnEndedSourceLastPublishedAtItsNewestBody.
 	"api_charging_last_bodies": platformlessCopy(lastBodiesSeed...),
@@ -874,6 +876,22 @@ func forecastCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	for _, day := range []string{"weekday", "saturday"} {
 		for _, f := range [][]string{{"fc_test"}, {}} {
 			out = append(out, []any{ids, day, f, time.Now()})
+		}
+	}
+	return out
+}
+
+// roadContextCases are the plan cases of api_road_context_near: at the seed
+// and away from it, one and all listed, of its source and of none.
+func roadContextCases(*testing.T, context.Context, *pgx.Conn) [][]any {
+	first := "priority_1"
+	var out [][]any
+	for _, lat := range []float64{54.7, 10} {
+		for _, limit := range []int{5, 1} {
+			for _, f := range [][]string{{"ctx_near"}, {}} {
+				out = append(out, []any{4.7, lat, []string{"detour", "winter_service"}, []float64{1500, 1000}, []int{limit, limit}, time.Now(),
+					[]*string{nil, &first}, []bool{true, true}, []bool{false, false}, []*string{nil, nil}, f})
+			}
 		}
 	}
 	return out

@@ -4,10 +4,10 @@ import "time"
 
 // citySources are the sources of cityRows, which the platform's register
 // holds, under their real keys: a city's measured street state, its
-// counting sites and their counts, its winter service and cameras, the
-// share-alike coach timetable with its predictions, and a park and ride
-// forecast.
-var citySources = []string{"hh_verkehrslage", "hh_verkehrszaehlstellen", "hh_verkehrszaehlung", "karlsruhe_winterdienst", "hh_verkehrskameras",
+// counting sites and their counts, its winter service, and the share-alike
+// coach timetable with its predictions; the cameras' is WebcamsSource,
+// which plantWebcams checks.
+var citySources = []string{"hh_verkehrslage", "hh_verkehrszaehlstellen", "hh_verkehrszaehlung", "karlsruhe_winterdienst",
 	"flix-agencies", "flix-routes", "flix-service-dates", "flix-stop-times", "flix-stops", "flix-trip-updates", "flix-trips"}
 
 // cityRows are, around 48.388, 7.521 and as of at: two street segments that
@@ -50,7 +50,7 @@ func cityRows(at time.Time) string {
 		"values ('ex-1', 'Hauptstraße / Brückenweg', st_setsrid(st_makepoint(7.521, 48.39), 4326), " + now + ", " + now + " - interval '1 hour', 'hh_verkehrskameras', 'Test');\n" +
 		coachRows(now) +
 		"insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)\n" +
-		"select k, 'Test', k, (select licence_id from public.feed_catalog limit 1), 86400 from unnest(array['karlsruhe_winterdienst', 'hh_verkehrskameras', 'flix-trip-updates']) k\n" +
+		"select k, 'Test', k, (select licence_id from public.feed_catalog limit 1), 86400 from unnest(array['karlsruhe_winterdienst', 'flix-trip-updates']) k\n" +
 		"    on conflict (feed_key) do update set cadence_s = 86400, closed_at = null;\n"
 }
 
@@ -77,9 +77,24 @@ func coachRows(now string) string {
 		"       ('flix-trip-updates', 'ex-t2', 'ex-t2', 'ex-t2', " + day + ", 'CANCELED', null, " + now + " - interval '30 minutes');\n"
 }
 
-// plantCity checks citySources a minute before at on a daily cadence and
+// cityRegisterRows catalogue those of citySources the register holds under
+// another entry, each linked to it: the counting sites and the timetable's
+// parts.
+const cityRegisterRows = "-- The sources of the city rows kept under another entry (fixtures.cityRegisterRows).\n" +
+	"insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)\n" +
+	"select v.k, 'Test', v.n, (select licence_id from public.feed_catalog limit 1), 86400\n" +
+	"  from (values ('hh_verkehrszaehlstellen', 'Zählstellen'), ('flix-agencies', 'Fernbus: Betreiber'), ('flix-routes', 'Fernbus: Linien'), ('flix-service-dates', 'Fernbus: Betriebstage'),\n" +
+	"               ('flix-stop-times', 'Fernbus: Zeiten'), ('flix-stops', 'Fernbus: Halte'), ('flix-trip-updates', 'Fernbus: Prognosen'), ('flix-trips', 'Fernbus: Fahrten')) v(k, n)\n" +
+	"    on conflict (feed_key) do nothing;\n" +
+	"insert into public.feed_source_links (feed_key, source_id)\n" +
+	"select k, case when k like 'flix-%' then 'flix_transit' else 'hh_verkehrszaehlung' end from unnest(array['hh_verkehrszaehlstellen', 'flix-agencies', 'flix-routes', 'flix-service-dates',\n" +
+	"       'flix-stop-times', 'flix-stops', 'flix-trip-updates', 'flix-trips']) k\n" +
+	"    on conflict do nothing;\n"
+
+// plantCity catalogues the sources of cityRegisterRows, checks citySources a minute before at on a daily cadence and
 // writes cityRows.
 func (g *gen) plantCity(at time.Time) {
+	g.w.write(cityRegisterRows)
 	g.w.begin("source_freshness", "source_ref", "data_as_of", "confirmed_at", "confirm_interval_s")
 	for _, s := range citySources {
 		g.w.row(str(s), ts(at.Add(-time.Minute)), ts(at.Add(-time.Minute)), num(86400))

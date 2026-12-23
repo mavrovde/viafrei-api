@@ -14,5 +14,204 @@
     ]
   },
   "status": 200,
-  "response": {}
+  "response": {
+    "data": {
+      "location": {
+        "lat": 48.388,
+        "lon": 7.521
+      },
+      "radiusM": 1000,
+      "states": [
+        {
+          "sourceFamily": "hh_verkehrslage",
+          "measuredUtc": "2026-03-29T23:56:00Z",
+          "measuredLocal": "2026-03-30T01:56:00+02:00",
+          "listsAll": false,
+          "counts": [
+            {
+              "level": "heavy",
+              "word": "dicht",
+              "count": 1
+            },
+            {
+              "level": "congested",
+              "word": "zäh",
+              "count": 1
+            }
+          ],
+          "notFlowing": 2,
+          "segments": [
+            {
+              "id": "990001",
+              "level": "heavy",
+              "word": "dicht",
+              "speed": null,
+              "since": "2026-03-29T23:40:00Z",
+              "street": null,
+              "streetClass": "Hauptverkehrsstraße",
+              "streetClassCode": "main_road",
+              "location": {
+                "lat": 48.39,
+                "lon": 7.521
+              },
+              "distanceM": 222
+            },
+            {
+              "id": "990002",
+              "level": "congested",
+              "word": "zäh",
+              "speed": null,
+              "since": "2026-03-29T23:51:00Z",
+              "street": null,
+              "streetClass": "Sammelstraße",
+              "streetClassCode": null,
+              "location": {
+                "lat": 48.392,
+                "lon": 7.521
+              },
+              "distanceM": 445
+            }
+          ]
+        }
+      ],
+      "counts": [
+        {
+          "id": "ex:1",
+          "sourceFamilies": [
+            "hh_verkehrszaehlstellen",
+            "hh_verkehrszaehlung"
+          ],
+          "name": "Zählstelle Sausneskamp",
+          "street": null,
+          "location": {
+            "lat": 48.389,
+            "lon": 7.521
+          },
+          "distanceM": 111,
+          "countedFrom": "2026-03-29T23:30:00Z",
+          "countedTo": "2026-03-29T23:45:00Z",
+          "vehicles": 64,
+          "summed": false,
+          "heavyVehicles": 5,
+          "directions": [
+            {
+              "direction": "Nord nach Süd",
+              "directionCode": "south",
+              "towards": null,
+              "vehicles": 29,
+              "heavyVehicles": null,
+              "usualVehicles": 50
+            },
+            {
+              "direction": "Süd nach Nord",
+              "directionCode": "north",
+              "towards": null,
+              "vehicles": 35,
+              "heavyVehicles": null,
+              "usualVehicles": 50
+            }
+          ],
+          "usual": {
+            "vehicles": 95,
+            "basis": "recorded_counts",
+            "dayKind": "workday",
+            "holidays": "nationwide",
+            "fromTime": "01:30",
+            "toTime": "01:45",
+            "days": 5,
+            "month": null,
+            "firstDay": "2026-03-23",
+            "lastDay": "2026-03-27"
+          },
+          "usualMissing": null,
+          "percentOfUsual": 67
+        }
+      ],
+      "countsTotal": 1
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "hh_verkehrslage",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "hh_verkehrszaehlstellen",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "hh_verkehrszaehlung",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "hh_verkehrslage",
+          "domain": "roads",
+          "publisher": "Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+          "text": "Verkehrslage: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16",
+          "sourceUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16"
+        },
+        {
+          "family": "hh_verkehrszaehlstellen",
+          "domain": "roads",
+          "publisher": "Zählstellen",
+          "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+          "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+        },
+        {
+          "family": "hh_verkehrszaehlung",
+          "domain": "roads",
+          "publisher": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+          "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+          "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/city-traffic"
+    }
+  }
 }

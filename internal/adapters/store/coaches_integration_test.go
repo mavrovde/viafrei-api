@@ -40,8 +40,8 @@ var coachNow = time.Date(2026, 11, 10, 23, 30, 0, 0, time.UTC)
 // closed.
 var coachSeed = []string{
 	`insert into domains.transit_agencies_odbl (source_id, external_id, agency_name, agency_timezone, feed_version) values ('flix-agencies', 'ag', 'Reisebus', 'UTC', 'v1')`,
-	`insert into domains.transit_stops_odbl (source_id, external_id, stop_name, geom, feed_version, closed_at)
-	 select 'flix-stops', v.id, v.name, st_setsrid(st_makepoint(4.6, v.lat), 4326), v.ed, v.closed
+	`insert into domains.transit_stops_odbl (source_id, feed, external_id, stop_name, geom, feed_version, closed_at)
+	 select 'flix-stops', v.ed, v.id, v.name, st_setsrid(st_makepoint(4.6, v.lat), 4326), v.ed, v.closed
 	   from (values ('zob', 'ZOB', 54.6, 'v1', null::timestamptz), ('near', 'Nord', 54.61, 'v1', null), ('away', 'Fern', 55.2, 'v1', null), ('end', 'Kopenhagen', 55.7, 'v1', null),
 	                ('zob', 'Alter ZOB', 54.6, 'v0', now())) v(id, name, lat, ed, closed)`,
 	`insert into domains.transit_routes_odbl (source_id, external_id, agency_id, route_short_name, route_type, feed_version)
@@ -132,13 +132,10 @@ func TestCoachDeparturesAreThoseLeavingInTheWindow(t *testing.T) {
 	if got, err = st.CoachDepartures(bounded(t), coachQuery(), without("flix-trip-updates")); err != nil || len(got) != 6 || got[0].RealtimeFamily != "" {
 		t.Errorf("timetable alone %+v %v", got, err)
 	}
-	for _, part := range []string{"flix-stops", "flix-stop-times", "flix-trips", "flix-service-dates"} {
+	for _, part := range []string{"flix-stops", "flix-stop-times", "flix-trips", "flix-service-dates", "flix-agencies"} {
 		if got, err = st.CoachDepartures(bounded(t), coachQuery(), without(part)); err != nil || len(got) != 0 {
 			t.Errorf("without %s %+v %v", part, got, err)
 		}
-	}
-	if got, err = st.CoachDepartures(bounded(t), coachQuery(), without("flix-agencies")); err != nil || len(got) != 7 || got[1].Operator != nil {
-		t.Errorf("without the operators %+v %v", got, err)
 	}
 	fst, f := faultyOn(t, cp.ReaderURL)
 	failEnds(t, fst, f, "CoachDepartures", func(ctx context.Context, s *store.Store) error {

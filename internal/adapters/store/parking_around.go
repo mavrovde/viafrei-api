@@ -62,9 +62,18 @@ limit (select $5::int8)`, "float8", "float8", "float8", "text", "int8", "text", 
 // of ($1, $2), whose period holds the Berlin day of $6 and whose feed was
 // checked within three of its cycles, as today's ROAD_CONTEXT_NEAR over
 // road_context_live.
-var roadContextNear = named("api_parking_road_context", `
+var roadContextNear = named("api_parking_road_context", roadContextSQL("", ""), roadContextTypes...)
+
+// roadContextTypes are the types of the road context statements' arguments.
+var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]", "timestamptz", "text[]", "boolean[]", "boolean[]", "text[]", "text[]"}
+
+// roadContextSQL is the road context read of roadContextNear, with the
+// columns outer at the end of its list, read from the columns inner of a
+// kind (n: its entries, one per name where the rule says so).
+func roadContextSQL(outer, inner string) string {
+	return `
 select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
-       st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged
+       st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged` + outer + `
   from unnest((select $3::text[]), (select $4::float8[]), (select $5::int[]), (select $7::text[]), (select $8::boolean[]), (select $9::boolean[]), (select $10::text[]))
        with ordinality as k(kind, radius_m, lim, prefer, one_per_name, count_parts, flag, ord)
   cross join lateral (
@@ -78,7 +87,7 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
         from road_context_features w
        where w.closed_at is null and w.answerable
          and w.kind = k.kind
-         and w.source_feed = any((`+openFamilies("(select $11::text[])")+`)::text[])
+         and w.source_feed = any((` + openFamilies("(select $11::text[])") + `)::text[])
          and w.geom && st_expand(st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326), k.radius_m / 111320.0 / greatest(cos(radians((select $2::float8))), 0.2))
          and st_dwithin(w.geom::geography, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, k.radius_m)
          and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
@@ -97,13 +106,13 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
     select n.source_feed, n.feature_id, n.variant, n.name, n.ref, n.detail_text, n.props, n.last_seen_at, n.at, n.distance_m, n.parts_in,
            (select sum(m.parts_in)::int from m) as total,
            (select jsonb_object_agg(v.variant, v.n) from (select variant, sum(parts_in)::int as n from m group by variant) v) as variants,
-           case when k.flag is null then null else (select count(*)::int from m where m.props->>k.flag = 'true') end as flagged
+           case when k.flag is null then null else (select count(*)::int from m where m.props->>k.flag = 'true') end as flagged` + inner + `
       from n
      order by (n.variant is not distinct from k.prefer) desc, n.distance_m, n.source_feed, n.feature_id
      limit k.lim
   ) x
- order by k.ord, (x.variant is not distinct from k.prefer) desc, x.distance_m, x.source_feed, x.feature_id`,
-	"float8", "float8", "text[]", "float8[]", "int[]", "timestamptz", "text[]", "boolean[]", "boolean[]", "text[]", "text[]")
+ order by k.ord, (x.variant is not distinct from k.prefer) desc, x.distance_m, x.source_feed, x.feature_id`
+}
 
 // contextArgs are roadContextNear's arguments for the rules at a position.
 func contextArgs(at geo.Point, now time.Time, rules []parking.ContextRule, families []string) []any {
@@ -118,12 +127,15 @@ func contextArgs(at geo.Point, now time.Time, rules []parking.ContextRule, famil
 }
 
 // contextRow scans a row of roadContextNear.
-func contextRow(r pgx.CollectableRow) (parking.ContextRow, error) {
+func contextRow(r pgx.CollectableRow) (parking.ContextRow, error) { return contextRowWith(r) }
+
+// contextRowWith scans a row of roadContextSQL, its further columns to more.
+func contextRowWith(r pgx.CollectableRow, more ...any) (parking.ContextRow, error) {
 	var (
 		v    parking.ContextRow
 		seen time.Time
 	)
-	err := r.Scan(&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged)
+	err := r.Scan(append([]any{&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged}, more...)...)
 	v.LastSeenAt = seen.UTC()
 	return v, err
 }

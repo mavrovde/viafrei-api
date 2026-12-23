@@ -30,15 +30,16 @@ type CityTrafficLevel struct {
 
 // CityTrafficSegment is one street segment that is not flowing.
 type CityTrafficSegment struct {
-	ID          string     `json:"id" doc:"The segment's id, stable while the publisher keeps the segment."`
-	Level       string     `json:"level" enum:"heavy,congested,standstill" doc:"Open enumeration; treat an unknown value as other."`
-	Word        string     `json:"word" doc:"The publisher's own word for the state, verbatim in German."`
-	SpeedKmh    *int       `json:"speed" nullable:"true" doc:"The measured speed in km/h; null where the publisher states none."`
-	Since       *time.Time `json:"since" nullable:"true" doc:"Since when the segment has this state without a break, by the readings held; null when not known."`
-	Street      *string    `json:"street" nullable:"true" doc:"The street's name; null where the publisher names none: the segment is then placed by streetClass and location alone, never by a name taken from another source."`
-	StreetClass *string    `json:"streetClass" nullable:"true" doc:"The publisher's class of the street, verbatim in German (Hauptverkehrsstraße); null when not published."`
-	Location    Position   `json:"location" doc:"The segment's point nearest the asked position."`
-	DistanceM   int        `json:"distanceM"`
+	ID              string     `json:"id" doc:"The segment's id, stable while the publisher keeps the segment."`
+	Level           string     `json:"level" enum:"heavy,congested,standstill" doc:"Open enumeration; treat an unknown value as other."`
+	Word            string     `json:"word" doc:"The publisher's own word for the state, verbatim in German."`
+	SpeedKmh        *int       `json:"speed" nullable:"true" doc:"The measured speed in km/h; null where the publisher states none."`
+	Since           *time.Time `json:"since" nullable:"true" doc:"Since when the segment has this state without a break, by the readings held; null when not known."`
+	Street          *string    `json:"street" nullable:"true" doc:"The street's name; null where the publisher names none: the segment is then placed by streetClass and location alone, never by a name taken from another source."`
+	StreetClass     *string    `json:"streetClass" nullable:"true" doc:"The publisher's class of the street, verbatim in German (Hauptverkehrsstraße); null when not published, or when the publisher says it is not known."`
+	StreetClassCode *string    `json:"streetClassCode" nullable:"true" enum:"motorway,main_road,connecting_road,residents_road" doc:"streetClass as a code; null when it is null, or a word without a code. Open enumeration."`
+	Location        Position   `json:"location" doc:"The segment's point nearest the asked position."`
+	DistanceM       int        `json:"distanceM"`
 }
 
 // CityTrafficState is one source's measured state around the position.
@@ -55,6 +56,7 @@ type CityTrafficState struct {
 // CityCountDirection is one direction of a cross-section.
 type CityCountDirection struct {
 	Direction     *string `json:"direction" nullable:"true" doc:"The direction in the publisher's words (Nord nach Süd), verbatim in German; null when not published."`
+	DirectionCode *string `json:"directionCode" nullable:"true" enum:"north,northeast,east,southeast,south,southwest,west,northwest" doc:"The compass direction the traffic heads to, read from direction (Nord nach Süd: south); null when direction is null, or in words without a code."`
 	Towards       *string `json:"towards" nullable:"true" doc:"Where it leads, in the publisher's words; null when not published."`
 	Vehicles      *int    `json:"vehicles" nullable:"true" minimum:"0" doc:"The vehicles counted in the interval; null without a count."`
 	Heavy         *int    `json:"heavyVehicles" nullable:"true" minimum:"0" doc:"The lorries and buses among them; null when not counted apart."`
@@ -154,7 +156,8 @@ func cityTrafficData(a features.CityTrafficAnswer, q roads.CityTrafficQuery) Cit
 		}
 		for j, g := range st.Items {
 			v.Segments[j] = CityTrafficSegment{ID: strconv.FormatInt(g.ID, 10), Level: g.Level, Word: g.Word, SpeedKmh: g.SpeedKmh, Since: utc(g.Since),
-				StreetClass: g.RoadClass, Location: position(g.At), DistanceM: g.DistanceM}
+				Location: position(g.At), DistanceM: g.DistanceM}
+			v.Segments[j].StreetClassCode, v.Segments[j].StreetClass = roads.StreetClassOf(g.RoadClass)
 		}
 		data.States[i] = v
 	}
@@ -169,7 +172,7 @@ func cityCount(c roads.CountSection) CityCount {
 		CountedFrom: utc(c.Start), CountedTo: utc(c.End), Vehicles: c.Vehicles, Summed: c.Summed, Heavy: c.Heavy,
 		Directions: make([]CityCountDirection, len(c.Directions)), PercentOfUsual: c.Percent}
 	for i, d := range c.Directions {
-		out.Directions[i] = CityCountDirection{Direction: d.Direction, Towards: d.Towards, Vehicles: d.Vehicles, Heavy: d.Heavy, UsualVehicles: d.Usual}
+		out.Directions[i] = CityCountDirection{Direction: d.Direction, DirectionCode: roads.HeadingOf(d.Direction), Towards: d.Towards, Vehicles: d.Vehicles, Heavy: d.Heavy, UsualVehicles: d.Usual}
 	}
 	if c.UsualWhy != "" {
 		out.UsualMissing = &c.UsualWhy

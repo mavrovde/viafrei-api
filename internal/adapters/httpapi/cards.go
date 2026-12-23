@@ -157,7 +157,7 @@ func (s *server) cardsWait(ctx context.Context, in *PlaceCardsInput) (until time
 // PlaceCard is one card's answer: the status and the body its own
 // operation answers the same request with.
 type PlaceCard struct {
-	Status int `json:"status" doc:"The status the card's own operation answers with: 200, or the status of its problem."`
+	Status int `json:"status" doc:"The status the card's own operation answers with: 200, or the status of its problem. A 403 (the key's plan, its sources or terms not yet accepted do not give it the card) and a 404 (the operation is switched off here, or it knows no such place) mean that the card is not offered for this request: they never stand for a passing failure, and asking again gives the same until the key, the settings or the data change. A passing failure is a 5xx, 408 or 429."`
 	Answer any `json:"answer" doc:"The body the card's own operation answers with, the same JSON, compacted: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."`
 }
 

@@ -42,8 +42,8 @@ type RoadContextItem struct {
 type RoadContextKind struct {
 	Kind     string            `json:"kind" enum:"detour,motorway_detour,winter_service,loading_zone,pedestrian_zone_access,traffic_signal,signal_installation,border_crossing" doc:"Open enumeration; treat an unknown value as other."`
 	RadiusM  int               `json:"radiusM" doc:"The kind's radius around the position (roads.context_*_radius_m)."`
-	Total    int               `json:"total" minimum:"1" doc:"Every entry of the kind in that radius, the parts of one street or route counted one by one."`
-	Variants map[string]int    `json:"variants" nullable:"true" doc:"total by variant; null when the kind has none."`
+	Total    int               `json:"total" minimum:"1" doc:"How many there are in that radius, before the limit. detour, motorway_detour and winter_service: the routes or streets by name, each once in however many parts it is published. Every other kind: each entry, so two loading bays of one street are two."`
+	Variants map[string]int    `json:"variants" nullable:"true" doc:"total by variant, a route or street under the variant of its item; null when the kind has none."`
 	Items    []RoadContextItem `json:"items" doc:"The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once."`
 }
 

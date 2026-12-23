@@ -209,3 +209,31 @@ func TestTheAnswerChangesAtItsFirstAgeOrTheHoursEnd(t *testing.T) {
 		t.Errorf("state: %s", got)
 	}
 }
+
+func TestAStreetClassAndADirectionHaveCodes(t *testing.T) {
+	req.Covers(t, "FR-ROAD-001")
+	said := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
+	for word, code := range map[string]string{"Autobahn": "motorway", "Hauptverkehrsstraße": "main_road", "Verbindungsstraße": "connecting_road", "Anliegerstraße": "residents_road", "Sammelstraße": ""} {
+		if c, w := roads.StreetClassOf(&word); said(c) != code || said(w) != word {
+			t.Errorf("%s: %q %q", word, said(c), said(w))
+		}
+	}
+	for _, none := range []*string{nil, ptr("unbekannt")} {
+		if c, w := roads.StreetClassOf(none); c != nil || w != nil {
+			t.Errorf("%q: %q %q", said(none), said(c), said(w))
+		}
+	}
+	for words, code := range map[string]string{"Nord nach Süd": "south", "Südwest nach Nordost": "northeast", "Ost": "east", "Nord nach Altona": "", "Altona nach Nord": "", "stadteinwärts": ""} {
+		if got := roads.HeadingOf(&words); said(got) != code {
+			t.Errorf("%s: %q", words, said(got))
+		}
+	}
+	if roads.HeadingOf(nil) != nil {
+		t.Error("no words have a heading")
+	}
+}

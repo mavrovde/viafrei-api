@@ -22,7 +22,8 @@ func coachDepartsAt(day, tz, seconds string) string {
 // open (openFamilies): those planned from $4 until $5, and those
 // planned up to $8 s before $4 whose prediction lies at $4 or later, the
 // earliest first, at most $6. A trip's last stop is no departure, and
-// names its destination. A prediction is read only while its source was
+// names its destination. A trip whose operator, and so whose clock, cannot be
+// read is left out: its seconds name no instant. A prediction is read only while its source was
 // checked inside three of its cadences, or $9 s when that is longer, or is
 // paused with its rows held.
 //
@@ -50,7 +51,7 @@ win as materialized (
          floor(min(extract(epoch from (select $4::timestamptz) - `+coachDepartsAt("d.day", "z.tz", "0")+`)) - (select $8::float8))::int as lo,
          ceil(max(extract(epoch from (select $5::timestamptz) - `+coachDepartsAt("d.day", "z.tz", "0")+`)))::int as hi
     from (select ((select $4::timestamptz) at time zone 'UTC')::date + g.g as day from generate_series(-2, 1) g(g)) d
-    cross join (select distinct coalesce(a.agency_timezone, 'Europe/Berlin') as tz from domains.transit_agencies_odbl a where a.closed_at is null) z
+    cross join (select distinct a.agency_timezone as tz from domains.transit_agencies_odbl a where a.closed_at is null and a.source_id = any((select f.f from fams f)::text[])) z
    group by d.day
 ),
 dep as (
@@ -60,17 +61,17 @@ dep as (
     join win on win.hi >= 0
     cross join lateral (
       select st.trip_id, st.stop_sequence, st.feed_version, r.route_short_name, t.trip_short_name, r.route_type, a.agency_name,
-             `+coachDepartsAt("win.day", "coalesce(a.agency_timezone, 'Europe/Berlin')", "st.departure_s")+` as planned,
+             `+coachDepartsAt("win.day", "a.agency_timezone", "st.departure_s")+` as planned,
              u.source_id as said_by, u.delay_s, u.expected_at, u.observed_at, coalesce(u.cancelled, false) as cancelled
         from domains.transit_stop_times_odbl st
         join domains.transit_trips_odbl t on t.external_id = st.trip_id and t.feed_version = st.feed_version and t.closed_at is null and t.source_id = any((select f.f from fams f)::text[])
         join domains.transit_service_dates_odbl d
           on d.service_id = t.service_id and d.service_date = win.day and d.feed_version = t.feed_version and d.closed_at is null and d.source_id = any((select f.f from fams f)::text[])
         left join domains.transit_routes_odbl r on r.external_id = t.route_id and r.feed_version = t.feed_version and r.closed_at is null and r.source_id = any((select f.f from fams f)::text[])
-        left join lateral (
+        cross join lateral (
           select g.agency_name, g.agency_timezone from domains.transit_agencies_odbl g
            where g.feed_version = t.feed_version and g.closed_at is null and g.source_id = any((select f.f from fams f)::text[]) and (r.agency_id is null or g.external_id = r.agency_id)
-           order by g.external_id limit 1) a on true
+           order by g.external_id limit 1) a
         left join lateral (
           select y.source_id, y.observed_at, coalesce(y.departure_delay_s, y.arrival_delay_s, y.trip_delay_s) as delay_s,
                  case when y.stop_id = st.stop_id then coalesce(y.departure_at, y.arrival_at) end as expected_at,

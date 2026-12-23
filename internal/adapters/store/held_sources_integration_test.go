@@ -112,7 +112,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 				return 0, err
 			}
 			defer func() { _ = conn.Close(ctx) }()
-			if err := conn.QueryRow(ctx, `select 'p:' || facility_id from public.parking_forecast_profiles where id = 990001`).Scan(&id); err != nil {
+			if err := conn.QueryRow(ctx, `select 'p:' || facility_id from public.parking_forecast_profiles where source_version = 'v1'`).Scan(&id); err != nil {
 				return 0, err
 			}
 			v, err := st.ParkingForecast(ctx, []string{id}, "weekday", []string{"fc_test"}, now)
@@ -121,6 +121,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 		"coach stops":        {coachSeed, "flix-stops", coaches},
 		"coach times":        {coachSeed, "flix-stop-times", coaches},
 		"coach trips":        {coachSeed, "flix-trips", coaches},
+		"coach operators":    {coachSeed, "flix-agencies", coaches},
 		"coach service days": {coachSeed, "flix-service-dates", coaches},
 		"coach predictions": {coachSeed, "flix-trip-updates", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
 			v, err := st.CoachDepartures(ctx, coachQuery(), coachFamilies)
@@ -147,7 +148,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 			rows("held back by its facts", false)
 			stateFacts(t, cp, c.source, "{display,shown}", "true")
 			rows("open by its facts", true)
-			ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, display_class) values (0, '^`+c.source+`$', 'withhold')`)
+			ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+c.source+`$', false, 'public', 'withhold')`)
 			rows("withheld by its rule", false)
 		})
 	}

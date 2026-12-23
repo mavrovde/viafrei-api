@@ -3,6 +3,7 @@ package roads
 import (
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -65,6 +66,54 @@ func CityLevelOf(stored *string) string {
 		return LevelStandstill
 	}
 	return LevelUnknown
+}
+
+// The classes of a street, as codes.
+const (
+	StreetMotorway   = "motorway"
+	StreetMain       = "main_road"
+	StreetConnecting = "connecting_road"
+	StreetResidents  = "residents_road"
+)
+
+// StreetClassOf is the publisher's word for a street's class with its code.
+// Both are nil where the publisher says the class is not known; a word of
+// no code keeps its word alone.
+func StreetClassOf(word *string) (code, said *string) {
+	if word == nil || *word == "unbekannt" {
+		return nil, nil
+	}
+	return wordCode(map[string]string{"Autobahn": StreetMotorway, "Hauptverkehrsstraße": StreetMain, "Verbindungsstraße": StreetConnecting,
+		"Anliegerstraße": StreetResidents}, *word), word
+}
+
+// compass are the compass directions by their German names.
+var compass = map[string]string{"Nord": "north", "Nordost": "northeast", "Ost": "east", "Südost": "southeast",
+	"Süd": "south", "Südwest": "southwest", "West": "west", "Nordwest": "northwest"}
+
+// HeadingOf is the compass direction the traffic of a counted direction
+// heads to, from the publisher's words (Nord nach Süd, or Süd alone); nil
+// for other words.
+func HeadingOf(words *string) *string {
+	if words == nil {
+		return nil
+	}
+	to := *words
+	if from, rest, ok := strings.Cut(to, " nach "); ok {
+		if wordCode(compass, from) == nil {
+			return nil
+		}
+		to = rest
+	}
+	return wordCode(compass, to)
+}
+
+// wordCode is the code of a word; nil when it has none.
+func wordCode(codes map[string]string, word string) *string {
+	if c, ok := codes[word]; ok {
+		return &c
+	}
+	return nil
 }
 
 // CityLevelCount is how many segments of the newest listing within the

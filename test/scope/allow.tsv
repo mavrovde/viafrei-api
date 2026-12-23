@@ -389,3 +389,17 @@ denylist	internal/adapters/store/road_works_names_integration_test.go	-	owner de
 denylist	internal/adapters/store/road_works_parties_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 column	api/openapi.json	validFrom	member name of a road context entry (and validFrom of a parking forecast): the first and last day the publisher states; the resource vocabulary beside the situations' validity, not a storage name
 column	api/openapi.json	validTo	member name of a road context entry (and validFrom of a parking forecast): the first and last day the publisher states; the resource vocabulary beside the situations' validity, not a storage name
+denylist	internal/adapters/store/city_traffic.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/coaches.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_context.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/parking_forecast.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/city_traffic_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/coaches_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/road_context_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/held_sources_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/city_traffic.go	feed	the platform's column and check names of a street state's and a count's source
+vocabulary	internal/adapters/store/city_traffic_integration_test.go	feed	the platform's source columns, register and status ledger names, which this test writes
+vocabulary	internal/adapters/store/coaches_integration_test.go	feed	the platform's source columns, register and status ledger names, which this test writes
+vocabulary	internal/adapters/store/road_context_integration_test.go	feed	the platform's source columns, register and status ledger names, which this test writes
+vocabulary	internal/adapters/store/held_sources_integration_test.go	ingest	the schema of the platform's source register, which this test writes a source to so that its facts can be stated
+denylist	internal/fixtures/planted_city.go	-	owner decision 2026-11-23: the city traffic, coach and road context rows are carried by no relation of the read contract, so they are written to the platform's tables directly (cityRows), and this file names them

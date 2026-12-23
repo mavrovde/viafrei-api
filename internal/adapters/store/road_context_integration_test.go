@@ -61,16 +61,24 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 	if d := got.Rows[0]; *d.Fact("valid_to") != "2999-12-31" || d.Facts["extra_km"] != 9.1 || *d.Name != "B 5" || d.Family != "ctx_near" || d.DistanceM < 100 || d.DistanceM > 120 {
 		t.Errorf("detour %+v", d)
 	}
-	if w := got.Rows[1]; w.Total != 3 || w.Variants["priority_2"] != 2 || !w.SeenAt.Equal(time.Date(2026, 11, 10, 4, 0, 0, 0, time.UTC)) {
+	if w := got.Rows[1]; w.Total != 2 || w.Variants["priority_1"] != 1 || w.Variants["priority_2"] != 1 || !w.SeenAt.Equal(time.Date(2026, 11, 10, 4, 0, 0, 0, time.UTC)) {
 		t.Errorf("winter %+v", w)
 	}
 	if c := got.Cameras; len(c) != 2 || c[0].ID != "k2" || c[1].ID != "k1" || got.CamerasTotal != 2 || *c[0].Label != "k2" || c[0].DistanceM < 100 || c[0].DistanceM > 120 || c[0].SeenAt.Location() != time.UTC {
 		t.Errorf("cameras %+v of %d", c, got.CamerasTotal)
 	}
+	// Where a kind counts its entries, each part is one.
+	each := contextQuery(now)
+	for i := range each.Rules {
+		each.Rules[i].CountNamed = false
+	}
+	if got, err := st.RoadContext(bounded(t), each, fams); err != nil || got.Rows[1].Total != 3 || got.Rows[1].Variants["priority_2"] != 2 {
+		t.Errorf("each part %+v %v", got, err)
+	}
 	// The limit bounds each list, not its total.
 	q := contextQuery(now)
 	q.Limit = 1
-	if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 2 || len(got.Cameras) != 1 || got.CamerasTotal != 2 || got.Rows[1].Total != 3 {
+	if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 2 || len(got.Cameras) != 1 || got.CamerasTotal != 2 || got.Rows[1].Total != 2 {
 		t.Errorf("limit %+v %v", got, err)
 	}
 	// The cameras' source not checked within three of its cadences.
@@ -94,8 +102,8 @@ var forecastSeed = []string{
 	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) values ('fc_test', 'p', 'k', (select licence_id from public.feed_catalog limit 1), 86400)
 	   on conflict (feed_key) do update set cadence_s = 86400, closed_at = null`,
 	`insert into control.feed_state (ledger, key, updated_at, last_success_at) values ('feed', 'fc_test', now(), now()) on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
-	`insert into public.parking_forecast_profiles (id, facility_id, facility_name, day_type, band_start, band_end, class, class_raw, valid_from, source_version, attribution_id, raw, first_seen_at, last_seen_at, superseded_at, deleted_at, source_feed)
-	 select 990000 + v.n, f.id, 'x', v.day, v.a, v.b, v.class, v.class, v.since::date, 'v', 'fc_test', '{}', now(), now(), v.sup, v.del, 'fc_test'
+	`insert into public.parking_forecast_profiles (facility_id, facility_name, day_type, band_start, band_end, class, class_raw, valid_from, source_version, attribution_id, raw, first_seen_at, last_seen_at, superseded_at, deleted_at, source_feed)
+	 select f.id, 'x', v.day, v.a, v.b, v.class, v.class, v.since::date, 'v' || v.n, 'fc_test', '{}', now(), now(), v.sup, v.del, 'fc_test'
 	   from (select id, row_number() over (order by id) r from public.parking_facilities order by id limit 2) f
 	   join (values (1, 1, 'weekday', 6, 9, 'green', '2024-12-01', null::timestamptz, null::timestamptz), (2, 1, 'weekday', 20, 6, 'red', '2024-12-01', null, null), (3, 1, 'weekday', 6, 9, 'yellow', '2023-01-01', null, null),
 	                (4, 1, 'sunday', 6, 9, 'red', '2024-12-01', null, null), (5, 1, 'weekday', 9, 20, 'red', '2024-12-01', now(), null), (6, 1, 'weekday', 9, 20, 'red', '2024-12-01', null, now()),
@@ -106,7 +114,7 @@ func TestParkingForecastReadsTheEditionsInForce(t *testing.T) {
 	req.Covers(t, "FR-PARK-002")
 	st, cp := private(t, forecastSeed...)
 	var id string
-	ownerOf(t, cp, `select 'p:' || facility_id from public.parking_forecast_profiles where id = 990001`, &id)
+	ownerOf(t, cp, `select 'p:' || facility_id from public.parking_forecast_profiles where source_version = 'v1'`, &id)
 	now := time.Now()
 	ids := []string{id, "x:1", "p:none"}
 	got, err := st.ParkingForecast(bounded(t), ids, "weekday", []string{"fc_test"}, now)

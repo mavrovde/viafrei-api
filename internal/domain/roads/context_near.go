@@ -25,12 +25,14 @@ const (
 
 // ContextNearRule is the rule of a kind around a position: how far, the
 // variant named first and whether a name is named once however many pieces
-// it has.
+// it has, and whether its total counts those names (CountNamed: streets and
+// routes) or every entry (each loading bay, signal or entrance).
 type ContextNearRule struct {
 	Kind       string
 	RadiusM    float64
 	Prefer     string
 	OnePerName bool
+	CountNamed bool
 }
 
 // ContextRadii are the radii of the kinds around a position, in metres
@@ -43,9 +45,9 @@ type ContextRadii struct {
 // the order it names them.
 func ContextNearRules(r ContextRadii) []ContextNearRule {
 	return []ContextNearRule{
-		{Kind: ContextWorksDetour, RadiusM: float64(r.WorksDetour), Prefer: contextPreferMotor, OnePerName: true},
-		{Kind: ContextMotorwayDetour, RadiusM: float64(r.MotorwayDetour), OnePerName: true},
-		{Kind: ContextWinterService, RadiusM: float64(r.WinterService), Prefer: contextPreferPriority, OnePerName: true},
+		{Kind: ContextWorksDetour, RadiusM: float64(r.WorksDetour), Prefer: contextPreferMotor, OnePerName: true, CountNamed: true},
+		{Kind: ContextMotorwayDetour, RadiusM: float64(r.MotorwayDetour), OnePerName: true, CountNamed: true},
+		{Kind: ContextWinterService, RadiusM: float64(r.WinterService), Prefer: contextPreferPriority, OnePerName: true, CountNamed: true},
 		{Kind: ContextLoadingZone, RadiusM: float64(r.LoadingZone), OnePerName: true},
 		{Kind: ContextPedestrianZone, RadiusM: float64(r.PedestrianZone), Prefer: contextPreferPedestrian},
 		{Kind: ContextTrafficSignal, RadiusM: float64(r.TrafficSignal), Prefer: contextPreferAcoustic},

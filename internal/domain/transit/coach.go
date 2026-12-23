@@ -52,7 +52,7 @@ const (
 	VehicleTrain = "train"
 )
 
-// Vehicle is what the departure runs with: GTFS route types 2 and 100 to
+// Vehicle is what the departure runs with: the timetable's route types 2 and 100 to
 // 199 are rail, every other one is a coach.
 func (d CoachDeparture) Vehicle() string {
 	if t := d.RouteType; t != nil && (*t == 2 || *t >= 100 && *t < 200) {

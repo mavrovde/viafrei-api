@@ -18,5 +18,149 @@
     ]
   },
   "status": 200,
-  "response": {}
+  "response": {
+    "data": {
+      "location": {
+        "lat": 48.388,
+        "lon": 7.521
+      },
+      "radiusM": 5000,
+      "window": {
+        "from": "2026-03-30T00:00:00Z",
+        "until": "2026-03-30T06:00:00Z"
+      },
+      "departures": [
+        {
+          "line": "N05",
+          "vehicle": "coach",
+          "operator": "Reisebus Beispiel",
+          "destination": "Fernhafen",
+          "planned": "2026-03-30T00:20:00Z",
+          "plannedLocal": "2026-03-30T02:20:00+02:00",
+          "expected": "2026-03-30T00:25:00Z",
+          "delayMinutes": 5,
+          "predictedAt": "2026-03-29T23:59:00Z",
+          "cancelled": false,
+          "stop": {
+            "id": "ex-zob",
+            "name": "Sausneskamp ZOB",
+            "location": {
+              "lat": 48.387,
+              "lon": 7.524
+            },
+            "distanceM": 248
+          },
+          "sourceFamily": "flix-stops"
+        },
+        {
+          "line": "N05",
+          "vehicle": "coach",
+          "operator": "Reisebus Beispiel",
+          "destination": "Fernhafen",
+          "planned": "2026-03-30T00:50:00Z",
+          "plannedLocal": "2026-03-30T02:50:00+02:00",
+          "expected": null,
+          "delayMinutes": null,
+          "predictedAt": "2026-03-29T23:30:00Z",
+          "cancelled": true,
+          "stop": {
+            "id": "ex-zob",
+            "name": "Sausneskamp ZOB",
+            "location": {
+              "lat": 48.387,
+              "lon": 7.524
+            },
+            "distanceM": 248
+          },
+          "sourceFamily": "flix-stops"
+        },
+        {
+          "line": "X10",
+          "vehicle": "train",
+          "operator": "Reisebus Beispiel",
+          "destination": "Fernhafen",
+          "planned": "2026-03-30T01:20:00Z",
+          "plannedLocal": "2026-03-30T03:20:00+02:00",
+          "expected": null,
+          "delayMinutes": null,
+          "predictedAt": null,
+          "cancelled": false,
+          "stop": {
+            "id": "ex-zob",
+            "name": "Sausneskamp ZOB",
+            "location": {
+              "lat": 48.387,
+              "lon": 7.524
+            },
+            "distanceM": 248
+          },
+          "sourceFamily": "flix-stops"
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "flix-stops",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "flix-trip-updates",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "flix-stops",
+          "domain": "transit",
+          "publisher": "Fernbus: Halte",
+          "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+          "licence": "ODbL 1.0",
+          "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+          "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+        },
+        {
+          "family": "flix-trip-updates",
+          "domain": "transit",
+          "publisher": "Fernbus: Prognosen",
+          "text": "Fahrplan und Echtzeit FlixBus/FlixTrain: Flixbus France (FlixMobility) via transport.data.gouv.fr — Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/), bearbeitet",
+          "licence": "ODbL 1.0",
+          "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+          "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/coach-departures"
+    }
+  }
 }

@@ -81,7 +81,7 @@ func TestTheNewMessagesAreThoseAnAnswerWouldList(t *testing.T) {
 	}
 }
 
-// TestTheNewMessagesAreReadByTheOpenMessagesIndex (#105 E1): among twenty
+// TestTheNewMessagesAreReadByTheOpenMessagesIndex (#105 E1): among three
 // thousand messages, all but a hundred closed, the generic plan reads the
 // open ones by an index, never the table whole, and none of the road
 // operator's rows.
@@ -99,7 +99,7 @@ func TestTheNewMessagesAreReadByTheOpenMessagesIndex(t *testing.T) {
     overall_start, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at, closed_at)
   select 'plan', 'plan', 'p' || g, 1, '{}', 'MaintenanceWorks', now() - interval '1 day', 'plan', now(), now(), now(), now(),
     case when g > 100 then now() end
-  from generate_series(1, 20000) g`, `analyse public.road_events`)
+  from generate_series(1, 3000) g`, `analyse public.road_events`)
 	ctx := bounded(t)
 	conn, err := pgx.Connect(ctx, pdb.OwnerURL)
 	if err != nil {

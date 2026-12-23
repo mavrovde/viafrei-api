@@ -30,13 +30,13 @@ select c.camera_id, c.source_feed, c.location_label, st_y(c.geom), st_x(c.geom),
  limit (select $4::bigint)`, "float8", "float8", "float8", "bigint", "text[]", "timestamptz")
 
 // roadContextNamed is roadContextNear with, at the end, the count of the
-// kind's entries by name, and that count by variant: a street or route
+// kind's entries by name (0 for a kind whose rule names none), and that count by variant: a street or route
 // published in many parts is one of them. $12 is the street asked
 // (streetAsked): then the entries whose name, or a part of it between slashes,
 // commas, dashes or brackets, is that street, and the counts of those.
 var roadContextNamed = named("api_road_context_near", roadContextSQL(", x.named, x.named_variants", `,
-           (select count(*)::int from n) as named,
-           (select jsonb_object_agg(v.variant, v.n) from (select variant, count(*)::int as n from n where variant is not null group by variant) v) as named_variants`, `
+           case when k.one_per_name then (select count(*)::int from d) else 0 end as named,
+           (select jsonb_object_agg(v.variant, v.n) from (select d.variant, count(*)::int as n from d where d.variant is not null group by d.variant) v) as named_variants`, `
          and ((select $12::text) = '' or exists (select from regexp_split_to_table(w.name, '[/,(]| - ') part where `+streetFoldOf("part")+` = (select $12::text)))`),
 	append(slices.Clone(roadContextTypes), "text")...)
 

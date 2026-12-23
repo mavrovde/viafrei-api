@@ -4,9 +4,14 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
@@ -246,5 +251,107 @@ func TestParkingForecastReadsTheEditionsInForce(t *testing.T) {
 	failEnds(t, fst, f, "ParkingForecast", func(ctx context.Context, s *store.Store) error {
 		_, err := s.ParkingForecast(ctx, ids, "weekday", []string{"fc_test"}, now)
 		return err
+	})
+}
+
+// crowdedBudget bounds one read of the road context at the most crowded
+// place.
+const crowdedBudget = 500 * time.Millisecond
+
+// planNodes calls each on every node of a JSON plan.
+func planNodes(plan any, each func(map[string]any)) {
+	switch v := plan.(type) {
+	case []any:
+		for _, e := range v {
+			planNodes(e, each)
+		}
+	case map[string]any:
+		each(v)
+		for _, e := range v {
+			planNodes(e, each)
+		}
+	}
+}
+
+// TestTheRoadContextOfACrowdedPlaceIsReadInTime: with every kind that has a
+// rule and ten that have none, asked 10 km around, and 5,000 wide rows of
+// each there, the surroundings are read once, by the index of the places, no
+// sort goes to disk, and the read is within its budget. The rows are planted
+// with the row triggers off: those take longer than the rows.
+func TestTheRoadContextOfACrowdedPlaceIsReadInTime(t *testing.T) {
+	const statement, table, index = "api_road_context_near", "road_context_features", "road_context_features_answerable_geom"
+	q := contextQuery(time.Now())
+	q.At = geo.Point{Lat: 53.55, Lon: 9.99}
+	for i := range 10 {
+		q.Rules = append(q.Rules, roads.ContextNearRule{Kind: fmt.Sprintf("open_%d", i), RadiusM: 10000, Nearest: true})
+	}
+	var kinds []string
+	for _, r := range q.Rules {
+		kinds = append(kinds, r.Kind)
+	}
+	st, cp := private(t,
+		`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) select 'crowd', 'p', 'crowd', licence_id, 3600 from public.feed_catalog limit 1`,
+		`insert into control.feed_state (ledger, key, updated_at, last_success_at) values ('feed', 'crowd', now(), now())`,
+		`set session_replication_role = replica`,
+		`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, detail_text, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+		 select 'crowd', 'p', k.kind || i, k.kind, case when i % 3 = 0 then 'covered' end, 'Platz ' || i, repeat('x', 60), jsonb_build_object('note', repeat('y', 200)), g.g, g.g, k.kind || i, now(), now()
+		   from unnest('{`+strings.Join(kinds, ",")+`}'::text[]) k(kind) cross join generate_series(1, 5000) i
+		  cross join lateral (select st_setsrid(st_makepoint(9.99 + ((i % 71) - 35) * 0.003, 53.55 + ((i % 73) - 36) * 0.0018), 4326) g) g`,
+		`reset session_replication_role`,
+		`analyze public.road_context_features`) //nolint:misspell // the SQL keyword
+	reads := store.NamedReads()
+	at := slices.IndexFunc(reads, func(r store.NamedRead) bool { return r.Name == statement })
+	if at < 0 {
+		t.Fatal("no such statement: " + statement)
+	}
+	t.Run("listed", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-002")
+		got, err := st.RoadContext(bounded(t), q, []string{"crowd"})
+		if err != nil || len(got.Rows) != q.Limit*len(q.Rules) {
+			t.Fatalf("%d rows listed of %d kinds: %v", len(got.Rows), len(q.Rules), err)
+		}
+	})
+	t.Run("planned", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-002")
+		ctx := bounded(t)
+		conn, err := pgx.Connect(ctx, cp.ReaderURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = conn.Close(t.Context()) })
+		best := time.Hour
+		// twice: the first read warms the pages of the table
+		for range 2 {
+			var raw []byte
+			if err := conn.QueryRow(ctx, "explain (analyze, timing off, format json) "+reads[at].SQL, store.RoadContextArgs(q, []string{"crowd"})...).Scan(&raw); err != nil { //nolint:misspell // the SQL keyword
+				t.Fatal(err)
+			}
+			var plan []struct {
+				Plan any     `json:"Plan"`
+				Ms   float64 `json:"Execution Time"`
+			}
+			if err := json.Unmarshal(raw, &plan); err != nil || len(plan) != 1 {
+				t.Fatal(err, len(plan))
+			}
+			passes := 0
+			planNodes(plan[0].Plan, func(n map[string]any) {
+				switch {
+				case n["Relation Name"] == table && n["Node Type"] == "Seq Scan":
+					t.Errorf("%s is read whole", table)
+				case n["Index Name"] == index:
+					passes += int(n["Actual Loops"].(float64))
+				case n["Sort Space Type"] == "Disk":
+					t.Errorf("a sort of %v kB on disk by %v", n["Sort Space Used"], n["Sort Key"])
+				}
+			})
+			if passes != 1 {
+				t.Errorf("%s is read %d times", index, passes)
+			}
+			best = min(best, time.Duration(plan[0].Ms*float64(time.Millisecond)))
+		}
+		t.Logf("%d kinds of 5,000 rows: %v", len(kinds), best)
+		if best > crowdedBudget {
+			t.Errorf("the read took %v, over %v", best, crowdedBudget)
+		}
 	})
 }

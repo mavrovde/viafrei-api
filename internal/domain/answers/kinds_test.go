@@ -43,6 +43,10 @@ func TestTheKindsOfPlacesASourceNames(t *testing.T) {
 			t.Errorf("%s: %q %v, wrong %v", name, got, radius, wrong)
 		}
 	}
+	named, _ := answers.NewSet([]answers.Registered{{Source: "s", Kinds: []byte(`[{"kind": "a1", "names": {"de": "x", "uk": "y"}}]`)}})
+	if !named.NamesKindsIn("de") || !named.NamesKindsIn("uk") || named.NamesKindsIn("fr") {
+		t.Error("the languages kinds are named in")
+	}
 	set, _ := answers.NewSet(nil)
 	if set.PlaceKinds("nobody") != nil {
 		t.Error("a source nobody registered has kinds")

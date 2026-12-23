@@ -193,7 +193,7 @@ func TestRoadContextTakesAnyKind(t *testing.T) {
 	if k["kind"] != "invented_rank" || k["name"] != "Erfundener Stand" || k["nameLanguage"] != "de" || k["radiusM"] != 700.0 || v["detail"] != "4 Plätze" || v["variant"] != "covered" || v["detourState"] != nil {
 		t.Errorf("kind %v", k)
 	}
-	if q := f.city.gotContext; !slices.Equal(q.Kinds, []string{"invented_rank", "detour"}) || len(q.Rules) != 1 || q.Others != (roads.ContextOthers{RadiusM: 500, Limit: 5}) || len(meta["warnings"].([]any)) != 0 {
+	if q := f.city.gotContext; !slices.Equal(q.Kinds, []string{"invented_rank", "detour"}) || len(q.Rules) != 1 || q.Others != (roads.ContextOthers{RadiusM: 500, Limit: 5, Max: 12}) || len(meta["warnings"].([]any)) != 0 {
 		t.Errorf("asked %+v, warned %v", q, meta["warnings"])
 	}
 	f.city.context.Groups, f.city.context.Unknown = nil, []string{"no such", "thing"}
@@ -203,6 +203,10 @@ func TestRoadContextTakesAnyKind(t *testing.T) {
 	}
 	if q := f.city.gotContext; len(q.Rules) != 0 || q.Others.Limit != 2 {
 		t.Errorf("asked %+v", q)
+	}
+	f.city.context.Unknown, f.city.context.LeftOut = nil, []string{"a_kind", "b_kind"}
+	if w := answerOf(t, h, "/v1/road-context?at=1,2", &d)["warnings"].([]any); len(w) != 1 || w[0].(map[string]any)["code"] != "kinds_left_out" || !strings.Contains(w[0].(map[string]any)["detail"].(string), "a_kind, b_kind.") {
+		t.Errorf("left out: %v", w)
 	}
 	words := func(n int) string {
 		return strings.Join(strings.Split("abcdefghijklmnopqrstuvwxyzABCDEFG", "")[:n], ",")

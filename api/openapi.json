@@ -5936,7 +5936,8 @@
               "partial",
               "data_stale",
               "served_stale",
-              "unknown_kind"
+              "unknown_kind",
+              "kinds_left_out"
             ],
             "type": "string"
           },
@@ -21155,14 +21156,14 @@
             "type": "string"
           },
           "name": {
-            "description": "What the kind is called in one entry's words (a taxi rank), as a source of the entries names it: in the language asked, else in German; null when none names it, as for the kinds listed under kind.",
+            "description": "What the kind is called in one entry's words (a taxi rank), as a source of the entries names it: in the language asked, else in that of the answer's own texts (meta.language), else in German; null when none names it, as for the kinds listed under kind.",
             "type": [
               "string",
               "null"
             ]
           },
           "nameLanguage": {
-            "description": "The language of name (BCP 47), which may be German where another was asked; null when name is.",
+            "description": "The language of name (BCP 47), which may be another than the one asked; null when name is.",
             "type": [
               "string",
               "null"
@@ -55769,12 +55770,12 @@
             }
           },
           {
-            "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). The cameras are answered either way.",
+            "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). One answer reads at most roads.context_other_kinds_max of the kinds the sources bring, and names the ones it left out (kinds_left_out). The cameras are answered either way.",
             "explode": false,
             "in": "query",
             "name": "kinds",
             "schema": {
-              "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). The cameras are answered either way.",
+              "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). One answer reads at most roads.context_other_kinds_max of the kinds the sources bring, and names the ones it left out (kinds_left_out). The cameras are answered either way.",
               "examples": [
                 [
                   "detour",

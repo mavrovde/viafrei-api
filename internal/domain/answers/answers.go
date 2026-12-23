@@ -456,6 +456,8 @@ type Set struct {
 	reading map[string][]string
 	copies  Copies
 	parties Parties
+	// kindLangs are the languages a source names a kind of places in.
+	kindLangs map[string]bool
 	// names are the sources answered by another name, as Names gives them.
 	names string
 }
@@ -487,7 +489,7 @@ type source struct {
 // NewSet is the set of the registered facts, and what is wrong in them, by
 // source.
 func NewSet(registered []Registered) (*Set, map[string][]string) {
-	s := &Set{sources: make(map[string]source, len(registered)), reading: map[string][]string{}}
+	s := &Set{sources: make(map[string]source, len(registered)), reading: map[string][]string{}, kindLangs: map[string]bool{}}
 	wrong, names := map[string][]string{}, map[string]string{}
 	for _, r := range registered {
 		v := source{facts: Defaults(r.Source), stated: r.Answers, older: r.Older, translate: r.MayTranslate, rows: r.Rows}
@@ -503,6 +505,11 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 		var whole bool
 		if v.kinds, whole = placeKinds(r.Kinds); !whole {
 			wrong[r.Source] = append(wrong[r.Source], "kinds")
+		}
+		for _, k := range v.kinds {
+			for lang := range k.Names {
+				s.kindLangs[lang] = true
+			}
 		}
 		s.sources[r.Source] = v
 		if r.MayBeNamed && v.facts.PublicName != r.Source {
@@ -630,6 +637,9 @@ func (s *Set) Reading(answer string) []string { return s.reading[answer] }
 // PlaceKinds are the kinds of places the source's own facts name; nil when
 // they name none. The slice is the set's: not to be changed.
 func (s *Set) PlaceKinds(name string) []PlaceKind { return s.sources[name].kinds }
+
+// NamesKindsIn reports whether a source names a kind of places in lang.
+func (s *Set) NamesKindsIn(lang string) bool { return s.kindLangs[lang] }
 
 // Of is how the source called name is answered; the defaults for one the
 // database does not state.

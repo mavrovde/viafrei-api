@@ -410,6 +410,7 @@ func behaviours() map[string]behaviour {
 		"roads.context_detour_radius_m":     {"777", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_standby_radius_m":    {"777", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_other_radius_m":      {"777", featureAsk("/v1/road-context?at=1,2")},
+		"roads.context_other_kinds_max":     {"3", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_other_limit":         {"3", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_camera_radius_m":     {"777", featureAsk("/v1/road-context?at=1,2")},
 		"transit.coach_radius_m":            {"700", featureAsk("/v1/coach-departures?at=1,2")},

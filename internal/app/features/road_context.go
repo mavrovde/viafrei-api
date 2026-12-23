@@ -29,6 +29,9 @@ type RoadContextAnswer struct {
 	// Unknown are the kinds asked that no rule and no source the key may
 	// read names.
 	Unknown []string
+	// LeftOut are the kinds not read because the answer reads no more
+	// (roads.ContextOthers.Max).
+	LeftOut []string
 	Meta    Answer[struct{}]
 }
 
@@ -61,28 +64,46 @@ func ruledElsewhere(kind string) bool {
 }
 
 // otherRules are the rules of the kinds the permitted sources state and the
-// code has no rule for, by their word: nearest first, within the largest
-// radius a source states for the kind, else the question's own.
-func otherRules(o roads.ContextOthers, stated map[string][]answers.PlaceKind, permitted []string) []roads.ContextNearRule {
-	radii := map[string]int{}
+// code has no rule for, by their word, those named in asked alone when it
+// names any: nearest first, within the largest radius a source states for the
+// kind, else the question's own. left are the kinds beyond o.Max: the ones
+// kept are those of the best ranked source, then those of the smallest
+// radius, which say most of the very place asked.
+func otherRules(o roads.ContextOthers, stated map[string][]answers.PlaceKind, permitted, asked []string, set *answers.Set) (rules []roads.ContextNearRule, left []string) {
+	radii, rank := map[string]int{}, map[string]int{}
 	for _, f := range permitted {
 		for _, k := range stated[f] {
-			if !ruledElsewhere(k.Kind) {
-				radii[k.Kind] = max(radii[k.Kind], k.RadiusM)
+			if ruledElsewhere(k.Kind) || len(asked) > 0 && !slices.Contains(asked, k.Kind) {
+				continue
 			}
+			r := set.Of(f).Rank
+			if was, there := rank[k.Kind]; there {
+				r = min(r, was)
+			}
+			radii[k.Kind], rank[k.Kind] = max(radii[k.Kind], k.RadiusM), r
 		}
 	}
-	out := make([]roads.ContextNearRule, 0, len(radii))
-	for _, kind := range slices.Sorted(maps.Keys(radii)) {
-		out = append(out, roads.ContextNearRule{Kind: kind, RadiusM: float64(cmp.Or(radii[kind], o.RadiusM)), Limit: o.Limit, Nearest: true})
+	for kind, r := range radii {
+		radii[kind] = cmp.Or(r, o.RadiusM)
 	}
-	return out
+	kinds := slices.SortedFunc(maps.Keys(radii), func(a, b string) int {
+		return cmp.Or(cmp.Compare(rank[a], rank[b]), cmp.Compare(radii[a], radii[b]), cmp.Compare(a, b))
+	})
+	if len(kinds) > o.Max {
+		kinds, left = kinds[:o.Max], slices.Sorted(slices.Values(kinds[o.Max:]))
+	}
+	slices.Sort(kinds)
+	for _, kind := range kinds {
+		rules = append(rules, roads.ContextNearRule{Kind: kind, RadiusM: float64(radii[kind]), Limit: o.Limit, Nearest: true})
+	}
+	return rules, left
 }
 
 // nameGroup calls the group as a source of its entries names their kind, the
-// nearest that does: in lang, else in German.
+// nearest that does: in lang, else in the language of the answer's own texts
+// beside it, else in German.
 func nameGroup(g *roads.ContextGroup, stated map[string][]answers.PlaceKind, lang string) {
-	for _, l := range []string{lang, "de"} {
+	for _, l := range []string{lang, AnswerLanguageOf(lang), "de"} {
 		for _, e := range g.Items {
 			for _, k := range stated[e.Family] {
 				if name := k.Names[l]; k.Kind == g.Kind && name != "" {
@@ -101,15 +122,15 @@ func nameGroup(g *roads.ContextGroup, stated map[string][]answers.PlaceKind, lan
 // credited; an answer that lists none credits none.
 func (s *Service) RoadContext(ctx context.Context, key access.Record, q roads.ContextQuery) (RoadContextAnswer, error) {
 	q.Now = s.now()
+	set := answers.Current()
 	var stated map[string][]answers.PlaceKind
+	var left []string
 	v, meta, err := listedFrom(ctx, s, key, func(reg []access.Terms) []string {
-		stated = kindsStated(reg, answers.Current())
+		stated = kindsStated(reg, set)
 		return roadContextFamilies(reg, stated)
 	}, "", true, func(permitted []string) (roads.ContextNear, []string, error) {
-		others := otherRules(q.Others, stated, permitted)
-		if len(q.Kinds) > 0 {
-			others = slices.DeleteFunc(others, func(r roads.ContextNearRule) bool { return !slices.Contains(q.Kinds, r.Kind) })
-		}
+		var others []roads.ContextNearRule
+		others, left = otherRules(q.Others, stated, permitted, q.Kinds, set)
 		q.Rules = slices.Concat(q.Rules, others)
 		v, err := s.repos.RoadContext.RoadContext(ctx, q, permitted)
 		var fams []string
@@ -122,7 +143,7 @@ func (s *Service) RoadContext(ctx context.Context, key access.Record, q roads.Co
 		slices.Sort(fams)
 		return v, slices.Compact(fams), err
 	})
-	out := RoadContextAnswer{Groups: roads.ContextGroups(v.Rows), Cameras: v.Cameras, CamerasTotal: v.CamerasTotal, Meta: meta}
+	out := RoadContextAnswer{Groups: roads.ContextGroups(v.Rows), Cameras: v.Cameras, CamerasTotal: v.CamerasTotal, LeftOut: left, Meta: meta}
 	lang, ok := MessageLanguageOf(ctx)
 	if !ok {
 		lang = s.lang(ctx)
@@ -137,7 +158,7 @@ func (s *Service) RoadContext(ctx context.Context, key access.Record, q roads.Co
 		nameGroup(g, stated, lang)
 	}
 	for _, k := range q.Kinds {
-		if _, known := asked[k]; !known {
+		if _, known := asked[k]; !known && !slices.Contains(left, k) {
 			out.Unknown = append(out.Unknown, k)
 		}
 	}

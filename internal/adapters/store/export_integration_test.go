@@ -901,3 +901,8 @@ const CallAt = callAt
 
 // StreetFoldOf is streetFoldOf.
 func StreetFoldOf(expr string) string { return streetFoldOf(expr) }
+
+// RoadContextArgs are the arguments RoadContext sends api_road_context_near.
+func RoadContextArgs(q roads.ContextQuery, families []string) []any {
+	return append(contextArgs(q.At, q.Now, contextNearRules(q), families), streetAsked(q.Street))
+}

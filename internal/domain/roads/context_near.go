@@ -69,8 +69,8 @@ func ContextRuled(kind string) bool {
 
 // ContextOthers asks for the kinds no rule names, which the sources state
 // themselves: at most Limit entries of each, within RadiusM metres where the
-// source states no radius.
-type ContextOthers struct{ RadiusM, Limit int }
+// source states no radius, and at most Max kinds.
+type ContextOthers struct{ RadiusM, Limit, Max int }
 
 // What a detour is: neither says that anybody is sent along it now.
 const (

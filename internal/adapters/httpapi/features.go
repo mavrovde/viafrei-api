@@ -426,7 +426,7 @@ func notesByFamily(fams []provenance.Family) map[string]Notes {
 
 // DataWarning is one entry of meta.warnings of a data answer.
 type DataWarning struct {
-	Code   string `json:"code" enum:"partial,data_stale,served_stale,unknown_kind" doc:"Stable warning code; clients tolerate codes they do not know."`
+	Code   string `json:"code" enum:"partial,data_stale,served_stale,unknown_kind,kinds_left_out" doc:"Stable warning code; clients tolerate codes they do not know."`
 	Detail string `json:"detail" doc:"What the warning means for this answer."`
 }
 

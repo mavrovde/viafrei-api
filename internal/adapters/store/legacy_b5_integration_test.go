@@ -7,7 +7,7 @@ package store
 func init() {
 	legacyReads["api_register"] = `
 select source_ref, domain, use_classes, acceptance_required,
-       coalesce(terms_gate, register_version::text, ''), audience, coalesce(hold_reason, '')
+       coalesce(terms_gate, register_version::text, ''), audience, coalesce(hold_reason, ''), ` + rowKinds("source_ref") + `
 from contract.source order by source_ref`
 	// carried on purpose: a family is share-alike by the register's one
 	// predicate, its own word or its licence code, exactly when its offer is

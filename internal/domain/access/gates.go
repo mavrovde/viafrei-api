@@ -95,7 +95,7 @@ func sameTerms(a, b Terms) bool {
 	return a.Family == b.Family && a.Domain == b.Domain &&
 		slices.Equal(a.UseClasses, b.UseClasses) &&
 		a.AcceptanceRequired == b.AcceptanceRequired && a.Version == b.Version &&
-		a.Audience == b.Audience && a.HoldReason == b.HoldReason
+		a.Audience == b.Audience && a.HoldReason == b.HoldReason && slices.Equal(a.Rows, b.Rows)
 }
 
 // cloneRegister copies a register with its use-class lists, so the kept
@@ -104,6 +104,7 @@ func cloneRegister(register []Terms) []Terms {
 	out := slices.Clone(register)
 	for i := range out {
 		out[i].UseClasses = slices.Clone(out[i].UseClasses)
+		out[i].Rows = slices.Clone(out[i].Rows)
 	}
 	return out
 }

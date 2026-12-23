@@ -27,6 +27,36 @@ type Terms struct {
 	// its plan, audience or acceptances (LIC-009): the read contract states
 	// why (for example no_api_terms).
 	HoldReason string
+	// Rows are the kinds of rows the family has that say by themselves which
+	// question they answer (RowsCityWorks and the kinds after it): what it
+	// has rows of decides which answers read it, never its name. It is no
+	// term: the gate does not read it.
+	Rows []string
+}
+
+// The kinds of rows of Terms.Rows.
+const (
+	// RowsCityWorks are rows of the two stores of the cities' and Länder's
+	// open roadworks portals, which hold planned and running works alone.
+	RowsCityWorks = "city_works"
+	// RowsBorderCrossing and RowsMotorwayDetour are the road context's rows
+	// of these kinds.
+	RowsBorderCrossing = "border_crossing"
+	RowsMotorwayDetour = "motorway_detour"
+)
+
+// WithRows are named, in their order, and after them the other families of
+// the register that have rows of kind, sorted: a source not known by name
+// is read as soon as its rows are there.
+func WithRows(named []string, register []Terms, kind string) []string {
+	out := slices.Clone(named)
+	for _, t := range register {
+		if slices.Contains(t.Rows, kind) && !slices.Contains(named, t.Family) {
+			out = append(out, t.Family)
+		}
+	}
+	slices.Sort(out[len(named):])
+	return out
 }
 
 // Audience is who a key, a source family or a row is for.

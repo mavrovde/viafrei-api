@@ -312,7 +312,8 @@ nothing, so that family contributed nothing and neither side credits it.
   each Land publishes its own stretch, and a road of any other class as a
   motorway. Around a position it reads the Land road administrations'
   roadworks placed by a point and the city roadworks around it
-  (`roads.planned_place_families`); for a Land it reads the same Land
+  (`roads.planned_place_families`, and every other source the key may read
+  that has rows in the store of the cities' roadworks); for a Land it reads the same Land
   road administrations' roadworks without the city roadworks
   (`roads.planned_land_families`), since a Land's list reads no city
   roadworks, together with the planning data of each road class it asks

@@ -13,7 +13,9 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -427,5 +429,95 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 			t.Errorf("%s: the open facts again are not the open state", source)
 		}
 		ownerExec(t, cp, `delete from public.source_facts where source_id = '`+source+`'`)
+	}
+}
+
+// TestAnInventedCityIsAnsweredByItsFactsAndOneRow: a source with its facts
+// and one row of the city roadworks, named nowhere in the code, appears
+// around a position over a window ahead and now, to ViaFrei's own key; one
+// whose facts do not show it, or that is for another audience and a public
+// key, does not.
+func TestAnInventedCityIsAnsweredByItsFactsAndOneRow(t *testing.T) {
+	req.Covers(t, "SEC-030", "FR-ROAD-006")
+	const invented = "invented-town-works"
+	st, cp := private(t)
+	st.WithReferenceVersions(0)
+	stateFacts(t, cp, invented, "{display,shown}", "true")
+	ownerExec(t, cp, `insert into opendata_roadworks (source_feed, source_publisher, site_id, kind, title, closure, props, geom, anchor, content_hash,
+    first_seen_at, last_seen_at, starts_at, ends_at, place_text)
+  select '`+invented+`', 'Synthetic city', 'one', 'roadworks', 'Leitungsarbeiten', false, '{}', p, p, 'h', now() - interval '2 days', now(),
+    now() + interval '1 day', now() + interval '3 days', 'Marktplatz' from (select st_setsrid(st_makepoint(7.2200, 51.5400), 4326) p) x`)
+	now := time.Now()
+	read := func(audience access.Audience, plan access.Plan, ahead bool) int {
+		t.Helper()
+		reg, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		gate := access.NewGate(reg, plan, audience, nil, nil)
+		families := access.Answering(reg, "roads")
+		f := roads.Filter{MinSeverity: roads.SeverityInfo, From: now, Until: now.Add(7 * 24 * time.Hour), Ahead: ahead}
+		if ahead {
+			families = access.WithRows(nil, reg, access.RowsCityWorks)
+		}
+		permitted := slices.DeleteFunc(families, func(f string) bool { return !gate.Permits(f) })
+		if len(permitted) == 0 {
+			return 0
+		}
+		p, err := st.SituationsNear(bounded(t), roads.AreaQuery{At: geo.Point{Lat: 51.5400, Lon: 7.2200}, RadiusM: 2000, Limit: 50, Filter: f}, roads.Families{Roads: permitted}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, s := range p.Items {
+			if s.Family == invented {
+				n++
+			}
+		}
+		return n
+	}
+	site := access.Plan{Name: "site", UseClass: "consumer", Sources: []string{access.EverySource}}
+	partner := access.Plan{Name: "partner", UseClass: "consumer", Sources: []string{invented}}
+	for _, ahead := range []bool{true, false} {
+		if n := read(access.AudienceOwn, site, ahead); n != 1 {
+			t.Errorf("ahead %t: %d rows of the invented city, want 1", ahead, n)
+		}
+	}
+	if n := read(access.AudiencePublic, partner, true); n != 1 {
+		t.Errorf("a public key whose plan names it: %d rows, want 1", n)
+	}
+	stateFacts(t, cp, invented, "{display,audience}", `"own"`)
+	if own, public := read(access.AudienceOwn, site, true), read(access.AudiencePublic, partner, true); own != 1 || public != 0 {
+		t.Errorf("for own keys only: %d rows to an own key, %d to a public one", own, public)
+	}
+	stateFacts(t, cp, invented, "{display,shown}", "false")
+	for _, ahead := range []bool{true, false} {
+		if n := read(access.AudienceOwn, site, ahead); n != 0 {
+			t.Errorf("ahead %t: %d rows of a source not shown", ahead, n)
+		}
+	}
+}
+
+// TestARowInEitherStoreOfCityRoadworksIsKnown: a source with one row in the
+// second store of the cities' roadworks is a city with roadworks too.
+func TestARowInEitherStoreOfCityRoadworksIsKnown(t *testing.T) {
+	const source = "invented-second-store"
+	st, cp := private(t)
+	st.WithReferenceVersions(0)
+	stateFacts(t, cp, source, "{display,shown}", "true")
+	works := func() bool {
+		t.Helper()
+		reg, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.Contains(access.WithRows(nil, reg, access.RowsCityWorks), source)
+	}
+	if works() {
+		t.Error("a source without rows is a city with roadworks")
+	}
+	ownerExec(t, cp, work(source, "one:1", "Marktplatz", "", "7.22", "51.54", yesterday, nextWeek, "", ""))
+	if !works() {
+		t.Error("a row of the second store is not known")
 	}
 }

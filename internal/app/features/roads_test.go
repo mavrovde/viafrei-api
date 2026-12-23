@@ -393,6 +393,28 @@ func TestAWindowAheadReadsThePlannedWorksAlone(t *testing.T) {
 	}
 }
 
+// TestAWindowAheadAroundAPositionReadsEveryCityWithRoadworks: a source no
+// setting names whose rows are the cities' roadworks is read around a
+// position, and in a Land not, whose list reads no city roadworks.
+func TestAWindowAheadAroundAPositionReadsEveryCityWithRoadworks(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	f := &roadFake{}
+	s := roadService(f)
+	f.reg = append(slices.Clone(roadRegister), access.Terms{Family: "a-new-town", Domain: "roads", UseClasses: all, Version: "v1", Rows: []string{access.RowsCityWorks}})
+	q := roads.AreaQuery{Filter: roads.Filter{From: now, Until: now.Add(14 * 24 * time.Hour), Ahead: true}}
+	c, err := s.RoadConditions(context.Background(), key("consumer", weatherScope, "r1", "r2", "a-new-town"), q)
+	if err != nil || !slices.Equal(slices.Sorted(slices.Values(f.gotFams.Roads)), []string{"a-new-town", "r2"}) || c.Partial {
+		t.Errorf("around a position read %v, partial %t: %v", f.gotFams.Roads, c.Partial, err)
+	}
+	if c, err = s.RoadConditions(context.Background(), key("consumer", weatherScope, "r1", "r2"), q); err != nil || !slices.Equal(f.gotFams.Roads, []string{"r2"}) || !c.Partial {
+		t.Errorf("a key without it read %v, partial %t: %v", f.gotFams.Roads, c.Partial, err)
+	}
+	q.State = "de"
+	if _, err = s.RoadConditions(context.Background(), key("consumer", weatherScope, "r1", "r2", "a-new-town"), q); err != nil || slices.Contains(f.gotFams.Roads, "a-new-town") {
+		t.Errorf("a Land read %v: %v", f.gotFams.Roads, err)
+	}
+}
+
 // TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass: a road's answer over
 // a window ahead reads the planned works of its class, as the platform's
 // roadworks-ahead answer reads an Autobahn from the motorway planning families

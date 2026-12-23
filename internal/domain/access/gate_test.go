@@ -449,3 +449,11 @@ func TestAPlanOfEverySource(t *testing.T) {
 		t.Errorf("kept gates: site %v, partner %v", a, b)
 	}
 }
+
+func TestWithRowsKeepsTheNamedFirstAndSortsTheOthers(t *testing.T) {
+	reg := []access.Terms{{Family: "z", Rows: []string{"works"}}, {Family: "b", Rows: []string{"other"}}, {Family: "n", Rows: []string{"works"}}, {Family: "a", Rows: []string{"other", "works"}}, {Family: "c"}}
+	named := []string{"n", "gone"}
+	if got := access.WithRows(named, reg, "works"); !slices.Equal(got, []string{"n", "gone", "a", "z"}) || !slices.Equal(named, []string{"n", "gone"}) {
+		t.Errorf("%v, named %v", got, named)
+	}
+}

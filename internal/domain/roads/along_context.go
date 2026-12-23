@@ -44,12 +44,10 @@ var ContextRules = []ContextRule{
 	{Kind: MotorwayDetourKind, RadiusM: 1000, Limit: 20, OnePerName: true},
 }
 
-// ContextFamilies are the families the road context along a motorway reads:
-// the border crossings, Hamburg's signed detours and Baden-Württemberg's
-// standing detours.
-var ContextFamilies = []string{BorderFamily, MotorwayDetourFamily, BWDetourFamily}
-
-// DetourFamilies are the families of the detours part.
+// DetourFamilies are the families of the detours part the platform names:
+// Hamburg's signed detours and Baden-Württemberg's standing detours. Any
+// other source with rows of the kind is read after them (access.WithRows),
+// as any with border crossings is beside BorderFamily.
 var DetourFamilies = []string{MotorwayDetourFamily, BWDetourFamily}
 
 // BorderLands are the Länder with a national border: where a motorway runs

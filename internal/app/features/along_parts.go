@@ -63,7 +63,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	if err != nil {
 		return AlongAnswer{}, err
 	}
-	_, gate, err := s.gate(ctx, key)
+	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return AlongAnswer{}, err
 	}
@@ -99,8 +99,10 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	}
 	// The border crossings and the signed detours are one read of the road
 	// context along the line, as the page reads them together.
+	borderFamilies := access.WithRows([]string{roads.BorderFamily}, reg, access.RowsBorderCrossing)
+	detourFamilies := access.WithRows(roads.DetourFamilies, reg, access.RowsMotorwayDetour)
 	var contextReadable []string
-	for _, f := range roads.ContextFamilies {
+	for _, f := range slices.Concat(borderFamilies, detourFamilies) {
 		if gate.Permits(f) {
 			contextReadable = append(contextReadable, f)
 		}
@@ -152,7 +154,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 			failed: func(o string) { out.Bridges = &roads.Bridges{Outcome: o, Items: []roads.Bridge{}, Credits: []string{}} },
 		},
 		roads.AlongBorders: {
-			families: []string{roads.BorderFamily},
+			families: borderFamilies,
 			read: func(context.Context) (string, []string, error) {
 				if err := contextOf(); err != nil {
 					return "", nil, err
@@ -166,7 +168,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 			},
 		},
 		roads.AlongDetours: {
-			families: roads.DetourFamilies,
+			families: detourFamilies,
 			read: func(context.Context) (string, []string, error) {
 				if err := contextOf(); err != nil {
 					return "", nil, err

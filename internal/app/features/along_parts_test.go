@@ -15,12 +15,16 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
+// contextFamilies are the named families of the road context along a
+// motorway, as a read of both parts asks them.
+var contextFamilies = append([]string{roads.BorderFamily}, roads.DetourFamilies...)
+
 func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *features.Service {
 	if r.fake == nil {
 		r.fake = &fake{}
 	}
 	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"})
-	for _, f := range append(append(slices.Clone(roads.MessageFamilies), roads.ContextFamilies...), roads.LorryODbLFamilies...) {
+	for _, f := range append(append(slices.Clone(roads.MessageFamilies), contextFamilies...), roads.LorryODbLFamilies...) {
 		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1"})
 	}
 	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m},
@@ -168,9 +172,9 @@ func TestTheMotorwayAlongReadsTheRoadContextOnce(t *testing.T) {
 	s := alongService(r, m, nil)
 	ctx := context.Background()
 	needs := features.AlongQuery{Needs: []string{roads.AlongBorders, roads.AlongDetours}}
-	k := key("commercial", []access.Scope{"roads"}, roads.ContextFamilies...)
+	k := key("commercial", []access.Scope{"roads"}, contextFamilies...)
 	a, err := s.MotorwayAlong(ctx, k, "A11", needs)
-	if err != nil || m.contextHit != 1 || !slices.Equal(m.gotCtxFams, roads.ContextFamilies) || !m.gotCtxAt.Equal(now) || m.gotCtxRoad != "A11" || a.Messages != nil {
+	if err != nil || m.contextHit != 1 || !slices.Equal(m.gotCtxFams, contextFamilies) || !m.gotCtxAt.Equal(now) || m.gotCtxRoad != "A11" || a.Messages != nil {
 		t.Fatalf("read %+v %v hits %d fams %v", a, err, m.contextHit, m.gotCtxFams)
 	}
 	if a.Borders.Outcome != roads.OutcomeOK || len(a.Borders.Items) != 1 || a.Borders.Items[0].Junction.Name != "Pomellen" || !a.Borders.BorderLand ||
@@ -241,4 +245,28 @@ func TestAnAlongPartThatPanicsPanicsOnTheRequestsGoroutine(t *testing.T) {
 	_, _ = alongService(&roadFake{road: roads.Road{Ref: "A1"}}, m, nil).MotorwayAlong(context.Background(),
 		key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily), "A1", features.AlongQuery{})
 	t.Fatal("no panic raised")
+}
+
+// TestTheRoadContextAlongReadsEverySourceWithRowsOfItsKind: a source no code
+// names, with border crossings or signed detours, is read after the named
+// ones and credited; one the key may not read is not.
+func TestTheRoadContextAlongReadsEverySourceWithRowsOfItsKind(t *testing.T) {
+	r, m := &roadFake{road: roads.Road{Ref: "A11"}}, &motorwaysFake{context: roads.ContextRead{Rows: []roads.ContextRow{
+		{Kind: roads.BorderKind, Family: "new-crossings", ID: "b1"}, {Kind: roads.MotorwayDetourKind, Family: "new-detours", ID: "d1"},
+	}}}
+	s := alongService(r, m, nil)
+	for f, kind := range map[string]string{"new-detours": access.RowsMotorwayDetour, "a-new-detours": access.RowsMotorwayDetour, "new-crossings": access.RowsBorderCrossing} {
+		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1", Rows: []string{kind}})
+	}
+	needs := features.AlongQuery{Needs: []string{roads.AlongBorders, roads.AlongDetours}}
+	k := key("commercial", []access.Scope{"roads"}, append(slices.Clone(contextFamilies), "new-crossings", "new-detours", "a-new-detours")...)
+	a, err := s.MotorwayAlong(context.Background(), k, "A11", needs)
+	want := append([]string{roads.BorderFamily, "new-crossings"}, append(slices.Clone(roads.DetourFamilies), "a-new-detours", "new-detours")...)
+	if err != nil || !slices.Equal(m.gotCtxFams, want) || a.Borders.Outcome != roads.OutcomeOK || a.Detours.Outcome != roads.OutcomeOK || len(a.Meta.Families) != 2 {
+		t.Errorf("read %v, want %v: %+v %v", m.gotCtxFams, want, a, err)
+	}
+	k = key("commercial", []access.Scope{"roads"}, contextFamilies...)
+	if _, err := s.MotorwayAlong(context.Background(), k, "A11", needs); err != nil || !slices.Equal(m.gotCtxFams, contextFamilies) {
+		t.Errorf("without them in the plan: %v %v", m.gotCtxFams, err)
+	}
 }

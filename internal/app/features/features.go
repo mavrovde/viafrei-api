@@ -187,6 +187,13 @@ func (p PlannedWorks) OnRoad(c roads.Class) []string {
 	return p.Motorway
 }
 
+// Around are the families of planned works read around a position: Place's
+// and every other source of register whose rows are the cities' roadworks,
+// which are works alone, so a new city needs no change of the setting.
+func (p PlannedWorks) Around(register []access.Terms) []string {
+	return access.WithRows(p.Place, register, access.RowsCityWorks)
+}
+
 // InLand are the families of planned works read in a Land over a window
 // ahead: the Land's own and, for each road class asked, that class's
 // (OnRoad), every class's when none is asked, as the platform's week of a

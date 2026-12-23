@@ -1,5 +1,7 @@
 package store
 
+import "github.com/mavrovde/viafrei-api/internal/domain/access"
+
 // The city roadworks of a place, as the platform's place answers read them:
 // Hamburg's Bauweiser sites and the cities' and Länder's open roadworks
 // portals. The statement reads the stores' own tables and applies the
@@ -137,3 +139,13 @@ const worksListed = `,
                   when 'kiel_baustellen' then jsonb_build_object('responsible', p.props ->> 'Verantwortlich')
                   else jsonb_build_object('requester', p.props ->> 'verursacher') end
          from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24) end`
+
+// rowKinds is, of the family ref, the kinds of rows it has that say which
+// answers read it (access.Terms.Rows).
+func rowKinds(ref string) string {
+	return `array(select '` + access.RowsCityWorks + `' where exists (select from opendata_roadworks w where w.source_feed = ` + ref + `)
+                                    or exists (select from domains.road_works w where w.source_id = ` + ref + `)
+             union all select c.kind from (select distinct c.source_feed, c.kind from road_context_features c
+                                            where c.closed_at is null and c.kind in ('` + access.RowsBorderCrossing + `', '` + access.RowsMotorwayDetour + `')) c
+                        where c.source_feed = ` + ref + ` order by 1)`
+}

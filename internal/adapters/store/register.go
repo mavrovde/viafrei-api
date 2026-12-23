@@ -335,11 +335,14 @@ func licenceURL(code string) string {
                 (select min(g.source_url) from source_register g where g.licence_label = ` + code + `))`
 }
 
-// registerRead is every published family's licence terms and envelope.
+// registerRead is every published family's licence terms and envelope, and
+// the kinds of rows it has (rowKinds). The rows are not in the probe the
+// register is kept under: a source's first row of a kind is known within
+// db.reference_versions_ttl.
 var registerRead = named("api_register", `
 with `+sourceRows+`
 select src.source_ref, src.domain, src.use_classes, src.acceptance_required,
-       coalesce(src.terms_gate, src.register_version::text, ''), src.audience, coalesce(src.hold_reason, '')
+       coalesce(src.terms_gate, src.register_version::text, ''), src.audience, coalesce(src.hold_reason, ''), `+rowKinds("src.source_ref")+`
 from src order by src.source_ref`)
 
 // registerDiffers names the terms on which a source's own facts and its
@@ -443,7 +446,7 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 			domain  *string
 		)
 		var audience string
-		err := r.Scan(&t.Family, &domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason)
+		err := r.Scan(&t.Family, &domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason, &t.Rows)
 		t.Domain = textOf(domain)
 		if err == nil {
 			s.warnNoDomain(registerRead.Name, t.Family, t.Domain)

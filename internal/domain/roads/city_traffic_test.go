@@ -57,6 +57,10 @@ func count(vehicles int, start time.Time) *roads.SiteCount {
 	return &roads.SiteCount{Family: "counts", Start: start, End: start.Add(15 * time.Minute), Vehicles: vehicles}
 }
 
+func recorded(vehicles int) roads.CountPast {
+	return roads.CountPast{Family: "recorded", Vehicles: vehicles}
+}
+
 // hamburgSection is a cross-section with a site of its own for the whole of
 // it and one per direction.
 func hamburgSection(start time.Time) []roads.CountSite {
@@ -71,17 +75,17 @@ func TestACountIsComparedWithItsOwnRecordedCounts(t *testing.T) {
 	req.Covers(t, "FR-ROAD-001")
 	start := time.Date(2026, 12, 23, 6, 15, 0, 0, time.UTC)
 	sites := hamburgSection(start)
-	past := map[int64]map[time.Time]int{1: {}, 2: {}}
+	past := map[int64]map[time.Time]roads.CountPast{1: {}, 2: {}}
 	for i, v := range []int{90, 85, 105, 105, 94, 126} {
-		past[1][roads.PastStarts(start, 28, inHamburg)[i]] = v
+		past[1][roads.PastStarts(start, 28, inHamburg)[i]] = recorded(v)
 	}
 	for i, v := range []int{46, 50, 60, 52} {
-		past[2][roads.PastStarts(start, 28, inHamburg)[i]] = v
+		past[2][roads.PastStarts(start, 28, inHamburg)[i]] = recorded(v)
 	}
 	got := roads.SectionOf(sites, past, cityNow, citySet, inHamburg, true)
 	u := got.Usual
 	if got.ID != "0274:2" || got.Name != "Zählstelle 0274920" || got.DistanceM != 461 || *got.Vehicles != 64 || got.Summed || *got.Heavy != 5 ||
-		!got.Start.Equal(start) || !got.End.Equal(start.Add(15*time.Minute)) || !slices.Equal(got.Families, []string{"counts", "sites"}) {
+		!got.Start.Equal(start) || !got.End.Equal(start.Add(15*time.Minute)) || !slices.Equal(got.Families, []string{"counts", "recorded", "sites"}) {
 		t.Fatalf("section %+v", got)
 	}
 	// the median of six: (94+105)/2 = 99.5, rounded up; 64 of 100
@@ -98,12 +102,12 @@ func TestACountIsComparedWithItsOwnRecordedCounts(t *testing.T) {
 func TestTooFewDaysOfTheSameKindAreNoUsualCount(t *testing.T) {
 	req.Covers(t, "FR-ROAD-001")
 	start := time.Date(2026, 12, 23, 6, 15, 0, 0, time.UTC)
-	past := map[int64]map[time.Time]int{1: {}}
+	past := map[int64]map[time.Time]roads.CountPast{1: {}}
 	for _, at := range roads.PastStarts(start, 28, inHamburg)[:4] {
-		past[1][at] = 90
+		past[1][at] = recorded(90)
 	}
 	got := roads.SectionOf(hamburgSection(start), past, cityNow, citySet, inHamburg, true)
-	if got.Usual != nil || got.UsualWhy != roads.UsualTooLittleHistory || got.Percent != nil {
+	if got.Usual != nil || got.UsualWhy != roads.UsualTooLittleHistory || got.Percent != nil || !slices.Equal(got.Families, []string{"counts", "sites"}) {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -113,9 +117,9 @@ func TestDirectionsAloneAreSummedOnlyWhenEveryOneCounts(t *testing.T) {
 	start := time.Date(2026, 12, 23, 6, 15, 0, 0, time.UTC)
 	ways := hamburgSection(start)[1:]
 	ways[0].Count.Heavy, ways[1].Count.Heavy = ptr(1), ptr(2)
-	past := map[int64]map[time.Time]int{2: {}, 3: {}}
+	past := map[int64]map[time.Time]roads.CountPast{2: {}, 3: {}}
 	for i, at := range roads.PastStarts(start, 28, inHamburg)[:5] {
-		past[2][at], past[3][at] = 20+i, 30
+		past[2][at], past[3][at] = recorded(20+i), recorded(30)
 	}
 	got := roads.SectionOf(ways, past, cityNow, citySet, inHamburg, false)
 	if *got.Vehicles != 64 || !got.Summed || *got.Heavy != 3 || *got.Usual.Vehicles != 52 || got.Usual.HolidaysKnown || *got.Directions[0].Usual != 22 || *got.Percent != 123 {
@@ -154,16 +158,16 @@ func TestAMonthlyProfileIsTheUsualCountWhereNothingIsCountedNow(t *testing.T) {
 	site := func(id int64, m *time.Time, p *roads.SiteProfile) roads.CountSite {
 		return roads.CountSite{ID: id, Family: "detectors", Section: "TE351", Street: ptr("Grunerstraße"), ProfileMonth: m, Profile: p}
 	}
-	both := []roads.CountSite{site(1, &june, &roads.SiteProfile{Vehicles: 704, Days: 17}), site(2, &june, &roads.SiteProfile{Vehicles: 773, Days: 16})}
+	both := []roads.CountSite{site(1, &june, &roads.SiteProfile{Family: "profiles", Vehicles: 704, Days: 17}), site(2, &june, &roads.SiteProfile{Family: "profiles", Vehicles: 773, Days: 16})}
 	got := roads.SectionOf(both, nil, cityNow, citySet, inHamburg, false)
 	u := got.Usual
 	if u == nil || *u.Vehicles != 1477 || u.Basis != roads.UsualMonthlyProfile || u.Days != 16 || *u.Month != "2025-06" || u.From != "07:00" || u.To != "08:00" ||
-		u.FirstDay != nil || got.Vehicles != nil || got.Start != nil || got.Percent != nil || *got.Directions[1].Usual != 773 || *got.Street != "Grunerstraße" {
+		u.FirstDay != nil || got.Vehicles != nil || got.Start != nil || got.Percent != nil || *got.Directions[1].Usual != 773 || *got.Street != "Grunerstraße" || !slices.Equal(got.Families, []string{"detectors", "profiles"}) {
 		t.Fatalf("%+v %+v", got, u)
 	}
 	// a site whose newest month is an older one, and one without a value
 	// for the hour, have none
-	mixed := []roads.CountSite{both[0], site(2, &may, &roads.SiteProfile{Vehicles: 5, Days: 1}), site(3, nil, nil)}
+	mixed := []roads.CountSite{both[0], site(2, &may, &roads.SiteProfile{Family: "profiles", Vehicles: 5, Days: 1}), site(3, nil, nil)}
 	if got = roads.SectionOf(mixed, nil, cityNow, citySet, inHamburg, false); got.Usual.Vehicles != nil || got.Directions[1].Usual != nil || got.Usual.Days != 17 {
 		t.Fatalf("mixed %+v", got)
 	}
@@ -172,11 +176,11 @@ func TestAMonthlyProfileIsTheUsualCountWhereNothingIsCountedNow(t *testing.T) {
 	}
 	// 24 months back from December 2026 is December 2024
 	old := time.Date(2024, 11, 1, 0, 0, 0, 0, time.UTC)
-	if got = roads.SectionOf([]roads.CountSite{site(1, &old, &roads.SiteProfile{Vehicles: 5, Days: 9})}, nil, cityNow, citySet, inHamburg, false); got.Usual != nil || got.UsualWhy != roads.UsualTooOld {
+	if got = roads.SectionOf([]roads.CountSite{site(1, &old, &roads.SiteProfile{Family: "profiles", Vehicles: 5, Days: 9})}, nil, cityNow, citySet, inHamburg, false); got.Usual != nil || got.UsualWhy != roads.UsualTooOld || !slices.Equal(got.Families, []string{"detectors"}) {
 		t.Fatalf("too old %+v", got)
 	}
 	oldest := time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC)
-	if got = roads.SectionOf([]roads.CountSite{site(1, &oldest, &roads.SiteProfile{Vehicles: 0, Days: 9})}, nil, cityNow, citySet, inHamburg, false); got.Usual == nil {
+	if got = roads.SectionOf([]roads.CountSite{site(1, &oldest, &roads.SiteProfile{Family: "profiles", Vehicles: 0, Days: 9})}, nil, cityNow, citySet, inHamburg, false); got.Usual == nil {
 		t.Fatalf("the oldest month allowed %+v", got)
 	}
 }

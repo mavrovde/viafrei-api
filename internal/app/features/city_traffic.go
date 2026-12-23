@@ -92,7 +92,7 @@ func (s *Service) cityCounts(ctx context.Context, q roads.CityTrafficQuery, perm
 
 // cityCountsPast reads the earlier counts of every section counted now, one
 // read per length of interval; none when no section is.
-func (s *Service) cityCountsPast(ctx context.Context, q roads.CityTrafficQuery, sections [][]roads.CountSite, kindOf func(time.Time) string, permitted []string) (map[int64]map[time.Time]int, error) {
+func (s *Service) cityCountsPast(ctx context.Context, q roads.CityTrafficQuery, sections [][]roads.CountSite, kindOf func(time.Time) string, permitted []string) (map[int64]map[time.Time]roads.CountPast, error) {
 	type ask struct {
 		sites  []int64
 		starts []time.Time
@@ -123,7 +123,7 @@ func (s *Service) cityCountsPast(ctx context.Context, q roads.CityTrafficQuery, 
 			}
 		}
 	}
-	out := map[int64]map[time.Time]int{}
+	out := map[int64]map[time.Time]roads.CountPast{}
 	for _, length := range lengths {
 		a := asks[length]
 		if len(a.starts) == 0 {
@@ -135,9 +135,9 @@ func (s *Service) cityCountsPast(ctx context.Context, q roads.CityTrafficQuery, 
 		}
 		for _, r := range rows {
 			if out[r.Site] == nil {
-				out[r.Site] = map[time.Time]int{}
+				out[r.Site] = map[time.Time]roads.CountPast{}
 			}
-			out[r.Site][r.Start] = r.Vehicles
+			out[r.Site][r.Start] = r
 		}
 	}
 	return out, nil

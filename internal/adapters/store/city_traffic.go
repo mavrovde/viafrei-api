@@ -163,11 +163,12 @@ ranked as materialized (
 )
 select s.id, s.source_feed, s.section_key, s.scope = 'both', s.name, s.street, s.direction, s.towards,
        st_y(s.geom::geometry), st_x(s.geom::geometry), st_distance(s.geom, `+atPoint+`),
-       s.count_feed, s.interval_start, s.interval_end, s.vehicles, s.heavy, s.month, p.vehicles, p.days::int, r.sections
+       s.count_feed, s.interval_start, s.interval_end, s.vehicles, s.heavy, s.month, p.source_feed, p.vehicles, p.days::int, r.sections
   from ranked r
   join sites s on s.source_feed = r.source_feed and s.section_key = r.section_key
   left join traffic_count_profiles p
     on p.site_id = s.id and p.month = s.month and p.day_kind = (select $9::text) and p.hour = (select $10::int)
+   and p.source_feed = any((select f.f from fams f)::text[])
  where r.rank <= (select $4::bigint)
  order by r.rank, s.scope, s.direction nulls first, s.id`,
 	"float8", "float8", "float8", "bigint", "text[]", "timestamptz", "float8", "float8", "text", "int")
@@ -183,18 +184,18 @@ func (s *Store) CityCounts(ctx context.Context, q roads.CityTrafficQuery, dayKin
 		out.Sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.CountSite, error) {
 			var (
 				v                  roads.CountSite
-				feed               *string
+				feed, profileOf    *string
 				start, end         *time.Time
 				vehicles, heavy    *int
 				profiled, profDays *int
 			)
 			err := r.Scan(&v.ID, &v.Family, &v.Section, &v.Whole, &v.Name, &v.Street, &v.Direction, &v.Towards, &v.At.Lat, &v.At.Lon, &v.DistanceM,
-				&feed, &start, &end, &vehicles, &heavy, &v.ProfileMonth, &profiled, &profDays, &out.Sections)
+				&feed, &start, &end, &vehicles, &heavy, &v.ProfileMonth, &profileOf, &profiled, &profDays, &out.Sections)
 			if feed != nil {
 				v.Count = &roads.SiteCount{Family: *feed, Start: start.UTC(), End: end.UTC(), Vehicles: *vehicles, Heavy: heavy}
 			}
-			if profiled != nil {
-				v.Profile = &roads.SiteProfile{Vehicles: *profiled, Days: *profDays}
+			if profileOf != nil {
+				v.Profile = &roads.SiteProfile{Family: *profileOf, Vehicles: *profiled, Days: *profDays}
 			}
 			return v, err
 		})
@@ -203,19 +204,19 @@ func (s *Store) CityCounts(ctx context.Context, q roads.CityTrafficQuery, dayKin
 }
 
 // cityCountsPast reads the counts of the sites $1 whose interval began at
-// one of the instants $2 and lasted $3 s, of the families $4, the newest
-// observation of each. $5 is the earliest instant: the counts are
+// one of the instants $2 and lasted $3 s, of the families $4 that are open
+// (openFamilies), the newest observation of each, with its family. $5 is the earliest instant: the counts are
 // partitioned by the day they were observed, never before their interval
 // began, so the days before it are not read.
 var cityCountsPast = named("api_city_counts_past", `
-select distinct on (k.site_id, k.interval_start) k.site_id, k.interval_start, k.vehicles
+select distinct on (k.site_id, k.interval_start) k.site_id, k.interval_start, k.vehicles, k.source_feed
   from traffic_count_ticks k
  where k.site_id = any((select $1::bigint[])::bigint[])
    and k.measure = 'vehicles' and k.vehicles is not null
    and k.interval_start = any((select $2::timestamptz[])::timestamptz[])
    and k.observed_at >= (select $5::timestamptz)
    and extract(epoch from k.interval_end - k.interval_start) = (select $3::float8)
-   and k.source_feed = any((select $4::text[])::text[])
+   and k.source_feed = any((`+openFamilies("(select $4::text[])")+`)::text[])
  order by k.site_id, k.interval_start, k.observed_at desc`,
 	"bigint[]", "timestamptz[]", "float8", "text[]", "timestamptz")
 
@@ -232,7 +233,7 @@ func (s *Store) CityCountsPast(ctx context.Context, sites []int64, starts []time
 		rows, _ := run(ctx, tx, cityCountsPast, sites, starts, length.Seconds(), families, first)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.CountPast, error) {
 			var v roads.CountPast
-			err := r.Scan(&v.Site, &v.Start, &v.Vehicles)
+			err := r.Scan(&v.Site, &v.Start, &v.Vehicles, &v.Family)
 			v.Start = v.Start.UTC()
 			return v, err
 		})

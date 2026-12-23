@@ -110,7 +110,7 @@ func TestCityTrafficComparesEachSectionWithItsOwnPast(t *testing.T) {
 	silent := site(4, "a", start.Add(-quarter), quarter) // of the section, not of its newest interval
 	c := &cityFake{land: "02", states: []roads.CityState{{Family: "state", MeasuredAt: cityClock}},
 		counts: roads.CountsRead{Sections: 7, Sites: []roads.CountSite{site(1, "a", start, quarter), silent, site(2, "b", start, quarter), site(3, "c", start.Add(-45*time.Minute), time.Hour), {ID: 5, Family: "sites", Section: "d"}}},
-		past:   []roads.CountPast{{Site: 1, Start: start.AddDate(0, 0, -1), Vehicles: 100}, {Site: 1, Start: start.AddDate(0, 0, -2), Vehicles: 100}, {Site: 2, Start: start.AddDate(0, 0, -1), Vehicles: 100}}}
+		past:   []roads.CountPast{{Family: "bays", Site: 1, Start: start.AddDate(0, 0, -1), Vehicles: 100}, {Family: "bays", Site: 1, Start: start.AddDate(0, 0, -2), Vehicles: 100}, {Family: "bays", Site: 2, Start: start.AddDate(0, 0, -1), Vehicles: 100}}}
 	a, err := cityService(c).CityTraffic(context.Background(), cityKey, roads.CityTrafficQuery{Set: citySettings})
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestCityTrafficComparesEachSectionWithItsOwnPast(t *testing.T) {
 	if u := a.Counts[0].Usual; u == nil || *u.Vehicles != 100 || !u.HolidaysKnown || *a.Counts[0].Percent != 50 || a.Counts[1].Usual != nil || a.Counts[3].UsualWhy != roads.UsualTooOld {
 		t.Fatalf("usual %+v", a.Counts)
 	}
-	if got := names(a.Meta.Families); !slices.Equal(got, []string{"counts", "sites", "state"}) {
+	if got := names(a.Meta.Families); !slices.Equal(got, []string{"bays", "counts", "sites", "state"}) {
 		t.Errorf("credited %v", got)
 	}
 	if fams := c.gotFams["states"]; !slices.Equal(fams, []string{"counts", "sites", "state"}) || !slices.Equal(c.gotFams["past"], fams) {

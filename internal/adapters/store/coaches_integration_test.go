@@ -152,10 +152,6 @@ func TestCoachDeparturesAreThoseLeavingInTheWindow(t *testing.T) {
 func TestCoachDeparturesFollowTheSourcesOwnFacts(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-004")
 	st, cp := private(t, coachSeed...)
-	const facts = `{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
-  "licence": {"share_alike": true, "share_alike_database": true, "use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}`
-	ownerExec(t, cp, `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
- select k, k, 'd', 'p', repeat('0', 64), 'enabled', 'p', 'DE', '0.2.0', 'l', 'a', '{}', 'test' from unnest(array['flix-trips', 'flix-trip-updates']) k on conflict (id) do nothing`)
 	for _, c := range []struct {
 		source, path, value string
 		rows                int
@@ -169,8 +165,7 @@ func TestCoachDeparturesFollowTheSourcesOwnFacts(t *testing.T) {
 		{"flix-trips", "{display,shown}", "true", 7},
 		{"flix-trip-updates", "{display,audience}", `"own"`, 6},
 	} {
-		ownerExec(t, cp, `insert into public.source_facts (source_id, facts, ruling, config_sha256)
- values ('`+c.source+`', jsonb_set('`+facts+`', '`+c.path+`', '`+c.value+`'), '{}', 'x') on conflict (source_id) do update set facts = excluded.facts`)
+		stateFacts(t, cp, c.source, c.path, c.value)
 		got, err := st.CoachDepartures(bounded(t), coachQuery(), coachFamilies)
 		if err != nil || len(got) != c.rows {
 			t.Errorf("%s %s = %s: %d departures, want %d, %v", c.source, c.path, c.value, len(got), c.rows, err)

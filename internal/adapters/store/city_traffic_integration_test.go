@@ -168,7 +168,7 @@ func TestCityCountsAreTheNearestSectionsWithEveryDirection(t *testing.T) {
 	if south.Whole || *south.Direction != "Nord nach Süd" || south.Count.Vehicles != 29 || south.Count.Heavy != nil {
 		t.Errorf("south %+v", south)
 	}
-	if profiled.Count != nil || profiled.ProfileMonth == nil || profiled.ProfileMonth.Format("2006-01") != "2025-06" || profiled.Profile == nil || *profiled.Profile != (roads.SiteProfile{Vehicles: 704, Days: 17}) ||
+	if profiled.Count != nil || profiled.ProfileMonth == nil || profiled.ProfileMonth.Format("2006-01") != "2025-06" || profiled.Profile == nil || *profiled.Profile != (roads.SiteProfile{Family: "berlin_verkehrsdetektion", Vehicles: 704, Days: 17}) ||
 		*profiled.Street != "Grunerstraße" || *profiled.Towards != "Leipziger Straße" {
 		t.Errorf("profiled %+v", profiled)
 	}
@@ -197,7 +197,7 @@ func TestCityCountsPastAreTheNewestReadingOfTheSameInterval(t *testing.T) {
 	ownerOf(t, cp, `select min(interval_start) from public.traffic_count_ticks where site_id = 9101`, &start)
 	sites, starts := []int64{9101, 9102, 9103}, []time.Time{start, start.AddDate(0, 0, -1)}
 	got, err := st.CityCountsPast(bounded(t), sites, starts, 15*time.Minute, cityTrafficFamilies)
-	if err != nil || len(got) != 2 || got[0] != (roads.CountPast{Site: 9101, Start: start.UTC(), Vehicles: 94}) || got[1].Site != 9102 || got[1].Vehicles != 46 {
+	if err != nil || len(got) != 2 || got[0] != (roads.CountPast{Family: "hh_verkehrszaehlung", Site: 9101, Start: start.UTC(), Vehicles: 94}) || got[1].Site != 9102 || got[1].Vehicles != 46 {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if got, err = st.CityCountsPast(bounded(t), sites, starts, time.Hour, cityTrafficFamilies); err != nil || len(got) != 1 || got[0].Vehicles != 400 {

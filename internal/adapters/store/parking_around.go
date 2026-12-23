@@ -57,7 +57,8 @@ limit (select $5::int8)`, "float8", "float8", "float8", "text", "int8", "text", 
 
 // roadContextNear reads, for each kind ($3, with its radius $4, count $5,
 // preferred variant $7, one per name $8, parts counted $9 and flag $10), the
-// open, answerable road context rows of the families $11 within the radius
+// open, answerable road context rows of the families $11 that their rule and
+// their own facts leave open (openFamilies) within the radius
 // of ($1, $2), whose period holds the Berlin day of $6 and whose feed was
 // checked within three of its cycles, as today's ROAD_CONTEXT_NEAR over
 // road_context_live.
@@ -77,7 +78,7 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
         from road_context_features w
        where w.closed_at is null and w.answerable
          and w.kind = k.kind
-         and w.source_feed = any((select $11::text[])::text[])
+         and w.source_feed = any((`+openFamilies("(select $11::text[])")+`)::text[])
          and w.geom && st_expand(st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326), k.radius_m / 111320.0 / greatest(cos(radians((select $2::float8))), 0.2))
          and st_dwithin(w.geom::geography, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, k.radius_m)
          and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))

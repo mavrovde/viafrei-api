@@ -132,6 +132,7 @@ type SiteCount struct {
 // SiteProfile is the median count of an hour on a kind of day over Days
 // days of a month.
 type SiteProfile struct {
+	Family   string
 	Vehicles int
 	Days     int
 }
@@ -145,6 +146,7 @@ type CountsRead struct {
 
 // CountPast is a site's count of an earlier interval.
 type CountPast struct {
+	Family   string
 	Site     int64
 	Start    time.Time
 	Vehicles int
@@ -309,8 +311,9 @@ func medianOf(v []int) int {
 // counted now is compared with its own recorded counts of the same interval
 // on earlier days (past, by site and start), a section that only has a
 // monthly profile states that. A section never says "usual" on fewer than
-// MinDays days nor on a month older than ProfileMonths.
-func SectionOf(sites []CountSite, past map[int64]map[time.Time]int, now time.Time, set CityTrafficSettings, kindOf func(time.Time) string, holidaysKnown bool) CountSection {
+// MinDays days nor on a month older than ProfileMonths. The families of what
+// the usual count rests on are among the section's.
+func SectionOf(sites []CountSite, past map[int64]map[time.Time]CountPast, now time.Time, set CityTrafficSettings, kindOf func(time.Time) string, holidaysKnown bool) CountSection {
 	anchor := sites[0]
 	for _, s := range sites {
 		if s.Whole {
@@ -329,8 +332,6 @@ func SectionOf(sites []CountSite, past map[int64]map[time.Time]int, now time.Tim
 			out.Directions = append(out.Directions, CountDirection{Direction: s.Direction, Towards: s.Towards})
 		}
 	}
-	slices.Sort(out.Families)
-	out.Families = slices.Compact(out.Families)
 	out.DistanceM = int(math.Round(nearest))
 	if start := NewestStart(sites); !start.IsZero() {
 		countedSection(&out, sites, start, past, set, kindOf)
@@ -340,6 +341,8 @@ func SectionOf(sites []CountSite, past map[int64]map[time.Time]int, now time.Tim
 	if out.Usual != nil {
 		out.Usual.HolidaysKnown = holidaysKnown
 	}
+	slices.Sort(out.Families)
+	out.Families = slices.Compact(out.Families)
 	if out.Vehicles != nil && out.Usual != nil && out.Usual.Vehicles != nil && *out.Usual.Vehicles > 0 {
 		p := int(math.Round(100 * float64(*out.Vehicles) / float64(*out.Usual.Vehicles)))
 		out.Percent = &p
@@ -358,7 +361,7 @@ func directionsOf(out *CountSection, sites []CountSite, set func(d *CountDirecti
 	}
 }
 
-func countedSection(out *CountSection, sites []CountSite, start time.Time, past map[int64]map[time.Time]int, set CityTrafficSettings, kindOf func(time.Time) string) {
+func countedSection(out *CountSection, sites []CountSite, start time.Time, past map[int64]map[time.Time]CountPast, set CityTrafficSettings, kindOf func(time.Time) string) {
 	now := func(s CountSite) *SiteCount {
 		if s.Count == nil || !s.Count.Start.Equal(start) {
 			return nil
@@ -394,10 +397,12 @@ func countedSection(out *CountSection, sites []CountSite, start time.Time, past 
 	var totals []int
 	var first, last time.Time
 	bySite := map[int64][]int{}
+	var usualOf []string
 	for _, at := range PastStarts(start, set.HistoryDays, kindOf) {
 		seen := func(s CountSite) *int {
 			if v, ok := past[s.ID][at]; ok {
-				return &v
+				usualOf = append(usualOf, v.Family)
+				return &v.Vehicles
 			}
 			return nil
 		}
@@ -443,6 +448,7 @@ func countedSection(out *CountSection, sites []CountSite, start time.Time, past 
 	}
 	f, l := berlinOf(first).Format(time.DateOnly), berlinOf(last).Format(time.DateOnly)
 	u.FirstDay, u.LastDay = &f, &l
+	out.Families = append(out.Families, usualOf...)
 	out.Usual = &u
 }
 
@@ -472,8 +478,11 @@ func profiledSection(out *CountSection, sites []CountSite, now time.Time, set Ci
 	hour, m := berlinOf(now).Truncate(time.Hour), month.Format("2006-01")
 	u := UsualCount{Basis: UsualMonthlyProfile, DayKind: kindOf(now), From: hour.Format("15:04"), To: hour.Add(time.Hour).Format("15:04"), Month: &m}
 	for _, s := range sites {
-		if p := of(s); p != nil && (u.Days == 0 || p.Days < u.Days) {
-			u.Days = p.Days
+		if p := of(s); p != nil {
+			out.Families = append(out.Families, p.Family)
+			if u.Days == 0 || p.Days < u.Days {
+				u.Days = p.Days
+			}
 		}
 	}
 	if u.Days == 0 {

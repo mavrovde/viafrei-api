@@ -1,0 +1,154 @@
+//go:build integration
+
+package store_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
+)
+
+// openFacts are the facts of a source everybody may see and use, of a
+// share-alike licence, which alone holds nothing back.
+const openFacts = `{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+  "licence": {"share_alike": true, "share_alike_database": true, "use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}`
+
+// stateFacts registers source with openFacts, the one at path set to value.
+func stateFacts(t *testing.T, cp *pgtest.DB, source, path, value string) {
+	t.Helper()
+	ownerExec(t, cp, `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
+ values ('`+source+`', 's', 'd', 'p', repeat('0', 64), 'enabled', 'p', 'DE', '0.2.0', 'l', 'a', '{}', 'test') on conflict (id) do nothing`,
+		`insert into public.source_facts (source_id, facts, ruling, config_sha256)
+ values ('`+source+`', jsonb_set('`+openFacts+`', '`+path+`', '`+value+`'), '{}', 'x') on conflict (source_id) do update set facts = excluded.facts`)
+}
+
+// TestAHeldSourceGivesNoRowToAnyRead: each read of the city traffic, the
+// road context, the coaches and the forecast, asked with a family the key's
+// gate let through, gives its rows while the source is open and none once
+// the source's own facts or its rule hold it back.
+func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	now := time.Now()
+	coaches := func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+		v, err := st.CoachDepartures(ctx, coachQuery(), coachFamilies)
+		return len(v), err
+	}
+	parkingContext := []string{"ctx_now"}
+	for name, c := range map[string]struct {
+		seed   []string
+		source string
+		rows   func(context.Context, *store.Store, *pgtest.DB) (int, error)
+	}{
+		"street states": {cityTrafficSeed, "hh_verkehrslage", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+			v, err := st.CityStates(ctx, cityQuery(now), cityTrafficFamilies)
+			return len(v), err
+		}},
+		"counting sites": {cityTrafficSeed, "hh_verkehrszaehlstellen", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+			v, err := st.CityCounts(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
+			n := 0
+			for _, s := range v.Sites {
+				if s.Family == "hh_verkehrszaehlstellen" {
+					n++
+				}
+			}
+			return n, err
+		}},
+		"counts": {cityTrafficSeed, "hh_verkehrszaehlung", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+			v, err := st.CityCounts(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
+			n := 0
+			for _, s := range v.Sites {
+				if s.Count != nil {
+					n++
+				}
+			}
+			return n, err
+		}},
+		// a profile of another source than its site's
+		"profiles": {append(append([]string{}, cityTrafficSeed...), `update public.traffic_count_sites set source_feed = 'hh_verkehrszaehlstellen' where id = 9105`),
+			"berlin_verkehrsdetektion", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+				v, err := st.CityCounts(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
+				n := 0
+				for _, s := range v.Sites {
+					if s.Profile != nil && s.Profile.Family == "berlin_verkehrsdetektion" {
+						n++
+					}
+				}
+				return n, err
+			}},
+		"earlier counts": {cityTrafficSeed, "hh_verkehrszaehlung", func(ctx context.Context, st *store.Store, cp *pgtest.DB) (int, error) {
+			var start time.Time
+			conn, err := cp.Owner(ctx)
+			if err != nil {
+				return 0, err
+			}
+			defer func() { _ = conn.Close(ctx) }()
+			if err := conn.QueryRow(ctx, `select min(interval_start) from public.traffic_count_ticks where site_id = 9101`).Scan(&start); err != nil {
+				return 0, err
+			}
+			v, err := st.CityCountsPast(ctx, []int64{9101, 9102}, []time.Time{start}, 15*time.Minute, cityTrafficFamilies)
+			return len(v), err
+		}},
+		"road context": {contextNearSeed, "ctx_near", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+			v, err := st.RoadContext(ctx, contextQuery(now), []string{"ctx_near", "hh_verkehrskameras"})
+			return len(v.Rows), err
+		}},
+		"traffic cameras": {contextNearSeed, "hh_verkehrskameras", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+			v, err := st.RoadContext(ctx, contextQuery(now), []string{"ctx_near", "hh_verkehrskameras"})
+			return len(v.Cameras), err
+		}},
+		"road context beside a parking list": {aroundSeed, "ctx_now", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+			v, err := st.ParkingAround(ctx, parking.AroundQuery{At: aroundAt, Now: now, Context: true, ContextFamilies: parkingContext})
+			return len(v.Context), err
+		}},
+		"parking forecast": {forecastSeed, "fc_test", func(ctx context.Context, st *store.Store, cp *pgtest.DB) (int, error) {
+			var id string
+			conn, err := cp.Owner(ctx)
+			if err != nil {
+				return 0, err
+			}
+			defer func() { _ = conn.Close(ctx) }()
+			if err := conn.QueryRow(ctx, `select 'p:' || facility_id from public.parking_forecast_profiles where id = 990001`).Scan(&id); err != nil {
+				return 0, err
+			}
+			v, err := st.ParkingForecast(ctx, []string{id}, "weekday", []string{"fc_test"}, now)
+			return len(v), err
+		}},
+		"coach stops":        {coachSeed, "flix-stops", coaches},
+		"coach times":        {coachSeed, "flix-stop-times", coaches},
+		"coach trips":        {coachSeed, "flix-trips", coaches},
+		"coach service days": {coachSeed, "flix-service-dates", coaches},
+		"coach predictions": {coachSeed, "flix-trip-updates", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
+			v, err := st.CoachDepartures(ctx, coachQuery(), coachFamilies)
+			n := 0
+			for _, d := range v {
+				if d.RealtimeFamily != "" {
+					n++
+				}
+			}
+			return n, err
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			st, cp := private(t, c.seed...)
+			rows := func(when string, some bool) {
+				t.Helper()
+				n, err := c.rows(bounded(t), st, cp)
+				if err != nil || (n > 0) != some {
+					t.Errorf("%s: %d rows of %s, %v", when, n, c.source, err)
+				}
+			}
+			rows("no facts stated", true)
+			stateFacts(t, cp, c.source, "{display,shown}", "false")
+			rows("held back by its facts", false)
+			stateFacts(t, cp, c.source, "{display,shown}", "true")
+			rows("open by its facts", true)
+			ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, display_class) values (0, '^`+c.source+`$', 'withhold')`)
+			rows("withheld by its rule", false)
+		})
+	}
+}

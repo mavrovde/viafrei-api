@@ -716,6 +716,16 @@ func textRows(ctx context.Context, tx pgx.Tx, sql string, args []any) ([]string,
 
 func sorted(rows []string) []string { s := slices.Clone(rows); slices.Sort(s); return s }
 
+// FactFields are the paths of the facts of a source the register read and
+// openFamilies ask for.
+func FactFields() []string {
+	out := make([]string, len(factFields))
+	for i, f := range factFields {
+		out[i] = f.path
+	}
+	return out
+}
+
 // RegisterProbe is the register's probe (api_register_probe) as the service's
 // role reads it.
 func RegisterProbe(ctx context.Context, s *Store) (string, error) {

@@ -275,7 +275,7 @@ func sourceCTE(full bool) string {
 	cols, joins := "", ""
 	if full {
 		cols = `,
-         coalesce(g.changes_statement, case when g.source_id is null then x.facts #>> '{licence,changes}' end) changes_statement, coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s,
+         coalesce(g.changes_statement, case when g.source_id is null then ` + factTextOf("licence,changes") + ` end) changes_statement, coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s,
          g.verified_on review_signed_on, coalesce(k.display_class, 'open') display_class, k.origin_restriction,
          coalesce(g.source_url, s.terms_url) website, s.cadence_s register_cadence_s`
 		joins = `
@@ -285,15 +285,16 @@ func sourceCTE(full bool) string {
   select s.source_ref, d.domain, s.licence_code, s.attribution_text, s.terms_url, s.publisher_name,
          coalesce(nullif(s.terms_url, ''), g.source_url) terms_page,
          case when ` + shareAlike("s", "g") + ` or ` + factShareAlike + ` then 'https://viafrei.de/impressum' end share_alike_offer_url,
-         s.acceptance_required or x.facts #>> '{display,terms_gate}' is not null acceptance_required,
+         s.acceptance_required or ` + factTextOf("display,terms_gate") + ` is not null acceptance_required,
          array(select u.u from unnest(case when g.source_id is null then ` + factUses + ` else coalesce(g.use_classes, '{}') end) with ordinality u(u, n)
-                where (x.facts is null or u.u = any(` + factUses + `))
+                where (x.source_id is null or u.u = any(` + factUses + `))
                   and (u.u = 'consumer' or coalesce(k.display_class, 'open') = 'open' and not ` + factConsumerOnly + `)
                 order by u.n) use_classes,
          coalesce(g.register_version, (select max(v.register_version) from source_register v)) register_version,
          case when coalesce(k.audience, 'public') <> 'public' then k.audience when ` + factOwnOnly + ` then 'own' else 'public' end audience,
-         coalesce(k.terms_gate, x.facts #>> '{display,terms_gate}') terms_gate, coalesce(k.hold_reason, ` + factHold + `) hold_reason,
-         x.facts #>> '{licence,url}' fact_licence_url` + cols + `
+         coalesce(k.terms_gate, ` + factTextOf("display,terms_gate") + `) terms_gate,
+         coalesce(k.hold_reason, ` + factHold + `, case when ` + factNoDomain + ` then 'topic_unknown' end) hold_reason,
+         ` + factTextOf("licence,url") + ` fact_licence_url` + cols + `
   from contract_sources s
   left join source_register g on g.source_id = s.register_id
   left join public.source_facts x on x.source_id = s.source_ref` + joins + `
@@ -304,26 +305,6 @@ func sourceCTE(full bool) string {
                        from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
   where not coalesce(k.excluded, false) and coalesce(s.licence_code, '') !~* '^pending')`
 }
-
-// The terms a source's own facts state (x, its source_facts row or nulls),
-// each closed when the facts do not state it as expected: a source that has
-// facts is shown only when they say so, and without a register row (g), which
-// holds the notes an answer states, only when they state no note; it is for ViaFrei's own keys unless
-// they say that it is public and may be passed on; and it is for consumers
-// alone when they give it a display class of its own or do not say that
-// other answers may state it.
-const (
-	// factDomain is whether the domain d is the topic the facts of a source
-	// without a register row state: it answers for that domain, whatever
-	// its name looks like.
-	factDomain       = `coalesce(g.source_id is null and x.facts ->> 'topic' = d.domain, false)`
-	factUses         = `array(select f.u from jsonb_array_elements_text(case when jsonb_typeof(x.facts #> '{licence,use_classes}') = 'array' then x.facts #> '{licence,use_classes}' else '[]' end) f(u))`
-	factConsumerOnly = `(x.facts is not null and (coalesce(x.facts #>> '{display,class}', 'open') <> 'open' or not x.facts @> '{"licence": {"consumer_answers_only": false}}'))`
-	factOwnOnly      = `(x.facts is not null and not x.facts @> '{"display": {"audience": "public"}, "licence": {"no_redistribution": false}}')`
-	factHold         = `case when x.facts is not null then coalesce(x.facts #>> '{display,hold_reason}', case when not x.facts @> '{"display": {"shown": true}}' then 'not_shown'
-                         when g.source_id is null and coalesce(x.facts -> 'notes', '[]') <> '[]' then 'notes_unread' end) end`
-	factShareAlike = `coalesce(x.facts @> '{"licence": {"share_alike": true}}' or x.facts @> '{"licence": {"share_alike_database": true}}', false)`
-)
 
 // shareAlike is the register's predicate of a share-alike source: its
 // register row says so, or its licence code names a share-alike licence;
@@ -373,11 +354,12 @@ select d.source_ref, d.terms from (
            case when (coalesce(k.audience, 'public') <> 'public') <> `+factOwnOnly+` then 'audience' end,
            case when (coalesce(k.display_class, 'open') <> 'open') <> `+factConsumerOnly+` then 'display_class' end,
            case when (k.hold_reason is not null) <> (`+factHold+` is not null) then 'hold' end,
-           case when k.terms_gate is distinct from x.facts #>> '{display,terms_gate}' then 'terms_gate' end], null) terms
+           case when (k.origin_restriction is not null) <> `+factOrigin+` then 'origin_restriction' end,
+           case when k.terms_gate is distinct from `+factTextOf("display,terms_gate")+` then 'terms_gate' end], null) terms
     from contract_sources s
     join source_register g on g.source_id = s.register_id
     join public.source_facts x on x.source_id = s.source_ref
-    left join lateral (select k.excluded, k.display_class, k.audience, k.terms_gate, k.hold_reason
+    left join lateral (select k.excluded, k.display_class, k.audience, k.terms_gate, k.hold_reason, k.origin_restriction
                          from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
    where not coalesce(k.excluded, false)) d
  where d.terms <> '{}'

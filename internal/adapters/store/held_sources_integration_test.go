@@ -20,7 +20,7 @@ import (
 
 // openFacts are the facts of a source everybody may see and use, of a
 // share-alike licence, which alone holds nothing back.
-const openFacts = `{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+const openFacts = `{"topic": "roads", "notes": [], "display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "hold_reason": null, "origin_restriction": null},
   "licence": {"share_alike": true, "share_alike_database": true, "use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}`
 
 // stateFacts registers source with openFacts, the one at path set to value.
@@ -263,30 +263,16 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 	if got := refusal(reg, invented, access.AudiencePublic); got != access.NotInPlan {
 		t.Errorf("a public key: %q", got)
 	}
-	for _, c := range []struct {
-		path, value string
-		audience    access.Audience
-		want        bool
-	}{
-		{"{display,shown}", "false", access.AudienceOwn, false},
-		{"{display,shown}", `"yes"`, access.AudienceOwn, false},
-		{"{display,hold_reason}", `"held"`, access.AudienceOwn, false},
-		{"{display,terms_gate}", `"some-terms-1"`, access.AudienceOwn, false},
-		{"{licence,use_classes}", "[]", access.AudienceOwn, false},
-		{"{licence,use_classes}", `"consumer"`, access.AudienceOwn, false},
-		{"{notes}", `[{"text": "to be said"}]`, access.AudienceOwn, false},
-		{"{display,audience}", `"own"`, access.AudienceOwn, true},
-		{"{licence,no_redistribution}", "true", access.AudienceOwn, true},
-	} {
+	for _, c := range []struct{ path, value string }{{"{display,audience}", `"own"`}, {"{licence,no_redistribution}", "true"}, {"{display,class}", `"no_redistribution"`}} {
 		stateFacts(t, cp, invented, c.path, c.value)
-		if got := refusal(register(), invented, c.audience); (got == access.Allowed) != c.want {
-			t.Errorf("%s = %s: %q", c.path, c.value, got)
+		if got := refusal(register(), invented, access.AudienceOwn); got != access.Allowed {
+			t.Errorf("%s = %s, an own key: %q", c.path, c.value, got)
 		}
-	}
-	// For own keys only: a public key whose plan names it is refused.
-	named := access.Plan{Name: "partner", UseClass: "consumer", Sources: []string{invented}}
-	if got := access.NewGate(register(), named, access.AudiencePublic, nil, nil).Refused(invented); got == access.Allowed {
-		t.Error("a source that may not be passed on is open to a public key")
+		// A public key whose plan names it is refused.
+		named := access.Plan{Name: "partner", UseClass: "consumer", Sources: []string{invented}}
+		if got := access.NewGate(register(), named, access.AudiencePublic, nil, nil).Refused(invented); got == access.Allowed {
+			t.Errorf("%s = %s: open to a public key", c.path, c.value)
+		}
 	}
 	ownerExec(t, cp, `delete from public.source_facts where source_id = '`+invented+`'`)
 	if got := refusal(register(), invented, access.AudienceOwn); got != access.Unreviewed {
@@ -316,5 +302,130 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 	stateFacts(t, cp, both, "{display,audience}", `"own"`)
 	if got := terms(); got.Audience != access.AudienceOwn {
 		t.Errorf("audience %q", got.Audience)
+	}
+	logs.Reset()
+	stateFacts(t, cp, both, "{display,origin_restriction}", `"some_police"`)
+	if got := terms(); got.HoldReason != "origin_restricted" {
+		t.Errorf("a restricted origin: %q", got.HoldReason)
+	}
+	if got := logs.String(); !strings.Contains(got, "origin_restriction") {
+		t.Errorf("the restricted origin is not logged as a difference: %s", got)
+	}
+}
+
+// TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen walks every fact
+// the register read asks for, each alone from the open state. A restricting
+// one refuses the source to ViaFrei's own keys, a plan of every source
+// included, when it restricts, is missing or is anything unknown, whether
+// the source has a register row or not. Every one, restricting or not, moves
+// the register's probe and fingerprint, so no stored answer outlives it. The
+// list is written out here and compared with the code's (FactFields).
+func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	st, cp := private(t)
+	st.WithReferenceVersions(0)
+	restricting := map[string][]string{
+		"display,shown":                 {"false"},
+		"display,class":                 {`"withhold"`},
+		"display,audience":              {},
+		"display,terms_gate":            {`"some-terms-1"`},
+		"display,hold_reason":           {`"some_reason"`},
+		"display,origin_restriction":    {`"some_police"`},
+		"licence,use_classes":           {"[]", `["commercial"]`, `["consumer", "everything"]`},
+		"licence,consumer_answers_only": {},
+		"licence,no_redistribution":     {},
+		"licence,share_alike":           {},
+		"licence,share_alike_database":  {},
+	}
+	// Restricting for a source without a register row alone: the row holds
+	// its notes, and its domain has a pattern.
+	alone := map[string][]string{"notes": {`[{"text": "to be said"}]`}, "topic": {`"no such domain"`}}
+	stated := map[string][]string{"licence,url": {`"https://example.test/l"`}, "licence,changes": {`"changed"`}}
+	// Values the facts never have, for every restricting field.
+	unknown := []string{"17", "{}", "[17]"}
+	texts := []string{"display,class", "display,audience", "licence,use_classes", "display,shown", "licence,consumer_answers_only",
+		"licence,no_redistribution", "licence,share_alike", "licence,share_alike_database", "notes"}
+
+	var listed []string
+	for _, m := range []map[string][]string{restricting, alone, stated} {
+		for f := range m {
+			listed = append(listed, f)
+		}
+	}
+	slices.Sort(listed)
+	code := store.FactFields()
+	slices.Sort(code)
+	if !slices.Equal(listed, code) {
+		t.Fatalf("the test walks %v, the code reads %v", listed, code)
+	}
+
+	const invented, both = "invented-town-works", "tankerkoenig"
+	state := func(source string) (refused access.Refusal, probe, version string) {
+		t.Helper()
+		reg, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		probe, err = store.RegisterProbe(bounded(t), st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := st.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan := access.Plan{Name: "site", UseClass: "consumer", Sources: []string{access.EverySource}}
+		return access.NewGate(reg, plan, access.AudienceOwn, nil, nil).Refused(source), probe, v.Register
+	}
+	for _, source := range []string{invented, both} {
+		stateFacts(t, cp, source, "{display,shown}", "true")
+		open, openProbe, openVersion := state(source)
+		if open != access.Allowed {
+			t.Fatalf("%s with open facts: %q", source, open)
+		}
+		check := func(field, what string, holds bool) {
+			t.Helper()
+			refused, probe, version := state(source)
+			if holds && refused == access.Allowed {
+				t.Errorf("%s, %s %s: not refused", source, field, what)
+			}
+			if probe == openProbe || version == openVersion {
+				t.Errorf("%s, %s %s: probe moved %t, fingerprint moved %t", source, field, what, probe != openProbe, version != openVersion)
+			}
+		}
+		walk := func(fields map[string][]string, holds bool) {
+			t.Helper()
+			for field, values := range fields {
+				if holds {
+					values = append(slices.Clone(values), unknown...)
+					if slices.Contains(texts, field) {
+						values = append(values, `"no such value"`)
+						// No class of its own is what an open source states.
+						if field != "display,class" {
+							values = append(values, "null")
+						}
+					}
+				}
+				for _, v := range values {
+					stateFacts(t, cp, source, "{"+field+"}", v)
+					check(field, "= "+v, holds)
+				}
+				if holds {
+					stateFacts(t, cp, source, "{display,shown}", "true")
+					ownerExec(t, cp, `update public.source_facts set facts = facts #- '{`+field+`}' where source_id = '`+source+`'`)
+					check(field, "missing", true)
+				}
+			}
+		}
+		walk(restricting, true)
+		walk(stated, false)
+		if source == invented {
+			walk(alone, true)
+		}
+		stateFacts(t, cp, source, "{display,shown}", "true")
+		if refused, probe, version := state(source); refused != access.Allowed || probe != openProbe || version != openVersion {
+			t.Errorf("%s: the open facts again are not the open state", source)
+		}
+		ownerExec(t, cp, `delete from public.source_facts where source_id = '`+source+`'`)
 	}
 }

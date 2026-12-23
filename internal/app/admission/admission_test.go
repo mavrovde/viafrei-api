@@ -754,3 +754,55 @@ func TestOwnIsTheReadBeforeBelow(t *testing.T) {
 	}
 	late()
 }
+
+// A late read's time, answered or cut, moves neither the average the wait
+// estimate uses nor the Retry-After of the other reads.
+func TestLateReadsMoveNoOtherReadsEstimate(t *testing.T) {
+	req.Covers(t, "RATE-011")
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	s := settings(1)
+	s.CutHalfLife = time.Hour
+	s.Tiers[admission.Critical].QueueLen = 0
+	c := admission.New(s, func() time.Time { return now })
+	read := func(ctx context.Context, took time.Duration, answered bool) {
+		t.Helper()
+		release, err := c.AcquireRead(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(took)
+		release(answered)
+	}
+	retryAfter := func() time.Duration {
+		t.Helper()
+		release, err := c.AcquireRead(as(admission.Critical, "holds"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release(true)
+		_, err = c.AcquireRead(as(admission.Critical, "k"))
+		refusal, ok := errors.AsType[*admission.Refusal](err)
+		if !ok {
+			t.Fatalf("a full queue: %v", err)
+		}
+		return refusal.RetryAfter
+	}
+	own := as(admission.Critical, "k")
+	late := admission.Below(own, admission.Standard, 1)
+	read(own, 10*time.Millisecond, true)
+	first, before := c.Snapshot().Average, retryAfter()
+	average := c.Snapshot().Average
+	read(late, 5*time.Second, true)
+	read(late, 5*time.Second, false)
+	if got := c.Snapshot().Average; first != 10*time.Millisecond || got != average {
+		t.Errorf("average %s, then %s, after late reads %s", first, average, got)
+	}
+	if got := retryAfter(); got > before {
+		t.Errorf("retry after %s, before the late reads %s", got, before)
+	}
+	// The same reads of the request itself move both.
+	read(own, 5*time.Second, false)
+	if got := retryAfter(); got <= before {
+		t.Errorf("retry after a cut read of its own: %s", got)
+	}
+}

@@ -137,12 +137,23 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			st, cp := private(t, c.seed...)
+			// Each read is a test of its own, so an open one is compared with
+			// its view statement (-parity) before the source is held. The view
+			// statements know no hold: a held read is not compared on these rows.
 			rows := func(when string, some bool) {
 				t.Helper()
-				n, err := c.rows(bounded(t), st, cp)
-				if err != nil || (n > 0) != some {
-					t.Errorf("%s: %d rows of %s, %v", when, n, c.source, err)
-				}
+				t.Run(when, func(t *testing.T) {
+					ctx := bounded(t)
+					if !some {
+						held, cancel := context.WithTimeout(t.Context(), testBound)
+						defer cancel()
+						ctx = held
+					}
+					n, err := c.rows(ctx, st, cp)
+					if err != nil || (n > 0) != some {
+						t.Errorf("%d rows of %s, %v", n, c.source, err)
+					}
+				})
 			}
 			rows("no facts stated", true)
 			stateFacts(t, cp, c.source, "{display,shown}", "false")

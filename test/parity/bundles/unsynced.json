@@ -46,6 +46,10 @@
           "value": "null"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
@@ -240,6 +244,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].alsoFamilies",
+          "value": "[]"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
@@ -524,6 +532,10 @@
           "value": "null"
         },
         {
+          "name": "data.alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data.chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
@@ -802,6 +814,10 @@
           "value": "null"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
@@ -996,6 +1012,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].alsoFamilies",
+          "value": "[]"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
@@ -1164,6 +1184,10 @@
           "value": "null"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
@@ -1358,6 +1382,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].alsoFamilies",
+          "value": "[]"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
@@ -1642,6 +1670,10 @@
           "value": "null"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
@@ -1836,6 +1868,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].alsoFamilies",
+          "value": "[]"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
@@ -2152,6 +2188,10 @@
           "value": "null"
         },
         {
+          "name": "data[p:27].occupancy.sourceFamily",
+          "value": "park_alpha"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -2262,6 +2302,10 @@
           "value": "null"
         },
         {
+          "name": "data[p:27].occupancy.sourceFamily",
+          "value": "park_alpha"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -2328,6 +2372,10 @@
         {
           "name": "data[sid:7].occupancy.percent",
           "value": "null"
+        },
+        {
+          "name": "data[sid:7].occupancy.sourceFamily",
+          "value": "truckpark_sid_dyn"
         },
         {
           "name": "data[sid:7].occupancy.state",
@@ -8414,6 +8462,10 @@
           "value": "null"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
@@ -8656,6 +8708,10 @@
           "value": "null"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
@@ -8810,6 +8866,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].alsoFamilies",
+          "value": "[]"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
@@ -9312,6 +9372,10 @@
           "value": "null"
         },
         {
+          "name": "data[p:27].occupancy.sourceFamily",
+          "value": "park_alpha"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -9425,6 +9489,10 @@
         {
           "name": "data[p:9].occupancy.percent",
           "value": "null"
+        },
+        {
+          "name": "data[p:9].occupancy.sourceFamily",
+          "value": "park_alpha"
         },
         {
           "name": "data[p:9].occupancy.state",
@@ -11755,6 +11823,10 @@
           "value": "null"
         },
         {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].alsoFamilies",
+          "value": "[]"
+        },
+        {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].id",
           "value": "charge_alpha:cs-16-0047"
         },
@@ -11833,6 +11905,10 @@
         {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].address.street",
           "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].alsoFamilies",
+          "value": "[]"
         },
         {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].id",
@@ -11933,6 +12009,10 @@
         {
           "name": "data.parking.sites[p:31].occupancy.percent",
           "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].occupancy.sourceFamily",
+          "value": "park_beta"
         },
         {
           "name": "data.parking.sites[p:31].road",

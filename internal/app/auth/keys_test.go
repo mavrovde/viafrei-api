@@ -226,6 +226,14 @@ func TestLifecycleValidatesAndAudits(t *testing.T) {
 	if err := k.Revoke(ctx, "abcdefghij", "leaked", "o"); err != nil {
 		t.Fatal(err)
 	}
+	every := func(name string, sources ...string) access.Plan {
+		p := good
+		p.Name, p.Sources = name, sources
+		return p
+	}
+	if err := newKeys(&fakeLedger{}).PutPlan(ctx, every("mcp", "*"), "o"); err != nil {
+		t.Fatal(err)
+	}
 	if err := k.Move(ctx, "abcdefghij", "pro", "o"); err != nil || l.moved[0] != "pro" {
 		t.Fatal(err)
 	}
@@ -250,6 +258,10 @@ func TestLifecycleValidatesAndAudits(t *testing.T) {
 		{"plan use class", k.PutPlan(ctx, access.Plan{Name: "x", UseClass: "everyone", Tier: "bulk"}, "o")},
 		{"plan tier", k.PutPlan(ctx, access.Plan{Name: "x", UseClass: "consumer", Tier: "gold"}, "o")},
 		{"plan scope", k.PutPlan(ctx, access.Plan{Name: "x", UseClass: "consumer", Tier: "bulk", Scopes: []access.Scope{"all"}}, "o")},
+		{"plan every source of another plan", k.PutPlan(ctx, every("pro", "*"), "o")},
+		{"plan every source and one more", k.PutPlan(ctx, every("site", "alpha", "*"), "o")},
+		{"plan misspelt every source", k.PutPlan(ctx, every("site", "**"), "o")},
+		{"plan source of another form", k.PutPlan(ctx, every("site", "alpha", "Beta"), "o")},
 		{"plan no rate", k.PutPlan(ctx, withLimits(good, 0, 1, 0, 0), "o")},
 		{"plan rate too high", k.PutPlan(ctx, withLimits(good, 100001, 1, 0, 0), "o")},
 		{"plan no burst", k.PutPlan(ctx, withLimits(good, 1, 0, 0, 0), "o")},

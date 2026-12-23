@@ -60,7 +60,7 @@ func Run(ctx context.Context, args []string, keys *auth.Keys, stdout, stderr io.
 		use     = fs.String("use-class", "", "use class")
 		tier    = fs.String("tier", "", "priority tier")
 		scopes  = fs.String("scopes", "", "comma-separated scopes")
-		sources = fs.String("sources", "", "comma-separated source families")
+		sources = fs.String("sources", "", "comma-separated source families; * alone is every source, for the plans site and mcp only")
 		label   = fs.String("label", "", "key label")
 		contact = fs.String("contact", "", "key holder contact")
 		expires = fs.Duration("expires", 0, "key lifetime; 0 means auth.default_expiry")

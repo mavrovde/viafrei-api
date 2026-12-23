@@ -60,8 +60,9 @@ func rowVersions(t string) string {
 	return `(select string_agg(t.ctid::text || ':' || t.xmin::text, ',' order by t.ctid) from ` + t + ` t)`
 }
 
-// factsDigest is a digest of what openFamilies asks of every source's own
-// facts (source_facts: how it may be shown, for which uses): a source they
+// factsDigest is a digest of what sourceCTE and openFamilies ask of every
+// source's own facts (source_facts: how it may be shown, for which uses, under
+// which licence): a source they
 // hold back, or let go, changes it, so no answer read before is current
 // after. The facts hold more (the commit and the hash of the configuration,
 // the cadence), which changes with every release of what writes them and says
@@ -69,7 +70,9 @@ func rowVersions(t string) string {
 // the service's role may read the columns the table's grant names, never a
 // system column.
 const factsDigest = `(select md5(string_agg(concat_ws('=', o.source_id, coalesce((o.facts -> 'display')::text, '-'), coalesce((o.facts #> '{licence,use_classes}')::text, '-'),
-     coalesce((o.facts #> '{licence,consumer_answers_only}')::text, '-'), coalesce((o.facts #> '{licence,no_redistribution}')::text, '-')), ',' order by o.source_id)) from public.source_facts o)`
+     coalesce((o.facts #> '{licence,consumer_answers_only}')::text, '-'), coalesce((o.facts #> '{licence,no_redistribution}')::text, '-'),
+     coalesce((o.facts #> '{licence,share_alike}')::text, '-'), coalesce((o.facts #> '{licence,share_alike_database}')::text, '-'),
+     coalesce(o.facts #>> '{licence,url}', '-'), coalesce(o.facts #>> '{licence,changes}', '-')), ',' order by o.source_id)) from public.source_facts o)`
 
 // registerProbe is a digest of the row versions of every table the source
 // families of the register are read from (sourceCTE: the feed catalogue, the

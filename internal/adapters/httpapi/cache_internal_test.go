@@ -229,6 +229,13 @@ func TestPermissionsSeparateEveryLicenceInput(t *testing.T) {
 			t.Errorf("%s does not change the permissions", name)
 		}
 	}
+	// "*" is every source in the site's own plan and none in another.
+	site := access.Record{Plan: access.Plan{Name: "site", UseClass: "consumer", Sources: []string{access.EverySource}}, Audience: access.AudienceOwn}
+	other := site
+	other.Plan.Name = "partner"
+	if permissions(site) == permissions(other) {
+		t.Error("a plan of every source shares its answers with a plan of none")
+	}
 }
 
 // Any audience but own is public, as the gate reads it: an empty or unknown

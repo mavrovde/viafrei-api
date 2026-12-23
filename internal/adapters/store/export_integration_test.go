@@ -356,6 +356,7 @@ var noPlatformRead = map[string]string{
 	"api_spot_candidates":             "a read the site's \"use my location\" added in this API (locateSpot: the nearest objects with a page of each kind around one position, the platform's spot statement spelt over the base tables); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestSpotCandidatesReadEachKindOnItsRules)",
 	"api_bound_value_log":             "the API's own read of the reader session's two bound-value log limits, which locateSpot is served under (health.Unlogged); it answers no question (TestTheReaderLogsNoBoundValue)",
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
+	"api_register_differences":        "the API's own check of the terms a source's facts and its register row state differently, for its log; it answers no question",
 	"api_register_probe":              "the API's own probe of the row versions its register cache is read from; it answers no question",
 	"api_provenance_static_probe":     "the API's own probe of the row versions the register half of its provenance (api_provenance_static) is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",

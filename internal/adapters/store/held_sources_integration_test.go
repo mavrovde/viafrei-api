@@ -3,11 +3,16 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -218,5 +223,98 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+source+`$', false, 'public', 'withhold')`)
 	if probe() == before {
 		t.Error("a rule left the probe as it was")
+	}
+}
+
+// TestASourceIsReadByItsOwnFacts: a source known by its facts alone (no
+// register row, named nowhere in the code) has the terms and the domain they
+// state; one that is held, for own keys, or without facts is not opened by
+// a plan of every source. A source with a register row too has the stricter
+// terms of the two, and the log says which differ.
+func TestASourceIsReadByItsOwnFacts(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	st, cp := private(t)
+	var logs bytes.Buffer
+	st.WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	register := func() []access.Terms {
+		t.Helper()
+		v, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	refusal := func(reg []access.Terms, source string, audience access.Audience) access.Refusal {
+		return access.NewGate(reg, access.Plan{Name: "site", UseClass: "consumer", Sources: []string{access.EverySource}}, audience, nil, nil).Refused(source)
+	}
+	const invented = "invented-town-works"
+	stateFacts(t, cp, invented, "{topic}", `"parking"`)
+	reg := register()
+	i := slices.IndexFunc(reg, func(v access.Terms) bool { return v.Family == invented })
+	if i < 0 {
+		t.Fatal("a source with facts alone is not in the register")
+	}
+	if v := reg[i]; v.Domain != "parking" || !slices.Equal(v.UseClasses, []access.UseClass{"consumer", "non_commercial", "commercial"}) {
+		t.Errorf("terms %+v", v)
+	}
+	if got := refusal(reg, invented, access.AudienceOwn); got != access.Allowed {
+		t.Errorf("refused as %q", got)
+	}
+	if got := refusal(reg, invented, access.AudiencePublic); got != access.NotInPlan {
+		t.Errorf("a public key: %q", got)
+	}
+	for _, c := range []struct {
+		path, value string
+		audience    access.Audience
+		want        bool
+	}{
+		{"{display,shown}", "false", access.AudienceOwn, false},
+		{"{display,shown}", `"yes"`, access.AudienceOwn, false},
+		{"{display,hold_reason}", `"held"`, access.AudienceOwn, false},
+		{"{display,terms_gate}", `"some-terms-1"`, access.AudienceOwn, false},
+		{"{licence,use_classes}", "[]", access.AudienceOwn, false},
+		{"{licence,use_classes}", `"consumer"`, access.AudienceOwn, false},
+		{"{notes}", `[{"text": "to be said"}]`, access.AudienceOwn, false},
+		{"{display,audience}", `"own"`, access.AudienceOwn, true},
+		{"{licence,no_redistribution}", "true", access.AudienceOwn, true},
+	} {
+		stateFacts(t, cp, invented, c.path, c.value)
+		if got := refusal(register(), invented, c.audience); (got == access.Allowed) != c.want {
+			t.Errorf("%s = %s: %q", c.path, c.value, got)
+		}
+	}
+	// For own keys only: a public key whose plan names it is refused.
+	named := access.Plan{Name: "partner", UseClass: "consumer", Sources: []string{invented}}
+	if got := access.NewGate(register(), named, access.AudiencePublic, nil, nil).Refused(invented); got == access.Allowed {
+		t.Error("a source that may not be passed on is open to a public key")
+	}
+	ownerExec(t, cp, `delete from public.source_facts where source_id = '`+invented+`'`)
+	if got := refusal(register(), invented, access.AudienceOwn); got != access.Unreviewed {
+		t.Errorf("without facts or register row: %q", got)
+	}
+
+	// With a register row the stricter of the two holds, and the log names it.
+	const both = "tankerkoenig"
+	terms := func() access.Terms {
+		t.Helper()
+		reg := register()
+		i := slices.IndexFunc(reg, func(v access.Terms) bool { return v.Family == both })
+		if i < 0 {
+			t.Fatalf("%s is not in the register", both)
+		}
+		return reg[i]
+	}
+	before := terms()
+	stateFacts(t, cp, both, "{licence,use_classes}", "[]")
+	logs.Reset()
+	if got := terms(); len(before.UseClasses) == 0 || len(got.UseClasses) != 0 {
+		t.Errorf("uses before %v, with facts that permit none %v", before.UseClasses, got.UseClasses)
+	}
+	if got := logs.String(); !strings.Contains(got, "family="+both) || !strings.Contains(got, "use_classes") {
+		t.Errorf("the difference is not logged: %s", got)
+	}
+	stateFacts(t, cp, both, "{display,audience}", `"own"`)
+	if got := terms(); got.Audience != access.AudienceOwn {
+		t.Errorf("audience %q", got.Audience)
 	}
 }

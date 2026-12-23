@@ -61,7 +61,8 @@ func (c *Gates) For(register []Terms, plan Plan, audience Audience, accepted []s
 }
 
 // profileKey names what a gate's decisions depend on besides the register
-// and the disabled families: the audience, the plan's use class and sources,
+// and the disabled families: the audience, the plan's use class and sources
+// (and whether they are every source, which the plan's name decides too),
 // and which acceptance-required terms of the register the request accepted.
 // Each part is written with its length, so no two profiles share a key.
 func profileKey(register []Terms, plan Plan, audience Audience, accepted []string) string {
@@ -73,6 +74,7 @@ func profileKey(register []Terms, plan Plan, audience Audience, accepted []strin
 	}
 	part(string(audience))
 	part(string(plan.UseClass))
+	b.WriteString(strconv.FormatBool(plan.Every()))
 	b.WriteString(strconv.Itoa(len(plan.Sources)))
 	b.WriteByte('|')
 	for _, s := range plan.Sources {

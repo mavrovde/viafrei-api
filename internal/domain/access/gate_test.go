@@ -393,3 +393,59 @@ func TestDeniedIsTheDisabledFamiliesAndWithTheSwitchEveryGatedOne(t *testing.T) 
 		t.Errorf("with the switch, terms are still waited for: %v", pending)
 	}
 }
+
+// TestAPlanOfEverySource: "*" alone in the site's or the MCP server's own plan
+// includes every family of the register, and every other rule decides as for
+// a family named; anywhere else it grants nothing.
+func TestAPlanOfEverySource(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	reg := append(slices.Clone(register), access.Terms{Family: "unreviewed"})
+	named := append(slices.Clone(all), "unreviewed")
+	for _, name := range []string{"site", "mcp"} {
+		p := access.Plan{Name: name, UseClass: "consumer", Sources: []string{access.EverySource}}
+		if !p.Every() {
+			t.Errorf("%s is no plan of every source", name)
+		}
+		every := access.NewGate(reg, p, own, nil, []string{"zeta"})
+		p.Sources = named
+		same := access.NewGate(reg, p, own, nil, []string{"zeta"})
+		for _, f := range append(slices.Clone(named), "missing", access.EverySource) {
+			if every.Refused(f) != same.Refused(f) {
+				t.Errorf("%s, %s: %q, named %q", name, f, every.Refused(f), same.Refused(f))
+			}
+		}
+		if got := every.Allowed(); !slices.Equal(got, []string{"alpha", "beta", "eta", "gamma"}) {
+			t.Errorf("%s may read %v", name, got)
+		}
+		if got := every.SwitchedOff(named); !slices.Equal(got, []string{"zeta"}) {
+			t.Errorf("%s: switched off %v", name, got)
+		}
+	}
+	for what, c := range map[string]struct {
+		name     string
+		audience access.Audience
+		sources  []string
+	}{
+		"another plan":         {"partner", own, []string{"*"}},
+		"a public key":         {"site", pub, []string{"*"}},
+		"beside a name":        {"site", own, []string{"*", "missing"}},
+		"twice":                {"site", own, []string{"*", "*"}},
+		"a misspelt value":     {"site", own, []string{"**"}},
+		"a word":               {"mcp", own, []string{"all"}},
+		"with a space":         {"mcp", own, []string{" *"}},
+		"a misspelt plan name": {"Site", own, []string{"*"}},
+		"nothing":              {"site", own, nil},
+	} {
+		if got := access.NewGate(reg, access.Plan{Name: c.name, UseClass: "consumer", Sources: c.sources}, c.audience, nil, nil).Allowed(); len(got) != 0 {
+			t.Errorf("%s may read %v", what, got)
+		}
+	}
+	// The kept gates tell the two apart as well.
+	gates := access.NewGates(nil)
+	star := access.Plan{Name: "site", UseClass: "consumer", Sources: []string{"*"}}
+	partner := star
+	partner.Name = "partner"
+	if a, b := gates.For(reg, star, own, nil).Allowed(), gates.For(reg, partner, own, nil).Allowed(); len(a) == 0 || len(b) != 0 {
+		t.Errorf("kept gates: site %v, partner %v", a, b)
+	}
+}

@@ -79,6 +79,9 @@ type profile struct {
 	useClass                    UseClass
 	audience                    Audience
 	sources, accepted, disabled set
+	// every is a plan of every source (Plan.Every) held by one of ViaFrei's
+	// own keys.
+	every bool
 }
 
 func newProfile(plan Plan, audience Audience, accepted []string, disabled []string) profile {
@@ -88,8 +91,12 @@ func newProfile(plan Plan, audience Audience, accepted []string, disabled []stri
 		sources:  setOf(plan.Sources),
 		accepted: setOf(accepted),
 		disabled: setOf(disabled),
+		every:    plan.Every() && audience == AudienceOwn,
 	}
 }
+
+// inPlan reports whether the key's plan includes family.
+func (p profile) inPlan(family string) bool { return p.every || p.sources.has(family) }
 
 // set is a list of names held for lookup.
 type set map[string]struct{}
@@ -134,7 +141,7 @@ func (p profile) decide(t Terms) Refusal {
 	if t.AcceptanceRequired && p.audience != AudienceOwn {
 		return OwnAudienceOnly
 	}
-	if !p.sources.has(t.Family) {
+	if !p.inPlan(t.Family) {
 		return NotInPlan
 	}
 	if len(t.UseClasses) == 0 {
@@ -168,7 +175,7 @@ func NewGate(register []Terms, plan Plan, audience Audience, accepted []string, 
 	for _, t := range register {
 		if r := p.decide(t); r != Allowed {
 			g.refused[t.Family] = r
-			if r == Disabled && p.sources.has(t.Family) {
+			if r == Disabled && p.inPlan(t.Family) {
 				g.off = append(g.off, t.Family)
 			}
 			continue

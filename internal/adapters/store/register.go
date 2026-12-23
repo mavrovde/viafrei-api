@@ -258,6 +258,10 @@ func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func
 // (contract_source_rules, the first by priority); an excluded family and
 // one whose licence is pending are not published. A family's use classes
 // are its register's, only consumer when its rule does not give it openly.
+// What a source's own configuration states of it (source_facts) counts beside
+// both: it gives the terms of a source without a register row, and where the
+// two differ the stricter one is taken (factUses and the terms after it). A
+// source with neither permits no use, so the gate refuses it.
 // A family's terms page is its own terms link, else its register row's
 // source page, as today's credit line links it (the FlixBus and FlixTrain
 // parts link the dataset's page, the register row they share).
@@ -271,7 +275,7 @@ func sourceCTE(full bool) string {
 	cols, joins := "", ""
 	if full {
 		cols = `,
-         g.changes_statement, coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s,
+         coalesce(g.changes_statement, case when g.source_id is null then x.facts #>> '{licence,changes}' end) changes_statement, coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s,
          g.verified_on review_signed_on, coalesce(k.display_class, 'open') display_class, k.origin_restriction,
          coalesce(g.source_url, s.terms_url) website, s.cadence_s register_cadence_s`
 		joins = `
@@ -280,19 +284,46 @@ func sourceCTE(full bool) string {
 	return `src as (
   select s.source_ref, d.domain, s.licence_code, s.attribution_text, s.terms_url, s.publisher_name,
          coalesce(nullif(s.terms_url, ''), g.source_url) terms_page,
-         case when ` + shareAlike("s", "g") + ` then 'https://viafrei.de/impressum' end share_alike_offer_url,
-         s.acceptance_required,
-         case when coalesce(k.display_class, 'open') = 'open' then coalesce(g.use_classes, '{}')
-              else array(select u.u from unnest(coalesce(g.use_classes, '{}')) u(u) where u.u = 'consumer') end use_classes,
+         case when ` + shareAlike("s", "g") + ` or ` + factShareAlike + ` then 'https://viafrei.de/impressum' end share_alike_offer_url,
+         s.acceptance_required or x.facts #>> '{display,terms_gate}' is not null acceptance_required,
+         array(select u.u from unnest(case when g.source_id is null then ` + factUses + ` else coalesce(g.use_classes, '{}') end) with ordinality u(u, n)
+                where (x.facts is null or u.u = any(` + factUses + `))
+                  and (u.u = 'consumer' or coalesce(k.display_class, 'open') = 'open' and not ` + factConsumerOnly + `)
+                order by u.n) use_classes,
          coalesce(g.register_version, (select max(v.register_version) from source_register v)) register_version,
-         coalesce(k.audience, 'public') audience, k.terms_gate, k.hold_reason` + cols + `
+         case when coalesce(k.audience, 'public') <> 'public' then k.audience when ` + factOwnOnly + ` then 'own' else 'public' end audience,
+         coalesce(k.terms_gate, x.facts #>> '{display,terms_gate}') terms_gate, coalesce(k.hold_reason, ` + factHold + `) hold_reason,
+         x.facts #>> '{licence,url}' fact_licence_url` + cols + `
   from contract_sources s
-  left join source_register g on g.source_id = s.register_id` + joins + `
-  left join lateral (select d.domain from contract_source_domains d where s.source_ref ~ d.pattern order by d.priority limit 1) d on true
+  left join source_register g on g.source_id = s.register_id
+  left join public.source_facts x on x.source_id = s.source_ref` + joins + `
+  left join lateral (select d.domain from contract_source_domains d
+                      where s.source_ref ~ d.pattern or ` + factDomain + `
+                      order by ` + factDomain + ` desc, d.priority limit 1) d on true
   left join lateral (select k.excluded, k.display_class, k.audience, k.terms_gate, k.hold_reason, k.origin_restriction
                        from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
   where not coalesce(k.excluded, false) and coalesce(s.licence_code, '') !~* '^pending')`
 }
+
+// The terms a source's own facts state (x, its source_facts row or nulls),
+// each closed when the facts do not state it as expected: a source that has
+// facts is shown only when they say so, and without a register row (g), which
+// holds the notes an answer states, only when they state no note; it is for ViaFrei's own keys unless
+// they say that it is public and may be passed on; and it is for consumers
+// alone when they give it a display class of its own or do not say that
+// other answers may state it.
+const (
+	// factDomain is whether the domain d is the topic the facts of a source
+	// without a register row state: it answers for that domain, whatever
+	// its name looks like.
+	factDomain       = `coalesce(g.source_id is null and x.facts ->> 'topic' = d.domain, false)`
+	factUses         = `array(select f.u from jsonb_array_elements_text(case when jsonb_typeof(x.facts #> '{licence,use_classes}') = 'array' then x.facts #> '{licence,use_classes}' else '[]' end) f(u))`
+	factConsumerOnly = `(x.facts is not null and (coalesce(x.facts #>> '{display,class}', 'open') <> 'open' or not x.facts @> '{"licence": {"consumer_answers_only": false}}'))`
+	factOwnOnly      = `(x.facts is not null and not x.facts @> '{"display": {"audience": "public"}, "licence": {"no_redistribution": false}}')`
+	factHold         = `case when x.facts is not null then coalesce(x.facts #>> '{display,hold_reason}', case when not x.facts @> '{"display": {"shown": true}}' then 'not_shown'
+                         when g.source_id is null and coalesce(x.facts -> 'notes', '[]') <> '[]' then 'notes_unread' end) end`
+	factShareAlike = `coalesce(x.facts @> '{"licence": {"share_alike": true}}' or x.facts @> '{"licence": {"share_alike_database": true}}', false)`
+)
 
 // shareAlike is the register's predicate of a share-alike source: its
 // register row says so, or its licence code names a share-alike licence;
@@ -330,6 +361,28 @@ select src.source_ref, src.domain, src.use_classes, src.acceptance_required,
        coalesce(src.terms_gate, src.register_version::text, ''), src.audience, coalesce(src.hold_reason, '')
 from src order by src.source_ref`)
 
+// registerDiffers names the terms on which a source's own facts and its
+// register row with its rule do not agree, of every published source that has
+// both: the register read takes the stricter of the two (sourceCTE), and
+// readRegisterRows says so in the log.
+var registerDiffers = named("api_register_differences", `
+select d.source_ref, d.terms from (
+  select s.source_ref, array_remove(array[
+           case when not (coalesce(g.use_classes, '{}') @> `+factUses+` and `+factUses+` @> coalesce(g.use_classes, '{}')) then 'use_classes' end,
+           case when `+shareAlike("s", "g")+` <> `+factShareAlike+` then 'share_alike' end,
+           case when (coalesce(k.audience, 'public') <> 'public') <> `+factOwnOnly+` then 'audience' end,
+           case when (coalesce(k.display_class, 'open') <> 'open') <> `+factConsumerOnly+` then 'display_class' end,
+           case when (k.hold_reason is not null) <> (`+factHold+` is not null) then 'hold' end,
+           case when k.terms_gate is distinct from x.facts #>> '{display,terms_gate}' then 'terms_gate' end], null) terms
+    from contract_sources s
+    join source_register g on g.source_id = s.register_id
+    join public.source_facts x on x.source_id = s.source_ref
+    left join lateral (select k.excluded, k.display_class, k.audience, k.terms_gate, k.hold_reason
+                         from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
+   where not coalesce(k.excluded, false)) d
+ where d.terms <> '{}'
+ order by d.source_ref`)
+
 // sourcesRead is the attribution of the families $1: the publisher, the
 // attribution text, the licence (its name, its link: the licence text's,
 // the known licence's, the one terms link every family under it shares, or
@@ -337,7 +390,7 @@ from src order by src.source_ref`)
 var sourcesRead = named("api_sources", `
 with `+sourceRows+`
 select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code,
-       `+licenceURL("s.licence_code")+`,
+       coalesce(`+licenceURL("s.licence_code")+`, s.fact_licence_url),
        s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page
 from src s
 where s.source_ref = any((select $1::text[])::text[]) and s.publisher_name is not null and s.licence_code is not null
@@ -401,7 +454,7 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 	// A failed query surfaces through CollectRows (pgx returns it from
 	// rows.Err as well).
 	rows, _ := run(ctx, tx, registerRead)
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (access.Terms, error) {
+	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (access.Terms, error) {
 		var (
 			t       access.Terms
 			classes []string
@@ -419,6 +472,20 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 		}
 		return t, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	rows, _ = run(ctx, tx, registerDiffers)
+	var (
+		family string
+		terms  []string
+	)
+	_, err = pgx.ForEachRow(rows, []any{&family, &terms}, func() error {
+		s.log.Warn("store: a source's own facts and its register row state different terms; the stricter ones are applied",
+			slog.String("family", family), slog.Any("terms", terms))
+		return nil
+	})
+	return items, err
 }
 
 // Sources reads the attribution of the given families only: the allowed set

@@ -712,8 +712,10 @@ func (c *Controller) dispatch(now time.Time) {
 // releaser returns the release of w's permit: the service time updates the
 // request's tally and, for a read storage answered, the moving average, and
 // the permit goes to the next waiter. A late read enters neither the average
-// nor the cut hold time: no other read waits behind the late ones, so their
-// time says nothing of the others' wait.
+// nor the cut hold time: no other read queues behind a waiting late one. When
+// every permit is taken, another read can still wait for a late one already
+// running; the estimate leaves that out, and Caller.Most bounds how many
+// permits it can be.
 func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool) {
 	start := c.now()
 	tally := TallyOf(ctx)

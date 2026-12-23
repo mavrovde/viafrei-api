@@ -12,6 +12,7 @@
 package answers
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"maps"
@@ -613,13 +614,27 @@ func Restricted(registered []Registered, before *Set) []Registered {
 		if r.Answers != nil {
 			continue
 		}
-		out[i].Answers, out[i].MayTranslate = []byte("null"), false
+		out[i].Answers, out[i].MayTranslate = noObject, false
 		if before != nil && before.sources[r.Source].stated != nil {
 			out[i].Answers = before.sources[r.Source].stated
 		}
 	}
 	return out
 }
+
+// Unplaced are the sources of a set answered without what they state
+// (Restricted) of which nothing says whether the answer reads them: their
+// values are lost and none of their tables tells the kind of their rows. An
+// answer that reads others alone is not complete. By rank, then by name; none
+// in a set that is whole.
+func (s *Set) Unplaced(answer string) []string {
+	return s.which(func(v source) bool {
+		return bytes.Equal(v.stated, noObject) && len(v.rows) == 0 && !v.readBy(answer)
+	})
+}
+
+// noObject are the answers Restricted gives a source whose own are lost.
+var noObject = []byte("null")
 
 // Copies are the sources whose rows repeat another's, and of whom; its
 // slices are the set's: not to be changed.

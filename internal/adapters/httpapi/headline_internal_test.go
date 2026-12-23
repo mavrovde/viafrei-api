@@ -109,7 +109,7 @@ func TestNoRecordTypeIsShownInAnyRoadAnswer(t *testing.T) {
 			}
 			q, _ := roads.RoadStatusQueryOf(a7, roads.ClassMotorway, 2, at, time.Time{}, []string{family})
 			s := roads.RoadStatusAnswerOf(q, roads.RoadStatusRead{Tick: at, Planned: []roads.RoadStatusPlannedRow{{Family: family, Road: &a7, EventType: &typ, LastSeenAt: at, Total: 1}}})
-			if c := codesIn(t, roadStatusBlock(&s)); c != nil {
+			if c := codesIn(t, roadStatusBlock(&s, nil)); c != nil {
 				t.Errorf("a road status entry of %s: %v", typ, c)
 			}
 		}

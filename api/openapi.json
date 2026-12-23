@@ -12382,6 +12382,13 @@
                 },
                 "type": "array"
               },
+              "missingSources": {
+                "description": "The sources of road messages whose entries the status may lack, because how they are answered cannot be read at the moment; empty when the status is whole.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "plannedWorksHaveNoCoordinates": {
                 "description": "The planning data carries no coordinates: planned works are filed by road and section.",
                 "type": "boolean"
@@ -12407,6 +12414,7 @@
               "hiddenClosures",
               "canRaise",
               "sourcesAnswered",
+              "missingSources",
               "guidance",
               "guidanceNotCurrent",
               "plannedWorksHaveNoCoordinates"

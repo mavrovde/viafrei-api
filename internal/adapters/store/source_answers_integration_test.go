@@ -164,7 +164,8 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 	}
 	started := storeWith(t, cp.ReaderURL).WithAnswers(func(s *answers.Set) { got = s })
 	read(started)
-	if started.AnswersStated() || !started.RegisterRead() || !got.Of(messages).ClosureInText || !got.Of(messages).NeverTranslate || !slices.Contains(got.Reading(answers.ReadRoadStatus), messages) {
+	if started.AnswersStated() || !started.RegisterRead() || !got.Of(messages).ClosureInText || !got.Of(messages).NeverTranslate || !slices.Contains(got.Reading(answers.ReadRoadStatus), messages) ||
+		!slices.Contains(got.Unplaced(answers.ReadRoadStatus), "autobahn") || slices.Contains(got.Unplaced(answers.ReadRoadStatus), messages) {
 		t.Errorf("lost before the start: stated %t, read %t, %+v", started.AnswersStated(), started.RegisterRead(), got.Of(messages))
 	}
 	ownerExec(t, cp, answerseed.SQL())

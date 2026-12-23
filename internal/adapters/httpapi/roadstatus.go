@@ -17,6 +17,7 @@ type RoadStatusBlock struct {
 	HiddenClosures  int                    `json:"hiddenClosures" doc:"The closures among hidden."`
 	CanRaise        bool                   `json:"canRaise" doc:"Whether a higher limit would list every entry."`
 	SourcesAnswered []RoadStatusSource     `json:"sourcesAnswered" doc:"The sources that answered, in the register's order; a source that did not answer is not listed."`
+	MissingSources  []string               `json:"missingSources" doc:"The sources of road messages whose entries the status may lack, because how they are answered cannot be read at the moment; empty when the status is whole."`
 	Guidance        []RoadStatusGuidance   `json:"guidance" doc:"The road operator's switched strategies in force on the motorway, said as its recommendation; empty when none or not a motorway."`
 	GuidanceNotRead []RoadStatusStaleCheck `json:"guidanceNotCurrent" doc:"The strategy sources not checked within three of their cycles, whose strategies are not said."`
 	PlannedNoCoords bool                   `json:"plannedWorksHaveNoCoordinates" doc:"The planning data carries no coordinates: planned works are filed by road and section."`
@@ -104,12 +105,12 @@ type RoadStatusStaleCheck struct {
 	Strategy  bool       `json:"strategy" doc:"True for a source of strategies (guidance), false for one of works and messages."`
 }
 
-func roadStatusBlock(a *roads.RoadStatusAnswer) *RoadStatusBlock {
+func roadStatusBlock(a *roads.RoadStatusAnswer, missing []string) *RoadStatusBlock {
 	if a == nil {
 		return nil
 	}
 	k := a.Counts
-	out := &RoadStatusBlock{WindowEnd: a.WindowEnd.UTC(), Hidden: a.Hidden, HiddenClosures: a.HiddenClosed, CanRaise: a.CanRaise, PlannedNoCoords: true,
+	out := &RoadStatusBlock{WindowEnd: a.WindowEnd.UTC(), Hidden: a.Hidden, HiddenClosures: a.HiddenClosed, CanRaise: a.CanRaise, PlannedNoCoords: true, MissingSources: append([]string{}, missing...),
 		Counts: RoadStatusCounts{Closed: k.Closed, Restricted: k.Restricted, Planned: k.Planned, Programme: k.Programme, Current: k.Current, Total: k.Total,
 			CurrentFamilies: append([]string{}, k.CurrentFamilies...)},
 		Items: make([]RoadStatusItem, len(a.Items)), SourcesAnswered: make([]RoadStatusSource, len(a.Answered)),

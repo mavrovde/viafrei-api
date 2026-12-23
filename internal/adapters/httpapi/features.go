@@ -506,6 +506,18 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 	return m
 }
 
+// withoutSources is m with the warning that the answer may lack the entries
+// of missing (features.Conditions.Missing); m itself when there are none.
+func withoutSources(ctx context.Context, m DataMeta, missing []string) DataMeta {
+	if len(missing) == 0 {
+		return m
+	}
+	names := strings.Join(missing, ", ")
+	noteShown(ctx, "without "+names)
+	m.Warnings = append(m.Warnings, DataWarning{Code: "partial", Detail: "The entries of these sources may be missing, because how they are answered cannot be read at the moment: " + names + "."})
+	return m
+}
+
 // roleOf is the role the source states, else what its interval says.
 func roleOf(f provenance.Family) string {
 	switch how := answers.Of(f.Source.Family); {

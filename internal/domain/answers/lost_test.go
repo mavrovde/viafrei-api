@@ -85,6 +85,32 @@ func TestLostAnswersKeepTheLastOnesOnTheRestrictingSide(t *testing.T) {
 	}
 }
 
+// TestAnUnplacedSourceIsNamed: at a start without the values, a source whose
+// tables tell the kind of its rows is read by them; one without such a row may
+// belong to the answer and is named, until its values are read. A set that
+// knows its values, from the register or from before, names none.
+func TestAnUnplacedSourceIsNamed(t *testing.T) {
+	sweep := []byte(`{"role": "sweep", "reads": ["road_status"]}`)
+	read := []answers.Registered{{Source: "own-tables"}, {Source: "events", Rows: []string{answers.RowsRoadEvents}}, {Source: "states", Answers: []byte(`{"rank": 7}`)}}
+	for name, c := range map[string]struct {
+		set  []answers.Registered
+		want []string
+	}{
+		"lost at a start": {answers.Restricted(read, nil), []string{"own-tables"}},
+		"not lost":        {read, []string{}},
+	} {
+		s, _ := answers.NewSet(c.set)
+		if got := s.Unplaced(answers.ReadRoadStatus); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	before, _ := answers.NewSet([]answers.Registered{{Source: "own-tables", Answers: sweep}})
+	s, _ := answers.NewSet(answers.Restricted(read, before))
+	if got := s.Unplaced(answers.ReadRoadStatus); len(got) != 0 || !slices.Contains(s.Reading(answers.ReadRoadStatus), "own-tables") {
+		t.Errorf("lost while running: %v unplaced, read %v", got, s.Reading(answers.ReadRoadStatus))
+	}
+}
+
 // TestNamesAreOfTheSourcesThatMayBeNamed: a source is answered by another's
 // name only while it may be; the name outlives the values, whether it may be
 // used is the last read's.

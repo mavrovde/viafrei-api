@@ -250,85 +250,99 @@ func proxiedWorld(t *testing.T) *world {
 func TestProxyFaults(t *testing.T) {
 	req.Covers(t, "TST-007")
 	for _, name := range []string{"slow-storage", "storage-killed", "access-store-down"} {
-		mustPass(t, runOne(t, proxiedWorld(t), name))
+		t.Run(name, func(t *testing.T) { mustPass(t, runOne(t, proxiedWorld(t), name)) })
 	}
 
 	// Every call to the fault proxy refused.
 	refuse := func(string, string, string) bool { return true }
 	for name, check := range map[string]string{"slow-storage": "latency injected", "storage-killed": "storage route cut", "access-store-down": "access-store route cut"} {
-		w := newWorld(t, healthyAPI, healthyDocker)
-		w.proxy.fail = refuse
-		mustFail(t, runOne(t, w, name), check)
+		t.Run(name+", the proxy refuses", func(t *testing.T) {
+			w := newWorld(t, healthyAPI, healthyDocker)
+			w.proxy.fail = refuse
+			mustFail(t, runOne(t, w, name), check)
+		})
 	}
 	// The repair refused.
 	for name, check := range map[string]string{"slow-storage": "latency removed", "storage-killed": "storage route restored", "access-store-down": "access-store route restored"} {
-		w := proxiedWorld(t)
-		inner := w.proxy.fail
-		w.proxy.fail = func(method, path, body string) bool {
-			inner(method, path, body)
-			return path == "/reset" || strings.Contains(body, "true")
-		}
-		mustFail(t, runOne(t, w, name), check)
+		t.Run(name+", the repair refused", func(t *testing.T) {
+			w := proxiedWorld(t)
+			inner := w.proxy.fail
+			w.proxy.fail = func(method, path, body string) bool {
+				inner(method, path, body)
+				return path == "/reset" || strings.Contains(body, "true")
+			}
+			mustFail(t, runOne(t, w, name), check)
+		})
 	}
 	// A cache that does not hold, a storage that does not come back.
-	mustFail(t, runOne(t, newWorld(t, brokenAPI, healthyDocker), "access-store-down"), "the warm key answered")
-	w := proxiedWorld(t)
-	w.api.Config.Handler = http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
-		problem(rw, http.StatusServiceUnavailable, "upstream-unavailable")
+	t.Run("a cache that does not hold", func(t *testing.T) {
+		mustFail(t, runOne(t, newWorld(t, brokenAPI, healthyDocker), "access-store-down"), "the warm key answered")
 	})
-	o := runOne(t, w, "storage-killed")
-	mustFail(t, o, "2xx again within")
-	if c := checkNamed(t, o, "each 503 within 50 ms"); !c.ok {
-		t.Errorf("fast 503s: %+v", c)
-	}
-	mustFail(t, o, "the breaker opens after at most")
+	t.Run("a storage that does not come back", func(t *testing.T) {
+		w := proxiedWorld(t)
+		w.api.Config.Handler = http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+			problem(rw, http.StatusServiceUnavailable, "upstream-unavailable")
+		})
+		o := runOne(t, w, "storage-killed")
+		mustFail(t, o, "2xx again within")
+		if c := checkNamed(t, o, "each 503 within 50 ms"); !c.ok {
+			t.Errorf("fast 503s: %+v", c)
+		}
+		mustFail(t, o, "the breaker opens after at most")
+	})
 }
 
 func TestStorageKilledAssertsTheBreaker(t *testing.T) {
 	req.Covers(t, "NFR-RES-002", "TST-007")
 	// The log read fails, or says nothing of the breaker.
-	for _, dock := range []func(string) (string, error){
-		func(a string) (string, error) {
+	for name, dock := range map[string]func(string) (string, error){
+		"the log cannot be read": func(a string) (string, error) {
 			if strings.HasPrefix(a, "logs ") {
 				return "", errFake
 			}
 			return healthyDocker(a)
 		},
-		logs(func(time.Time) string { return breakerLog() }),
-		logs(func(time.Time) string {
+		"the log is silent": logs(func(time.Time) string { return breakerLog() }),
+		"the log has no time": logs(func(time.Time) string {
 			return `{"msg":"storage circuit breaker changed state","from":"closed","to":"open"}` + "\n"
 		}),
 	} {
-		w := proxiedWorld(t)
-		w.dock.answer = dock
-		o := runOne(t, w, "storage-killed")
-		mustFail(t, o, "read from the instance's log")
-		mustFail(t, o, "closed > open")
-		mustFail(t, o, "half-open > closed, the last change")
+		t.Run(name, func(t *testing.T) {
+			w := proxiedWorld(t)
+			w.dock.answer = dock
+			o := runOne(t, w, "storage-killed")
+			mustFail(t, o, "read from the instance's log")
+			mustFail(t, o, "closed > open")
+			mustFail(t, o, "half-open > closed, the last change")
+		})
 	}
 	// A log in which the breaker never opened again after a probe, and never
 	// closed: each missing change is named.
-	w := proxiedWorld(t)
-	begin := time.Now()
-	w.dock.answer = logs(func(time.Time) string {
-		return breakerLog(at("closed>open", begin), at("open>half-open", begin))
-	})
-	o := runOne(t, w, "storage-killed")
-	mustFail(t, o, "a failed one opened it again")
-	mustFail(t, o, "half-open > closed, the last change")
-	if c := checkNamed(t, o, "the breaker opened"); !c.ok {
-		t.Errorf("opened: %+v", c)
-	}
-	// A fault no longer than twice breaker.open_for asserts no re-opening.
-	w = proxiedWorld(t)
-	w.r.brk.openFor = time.Hour
-	o = runOne(t, w, "storage-killed")
-	mustPass(t, o)
-	for _, c := range o.checks {
-		if strings.Contains(c.name, "a failed one opened it again") {
-			t.Errorf("re-opening asserted on a fault shorter than open_for: %+v", c)
+	t.Run("never opened again, never closed", func(t *testing.T) {
+		w := proxiedWorld(t)
+		begin := time.Now()
+		w.dock.answer = logs(func(time.Time) string {
+			return breakerLog(at("closed>open", begin), at("open>half-open", begin))
+		})
+		o := runOne(t, w, "storage-killed")
+		mustFail(t, o, "a failed one opened it again")
+		mustFail(t, o, "half-open > closed, the last change")
+		if c := checkNamed(t, o, "the breaker opened"); !c.ok {
+			t.Errorf("opened: %+v", c)
 		}
-	}
+	})
+	// A fault no longer than twice breaker.open_for asserts no re-opening.
+	t.Run("a short fault", func(t *testing.T) {
+		w := proxiedWorld(t)
+		w.r.brk.openFor = time.Hour
+		o := runOne(t, w, "storage-killed")
+		mustPass(t, o)
+		for _, c := range o.checks {
+			if strings.Contains(c.name, "a failed one opened it again") {
+				t.Errorf("re-opening asserted on a fault shorter than open_for: %+v", c)
+			}
+		}
+	})
 }
 
 // sequenced is proxiedWorld whose lost storage answers the n-th request of

@@ -504,10 +504,10 @@ func registerMotorwayConditions(api huma.API, s *server, op huma.Operation) {
 				Situations:  roadSituations(c.Items),
 				Motorway:    motorwayBlock(c.Motorway),
 				RoadWide:    roadWide(c),
-				RoadStatus:  roadStatusBlock(c.RoadStatus),
+				RoadStatus:  roadStatusBlock(c.RoadStatus, c.Missing),
 			},
 			Meta: MotorwayMeta{
-				DataMeta: s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail),
+				DataMeta: withoutSources(ctx, s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail), c.Missing),
 				Page:     cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items)),
 				Query:    MotorwayQuery{Road: c.Road.Ref, Direction: string(q.Direction), FromExit: optional(in.FromExit), ToExit: optional(in.ToExit), FilterQuery: filterQuery(q.Filter)},
 			},
@@ -672,7 +672,7 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 				PermitFamilies: permits,
 			},
 			Meta: RoadConditionsMeta{
-				DataMeta: s.dataMeta(ctx, fams, c.At, partial, partialDetail),
+				DataMeta: withoutSources(ctx, s.dataMeta(ctx, fams, c.At, partial, partialDetail), c.Missing),
 				Page:     cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items)),
 				Query:    RoadConditionsQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, FilterQuery: filterQuery(q.Filter), RoadClasses: types},
 			},
@@ -852,7 +852,7 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 		out.Body.Data = StateConditionsData{State: q.State, Lamp: string(c.Lamp), LampReason: lampReason(c.Reason),
 			LampReasons: lampReasons(c), Sight: lampSight(c), Counts: familyCounts(c.Counts), Stamps: sourceStamps(c.Stamps, c.At), Situations: roadSituations(c.Items),
 			Elsewhere: roadCounts(c.Elsewhere), Roads: stateRoads(c.Motorways)}
-		out.Body.Meta.DataMeta = s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail)
+		out.Body.Meta.DataMeta = withoutSources(ctx, s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail), c.Missing)
 		out.Body.Meta.Page = cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items))
 		out.Body.Meta.Query = StateConditionsQuery{State: q.State, FilterQuery: filterQuery(q.Filter), RoadClasses: types, Starting: q.Starting}
 		if in.MinDurationH > 0 {

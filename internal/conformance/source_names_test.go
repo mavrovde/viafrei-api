@@ -22,8 +22,6 @@ import (
 const sourceNamesFile = "test/scope/source_names.tsv"
 
 var (
-	// sourceWord is a word as a source's name is written.
-	sourceWord = regexp.MustCompile(`[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*`)
 	// familyValue is the name of a constant or a list that holds sources.
 	familyValue = regexp.MustCompile(`(^|[a-z])(Family|Families)$|^(family|families)$`)
 	// sourceTest is a statement's test of a row's source against a name, in
@@ -31,23 +29,26 @@ var (
 	sourceTest = regexp.MustCompile(`(?i)\b(?:source_feed|source_id|source_ref|feed_key|source_family)\b\s*(?:=|<>|!=|(?:not\s+)?in\s*\()\s*'([^'\s]+)'`)
 )
 
+// noNamePart tells a character that is no part of a name or of a path of names.
+func noNamePart(r rune) bool {
+	return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '_' && r != '-' && r != '.'
+}
+
 // sourceNamesIn are the names of sources text holds: a word that is one of
 // names, or what a statement compares a row's source with.
 func sourceNamesIn(text string, names map[string]bool) []string {
 	var out []string
-	for _, at := range sourceWord.FindAllStringIndex(text, -1) {
-		w := text[at[0]:at[1]]
+	for w := range strings.FieldsFuncSeq(text, noNamePart) {
 		// A part of a longer name (a table, a column's path, a file) is none.
-		if at[0] > 0 && strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.", rune(text[at[0]-1])) ||
-			at[1] < len(text) && strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZ_-", rune(text[at[1]])) {
-			continue
-		}
-		if names[w] {
+		if w, _, _ = strings.Cut(w, "."); names[w] {
 			out = append(out, w)
 		}
 	}
-	for _, m := range sourceTest.FindAllStringSubmatch(text, -1) {
-		out = append(out, m[1])
+	// The data files are megabytes of words and no statement.
+	if low := strings.ToLower(text); strings.Contains(low, "source_") || strings.Contains(low, "feed_key") {
+		for _, m := range sourceTest.FindAllStringSubmatch(text, -1) {
+			out = append(out, m[1])
+		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
@@ -182,6 +183,10 @@ func TestASourceNameIsFound(t *testing.T) {
 		"domains.city_works.id my_city_works":     "",
 		"example:\"city_works\" doc:\"operator\"": "city_works operator",
 		"where source_feed = $1":                  "",
+		"city_works. Next, x.city_works":          "city_works",
+		"city_works.id":                           "city_works",
+		"Xcity_works 1city_works city_worksX":     "",
+		"where SOURCE_REF <> 'new'":               "new",
 	} {
 		if got := strings.Join(sourceNamesIn(text, names), " "); got != want {
 			t.Errorf("%q: %q, want %q", text, got, want)

@@ -535,7 +535,9 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 	t.Run("K5 B6 B7 only the listed fields leave and no parameter names a vehicle or a person", func(t *testing.T) {
 		req.Covers(t, "FR-PARK-003")
 		site := []string{"alsoSourceFamilies", "amenities", "capacityTruck", "distanceM", "id", "kind", "location", "name", "nearbyAmenities", "occupancy", "operator", "road", "sourceFamily", "termsRequired"}
-		reading := []string{"free", "observedAt", "percent", "state", "total"}
+		// sourceFamily names the report's source, as the site's does its own:
+		// the credit, no datum of the report
+		reading := []string{"free", "observedAt", "percent", "sourceFamily", "state", "total"}
 		for _, target := range []string{road, near, road + accept, near + accept} {
 			_, w := r.answer(t, keyOwn, target)
 			var raw struct {

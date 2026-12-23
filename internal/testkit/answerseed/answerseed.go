@@ -57,14 +57,26 @@ var tableRows = map[string][]string{
 	"lorry_hh_gst_netz": {"lorry:city"}, "lorry_bast_langlkw": {"lorry:long"}, "lorry_hh_langlkw": {"lorry:long"},
 }
 
+// seedRows are the seeded sources as rows v (key, value) of a statement.
+func seedRows() string {
+	return `jsonb_each('` + strings.ReplaceAll(string(seedJSON), "'", "''") + `'::jsonb) v`
+}
+
 // SQL writes the seeded values into the register of a test database, as the
 // configuration's own writer does in production.
 func SQL() string {
 	return `update public.source_register r
    set answers = v.value -> 'answers', may_translate = (v.value ->> 'may_translate')::boolean
-  from jsonb_each('` + strings.ReplaceAll(string(seedJSON), "'", "''") + `'::jsonb) v
+  from ` + seedRows() + `
   join public.contract_sources s on s.source_ref = v.key
  where r.source_id = s.register_id;`
+}
+
+// SourcesSQL registers the seeded sources whose row the register of a test
+// database has (register, else the source's own name) and that no fixture
+// registered, so each is a source with its values (SQL) as in production.
+func SourcesSQL() string {
+	return `select vf_test.seed_older(v.key, coalesce(v.value ->> 'register', v.key)) from ` + seedRows() + `;`
 }
 
 // Set is the set of the seeded sources and of more.

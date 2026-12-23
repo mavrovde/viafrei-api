@@ -239,7 +239,7 @@ var (
          count(*) filter (where f.lane_read)::int as lane_sites,
          max(f.measured_at) as measured_at,
          coalesce((select array_agg(n.name order by n.rank, n.name) from named n where n.road = f.road), '{}') as slow_near,
-         (select array_agg(distinct x.s order by x.s) from fresh r, unnest(r.families) x(s) where r.road = f.road) as families
+         (select array_agg(distinct x.s collate "C" order by x.s collate "C") from fresh r, unnest(r.families) x(s) where r.road = f.road) as families
     from fresh f
    group by f.road
    order by f.road`, "text[]", "timestamptz", "boolean", "text[]")

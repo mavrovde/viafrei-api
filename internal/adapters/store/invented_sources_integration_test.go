@@ -157,7 +157,12 @@ func TestASourceNobodyKnowsAnswersByItsRowAlone(t *testing.T) {
 				}
 			}
 			seen("not registered", false)
-			stateFacts(t, cp, invented, "{display,shown}", "true")
+			// The networks that are share-alike take a source of their licence alone.
+			label, alike := "dl-de/by-2-0", c.kind == access.RowsLorry+"sevas" || c.kind == access.RowsLorry+"ivm"
+			if alike {
+				label = "ODbL 1.0"
+			}
+			openFor(t, cp, invented, label, alike)
 			plantInvented(t, cp, c.seed, c.was)
 			seen("registered, with its row", true)
 			if table := lorryTables[c.kind]; table != "" {
@@ -200,7 +205,7 @@ func plantInvented(t *testing.T, cp *pgtest.DB, seed, was []string) {
 	for _, other := range []string{"bb_grenzuebergaenge", "hh_bedarfsumleitungen", "bw_bedarfsumleitungen", "stale_detours",
 		"los_nrw", "los_nrw_sites", "los_nrw_lanes", "los_nrw_lane_sites", "bfrk_spnv", "vbb_haltestellenzugaenge"} {
 		if !slices.Contains(was, other) && slices.ContainsFunc(seed, func(q string) bool { return strings.Contains(q, "'"+other+"'") }) {
-			stateFacts(t, cp, other, "{display,shown}", "true")
+			openFor(t, cp, other, "", false)
 		}
 	}
 	for _, q := range seed {

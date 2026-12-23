@@ -25,247 +25,308 @@
  },
  "afir_audi_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_audi_dyn"
  },
  "afir_audi_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_audi_stat"
  },
  "afir_chargecloud_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_chargecloud_dyn"
  },
  "afir_chargecloud_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_chargecloud_stat"
  },
  "afir_chargepool_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_chargepool"
  },
  "afir_chargepool_stat": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_chargepool"
  },
  "afir_eclearing_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_eclearing_dyn"
  },
  "afir_eclearing_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_eclearing_stat"
  },
  "afir_ecomovement": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ecomovement"
  },
  "afir_ecomovement_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ecomovement_dyn"
  },
  "afir_edri_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_edri_dyn"
  },
  "afir_edri_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_edri_stat"
  },
  "afir_eliso_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_eliso_dyn"
  },
  "afir_eliso_stat": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_eliso_stat"
  },
  "afir_elu_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_elu_dyn"
  },
  "afir_elu_stat": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_elu_stat"
  },
  "afir_enbw_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_enbw_dyn"
  },
  "afir_enbw_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_enbw_stat"
  },
  "afir_enerando_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_enerando_dyn"
  },
  "afir_enio_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_enio_dyn"
  },
  "afir_enio_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_enio_stat"
  },
  "afir_eround_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_eround_dyn"
  },
  "afir_eround_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_eround_stat"
  },
  "afir_evprice_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_evprice_dyn"
  },
  "afir_evprice_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_evprice_stat"
  },
  "afir_ewe_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ewe_dyn"
  },
  "afir_ewe_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ewe_stat"
  },
  "afir_gls_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_gls_dyn"
  },
  "afir_gls_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_gls_stat"
  },
  "afir_gpjoule_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_gpjoule_dyn"
  },
  "afir_gpjoule_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_gpjoule_stat"
  },
  "afir_gridco_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_gridco_dyn"
  },
  "afir_gridco_stat": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_gridco_stat"
  },
  "afir_inergia_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_inergia_dyn"
  },
  "afir_inergia_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_inergia_stat"
  },
  "afir_ladebusiness_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ladebusiness_dyn"
  },
  "afir_ladebusiness_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ladebusiness_stat"
  },
  "afir_ladenetz_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ladenetz_dyn"
  },
  "afir_ladenetz_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_ladenetz_stat"
  },
  "afir_lichtblick_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_lichtblick_dyn"
  },
  "afir_lichtblick_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_lichtblick_stat"
  },
  "afir_monta_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_monta_dyn"
  },
  "afir_monta_stat": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_monta_stat"
  },
  "afir_pump_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_pump_stat"
  },
  "afir_qwello_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_qwello_dyn"
  },
  "afir_qwello_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_qwello_stat"
  },
  "afir_road_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_road_dyn"
  },
  "afir_road_stat": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_afir_road_stat"
  },
  "afir_rudnick_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_rudnick_stat"
  },
  "afir_smatrics_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_smatrics_dyn"
  },
  "afir_smatrics_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_smatrics_stat"
  },
  "afir_tcbackend_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_tcbackend_dyn"
  },
  "afir_tcbackend_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_tcbackend_stat"
  },
  "afir_tesla_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_tesla_dyn"
  },
  "afir_tesla_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_tesla_stat"
  },
  "afir_vaylens_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_vaylens_dyn"
  },
  "afir_vaylens_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_vaylens_stat"
  },
  "afir_vw_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_vw_dyn"
  },
  "afir_vw_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_vw_stat"
  },
  "afir_wirelane_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_wirelane_dyn"
  },
  "afir_wirelane_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_afir_wirelane_stat"
  },
  "ald_14d": {
   "answers": {
@@ -287,7 +348,8 @@
    ],
    "scope": "national"
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_ald_14d"
  },
  "autobahn": {
   "answers": {
@@ -317,7 +379,8 @@
    ],
    "scope": "national"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_bab_messages"
  },
  "bb_baustellen": {
   "answers": {
@@ -360,7 +423,8 @@
  },
  "berlin_park_ride_umland": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "berlin_park_ride"
  },
  "berlin_planb": {
   "answers": {
@@ -405,7 +469,8 @@
    ],
    "reads": []
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "bochum_baustellen"
  },
  "bochum_umweltzone": {
   "answers": {},
@@ -426,7 +491,8 @@
     "motorway_messages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_bridges_sh"
  },
  "bw_bedarfsumleitungen": {
   "answers": {},
@@ -434,15 +500,18 @@
  },
  "connect_gtfs": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_connect_gtfs"
  },
  "connect_gtfs_rt": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_connect_gtfs_rt"
  },
  "db_bahnpark": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_db_bahnpark"
  },
  "db_fasta": {
   "answers": {},
@@ -466,59 +535,73 @@
  },
  "delfi_siri_et_bb": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_bw": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_by": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_he": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_mth": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_mv": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_nord": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_oberelbe": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_rnd": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_rr": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_rsieg": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_sh": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_sl": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "delfi_siri_et_st": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_et"
  },
  "detours_nrw": {
   "answers": {
@@ -534,7 +617,8 @@
     "road_status"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_detours_nrw"
  },
  "dortmund_baustellen": {
   "answers": {
@@ -557,7 +641,8 @@
  },
  "dortmund_parksensoren_bays": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "dortmund_parksensoren"
  },
  "dresden_bf_haltestellen": {
   "answers": {
@@ -587,14 +672,16 @@
    "public_name": "dwd_warnings_en",
    "role": "warnings"
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "dwd_cap_en"
  },
  "dwd-warnungen-gemeinden": {
   "answers": {
    "public_name": "dwd_warnings",
    "role": "warnings"
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "dwd_warnungen_gemeinden"
  },
  "dwd_road_catalogue": {
   "answers": {
@@ -602,7 +689,8 @@
     "road_forecast"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "dwd_road"
  },
  "dwd_road_forecast": {
   "answers": {
@@ -610,19 +698,22 @@
     "road_forecast"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "dwd_road"
  },
  "dwd_warnings": {
   "answers": {
    "role": "warnings"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "dwd"
  },
  "dwd_warnings_en": {
   "answers": {
    "role": "warnings"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "dwd"
  },
  "essen_geschwindigkeit": {
   "answers": {},
@@ -669,11 +760,13 @@
  },
  "freiburg_pls": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "freiburg_parkleitsystem"
  },
  "freiburg_pr": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "freiburg_park_ride"
  },
  "gbfs_donkey": {
   "answers": {},
@@ -685,7 +778,8 @@
  },
  "h2_mobility": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_h2_stations"
  },
  "herrenberg_parkapi": {
   "answers": {},
@@ -709,7 +803,8 @@
  },
  "hh_emobility_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "hh_emobility"
  },
  "hh_lichtsignalanlagen": {
   "answers": {},
@@ -725,13 +820,15 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "hamburg_park_ride"
  },
  "hh_parkhaeuser": {
   "answers": {
    "live_caveat": true
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "hamburg_parkhaeuser"
  },
  "hh_parkraum": {
   "answers": {},
@@ -753,7 +850,8 @@
  },
  "hh_verkehrszaehlstellen": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "hh_verkehrszaehlung"
  },
  "hh_verkehrszaehlung": {
   "answers": {},
@@ -788,7 +886,8 @@
     "road_status"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "karlsruhe_tba"
  },
  "karlsruhe_veranstaltungen": {
   "answers": {
@@ -803,7 +902,8 @@
     "road_status"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "karlsruhe_tba"
  },
  "karlsruhe_winterdienst": {
   "answers": {},
@@ -857,31 +957,36 @@
   "answers": {
    "units": "number"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "kvb_lifts"
  },
  "kvb_aufzugsstoerung": {
   "answers": {
    "units": "number"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "kvb_lifts"
  },
  "kvb_fahrtreppen": {
   "answers": {
    "units": "number"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "kvb_lifts"
  },
  "kvb_fahrtreppenstoerung": {
   "answers": {
    "units": "number"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "kvb_lifts"
  },
  "kvb_haltestellenbereiche": {
   "answers": {
    "units": "number"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "kvb_lifts"
  },
  "leipzig_pr": {
   "answers": {
@@ -893,7 +998,8 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "leipzig_pr_belegung"
  },
  "lorry_bast_langlkw": {
   "answers": {},
@@ -978,19 +1084,23 @@
  },
  "los_nrw": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_los_nrw"
  },
  "los_nrw_lane_sites": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_los_nrw_lanes"
  },
  "los_nrw_lanes": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_los_nrw_lanes"
  },
  "los_nrw_sites": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_los_nrw"
  },
  "muc_park_ride": {
   "answers": {
@@ -1002,15 +1112,18 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "muc_parken_pr"
  },
  "muc_parkhaeuser": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "muc_parken_parkhaeuser"
  },
  "muc_pr_forecast": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "muc_parken_prognosen"
  },
  "muenchen_baustellen": {
   "answers": {
@@ -1077,7 +1190,8 @@
    ],
    "scope": "national"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_nms_events"
  },
  "norderstedt-baustellen": {
   "answers": {
@@ -1087,31 +1201,38 @@
    "reads": [],
    "states_change": true
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "norderstedt_baustellen"
  },
  "ocpdb_chargecloud_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "ocpdb_chargecloud"
  },
  "ocpdb_chargecloud_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "ocpdb_chargecloud"
  },
  "ocpdb_taubert_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "ocpdb_taubert"
  },
  "ocpdb_taubert_stat": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "ocpdb_taubert"
  },
  "openstation_netex": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_openstation_netex"
  },
  "openstation_siri_fm": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_openstation_siri_fm"
  },
  "osm": {
   "answers": {
@@ -1133,7 +1254,8 @@
  },
  "park_bosch_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_bosch_dyn"
  },
  "park_bosch_static": {
   "answers": {
@@ -1144,11 +1266,13 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_bosch_static"
  },
  "park_christophorus_occ": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_christophorus_occ"
  },
  "park_christophorus_static": {
   "answers": {
@@ -1159,37 +1283,45 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_christophorus"
  },
  "park_dortmund_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_dortmund_dyn"
  },
  "park_dortmund_portal": {
   "answers": {
    "live_caveat": true
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "dortmund_parkhauser"
  },
  "park_dortmund_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_dortmund_static"
  },
  "park_kassel_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_kassel_dyn"
  },
  "park_kassel_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_kassel_static"
  },
  "park_kiel_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_kiel_dyn"
  },
  "park_koeln_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_koeln_dyn"
  },
  "park_koeln_static": {
   "answers": {
@@ -1201,11 +1333,13 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_koeln_static"
  },
  "park_konstanz_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_konstanz_dyn"
  },
  "park_konstanz_static": {
   "answers": {
@@ -1217,15 +1351,18 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_konstanz_static"
  },
  "park_leipzig_pr_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_leipzig_pr_dyn"
  },
  "park_leipzig_pr_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_leipzig_pr_static"
  },
  "park_nrw_parken": {
   "answers": {
@@ -1237,25 +1374,30 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_nrw_parken"
  },
  "park_nrw_pr": {
   "answers": {
    "land": "05"
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_park_nrw_pr"
  },
  "park_sh_truck": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_sh_truck"
  },
  "park_sh_truck_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_sh_truck_dyn"
  },
  "park_thiersheim_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_thiersheim_dyn"
  },
  "park_thiersheim_static": {
   "answers": {
@@ -1266,39 +1408,48 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_thiersheim_static"
  },
  "park_trier_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_trier_dyn"
  },
  "park_trier_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_trier_static"
  },
  "park_trucklounge_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_park_trucklounge_occ"
  },
  "park_trucklounge_static": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_park_trucklounge"
  },
  "park_wiesbaden_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_wiesbaden_dyn"
  },
  "park_wiesbaden_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_wiesbaden_static"
  },
  "park_wuppertal_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_wuppertal_dyn"
  },
  "park_wuppertal_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_park_wuppertal_static"
  },
  "parkapi_bw_aalen": {
   "answers": {
@@ -1411,11 +1562,13 @@
  },
  "roadweather_sh_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadweather_sh_dyn"
  },
  "roadweather_sh_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadweather_sh_static"
  },
  "roadworks_akd": {
   "answers": {
@@ -1435,7 +1588,8 @@
     "road_status"
    ]
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_roadworks_akd"
  },
  "roadworks_ald_ni": {
   "answers": {
@@ -1451,7 +1605,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_ald_ni"
  },
  "roadworks_ald_sn": {
   "answers": {
@@ -1468,7 +1623,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_ald_sn"
  },
  "roadworks_ald_th": {
   "answers": {
@@ -1485,7 +1641,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_ald_th"
  },
  "roadworks_bast": {
   "answers": {
@@ -1501,7 +1658,8 @@
    ],
    "scope": "national"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_bast"
  },
  "roadworks_bayern": {
   "answers": {
@@ -1520,7 +1678,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_bayern"
  },
  "roadworks_bremen": {
   "answers": {
@@ -1532,7 +1691,8 @@
     "motorway_messages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_bremen"
  },
  "roadworks_he": {
   "answers": {
@@ -1549,7 +1709,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_he"
  },
  "roadworks_he_gesammelt": {
   "answers": {
@@ -1572,7 +1733,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_he_gesammelt"
  },
  "roadworks_mv": {
   "answers": {
@@ -1589,7 +1751,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_mv"
  },
  "roadworks_mv_planned": {
   "answers": {
@@ -1612,7 +1775,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_mv_planned"
  },
  "roadworks_nlstbv": {
   "answers": {
@@ -1629,7 +1793,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_nlstbv"
  },
  "roadworks_nrw_lvz": {
   "answers": {
@@ -1646,7 +1811,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_roadworks_nrw_lvz"
  },
  "rostock-baustellen": {
   "answers": {
@@ -1655,7 +1821,8 @@
    ],
    "reads": []
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "rostock_baustellen"
  },
  "routing_bab": {
   "answers": {
@@ -1664,7 +1831,8 @@
    "rank": 500,
    "strategy": true
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_routing_bab"
  },
  "routing_bayern": {
   "answers": {
@@ -1674,7 +1842,8 @@
    "reads": [],
    "strategy": true
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_routing_bayern"
  },
  "routing_dvl_ni": {
   "answers": {
@@ -1683,15 +1852,18 @@
    "reads": [],
    "strategy": true
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_routing_dvl_ni"
  },
  "service_alerts_gtfsrt": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_rt_sa"
  },
  "service_alerts_siri_sx": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "delfi_siri_sx"
  },
  "sh_baustellen": {
   "answers": {
@@ -1711,41 +1883,50 @@
  },
  "speed_aachen": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_aachen"
  },
  "speed_bottrop": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_bottrop"
  },
  "speed_duesseldorf": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_duesseldorf"
  },
  "speed_karlsruhe": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_karlsruhe"
  },
  "speed_koeln_s01": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_koeln"
  },
  "speed_koeln_s02": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_koeln"
  },
  "speed_koeln_s04": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_koeln"
  },
  "speed_koeln_s11": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_koeln"
  },
  "speed_konstanz": {
   "answers": {
    "list_kind": "yearly_statistic"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_speed_konstanz"
  },
  "sperrinfosys_sn": {
   "answers": {
@@ -1768,7 +1949,8 @@
     "road_pages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_sperrinfosys_sn"
  },
  "stuttgart_baustellen": {
   "answers": {
@@ -1800,7 +1982,8 @@
    ],
    "scope": "land"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_berlin"
  },
  "traffic_bw": {
   "answers": {
@@ -1819,7 +2002,8 @@
    ],
    "scope": "land"
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_traffic_bw"
  },
  "traffic_hamburg": {
   "answers": {
@@ -1844,7 +2028,8 @@
     }
    ]
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_traffic_hamburg"
  },
  "traffic_hannover": {
   "answers": {
@@ -1857,7 +2042,8 @@
     "motorway_messages"
    ]
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_traffic_hannover"
  },
  "traffic_kassel": {
   "answers": {
@@ -1869,11 +2055,13 @@
     "motorway_messages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_kassel"
  },
  "traffic_koeln_dyn": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_koeln_dyn"
  },
  "traffic_koeln_events": {
   "answers": {
@@ -1885,11 +2073,13 @@
     "motorway_messages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_koeln_events"
  },
  "traffic_koeln_static": {
   "answers": {},
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_koeln_static"
  },
  "traffic_leipzig": {
   "answers": {
@@ -1901,7 +2091,8 @@
     "motorway_messages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_leipzig"
  },
  "traffic_lms_berlin": {
   "answers": {
@@ -1917,7 +2108,8 @@
    ],
    "scope": "land"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_lms_berlin"
  },
  "traffic_nrw": {
   "answers": {
@@ -1934,7 +2126,8 @@
     "road_status"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_nrw"
  },
  "traffic_nrw_einzel": {
   "answers": {
@@ -1948,7 +2141,8 @@
    "place_in_text": true,
    "reads": []
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_nrw_einzel"
  },
  "traffic_ruesselsheim": {
   "answers": {
@@ -1960,7 +2154,8 @@
     "motorway_messages"
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_traffic_ruesselsheim"
  },
  "traffic_sh": {
   "answers": {
@@ -1978,7 +2173,8 @@
    ],
    "scope": "land"
   },
-  "may_translate": false
+  "may_translate": false,
+  "register": "mobilithek_traffic_sh"
  },
  "trk_lkw_parken": {
   "answers": {},
@@ -1986,11 +2182,13 @@
  },
  "truckpark_sid_dyn": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "toll_collect_sid"
  },
  "truckpark_sid_static": {
   "answers": {},
-  "may_translate": false
+  "may_translate": false,
+  "register": "toll_collect_sid"
  },
  "truckpark_static": {
   "answers": {
@@ -2002,7 +2200,8 @@
     }
    ]
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_truckpark_static_geonutzv"
  },
  "tuc_vdv462": {
   "answers": {
@@ -2050,7 +2249,8 @@
    ],
    "scope": "land"
   },
-  "may_translate": true
+  "may_translate": true,
+  "register": "mobilithek_viz_berlin"
  },
  "vrn_rt": {
   "answers": {

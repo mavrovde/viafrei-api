@@ -195,7 +195,8 @@ func (db *DB) imageAddress(ctx context.Context, containerIP func(context.Context
 // (<columns>) values ...` in the read contract's own names, into the
 // database's platform tables through the test seed (baseseed): a test reads
 // them back with the API's own statements, as production would. The sources it
-// registers are answered as the seed states them (answerseed).
+// registers and the older ones beside them are answered as the seed states
+// them (answerseed).
 func (db *DB) Seed(ctx context.Context, rows string) error {
 	return SeedWith(ctx, db.OwnerURL, rows)
 }
@@ -210,7 +211,7 @@ func SeedWith(ctx context.Context, dbURL, rows string) error {
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 	// One simple query is one transaction: the statements commit together.
-	if _, err := conn.Exec(ctx, baseseed.Script(seedName, rows)+"\n"+answerseed.SQL()); err != nil {
+	if _, err := conn.Exec(ctx, baseseed.Script(seedName, rows)+"\n"+answerseed.SourcesSQL()+"\n"+answerseed.SQL()); err != nil {
 		return fmt.Errorf("pgtest: seed: %w", err)
 	}
 	return nil

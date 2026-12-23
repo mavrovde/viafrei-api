@@ -91,14 +91,18 @@ func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 		t.Errorf("stated %t, read %t, refreshed %t", st.AnswersStated(), st.RegisterRead(), st.RegisterRefreshed())
 	}
 	want := answerseed.Set()
+	var seeded []string
 	for _, r := range answerseed.Registered() {
+		seeded = append(seeded, r.Source)
 		if a, b := got.MayTranslate(r.Source), want.MayTranslate(r.Source); a != b {
 			t.Errorf("%s translated: %v, want %v", r.Source, a, b)
 		}
 	}
 	for _, a := range []string{answers.ReadRoadStatus, answers.ReadMotorwayMessages, answers.ReadRoadPages, answers.ReadNational, answers.ReadJams} {
-		if !slices.Equal(got.Reading(a), want.Reading(a)) {
-			t.Errorf("%s reads %v, want %v", a, got.Reading(a), want.Reading(a))
+		// The fixture's made-up sources are read too, by their rows.
+		read := slices.DeleteFunc(slices.Clone(got.Reading(a)), func(f string) bool { return !slices.Contains(seeded, f) })
+		if !slices.Equal(read, want.Reading(a)) {
+			t.Errorf("%s reads %v, want %v", a, read, want.Reading(a))
 		}
 	}
 }
@@ -126,7 +130,11 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 		}
 	}
 	read(st)
-	const plans, translated = "roadworks_akd", "autobahn"
+	// A service that starts without the values finds a source of road messages by
+	// its rows; one with tables of its own (the motorways') is known by its
+	// values alone.
+	const plans, messages = "roadworks_akd", "traffic_nrw"
+	ownerExec(t, cp, eventOf(messages))
 	// The warnings' source, and the name a plan has for it.
 	const warns, warnsAs = "dwd-warnungen-gemeinden", "dwd_warnings"
 	ownerExec(t, cp, warningOf(warns))
@@ -155,12 +163,12 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 	}
 	started := storeWith(t, cp.ReaderURL).WithAnswers(func(s *answers.Set) { got = s })
 	read(started)
-	if started.AnswersStated() || !started.RegisterRead() || !got.Of(translated).ClosureInText || !got.Of(translated).NeverTranslate || !slices.Contains(got.Reading(answers.ReadRoadStatus), translated) {
-		t.Errorf("lost before the start: stated %t, read %t, %+v", started.AnswersStated(), started.RegisterRead(), got.Of(translated))
+	if started.AnswersStated() || !started.RegisterRead() || !got.Of(messages).ClosureInText || !got.Of(messages).NeverTranslate || !slices.Contains(got.Reading(answers.ReadRoadStatus), messages) {
+		t.Errorf("lost before the start: stated %t, read %t, %+v", started.AnswersStated(), started.RegisterRead(), got.Of(messages))
 	}
 	ownerExec(t, cp, answerseed.SQL())
 	read(st)
-	if !st.AnswersStated() || got.Of(translated).ClosureInText != whole.Of(translated).ClosureInText {
+	if !st.AnswersStated() || got.Of(messages).ClosureInText != whole.Of(messages).ClosureInText {
 		t.Error("the values written again are not taken")
 	}
 	warned("the values written again")
@@ -174,7 +182,7 @@ func TestATableThatCannotBeReadCostsItsOwnRowsAlone(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
-	stateFacts(t, cp, invented, "{display,shown}", "true")
+	openFor(t, cp, invented, "", false)
 	ownerExec(t, cp, lorryRowOf("lorry_city", "restriction", ", kind", ", 'ban'"))
 	rows := func(st *store.Store) []string {
 		t.Helper()

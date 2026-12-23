@@ -64,6 +64,7 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
   cross join (values (interval '1 minute'), (interval '3 hours')) w(w)
   union all select '0:none', now(), now() + interval '1 hour', ` + platformlessFamilies),
 	"api_register_probe":          casesOf(`select`),
+	"api_register_differences":    casesOf(`select`),
 	"api_provenance_static_probe": casesOf(`select`),
 	// Every language the API answers, and one without notes.
 	"api_provenance_static": casesOf(`select l from (values ('de'), ('en'), ('fr')) l(l)`),
@@ -754,6 +755,7 @@ func platformlessCopy(rows ...string) func(t *testing.T) string {
 var platformlessNoRows = map[string]string{
 	"api_area_punctuality_snapshot": "the shared fixture keeps no punctuality snapshot; a planted one is read in TestTheSnapshotAnswersAsTheDefinitionAtItsInstant",
 	"api_stop_stations":             "the shared fixture's stops lie near no station page",
+	"api_register_differences":      "no source of the shared fixture states facts of its own; planted ones are read in TestASourceIsReadByItsOwnFacts",
 	"api_state_events_english":      "the shared fixture keeps no English event name",
 	"api_plan_drifted":              "a fresh connection holds no statement whose plan history drifted; a drifted one is read in TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric",
 }

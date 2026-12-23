@@ -5,6 +5,7 @@ package store_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -33,6 +34,14 @@ func stateFacts(t *testing.T, cp *pgtest.DB, source, path, value string) {
  values ('`+source+`', 's', 'd', 'p', repeat('0', 64), 'enabled', 'p', 'DE', '0.2.0', 'l', 'a', '{}', 'test') on conflict (id) do nothing`,
 		`insert into public.source_facts (source_id, facts, ruling, config_sha256)
  values ('`+source+`', jsonb_set('`+openFacts+`', '`+path+`', '`+value+`'), '{}', 'x') on conflict (source_id) do update set facts = excluded.facts`)
+}
+
+// openFor states source open to everybody and of the licence of the sources a
+// table takes: share-alike as they are, or not, as a table everybody sees asks.
+func openFor(t *testing.T, cp *pgtest.DB, source, label string, alike bool) {
+	t.Helper()
+	stateFacts(t, cp, source, "{licence}", fmt.Sprintf(`{"label": "%s", "share_alike": %t, "share_alike_database": %t, "use_classes": ["consumer", "non_commercial", "commercial"],
+  "consumer_answers_only": false, "no_redistribution": false}`, label, alike, alike))
 }
 
 // TestAHeldSourceGivesNoRowToAnyRead: each read of the city traffic, the
@@ -238,7 +247,7 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	var logs bytes.Buffer
-	st.WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 	register := func() []access.Terms {
 		t.Helper()
 		v, err := st.Register(bounded(t))

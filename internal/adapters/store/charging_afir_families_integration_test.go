@@ -81,7 +81,7 @@ var afirFamiliesSeed = []string{
 	   from (` + afirSites + `) k(feed_key)
 	 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at, last_changed_at = excluded.last_changed_at`,
 	`insert into public.charging_sites (source_feed, site_id, name, operator, source_version, geom)
-	 select k.feed_key, 's1', 'Lader ' || k.feed_key, 'Betreiber ' || k.feed_key, '2026-12-21T00:00:00Z',
+	 select k.feed_key, 's1', 'Lader ' || row_number() over (order by k.feed_key), 'Betreiber ' || k.feed_key, '2026-12-21T00:00:00Z',
 	        st_setsrid(st_makepoint(-30, 70 + 0.00135 * row_number() over (order by k.feed_key)), 4326)::geography
 	   from (` + afirSites + `) k(feed_key)`,
 	`insert into public.charging_points (source_feed, site_id, point_key, connector_types, max_power_kw, geom)

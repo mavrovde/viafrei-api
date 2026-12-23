@@ -135,13 +135,13 @@ var inventedKindSeed = []string{
 	   on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
 	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, detail_text, props, geom, anchor, content_hash, first_seen_at, last_seen_at, closed_at)
 	 select v.f, 'p', v.id, v.kind, v.variant, 'Platz', 'vier Taxis', '{}', g.g, g.g, v.id, now(), now(), v.closed
-	   from (values ('invented-ranks', 'r1', 'invented_rank', 'covered', 0.001, null::timestamptz), ('invented-ranks', 'r2', 'invented_rank', null, 0.002, null), ('invented-ranks', 'r3', 'invented_rank', null, 0.0001, now()),
-	                ('invented-ranks', 'p1', 'invented_pump', null, 0.001, null), ('invented-stands', 's1', 'invented_rank', null, 0.004, null)) v(f, id, kind, variant, d, closed)
+	   from (values ('invented-ranks', 'r1', 'invented_rank', 'covered', 0.001, null::timestamptz), ('invented-ranks', 'r2', 'invented_rank', 'plain', 0.002, null), ('invented-ranks', 'r3', 'invented_rank', 'plain', 0.0001, now()),
+	                ('invented-ranks', 'p1', 'invented_pump', 'plain', 0.001, null), ('invented-stands', 's1', 'invented_rank', 'plain', 0.004, null)) v(f, id, kind, variant, d, closed)
 	  cross join lateral (select st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326) g) g`,
 }
 
 // TestAKindNobodyKnewIsAnsweredFromItsFacts: nothing but the source's facts
-// names the kind. Its rows are read nearest first, with or without a variant,
+// names the kind. Its rows are read nearest first, whatever their variant,
 // within the radius asked; and once the source is held neither its rows are
 // given nor is it one whose kinds are.
 func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
@@ -181,7 +181,7 @@ func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
 		}
 		return kinds, rows
 	}
-	// The nearer one has a variant: it stands first all the same.
+	// The nearest stands first: no variant leads.
 	if kinds, rows := ask("{display,shown}", "true"); !slices.Equal(kinds, []string{"invented_rank Stand", "invented_pump Pumpe"}) || !slices.Equal(rows, []string{"r1", "p1"}) {
 		t.Errorf("open: %q %q", kinds, rows)
 	}
@@ -294,7 +294,7 @@ func TestTheRoadContextOfACrowdedPlaceIsReadInTime(t *testing.T) {
 		`insert into control.feed_state (ledger, key, updated_at, last_success_at) values ('feed', 'crowd', now(), now())`,
 		`set session_replication_role = replica`,
 		`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, detail_text, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
-		 select 'crowd', 'p', k.kind || i, k.kind, case when i % 3 = 0 then 'covered' end, 'Platz ' || i, repeat('x', 60), jsonb_build_object('note', repeat('y', 200)), g.g, g.g, k.kind || i, now(), now()
+		 select 'crowd', 'p', k.kind || i, k.kind, coalesce('{"detour": ["motor_vehicles", "cars"], "motorway_detour": ["signed", "signed"], "winter_service": ["priority_1", "priority_2"], "loading_zone": ["load_deliver", "alternating"], "pedestrian_zone_access": ["pedestrian_zone", "no_entry"], "traffic_signal": ["acoustic", "plain"], "signal_installation": ["junction", "other"], "border_crossing": ["federal", "other"]}'::jsonb -> k.kind ->> (i % 3 = 0)::int, case when i % 3 = 0 then 'covered' else 'plain' end), 'Platz ' || i, repeat('x', 60), jsonb_build_object('note', repeat('y', 200)), g.g, g.g, k.kind || i, now(), now()
 		   from unnest('{`+strings.Join(kinds, ",")+`}'::text[]) k(kind) cross join generate_series(1, 5000) i
 		  cross join lateral (select st_setsrid(st_makepoint(9.99 + ((i % 71) - 35) * 0.003, 53.55 + ((i % 73) - 36) * 0.0018), 4326) g) g`,
 		`reset session_replication_role`,

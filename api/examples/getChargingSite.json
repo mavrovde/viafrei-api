@@ -96,6 +96,7 @@
         }
       ],
       "sourceFamily": "charge_alpha",
+      "alsoFamilies": [],
       "slug": null,
       "address": {
         "street": null,

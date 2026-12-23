@@ -237,10 +237,12 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			place.ReportedLocation = &at
 		}
 		var recs []energy.PlaceRecord
+		var fams []string
 		var maxKw *float64
 		available, fresh := 0, false
 		for _, m := range p.Members {
 			recs = append(recs, m.Record)
+			fams = append(append(fams, m.Record.Source), m.StatusSources...)
 			ids := m.Record.SiteIDs
 			if len(ids) == 0 {
 				ids = []string{m.Record.SiteID}
@@ -285,6 +287,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			published.Priced++
 		}
 		item.Place = &place
+		item.AlsoFamilies = alsoFamilies(item.SourceFamily, fams)
 		out[i] = item
 	}
 	if window > 0 && len(a.Items) > 0 {

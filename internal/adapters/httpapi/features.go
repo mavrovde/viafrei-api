@@ -757,6 +757,7 @@ type ChargingSite struct {
 	Summary       ChargingSummary      `json:"summary"`
 	ChargePoints  []ChargePoint        `json:"chargePoints"`
 	SourceFamily  string               `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	AlsoFamilies  []string             `json:"alsoFamilies" doc:"The other families the item credits: the status sources whose reports its points state, the sources of the bays in bay and, under group=place, the sources of the place's other records; their attribution is in meta.attribution. Empty when sourceFamily states everything."`
 	Place         *ChargingPlace       `json:"place,omitempty" doc:"Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."`
 	Slug          *string              `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned."`
 	Address       ChargingAddress      `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
@@ -842,7 +843,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 		sum := v.Summarise(a.At, limit)
 		item := ChargingSite{
 			ID: v.ID, Name: v.Name, Operator: v.Operator, OperatorKey: operatorKeyOf(v.Operator), Location: position(v.Location), DistanceM: v.DistanceM,
-			Access: string(v.Access), ChargePoints: []ChargePoint{}, SourceFamily: v.Family,
+			Access: string(v.Access), ChargePoints: []ChargePoint{}, SourceFamily: v.Family, AlsoFamilies: alsoFamilies(v.Family, siteFamilies(v)),
 			Summary: ChargingSummary{ChargePoints: sum.ChargePoints, AvailableNow: sum.AvailableNow, MaxPowerKw: sum.MaxPowerKw},
 			Slug:    v.Slug, SourceVersion: v.SourceVersion,
 			Address: ChargingAddress{Street: v.Address.Street, Number: v.Address.HouseNumber, Postcode: v.Address.Postcode, City: v.Address.City},
@@ -872,6 +873,27 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			item.SourceEnded = &ChargingSourceEnded{LastPublishedAt: utc(v.Ended.LastBodyAt)}
 		}
 		out[i] = item
+	}
+	return out
+}
+
+// siteFamilies are the families of what a site states: its own, its
+// reports' and its bays'.
+func siteFamilies(v energy.Site) []string {
+	fams := v.Families()
+	if v.Bay != nil {
+		fams = append(fams, v.Bay.Families...)
+	}
+	return fams
+}
+
+// alsoFamilies are fams without own, each once, in their order; never nil.
+func alsoFamilies(own string, fams []string) []string {
+	out := []string{}
+	for _, f := range fams {
+		if f != own && !slices.Contains(out, f) {
+			out = append(out, f)
+		}
 	}
 	return out
 }
@@ -1012,11 +1034,12 @@ func (in *ParkingInput) Resolve(ctx huma.Context) []error {
 
 // Occupancy is the last reported occupancy of a parking site.
 type Occupancy struct {
-	Free       *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces)."`
-	Total      *int      `json:"total" nullable:"true" doc:"Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source."`
-	Percent    *float64  `json:"percent" nullable:"true" minimum:"0" doc:"The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted."`
-	State      string    `json:"state" enum:"free,filling,full,closed,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
-	ObservedAt time.Time `json:"observedAt" doc:"When the occupancy was reported."`
+	Free         *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces)."`
+	Total        *int      `json:"total" nullable:"true" doc:"Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source."`
+	Percent      *float64  `json:"percent" nullable:"true" minimum:"0" doc:"The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted."`
+	State        string    `json:"state" enum:"free,filling,full,closed,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
+	ObservedAt   time.Time `json:"observedAt" doc:"When the occupancy was reported."`
+	SourceFamily string    `json:"sourceFamily" doc:"The source family of the report, which may be another than the site's: a city's static list and its live counts are two sources. Its attribution is in meta.attribution."`
 }
 
 // ParkingListing is one parking site as the platform states it, with or
@@ -1133,7 +1156,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 			item.DistanceM = &d
 		}
 		if o := v.Occupancy; o != nil {
-			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, Percent: o.Percent, State: string(o.State), ObservedAt: o.ObservedAt.UTC()}
+			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, Percent: o.Percent, State: string(o.State), ObservedAt: o.ObservedAt.UTC(), SourceFamily: o.Family}
 		}
 		withheld = withheld || v.TermsRequired
 		out[i] = item

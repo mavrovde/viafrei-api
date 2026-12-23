@@ -4453,6 +4453,13 @@
             "$ref": "#/components/schemas/ChargingAddress",
             "description": "The site's postal address as its operator publishes it; each part null when not published."
           },
+          "alsoFamilies": {
+            "description": "The other families the item credits: the status sources whose reports its points state, the sources of the bays in bay and, under group=place, the sources of the place's other records; their attribution is in meta.attribution. Empty when sourceFamily states everything.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "bay": {
             "additionalProperties": false,
             "description": "The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place.",
@@ -4603,6 +4610,7 @@
           "summary",
           "chargePoints",
           "sourceFamily",
+          "alsoFamilies",
           "slug",
           "address",
           "sourceEnded",
@@ -4648,6 +4656,13 @@
           "address": {
             "$ref": "#/components/schemas/ChargingAddress",
             "description": "The site's postal address as its operator publishes it; each part null when not published."
+          },
+          "alsoFamilies": {
+            "description": "The other families the item credits: the status sources whose reports its points state, the sources of the bays in bay and, under group=place, the sources of the place's other records; their attribution is in meta.attribution. Empty when sourceFamily states everything.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "bay": {
             "additionalProperties": false,
@@ -4897,6 +4912,7 @@
           "summary",
           "chargePoints",
           "sourceFamily",
+          "alsoFamilies",
           "slug",
           "address",
           "sourceEnded",
@@ -18073,6 +18089,10 @@
                   "null"
                 ]
               },
+              "sourceFamily": {
+                "description": "The source family of the report, which may be another than the site's: a city's static list and its live counts are two sources. Its attribution is in meta.attribution.",
+                "type": "string"
+              },
               "state": {
                 "description": "Open enumeration; treat an unknown value as other.",
                 "enum": [
@@ -18099,7 +18119,8 @@
               "total",
               "percent",
               "state",
-              "observedAt"
+              "observedAt",
+              "sourceFamily"
             ],
             "type": [
               "object",
@@ -18455,6 +18476,10 @@
                   "null"
                 ]
               },
+              "sourceFamily": {
+                "description": "The source family of the report, which may be another than the site's: a city's static list and its live counts are two sources. Its attribution is in meta.attribution.",
+                "type": "string"
+              },
               "state": {
                 "description": "Open enumeration; treat an unknown value as other.",
                 "enum": [
@@ -18481,7 +18506,8 @@
               "total",
               "percent",
               "state",
-              "observedAt"
+              "observedAt",
+              "sourceFamily"
             ],
             "type": [
               "object",
@@ -28381,6 +28407,7 @@
                             }
                           ],
                           "sourceFamily": "charge_alpha",
+                          "alsoFamilies": [],
                           "slug": null,
                           "address": {
                             "street": null,
@@ -28481,6 +28508,7 @@
                             }
                           ],
                           "sourceFamily": "charge_alpha",
+                          "alsoFamilies": [],
                           "slug": null,
                           "address": {
                             "street": null,
@@ -28877,6 +28905,7 @@
                           }
                         ],
                         "sourceFamily": "charge_alpha",
+                        "alsoFamilies": [],
                         "slug": null,
                         "address": {
                           "street": null,
@@ -43293,7 +43322,8 @@
                             "total": 229,
                             "percent": null,
                             "state": "free",
-                            "observedAt": "2026-03-29T15:37:54Z"
+                            "observedAt": "2026-03-29T15:37:54Z",
+                            "sourceFamily": "park_alpha"
                           },
                           "termsRequired": false,
                           "sourceFamily": "park_alpha",
@@ -48539,7 +48569,8 @@
                             "total": 231,
                             "percent": null,
                             "state": "free",
-                            "observedAt": "2026-03-29T19:53:27Z"
+                            "observedAt": "2026-03-29T19:53:27Z",
+                            "sourceFamily": "park_alpha"
                           },
                           "termsRequired": false,
                           "sourceFamily": "park_alpha",

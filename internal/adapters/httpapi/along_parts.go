@@ -38,7 +38,7 @@ type AlongWebcam struct {
 type AlongWebcams struct {
 	Outcome   string        `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: cameras listed; empty: none within 1 km of the line; unavailable: the read failed, or the camera list was not checked within three of its cadences (a paused refresh keeps the cameras it holds); timeout: the read did not finish within the part deadline; withheld: the key may not read the camera list."`
 	CheckedAt *time.Time    `json:"lastChecked" nullable:"true" doc:"When the camera list was last checked (UTC); null unless ok or empty."`
-	ViewOn    *string       `json:"viewOn" nullable:"true" format:"uri" doc:"Where a person views the images: the traffic portal of the first source of cameras that names one, null when none does; each camera states its own. The list holds locations only, no image."`
+	ViewOn    string        `json:"viewOn" format:"uri" doc:"Where a person views the images: the traffic portal of the first source of cameras that names one; each camera states its own. The list holds locations only, no image."`
 	Items     []AlongWebcam `json:"items" doc:"The open cameras within 1 km of any point of the motorway's line, nearest first, each once; 20 at most."`
 }
 
@@ -225,7 +225,7 @@ type MotorwayAlongData struct {
 	Borders  *AlongBorders       `json:"borders" doc:"The borders part; null when not asked."`
 	Detours  *AlongSignedDetours `json:"detours" doc:"The detours part; null when not asked."`
 	Lorry    *AlongLorry         `json:"lorryNetwork" doc:"The lorry networks part; null when not asked."`
-	Webcams  *AlongWebcams       `json:"webcams" doc:"The webcams part; null when not asked."`
+	Webcams  *AlongWebcams       `json:"webcams" doc:"The webcams part; null when not asked, and when no source of cameras names a page on which its images are seen."`
 }
 
 // MotorwayAlongEnvelope is the enveloped answer of listMotorwayAlong.
@@ -258,7 +258,11 @@ func alongWebcams(w *roads.Webcams) *AlongWebcams {
 	if w == nil {
 		return nil
 	}
-	out := &AlongWebcams{Outcome: w.Outcome, ViewOn: webcamsViewOn(), Items: make([]AlongWebcam, len(w.Items))}
+	view := webcamsViewOn()
+	if view == nil {
+		return nil // a list of cameras nobody can look through
+	}
+	out := &AlongWebcams{Outcome: w.Outcome, ViewOn: *view, Items: make([]AlongWebcam, len(w.Items))}
 	if w.CheckedAt != nil {
 		t := w.CheckedAt.UTC()
 		out.CheckedAt = &t

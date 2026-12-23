@@ -9,9 +9,12 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // What lies along a motorway: each part asked with its own outcome, the
@@ -64,6 +67,11 @@ func TestTheMotorwayAlongAnswersEachPart(t *testing.T) {
 	assertProblem(t, do(t, unknown, http.MethodGet, "/v1/motorways/A999/along", bearer), 404, "not-found")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A1/along?needs=weather", bearer), 400, "invalid-parameter")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/motorways/A1/along", bearer), 404, "feature-disabled")
+	// no source of cameras names a page to look through them: no part, never one without its address
+	defer answers.Use(answers.Use(answerseed.Set(answers.Registered{Source: "hh_verkehrskameras", Rows: []string{access.RowsWebcam}})))
+	if d = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A1/along", bearer))["data"].(map[string]any); d["webcams"] != nil {
+		t.Errorf("no page to view them on: %v", d["webcams"])
+	}
 }
 
 // The messages and the bridges: each message with its families, words,

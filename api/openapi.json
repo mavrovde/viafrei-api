@@ -11209,7 +11209,7 @@
           },
           "webcams": {
             "additionalProperties": false,
-            "description": "The webcams part; null when not asked.",
+            "description": "The webcams part; null when not asked, and when no source of cameras names a page on which its images are seen.",
             "properties": {
               "items": {
                 "description": "The open cameras within 1 km of any point of the motorway's line, nearest first, each once; 20 at most.",
@@ -11238,12 +11238,9 @@
                 "type": "string"
               },
               "viewOn": {
-                "description": "Where a person views the images: the traffic portal of the first source of cameras that names one, null when none does; each camera states its own. The list holds locations only, no image.",
+                "description": "Where a person views the images: the traffic portal of the first source of cameras that names one; each camera states its own. The list holds locations only, no image.",
                 "format": "uri",
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": "string"
               }
             },
             "required": [

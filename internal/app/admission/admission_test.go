@@ -600,28 +600,51 @@ func TestAFullServiceKeyLeavesTheSiteKeyItsShare(t *testing.T) {
 	}
 }
 
-// Below admits a caller's reads in the tier named, or in its own when that
-// is lower, under a share of their own: one held takes no permit out of the
-// caller's.
-func TestBelowTakesNoPermitOfItsCaller(t *testing.T) {
+// Reads Below are admitted in the tier named, or in their caller's own when
+// that is lower, hold at most their number together, whichever keys ask, take
+// no permit out of a key's share, and are never served before a read of a
+// higher tier, however long they waited.
+func TestBelowTakesNoPermitAnotherWaitsFor(t *testing.T) {
 	req.Covers(t, "RATE-009")
 	s := settings(3)
-	s.PerKey = 1
+	s.PerKey, s.AgingAfter = 2, 0
 	c := admission.New(s, time.Now)
-	ctx := admission.WithCaller(context.Background(), admission.Caller{Tier: admission.Critical, Key: "k"})
-	below := admission.Below(ctx, admission.Bulk)
-	if got := admission.TierOf(below); got != admission.Bulk {
-		t.Errorf("tier %s", got)
+	below := admission.Below(as(admission.Critical, "k"), admission.Standard, 1)
+	if admission.TierOf(below) != admission.Standard || admission.MostOf(below) != 1 || admission.MostOf(as(admission.Critical, "k")) != 0 {
+		t.Errorf("tier %s, most %d", admission.TierOf(below), admission.MostOf(below))
 	}
-	if got := admission.TierOf(admission.Below(below, admission.Standard)); got != admission.Bulk {
+	if got := admission.TierOf(admission.Below(as(admission.Bulk, "k"), admission.Standard, 1)); got != admission.Bulk {
 		t.Errorf("a bulk caller was raised to %s", got)
 	}
-	if none := admission.Below(context.Background(), admission.Bulk); admission.TierOf(none) != admission.Critical {
+	if none := admission.Below(context.Background(), admission.Bulk, 1); admission.TierOf(none) != admission.Critical {
 		t.Error("a read without a caller got a tier")
 	}
-	if keyless := admission.Below(admission.WithCaller(context.Background(), admission.Caller{}), admission.Bulk); admission.TierOf(keyless) != admission.Bulk {
-		t.Error("a caller without a key kept its tier")
+	late := acquire(t, c, below)
+	// The caller's own share is whole.
+	first, second := acquire(t, c, as(admission.Critical, "k")), acquire(t, c, as(admission.Critical, "k"))
+	second()
+	// A permit is free, and another key's late read waits all the same;
+	// then the pool is full and a read of the caller waits behind it.
+	order := make(chan string, 2)
+	wait := func(name string, ctx context.Context) {
+		release, err := c.AcquireRead(ctx)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			order <- name
+			return
+		}
+		order <- name
+		release(true)
 	}
-	defer acquire(t, c, below)()
-	defer acquire(t, c, ctx)()
+	go wait("late", admission.Below(as(admission.Critical, "other"), admission.Standard, 1))
+	waitUntil(t, "the late read waits", func() bool { return c.Snapshot().Waiting[admission.Standard] == 1 })
+	third := acquire(t, c, as(admission.Critical, "k2"))
+	go wait("own", as(admission.Critical, "k3"))
+	waitUntil(t, "the own read waits", func() bool { return c.Snapshot().Waiting[admission.Critical] == 1 })
+	late()
+	if a, b := <-order, <-order; a != "own" || b != "late" {
+		t.Errorf("served %s, then %s", a, b)
+	}
+	first()
+	third()
 }

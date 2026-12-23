@@ -242,8 +242,9 @@ func perfBehaviours() map[string]behaviour {
 		"cache.cards_failed_max_age": {"1s", cardsWithAFailedCard},
 		// An answer that lists nothing is kept this long.
 		"cache.empty_max_age": {"2s", emptyBaysCacheControl},
-		// The tier the cards read last are admitted in.
-		"admission.late_cards_tier": {"standard", lateCardsTier},
+		// The tier the cards read last are admitted in, and their permits.
+		"admission.late_cards_tier":     {"bulk", lateCards},
+		"admission.late_cards_inflight": {"5", lateCards},
 		// The national fuel board's private max-age.
 		"cache.fuel_board": {"30s", fuelBoardCacheControl},
 		// A motorway page's answer is held this long, then this long more
@@ -344,10 +345,11 @@ func emptyBaysCacheControl(t *testing.T, c *config.Config) string {
 type lateFeatures struct {
 	cachedFeatures
 	tier admission.Tier
+	most int
 }
 
 func (f *lateFeatures) CoachDepartures(ctx context.Context, _ access.Record, _ transit.CoachQuery) (features.CoachesAnswer, error) {
-	f.tier = admission.TierOf(ctx)
+	f.tier, f.most = admission.TierOf(ctx), admission.MostOf(ctx)
 	return features.CoachesAnswer{}, nil
 }
 
@@ -358,8 +360,9 @@ func (transitCards) Authenticate(context.Context, string, string) (auth.Principa
 	return auth.Principal{Key: access.Record{ID: "k", Plan: access.Plan{Tier: "critical", Scopes: []access.Scope{"site", "transit"}}}}, nil
 }
 
-// lateCardsTier is the tier the place cards' coaches are read in.
-func lateCardsTier(t *testing.T, c *config.Config) string {
+// lateCards is the tier the place cards' coaches are read in, and the most
+// permits they hold.
+func lateCards(t *testing.T, c *config.Config) string {
 	t.Helper()
 	f := &lateFeatures{}
 	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: transitCards{}, Features: f})
@@ -369,7 +372,7 @@ func lateCardsTier(t *testing.T, c *config.Config) string {
 	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/place-cards?at=1,2", nil)
 	r.Header.Set("Authorization", "Bearer k")
 	h.ServeHTTP(httptest.NewRecorder(), r)
-	return f.tier.String()
+	return fmt.Sprint(f.tier, f.most)
 }
 
 // cardsWithABudget is the status listPlaceCards answers time_budget_ms ms with.

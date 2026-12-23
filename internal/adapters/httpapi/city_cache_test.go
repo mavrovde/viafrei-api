@@ -47,7 +47,7 @@ func (f *tierFeatures) Charging(ctx context.Context, key access.Record, q energy
 func (f *tierFeatures) late(ctx context.Context, name string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.early = f.early || f.open > 0 || f.tiers["charging"] != admission.Standard
+	f.early = f.early || f.open > 0 || f.tiers["charging"] != admission.Critical
 	f.tiers[name] = admission.TierOf(ctx)
 }
 
@@ -72,13 +72,13 @@ func TestTheLastCardsAreReadLastAndBelow(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	f := &tierFeatures{fakeFeatures: everyAnswer(), tiers: map[string]admission.Tier{}}
 	p := featureScopes()
-	p.Key.ID, p.Key.Plan.Tier = "k1", "standard"
+	p.Key.ID, p.Key.Plan.Tier = "k1", "critical"
 	w := do(t, featureHandlerAs(t, config.Defaults(), f, nil, p), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer)
 	if w.Code != http.StatusOK || f.early {
 		t.Errorf("%d, a last card was read before the others ended: %v", w.Code, f.early)
 	}
 	for _, name := range []string{"cityTraffic", "roadContext", "coaches"} {
-		if tier, ok := f.tiers[name]; !ok || tier != admission.Bulk {
+		if tier, ok := f.tiers[name]; !ok || tier != admission.Standard {
 			t.Errorf("%s read %v in tier %s", name, ok, tier)
 		}
 	}

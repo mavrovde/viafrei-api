@@ -416,7 +416,7 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 	}
 	// first are the cards the last ones wait for.
 	var first, wg sync.WaitGroup
-	late := admission.Below(ctx, admission.TierNamed(s.cfg.Admission.LateCardsTier))
+	late := admission.Below(ctx, admission.TierNamed(s.cfg.Admission.LateCardsTier), s.cfg.Admission.LateCardsInflight)
 	for _, i := range cardsOrder() {
 		c := placeCards[i]
 		if c.place && in.Place == "" {

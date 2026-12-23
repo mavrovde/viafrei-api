@@ -113,6 +113,10 @@ func (r *Refusal) Unwrap() error { return ErrOverloaded }
 type Caller struct {
 	Tier Tier
 	Key  string
+	// Most is the most permits the key may hold, when that is less than its
+	// share; 0 leaves the share. Such a caller is what others do without
+	// (Below): no wait promotes it.
+	Most int
 }
 
 type callerKey struct{}
@@ -125,21 +129,26 @@ func WithCaller(ctx context.Context, c Caller) context.Context {
 	return context.WithValue(ctx, callerKey{}, c)
 }
 
+// belowKey is the one key every read Below counts under.
+const belowKey = "|below"
+
 // Below returns ctx whose storage reads are admitted in tier, or in the
-// caller's own when that is lower, and count under a share of their own, not
-// the key's: what an answer can do without waits behind every other read and
-// takes no permit out of its caller's share. A read without a caller stays
-// one.
-func Below(ctx context.Context, tier Tier) context.Context {
+// caller's own when that is lower, and hold at most most permits at once
+// together with every other request's such reads, none of them out of a
+// key's share: what an answer can do without waits behind every read of a
+// higher tier, however long, and leaves the other permits free. A read
+// without a caller stays one.
+func Below(ctx context.Context, tier Tier, most int) context.Context {
 	c, ok := ctx.Value(callerKey{}).(Caller)
 	if !ok {
 		return ctx
 	}
-	if c.Key != "" {
-		c.Key += "|below"
-	}
-	return WithCaller(ctx, Caller{Tier: max(c.Tier, tier), Key: c.Key})
+	return WithCaller(ctx, Caller{Tier: max(c.Tier, tier), Key: belowKey, Most: most})
 }
+
+// MostOf is the most permits the reads under ctx may hold (Below), 0 for
+// reads held to their key's share alone.
+func MostOf(ctx context.Context) int { return callerFrom(ctx).Most }
 
 func callerFrom(ctx context.Context) Caller {
 	c, _ := ctx.Value(callerKey{}).(Caller)
@@ -578,7 +587,7 @@ func (c *Controller) cutHold(now time.Time) time.Duration {
 // effective is the tier a waiter counts as: one higher once it has waited
 // longer than the aging threshold (RATE-010).
 func (c *Controller) effective(w *waiter, now time.Time) Tier {
-	if w.caller.Tier > Critical && now.Sub(w.at) >= c.s.AgingAfter {
+	if w.caller.Tier > Critical && w.caller.Most == 0 && now.Sub(w.at) >= c.s.AgingAfter {
 		return w.caller.Tier - 1
 	}
 	return w.caller.Tier
@@ -602,7 +611,11 @@ func (c *Controller) eligible(w *waiter, now time.Time) bool {
 	if c.inflight[t] >= c.s.Tiers[t].MaxInflight {
 		return false
 	}
-	if w.caller.Key != "" && c.perKey[w.caller.Key] >= c.keyShare(t) {
+	share := c.keyShare(t)
+	if w.caller.Most > 0 {
+		share = min(share, w.caller.Most)
+	}
+	if w.caller.Key != "" && c.perKey[w.caller.Key] >= share {
 		return false
 	}
 	held := 0

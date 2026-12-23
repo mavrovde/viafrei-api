@@ -55802,12 +55802,12 @@
             }
           },
           {
-            "description": "Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way.",
+            "description": "Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. Ask one street at a time: two in one, as in A / B, match no entry of either. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way.",
             "explode": false,
             "in": "query",
             "name": "street",
             "schema": {
-              "description": "Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way.",
+              "description": "Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. Ask one street at a time: two in one, as in A / B, match no entry of either. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way.",
               "examples": [
                 "Am Markt"
               ],

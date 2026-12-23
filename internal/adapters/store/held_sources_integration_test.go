@@ -561,10 +561,17 @@ func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
 	}
 	named("{display,shown}", "true")
 	rows("open again", 1)
-	for _, set := range []string{"display_class = 'withhold'", "audience = 'own'", "terms_gate = 'some-terms-1'", "hold_reason = 'some_reason'"} {
+	for _, set := range []string{"display_class = 'withhold'", "audience = 'own'", "terms_gate = 'some-terms-1'", "hold_reason = 'some_reason'", "origin_restriction = 'some_police'"} {
 		ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+source+`$', false, 'public', 'open')`,
 			`update public.contract_source_rules set `+set+` where pattern = '^`+source+`$'`)
 		rows("its rule: "+set, 0)
+		// A restricted origin holds nothing back: like a share-alike source's,
+		// its rows carry their own credit and are answered by their own name.
+		if strings.HasPrefix(set, "origin_restriction") {
+			if got := warningsAsked(t, st, source); !slices.Equal(got, []string{source}) {
+				t.Errorf("%s: asked by its own name: %q", set, got)
+			}
+		}
 		ownerExec(t, cp, `delete from public.contract_source_rules where pattern = '^`+source+`$'`)
 	}
 	rows("without the rule", 1)

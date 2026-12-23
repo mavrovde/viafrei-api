@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -76,6 +77,11 @@ type fake struct {
 	around    parking.AroundRead
 	aroundErr error
 	gotAround *parking.AroundQuery
+	// forecast is what ParkingForecast reads; forecastErr fails it;
+	// gotForecast is what it was asked.
+	forecast    []parking.ForecastRow
+	forecastErr error
+	gotForecast []string
 	// regFailAt fails the register's read from that call on.
 	regFailAt int
 	provCalls int
@@ -283,6 +289,11 @@ func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ,
 func (f *fake) CarParksAlong(_ context.Context, road string, fams []string) (roads.CarParksAlong, error) {
 	f.gotCarRoad, f.gotCarFams = road, fams
 	return f.carParks, f.carParksErr
+}
+
+func (f *fake) ParkingForecast(_ context.Context, ids []string, dayType string, fams []string, at time.Time) ([]parking.ForecastRow, error) {
+	f.gotForecast = append(slices.Clone(ids), dayType, strings.Join(fams, "+"), at.Format(time.RFC3339))
+	return f.forecast, f.forecastErr
 }
 
 func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.AroundRead, error) {

@@ -151,6 +151,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.plantWebcams(at)
 	g.plantMessages(at)
 	g.plantContext(at)
+	g.plantCity(at)
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
 	g.w.write(crossingRows)

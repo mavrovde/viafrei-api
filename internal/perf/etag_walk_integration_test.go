@@ -51,6 +51,9 @@ func conditionalOps(t *testing.T) map[string]bool {
 // answer (a family withheld from the key) is never stored. An entry that
 // answers with an ETag fails the walk, so the list only shrinks.
 var noETagOnFixture = map[string]string{
+	"listCityTraffic":          "the fixture measures no city street: every target answers no state and no count",
+	"listRoadContext":          "the fixture holds no road context near a target: every one answers none",
+	"listCoachDepartures":      "the fixture holds no coach timetable: every target answers none",
 	"getMapMotorways":          "the fixture draws no motorway line: every target answers an empty layer",
 	"getMapRailStations":       "the fixture holds no station the layer draws: every target answers an empty layer",
 	"getMapStreets":            "the fixture holds no street the layer draws: every band's frame answers an empty layer",

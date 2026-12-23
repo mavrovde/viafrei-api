@@ -1,0 +1,18 @@
+{
+  "title": "City traffic measured around a position",
+  "request": "/v1/city-traffic?at=48.388,7.521\u0026radius_m=1000\u0026limit=2",
+  "attribution": "The states and the counts come from the source families of the roads domain the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "hh_verkehrslage",
+      "hh_verkehrszaehlstellen",
+      "hh_verkehrszaehlung"
+    ]
+  },
+  "status": 200,
+  "response": {}
+}

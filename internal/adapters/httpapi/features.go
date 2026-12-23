@@ -62,6 +62,9 @@ type Features interface {
 	StopFacilities(ctx context.Context, key access.Record, ids []string, limit int) ([]*features.StationFacilities, error)
 	RequestRefresh(ctx context.Context, key access.Record, a refresh.Ask) (refresh.Request, error)
 	Refresh(ctx context.Context, key access.Record, id string) (refresh.Request, error)
+	CityTraffic(ctx context.Context, key access.Record, q roads.CityTrafficQuery) (features.CityTrafficAnswer, error)
+	RoadContext(ctx context.Context, key access.Record, q roads.ContextQuery) (features.RoadContextAnswer, error)
+	CoachDepartures(ctx context.Context, key access.Record, q transit.CoachQuery) (features.CoachesAnswer, error)
 	ParkingBays(ctx context.Context, key access.Record, q parking.BayQuery) (features.BaysAnswer, error)
 	TrainBoard(ctx context.Context, key access.Record, q features.TrainBoardQuery) (features.TrainBoardAnswer, error)
 	Places(ctx context.Context, key access.Record, q places.Query) (features.Answer[places.Place], error)
@@ -151,6 +154,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"ChargingPlace", "address"},
 	{"FuelStation", "address"},
 	{"ChargingSite", "bay"},
+	{"CityCount", "usual"},
 	{"ChargingSite", "sourceEnded"},
 	{"ChargingSitePage", "bay"},
 	{"ChargingSitePage", "sourceEnded"},
@@ -758,7 +762,7 @@ type ChargingSite struct {
 	Address       ChargingAddress      `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
 	SourceEnded   *ChargingSourceEnded `json:"sourceEnded" doc:"Set when the publisher has ended the site's source and the site still answers in the source's grace window, as the site's charging card marks it: such a site states no availability (its points carry none, not even from another source), carries no slug and yields 100 m in the order; a client says the source ended in its place. null for a current source, and under group=place, where place.sourceEnded says it."`
 	Bay           *ChargingBay         `json:"bay" doc:"The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place."`
-	SourceVersion *string              `json:"sourceVersion" nullable:"true" example:"2026-07-01T00:00:16Z" doc:"The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none, and under group=place."`
+	SourceVersion *string              `json:"sourceVersion" nullable:"true" example:"2026-07-01T00:00:16Z" doc:"The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none. It is the publisher's time of these standing data: never the time of a status (chargePoints[].availability.observedAt) nor of the service's own reading. Under group=place that of the place's first record, whose family sourceFamily names."`
 	Terms         ChargeTerms          `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
 }
 
@@ -996,7 +1000,7 @@ type ParkingInput struct {
 	Near
 	TermsAcceptance
 	ParkingFilters
-	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays,nearest_charging" doc:"What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution)."`
+	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays,nearest_charging,forecast" doc:"What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution), forecast (data[].forecast: how full the site's publisher forecasts it to be at this hour, where one does; its family credited in meta.attribution)."`
 	ShareAlike string   `query:"share_alike" enum:"listed,apart" doc:"Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit."`
 }
 
@@ -1034,6 +1038,7 @@ type ParkingListing struct {
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
+	Forecast           *ParkingForecast `json:"forecast,omitempty" doc:"With include=forecast: how full the site's publisher forecasts it to be at this hour; absent when not asked or when none is published for the site."`
 }
 
 // NearestCharging is the charging site nearest a parking site.
@@ -1121,7 +1126,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 		item := ParkingListing{
 			ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: string(v.Kind), Location: position(v.Location),
 			TermsRequired: v.TermsRequired, SourceFamily: v.Family, Amenities: parkingAmenities(v.Amenities), NearbyAmenities: siteNearby(a.Around, i),
-			AlsoSourceFamilies: nonNil(v.Also), Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: nearestCharging(a.Around, i),
+			AlsoSourceFamilies: nonNil(v.Also), Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: nearestCharging(a.Around, i), Forecast: siteForecast(a.Around, i),
 		}
 		if !v.Unranged {
 			d := v.DistanceM
@@ -1177,7 +1182,8 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, Around: true,
-			ShareAlikeApart: in.ShareAlike == "apart", NearestCharging: slices.Contains(in.Include, "nearest_charging"), ChargingRadiusM: s.cfg.Charging.ParkingNearestM})
+			ShareAlikeApart: in.ShareAlike == "apart", NearestCharging: slices.Contains(in.Include, "nearest_charging"), ChargingRadiusM: s.cfg.Charging.ParkingNearestM,
+			Forecast: slices.Contains(in.Include, "forecast")})
 		var bays *features.BaysAnswer
 		bq := parking.BayQuery{At: q.At, Kind: parking.BayKinds[0], RadiusM: parkingDisabledBaysRadiusM, Limit: parkingDisabledBaysLimit}
 		if slices.Contains(in.Include, "disabled_bays") {
@@ -1193,6 +1199,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 		}
 		meta.Query = ParkingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, ParkingFilterQuery: parkingFilterQuery(q)}
 		meta.Around = parkingAround(a.Around, answerLanguage(ctx))
+		noteForecast(ctx, a.Around, a.At)
 		if bays != nil {
 			if meta.Around == nil {
 				meta.Around = &ParkingAround{}
@@ -1375,6 +1382,7 @@ type ParkingSite struct {
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
+	Forecast           *ParkingForecast `json:"forecast,omitempty" doc:"With include=forecast: how full the site's publisher forecasts it to be at this hour; absent when not asked or when none is published for the site."`
 }
 
 // rangedParkingSites are the sites of an answer around a position, each
@@ -1386,7 +1394,7 @@ func rangedParkingSites(a features.Answer[parking.Site]) ([]ParkingSite, bool) {
 		out[i] = ParkingSite{ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: v.Kind, Location: v.Location,
 			DistanceM: a.Items[i].DistanceM, Occupancy: v.Occupancy, TermsRequired: v.TermsRequired, SourceFamily: v.SourceFamily, Amenities: v.Amenities,
 			NearbyAmenities: v.NearbyAmenities, AlsoSourceFamilies: v.AlsoSourceFamilies,
-			Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: v.NearestCharging}
+			Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: v.NearestCharging, Forecast: v.Forecast}
 	}
 	return out, withheld
 }

@@ -376,6 +376,9 @@ type Around struct {
 	// Charging is, per listed site, the charging site nearest it (nil for
 	// a site with none in reach); nil when not asked (Query.NearestCharging).
 	Charging []*NearestCharging
+	// Forecasts is, per listed site, its publisher's forecast (nil for a
+	// site without one); nil when not asked (Query.Forecast).
+	Forecasts []*Forecast
 }
 
 // ShareAlikeBlock is one share-alike family's sites near the position,

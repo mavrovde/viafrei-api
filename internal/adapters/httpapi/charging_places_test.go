@@ -96,7 +96,8 @@ func TestChargingOptionsByPlace(t *testing.T) {
 				AvailableNow *int
 				MaxPowerKw   *float64
 			}
-			Place map[string]any
+			SourceVersion *string
+			Place         map[string]any
 		}
 		Meta struct {
 			Query           map[string]any
@@ -151,6 +152,10 @@ func TestChargingOptionsByPlace(t *testing.T) {
 		if _, ok := p0[absent]; ok {
 			t.Errorf("the first place states %s", absent)
 		}
+	}
+	// The publication time is the first record's own, null when it states none.
+	if d0.SourceVersion != nil || body.Data[1].SourceVersion == nil || *body.Data[1].SourceVersion != "2026-10-01" {
+		t.Errorf("publications %v, %v", d0.SourceVersion, body.Data[1].SourceVersion)
 	}
 	p1 := body.Data[1].Place
 	if p1["address"] != nil || p1["locatedNear"] != "München" || p1["registerReleasedOn"] != "2026-10-01" || body.Data[1].Summary.AvailableNow != nil {

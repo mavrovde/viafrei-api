@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 )
 
@@ -103,16 +104,27 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
  order by k.ord, (x.variant is not distinct from k.prefer) desc, x.distance_m, x.source_feed, x.feature_id`,
 	"float8", "float8", "text[]", "float8[]", "int[]", "timestamptz", "text[]", "boolean[]", "boolean[]", "text[]", "text[]")
 
-// contextArgs are roadContextNear's arguments for the rules.
-func contextArgs(q parking.AroundQuery) []any {
-	n := len(parking.ContextRules)
+// contextArgs are roadContextNear's arguments for the rules at a position.
+func contextArgs(at geo.Point, now time.Time, rules []parking.ContextRule, families []string) []any {
+	n := len(rules)
 	kinds, prefer, flag := make([]string, n), make([]*string, n), make([]*string, n)
 	radii, limits := make([]float64, n), make([]int, n)
 	onePerName, countParts := make([]bool, n), make([]bool, n)
-	for i, r := range parking.ContextRules {
+	for i, r := range rules {
 		kinds[i], radii[i], limits[i], prefer[i], onePerName[i], countParts[i], flag[i] = r.Kind, r.RadiusM, r.Limit, r.Prefer, r.OnePerName, r.CountParts, r.Flag
 	}
-	return []any{q.At.Lon, q.At.Lat, kinds, radii, limits, q.Now, prefer, onePerName, countParts, flag, q.ContextFamilies}
+	return []any{at.Lon, at.Lat, kinds, radii, limits, now, prefer, onePerName, countParts, flag, families}
+}
+
+// contextRow scans a row of roadContextNear.
+func contextRow(r pgx.CollectableRow) (parking.ContextRow, error) {
+	var (
+		v    parking.ContextRow
+		seen time.Time
+	)
+	err := r.Scan(&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged)
+	v.LastSeenAt = seen.UTC()
+	return v, err
 }
 
 // ParkingAround reads what q asks beside a parking list, in one snapshot:
@@ -146,17 +158,9 @@ func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parki
 			errs = append(errs, err)
 		}
 		if q.Context && len(q.ContextFamilies) > 0 {
-			rows, _ := run(ctx, tx, roadContextNear, contextArgs(q)...)
+			rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, parking.ContextRules, q.ContextFamilies)...)
 			var err error
-			out.Context, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ContextRow, error) {
-				var (
-					v    parking.ContextRow
-					seen time.Time
-				)
-				err := r.Scan(&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged)
-				v.LastSeenAt = seen.UTC()
-				return v, err
-			})
+			out.Context, err = pgx.CollectRows(rows, contextRow)
 			errs = append(errs, err)
 		}
 		if len(q.ChargingSites) > 0 && len(q.ChargingFamilies) > 0 {

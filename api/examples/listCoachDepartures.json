@@ -1,0 +1,22 @@
+{
+  "title": "Coach departures around a position",
+  "request": "/v1/coach-departures?at=48.388,7.521\u0026limit=3",
+  "attribution": "The timetable and the predictions come from the source families of the transit domain the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. A share-alike family (shareAlike) carries its offer in shareAlikeOffer, to be shown with the data. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "transit"
+    ],
+    "sources": [
+      "flix-agencies",
+      "flix-routes",
+      "flix-service-dates",
+      "flix-stop-times",
+      "flix-stops",
+      "flix-trip-updates",
+      "flix-trips"
+    ]
+  },
+  "status": 200,
+  "response": {}
+}

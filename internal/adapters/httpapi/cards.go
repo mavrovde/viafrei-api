@@ -97,7 +97,7 @@ var placeCards = []placeCard{
 		return q
 	}},
 	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
-	parkingCard("parking", parking.Query{RadiusM: 5000, Limit: 20}, "include", "nearest_charging"),
+	parkingCard("parking", parking.Query{RadiusM: 5000, Limit: 20}, "include", "nearest_charging,forecast"),
 	parkingCard("lorryParks", parking.Query{RadiusM: 15000, Limit: 3, Kind: "truck"}),
 	parkingCard("restAreas", parking.Query{RadiusM: 15000, Limit: 3, Kind: "rest_area"}),
 	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
@@ -105,6 +105,9 @@ var placeCards = []placeCard{
 	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,sharing,survey")},
 	{name: "speed", op: "listSpeedCameras", path: "/v1/speed-cameras", query: atQuery("radius_m", "5000", "limit", "50")},
 	{name: "bays", op: "listParkingBays", path: "/v1/parking-bays", query: atQuery("kind", "disabled", "radius_m", "1000", "limit", "3")},
+	{name: "cityTraffic", op: "listCityTraffic", path: "/v1/city-traffic", query: atQuery("radius_m", "2000", "limit", "5")},
+	{name: "roadContext", op: "listRoadContext", path: "/v1/road-context", query: atQuery("limit", "3")},
+	{name: "coaches", op: "listCoachDepartures", path: "/v1/coach-departures", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "rules", op: "getDrivingRules", path: "/v1/driving-rules", query: func(at string, in *PlaceCardsInput) url.Values {
 		q := url.Values{"topic": {"lez"}, "at": {at}}
 		if in.City != "" {
@@ -161,18 +164,21 @@ type PlaceCard struct {
 // PlaceCardsData are the cards; a card whose operation failed carries its
 // problem, and the others are answered all the same.
 type PlaceCardsData struct {
-	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."`
-	Weather    PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
-	Parking    PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging."`
-	LorryParks PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`
-	RestAreas  PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
-	Charging   PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
-	Nearby     PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."`
-	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include facilities, sharing and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them, and the bike-sharing stations and free-floating vehicles around the position (data.sharing, within transit.sharing_radius_m, at most transit.sharing_limit stations), as its stations card lists them."`
-	Speed      PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
-	Bays       PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`
-	Rules      PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`
-	Neighbours *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
+	Roads       PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."`
+	Weather     PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
+	Parking     PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging and forecast."`
+	LorryParks  PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`
+	RestAreas   PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
+	Charging    PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
+	Nearby      PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."`
+	Stops       PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include facilities, sharing and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them, and the bike-sharing stations and free-floating vehicles around the position (data.sharing, within transit.sharing_radius_m, at most transit.sharing_limit stations), as its stations card lists them."`
+	Speed       PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
+	Bays        PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`
+	CityTraffic PlaceCard  `json:"cityTraffic" doc:"listCityTraffic at the position, radius_m 2000, limit 5."`
+	RoadContext PlaceCard  `json:"roadContext" doc:"listRoadContext at the position, limit 3."`
+	Coaches     PlaceCard  `json:"coaches" doc:"listCoachDepartures at the position, radius_m 5000, limit 5."`
+	Rules       PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`
+	Neighbours  *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
 }
 
 // PlaceCardsMeta is the meta member of listPlaceCards: the request's, and
@@ -269,6 +275,12 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 				data.Speed = pc
 			case "bays":
 				data.Bays = pc
+			case "cityTraffic":
+				data.CityTraffic = pc
+			case "roadContext":
+				data.RoadContext = pc
+			case "coaches":
+				data.Coaches = pc
 			case "rules":
 				data.Rules = pc
 			default:

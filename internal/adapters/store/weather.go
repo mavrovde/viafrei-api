@@ -324,6 +324,19 @@ func ruledFamilies(expr string) string {
 	return `select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f) where ` + sourceRuled("x.f")
 }
 
+// openFamilies is ruledFamilies without the families whose own facts
+// (source_facts, what a source's configuration states of it) do not let
+// everybody see and use their rows: one not shown, kept to an audience, a
+// class or a terms gate, or licensed for some uses only. A family without
+// facts is described by the register and its rule alone. A share-alike
+// licence holds nothing back here: the answer states it with its offer.
+func openFamilies(expr string) string {
+	return ruledFamilies(expr) + `
+   and not exists (select from public.source_facts o where o.source_id = x.f and not coalesce(o.facts @>
+       '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+         "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}', false))`
+}
+
 // zoneAlive is the platform's freshness gate of a zone source at $3: its last
 // check within three of its own cadences (30 days when it states none), or
 // its refresh paused after a check.

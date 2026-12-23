@@ -51,6 +51,18 @@ func (laterFeatures) TrainBoard(context.Context, access.Record, features.TrainBo
 	return features.TrainBoardAnswer{}, nil
 }
 
+func (laterFeatures) CityTraffic(context.Context, access.Record, roads.CityTrafficQuery) (features.CityTrafficAnswer, error) {
+	return features.CityTrafficAnswer{}, nil
+}
+
+func (laterFeatures) RoadContext(context.Context, access.Record, roads.ContextQuery) (features.RoadContextAnswer, error) {
+	return features.RoadContextAnswer{}, nil
+}
+
+func (laterFeatures) CoachDepartures(context.Context, access.Record, transit.CoachQuery) (features.CoachesAnswer, error) {
+	return features.CoachesAnswer{}, nil
+}
+
 func (laterFeatures) ParkingBays(context.Context, access.Record, parking.BayQuery) (features.BaysAnswer, error) {
 	return features.BaysAnswer{}, nil
 }

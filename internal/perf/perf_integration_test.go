@@ -534,6 +534,15 @@ union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.g
 	if serves("getTrainBoard") {
 		list("train-board", "select distinct station_eva from contract.train_board order by 1 limit 40", "/v1/train-boards/", "?lang=en")
 	}
+	if serves("listCityTraffic") {
+		list("city-traffic", fmt.Sprintf(at, "junction"), "/v1/city-traffic?at=", "")
+	}
+	if serves("listRoadContext") {
+		list("road-context", fmt.Sprintf(at, "junction"), "/v1/road-context?at=", "")
+	}
+	if serves("listCoachDepartures") {
+		list("coaches", fmt.Sprintf(at, "junction"), "/v1/coach-departures?at=", "")
+	}
 	if serves("listParkingBays") {
 		list("parking-bays", fmt.Sprintf(at, "junction"), "/v1/parking-bays?at=", "&radius_m=2000&limit=20")
 	}
@@ -841,6 +850,12 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["charging-site"]
 	case "getTrainBoard":
 		return r.targets["train-board"]
+	case "listCityTraffic":
+		return r.targets["city-traffic"]
+	case "listRoadContext":
+		return r.targets["road-context"]
+	case "listCoachDepartures":
+		return r.targets["coaches"]
 	case "listParkingBays":
 		return r.targets["parking-bays"]
 	case "listStateServiceAlerts":

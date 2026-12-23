@@ -432,7 +432,20 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_places_motorways": casesOf(`select a.a, 100000, 20000, 15000::float8, 8000::float8, 3000::float8 from (values ('{08998002,08998003}'::text[]), ('{08998004}'::text[]), ('{}'::text[]), ('{99999999}'::text[])) a(a)`),
 	// two chargers among the bays and one far, one far alone; now and later;
 	// the bays' family and none (chargingBaysCases)
-	"api_charging_bays": chargingBaysCases,
+	// a point of measured streets and one of none, all and one listed, now
+	// and past the state's age
+	"api_city_states_near": casesOf(`select 4.5::float8, y.y, r.r, l.l, f.f, now() + a.a, 1800::float8, 600::float8 from (values (54.5::float8), (10::float8)) y(y), (values (2000::float8), (60::float8)) r(r), (values (5::bigint), (1::bigint)) l(l),
+  (values ('{berlin_verkehrsdetektion,bonn_verkehrslage,hh_verkehrslage,hh_verkehrszaehlstellen,hh_verkehrszaehlung}'::text[]), ('{}'::text[])) f(f), (values (interval '0'), (interval '1 hour')) a(a)`),
+	"api_city_counts_near": casesOf(`select 4.5::float8, y.y, 1000::float8, l.l, f.f, now() + a.a, 2700::float8, 600::float8, k.k, 7 from (values (54.5::float8), (10::float8)) y(y), (values (5::bigint), (1::bigint)) l(l),
+  (values ('{berlin_verkehrsdetektion,bonn_verkehrslage,hh_verkehrslage,hh_verkehrszaehlstellen,hh_verkehrszaehlung}'::text[]), ('{}'::text[])) f(f), (values (interval '0'), (interval '3 hours')) a(a), (values ('workday'), ('saturday')) k(k)`),
+	"api_city_counts_past": cityPastCases,
+	// the evening of the seed, from the stops and from none, the window short
+	// and long, the predictions current and not
+	"api_coach_departures": casesOf(`select 4.6::float8, y.y, 5000::float8, n.n, n.n + w.w, 20::bigint, f.f, 10800::float8, 300::float8 from (values (54.6::float8), (10::float8)) y(y), (values ('2026-11-10T23:30:00Z'::timestamptz), ('2026-11-10T23:40:00Z')) n(n),
+  (values (interval '6 hours'), (interval '1 hour')) w(w), (values ('{flix-agencies,flix-routes,flix-service-dates,flix-stop-times,flix-stops,flix-trip-updates,flix-trips}'::text[]), ('{}'::text[])) f(f)`),
+	"api_traffic_cameras_near": casesOf(`select 4.7::float8, y.y, 5000::float8, l.l, f.f, now() from (values (54.7::float8), (10::float8)) y(y), (values (5::bigint), (1::bigint)) l(l), (values ('{hh_verkehrskameras}'::text[]), ('{}'::text[])) f(f)`),
+	"api_parking_forecast":     forecastCases,
+	"api_charging_bays":        chargingBaysCases,
 	// sources of bodies, of none and unknown, one alone, none
 	"api_charging_last_bodies": casesOf(`select '{ended_alpha,ended_beta,never_read}'::text[] union all select '{ended_alpha}' union all select '{}'`),
 	// the slugs of stations of a slug and of none, no station, an unknown id
@@ -640,6 +653,13 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	// TestMotorwayCrossingsAreTheInterchangesOfTheRoad plants.
 	// The EV bays of TestTheEVBaysBesideChargersAreTalliedAtTheNearest.
 	"api_charging_bays": platformlessCopy(chargingBaysSeed...),
+	// The rows of the city, coach, road context and forecast reads' tests.
+	"api_city_states_near":     platformlessCopy(cityTrafficSeed...),
+	"api_city_counts_near":     platformlessCopy(cityTrafficSeed...),
+	"api_city_counts_past":     platformlessCopy(cityTrafficSeed...),
+	"api_coach_departures":     platformlessCopy(coachSeed...),
+	"api_traffic_cameras_near": platformlessCopy(contextNearSeed...),
+	"api_parking_forecast":     platformlessCopy(forecastSeed...),
 	// The runs of TestAnEndedSourceLastPublishedAtItsNewestBody.
 	"api_charging_last_bodies": platformlessCopy(lastBodiesSeed...),
 	// Page slugs of three filling stations, as TestFuelPricesAreTheNewestConfirmation plants one.
@@ -821,6 +841,39 @@ func chargingBaysCases(*testing.T, context.Context, *pgx.Conn) [][]any {
 			for _, f := range [][]string{{"dortmund_parksensoren_bays"}, {}} {
 				out = append(out, []any{at[0], at[1], 25.0, t, 10800, f})
 			}
+		}
+	}
+	return out
+}
+
+// cityPastCases are the plan cases of api_city_counts_past: its ids and
+// instants are bound as arrays of their own types.
+func cityPastCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	start := time.Now().Truncate(15*time.Minute).AddDate(0, 0, -1).Add(-15 * time.Minute)
+	starts := []time.Time{start.Add(-15 * time.Minute), start, start.Add(15 * time.Minute)}
+	var out [][]any
+	for _, sites := range [][]int64{{9101, 9102, 9103}, {1}} {
+		for _, length := range []float64{900, 3600} {
+			for _, f := range [][]string{{"hh_verkehrszaehlung"}, {}} {
+				out = append(out, []any{sites, starts, length, f, starts[0]})
+			}
+		}
+	}
+	return out
+}
+
+// forecastCases are the plan cases of api_parking_forecast.
+func forecastCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	var ids []int64
+	if err := c.QueryRow(ctx, "select array_agg(distinct facility_id) from public.parking_forecast_profiles").Scan(&ids); err != nil {
+		t.Fatal(err)
+	}
+	var out [][]any
+	for _, day := range []string{"weekday", "saturday"} {
+		for _, f := range [][]string{{"fc_test"}, {}} {
+			out = append(out, []any{ids, day, f, time.Now()})
 		}
 	}
 	return out

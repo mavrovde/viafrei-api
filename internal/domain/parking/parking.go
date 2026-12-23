@@ -211,6 +211,9 @@ type Query struct {
 	// within ChargingRadiusM (Around.Charging).
 	NearestCharging bool
 	ChargingRadiusM int
+	// Forecast asks for each listed site's own forecast, where its
+	// publisher states one (Around.Forecasts).
+	Forecast bool
 }
 
 // Circle tells whether q asks for the sites of one circle by their distance

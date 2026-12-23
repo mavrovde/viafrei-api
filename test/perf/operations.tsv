@@ -84,3 +84,6 @@ getStateTimeline	near
 listNeighbouringPlaces	lookup
 listPlaceCards	composed
 listNeighbouringPlacesAround	lookup
+listCityTraffic	near
+listRoadContext	near
+listCoachDepartures	near

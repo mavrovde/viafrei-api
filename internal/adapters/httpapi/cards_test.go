@@ -27,18 +27,21 @@ import (
 // cardTargets are the cards of a place page and the request each card's
 // own operation answers, as the site asks it.
 var cardTargets = map[string]string{
-	"roads":      "/v1/road-conditions?at=52.52,13.405&include=lorry&limit=20&place=Berlin&radius_m=5000",
-	"weather":    "/v1/weather-risk?at=52.52,13.405",
-	"parking":    "/v1/parking-options?at=52.52,13.405&include=nearest_charging&limit=20&radius_m=5000",
-	"lorryParks": "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
-	"restAreas":  "/v1/parking-options?at=52.52,13.405&kind=rest_area&limit=3&radius_m=15000",
-	"charging":   "/v1/charging-options?at=52.52,13.405&limit=5&radius_m=5000",
-	"nearby":     "/v1/nearby?at=52.52,13.405&categories=junction,motorways,groceries,health,money,food,lodging,garage,police,toilets&radius_m=15000",
-	"stops":      "/v1/stop-boards?at=52.52,13.405&include=facilities,sharing,survey&radius_m=5000",
-	"speed":      "/v1/speed-cameras?at=52.52,13.405&limit=50&radius_m=5000",
-	"bays":       "/v1/parking-bays?at=52.52,13.405&kind=disabled&limit=3&radius_m=1000",
-	"rules":      "/v1/driving-rules?at=52.52,13.405&city=Berlin&topic=lez",
-	"neighbours": "/v1/places/berlin/neighbours",
+	"roads":       "/v1/road-conditions?at=52.52,13.405&include=lorry&limit=20&place=Berlin&radius_m=5000",
+	"weather":     "/v1/weather-risk?at=52.52,13.405",
+	"parking":     "/v1/parking-options?at=52.52,13.405&include=nearest_charging,forecast&limit=20&radius_m=5000",
+	"lorryParks":  "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
+	"restAreas":   "/v1/parking-options?at=52.52,13.405&kind=rest_area&limit=3&radius_m=15000",
+	"charging":    "/v1/charging-options?at=52.52,13.405&limit=5&radius_m=5000",
+	"nearby":      "/v1/nearby?at=52.52,13.405&categories=junction,motorways,groceries,health,money,food,lodging,garage,police,toilets&radius_m=15000",
+	"stops":       "/v1/stop-boards?at=52.52,13.405&include=facilities,sharing,survey&radius_m=5000",
+	"speed":       "/v1/speed-cameras?at=52.52,13.405&limit=50&radius_m=5000",
+	"bays":        "/v1/parking-bays?at=52.52,13.405&kind=disabled&limit=3&radius_m=1000",
+	"cityTraffic": "/v1/city-traffic?at=52.52,13.405&limit=5&radius_m=2000",
+	"roadContext": "/v1/road-context?at=52.52,13.405&limit=3",
+	"coaches":     "/v1/coach-departures?at=52.52,13.405&limit=5&radius_m=5000",
+	"rules":       "/v1/driving-rules?at=52.52,13.405&city=Berlin&topic=lez",
+	"neighbours":  "/v1/places/berlin/neighbours",
 }
 
 var requestIDs = regexp.MustCompile(`"requestId":"[^"]*"`)
@@ -228,6 +231,9 @@ var cardOps = map[string][]string{
 	"listStopBoards":         {"stops"},
 	"listSpeedCameras":       {"speed"},
 	"listParkingBays":        {"bays"},
+	"listCityTraffic":        {"cityTraffic"},
+	"listRoadContext":        {"roadContext"},
+	"listCoachDepartures":    {"coaches"},
 	"getDrivingRules":        {"rules"},
 	"listNeighbouringPlaces": {"neighbours"},
 }
@@ -262,7 +268,7 @@ func TestEachCardOperationSwitchedOffIsOffAloneAndAsItsCards(t *testing.T) {
 			}
 		})
 	}
-	if len(cardOps) != 10 {
+	if len(cardOps) != 13 {
 		t.Fatalf("card operations %d", len(cardOps))
 	}
 }

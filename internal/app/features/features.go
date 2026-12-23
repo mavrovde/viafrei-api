@@ -78,6 +78,9 @@ type Parking interface {
 	// ParkingAround reads what q asks beside a parking list: the amenities
 	// near each site, OpenStreetMap's car parks and the road context.
 	ParkingAround(ctx context.Context, q parking.AroundQuery) (parking.AroundRead, error)
+	// ParkingForecast returns the forecast bands of the sites ids for the
+	// forecast day type, of the given families, in force at now.
+	ParkingForecast(ctx context.Context, ids []string, dayType string, families []string, now time.Time) ([]parking.ForecastRow, error)
 	// ParkingRoadScope counts the sites q's road list keeps over every
 	// page: of the listed families, with occupancy read from the occupancy
 	// families only and never after now; Ungated counts those of a family
@@ -144,6 +147,11 @@ type Repositories struct {
 	States      States
 	TrainBoards TrainBoards
 	Bays        Bays
+	// CityTraffic, RoadContext and Coaches are the place page's reads beside
+	// its road status and its stop boards.
+	CityTraffic CityTraffic
+	RoadContext RoadContext
+	Coaches     Coaches
 	Pages       Pages
 	Now         Now
 	// Motorways are the motorway page's own reads beside its conditions.
@@ -878,6 +886,16 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 		around.ShareAlike = parking.ShareAlikeBlocks(shared, q.Limit)
 	}
 	credited = append(slices.Clone(credited), aroundFams...)
+	if q.Forecast && len(sites) > 0 {
+		forecasts, fams, err := s.parkingForecasts(ctx, gate, permitted, sites, now)
+		if err != nil {
+			return Answer[parking.Site]{}, err
+		}
+		if around == nil {
+			around = &parking.Around{}
+		}
+		around.Forecasts, credited = forecasts, append(credited, fams...)
+	}
 	if q.Road != "" && gate.Permits(CorridorFamily) {
 		// The corridor is a use of the location-code points, whatever it
 		// found: the platform credits their register on every road search.
@@ -1055,6 +1073,33 @@ func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted
 			if c != nil {
 				fams = append(fams, c.Family)
 			}
+		}
+	}
+	if err := gate.Check(fams); err != nil {
+		return nil, nil, ErrGateViolation
+	}
+	return out, fams, nil
+}
+
+// parkingForecasts reads the publisher's forecast of each listed site for
+// the hour of now, nil for a site it forecasts nothing of, with the families
+// of those stated.
+func (s *Service) parkingForecasts(ctx context.Context, gate access.Gate, permitted []string, sites []parking.Site, now time.Time) ([]*parking.Forecast, []string, error) {
+	ids := make([]string, len(sites))
+	for i, site := range sites {
+		ids[i] = site.ID
+	}
+	dayType, hour := parking.ForecastDay(now)
+	rows, err := s.repos.Parking.ParkingForecast(ctx, ids, dayType, permitted, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	bySite := parking.ForecastsOf(rows, dayType, hour)
+	out := make([]*parking.Forecast, len(sites))
+	var fams []string
+	for i, id := range ids {
+		if out[i] = bySite[id]; out[i] != nil {
+			fams = append(fams, out[i].Family)
 		}
 	}
 	if err := gate.Check(fams); err != nil {

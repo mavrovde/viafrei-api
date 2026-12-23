@@ -225,7 +225,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			ID: lead.Record.Source + ":" + lead.Record.SiteID, Name: &label, Operator: lead.Record.Operator, OperatorKey: operatorKeyOf(lead.Record.Operator),
 			Location: position(lead.Record.Location), DistanceM: int(math.Round(lead.Record.DistanceM)),
 			Access: string(energy.AccessPublic), ChargePoints: []ChargePoint{}, SourceFamily: lead.Record.Source,
-			Slug: lead.Record.Slug, Address: *addressOf(lead.Record),
+			Slug: lead.Record.Slug, Address: *addressOf(lead.Record), SourceVersion: lead.Record.SourceVersion,
 		}
 		place := ChargingPlace{SiteID: lead.Record.SiteID, Address: addressOf(lead.Record), SourceEnded: lead.Ended,
 			Status: placeStatus(p), Price: placePrice(p), Connectors: placeConnectors(p, a.Lang)}

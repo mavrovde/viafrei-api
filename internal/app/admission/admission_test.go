@@ -602,8 +602,8 @@ func TestAFullServiceKeyLeavesTheSiteKeyItsShare(t *testing.T) {
 
 // Reads Below are admitted in the tier named, or in their caller's own when
 // that is lower, hold at most their number together, whichever keys ask, take
-// no permit out of a key's share, and are never served before a read of a
-// higher tier, however long they waited.
+// no permit out of a key's share, and are never served before another read,
+// however long they waited.
 func TestBelowTakesNoPermitAnotherWaitsFor(t *testing.T) {
 	req.Covers(t, "RATE-009")
 	s := settings(3)
@@ -637,7 +637,7 @@ func TestBelowTakesNoPermitAnotherWaitsFor(t *testing.T) {
 		release(true)
 	}
 	go wait("late", admission.Below(as(admission.Critical, "other"), admission.Standard, 1))
-	waitUntil(t, "the late read waits", func() bool { return c.Snapshot().Waiting[admission.Standard] == 1 })
+	waitUntil(t, "the late read waits", func() bool { return c.Snapshot().Late == 1 })
 	third := acquire(t, c, as(admission.Critical, "k2"))
 	go wait("own", as(admission.Critical, "k3"))
 	waitUntil(t, "the own read waits", func() bool { return c.Snapshot().Waiting[admission.Critical] == 1 })
@@ -647,4 +647,73 @@ func TestBelowTakesNoPermitAnotherWaitsFor(t *testing.T) {
 	}
 	first()
 	third()
+}
+
+// One key's late reads keep no other key's from their turn, and take neither
+// a place in a tier's queue nor the estimate of its reads.
+func TestLateReadsOfOneKeyStarveNobody(t *testing.T) {
+	req.Covers(t, "RATE-009", "RATE-016")
+	s := settings(4)
+	for i := range s.Tiers {
+		s.Tiers[i].QueueLen, s.Tiers[i].MaxWait = 3, 5*time.Second
+	}
+	c := admission.New(s, time.Now)
+	lateOf := func(key string) context.Context {
+		return admission.Below(as(admission.Critical, key), admission.Standard, 2)
+	}
+	first, second := acquire(t, c, lateOf("busy")), acquire(t, c, lateOf("busy"))
+	order := make(chan string, 8)
+	served := make(chan func(bool), 8)
+	wait := func(name string, ctx context.Context) {
+		release, err := c.AcquireRead(ctx)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			return
+		}
+		order <- name
+		served <- release
+	}
+	// The busy key fills its own queue: one more is refused, another key's is not.
+	for i := range 3 {
+		go wait("busy", lateOf("busy"))
+		waitUntil(t, "the busy key waits", func() bool { return c.Snapshot().Late == i+1 })
+	}
+	if _, err := c.AcquireRead(lateOf("busy")); !errors.Is(err, admission.ErrOverloaded) {
+		t.Errorf("a full late queue: %v", err)
+	}
+	go wait("quiet", lateOf("quiet"))
+	waitUntil(t, "the quiet key waits", func() bool { return c.Snapshot().Late == 4 })
+	// Ordinary standard reads: the two free permits, then their own queue whole.
+	a, b := acquire(t, c, as(admission.Standard, "x")), acquire(t, c, as(admission.Standard, "y"))
+	for i := range 3 {
+		go wait("ordinary", as(admission.Standard, "z"))
+		waitUntil(t, "an ordinary read waits", func() bool { return c.Snapshot().Waiting[admission.Standard] == i+1 })
+	}
+	if _, err := c.AcquireRead(as(admission.Standard, "z")); !errors.Is(err, admission.ErrOverloaded) {
+		t.Errorf("a full standard queue: %v", err)
+	}
+	// Whichever permit is freed, the ordinary reads go first, then the key
+	// that holds fewest late permits, though it asked last.
+	first()
+	a()
+	b()
+	for range 3 {
+		if got := <-order; got != "ordinary" {
+			t.Errorf("served %s before an ordinary read", got)
+		}
+	}
+	(<-served)(true)
+	if got := <-order; got != "quiet" {
+		t.Errorf("served %s before the key that holds none", got)
+	}
+	second()
+	for range 3 {
+		(<-served)(true)
+	}
+	for range 3 {
+		if got := <-order; got != "busy" {
+			t.Errorf("served %s", got)
+		}
+		(<-served)(true)
+	}
 }

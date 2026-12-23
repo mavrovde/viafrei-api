@@ -99,3 +99,40 @@ func TestATimeBudgetChangesNoCard(t *testing.T) {
 		}
 	})
 }
+
+// An answer cut to its caller's time that misses only last cards keeps a
+// validator and the short max-age of a failed card, and is another than the
+// whole one; one that misses any other card is kept by nobody.
+func TestACutThatMissesOnlyTheLastCardsIsKeptShortly(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	_, api := humatest.New(t)
+	var slow atomic.Bool
+	s := &server{cfg: config.Defaults(), features: stubFeatures{}, now: time.Now, at: time.Now, log: slog.New(slog.DiscardHandler),
+		cards: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if slow.Load() && strings.HasPrefix(r.URL.Path, "/v1/coach-departures") {
+				time.Sleep(800 * time.Millisecond)
+			}
+			w.Header().Set("ETag", `W/"`+r.URL.Path+`"`)
+			w.Header().Set("Cache-Control", "private, max-age=60")
+			_, _ = w.Write([]byte(`{"data":[]}`))
+		})}
+	registerPlaceCards(api, s, huma.Operation{OperationID: "listPlaceCards", Method: http.MethodGet, Path: "/v1/place-cards", Responses: map[string]*huma.Response{},
+		Middlewares: huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
+			c, cancel := context.WithTimeout(ctx.Context(), s.cfg.Deadline.Request)
+			defer cancel()
+			next(huma.WithContext(ctx, c))
+		}}})
+	synctest.Test(t, func(t *testing.T) {
+		const target = "/v1/place-cards?at=52.52,13.405&time_budget_ms=500"
+		whole := api.Get(target).Header().Get("ETag")
+		slow.Store(true)
+		cut := api.Get(target)
+		tag := cut.Header().Get("ETag")
+		if !strings.Contains(cut.Body.String(), `"coaches":{"status":503,`) || !strings.Contains(cut.Body.String(), `"cityTraffic":{"status":200,`) ||
+			tag == "" || tag == whole || cut.Header().Get("Cache-Control") != "private, max-age=15" {
+			t.Errorf("%v %s", cut.Header(), cut.Body)
+		}
+		time.Sleep(s.cfg.Deadline.Request)
+		synctest.Wait()
+	})
+}

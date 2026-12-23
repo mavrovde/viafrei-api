@@ -307,6 +307,7 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 		etag, cc := cardsValidator(answers, int(s.cfg.Cache.CardsFailedMaxAge.Seconds()))
 		if short {
 			// Cut to one caller's time: nobody keeps it, nor its validator.
+			// Without a last card alone it is kept as one with a failed card.
 			etag, cc = "", noStore
 		}
 		out := &PlaceCardsOutput{Status: http.StatusOK, ETag: etag, CacheControl: cc, Vary: varyOn}
@@ -397,7 +398,8 @@ type cardHeadersKey struct{}
 // nil is a card not asked.
 //
 // Bounded, it waits for them until the instant given and answers those not
-// ready then as the deadline's own problem; short says that one was not. The
+// ready then as the deadline's own problem; short says that one was not that
+// is not of the last (placeCard.last), which are missing first by design. The
 // reads themselves are never cut to that time: a card's read may be the one
 // identical requests wait for, and what it keeps is kept for all of them, so
 // each goes on to its end within the request's deadline.
@@ -485,7 +487,8 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 		if path != "" && got[i] == nil {
 			w := &cardWriter{header: http.Header{}}
 			writeProblem(w, newProblem(cardContext(ctx, path), SlugDeadlineExhausted, "The card was not ready within time_budget_ms.", 1))
-			got[i], short = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}, true
+			got[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
+			short = short || !placeCards[i].last
 		}
 	}
 	s.logFailedCards(ctx, got)

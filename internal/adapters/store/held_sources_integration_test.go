@@ -157,8 +157,10 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 
 // TestASourceHeldByItsFactsEndsTheAnswersBefore: the facts of a source are
 // part of the register's fingerprint and of both of its probes, so an
-// answer read before a source was held back, or let go, is current no more;
-// facts written again unchanged end nothing.
+// answer read before a source was held back, or let go, is current no more.
+// What the facts say beside that ends nothing: a new commit, hash or cadence
+// of the configuration, or the same facts again. A rule changed alone moves
+// both too.
 func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
@@ -182,8 +184,16 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	stateFacts(t, cp, source, "{display,shown}", "true")
 	open, openProbe := register(), probe()
 	stateFacts(t, cp, source, "{display,shown}", "true")
+	ownerExec(t, cp, `update public.source_facts set config_commit = repeat('c', 40), config_sha256 = repeat('9', 64), updated_at = now(),
+	   facts = facts || '{"config_commit": "cccc", "config_sha256": "9999", "unit": "u", "cadence_s": 60, "enabled": true}' where source_id = '`+source+`'`)
 	if register() != open || probe() != openProbe {
-		t.Error("facts written again unchanged moved the register")
+		t.Error("a new commit and hash of the configuration moved the register")
+	}
+	for _, c := range [][2]string{{"{display,audience}", `"own"`}, {"{licence,use_classes}", `["consumer"]`}, {"{licence,consumer_answers_only}", "true"}, {"{licence,no_redistribution}", "true"}} {
+		stateFacts(t, cp, source, c[0], c[1])
+		if register() == open || probe() == openProbe {
+			t.Errorf("%s = %s left the register as it was", c[0], c[1])
+		}
 	}
 	stateFacts(t, cp, source, "{display,shown}", "false")
 	if register() == open || probe() == openProbe {
@@ -192,5 +202,10 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	ownerExec(t, cp, `delete from public.source_facts where source_id = '`+source+`'`)
 	if v := register(); v == open {
 		t.Error("facts taken away left the register as it was")
+	}
+	before := probe()
+	ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+source+`$', false, 'public', 'withhold')`)
+	if probe() == before {
+		t.Error("a rule left the probe as it was")
 	}
 }

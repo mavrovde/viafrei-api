@@ -945,3 +945,22 @@ A look-up took 9 to 13 µs. The other cities' rows ask no look-up, and since the
 zone is no longer told, München's ask none either (not measured again). The time of
 the whole statement varied more between two runs of one form than between the
 forms.
+
+## City traffic, road context, coaches and the parking forecast (2026-12-23)
+
+Measured on production, read only, 08:17 to 09:11 Berlin time, one
+EXECUTE under `EXPLAIN (ANALYZE, BUFFERS)` with a custom plan. The tables of
+the statements marked owner are readable to api_reader only from the database
+release in `database.pin`, so they ran as the database owner; the others as
+api_reader. Each statement decides its sources once (openFamilies: the source
+rule and the source's own facts), by key, and keeps its index reads.
+
+| statement | asked by | role | explain | rows | what it reads |
+|-|-|-|-|-|-|
+| api_coach_departures | listCoachDepartures | owner | Hamburg 187 to 255 ms, Frankfurt 288 ms, Karlsruhe 164 ms, Berlin 144 ms, München 172 ms; 18 to 32 ms read again | 5 to 20 | the stops' position index, then a range of seconds a service day of each stop's departures |
+| api_city_states_near | listCityTraffic | owner | Hamburg, 2 km, 96 ms | 5 | the segments' position index, each segment's state by its key |
+| api_city_counts_near | listCityTraffic | api_reader | Hamburg 51 ms | 15 | the counting sites' position index, counts and profiles by site |
+| api_city_counts_past | listCityTraffic | owner | Hamburg, 14 sites, 28 days, 19 to 64 ms | 126 | each day's partition by site, measure and interval |
+| api_road_context_near | listRoadContext | api_reader | Karlsruhe 44 ms, Hamburg 33 ms | 5 | the open context rows' position index, once a kind |
+| api_traffic_cameras_near | listRoadContext | api_reader | Hamburg 21 ms | 5 | the open cameras |
+| api_parking_forecast | listParkingOptions include=forecast | api_reader | 20 München sites 6 ms | 200 | the forecast bands of the listed sites |

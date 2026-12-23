@@ -21,7 +21,7 @@ var placePageStatements = []string{
 	"api_lorry_place_sevas", "api_motorway_meets", "api_motorway_summary", "api_motorways", "api_nearby_junctions_gazetteer",
 	"api_nearby_junctions_osm", "api_nearby_motorways", "api_nearby_need_food", "api_nearby_need_garage",
 	"api_nearby_need_groceries", "api_nearby_need_health", "api_nearby_need_lodging", "api_nearby_need_money",
-	"api_nearby_need_police", "api_nearby_need_toilets", "api_parking_circles", "api_parking_forecast", "api_parking_near_families", "api_parking_nearby_osm",
+	"api_nearby_need_police", "api_nearby_need_toilets", "api_parking_circles", "api_parking_forecast", "api_parking_lands_address", "api_parking_lands_centroid", "api_parking_near_families", "api_parking_nearby_osm",
 	"api_parking_nearest_charging", "api_parking_osm_near", "api_parking_road_context",
 	"api_place_by_id", "api_place_neighbours", "api_platform_access", "api_provenance", "api_provenance_all",
 	"api_provenance_fresh", "api_provenance_static", "api_provenance_static_probe", "api_register_probe", "api_road", "api_road_context_near", "api_road_coverage",

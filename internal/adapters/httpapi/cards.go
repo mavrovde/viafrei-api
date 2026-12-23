@@ -38,9 +38,10 @@ type placeCard struct {
 	query func(at string, in *PlaceCardsInput) url.Values
 	// place: only with a place (its path names it).
 	place bool
-	// last: read when every other card has ended, in the tier
-	// admission.late_cards_tier, so it costs no other card its answer.
-	last bool
+	// late: read with the others, but in the tier admission.late_cards_tier
+	// and behind every other waiting read (admission.Below), so it costs no
+	// other card its answer.
+	late bool
 	// parking is a parking list's circle and kind, the query's own: the
 	// cards' lists are read together (features.WithParkingTogether).
 	parking *parking.Query
@@ -108,9 +109,9 @@ var placeCards = []placeCard{
 	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,sharing,survey")},
 	{name: "speed", op: "listSpeedCameras", path: "/v1/speed-cameras", query: atQuery("radius_m", "5000", "limit", "50")},
 	{name: "bays", op: "listParkingBays", path: "/v1/parking-bays", query: atQuery("kind", "disabled", "radius_m", "1000", "limit", "3")},
-	{name: "cityTraffic", last: true, op: "listCityTraffic", path: "/v1/city-traffic", query: atQuery("radius_m", "2000", "limit", "5")},
-	{name: "roadContext", last: true, op: "listRoadContext", path: "/v1/road-context", query: atQuery("limit", "3")},
-	{name: "coaches", last: true, op: "listCoachDepartures", path: "/v1/coach-departures", query: atQuery("radius_m", "5000", "limit", "5")},
+	{name: "cityTraffic", late: true, op: "listCityTraffic", path: "/v1/city-traffic", query: atQuery("radius_m", "2000", "limit", "5")},
+	{name: "roadContext", late: true, op: "listRoadContext", path: "/v1/road-context", query: atQuery("limit", "3")},
+	{name: "coaches", late: true, op: "listCoachDepartures", path: "/v1/coach-departures", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "rules", op: "getDrivingRules", path: "/v1/driving-rules", query: func(at string, in *PlaceCardsInput) url.Values {
 		q := url.Values{"topic": {"lez"}, "at": {at}}
 		if in.City != "" {
@@ -119,20 +120,6 @@ var placeCards = []placeCard{
 		return q
 	}},
 	{name: "neighbours", op: "listNeighbouringPlaces", path: "/v1/places/{placeId}/neighbours", place: true, query: func(string, *PlaceCardsInput) url.Values { return url.Values{} }},
-}
-
-// cardsOrder is the order the cards are started in, as their indexes in
-// placeCards: the last ones behind every other.
-func cardsOrder() []int {
-	var order, last []int
-	for i, c := range placeCards {
-		if c.last {
-			last = append(last, i)
-		} else {
-			order = append(order, i)
-		}
-	}
-	return append(order, last...)
 }
 
 // cardOperations are the operations the cards are answered by.
@@ -388,18 +375,20 @@ func cardsHeaders(ctx huma.Context, next func(huma.Context)) {
 
 type cardHeadersKey struct{}
 
-// readCards asks every card of in at once, the last ones (placeCard.last)
-// when every other has ended and below its tier, through the cards' own
-// operations under this request's key, its admission (at most
-// admission.cards_inflight permits held at once), one shared read of the
-// sources' attribution and one of the three parking lists. The cards share the request's deadline unchanged:
+// readCards asks every card of in at once, the late ones (placeCard.late)
+// below its tier and within a bound of their own, so a late read that waits
+// holds no other card back, through the cards' own operations under this
+// request's key, its admission (at most admission.cards_inflight permits held
+// at once, and as many by the late ones), one shared read of the sources'
+// attribution and one of the three parking lists. The cards share the
+// request's deadline unchanged:
 // admission takes deadline.reserve off it once, for each storage read, as
 // for any request's read, and that is the time left to write the answer.
 // nil is a card not asked.
 //
 // Bounded, it waits for them until the instant given and answers those not
 // ready then as the deadline's own problem; short says that one was not that
-// is not of the last (placeCard.last), which are missing first by design. The
+// is not a late one (placeCard.late), which are missing first by design. The
 // reads themselves are never cut to that time: a card's read may be the one
 // identical requests wait for, and what it keeps is kept for all of them, so
 // each goes on to its end within the request's deadline.
@@ -416,11 +405,9 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 		defer mu.Unlock()
 		answers[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
 	}
-	// first are the cards the last ones wait for.
-	var first, wg sync.WaitGroup
-	late := admission.Below(ctx, admission.TierNamed(s.cfg.Admission.LateCardsTier), s.cfg.Admission.LateCardsInflight)
-	for _, i := range cardsOrder() {
-		c := placeCards[i]
+	var wg sync.WaitGroup
+	late := admission.WithBound(admission.Below(ctx, admission.TierNamed(s.cfg.Admission.LateCardsTier), s.cfg.Admission.LateCardsInflight), s.cfg.CardsBound())
+	for i, c := range placeCards {
 		if c.place && in.Place == "" {
 			continue
 		}
@@ -435,17 +422,10 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 		path := strings.Replace(c.path, "{placeId}", in.Place, 1)
 		paths[i] = path
 		ctx := ctx
-		if c.last {
+		if c.late {
 			ctx = late
-		} else {
-			first.Add(1)
 		}
 		wg.Go(func() {
-			if c.last {
-				first.Wait()
-			} else {
-				defer first.Done()
-			}
 			// A route context of its own: the request's is listPlaceCards'.
 			rctx := context.WithValue(cardContext(ctx, path), chi.RouteCtxKey, chi.NewRouteContext())
 			r, _ := http.NewRequestWithContext(rctx, http.MethodGet, path+"?"+q.Encode(), nil)
@@ -488,7 +468,7 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 			w := &cardWriter{header: http.Header{}}
 			writeProblem(w, newProblem(cardContext(ctx, path), SlugDeadlineExhausted, "The card was not ready within time_budget_ms.", 1))
 			got[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
-			short = short || !placeCards[i].last
+			short = short || !placeCards[i].late
 		}
 	}
 	s.logFailedCards(ctx, got)

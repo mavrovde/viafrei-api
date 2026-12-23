@@ -140,12 +140,28 @@ func WithCaller(ctx context.Context, c Caller) context.Context {
 // permits free. Such reads count under a share of their key's own, apart from
 // its other reads, and the key that holds the fewest is served first, so no
 // key keeps another's from their turn. A read without a caller stays one.
+// What others wait for is read under Own.
 func Below(ctx context.Context, tier Tier, most int) context.Context {
 	c, ok := ctx.Value(callerKey{}).(Caller)
 	if !ok {
 		return ctx
 	}
-	return WithCaller(ctx, Caller{Tier: max(c.Tier, tier), Key: c.Key + "|below", Most: most})
+	below := WithCaller(ctx, Caller{Tier: max(c.Tier, tier), Key: c.Key + "|below", Most: most})
+	return context.WithValue(below, ownKey{}, ctx)
+}
+
+type ownKey struct{}
+
+// Own returns ctx whose storage reads are admitted as they were before Below,
+// under the caller's own tier, share and bound (WithBound), or ctx itself
+// when it is not Below: a read that other reads wait for (one in flight for
+// everybody who asks) must not wait behind them.
+func Own(ctx context.Context) context.Context {
+	before, ok := ctx.Value(ownKey{}).(context.Context)
+	if !ok || !callerFrom(ctx).late() {
+		return ctx
+	}
+	return context.WithValue(WithCaller(ctx, callerFrom(before)), boundKey{}, before.Value(boundKey{}))
 }
 
 // MostOf is the most permits the reads under ctx may hold (Below), 0 for

@@ -33,12 +33,8 @@ func TestATimeBudgetChangesNoCard(t *testing.T) {
 		cards: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			asked.Store(r.URL.String(), true)
 			end, _ := r.Context().Deadline()
-			want := cfg.Deadline.Request
-			switch r.URL.Path {
-			case "/v1/city-traffic", "/v1/road-context", "/v1/coach-departures":
-				want -= slow // read when every other card has ended
-			}
-			if left := time.Until(end); left != want {
+			// every card, a late one too, is asked at once
+			if left := time.Until(end); left != cfg.Deadline.Request {
 				t.Errorf("%s has %s left", r.URL, left)
 			}
 			if strings.HasPrefix(r.URL.Path, "/v1/stop-boards") {
@@ -100,10 +96,10 @@ func TestATimeBudgetChangesNoCard(t *testing.T) {
 	})
 }
 
-// An answer cut to its caller's time that misses only last cards keeps a
+// An answer cut to its caller's time that misses only late cards keeps a
 // validator and the short max-age of a failed card, and is another than the
 // whole one; one that misses any other card is kept by nobody.
-func TestACutThatMissesOnlyTheLastCardsIsKeptShortly(t *testing.T) {
+func TestACutThatMissesOnlyLateCardsIsKeptShortly(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	_, api := humatest.New(t)
 	var slow atomic.Bool

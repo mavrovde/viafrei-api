@@ -22,24 +22,27 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// tierFeatures notes the tier the first and the last cards are read in, and
-// whether a last one was read while an other was not yet answered.
+// tierFeatures notes the tier a card and the late ones are read in; the card
+// ends once every late one is read.
 type tierFeatures struct {
 	*fakeFeatures
 	mu    sync.Mutex
-	open  int
-	early bool
 	tiers map[string]admission.Tier
+	lates sync.WaitGroup
+	alone bool // the card ended before the late ones were read
 }
 
 func (f *tierFeatures) Charging(ctx context.Context, key access.Record, q energy.Query) (features.Answer[energy.Site], error) {
+	read := make(chan struct{})
+	go func() { f.lates.Wait(); close(read) }()
+	alone := false
+	select {
+	case <-read:
+	case <-ctx.Done():
+		alone = true
+	}
 	f.mu.Lock()
-	f.open++
-	f.tiers["charging"] = admission.TierOf(ctx)
-	f.mu.Unlock()
-	time.Sleep(20 * time.Millisecond)
-	f.mu.Lock()
-	f.open--
+	f.alone, f.tiers["charging"] = alone, admission.TierOf(ctx)
 	f.mu.Unlock()
 	return f.fakeFeatures.Charging(ctx, key, q)
 }
@@ -47,8 +50,8 @@ func (f *tierFeatures) Charging(ctx context.Context, key access.Record, q energy
 func (f *tierFeatures) late(ctx context.Context, name string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.early = f.early || f.open > 0 || f.tiers["charging"] != admission.Critical
 	f.tiers[name] = admission.TierOf(ctx)
+	f.lates.Done()
 }
 
 func (f *tierFeatures) CityTraffic(ctx context.Context, key access.Record, q roads.CityTrafficQuery) (features.CityTrafficAnswer, error) {
@@ -66,16 +69,17 @@ func (f *tierFeatures) CoachDepartures(ctx context.Context, key access.Record, q
 	return f.fakeFeatures.CoachDepartures(ctx, key, q)
 }
 
-// The cards read last start when every other has ended, and their reads are
+// The late cards are read together with the others, and their reads are
 // admitted below the request's tier.
-func TestTheLastCardsAreReadLastAndBelow(t *testing.T) {
+func TestTheLateCardsAreReadWithTheOthersAndBelow(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	f := &tierFeatures{fakeFeatures: everyAnswer(), tiers: map[string]admission.Tier{}}
+	f.lates.Add(3)
 	p := featureScopes()
 	p.Key.ID, p.Key.Plan.Tier = "k1", "critical"
 	w := do(t, featureHandlerAs(t, config.Defaults(), f, nil, p), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer)
-	if w.Code != http.StatusOK || f.early {
-		t.Errorf("%d, a last card was read before the others ended: %v", w.Code, f.early)
+	if w.Code != http.StatusOK || f.alone || f.tiers["charging"] != admission.Critical {
+		t.Errorf("%d, the late cards waited for another: %v, which was read in %s", w.Code, f.alone, f.tiers["charging"])
 	}
 	for _, name := range []string{"cityTraffic", "roadContext", "coaches"} {
 		if tier, ok := f.tiers[name]; !ok || tier != admission.Standard {

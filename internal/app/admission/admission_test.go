@@ -717,3 +717,40 @@ func TestLateReadsOfOneKeyStarveNobody(t *testing.T) {
 		(<-served)(true)
 	}
 }
+
+// A late read that waits holds none of its request's bounded permits when it
+// has a bound of its own, and Own admits a read others wait for as the
+// request's: it passes the late ones, in the request's tier, share and bound.
+func TestOwnIsTheReadBeforeBelow(t *testing.T) {
+	req.Covers(t, "RATE-009")
+	s := settings(3)
+	s.PerKey = 3
+	c := admission.New(s, time.Now)
+	ctx := admission.WithBound(as(admission.Critical, "k"), 1)
+	if admission.Own(ctx) != ctx {
+		t.Error("a read not below was changed")
+	}
+	below := admission.WithBound(admission.Below(ctx, admission.Standard, 1), 2)
+	late := acquire(t, c, below)
+	ended := make(chan error, 1)
+	waiting, stop := context.WithCancel(below)
+	go func() { _, err := c.AcquireRead(waiting); ended <- err }()
+	waitUntil(t, "a second late read waits", func() bool { return c.Snapshot().Late == 1 })
+	own := admission.Own(below)
+	if admission.TierOf(own) != admission.Critical || admission.MostOf(own) != 0 {
+		t.Errorf("tier %s, most %d", admission.TierOf(own), admission.MostOf(own))
+	}
+	read := acquire(t, c, own)
+	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	if _, err := c.AcquireRead(short); err == nil {
+		t.Error("the own read took none of the request's bound")
+	}
+	read()
+	acquire(t, c, ctx)()
+	stop()
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("the late read: %v", err)
+	}
+	late()
+}

@@ -242,7 +242,7 @@ func perfBehaviours() map[string]behaviour {
 		"cache.cards_failed_max_age": {"1s", cardsWithAFailedCard},
 		// An answer that lists nothing is kept this long.
 		"cache.empty_max_age": {"2s", emptyBaysCacheControl},
-		// The tier the cards read last are admitted in, and their permits.
+		// The tier the late cards are admitted in, and their permits.
 		"admission.late_cards_tier":     {"bulk", lateCards},
 		"admission.late_cards_inflight": {"5", lateCards},
 		// The national fuel board's private max-age.

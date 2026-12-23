@@ -7,6 +7,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -55,6 +56,9 @@ func TestStorageIsAskedOnlyWhereSomethingMayLie(t *testing.T) {
 	}
 	if got, err := s.CityCounts(context.Background(), q, nil, nil); err != nil || got.Sites != nil || got.Sections != 0 {
 		t.Errorf("counts %v %v", got, err)
+	}
+	if got, err := s.CoachDepartures(context.Background(), transit.CoachQuery{At: far, RadiusM: 5000}, nil); err != nil || got.Departures != nil || got.Predicting != nil {
+		t.Errorf("coaches %v %v", got, err)
 	}
 	at = at.Add(time.Minute)
 	if !s.mayHold(coveredStreets, far, 100) {

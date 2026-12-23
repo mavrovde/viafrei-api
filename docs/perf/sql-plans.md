@@ -986,3 +986,10 @@ run of a window not read before: Berlin 255 ms, München 155 ms, Hamburg
 77 ms, Frankfurt 67 ms, Dresden 97 ms; 19 to 103 ms read again; planning 30
 to 108 ms once a connection. Berlin's own first window could not be made cold
 a second time.
+
+Since 2.24.0 the cut is made before the timetable is joined at all: of each
+stop, service day and clock the earliest departures alone, as many as the list
+holds, are read in the order of the stop's departures' index, and trips, days,
+routes and operators are looked up for those (coachDue); where no coach stop
+lies within the radius nothing is read (db.covered_snapshot_ttl). The rows are
+the same (TestCoachDeparturesAreThoseOfTheReadThatJoinsThemAll).

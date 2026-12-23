@@ -54,6 +54,52 @@ func coachColumns(a string) string {
 		"trip_short_name", "route_type", "agency_name", "timetable", "planned"}, `, `+a+`.`)
 }
 
+// coachDue is the step name of coachDepartures: the departures whose seconds
+// lie in seconds and whose planned instant meets planned. The step soon keeps
+// the earliest $6 alone of each stop, service day and clock, with those that
+// leave in the same second: its rows are read in the order of the stop's
+// departures' index, and no trip, day, route or operator is looked up past
+// them. The list, cut to $6 by the planned instant, holds none of the others.
+// Within one day and clock the seconds and the instants have one order, so
+// the cut is made on the seconds. A trip's last stop is left out before it.
+//
+//nolint:misspell // materialized is the SQL keyword
+func coachDue(name, seconds, planned string) string {
+	last, cut := "", "offset 0"
+	if name == "soon" {
+		last = `
+         and exists (select from domains.transit_stop_times_odbl l
+                      where l.trip_id = st.trip_id and l.feed_version = st.feed_version and l.closed_at is null and l.source_id = any((select f.f from fams f)::text[])
+                        and l.stop_sequence > st.stop_sequence)`
+		cut = `order by st.departure_s
+       fetch first (select $6::bigint) rows with ties`
+	}
+	x := strings.NewReplacer("x.planned", coachDepartsAt("win.day", "win.tz", "st.departure_s"))
+	return name + ` as materialized (
+  select near.source_id, near.external_id as stop_id, near.stop_name, near.geom, near.metres, win.day,
+         x.trip_id, x.stop_sequence, x.feed_version, x.route_short_name, x.trip_short_name, x.route_type, x.agency_name, x.timetable, x.planned
+    from near
+    join win on win.hi >= 0
+    cross join lateral (
+      select st.trip_id, st.stop_sequence, st.feed_version, r.route_short_name, t.trip_short_name, r.route_type, a.agency_name,
+             array[st.source_id, t.source_id, d.source_id, r.source_id, a.source_id]::text[] as timetable,
+             ` + coachDepartsAt("win.day", "win.tz", "st.departure_s") + ` as planned
+        from domains.transit_stop_times_odbl st
+        join ` + coachTable("transit_trips_odbl", "t") + ` and t.external_id = st.trip_id and t.feed_version = st.feed_version
+        join ` + coachTable("transit_service_dates_odbl", "d") + ` and d.service_id = t.service_id and d.service_date = win.day and d.feed_version = t.feed_version
+        join ` + coachTable("transit_routes_odbl", "r") + ` and r.external_id = t.route_id and r.feed_version = t.feed_version
+        cross join lateral (
+          select g.source_id, g.agency_name, g.agency_timezone from domains.transit_agencies_odbl g
+           where g.feed_version = t.feed_version and g.closed_at is null and g.source_id = any((select f.f from fams f)::text[]) and (r.agency_id is null or g.external_id = r.agency_id)
+           order by g.external_id limit 1) a
+       where st.stop_id = near.external_id and st.feed_version = near.feed_version and st.closed_at is null and st.source_id = any((select f.f from fams f)::text[])
+         and ` + seconds + ` and coalesce(st.pickup_type, 0) <> 1
+         and a.agency_timezone = win.tz
+         and ` + x.Replace(planned) + ` and ` + x.Replace(`x.planned < (select $5::timestamptz)`) + last + `
+       ` + cut + `) x
+)`
+}
+
 // coachDepartures reads the departures of the share-alike coach timetable
 // (its own tables, joined to no other) from the stops within $3 m of
 // ($1, $2), every table of it of the families $7 its source facts leave
@@ -70,7 +116,7 @@ func coachColumns(a string) string {
 // The stops come first, by their position index; the window is a range of
 // seconds per service day (two days back: a coach can be on the road that
 // long), so each stop is one range of its departures' index. The list is
-// limited before anything is looked up for its rows: those still to leave
+// limited before anything is looked up for its rows (coachDue): those still to leave
 // by their planned time, which no prediction takes off the list, and apart
 // from them those already due, each judged by its prediction.
 //
@@ -90,38 +136,18 @@ live as materialized (
      and (c.checked_at > (select $4::timestamptz) - make_interval(secs => greatest(3 * coalesce(c.cadence_s, 0), (select $9::float8))) or (c.paused and c.checked_at is not null))
 ),
 win as materialized (
-  select d.day,
-         floor(min(extract(epoch from (select $4::timestamptz) - `+coachDepartsAt("d.day", "z.tz", "0")+`)) - (select $8::float8))::int as lo,
-         ceil(max(extract(epoch from (select $5::timestamptz) - `+coachDepartsAt("d.day", "z.tz", "0")+`)))::int as hi
-    from (select ((select $4::timestamptz) at time zone 'UTC')::date + g.g as day from generate_series(-2, 1) g(g)) d
-    cross join (select distinct a.agency_timezone as tz from domains.transit_agencies_odbl a where a.closed_at is null and a.source_id = any((select f.f from fams f)::text[])) z
-   group by d.day
+  select d.day, z.tz, floor(d.now_s)::int as now_s, floor(min(d.now_s) over (partition by d.day) - (select $8::float8))::int as lo, ceil(max(d.end_s) over (partition by d.day))::int as hi
+    from (select distinct a.agency_timezone as tz from domains.transit_agencies_odbl a
+           where a.closed_at is null and a.agency_timezone is not null and a.source_id = any((select f.f from fams f)::text[])) z
+    cross join lateral (select g.day, extract(epoch from (select $4::timestamptz) - `+coachDepartsAt("g.day", "z.tz", "0")+`) as now_s,
+                               extract(epoch from (select $5::timestamptz) - `+coachDepartsAt("g.day", "z.tz", "0")+`) as end_s
+                          from (select ((select $4::timestamptz) at time zone 'UTC')::date + n.n as day from generate_series(-2, 1) n(n)) g) d
 ),
-due as materialized (
-  select near.source_id, near.external_id as stop_id, near.stop_name, near.geom, near.metres, win.day,
-         x.trip_id, x.stop_sequence, x.feed_version, x.route_short_name, x.trip_short_name, x.route_type, x.agency_name, x.timetable, x.planned
-    from near
-    join win on win.hi >= 0
-    cross join lateral (
-      select st.trip_id, st.stop_sequence, st.feed_version, r.route_short_name, t.trip_short_name, r.route_type, a.agency_name,
-             array[st.source_id, t.source_id, d.source_id, r.source_id, a.source_id]::text[] as timetable,
-             `+coachDepartsAt("win.day", "a.agency_timezone", "st.departure_s")+` as planned
-        from domains.transit_stop_times_odbl st
-        join `+coachTable("transit_trips_odbl", "t")+` and t.external_id = st.trip_id and t.feed_version = st.feed_version
-        join `+coachTable("transit_service_dates_odbl", "d")+` and d.service_id = t.service_id and d.service_date = win.day and d.feed_version = t.feed_version
-        join `+coachTable("transit_routes_odbl", "r")+` and r.external_id = t.route_id and r.feed_version = t.feed_version
-        cross join lateral (
-          select g.source_id, g.agency_name, g.agency_timezone from domains.transit_agencies_odbl g
-           where g.feed_version = t.feed_version and g.closed_at is null and g.source_id = any((select f.f from fams f)::text[]) and (r.agency_id is null or g.external_id = r.agency_id)
-           order by g.external_id limit 1) a
-       where st.stop_id = near.external_id and st.feed_version = near.feed_version and st.closed_at is null and st.source_id = any((select f.f from fams f)::text[])
-         and st.departure_s between win.lo and win.hi and coalesce(st.pickup_type, 0) <> 1
-      offset 0) x
-   where x.planned < (select $5::timestamptz)
-),
+`+coachDue("soon", `st.departure_s between greatest(win.lo, win.now_s) and win.hi`, `x.planned >= (select $4::timestamptz)`)+`,
+`+coachDue("late", `st.departure_s between win.lo and least(win.hi, win.now_s + 1)`, `x.planned < (select $4::timestamptz)`)+`,
 ahead as materialized (
   select `+coachColumns("c")+`, e.destination
-    from (select `+coachColumns("due")+` from due where due.planned >= (select $4::timestamptz) order by due.planned, due.metres, due.trip_id offset 0) c
+    from (select `+coachColumns("due")+` from soon due order by due.planned, due.metres, due.trip_id offset 0) c
     cross join lateral `+coachEnd+`
    order by c.planned, c.metres, c.trip_id
    limit (select $6::bigint)
@@ -132,7 +158,7 @@ listed as materialized (
     left join lateral `+coachSaid+` on true
   union all
   select `+coachColumns("c")+`, e.destination, u.said_by, u.delay_s, u.expected_at, u.observed_at, false
-    from (select `+coachColumns("due")+` from due where due.planned < (select $4::timestamptz) offset 0) c
+    from (select `+coachColumns("due")+` from late due offset 0) c
     cross join lateral `+coachSaid+`
     cross join lateral `+coachEnd+`
    where not u.cancelled and coalesce(u.expected_at, c.planned + make_interval(secs => u.delay_s)) >= (select $4::timestamptz)
@@ -147,8 +173,12 @@ select l.source_id, l.stop_id, l.stop_name, st_y(l.geom), st_x(l.geom), round(l.
  limit (select $6::bigint)`,
 	"float8", "float8", "float8", "timestamptz", "timestamptz", "bigint", "text[]", "float8", "float8")
 
-// CoachDepartures reads the departures q asks for (features.Coaches).
+// CoachDepartures reads the departures q asks for (features.Coaches); where
+// no coach stops (mayHold) there is none, and nothing is read.
 func (s *Store) CoachDepartures(ctx context.Context, q transit.CoachQuery, families []string) (transit.CoachRead, error) {
+	if !s.mayHold(coveredCoaches, q.At, float64(q.RadiusM)) {
+		return transit.CoachRead{}, nil
+	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.CoachRead, error) {
 		var out transit.CoachRead
 		rows, _ := run(ctx, tx, coachDepartures, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Now, q.Now.Add(q.Window), q.Limit, families,

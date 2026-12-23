@@ -31,18 +31,12 @@ cross join lateral (select coalesce(`+factOf("x", "answers")+` is not null, fals
 order by s.source_ref`)
 
 // AnswersRelease is the release of viafrei-database whose schema keeps the
-// answers of the sources that register none; the service does not start
-// on an older one (CheckAnswers).
+// answers of the sources that register none; on an older one the register
+// cannot be read (ErrAnswersMissing), so the service is never ready.
 const AnswersRelease = "0.36.0"
 
-// answersStated is whether any source states how it is answered; it fails on
-// a database older than AnswersRelease.
-var answersStated = named("api_answers_stated", `select exists (select from source_register g where g.answers is not null and g.may_translate is not null)`)
-
-// ErrAnswersMissing is a database older than AnswersRelease, or one whose
-// sources state no answers yet: on the defaults alone no text would be
-// translated and no plan told from a closure.
-var ErrAnswersMissing = errors.New("store: no source states how it is answered: this release needs viafrei-database " + AnswersRelease + " and the answers of its sources, written from configuration")
+// ErrAnswersMissing is a database older than AnswersRelease.
+var ErrAnswersMissing = errors.New("store: this release needs viafrei-database " + AnswersRelease + ", which keeps how the sources are answered")
 
 // WithAnswers makes every read of the register hand how the sources are
 // answered to use (answers.Use in the service). A read that fails hands
@@ -72,31 +66,35 @@ func (s *Store) readAnswers(ctx context.Context, tx pgx.Tx, terms []access.Terms
 		return answersMissing(err)
 	}
 	set, wrong := answers.NewSet(read)
+	lacking := set.Lacking(s.answersMin)
+	lost := len(lacking) > 0
+	if lost {
+		// Values are written all at once and never all taken away: this is a
+		// loss, not a statement. The last ones known stay, on the
+		// restricting side; at a start none is known, and every source that
+		// states none is restricted in each fact that can be.
+		set, wrong = answers.NewSet(answers.Restricted(read, s.answersUse.Load()))
+	}
+	if was := s.answersLost.Swap(lost); lost && (say || !was) {
+		s.log.Error("store: how the sources are answered is lost from the database; the last known values are kept and nothing of them is translated, a source without one is answered on the restricting side: write the values again",
+			slog.Any("lacking", lacking))
+	}
 	if say {
 		for _, source := range slices.Sorted(maps.Keys(wrong)) {
 			s.log.Warn("store: a source registers answers facts that are not of their form; their defaults are used",
 				slog.String("family", source), slog.Any("facts", wrong[source]))
 		}
 	}
+	s.answersUse.Store(set)
 	if s.useAnswers != nil {
 		s.useAnswers(set)
 	}
 	return nil
 }
 
-// CheckAnswers is ErrAnswersMissing on a database older than AnswersRelease or
-// one whose sources state no answers, the service's check at its start; nil
-// when the database cannot be asked, which readiness reports.
-func (s *Store) CheckAnswers(ctx context.Context) error {
-	stated, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (bool, error) {
-		var v bool
-		return v, answersMissing(runRow(ctx, tx, answersStated).Scan(&v))
-	})
-	if errors.Is(err, ErrAnswersMissing) || err == nil && !stated {
-		return ErrAnswersMissing
-	}
-	return nil
-}
+// AnswersStated reports whether the last read of the register found the
+// sources' answers in the database (answers.Set.Lacking), not lost.
+func (s *Store) AnswersStated() bool { return s.regRead.Load() && !s.answersLost.Load() }
 
 // answersMissing is err, as ErrAnswersMissing when it is of a column the
 // database does not have.

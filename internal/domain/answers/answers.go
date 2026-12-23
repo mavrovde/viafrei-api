@@ -414,7 +414,9 @@ type Parties struct{ Source, Role, Property []string }
 
 // source is one source of a set.
 type source struct {
-	facts     Facts
+	facts Facts
+	// stated is the object the facts were read from; nil when none was.
+	stated    []byte
 	translate bool
 	rows      []string
 }
@@ -425,7 +427,7 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 	s := &Set{sources: make(map[string]source, len(registered)), reading: map[string][]string{}}
 	wrong := map[string][]string{}
 	for _, r := range registered {
-		v := source{facts: Defaults(r.Source), translate: r.MayTranslate, rows: r.Rows}
+		v := source{facts: Defaults(r.Source), stated: r.Answers, translate: r.MayTranslate, rows: r.Rows}
 		if r.Answers != nil {
 			var bad []string
 			if v.facts, bad = Read(r.Source, r.Answers); len(bad) > 0 {
@@ -486,6 +488,53 @@ func (v source) readBy(answer string) bool {
 		return events && f.Police != PoliceNone
 	}
 	return events && f.Scope == ScopeNational
+}
+
+// Lacking are the things no source states though answers rest on them, each
+// by its fact, and "answers" when fewer than minPercent of the sources state
+// any; empty when the set is whole. One that is not whole is of a database
+// whose values were not written, or were lost (Restricted): a plan would pass
+// as a closure, a warning under the wrong name.
+func (s *Set) Lacking(minPercent int) []string {
+	var out []string
+	stated := len(s.which(func(v source) bool { return v.stated != nil }))
+	if stated == 0 || stated*100 < minPercent*len(s.sources) {
+		out = append(out, "answers")
+	}
+	for _, need := range []struct {
+		fact string
+		is   func(f Facts) bool
+	}{
+		{"role " + RoleWarnings, func(f Facts) bool { return f.Role == RoleWarnings }},
+		{"role " + RoleSweep, func(f Facts) bool { return f.Role == RoleSweep }},
+		{"motorway_operator", func(f Facts) bool { return f.MotorwayOperator }},
+		{"plan " + PlansOnly, func(f Facts) bool { return f.Plan == PlansOnly }},
+		{"planned_for", func(f Facts) bool { return f.PlannedFor != nil }},
+		{"police", func(f Facts) bool { return f.Police != PoliceNone }},
+	} {
+		if len(s.which(func(v source) bool { return need.is(v.facts) })) == 0 {
+			out = append(out, need.fact)
+		}
+	}
+	return out
+}
+
+// Restricted are the registered facts of a set that is not whole (Lacking):
+// a source that states none is answered as it stated in before, the set
+// answered by until now, else on the restricting side of every fact (Read of
+// no object); its text is not translated either way.
+func Restricted(registered []Registered, before *Set) []Registered {
+	out := slices.Clone(registered)
+	for i, r := range out {
+		if r.Answers != nil {
+			continue
+		}
+		out[i].Answers, out[i].MayTranslate = []byte("null"), false
+		if before != nil && before.sources[r.Source].stated != nil {
+			out[i].Answers = before.sources[r.Source].stated
+		}
+	}
+	return out
 }
 
 // Copies are the sources whose rows repeat another's, and of whom; its

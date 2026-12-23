@@ -1,7 +1,5 @@
 package store
 
-import "github.com/mavrovde/viafrei-api/internal/domain/access"
-
 // The city roadworks of a place, as the platform's place answers read them:
 // Hamburg's Bauweiser sites and the cities' and Länder's open roadworks
 // portals. The statement reads the stores' own tables and applies the
@@ -140,29 +138,3 @@ const worksListed = `,
                                   where w.source_id = k.f and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
                                   order by w.external_id limit 1) w on true
                   where k.f = s.c2))`
-
-// rowKinds is, of the family ref, the kinds of rows it has that say which
-// answers read it (access.Terms.Rows). A large table is asked for the family's
-// first row by its key's order, so its index answers: as an exists, a table of
-// one source is scanned whole for every other family (lorry_sevas, 246 MB on
-// prod: past 5 s, 2026-12-23). A small one is read once for all families.
-func rowKinds(ref string) string {
-	return `array(select '` + access.RowsRoadEvents + `' where exists (select from road_events e where e.source_feed = ` + ref + ` and e.deleted_at is null)
-             union all select '` + access.RowsCityWorks + `' where (select w.site_id from opendata_roadworks w where w.source_feed = ` + ref + ` order by w.site_id limit 1) is not null
-                                    or ` + ref + ` in (select w.source_id from domains.road_works w)
-             union all select '` + access.RowsStopSurvey + `' where exists (select from bfrk_stops b where b.source_feed = ` + ref + `)
-             union all select '` + access.RowsLorry + `sevas' where (select l.feature_key from lorry_sevas l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
-             union all select '` + access.RowsLorry + `ivm' where (select l.feature_key from lorry_ivm l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
-             union all select '` + access.RowsLorry + `hb' where (select l.feature_key from lorry_hb l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
-             union all select '` + access.RowsLorry + `city' where (select l.feature_key from lorry_city l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
-             union all select '` + access.RowsLongLorry + `' where ` + ref + ` in (select l.source_feed from lorry_long_network l)
-             union all select c.kind from (select distinct c.source_feed, c.kind from road_context_features c
-                                            where c.closed_at is null and c.kind in ('` + access.RowsBorderCrossing + `', '` + access.RowsMotorwayDetour + `')) c
-                        where c.source_feed = ` + ref + `
-             union all select '` + access.RowsMotorwayDetour + `' where ` + ref + ` in (select d.source_feed from bw_detours d)
-             union all select '` + access.RowsWebcam + `' where ` + ref + ` in (select c.source_feed from hh_cameras c)
-             union all select '` + access.RowsMeasured + `' where ` + ref + ` in (select l.source_feed from los_sites l union all select l.source_feed from los_state l)
-             union all select '` + access.RowsMeasuredLanes + `' where ` + ref + ` in (select l.source_feed from los_lane_sites l union all select l.source_feed from los_lane_state l)
-             union all select '` + access.RowsPlatform + `' where ` + ref + ` in (select a.source_feed from station_accessibility a)
-             union all select '` + access.RowsRoadStation + `' where ` + ref + ` in (select s.source_feed from road_weather_stations s) order by 1)`
-}

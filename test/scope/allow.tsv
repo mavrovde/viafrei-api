@@ -408,3 +408,4 @@ vocabulary	internal/adapters/store/held_sources_integration_test.go	ingest	the s
 denylist	internal/fixtures/planted_city.go	-	owner decision 2026-11-23: the city traffic, coach and road context rows are carried by no relation of the read contract, so they are written to the platform's tables directly (cityRows), and this file names them
 denylist	internal/adapters/store/source_answers_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/invented_sources_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/row_kinds.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

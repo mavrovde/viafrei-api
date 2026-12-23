@@ -716,12 +716,18 @@ func textRows(ctx context.Context, tx pgx.Tx, sql string, args []any) ([]string,
 
 func sorted(rows []string) []string { s := slices.Clone(rows); slices.Sort(s); return s }
 
-// FactFields are the paths of the facts of a source the register read and
-// openFamilies ask for.
-func FactFields() []string {
-	out := make([]string, len(factFields))
+// FactField is one fact of a source the register read and openFamilies ask
+// for: whether it restricts, and whether it is then null or any text.
+type FactField struct {
+	Path            string
+	Restricts, Text bool
+}
+
+// FactFields are the facts of factFields.
+func FactFields() []FactField {
+	out := make([]FactField, len(factFields))
 	for i, f := range factFields {
-		out[i] = f.path
+		out[i] = FactField{f.path, f.stated != "", f.stated == factText}
 	}
 	return out
 }

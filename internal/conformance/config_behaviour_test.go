@@ -20,9 +20,11 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/logging"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -79,6 +81,14 @@ func (r slowReader) ContractVersion(ctx context.Context) (string, error) {
 		return "", ctx.Err()
 	}
 }
+
+// readNotAnswered is a source register read, on a database that does not
+// state how the sources are answered.
+type readNotAnswered struct{}
+
+func (readNotAnswered) RegisterRead() bool      { return true }
+func (readNotAnswered) RegisterRefreshed() bool { return true }
+func (readNotAnswered) AnswersStated() bool     { return false }
 
 func behaviours() map[string]behaviour {
 	return map[string]behaviour{
@@ -254,6 +264,13 @@ func behaviours() map[string]behaviour {
 		"health.ready_timeout": {"1s", func(t *testing.T, c *config.Config) string {
 			expected, _ := health.ExpectedVersion("", dbcontract.ContractVersion)
 			return fmt.Sprint(health.NewChecker(slowReader{600 * time.Millisecond}, expected, c.Health.ReadyTimeout).Check(context.Background()).Ready)
+		}},
+		"health.answers_wait": {"0s", func(t *testing.T, c *config.Config) string {
+			expected, _ := health.ExpectedVersion("", dbcontract.ContractVersion)
+			return fmt.Sprint(health.NewChecker(slowReader{}, expected, c.Health.ReadyTimeout).WithRegister(readNotAnswered{}, c.Health.AnswersWait, time.Now).Check(context.Background()).Ready)
+		}},
+		"health.answers_min_percent": {"100", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(answerseed.Set(answers.Registered{Source: "silent"}).Lacking(c.Health.AnswersMinPercent))
 		}},
 		"health.probe_timeout": {"100ms", probeVerdict},
 		"health.listen_addr": {"localhost:9098", func(t *testing.T, c *config.Config) string {

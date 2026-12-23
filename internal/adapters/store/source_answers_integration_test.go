@@ -4,12 +4,16 @@ package store_test
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -66,28 +70,24 @@ func TestTheAnswersOfASourceAreReadWhileTheServiceRuns(t *testing.T) {
 	before := got
 	ownerExec(t, cp, `alter table public.source_register rename column may_translate to may_translate_gone`)
 	defer ownerExec(t, cp, `alter table public.source_register rename column may_translate_gone to may_translate`)
-	if err := st.CheckAnswers(bounded(t)); err != store.ErrAnswersMissing { //nolint:errorlint // the very error, for the log line at the start
-		t.Errorf("start check: %v", err)
-	}
-	ownerExec(t, cp, `update public.source_register set answers = '{"rank": 5}' where source_id = (select min(source_id) from public.source_register)`)
-	if _, err := st.Register(bounded(t)); err == nil || got != before {
+	if _, err := st.Register(bounded(t)); !errors.Is(err, store.ErrAnswersMissing) || got != before {
 		t.Errorf("a failed read: %v, replaced %v", err, got != before)
 	}
 }
 
 // TestTheRegisterAnswersTheOlderSourcesAsItsValuesState: every older source is
 // answered as the values written into its register row state; with none
-// written the start check says so.
+// written the register does not find them (TestLostAnswersAreNoOutage).
 func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	var got *answers.Set
-	st, cp := private(t)
+	st, _ := private(t)
 	st.WithAnswers(func(s *answers.Set) { got = s })
 	if _, err := st.Register(bounded(t)); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.CheckAnswers(bounded(t)); err != nil {
-		t.Errorf("start check: %v", err)
+	if !st.AnswersStated() || !st.RegisterRead() || !st.RegisterRefreshed() {
+		t.Errorf("stated %t, read %t, refreshed %t", st.AnswersStated(), st.RegisterRead(), st.RegisterRefreshed())
 	}
 	want := answerseed.Set()
 	for _, r := range answerseed.Registered() {
@@ -100,8 +100,118 @@ func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 			t.Errorf("%s reads %v, want %v", a, got.Reading(a), want.Reading(a))
 		}
 	}
-	ownerExec(t, cp, `update public.source_register set answers = null`)
-	if err := st.CheckAnswers(bounded(t)); err != store.ErrAnswersMissing { //nolint:errorlint // the very error, for the log line at the start
-		t.Errorf("no source states its answers: %v", err)
+}
+
+// TestLostAnswersAreNoOutage: the values taken from the database while the
+// service runs, or before it starts: every read of the register succeeds. The
+// running one keeps what it knew and translates nothing of it; the one that
+// starts answers on the restricting side; both say so, and the values
+// written again are taken at the next read. One source's values are not
+// enough.
+func TestLostAnswersAreNoOutage(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	st, cp := private(t)
+	st.WithReferenceVersions(0)
+	var (
+		got    *answers.Set
+		logged bytes.Buffer
+	)
+	st.WithLogger(slog.New(slog.NewTextHandler(&logged, nil))).WithAnswers(func(s *answers.Set) { got = s })
+	read := func(st *store.Store) {
+		t.Helper()
+		if _, err := st.Register(bounded(t)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(st)
+	const plans, translated = "roadworks_akd", "autobahn"
+	whole := got
+	if !st.AnswersStated() || whole.Of(plans).Plan != answers.PlansOnly {
+		t.Fatal("the values are not whole")
+	}
+	for _, lose := range []string{`update public.source_register set answers = null, may_translate = false`,
+		`update public.source_register set answers = '{"rank": 5}' where source_id = (select min(source_id) from public.source_register)`} {
+		ownerExec(t, cp, lose)
+		read(st)
+		if st.AnswersStated() || got.Of(plans).Plan != answers.PlansOnly || got.MayTranslate(plans) || !slices.Equal(got.Reading(answers.ReadRoadStatus)[1:3], whole.Reading(answers.ReadRoadStatus)[1:3]) {
+			t.Errorf("lost while running: stated %t, %+v", st.AnswersStated(), got.Of(plans))
+		}
+	}
+	if !strings.Contains(logged.String(), "lost") {
+		t.Errorf("the loss is not logged: %s", logged.String())
+	}
+	started := storeWith(t, cp.ReaderURL).WithAnswers(func(s *answers.Set) { got = s })
+	read(started)
+	if started.AnswersStated() || !started.RegisterRead() || !got.Of(translated).ClosureInText || !got.Of(translated).NeverTranslate || !slices.Contains(got.Reading(answers.ReadRoadStatus), translated) {
+		t.Errorf("lost before the start: stated %t, read %t, %+v", started.AnswersStated(), started.RegisterRead(), got.Of(translated))
+	}
+	ownerExec(t, cp, answerseed.SQL())
+	read(st)
+	if !st.AnswersStated() || got.Of(translated).ClosureInText != whole.Of(translated).ClosureInText {
+		t.Error("the values written again are not taken")
+	}
+}
+
+// TestATableThatCannotBeReadCostsItsOwnRowsAlone: the service's role loses a
+// table that only says which sources an answer reads: the register is read,
+// the sources known to have rows in it keep them, the other tables' are read
+// anew, and it is told. A service that starts then does not know them.
+func TestATableThatCannotBeReadCostsItsOwnRowsAlone(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	st, cp := private(t)
+	st.WithReferenceVersions(0)
+	stateFacts(t, cp, invented, "{display,shown}", "true")
+	ownerExec(t, cp, lorryRowOf("lorry_city", "restriction", ", kind", ", 'ban'"))
+	rows := func(st *store.Store) []string {
+		t.Helper()
+		reg, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return reg[slices.IndexFunc(reg, func(v access.Terms) bool { return v.Family == invented })].Rows
+	}
+	city := access.RowsLorry + "city"
+	if got := rows(st); !slices.Equal(got, []string{city}) || !st.RegisterRefreshed() {
+		t.Fatalf("rows %v, refreshed %t", got, st.RegisterRefreshed())
+	}
+	ownerExec(t, cp, `revoke select on public.lorry_city from api_reader`, eventOf(invented))
+	if got := rows(st); !slices.Equal(got, []string{city, access.RowsRoadEvents}) || st.RegisterRefreshed() {
+		t.Errorf("without the table: rows %v, refreshed %t", got, st.RegisterRefreshed())
+	}
+	started := storeWith(t, cp.ReaderURL)
+	if got := rows(started); !slices.Equal(got, []string{access.RowsRoadEvents}) || started.RegisterRefreshed() {
+		t.Errorf("a new service without the table: rows %v, refreshed %t", got, started.RegisterRefreshed())
+	}
+	ownerExec(t, cp, `grant select on public.lorry_city to api_reader`)
+	if got := rows(st); !slices.Equal(got, []string{city, access.RowsRoadEvents}) || !st.RegisterRefreshed() {
+		t.Errorf("the table again: rows %v, refreshed %t", got, st.RegisterRefreshed())
+	}
+}
+
+// TestTheReaderMayRunEveryStatement: each statement of the store, asked for
+// its generic plan by the service's own role, on the database as released:
+// the server checks every table's and column's grant then. A comparison as
+// the owner does not see a missing one.
+func TestTheReaderMayRunEveryStatement(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	ctx := lapped(t)
+	conn, err := pgx.Connect(ctx, db.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	var role string
+	if err := conn.QueryRow(ctx, `select current_user`).Scan(&role); err != nil || role != "api_reader" {
+		t.Fatalf("asked as %q, %v", role, err)
+	}
+	reads := store.NamedReads()
+	if len(reads) < 200 {
+		t.Fatalf("only %d statements", len(reads))
+	}
+	for _, r := range reads {
+		// The simple protocol: the text's parameters stay unbound.
+		if _, err := conn.PgConn().Exec(ctx, "explain (generic_plan, costs off) "+r.SQL).ReadAll(); err != nil {
+			t.Errorf("%s: %v", r.Name, err)
+		}
 	}
 }

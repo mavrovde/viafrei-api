@@ -175,8 +175,15 @@ func (s *Store) refreshRegister(ctx context.Context) error {
 
 // RegisterRefreshed reports whether the last background read of the
 // register (refreshRegister) succeeded: after one that failed the sources,
-// their terms and how they are answered are those of the last good read.
-func (s *Store) RegisterRefreshed() bool { return !s.regFailed.Load() }
+// their terms and how they are answered are those of the last good read. It
+// is false too while a table of the kinds of rows cannot be read
+// (readRowKinds).
+func (s *Store) RegisterRefreshed() bool { return !s.regFailed.Load() && !s.rowsUnread.Load() }
+
+// RegisterRead reports whether the register was read at least once, or is
+// read by every request itself (db.register_snapshot_ttl 0): before, no
+// request with a key can be answered.
+func (s *Store) RegisterRead() bool { return s.reg.ttl <= 0 || s.regRead.Load() }
 
 // keep is the loop of KeepRegister and KeepRoads: step at once and every
 // ttl until ctx ends; a failed step is logged at warn with the message warn.
@@ -342,14 +349,14 @@ func licenceURL(code string) string {
                 (select min(g.source_url) from source_register g where g.licence_label = ` + code + `))`
 }
 
-// registerRead is every published family's licence terms and envelope, and
-// the kinds of rows it has (rowKinds). The rows are not in the probe the
-// register is kept under: a source's first row of a kind is known within
-// db.reference_versions_ttl.
+// registerRead is every published family's licence terms and envelope. The
+// kinds of rows it has are read beside it (readRowKinds) and are not in the
+// probe the register is kept under: a source's first row of a kind is known
+// within db.reference_versions_ttl.
 var registerRead = named("api_register", `
 with `+sourceRows+`
 select src.source_ref, src.domain, src.use_classes, src.acceptance_required,
-       coalesce(src.terms_gate, src.register_version::text, ''), src.audience, coalesce(src.hold_reason, ''), `+rowKinds("src.source_ref")+`
+       coalesce(src.terms_gate, src.register_version::text, ''), src.audience, coalesce(src.hold_reason, '')
 from src order by src.source_ref`)
 
 // registerDiffers names the terms on which a source's own facts and its
@@ -434,9 +441,13 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := s.readRowKinds(ctx, tx, items); err != nil {
+			return nil, err
+		}
 		if err := s.readAnswers(ctx, tx, items, changed); err != nil {
 			return nil, err
 		}
+		s.regRead.Store(true)
 		k.mu.Lock()
 		k.probe, k.at, k.items = probe, at, slices.Clone(items)
 		k.mu.Unlock()
@@ -457,7 +468,7 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 			domain  *string
 		)
 		var audience string
-		err := r.Scan(&t.Family, &domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason, &t.Rows)
+		err := r.Scan(&t.Family, &domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason)
 		t.Domain = textOf(domain)
 		if err == nil {
 			s.warnNoDomain(registerRead.Name, t.Family, t.Domain)

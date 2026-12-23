@@ -98,7 +98,25 @@ var publicNames = `(select coalesce(jsonb_object_agg(n.s, n.f), '{}'::jsonb) fro
       from source_register g join feed_source_links l on l.source_id = g.source_id
      where jsonb_typeof(g.answers -> 'public_name') = 'string'
        and not exists (select from public.source_facts x where x.source_id = l.feed_key and ` + factOf("x", "answers") + ` is not null)) n
-   where n.f <> '')`
+   where n.f <> '' and ` + nameOpen("n.s") + `)`
+
+// nameOpen is whether the source ref (an expression) may be answered under
+// another source's name: only a key's permission for that name is asked then,
+// so the source itself must be open to every key and use, by its facts, its
+// rule and its register row. One that is held, kept to an audience, a use or
+// accepted terms, or not published keeps its own name, which the licence gate
+// knows and refuses.
+func nameOpen(ref string) string {
+	return `cardinality((` + openFamilies("array["+ref+"]") + `)) = 1
+     and coalesce((select coalesce(k.display_class, 'open') = 'open' and coalesce(k.audience, 'public') = 'public'
+                          and k.terms_gate is null and k.hold_reason is null and k.origin_restriction is null
+                     from contract_source_rules k where ` + ref + ` ~ k.pattern order by k.priority limit 1), true)
+     and exists (select from contract_sources c left join source_register r on r.source_id = c.register_id
+                  left join public.source_facts x on x.source_id = c.source_ref
+                  where c.source_ref = ` + ref + ` and not coalesce(c.acceptance_required, false) and coalesce(c.licence_code, '') !~* '^pending'
+                    and case when r.source_id is not null then r.use_classes @> '{consumer,non_commercial,commercial}'
+                             else ` + factIs("notes", "[]") + ` and exists (select from contract_source_domains d where d.domain = ` + factTextOf("topic") + `) end)`
+}
 
 // warningFamily is the family of the warning row aliased a: the name its
 // source (source_id) is answered by (publicNames), else the source's own.
@@ -318,7 +336,7 @@ func ruledFamilies(expr string) string {
 func openFamilies(expr string) string {
 	return ruledFamilies(expr) + `
    and not exists (select from public.source_facts o where o.source_id = x.f and not coalesce(o.facts @>
-       '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+       '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "hold_reason": null, "origin_restriction": null},
          "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}', false))`
 }
 

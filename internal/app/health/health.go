@@ -43,6 +43,11 @@ type Checker struct {
 	unlogged *Unlogged
 	punct    PunctualitySnapshot
 	log      *slog.Logger
+	// answersFrom is when readiness stops waiting for the sources' answers
+	// (WithRegister), answered whether they were found once.
+	answersFrom time.Time
+	now         func() time.Time
+	answered    atomic.Bool
 }
 
 // NewChecker builds a Checker. timeout is health.ready_timeout.
@@ -71,6 +76,11 @@ func (c *Checker) Check(ctx context.Context) Result {
 		if c.register.RegisterRefreshed() {
 			res.Checks[CheckSourceRegister] = Pass
 		}
+		res.Checks[CheckSourceAnswers] = Fail
+		if c.register.AnswersStated() {
+			res.Checks[CheckSourceAnswers] = Pass
+			c.answered.Store(true)
+		}
 	}
 	if c.punct != nil {
 		res.Checks[CheckPunctualitySnapshot] = c.punctuality(ctx)
@@ -80,7 +90,7 @@ func (c *Checker) Check(ctx context.Context) Result {
 		return res
 	}
 	res.Checks[CheckContract] = Pass
-	res.Ready = true
+	res.Ready = c.register == nil || c.register.RegisterRead() && (c.answered.Load() || !c.now().Before(c.answersFrom))
 	return res
 }
 
@@ -259,16 +269,30 @@ func (c *Checker) WithPunctuality(p PunctualitySnapshot, log *slog.Logger) *Chec
 // how they are answered are being read again.
 const CheckSourceRegister = "source_register"
 
-// SourceRegister tells whether the last read of the source register
-// succeeded.
+// CheckSourceAnswers is the detail of whether the database states how the
+// sources are answered. While it does not, the last known values are used,
+// and none known, the restricting ones.
+const CheckSourceAnswers = "source_answers"
+
+// SourceRegister tells how the reads of the source register went.
 type SourceRegister interface {
+	// RegisterRead is whether one succeeded since the start.
+	RegisterRead() bool
+	// RegisterRefreshed is whether the last one did.
 	RegisterRefreshed() bool
+	// AnswersStated is whether the last one found how the sources are
+	// answered.
+	AnswersStated() bool
 }
 
-// WithRegister makes every readiness check also report r, as the detail
-// CheckSourceRegister; it never changes Ready, for after a failed read the
-// last good one stays in use.
-func (c *Checker) WithRegister(r SourceRegister) *Checker {
-	c.register = r
+// WithRegister makes readiness wait for the first read of r, without which no
+// key is answered, and for the sources' answers, at most answersWait
+// (health.answers_wait) on the clock now: a new release does not take over on
+// a database without them, and an instance that starts again after they were
+// lost serves on the restricting side instead of never. A later failure
+// changes only the details CheckSourceRegister and CheckSourceAnswers, for
+// the last good read stays in use.
+func (c *Checker) WithRegister(r SourceRegister, answersWait time.Duration, now func() time.Time) *Checker {
+	c.register, c.now, c.answersFrom = r, now, now().Add(answersWait)
 	return c
 }

@@ -155,8 +155,19 @@ type Store struct {
 	// regFailed is whether the last background read of the register failed
 	// (RegisterRefreshed).
 	regFailed atomic.Bool
-	regKept   registerKept
-	cells     officialCells
+	// regRead is whether the register was read once (RegisterRead), and
+	// rowsUnread whether a table of the kinds of rows was not at the last
+	// read (readRowKinds).
+	regRead, rowsUnread atomic.Bool
+	// answersUse is the set last handed to useAnswers, answersLost whether
+	// the last read found the sources' answers lost (AnswersStated), and
+	// answersMin the least share of the sources, in percent, that state them
+	// (health.answers_min_percent).
+	answersUse  atomic.Pointer[answers.Set]
+	answersLost atomic.Bool
+	answersMin  int
+	regKept     registerKept
+	cells       officialCells
 	// jamHist keeps the oldest hour of the jam history (db.jam_history_ttl).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).
@@ -403,6 +414,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		plans:       newPlanHistory(cfg.DB.PlanHistoryCheck),
 		sourcesMemo: statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
 		warmConns:   cfg.DB.WarmConnections,
+		answersMin:  cfg.Health.AnswersMinPercent,
 		frames:      frameCache{freshFor: cfg.DB.MapFrameFreshFor},
 		jamChunk:    cfg.DB.LandJamPlaceChunk,
 		jamHist:     jamHistory{ttl: cfg.DB.JamHistoryTTL},

@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -321,44 +322,48 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 // included, when it restricts, is missing or is anything unknown, whether
 // the source has a register row or not. Every one, restricting or not, moves
 // the register's probe and fingerprint, so no stored answer outlives it. The
-// list is written out here and compared with the code's (FactFields).
+// facts are the code's own list (FactFields).
 func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	st.WithReferenceVersions(0)
-	restricting := map[string][]string{
-		"display,shown":                 {"false"},
-		"display,class":                 {`"withhold"`},
-		"display,audience":              {},
-		"display,terms_gate":            {`"some-terms-1"`},
-		"display,hold_reason":           {`"some_reason"`},
-		"display,origin_restriction":    {`"some_police"`},
-		"licence,use_classes":           {"[]", `["commercial"]`, `["consumer", "everything"]`},
-		"licence,consumer_answers_only": {},
-		"licence,no_redistribution":     {},
-		"licence,share_alike":           {},
-		"licence,share_alike_database":  {},
+	// More values that restrict, beside those the facts never have.
+	also := map[string][]string{
+		"display,shown":              {"false"},
+		"display,class":              {`"withhold"`},
+		"display,terms_gate":         {`"some-terms-1"`},
+		"display,hold_reason":        {`"some_reason"`},
+		"display,origin_restriction": {`"some_police"`},
+		"licence,use_classes":        {"[]", `["commercial"]`, `["consumer", "everything"]`},
+		"notes":                      {`[{"text": "to be said"}]`},
+		"topic":                      {`"no such domain"`},
 	}
-	// Restricting for a source without a register row alone: the row holds
-	// its notes, and its domain has a pattern.
-	alone := map[string][]string{"notes": {`[{"text": "to be said"}]`}, "topic": {`"no such domain"`}}
-	stated := map[string][]string{"licence,url": {`"https://example.test/l"`}, "licence,changes": {`"changed"`}}
-	// Values the facts never have, for every restricting field.
-	unknown := []string{"17", "{}", "[17]"}
-	texts := []string{"display,class", "display,audience", "licence,use_classes", "display,shown", "licence,consumer_answers_only",
-		"licence,no_redistribution", "licence,share_alike", "licence,share_alike_database", "notes"}
-
-	var listed []string
-	for _, m := range []map[string][]string{restricting, alone, stated} {
-		for f := range m {
-			listed = append(listed, f)
+	// The fields are the code's own list, so one added there is walked here.
+	restricting, alone, stated := map[string][]string{}, map[string][]string{}, map[string][]string{}
+	for _, f := range store.FactFields() {
+		if !f.Restricts {
+			stated[f.Path] = []string{`"https://example.test/changed"`}
+			continue
+		}
+		values := append(also[f.Path], "17", "{}", "[17]")
+		delete(also, f.Path)
+		if !f.Text {
+			values = append(values, `"no such value"`)
+			// No class of its own is what an open source states.
+			if f.Path != "display,class" {
+				values = append(values, "null")
+			}
+		}
+		// Restricting for a source without a register row alone: the row
+		// holds its notes, and its domain has a pattern.
+		if f.Path == "notes" || f.Path == "topic" {
+			alone[f.Path] = values
+		} else {
+			restricting[f.Path] = values
 		}
 	}
-	slices.Sort(listed)
-	code := store.FactFields()
-	slices.Sort(code)
-	if !slices.Equal(listed, code) {
-		t.Fatalf("the test walks %v, the code reads %v", listed, code)
+	if len(also) > 0 || len(restricting) < 11 || len(alone) != 2 || len(stated) == 0 {
+		t.Fatalf("the walk covers %d restricting facts, %d alone, %d stated; of no fact: %v", len(restricting), len(alone), len(stated), also)
 	}
 
 	const invented, both = "invented-town-works", "tankerkoenig"
@@ -398,16 +403,6 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 		walk := func(fields map[string][]string, holds bool) {
 			t.Helper()
 			for field, values := range fields {
-				if holds {
-					values = append(slices.Clone(values), unknown...)
-					if slices.Contains(texts, field) {
-						values = append(values, `"no such value"`)
-						// No class of its own is what an open source states.
-						if field != "display,class" {
-							values = append(values, "null")
-						}
-					}
-				}
 				for _, v := range values {
 					stateFacts(t, cp, source, "{"+field+"}", v)
 					check(field, "= "+v, holds)
@@ -520,4 +515,47 @@ func TestARowInEitherStoreOfCityRoadworksIsKnown(t *testing.T) {
 	if !works() {
 		t.Error("a row of the second store is not known")
 	}
+}
+
+// TestAHeldSourceIsNotAnsweredUnderAnothersName: a source whose answers name
+// it as the weather warnings' family is answered as that while it is open to
+// every key and use; held back by its facts, its rule or its register row, no
+// name lets its warning pass. A key that may read the warnings' family is all
+// the statement is asked with.
+func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	const source, name = "invented-warnings", "dwd_warnings"
+	st, cp := private(t)
+	named := func(path, value string) {
+		t.Helper()
+		stateFacts(t, cp, source, path, value)
+		ownerExec(t, cp, `update public.source_facts set facts = facts || '{"topic": "weather", "answers": {"public_name": "`+name+`"}}'
+   || case when '`+path+`' = '{topic}' then '{"topic": `+value+`}'::jsonb else '{}' end where source_id = '`+source+`'`)
+	}
+	named("{display,shown}", "true")
+	ownerExec(t, cp, `insert into domains.weather_warnings (source_id, external_id, identifier, warncell_id, version, event, level, headline, official_sha256, area_sha256, valid_from, valid_to, geom)
+ values ('`+source+`', 'i:1:1', 'i', '1', 1, 'FROST', 2, 'Invented', repeat('0', 64), repeat('0', 64), now() - interval '1 hour', now() + interval '1 hour',
+   st_multi(st_buffer(st_setsrid(st_makepoint(4.2, 54.2), 4326), 0.1)))`)
+	rows := func(what string, want int) {
+		t.Helper()
+		sc, err := st.WarningsAt(bounded(t), weather.Query{At: geo.Point{Lat: 54.2, Lon: 4.2}, MinLevel: 0, Limit: 5}, []string{name}, time.Now())
+		if err != nil || len(sc.Warnings) != want || want == 1 && sc.Warnings[0].Family != name {
+			t.Errorf("%s: %d warnings, %v, want %d", what, len(sc.Warnings), err, want)
+		}
+	}
+	rows("open", 1)
+	for _, c := range [][2]string{{"{display,shown}", "false"}, {"{display,audience}", `"own"`}, {"{display,hold_reason}", `"some_reason"`}, {"{display,terms_gate}", `"some-terms-1"`},
+		{"{licence,use_classes}", `["consumer"]`}, {"{notes}", `[{"text": "to be said"}]`}, {"{topic}", `"no such domain"`}} {
+		named(c[0], c[1])
+		rows(c[0]+" "+c[1], 0)
+	}
+	named("{display,shown}", "true")
+	rows("open again", 1)
+	for _, set := range []string{"display_class = 'withhold'", "audience = 'own'", "terms_gate = 'some-terms-1'", "hold_reason = 'some_reason'"} {
+		ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+source+`$', false, 'public', 'open')`,
+			`update public.contract_source_rules set `+set+` where pattern = '^`+source+`$'`)
+		rows("its rule: "+set, 0)
+		ownerExec(t, cp, `delete from public.contract_source_rules where pattern = '^`+source+`$'`)
+	}
+	rows("without the rule", 1)
 }

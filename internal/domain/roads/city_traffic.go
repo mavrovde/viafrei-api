@@ -189,10 +189,21 @@ type SiteProfile struct {
 }
 
 // CountsRead are the sites of the nearest cross-sections, nearest section
-// first, and how many cross-sections lie in reach.
+// first, and how many cross-sections lie in reach; the Land the position lies
+// in ("" where none is named), and the sites' earlier counts (PastAsks).
 type CountsRead struct {
 	Sites    []CountSite
 	Sections int
+	Land     string
+	Past     []CountPast
+}
+
+// PastAsk asks for the counts of the sites of the intervals of Length that
+// began at Starts (at least one).
+type PastAsk struct {
+	Sites  []int64
+	Starts []time.Time
+	Length time.Duration
 }
 
 // CountPast is a site's count of an earlier interval.
@@ -283,6 +294,45 @@ func PastStarts(start time.Time, days int, kindOf func(time.Time) string) []time
 		}
 	}
 	return out
+}
+
+// BerlinHour is the hour of t on Berlin's clocks.
+func BerlinHour(t time.Time) int { return berlinOf(t).Hour() }
+
+// PastAsks are the earlier counts of every section counted now, the same
+// interval's on the days before of the same kind: one question per length of
+// interval, none when no section is counted or no day is in reach.
+func PastAsks(sections [][]CountSite, days int, kindOf func(time.Time) string) []PastAsk {
+	var asks []PastAsk
+	for _, sites := range sections {
+		start := NewestStart(sites)
+		if start.IsZero() {
+			continue
+		}
+		starts := PastStarts(start, days, kindOf)
+		if len(starts) == 0 {
+			continue
+		}
+		for _, site := range sites {
+			if site.Count == nil || !site.Count.Start.Equal(start) {
+				continue
+			}
+			length := site.Count.End.Sub(site.Count.Start)
+			i := slices.IndexFunc(asks, func(a PastAsk) bool { return a.Length == length })
+			if i < 0 {
+				i = len(asks)
+				asks = append(asks, PastAsk{Length: length})
+			}
+			a := &asks[i]
+			a.Sites = append(a.Sites, site.ID)
+			for _, at := range starts {
+				if !slices.ContainsFunc(a.Starts, at.Equal) {
+					a.Starts = append(a.Starts, at)
+				}
+			}
+		}
+	}
+	return asks
 }
 
 // OldestProfileMonth is the first day of the month months before now's

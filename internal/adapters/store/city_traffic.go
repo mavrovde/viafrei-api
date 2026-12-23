@@ -2,10 +2,12 @@ package store
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -66,8 +68,12 @@ select f.feed_key, f.listing = 'all', f.measured_at,
  order by f.feed_key, x.metres, x.id`,
 	"float8", "float8", "float8", "bigint", "text[]", "timestamptz", "float8", "float8")
 
-// CityStates reads the measured states q asks for (features.CityTraffic).
+// CityStates reads the measured states q asks for (features.CityTraffic);
+// where no street is measured (mayHold) there is none, and nothing is read.
 func (s *Store) CityStates(ctx context.Context, q roads.CityTrafficQuery, families []string) ([]roads.CityState, error) {
+	if !s.mayHold(coveredStreets, q.At, float64(q.RadiusM)) {
+		return nil, nil
+	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.CityState, error) {
 		rows, _ := run(ctx, tx, cityStatesNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Limit, families, q.Now, q.Set.StateMaxAge.Seconds(), q.Set.FutureSlack.Seconds())
 		var (
@@ -168,34 +174,63 @@ select s.id, s.source_feed, s.section_key, s.scope = 'both', s.name, s.street, s
  order by r.rank, s.scope, s.direction nulls first, s.id`,
 	"float8", "float8", "float8", "bigint", "text[]", "timestamptz", "float8", "float8", "text", "int")
 
-// CityCounts reads the counting sites q asks for, with the profiles' value
-// for the kind of day and hour (features.CityTraffic).
-func (s *Store) CityCounts(ctx context.Context, q roads.CityTrafficQuery, dayKind string, hour int, families []string) (roads.CountsRead, error) {
+// CityCounts reads the counting sites q asks for, the Land the position lies
+// in, whose kind of day (kindOf) their profiles are read for, and the counts
+// of the same intervals on earlier days (features.CityTraffic). It is one
+// read, so it takes one permit; where no site counts (mayHold) nothing is
+// read.
+func (s *Store) CityCounts(ctx context.Context, q roads.CityTrafficQuery, kindOf func(land string, at time.Time) string, families []string) (roads.CountsRead, error) {
+	if !s.mayHold(coveredSites, q.At, q.Set.CountRadiusM) {
+		return roads.CountsRead{}, nil
+	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.CountsRead, error) {
-		var out roads.CountsRead
-		rows, _ := run(ctx, tx, cityCountsNear, q.At.Lon, q.At.Lat, q.Set.CountRadiusM, q.Set.Sections, families, q.Now,
-			q.Set.CountMaxAge.Seconds(), q.Set.FutureSlack.Seconds(), dayKind, hour)
-		var err error
-		out.Sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.CountSite, error) {
-			var (
-				v                  roads.CountSite
-				feed, profileOf    *string
-				start, end         *time.Time
-				vehicles, heavy    *int
-				profiled, profDays *int
-			)
-			err := r.Scan(&v.ID, &v.Family, &v.Section, &v.Whole, &v.Name, &v.Street, &v.Direction, &v.Towards, &v.At.Lat, &v.At.Lon, &v.DistanceM,
-				&feed, &start, &end, &vehicles, &heavy, &v.ProfileMonth, &profileOf, &profiled, &profDays, &out.Sections)
-			if feed != nil {
-				v.Count = &roads.SiteCount{Family: *feed, Start: start.UTC(), End: end.UTC(), Vehicles: *vehicles, Heavy: heavy}
+		lands, err := landsIn(ctx, tx, []geo.Point{q.At})
+		if err != nil {
+			return roads.CountsRead{}, err
+		}
+		kind := func(at time.Time) string { return kindOf(lands[0], at) }
+		out, err := citySites(ctx, tx, q, kind(q.Now), roads.BerlinHour(q.Now), families)
+		if err != nil {
+			return out, err
+		}
+		out.Land = lands[0]
+		for _, a := range roads.PastAsks(roads.Sections(out.Sites), q.Set.HistoryDays, kind) {
+			past, err := cityPast(ctx, tx, a, families)
+			if err != nil {
+				return out, err
 			}
-			if profileOf != nil {
-				v.Profile = &roads.SiteProfile{Family: *profileOf, Vehicles: *profiled, Days: *profDays}
-			}
-			return v, err
-		})
-		return out, err
+			out.Past = append(out.Past, past...)
+		}
+		return out, nil
 	})
+}
+
+// citySites reads the counting sites q asks for, with the profiles' value
+// for the kind of day and hour.
+func citySites(ctx context.Context, tx pgx.Tx, q roads.CityTrafficQuery, dayKind string, hour int, families []string) (roads.CountsRead, error) {
+	var out roads.CountsRead
+	rows, _ := run(ctx, tx, cityCountsNear, q.At.Lon, q.At.Lat, q.Set.CountRadiusM, q.Set.Sections, families, q.Now,
+		q.Set.CountMaxAge.Seconds(), q.Set.FutureSlack.Seconds(), dayKind, hour)
+	var err error
+	out.Sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.CountSite, error) {
+		var (
+			v                  roads.CountSite
+			feed, profileOf    *string
+			start, end         *time.Time
+			vehicles, heavy    *int
+			profiled, profDays *int
+		)
+		err := r.Scan(&v.ID, &v.Family, &v.Section, &v.Whole, &v.Name, &v.Street, &v.Direction, &v.Towards, &v.At.Lat, &v.At.Lon, &v.DistanceM,
+			&feed, &start, &end, &vehicles, &heavy, &v.ProfileMonth, &profileOf, &profiled, &profDays, &out.Sections)
+		if feed != nil {
+			v.Count = &roads.SiteCount{Family: *feed, Start: start.UTC(), End: end.UTC(), Vehicles: *vehicles, Heavy: heavy}
+		}
+		if profileOf != nil {
+			v.Profile = &roads.SiteProfile{Family: *profileOf, Vehicles: *profiled, Days: *profDays}
+		}
+		return v, err
+	})
+	return out, err
 }
 
 // cityCountsPast reads the counts of the sites $1 whose interval began at
@@ -215,22 +250,27 @@ select distinct on (k.site_id, k.interval_start) k.site_id, k.interval_start, k.
  order by k.site_id, k.interval_start, k.observed_at desc`,
 	"bigint[]", "timestamptz[]", "float8", "text[]", "timestamptz")
 
-// CityCountsPast reads the sites' counts of the intervals of length that
-// began at starts (at least one; features.CityTraffic).
-func (s *Store) CityCountsPast(ctx context.Context, sites []int64, starts []time.Time, length time.Duration, families []string) ([]roads.CountPast, error) {
-	first := starts[0]
-	for _, at := range starts {
-		if at.Before(first) {
-			first = at
-		}
-	}
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.CountPast, error) {
-		rows, _ := run(ctx, tx, cityCountsPast, sites, starts, length.Seconds(), families, first)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.CountPast, error) {
-			var v roads.CountPast
-			err := r.Scan(&v.Site, &v.Start, &v.Vehicles, &v.Family)
-			v.Start = v.Start.UTC()
-			return v, err
-		})
+// cityPast reads the counts a asks for.
+func cityPast(ctx context.Context, tx pgx.Tx, a roads.PastAsk, families []string) ([]roads.CountPast, error) {
+	rows, _ := run(ctx, tx, cityCountsPast, a.Sites, a.Starts, a.Length.Seconds(), families, slices.MinFunc(a.Starts, time.Time.Compare))
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.CountPast, error) {
+		var v roads.CountPast
+		err := r.Scan(&v.Site, &v.Start, &v.Vehicles, &v.Family)
+		v.Start = v.Start.UTC()
+		return v, err
 	})
 }
+
+// coveredCity reads the cells (coveredCell) that hold something: of a street
+// every cell its box touches. The coach stops have a statement of their own
+// (coveredCoach): a share-alike table is never read together with one of
+// another licence.
+var coveredCity = named("api_covered_city", `
+select distinct 'streets'::text as what, y.y, x.x
+  from (select geom::geometry as g from city_traffic_segments offset 0) s
+  cross join generate_series(floor(st_ymin(s.g) / 0.05)::int, floor(st_ymax(s.g) / 0.05)::int) y(y)
+  cross join generate_series(floor(st_xmin(s.g) / 0.05)::int, floor(st_xmax(s.g) / 0.05)::int) x(x)
+union all
+select distinct 'sites', floor(st_y(c.geom::geometry) / 0.05)::int, floor(st_x(c.geom::geometry) / 0.05)::int
+  from traffic_count_sites c
+ where c.closed_at is null`)

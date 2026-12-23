@@ -57,7 +57,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 			return len(v), err
 		}},
 		"counting sites": {cityTrafficSeed, "hh_verkehrszaehlstellen", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
-			v, err := st.CityCounts(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
+			v, err := st.CitySites(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
 			n := 0
 			for _, s := range v.Sites {
 				if s.Family == "hh_verkehrszaehlstellen" {
@@ -67,7 +67,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 			return n, err
 		}},
 		"counts": {cityTrafficSeed, "hh_verkehrszaehlung", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
-			v, err := st.CityCounts(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
+			v, err := st.CitySites(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
 			n := 0
 			for _, s := range v.Sites {
 				if s.Count != nil {
@@ -79,7 +79,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 		// a profile of another source than its site's
 		"profiles": {append(append([]string{}, cityTrafficSeed...), `update public.traffic_count_sites set source_feed = 'hh_verkehrszaehlstellen' where id = 9105`),
 			"berlin_verkehrsdetektion", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
-				v, err := st.CityCounts(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
+				v, err := st.CitySites(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
 				n := 0
 				for _, s := range v.Sites {
 					if s.Profile != nil && s.Profile.Family == "berlin_verkehrsdetektion" {

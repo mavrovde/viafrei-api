@@ -179,3 +179,9 @@ func utcTime(t *time.Time) *time.Time {
 	u := t.UTC()
 	return &u
 }
+
+// coveredCoach reads the cells (coveredCell) that hold a coach stop.
+var coveredCoach = named("api_covered_coach", `
+select distinct 'coaches'::text as what, floor(st_y(s.geom) / 0.05)::int as y, floor(st_x(s.geom) / 0.05)::int as x
+  from domains.transit_stops_odbl s
+ where s.closed_at is null`)

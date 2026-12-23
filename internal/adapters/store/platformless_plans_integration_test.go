@@ -439,6 +439,8 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_city_counts_near": casesOf(`select 4.5::float8, y.y, 1000::float8, l.l, f.f, now() + a.a, 2700::float8, 600::float8, k.k, 7 from (values (54.5::float8), (10::float8)) y(y), (values (5::bigint), (1::bigint)) l(l),
   (values ('{berlin_verkehrsdetektion,bonn_verkehrslage,hh_verkehrslage,hh_verkehrszaehlstellen,hh_verkehrszaehlung}'::text[]), ('{}'::text[])) f(f), (values (interval '0'), (interval '3 hours')) a(a), (values ('workday'), ('saturday')) k(k)`),
 	"api_city_counts_past": cityPastCases,
+	"api_covered_city":     func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+	"api_covered_coach":    func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
 	// the evening of the seed, from the stops and from none, the window short
 	// and long, the predictions current and not
 	"api_coach_departures": casesOf(`select 4.6::float8, y.y, 5000::float8, n.n, n.n + w.w, 20::bigint, f.f, 10800::float8, 300::float8 from (values (54.6::float8), (10::float8)) y(y), (values ('2026-11-10T23:30:00Z'::timestamptz), ('2026-11-10T23:40:00Z')) n(n),
@@ -658,6 +660,8 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_city_states_near":     platformlessCopy(cityTrafficSeed...),
 	"api_city_counts_near":     platformlessCopy(cityTrafficSeed...),
 	"api_city_counts_past":     platformlessCopy(cityTrafficSeed...),
+	"api_covered_city":         platformlessCopy(cityTrafficSeed...),
+	"api_covered_coach":        platformlessCopy(coachSeed...),
 	"api_coach_departures":     platformlessCopy(coachSeed...),
 	"api_traffic_cameras_near": platformlessCopy(contextNearSeed...),
 	"api_road_context_near":    platformlessCopy(contextNearSeed...),

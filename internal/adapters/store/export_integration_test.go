@@ -477,6 +477,8 @@ var noPlatformRead = map[string]string{
 	"api_city_states_near":            "a read the site's pages added in this API (the measured state of the city streets around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityStatesAreTheNewestListingNearThePosition)",
 	"api_city_counts_near":            "a read the site's pages added in this API (the counting sites around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityCountsAreTheNearestSectionsWithEveryDirection)",
 	"api_city_counts_past":            "a read the site's pages added in this API (their counts of the same interval on earlier days); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityCountsPastAreTheNewestReadingOfTheSameInterval)",
+	"api_covered_city":                "the API's own read of the areas that hold a measured street or a counting site, so it asks storage only there; it answers no question, and what it leaves out is asserted (TestOutsideTheCoveredAreasNothingIsRead)",
+	"api_covered_coach":               "the API's own read of the areas that hold a coach stop, so it asks storage only there; it answers no question, and what it leaves out is asserted (TestOutsideTheCoveredAreasNothingIsRead)",
 	"api_coach_departures":            "a read the site's pages added in this API (the coach departures around a position, over the timetable's own tables); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCoachDeparturesAreThoseLeavingInTheWindow)",
 	"api_road_context_near":           "the road context the site's pages ask of this API, with its streets and routes counted by name; it replaced no view statement (api_parking_road_context, the read of the same text without that count, has one), and its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
 	"api_traffic_cameras_near":        "a read the site's pages added in this API (the public traffic cameras around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
@@ -905,4 +907,23 @@ func StreetFoldOf(expr string) string { return streetFoldOf(expr) }
 // RoadContextArgs are the arguments RoadContext sends api_road_context_near.
 func RoadContextArgs(q roads.ContextQuery, families []string) []any {
 	return append(contextArgs(q.At, q.Now, contextNearRules(q), families), streetAsked(q.Street))
+}
+
+// CitySites is the first half of CityCounts, for a kind of day and an hour.
+func (s *Store) CitySites(ctx context.Context, q roads.CityTrafficQuery, dayKind string, hour int, families []string) (roads.CountsRead, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.CountsRead, error) {
+		return citySites(ctx, tx, q, dayKind, hour, families)
+	})
+}
+
+// CityCountsPast is its second half.
+func (s *Store) CityCountsPast(ctx context.Context, sites []int64, starts []time.Time, length time.Duration, families []string) ([]roads.CountPast, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.CountPast, error) {
+		return cityPast(ctx, tx, roads.PastAsk{Sites: sites, Starts: starts, Length: length}, families)
+	})
+}
+
+// ReadCovered reads the covered cells once, as KeepCovered does.
+func (s *Store) ReadCovered(ctx context.Context) error {
+	return s.covers.refresh(ctx, s.nowFn, s.readCovered)
 }

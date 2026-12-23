@@ -217,6 +217,14 @@ func behaviours() map[string]behaviour {
 			ttl, _ := store.New(nil, c).FeedingSnapshot()
 			return ttl.String()
 		}},
+		"db.covered_snapshot_ttl": {"20m", func(t *testing.T, c *config.Config) string {
+			ttl, _ := store.New(nil, c).CoveredSnapshot()
+			return ttl.String()
+		}},
+		"db.covered_stale_for": {"3h", func(t *testing.T, c *config.Config) string {
+			_, staleFor := store.New(nil, c).CoveredSnapshot()
+			return staleFor.String()
+		}},
 		"db.feeding_stale_for": {"3h", func(t *testing.T, c *config.Config) string {
 			_, staleFor := store.New(nil, c).FeedingSnapshot()
 			return staleFor.String()

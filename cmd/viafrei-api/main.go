@@ -129,6 +129,7 @@ func serve(environ []string, stderr io.Writer) int {
 	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor).WithStopsKeeper(kept.StopsRefreshAt, kept.StopsStaleFor, kept.StopsTimeout).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
 	go st.Keep(ctx, kept.Tick)
 	go st.KeepFeeding(ctx)
+	go st.KeepCovered(ctx)
 	// The per-statement plan statistics: switched off (feature-disabled)
 	// while ops.sample_interval is 0, so Run returns at once.
 	statements := opsstats.New(wire.OpsSettings(cfg), st, nil, log)

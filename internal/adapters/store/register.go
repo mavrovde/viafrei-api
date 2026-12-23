@@ -102,6 +102,17 @@ func (r *snapshot[T]) get(ctx context.Context, now func() time.Time, read func(c
 	return r.join(ctx, now, read)
 }
 
+// trusted answers the last read while it is younger than staleFor, not to be
+// changed by the caller, and false without one: it never reads.
+func (r *snapshot[T]) trusted(now func() time.Time) ([]T, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.items == nil || now().Sub(r.at) >= r.staleFor {
+		return nil, false
+	}
+	return r.items, true
+}
+
 // renew reads again, or answers the read in progress as get does: the
 // background's read, which the reads that follow it in that background step
 // depend on.

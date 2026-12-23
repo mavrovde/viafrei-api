@@ -109,6 +109,7 @@ type Store struct {
 	// (db.land_jam_place_chunk).
 	jamChunk int
 	holders  feedingSnapshot
+	covers   snapshot[coveredCell]
 	lands    junctionLands
 	// landKept keeps the site's Land questions off the request path (#365); nil when off.
 	landKept *landKeeper
@@ -408,6 +409,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		mapLines:    snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		related:     snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		holders:     feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
+		covers:      snapshot[coveredCell]{ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
 		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL},
 		provSnap:    provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
 		freshHeld:   newFreshHeld(cfg.DB.ProvenanceStatusTTL),

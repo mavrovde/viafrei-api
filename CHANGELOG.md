@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.22.0](https://github.com/mavrovde/viafrei-api/compare/v2.21.0...v2.22.0) (2026-12-23)
+
+
+### Added
+
+* roadworks say where and for whom, no raw code in a protected text, place cards within a time budget ([#542](https://github.com/mavrovde/viafrei-api/issues/542)) ([6b26a5a](https://github.com/mavrovde/viafrei-api/commit/6b26a5afbab79bb0027cbc75647b6aeb3ad7ef54))
+
 ## [2.21.0](https://github.com/mavrovde/viafrei-api/compare/v2.20.0...v2.21.0) (2026-12-22)
 
 

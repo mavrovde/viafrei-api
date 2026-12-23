@@ -221,6 +221,15 @@ func TestCrossFieldRules(t *testing.T) {
 	)
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=450ms", "VFAPI_COMPOSE_ALONG_PART_DEADLINE=900ms", "VFAPI_COMPOSE_CARDS_TIME_MIN=951ms"}})
 	assertRefused(t, err, "compose.cards_time_min: 951ms is longer than deadline.request minus deadline.reserve")
+	// A call begun at the end of an ask ends before the row's transaction
+	// does (#105 E1): each key within its bounds, the two together not.
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_TRANSLATION_ASK_TIME=8200ms"}})
+	assertRefused(t, err, "translation.ask_time: 8.2s and one translation.timeout 1.8s are not less than the 10s after which the database ends the transaction that holds the row")
+	for _, env := range [][]string{{"VFAPI_TRANSLATION_ASK_TIME=8199ms"}, {"VFAPI_TRANSLATION_ASK_TIME=8200ms", "VFAPI_TRANSLATION_TIMEOUT=1s"}} {
+		if _, err := config.Load(config.Options{Environ: env}); err != nil {
+			t.Errorf("%v: %v", env, err)
+		}
+	}
 	// A shutdown lets a translator call begun before it end (#105 C3).
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_TRANSLATION_DRAIN_TIMEOUT=1s"}})
 	assertRefused(t, err, "translation.drain_timeout: 1s is less than translation.timeout 1.8s (a call begun before the shutdown must be able to end)")

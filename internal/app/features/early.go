@@ -114,10 +114,13 @@ func (s *Service) KeepEarly(ctx context.Context, keys KeyReader, id string) {
 }
 
 // earlyOnce is one pass for the key id; one that fails is logged and the
-// next one reads anew. Its reads wait behind every request's.
+// next one reads anew. Whatever fails, what was handed over before is taken
+// back: a source may have been held since. Its reads wait behind every
+// request's.
 func (s *Service) earlyOnce(ctx context.Context, keys KeyReader, id string) {
 	defer func() {
 		if p := recover(); p != nil {
+			s.repos.TranslationFill.Early(nil, nil)
 			s.log.Error("the pass over the new messages panicked", "kind", "translation_early_failed", "panic", p, "stack", string(debug.Stack()))
 		}
 	}()
@@ -127,6 +130,7 @@ func (s *Service) earlyOnce(ctx context.Context, keys KeyReader, id string) {
 		err = s.EarlyPass(access.WithAudience(ctx, key.Audience), key)
 	}
 	if err != nil {
+		s.repos.TranslationFill.Early(nil, nil)
 		s.log.Warn("the new messages were not read: none is translated before it is shown until the next pass", "kind", "translation_early_failed", "err", err.Error())
 	}
 }
@@ -150,7 +154,6 @@ func (s *Service) EarlyPass(ctx context.Context, key access.Record) error {
 	}
 	items, err := s.newMessages(ctx, key)
 	if err != nil {
-		fill.Early(langs, nil)
 		return err
 	}
 	if len(items) == set.Messages {
@@ -169,7 +172,6 @@ func (s *Service) EarlyPass(ctx context.Context, key access.Record) error {
 	for _, lang := range langs {
 		got, err := s.earlyJobs(ctx, lang, items, msgs, settled)
 		if err != nil {
-			fill.Early(langs, nil)
 			return err
 		}
 		jobs = append(jobs, got...)

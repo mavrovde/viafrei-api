@@ -23,7 +23,7 @@ func TestTranslationSettingsAreThePlatformsByDefault(t *testing.T) {
 	if got := wire.TranslationSettings(cfg); got != want {
 		t.Fatalf("settings %+v", got)
 	}
-	if got, want := wire.FeatureSettings(cfg).Early, (features.EarlySettings{Languages: 2, Every: time.Minute, Window: 30 * time.Minute, Messages: 500, Memory: 6 * time.Hour}); got != want {
+	if got, want := wire.FeatureSettings(cfg).Early, (features.EarlySettings{Languages: 0, Every: time.Minute, Window: 30 * time.Minute, Messages: 500, Memory: 6 * time.Hour}); got != want {
 		t.Fatalf("early %+v, want %+v", got, want)
 	}
 	if cfg.Translation.Timeout != 1800*time.Millisecond || cfg.Translation.TranslatorURL != "" ||

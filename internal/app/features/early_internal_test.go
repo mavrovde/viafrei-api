@@ -204,8 +204,28 @@ func TestAPassThatCannotReadHandsNothingOver(t *testing.T) {
 			k.c.err = failed
 		}
 		f.early = []translation.Job{{Key: "before"}}
-		if err := s.EarlyPass(context.Background(), k.key); err == nil || len(f.early) != 0 || f.handOvers != 1 {
-			t.Errorf("%s: %v, handed over %v", name, err, f.early)
+		if err := s.EarlyPass(context.Background(), k.key); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		s.earlyOnce(context.Background(), earlyKeys{key: &k.key, done: func() {}}, "site")
+		if len(f.early) != 0 || f.handOvers != 1 {
+			t.Errorf("%s: still handed over %v", name, f.early)
+		}
+	}
+}
+
+// TestAKeyThatCannotBeReadTakesTheHandOverBack (#105 E1): a pass whose key
+// cannot be read, or that panics, leaves nothing of the hand-over before in
+// the queue, for one of its sources may be held since.
+func TestAKeyThatCannotBeReadTakesTheHandOverBack(t *testing.T) {
+	for name, keys := range map[string]earlyKeys{"no key": {err: errors.New("down")}, "a panic": {panic: true}} {
+		f := &fillFake{}
+		s, _ := earlyService(&cacheFake{}, f, &earlyRegister{}, earlySet, "fr")
+		f.early = []translation.Job{{Key: "before"}}
+		keys.done = func() {}
+		s.earlyOnce(context.Background(), keys, "site")
+		if len(f.early) != 0 || f.handOvers != 1 {
+			t.Errorf("%s: still handed over %v", name, f.early)
 		}
 	}
 }
@@ -263,6 +283,7 @@ func TestTheLanguagesAreThoseReadersAsk(t *testing.T) {
 // earlyKeys answers the site's key, or an error, or panics; done is called
 // at each reading.
 type earlyKeys struct {
+	key   *access.Record
 	err   error
 	panic bool
 	done  func()
@@ -275,6 +296,9 @@ func (k earlyKeys) Lookup(_ context.Context, id string) (access.Record, error) {
 	}
 	if id != "site" {
 		return access.Record{}, access.ErrInvalid
+	}
+	if k.key != nil {
+		return *k.key, k.err
 	}
 	return earlySite, k.err
 }

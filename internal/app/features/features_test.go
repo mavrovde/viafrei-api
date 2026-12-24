@@ -116,10 +116,12 @@ type fake struct {
 	gotTables                            []parking.Tables
 	place                                places.Place
 	gotFamilies, gotListed, gotOccupancy []string
-	gotStops                             []string
-	gotPlaceFams, gotPlaceStops          []string
-	gotPlaceQ                            places.Query
-	gotPlaceRoads                        []string
+	// gotNear are the families whose sites each parking read lists.
+	gotNear                     [][]string
+	gotStops                    []string
+	gotPlaceFams, gotPlaceStops []string
+	gotPlaceQ                   places.Query
+	gotPlaceRoads               []string
 	// postcode is what Postcode reads, pcErr fails it; gotPostcodeQ and
 	// gotPostcodeFams are what it was asked.
 	postcode        *places.Postcode
@@ -252,7 +254,16 @@ func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []str
 		return slices.Clone(f.shared), false, nil, f.sharedErr
 	}
 	f.gotListed, f.gotOccupancy, f.gotNow, f.gotWithheld = listed, occ, at, q.Withheld
-	return slices.Clone(f.parks), false, f.next, f.pkErr
+	f.gotNear = append(f.gotNear, listed)
+	return askedOf(f.parks, q, listed), false, f.next, f.pkErr
+}
+
+// askedOf are sites without those of a withheld family the read is not asked
+// for, as the store keeps them.
+func askedOf(sites []parking.Site, q parking.Query, listed []string) []parking.Site {
+	return slices.DeleteFunc(slices.Clone(sites), func(v parking.Site) bool {
+		return slices.Contains(q.Withheld, v.Family) && !slices.Contains(listed, v.Family)
+	})
 }
 
 func (f *fake) ParkingCircles(ctx context.Context, qs []parking.Query, listed, occ []string, at time.Time) ([]parking.Near, error) {
@@ -500,8 +511,9 @@ func TestParkingDoesNotListPendingFamilies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotListed, []string{"p1", "p2"}) || !slices.Equal(f.gotOccupancy, []string{"p1", "p2"}) {
-		t.Errorf("listed %v, occupancy from %v", f.gotListed, f.gotOccupancy)
+	// The list is read without p2's sites, which are looked for apart.
+	if !reflect.DeepEqual(f.gotNear, [][]string{{"p1"}, {"p2"}}) || !slices.Equal(f.gotOccupancy, []string{"p1", "p2"}) {
+		t.Errorf("listed %v, occupancy from %v", f.gotNear, f.gotOccupancy)
 	}
 	// p2's terms are not accepted: its site is not listed, as the platform
 	// lists no Toll Collect site before its terms are accepted.

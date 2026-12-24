@@ -424,15 +424,19 @@ func parkingCorridorIDs(line string) string {
     select x.id ` + parkingCorridorSID(line) + `))`
 }
 
-// parkingCorridorSID is the from and where of the SID's own facilities (x)
-// within CorridorM of a point of the line. They are few and their table has
-// no index by location, so each is measured once against all the points
-// together, after a box around the line (0.03 degrees is more than CorridorM
-// anywhere in Germany).
+// parkingCorridorSID is the from of the pairs of the line's points (d) with
+// the SID's own facilities (x, its point g) within CorridorM of them. Their
+// table has no index by location, so the few in a box around the line are
+// taken first and only those in a box around a point are measured (0.03
+// degrees is more than CorridorM anywhere in Germany): one distance to all
+// the points together took 70 ms for 100 sites, and the line parsed anew for
+// every site 40 ms.
 func parkingCorridorSID(line string) string {
-	return `from parking_facilities_sid x
-    where x.closed_at is null and x.geom::geometry && st_expand(` + line + `::text::geometry, 0.03)
-     and st_dwithin(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, st_points(` + line + `::text::geometry)::geography, ` + strconv.Itoa(parking.CorridorM) + `)`
+	return `from (select x.id, x.p, x.p::geography g
+       from (select x.id, ` + strings.Replace(parkingLocation, "f.", "x.", 1) + ` p from parking_facilities_sid x where x.closed_at is null) x
+      where x.p && (select st_expand(` + line + `::text::geometry, 0.03)) offset 0) x
+    join (select d.geom::geography g, st_expand(d.geom, 0.03) box from st_dumppoints(` + line + `::text::geometry) d offset 0) d
+      on x.p && d.box and st_dwithin(x.g, d.g, ` + strconv.Itoa(parking.CorridorM) + `)`
 }
 
 // parkingCorridorPairs is the from of the corridor's pairs over the road's
@@ -466,8 +470,9 @@ near as materialized (
   ` + parkingCorridorPairs("$12") + points + `
   group by x.id
   union all
-  select x.id, st_distance(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, st_points($12::text::geometry)::geography)
-  ` + parkingCorridorSID("$12") + `)`
+  select x.id, min(st_distance(x.g, d.g))
+  ` + parkingCorridorSID("$12") + `
+  group by x.id)`
 }
 
 // parkingCorridorAround are the two conditions of a corridor read of the

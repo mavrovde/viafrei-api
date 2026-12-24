@@ -708,21 +708,21 @@ const CorridorFamily = "bast_lcl"
 // families left out; empty when the scope holds none. whole, when not nil,
 // are the families of every site of q's kind in the scope, which the list's
 // own read already named: they are not read again.
-func (s *Service) parkingCoverage(ctx context.Context, q parking.Query, whole, listed, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
+func (s *Service) parkingCoverage(ctx context.Context, q parking.Query, whole, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
 	q.FreeMin, q.Amenities, q.Limit = 0, nil, s.set.CoverageScan
 	var out []string
 	var err error
 	if whole != nil {
 		out = ungated(whole[:min(len(whole), q.Limit)], gated)
 	} else {
-		out, err = s.coverageOfKind(ctx, q, listed, permitted, gated, now)
+		out, err = s.coverageOfKind(ctx, q, permitted, gated, now)
 	}
 	// A kind no source stores (parking.FilterKind) was read as every kind.
 	if err != nil || len(out) > 0 || parking.FilterKind(q.Kind) == "" {
 		return out, err
 	}
 	q.Kind = ""
-	return s.coverageOfKind(ctx, q, listed, permitted, gated, now)
+	return s.coverageOfKind(ctx, q, permitted, gated, now)
 }
 
 // ungated are the families of fams that need no terms accepted.
@@ -737,12 +737,12 @@ func ungated(fams []string, gated map[string]bool) []string {
 }
 
 // coverageOfKind are the families of the sites of q, gated families left out.
-func (s *Service) coverageOfKind(ctx context.Context, q parking.Query, listed, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
+func (s *Service) coverageOfKind(ctx context.Context, q parking.Query, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
 	if q.Road == "" {
-		fams, err := s.repos.Parking.ParkingFamilies(ctx, q, listed)
+		fams, err := s.repos.Parking.ParkingFamilies(ctx, q, permitted)
 		return ungated(fams, gated), err
 	}
-	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, q, listed, permitted, now)
+	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, q, permitted, permitted, now)
 	return ungated(parkingFamiliesOf(sites), gated), err
 }
 
@@ -787,9 +787,9 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 		if len(pending) == 0 {
 			return Answer[parking.Site]{}, err
 		}
-		// Nothing is permitted, but the pending families are listed
-		// without their occupancy.
-		permitted, partial = nil, true
+		// Nothing is permitted, but the pending families' terms may be
+		// offered.
+		permitted, partial = []string{}, true
 	}
 	// A family switched off on the instance is not withheld from the key.
 	off := gate.SwitchedOff(answering)
@@ -805,6 +805,12 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if apart {
 		fq.Tables = parking.TablesOwn
 	}
+	// A site whose terms are not accepted is not listed, as the platform's
+	// parking search lists no Toll Collect site before its terms are
+	// accepted: the answer offers the terms (Terms) instead. Such a site is
+	// not read with the list, so it takes no row of its limit and the page
+	// and its cut are the same whether there is one or not.
+	//
 	// A site's report is read from every listed family, the pending ones
 	// too, so the site's newest report is the one it is listed with: one
 	// of a family whose terms are not accepted is then withheld (below),
@@ -813,7 +819,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// filter keeps no such site and the next report reads none of them
 	// (parking.Query.Withheld), so the page, its cut and its clock are the
 	// same whatever the withheld report says.
-	read, err := s.parkingList(ctx, q, fq, listed, now)
+	read, err := s.parkingList(ctx, q, fq, permitted, listed, now)
 	sites, more, next := read.Sites, read.More, read.Next
 	// whole are the families of every site of the kind asked in the circle,
 	// when the list read them all.
@@ -835,28 +841,11 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
-	// The terms are offered where accepting them brings something: for the
-	// pending families of the sites just read.
-	offered := pendingOf(sites, pending)
-	if q.FreeMin > 0 && len(offered) < len(pending) {
-		// The free-space filter keeps no site whose report is withheld, so
-		// they are looked for without it.
-		nq := fq
-		nq.FreeMin = 0
-		unfiltered, _, _, err := s.repos.Parking.ParkingNear(ctx, nq, listed, listed, now)
-		if err == nil {
-			unfiltered, err = s.insideRegisterLand(ctx, unfiltered)
-		}
-		if err != nil {
-			return Answer[parking.Site]{}, err
-		}
-		offered = pendingOf(unfiltered, pending)
+	offered, err := s.parkingOffered(ctx, fq, sites, listed, pending, now)
+	if err != nil {
+		return Answer[parking.Site]{}, err
 	}
 	var contributed, occupancy []string
-	// A site whose terms are not accepted is not listed, as the platform's
-	// parking search lists no Toll Collect site before its terms are
-	// accepted: the answer offers the terms (Terms) instead.
-	sites = slices.DeleteFunc(sites, func(site parking.Site) bool { return slices.Contains(pending, site.Family) })
 	// A query without a limit (0) is cut by its store alone.
 	sites = parking.FoldSites(withholdPending(sites, pending), now)
 	if q.Limit > 0 && len(sites) > q.Limit {
@@ -892,7 +881,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 			}
 		}
 	}
-	if err := errors.Join(checkAll(contributed, listed), gate.Check(occupancy)); err != nil {
+	if err := errors.Join(checkAll(contributed, permitted), gate.Check(occupancy)); err != nil {
 		return Answer[parking.Site]{}, ErrGateViolation
 	}
 	credited := contributed
@@ -901,7 +890,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 		// holds of the kind asked, else of any kind, before the other
 		// filters, as the platform's parking search counts its coverage;
 		// a gated family is never counted.
-		if credited, err = s.parkingCoverage(ctx, q, whole, listed, permitted, gated, now); err != nil {
+		if credited, err = s.parkingCoverage(ctx, q, whole, permitted, gated, now); err != nil {
 			return Answer[parking.Site]{}, err
 		}
 	}
@@ -1008,6 +997,38 @@ func (s *Service) withholdUnnoted(ctx context.Context, sites []parking.Site, gat
 		}
 	}
 	return sites, unnoted, nil
+}
+
+// parkingOffered are the families of pending whose terms the answer offers:
+// those a yes brings something of. They are the families whose report was
+// withheld from a site just read, and those of the sites in q's scope that
+// the list leaves out, read apart from it. Neither the list's limit nor its
+// free-space filter, which keeps no site whose report is withheld, decides
+// it.
+func (s *Service) parkingOffered(ctx context.Context, q parking.Query, sites []parking.Site, listed, pending []string, now time.Time) ([]string, error) {
+	scopes := [][]string{pending}
+	if q.FreeMin > 0 {
+		// The filter may have left out a listed family's site for its
+		// withheld report.
+		scopes = append(scopes, listed)
+	}
+	q.FreeMin, q.Limit = 0, s.set.CoverageScan
+	offered := pendingOf(sites, pending)
+	for _, families := range scopes {
+		if len(offered) == len(pending) {
+			break
+		}
+		held, _, _, err := s.repos.Parking.ParkingNear(ctx, q, families, listed, now)
+		if err == nil {
+			held, err = s.insideRegisterLand(ctx, held)
+		}
+		if err != nil {
+			return nil, err
+		}
+		sites = append(slices.Clone(sites), held...)
+		offered = pendingOf(sites, pending)
+	}
+	return offered, nil
 }
 
 // pendingOf are the families of pending that a site of sites is of, or that

@@ -253,7 +253,7 @@ func TestARoadOfTheSIDsSitesAloneIsAnsweredOnceAccepted(t *testing.T) {
 	 select %[1]d, 'truckpark_sid_static', 'only-%[1]d', 'truck', 'Nur SID %[1]d', st_setsrid(st_makepoint(10.0, %[2]g), 4326), 'toll_collect_sid', 50, now(), now()`, id, lat)
 	}
 	ownerExec(t, cp, append(append(road("A97", 970100, 49.5), road("A95", 950100, 49.8)...),
-		site(970010, 49.5), site(970011, 49.0),
+		site(970010, 49.5), site(970011, 49.0), site(970012, 49.0), site(970013, 49.0), site(970014, 49.5),
 		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, occupancy_pct, status, raw) values
 	 (970010, '`+sidFamily+`', now() - interval '5 minutes', null, 50, 75, 'spacesAvailable', '{}'),
 	 (970011, '`+sidFamily+`', now() - interval '5 minutes', null, 50, 85, 'spacesAvailable', '{}')`,
@@ -293,7 +293,7 @@ func TestARoadOfTheSIDsSitesAloneIsAnsweredOnceAccepted(t *testing.T) {
 			t.Errorf("free spaces asked before the acceptance: %+v, terms %+v", a.Items, a.Terms)
 		}
 		a = ask(alone, gates...)
-		if s := at(a, "sid:970010"); len(a.Items) != 1 || s == nil || s.Occupancy == nil || s.Occupancy.Percent == nil || *s.Occupancy.Percent != 75 || *a.Scope != (parking.Scope{Sites: 1, WithoutOccupancy: 1}) {
+		if s := at(a, "sid:970010"); len(a.Items) != 2 || s == nil || s.Occupancy == nil || s.Occupancy.Percent == nil || *s.Occupancy.Percent != 75 || *a.Scope != (parking.Scope{Sites: 2, WithoutOccupancy: 2}) {
 			t.Fatalf("after the acceptance, nearest %v: %+v, scope %+v", nearest, a.Items, a.Scope)
 		}
 		for _, f := range a.Families {
@@ -312,6 +312,18 @@ func TestARoadOfTheSIDsSitesAloneIsAnsweredOnceAccepted(t *testing.T) {
 		}
 		if a = ask(none); len(a.Items) != 0 || a.Terms != nil {
 			t.Errorf("a road without a site offers terms: %+v %+v", a.Items, a.Terms)
+		}
+		// The sites behind the terms take no place of the page: with a
+		// limit of 1 the open one, though it comes last, and no word of
+		// more; none and no more where there is no open one.
+		for _, x := range []struct {
+			q    parking.Query
+			open bool
+		}{{both, true}, {alone, false}, {parking.Query{At: sidAt, RadiusM: 2000, Kind: "truck"}, true}, {parking.Query{At: geo.Point{Lat: 49.5, Lon: 10}, RadiusM: 2000, Kind: "truck"}, false}} {
+			x.q.Limit = 1
+			if a = ask(x.q); a.HasMore || (at(a, sidSite) != nil) != x.open || len(a.Terms) != len(gates) {
+				t.Errorf("a page of one, %+v: %+v, more %v, terms %+v", x.q, a.Items, a.HasMore, a.Terms)
+			}
 		}
 	}
 }

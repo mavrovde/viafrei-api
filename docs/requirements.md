@@ -44,9 +44,9 @@ requirements are covered.
 
 ## Outputs
 
-The `Requirement report` job of CI runs after the unit and integration jobs on
-every pull request and on `main`, prints the report into the job summary and
-uploads the `requirement-report` artifact:
+CI's `Coverage gate` job writes the report after the unit and integration
+tests of every tree, prints it into the job summary and puts it into the
+`coverage` artifact:
 
 - `requirement-report.md`: the findings, every in-scope row with its test
   count, and every covered requirement with each test, its level, result and

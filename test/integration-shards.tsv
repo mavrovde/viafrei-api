@@ -1,92 +1,23 @@
 # The integration tests' parts (ci.yml, job integration-shard), one package a
-# line: part, seconds, package. The seconds are the package's own on the
-# slowest of three runs of 2026-12-24 (race and coverage, one package at a
-# time); each part spends about 160 s more on a slow runner before its first
-# test. internal/perf runs alone after part 3, the recorded examples in
-# another time zone after part 4; neither is listed here as such.
-# A package may be split over two parts, alone in each: a fourth field gives
-# one part -run=REGEXP and the other -skip= the same REGEXP, so each test runs
-# in one of them whatever its name is.
+# line: part, seconds, package. Only the packages that hold integration tests
+# are here (scripts/integration-packages.sh); the unit job runs the others. The
+# seconds are the package's own on the slowest of three runs of 2026-12-24 (race
+# and coverage, one package at a time); each part spends 60 to 160 s more before
+# its first test. internal/perf runs alone after part 6, the recorded examples
+# in another time zone after part 5; neither is listed here as such.
+# A package may be split over several parts, alone in each: a fourth field gives
+# each but one -run=REGEXP and the last -skip= those REGEXPs joined by "|", so a
+# test runs whatever its name is.
 # A package that is in no part, or in two unsplit, fails the tests and the
 # job (internal/testkit/shardplan). A new package goes to the lighter part.
-1	325	internal/adapters/store	-run=^Test[A-K]
-2	325	internal/adapters/store	-skip=^Test[A-K]
-3	110	internal/adapters/httpapi
-3	60	internal/testkit/parity
-3	37	internal/conformance
-3	23	internal/testkit/pgtest
-3	17	cmd/fakelive
-3	11	internal/domain/translation
-3	8	internal/app/features
-3	5	internal/domain/vg250
-3	3	cmd/fixturegen
-3	2	internal/testkit/shardplan
-3	3	internal/domain/roads
-3	3	internal/domain/transit
-3	3	internal/runtime/config
-3	2	internal/adapters/translator
-3	2	internal/app/breaker
-3	2	internal/app/console
-3	2	internal/app/opsstats
-3	2	internal/app/ratelimit
-3	2	internal/buildinfo
-3	2	internal/dbcontract
-3	2	internal/domain/access
-3	2	internal/domain/ampel
-3	2	internal/domain/energy
-3	2	internal/domain/limits
-3	2	internal/domain/mapframe
-3	2	internal/domain/national
-3	2	internal/domain/number
-3	2	internal/domain/parking
-3	2	internal/release/inventory
-3	2	internal/release/licences
-3	2	internal/release/pinguard
-3	2	internal/reqreport
-3	2	internal/runtime/consolecli
-3	2	internal/runtime/logging
-3	2	internal/testkit/answerseed
-3	2	internal/testkit/oascheck
-3	2	internal/testkit/req
-3	2	internal/testkit/watchdog
-3	1	internal/domain/refresh
-3	1	internal/testkit/passkey
-4	176	internal/domain/places
+1	200	internal/adapters/store	-run=^Test[AB]
+2	200	internal/adapters/store	-run=^Test[C-R]
+3	150	internal/adapters/store	-skip=^Test[AB]|^Test[C-R]
 4	61	internal/fixtures
-4	46	internal/testkit/examplerun
-4	30	internal/adapters/accessstore
-4	22	internal/testkit/loadrun
-4	11	internal/testkit/docslint
-4	8	cmd/viafrei-api
-4	7	internal/testkit/fakelive
-4	4	internal/domain/now
-4	3	internal/adapters/translatestore
-4	3	internal/app/admission
-4	3	internal/app/translate
-4	3	internal/testkit/mutgate
-4	2	api
-4	2	cmd/reqreport
-4	2	internal/adapters/console
-4	2	internal/adapters/livesources
-4	2	internal/app/auth
-4	2	internal/app/health
-4	2	internal/app/metering
-4	2	internal/app/warmup
-4	2	internal/domain/answers
-4	2	internal/domain/catalogue
-4	2	internal/domain/geo
-4	2	internal/domain/provenance
-4	2	internal/domain/rules
-4	2	internal/domain/service
-4	2	internal/domain/spot
-4	2	internal/domain/streets
-4	2	internal/domain/weather
-4	2	internal/invariant
-4	2	internal/release/cigate
-4	2	internal/runtime/keyscli
-4	2	internal/runtime/wire
-4	2	internal/testkit/baseseed
-4	2	internal/testkit/covergate
-4	2	internal/testkit/gotestsum-lite
-4	2	internal/testkit/paritygather
-4	1	internal/testkit/consolemem
+4	60	internal/testkit/parity
+5	30	internal/adapters/accessstore
+5	23	internal/testkit/pgtest
+5	46	internal/testkit/examplerun
+5	17	cmd/fakelive
+5	7	internal/testkit/fakelive
+6	3	internal/adapters/translatestore

@@ -44,15 +44,16 @@ exit 3
 // approveMaxReads bounds the reads of one run: the slowest case needs 4.
 const approveMaxReads = 20
 
-// approveRuns: on the head commit, CI and Security each have a pull_request
-// run that waits for approval (1, 3). The push run of CI (2), a run of
+// approveRuns: on the head commit, CI, Security and Release checks each have a
+// pull_request run that waits for approval (1, 3, 6). The push run of CI (2), a run of
 // another workflow (4) and a queued run (5) are not approved.
 const approveRuns = `{"workflow_runs":[
  {"id":1,"name":"CI","event":"pull_request","status":"completed","conclusion":"action_required"},
  {"id":2,"name":"CI","event":"push","status":"completed","conclusion":"action_required"},
  {"id":3,"name":"Security","event":"pull_request","status":"completed","conclusion":"action_required"},
  {"id":4,"name":"CodeQL","event":"pull_request","status":"completed","conclusion":"action_required"},
- {"id":5,"name":"Security","event":"pull_request","status":"queued","conclusion":null}]}`
+ {"id":5,"name":"Security","event":"pull_request","status":"queued","conclusion":null},
+ {"id":6,"name":"Release checks","event":"pull_request","status":"completed","conclusion":"action_required"}]}`
 
 // approveCases: what the script does against the stub. Runs that GitHub lists
 // only after a few reads are found, because every round asks again; a failed
@@ -64,9 +65,9 @@ var approveCases = []struct {
 	want               int
 	approved           []string
 }{
-	{"runs listed at once", 1, 0, "30", 0, []string{"1", "3"}},
-	{"runs listed on the third read", 3, 0, "30", 0, []string{"1", "3"}},
-	{"a failed read, then the runs", 1, 1, "30", 0, []string{"1", "3"}},
+	{"runs listed at once", 1, 0, "30", 0, []string{"1", "3", "6"}},
+	{"runs listed on the third read", 3, 0, "30", 0, []string{"1", "3", "6"}},
+	{"a failed read, then the runs", 1, 1, "30", 0, []string{"1", "3", "6"}},
 	{"no run by the deadline", 1 << 30, 0, "0", 1, nil},
 }
 
@@ -112,8 +113,8 @@ func runApprove(script string, listedFrom, failOn int, waitS string) (int, []str
 	return code, ids, err
 }
 
-// approveFindings: the script approves exactly the pull_request runs of CI
-// and Security that wait for approval, finds runs listed late, survives a
+// approveFindings: the script approves exactly the pull_request runs of CI,
+// Security and Release checks that wait for approval, finds runs listed late, survives a
 // failed read, and fails when no run is there by the deadline.
 func approveFindings(script string) []string {
 	var out []string
@@ -147,13 +148,13 @@ func TestApproveReleaseRunsFindsAndApprovesThePullRequestRuns(t *testing.T) {
 		return bad
 	}
 	for want, bad := range map[string]string{
-		"runs listed on the third read: the script exits 0 and approves []":  plant(`    sleep "$poll"`+"\n", `    sleep "$poll"; break`+"\n"),
-		"runs listed at once: the script exits 0 and approves [1 2 3]":       plant(` and .event == \"pull_request\"`, ""),
-		"runs listed at once: the script exits 0 and approves [1 3 4 1 3 4]": plant(`select(.name == \"$wf\" and `, `select(`),
-		"runs listed at once: the script exits 0 and approves [1 3 5]":       plant(`select(.conclusion == "action_required")`, `select(.status != "")`),
-		"a failed read, then the runs: the script exits 1":                   plant(`could not be read ($last_err); asking again" >&2`, `could not be read" >&2; exit 1`),
-		"no run by the deadline: the script did not end":                     plant("    (( SECONDS < deadline )) ||", "    true ||"),
-		"no run by the deadline: the script exits 0":                         plant(`$last_err}" >&2; exit 1; }`, `$last_err}" >&2; exit 0; }`),
+		"runs listed on the third read: the script exits 0 and approves [6]":             plant(`    sleep "$poll"`+"\n", `    sleep "$poll"; break`+"\n"),
+		"runs listed at once: the script exits 0 and approves [1 2 3 6]":                 plant(` and .event == \"pull_request\"`, ""),
+		"runs listed at once: the script exits 0 and approves [1 3 4 6 1 3 4 6 1 3 4 6]": plant(`select(.name == \"$wf\" and `, `select(`),
+		"runs listed at once: the script exits 0 and approves [1 3 5 6]":                 plant(`select(.conclusion == "action_required")`, `select(.status != "")`),
+		"a failed read, then the runs: the script exits 1":                               plant(`could not be read ($last_err); asking again" >&2`, `could not be read" >&2; exit 1`),
+		"no run by the deadline: the script did not end":                                 plant("    (( SECONDS < deadline )) ||", "    true ||"),
+		"no run by the deadline: the script exits 0":                                     plant(`$last_err}" >&2; exit 1; }`, `$last_err}" >&2; exit 0; }`),
 	} {
 		t.Run(want, func(t *testing.T) {
 			t.Parallel() // each run has its own temp dir and process group

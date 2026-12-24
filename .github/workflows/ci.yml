@@ -1,13 +1,16 @@
-# Pull-request and main checks. Every job is bounded, nothing is retried
-# (TST-017), every third-party action is pinned by commit SHA (SSC-005), and
-# no job reaches a live data source or production (TST-010).
+# The checks of a tree: on every pull request, and called by main.yml for a push
+# whose tree no pull request tested. A tree is tested once (cigate -tree). Every
+# job is bounded, nothing is retried (TST-017), every third-party action is
+# pinned by commit SHA (SSC-005), and no job reaches a live data source or
+# production (TST-010). What runs once per release is release-checks.yml.
 name: CI
 
 on:
   pull_request:
-  push:
-    # hotfix/* too: a hotfix tag is released only from a commit CI passed (REL-015).
-    branches: [main, "hotfix/**"]
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
   workflow_dispatch:
 
 permissions:
@@ -25,10 +28,17 @@ jobs:
     name: Lint
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Every check of the sources that needs only a checkout and Go, in one job:
+    # the linters, the generated files, the OpenAPI document and the known
+    # vulnerabilities of the code. Five jobs each installed the same tools.
+    permissions:
+      contents: read
+      security-events: write # uploads SARIF to code scanning
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the base and the last release, for the OpenAPI comparisons
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
@@ -48,11 +58,57 @@ jobs:
         run: bash scripts/release-api-notes.test.sh
       - name: Self-test of the release page's CHANGELOG block
         run: bash scripts/release-changelog-notes.test.sh
+      - name: Generated files are current
+        run: make check-generated
+      - name: Spectral
+        run: npm exec --yes --ignore-scripts --package=@stoplight/spectral-cli@6.17.0 -- spectral lint --ruleset .spectral.yaml --fail-severity warn api/openapi.json
+      - name: Spectral SARIF
+        if: always()
+        run: |
+          mkdir -p sarif
+          npm exec --yes --ignore-scripts --package=@stoplight/spectral-cli@6.17.0 -- spectral lint --ruleset .spectral.yaml --fail-severity error --format sarif --output sarif/spectral.sarif api/openapi.json || true
+          jq -e '.runs | type == "array"' sarif/spectral.sarif >/dev/null
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('sarif/spectral.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sarif/spectral.sarif
+          category: spectral
+      - name: Breaking changes against the base branch
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: scripts/openapi-diff.sh "$BASE_REF" api/openapi.json
+      - name: Breaking changes against the last released document (TEST-004)
+        run: scripts/openapi-released.sh api/openapi.json
+      - name: Accepted-break record self-test (only the exact listed break passes)
+        run: bash scripts/openapi-diff.test.sh
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -show verbose ./...
+      - name: govulncheck SARIF
+        if: always()
+        run: |
+          mkdir -p sarif
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -format sarif ./... > sarif/govulncheck.sarif
+          jq -e '.runs | type == "array"' sarif/govulncheck.sarif >/dev/null
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('sarif/govulncheck.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sarif/govulncheck.sarif
+          category: govulncheck
 
-  test:
-    name: Unit and handler tests
+  test-shard:
+    # The unit and handler tests in three parts side by side by measured time
+    # (test/unit-shards.tsv; in one job they took 9 to 11 minutes). A package in
+    # no part fails every part here and TestEveryPackageIsInThePlan before that;
+    # the coverage job judges the parts together.
+    name: Unit and handler tests (part ${{ matrix.part }} of 3)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,15 +120,20 @@ jobs:
         # -p 1: one package at a time, as the integration step (TST-012 judges
         # each test's own wall time; TestFuzzInventory measured 0.96 s and
         # 2.11 s on two runs of the same code, 2026-11-26).
+        env:
+          PART: ${{ matrix.part }}
         run: |
           set -o pipefail
-          go test -race -p 1 -shuffle=on -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage-unit.out -json ./... | tee test-unit.json | go run ./internal/testkit/gotestsum-lite
+          listed=$(go list ./... | go run ./internal/testkit/shardplan -alone "" -plan test/unit-shards.tsv -part "$PART")
+          mapfile -t pkgs <<<"$listed"
+          go test -race -p 1 -shuffle=on -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage-unit.out -json "${pkgs[@]}" | tee test-unit.json | go run ./internal/testkit/gotestsum-lite
       - name: Fixture checksums recorded on another machine (TST-014)
+        if: matrix.part == 3
         run: go run ./cmd/fixturegen -verify test/fixtures/checksums.tsv
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: test-unit-json
+          name: test-unit-part-${{ matrix.part }}
           path: |
             test-unit.json
             coverage-unit.out
@@ -80,21 +141,20 @@ jobs:
           if-no-files-found: error
 
   integration-shard:
-    # The integration tests in four parts side by side, so that a slow
-    # runner stays under 15 minutes: in one job the same content took 1,126 s
-    # on one runner and 1,550 s on another and met the job's 30 minutes
-    # (2026-12-24). test/integration-shards.tsv names each package in one
-    # part, by its measured time, and the store package in two, split by test
-    # name; a package in no part fails every part here and
-    # TestEveryPackageIsInThePlan before that. The integration job below
-    # judges the parts together.
-    name: Integration tests (PostGIS, part ${{ matrix.part }} of 4)
+    # The integration tests in six parts side by side, by measured time.
+    # test/integration-shards.tsv names each package that holds one
+    # (scripts/integration-packages.sh; the others hold the unit job's tests
+    # and nothing else) in one part, and the store package in three, split by
+    # test name; a package in no part fails every part here and
+    # TestEveryPackageIsInThePlan before that. The coverage job judges the
+    # parts together.
+    name: Integration tests (PostGIS, part ${{ matrix.part }} of 6)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -131,11 +191,11 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           set -o pipefail
-          listed=$(go list -tags integration ./... | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -part "$PART")
+          listed=$(scripts/integration-packages.sh | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -part "$PART")
           mapfile -t pkgs <<<"$listed"
           go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
       - name: go test -tags integration (the recorded examples, in a zone that is not UTC)
-        if: matrix.part == 4
+        if: matrix.part == 5
         # The store reads instants in the process's zone; every instant an
         # answer states is in UTC (TestEveryInstantAnAnswerStatesIsInUTC), so
         # the examples recorded in one zone replay in any other. The runner
@@ -145,7 +205,7 @@ jobs:
           set -o pipefail
           TZ=Pacific/Kiritimati go test -race -count=1 -tags integration -json ./internal/testkit/examplerun | tee test-examples-tz.json | go run ./internal/testkit/gotestsum-lite
       - name: go test -tags integration (internal/perf alone, its budgets time the queries)
-        if: matrix.part == 3
+        if: matrix.part == 6
         run: |
           set -o pipefail
           go test -race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out -json ./internal/perf | tee test-perf.json | go run ./internal/testkit/gotestsum-lite
@@ -159,162 +219,6 @@ jobs:
             test-perf.json
             test-examples-tz.json
             coverage-perf.out
-          retention-days: 30
-          if-no-files-found: error
-
-  integration:
-    # The parts judged together, under the name branch protection and the
-    # release gate require. Every package finished once in each of its parts;
-    # the results are joined into the one file the requirement report reads
-    # and the profiles into the one the coverage gate reads. A part without
-    # its perf or time-zone results fails the move.
-    name: Integration tests (PostGIS)
-    needs: [integration-shard]
-    # A required check always runs and fails when a job it needs did not
-    # pass: GitHub counts a skipped required check as passed
-    # (TestNoRequiredCheckCanBeSkipped).
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - name: Every needed job passed
-        env:
-          NEEDED: integration-shard=${{ needs.integration-shard.result }}
-        run: |
-          failed=0
-          for n in $NEEDED; do
-            if [ "${n#*=}" != success ]; then
-              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
-              failed=1
-            fi
-          done
-          exit "$failed"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: test-integration-part-*
-          path: integration-parts
-      - name: Every package finished once, over the parts
-        run: |
-          set -o pipefail
-          go list -tags integration ./... | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -o test-integration.json integration-parts/test-integration-part-*/test-integration.json
-      - name: The parts' profiles, merged
-        run: |
-          set -o pipefail
-          go run ./internal/testkit/covergate -min 0 -exclusions test/coverage-exclusions.txt -o coverage-integration.out integration-parts/test-integration-part-*/coverage-integration.out
-          mv integration-parts/test-integration-part-3/test-perf.json integration-parts/test-integration-part-3/coverage-perf.out .
-          mv integration-parts/test-integration-part-4/test-examples-tz.json .
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: test-integration-json
-          path: |
-            test-integration.json
-            coverage-integration.out
-            test-perf.json
-            test-examples-tz.json
-            coverage-perf.out
-          retention-days: 30
-          if-no-files-found: error
-
-  parity-shard:
-    # The named statements against the frozen view statements they replaced:
-    # a verification set of its own (as the benchmark and internal/perf are),
-    # whose replays are not a test's time (TST-012 judges the integration
-    # step only); it lives until the views are dropped. The set runs in six
-    # shards side by side, each well inside the job cap: shard 1 is the
-    # world shard (TestResolveTheWorldOverTheStatements alone, every
-    # question), shards 2 to 6 each run every fifth other test of the
-    # package and their part of the named statements; each test runs in
-    # one shard (TestTheShardsPartitionThePackage), fails on a miss, and
-    # writes what it compared for the parity job to judge.
-    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: Pull the test images once, by digest (SSC-005)
-        # testcontainers-go starts its reaper by tag and pulls only a missing
-        # image, so the pinned reaper is pulled by digest and tagged with the
-        # name it asks for; PostGIS and the reaper come from mirror.gcr.io,
-        # Docker Hub's anonymous cache, never Docker Hub itself
-        # (TestNoImageComesFromDockerHub); the viafrei-database release that
-        # migrates every test database is the one database.pin names,
-        # anonymous to pull,
-        # which pinguard prints (and refuses when it is a local build or a
-        # placeholder). TestTestImagesArePinned holds these lines current.
-        run: |
-          docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
-          database=$(go run ./internal/release/pinguard)
-          docker pull "$database"
-          docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
-          docker tag mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0 testcontainers/ryuk:0.14.0
-      - name: go test -tags integration (store parity against the frozen views)
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -o pipefail
-          go test -race -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-parity.out -json ./internal/adapters/store -args -parity -parity.shard="$SHARD/6" -parity.ran="$PWD/parity-ran.json" | tee test-parity.json | go run ./internal/testkit/gotestsum-lite
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: test-parity-shard-${{ matrix.shard }}
-          path: |
-            test-parity.json
-            coverage-parity.out
-            parity-ran.json
-          retention-days: 30
-          if-no-files-found: error
-
-  parity:
-    # The six shards judged together: every named statement ran in some
-    # shard and compared rows in some shard (no shard alone can say), and
-    # their profiles merged into the one the coverage gate reads.
-    name: Store parity against the frozen views (PostGIS)
-    needs: [parity-shard]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: test-parity-shard-*
-          path: parity-shards
-      - name: Every named statement ran and compared rows, over the shards
-        run: |
-          set -o pipefail
-          go run ./internal/testkit/paritygather parity-shards/test-parity-shard-{1,2,3,4,5,6}/parity-ran.json
-      - name: The shards' profiles, merged
-        run: |
-          set -o pipefail
-          go run ./internal/testkit/covergate -min 0 -exclusions test/coverage-exclusions.txt -o coverage-parity.out parity-shards/test-parity-shard-{1,2,3,4,5,6}/coverage-parity.out
-          cat parity-shards/test-parity-shard-{1,2,3,4,5,6}/test-parity.json > test-parity.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: test-parity-json
-          path: |
-            test-parity.json
-            coverage-parity.out
           retention-days: 30
           if-no-files-found: error
 
@@ -352,12 +256,16 @@ jobs:
 
   coverage:
     name: Coverage gate (100 % per package)
-    # TST-001: every package of every layer at 100 % of its statements, from
-    # the five profiles merged: unit, integration, perf, parity and boot smoke. Generated code may
-    # be left out only through test/coverage-exclusions.txt, one reason per
-    # entry. The merged profile is the one SonarCloud reads.
-    needs: [test, integration, parity]
-    # A required check always runs and fails when a job it needs did not
+    # The parts of the unit and integration tests judged together: each package
+    # finished once in each of its parts, every in-scope requirement has a
+    # passing test, and every package of every layer has 100 % of its statements
+    # covered (TST-001), from the profiles of the unit, integration and perf
+    # tests and of the boot smoke. Generated code may be left out only through
+    # test/coverage-exclusions.txt, one reason per entry. The merged profile is
+    # the one SonarCloud reads. The store's parity with the frozen views adds no
+    # statement (2026-12-24) and runs before a release (release-checks.yml).
+    needs: [test-shard, integration-shard]
+    # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
     if: always()
@@ -366,7 +274,7 @@ jobs:
     steps:
       - name: Every needed job passed
         env:
-          NEEDED: test=${{ needs.test.result }} integration=${{ needs.integration.result }} parity=${{ needs.parity.result }}
+          NEEDED: test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }}
         run: |
           failed=0
           for n in $NEEDED; do
@@ -379,25 +287,48 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the parent, to tell a release commit by its version.txt
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-unit-json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: test-integration-json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: test-parity-json
+          pattern: test-*-part-*
+          path: parts
+      - name: Every package finished once, over the parts
+        run: |
+          set -o pipefail
+          go list ./... | go run ./internal/testkit/shardplan -alone "" -plan test/unit-shards.tsv -o test-unit.json parts/test-unit-part-*/test-unit.json
+          scripts/integration-packages.sh | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -o test-integration.json parts/test-integration-part-*/test-integration.json
+      - name: Every in-scope requirement has a passing test (TEST-002, TST-011, TST-012)
+        run: |
+          # The newest scope file is the milestone in progress.
+          scope=$(find test/requirements/scope -name '*.txt' | sort -V | tail -n 1)
+          if [ -z "$scope" ]; then echo "::error::no scope file under test/requirements/scope"; exit 1; fi
+          echo "scope: $scope"
+          # The report is for the release this commit makes when it changes
+          # version.txt (the release-please pull request and the release
+          # commit on main), else for the work after the last release. The
+          # scope file names the requirement milestone, not the release.
+          version=$(tr -d '[:space:]' < version.txt)
+          git rev-parse -q --verify 'HEAD^' >/dev/null || { echo "::error::no parent commit to compare version.txt with"; exit 1; }
+          if git diff --quiet 'HEAD^' HEAD -- version.txt; then version="unreleased (after $version)"; fi
+          echo "report version: $version"
+          go run ./cmd/reqreport check -scope "$scope" \
+            -results unit=test-unit.json -results integration=test-integration.json \
+            -version "$version" -commit "$GITHUB_SHA" \
+            -report requirement-report.md -completion test-completion-report.md
+      - name: Requirement report in the job summary
+        if: always()
+        run: |
+          if [ -s requirement-report.md ]; then cat requirement-report.md >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Boot smoke (every main, built with -cover)
         run: scripts/boot-coverage.sh coverage-boot.out
       - name: Merge and gate
         run: |
           set -o pipefail
           go run ./internal/testkit/covergate -min 100 -exclusions test/coverage-exclusions.txt -o coverage.out \
-            coverage-unit.out coverage-integration.out coverage-perf.out coverage-parity.out coverage-boot.out | tee coverage-summary.txt
+            parts/test-unit-part-*/coverage-unit.out parts/test-integration-part-*/coverage-integration.out parts/test-integration-part-6/coverage-perf.out coverage-boot.out | tee coverage-summary.txt
       - name: Coverage table in the job summary
         if: always()
         run: |
@@ -411,63 +342,11 @@ jobs:
           path: |
             coverage.out
             coverage-summary.txt
+            test-unit.json
+            requirement-report.md
+            test-completion-report.md
           retention-days: 30
           if-no-files-found: error
-
-  generated:
-    name: Generated files are current
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - run: make check-generated
-
-  openapi:
-    name: OpenAPI lint and breaking changes
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write # uploads SARIF to code scanning
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: Spectral
-        run: npm exec --yes --ignore-scripts --package=@stoplight/spectral-cli@6.17.0 -- spectral lint --ruleset .spectral.yaml --fail-severity warn api/openapi.json
-      - name: Spectral SARIF
-        if: always()
-        run: |
-          mkdir -p sarif
-          npm exec --yes --ignore-scripts --package=@stoplight/spectral-cli@6.17.0 -- spectral lint --ruleset .spectral.yaml --fail-severity error --format sarif --output sarif/spectral.sarif api/openapi.json || true
-          jq -e '.runs | type == "array"' sarif/spectral.sarif >/dev/null
-      - name: Upload SARIF to code scanning
-        if: always() && hashFiles('sarif/spectral.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: sarif/spectral.sarif
-          category: spectral
-      - name: Breaking changes against the base branch
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: scripts/openapi-diff.sh "$BASE_REF" api/openapi.json
-      - name: Breaking changes against the last released document (TEST-004)
-        run: scripts/openapi-released.sh api/openapi.json
-      - name: Accepted-break record self-test (only the exact listed break passes)
-        run: bash scripts/openapi-diff.test.sh
-      - name: Docs link rewrite self-test (a misspelt link fails the build)
-        run: bash scripts/docs-html.test.sh
-      - name: Docs build (the site release.yml publishes to GitHub Pages)
-        run: scripts/docs-build.sh site
 
   docs-portal:
     name: Documentation portal (links, diagrams, accessibility)
@@ -509,6 +388,8 @@ jobs:
         run: scripts/docs-a11y-ratchet.sh "$BASE_REF"
       - name: Self-test of the link and diagram check
         run: bash scripts/docs-check.test.sh
+      - name: Docs link rewrite self-test (a misspelt link fails the build)
+        run: bash scripts/docs-html.test.sh
       - name: Docs build, with the link, id and diagram checks (#20)
         run: scripts/docs-build.sh site
       - name: Self-test of the accessibility check
@@ -517,34 +398,6 @@ jobs:
         run: scripts/docs-a11y.sh site
       - name: No page requests anything from another host (#81)
         run: scripts/docs-offsite.sh site
-
-  vulncheck:
-    name: govulncheck
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write # uploads SARIF to code scanning
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -show verbose ./...
-      - name: govulncheck SARIF
-        if: always()
-        run: |
-          mkdir -p sarif
-          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -format sarif ./... > sarif/govulncheck.sarif
-          jq -e '.runs | type == "array"' sarif/govulncheck.sarif >/dev/null
-      - name: Upload SARIF to code scanning
-        if: always() && hashFiles('sarif/govulncheck.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: sarif/govulncheck.sarif
-          category: govulncheck
 
   image:
     name: Image (build, lint, scan, healthz)
@@ -572,39 +425,26 @@ jobs:
         with:
           sarif_file: sarif/hadolint.sarif
           category: hadolint
-      # binfmt and BuildKit by digest from mirror.gcr.io, not Docker Hub
-      # (anonymous Docker Hub pulls are rate-limited): the digests the
-      # Docker Hub tags latest and buildx-stable-1 named on 2026-12-16.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          image: mirror.gcr.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+      # BuildKit by digest from mirror.gcr.io, not Docker Hub (anonymous Docker
+      # Hub pulls are rate-limited): the digest the tag buildx-stable-1 named
+      # on 2026-12-16.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
-      - name: Build linux/amd64 and linux/arm64 (not pushed)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: runtime
-          platforms: linux/amd64,linux/arm64
-          push: false
-          build-args: |
-            VERSION=0.0.0-ci
-            COMMIT=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Load linux/amd64 for the checks below
+      - name: Build linux/amd64, the one platform released (not pushed)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: runtime
           platforms: linux/amd64
+          push: false
           load: true
           tags: viafrei-api:ci
           build-args: |
             VERSION=0.0.0-ci
             COMMIT=${{ github.sha }}
           cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: The image answers /healthz and reports itself healthy
         run: scripts/image-smoke.sh viafrei-api:ci
       - name: Trivy (HIGH and CRITICAL fail)
@@ -622,11 +462,15 @@ jobs:
 
   fuzz:
     # The pull-request budget of the native fuzz targets (TEST-006, TST-016):
-    # every target of test/fuzz/targets.tsv against the code under test only.
-    # The long run is fuzz-nightly.yml.
-    name: Fuzz smoke (pull-request budget)
+    # every target of test/fuzz/targets.tsv against the code under test only,
+    # half of them in each of two jobs. The long run is release-checks.yml's.
+    name: Fuzz smoke (pull-request budget, part ${{ matrix.shard }} of 2)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -634,7 +478,13 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: Every fuzz target, 20 s each
+      - name: The targets of the part
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          targets=$(scripts/fuzz.sh --shard "$SHARD/2")
+          echo "FUZZ_TARGETS=$targets" >> "$GITHUB_ENV"
+      - name: Every fuzz target of the part, 20 s each
         run: scripts/fuzz.sh 20s fuzz-report.md
       - name: Report in the job summary
         if: always()
@@ -642,7 +492,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: fuzz-crashers
+          name: fuzz-crashers-${{ matrix.shard }}
           path: fuzz-crashers
           retention-days: 30
           if-no-files-found: ignore
@@ -660,7 +510,7 @@ jobs:
   load:
     # The pull-request budget of the soak, stress, spike and fault scenarios
     # (TST-007, issue #19) on the test stack this job starts; the long run is
-    # load-nightly.yml. Nothing but that stack's loopback is a target.
+    # load-nightly.yml, by hand. Nothing but that stack's loopback is a target.
     name: Load and faults (pull-request budget)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -688,8 +538,8 @@ jobs:
 
   sonar:
     name: SonarCloud analysis
-    needs: [test, coverage, docs-portal]
-    # A required check always runs and fails when a job it needs did not
+    needs: [coverage, docs-portal]
+    # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
     if: always()
@@ -698,7 +548,7 @@ jobs:
     steps:
       - name: Every needed job passed
         env:
-          NEEDED: test=${{ needs.test.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }}
+          NEEDED: coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }}
         run: |
           failed=0
           for n in $NEEDED; do
@@ -727,9 +577,6 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-unit-json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
           name: coverage
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -743,10 +590,14 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-  requirements:
-    name: Requirement report
-    needs: [test, integration]
-    # A required check always runs and fails when a job it needs did not
+  passed:
+    # The one check of this workflow that branch protection and the release gate
+    # (scripts/ci-gate.sh) read: every other job of this file, each with every
+    # part of its matrix, ended in success. A failed, cancelled or skipped one
+    # fails it (TestTheLastJobNeedsEveryOther).
+    name: CI passed
+    needs: [lint, test-shard, integration-shard, benchmark, coverage, docs-portal, image, fuzz, compose, load, sonar]
+    # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
     if: always()
@@ -755,7 +606,7 @@ jobs:
     steps:
       - name: Every needed job passed
         env:
-          NEEDED: test=${{ needs.test.result }} integration=${{ needs.integration.result }}
+          NEEDED: lint=${{ needs.lint.result }} test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }} benchmark=${{ needs.benchmark.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }} image=${{ needs.image.result }} fuzz=${{ needs.fuzz.result }} compose=${{ needs.compose.result }} load=${{ needs.load.result }} sonar=${{ needs.sonar.result }}
         run: |
           failed=0
           for n in $NEEDED; do
@@ -765,47 +616,3 @@ jobs:
             fi
           done
           exit "$failed"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2 # the parent, to tell a release commit by its version.txt
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: test-unit-json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: test-integration-json
-      - name: Every in-scope requirement has a passing test (TEST-002, TST-011, TST-012)
-        run: |
-          # The newest scope file is the milestone in progress.
-          scope=$(find test/requirements/scope -name '*.txt' | sort -V | tail -n 1)
-          if [ -z "$scope" ]; then echo "::error::no scope file under test/requirements/scope"; exit 1; fi
-          echo "scope: $scope"
-          # The report is for the release this commit makes when it changes
-          # version.txt (the release-please pull request and the release
-          # commit on main), else for the work after the last release. The
-          # scope file names the requirement milestone, not the release.
-          version=$(tr -d '[:space:]' < version.txt)
-          git rev-parse -q --verify 'HEAD^' >/dev/null || { echo "::error::no parent commit to compare version.txt with"; exit 1; }
-          if git diff --quiet 'HEAD^' HEAD -- version.txt; then version="unreleased (after $version)"; fi
-          echo "report version: $version"
-          go run ./cmd/reqreport check -scope "$scope" \
-            -results unit=test-unit.json -results integration=test-integration.json \
-            -version "$version" -commit "$GITHUB_SHA" \
-            -report requirement-report.md -completion test-completion-report.md
-      - name: Publish the summary
-        if: always()
-        run: |
-          if [ -s requirement-report.md ]; then cat requirement-report.md >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: requirement-report
-          path: |
-            requirement-report.md
-            test-completion-report.md
-          retention-days: 90
-          if-no-files-found: error

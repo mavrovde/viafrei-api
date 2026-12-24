@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mutation.sh pr BASE [REPORT] | full [REPORT] | shard K/N OUTDIR | gather OUTDIR [REPORT]
+# mutation.sh pr BASE [REPORT] | full [REPORT] | select BASE|full DIR | shard K/N OUTDIR | gather OUTDIR [REPORT]
 #
 # Mutation testing of the domain, access and admission code (TST-002,
 # issue #17) with Gremlins, scored by internal/testkit/mutgate against the
@@ -17,6 +17,20 @@
 #   full     every in-scope mutant (per minor release). Fails below 70 %,
 #            and on a stale equivalent entry. It runs the units of the full
 #            run one after another (mutgate -plan -shard 1/1).
+#   select BASE|full DIR
+#            what a release mutates: every unit (full, for X.Y.0), or the
+#            in-scope packages that changed since BASE and those whose code or
+#            tests depend on one that did. It writes the packages to
+#            DIR/only.txt (no file: every one), builds Gremlins once into DIR
+#            for the shards, and prints the matrix of the shards as GitHub
+#            output lines (count, shards), the least number that keeps each
+#            within 630 s (shard_test.go, shardBudget). MUTATION_ONLY names
+#            that file to shard and gather.
+#            A package counts as changed with any file of it, one under its
+#            testdata too; a package that imports it only with a file that is
+#            no test. A file outside every package (test/, api/) counts for
+#            the packages whose tests read outside their own directory. A
+#            changed go.mod, go.sum, scope or mutation tool is a full run.
 #   shard K/N OUTDIR
 #            the Gremlins runs of shard K of N of the full run's units, one
 #            JSON report per unit (NAME.json) into OUTDIR, and no score:
@@ -90,7 +104,47 @@ mutate() {
   while IFS= read -r a; do ex+=("$a"); done < <(excludes "${2#./}")
   unleash ${ex[@]+"${ex[@]}"} --output "$1" "$2"
 }
-gate() { go run ./internal/testkit/mutgate -scope "$scope" -equivalent "$equivalent" -cost "$cost" "$@"; }
+gate() { go run ./internal/testkit/mutgate -scope "$scope" -equivalent "$equivalent" -cost "$cost" ${MUTATION_ONLY:+-only "$MUTATION_ONLY"} "$@"; }
+usage="usage: mutation.sh pr BASE [REPORT] | full [REPORT] | select BASE|full DIR | shard K/N OUTDIR | gather OUTDIR [REPORT]"
+# affected BASE: the in-scope package directories a release since BASE mutates,
+# "*" for all of them.
+affected() {
+  local base=$1 module dirs changed code outside f d deps
+  module=$(go list -m)
+  dirs=$(gate -mode full -min 70 -plan -shard 1/1 | cut -f2 | sort -u)
+  changed=$(git diff --name-only "$base" HEAD)
+  if grep -qE '^(go\.(mod|sum)|scripts/mutation\.sh|test/mutation/scope\.tsv|internal/testkit/mutgate/.*)$' <<<"$changed"; then
+    echo '*'
+    return
+  fi
+  # The equivalent entries that changed count as their package's files.
+  changed+=$'\n'$(git diff -U0 "$base" HEAD -- "$equivalent" | sed -nE 's/^[+-]([^:+ -][^:]*\.go):.*/\1/p')
+  # The package directories whose code changed (no test, no testdata), and
+  # whether a file outside every package did.
+  code=$work/code outside=0
+  : >"$code"
+  while IFS= read -r f; do
+    [[ -n $f ]] || continue
+    case $f in
+      *_test.go | */testdata/*) ;;
+      cmd/* | internal/*) dirname "$f" >>"$code" ;;
+      test/* | api/*) outside=1 ;;
+    esac
+  done <<<"$changed"
+  sort -u -o "$code" "$code"
+  for d in $dirs; do
+    if grep -qE "^$d/([^/]+|testdata/.*)\$" <<<"$changed" ||
+      { [[ $outside -eq 1 ]] && grep -qsE '"\.\./|"\.\."' "$d"/*_test.go; }; then
+      echo "$d"
+      continue
+    fi
+    deps=$(go list -deps -test -f '{{.ImportPath}}' "./$d")
+    deps=$(sed -E 's/ .*//; s/(_test|\.test)$//' <<<"$deps" | sed -n "s#^$module/##p" | sort -u | comm -12 - "$code")
+    if [[ -n $deps ]]; then
+      echo "$d"
+    fi
+  done
+}
 # mutate_unit OUTDIR LINE: the Gremlins run of a plan line of mutgate (the
 # unit's name, its directory and its Gremlins arguments: the -E excludes and
 # the mutators switched off, tab-separated) into OUTDIR/NAME.json.
@@ -111,7 +165,7 @@ case "$mode" in
     report=${3:-mutation-report.md}
     min=80
     if [[ -z $base ]]; then
-      echo "usage: mutation.sh pr BASE [REPORT] | full [REPORT] | shard K/N OUTDIR | gather OUTDIR [REPORT]" >&2
+      echo "$usage" >&2
       exit 2
     fi
     if ! from=$(git merge-base "$base" HEAD); then
@@ -176,11 +230,39 @@ case "$mode" in
     gate -mode full -min 70 -report "$report" "${args[@]}"
     exit $?
     ;;
+  select)
+    base=${2:-}
+    dir=${3:-}
+    if [[ -z $base || -z $dir ]]; then
+      echo "$usage" >&2
+      exit 2
+    fi
+    mkdir -p "$dir"
+    rm -f "$dir/only.txt"
+    unset MUTATION_ONLY
+    if [[ $base != full ]]; then
+      picked=$(affected "$base")
+      if [[ $picked != '*' ]]; then
+        printf '%s' "${picked:+$picked$'\n'}" >"$dir/only.txt"
+        export MUTATION_ONLY=$dir/only.txt
+      fi
+    fi
+    count=$(gate -mode full -min 70 -plan -budget 630)
+    GOBIN=$(cd "$dir" && pwd) go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
+    echo "count=$count"
+    echo "shards=$(jq -nc --argjson n "$count" '[range(1; $n + 1)]')"
+    if [[ -n ${MUTATION_ONLY:-} ]]; then
+      echo "mutation: since $base: $(wc -l <"$MUTATION_ONLY" | tr -d ' ') package(s), $count shard(s): $(tr '\n' ' ' <"$MUTATION_ONLY")" >&2
+    else
+      echo "mutation: every package, $count shard(s)" >&2
+    fi
+    exit 0
+    ;;
   shard)
     spec=${2:-}
     out=${3:-}
     if [[ -z $spec || -z $out ]]; then
-      echo "usage: mutation.sh pr BASE [REPORT] | full [REPORT] | shard K/N OUTDIR | gather OUTDIR [REPORT]" >&2
+      echo "$usage" >&2
       exit 2
     fi
     # mutgate refuses a bad K/N and an empty shard with exit 2, before anything is mutated.
@@ -199,8 +281,13 @@ case "$mode" in
     report=${3:-mutation-report.md}
     min=70
     if [[ -z $dir || ! -d $dir ]]; then
-      echo "usage: mutation.sh pr BASE [REPORT] | full [REPORT] | shard K/N OUTDIR | gather OUTDIR [REPORT]" >&2
+      echo "$usage" >&2
       exit 2
+    fi
+    if [[ -n ${MUTATION_ONLY:-} && ! -s $MUTATION_ONLY ]]; then
+      echo "mutation: no in-scope package changed since the last release, nor one it depends on; nothing to mutate"
+      printf '## Mutation testing\n\nNo in-scope package changed since the last release, nor one it depends on; nothing was mutated.\n' >"$report"
+      exit 0
     fi
     if ! planned=$(gate -mode full -min "$min" -plan -shard 1/1); then
       exit 2
@@ -219,7 +306,7 @@ case "$mode" in
     exit $?
     ;;
   *)
-    echo "usage: mutation.sh pr BASE [REPORT] | full [REPORT] | shard K/N OUTDIR | gather OUTDIR [REPORT]" >&2
+    echo "$usage" >&2
     exit 2
     ;;
 esac

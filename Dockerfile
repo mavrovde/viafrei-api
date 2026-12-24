@@ -1,6 +1,6 @@
 # ViaFrei API container image.
 #
-#   docker buildx build --platform linux/amd64,linux/arm64 \
+#   docker buildx build --platform linux/amd64 \
 #     --build-arg VERSION=0.3.0-dev --build-arg COMMIT=$(git rev-parse --short=12 HEAD) .
 #
 # Stages:

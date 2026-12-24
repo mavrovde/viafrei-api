@@ -127,7 +127,7 @@ func skippableFindings(files map[string][]byte, required []string) []string {
 func TestNoRequiredCheckCanBeSkipped(t *testing.T) {
 	req.Covers(t, "TST-017")
 	required := requiredChecks(readText(t, "test", "required-checks.tsv"))
-	if len(required) < 10 {
+	if len(required) < 5 {
 		t.Fatalf("%d required checks read", len(required))
 	}
 	files := readWorkflows(t)
@@ -135,18 +135,16 @@ func TestNoRequiredCheckCanBeSkipped(t *testing.T) {
 		t.Error(f)
 	}
 	for want, plant := range map[string][3]string{
-		"Integration tests (PostGIS): is skipped when a job it needs does not pass":   {"ci.yml", "    if: always()\n    runs-on", "    runs-on"},
-		"Lint: is skipped when a job it needs does not pass":                          {"ci.yml", "    name: Lint\n", "    name: Lint\n    needs: test\n"},
-		"Lint: does not first fail on each job it needs":                              {"ci.yml", "    name: Lint\n", "    name: Lint\n    needs: test\n    if: always()\n"},
-		"Coverage gate (100 % per package): does not first fail on each job it needs": {"ci.yml", " parity=${{ needs.parity.result }}", ""},
-		"Integration tests (PostGIS): does not first fail on each job it needs":       {"ci.yml", "          failed=0\n", "          exit 0\n"},
-		"Requirement report: does not first fail on each job it needs":                {"ci.yml", "      - name: Every needed job passed\n        env:\n          NEEDED: test=${{ needs.test.result }} integration=${{ needs.integration.result }}\n", "      - name: Every needed job passed\n        if: success()\n        env:\n          NEEDED: test=${{ needs.test.result }} integration=${{ needs.integration.result }}\n"},
-		"Lint: is skipped unless github.actor":                                        {"ci.yml", "    name: Lint\n", "    name: Lint\n    if: github.actor == 'x'\n"},
-		"Lint: sets continue-on-error":                                                {"ci.yml", "    name: Lint\n", "    name: Lint\n    continue-on-error: true\n"},
-		"Lint: not the name of one job every pull request runs":                       {"ci.yml", "    name: Lint\n", "    name: Linters\n"},
-		"CodeQL (Go): not the name of one job every pull request runs":                {"security.yml", "  pull_request:\n", "  pull_request:\n    paths: [internal/**]\n"},
-		"Dependency licences: not the name of one job every pull request runs":        {"security.yml", "on:\n  pull_request:\n", "on: push\nwas:\n  pull_request:\n"},
-		"ci.yml does not parse":                                                       {"ci.yml", "jobs:\n", "jobs: ["},
+		"CI passed: is skipped when a job it needs does not pass":                {"ci.yml", "sonar]\n    # A check others rely on always runs and fails when a job it needs did not\n    # pass: GitHub counts a skipped required check as passed\n    # (TestNoRequiredCheckCanBeSkipped).\n    if: always()\n", "sonar]\n"},
+		"CodeQL (Go): is skipped when a job it needs":                            {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL (Go)\n    needs: gitleaks\n"},
+		"CodeQL (Go): does not first fail on each job it needs":                  {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL (Go)\n    needs: gitleaks\n    if: always()\n"},
+		"CI passed: does not first fail on each job it needs":                    {"ci.yml", " compose=${{ needs.compose.result }}", ""},
+		"CodeQL (Go): is skipped unless github.actor":                            {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL (Go)\n    if: github.actor == 'x'\n"},
+		"CodeQL (Go): sets continue-on-error":                                    {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL (Go)\n    continue-on-error: true\n"},
+		"CodeQL (Go): not the name of one job every pull request runs (renamed)": {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL\n"},
+		"CodeQL (Go): not the name of one job every pull request runs":           {"security.yml", "  pull_request:\n", "  pull_request:\n    paths: [internal/**]\n"},
+		"Dependency licences: not the name of one job every pull request runs":   {"security.yml", "on:\n  pull_request:\n", "on: push\nwas:\n  pull_request:\n"},
+		"ci.yml does not parse":                                                  {"ci.yml", "jobs:\n", "jobs: ["},
 	} {
 		src := string(files[plant[0]])
 		bad := strings.Replace(src, plant[1], plant[2], 1)
@@ -158,7 +156,7 @@ func TestNoRequiredCheckCanBeSkipped(t *testing.T) {
 			planted[k] = v
 		}
 		planted[plant[0]] = []byte(bad)
-		if got := strings.Join(skippableFindings(planted, required), "; "); !strings.Contains(got, want) {
+		if got := strings.Join(skippableFindings(planted, required), "; "); !strings.Contains(got, strings.TrimSuffix(want, " (renamed)")) {
 			t.Errorf("planted %q, the rule said %q", want, got)
 		}
 	}

@@ -8,7 +8,7 @@
 //	gh api --paginate --slurp "repos/OWNER/REPO/commits/SHA/check-runs?per_page=100" |
 //	    go run ./internal/release/cigate -sha SHA -repo OWNER/REPO \
 //	        -workflow .github/workflows/ci.yml -workflow-runs runs.json \
-//	        -require "Unit and handler tests" ...
+//	        -require "CI passed"
 //
 // stdin holds the GitHub check-runs answer, -workflow-runs the workflow-runs
 // answer for the same sha: each one page object, or the array of pages that
@@ -16,13 +16,18 @@
 //
 // Only a check run that GitHub Actions created (app slug github-actions) in
 // the check suite of a trusted run counts: a run of -workflow on this sha,
-// started by a push (event push) to main or a hotfix/* branch of -repo
-// itself. Any app or workflow that holds checks: write can create a check
-// run with any name and conclusion, and a pull-request run executes the
-// workflow file of the pull request's merge, which its author controls; so
-// a same-named run from anywhere else is never evidence. When a name ran
-// more than once (a re-run), any run still in progress refuses and
+// started by a push (event push) to main or a hotfix/* branch of -repo itself,
+// or, with -tree DIR, a pull-request run of the head whose tree is the very
+// tree of the commit (tree.go): the same tree is tested once. Any app or
+// workflow that holds checks: write can create a check run with any name and
+// conclusion, and a pull-request run executes the workflow file of the pull
+// request's merge, which its author controls (for the same tree it is main's
+// own); so a same-named run from anywhere else is never evidence. When a name
+// ran more than once (a re-run), any run still in progress refuses and
 // otherwise the newest completed run decides.
+//
+// With -compare DIR it prints the two commits of the comparison the proof
+// needs, PARENT...HEAD, from the first two answers in DIR, and nothing else.
 //
 // Exit 0 when every required check passed, 1 on a refusal, 2 on a usage error
 // or an answer that cannot be read (never a pass).
@@ -75,14 +80,22 @@ type workflowRun struct {
 }
 
 // trust names the workflow runs whose check suites may carry the checks.
-type trust struct{ sha, repo, workflow string }
+type trust struct {
+	sha, repo, workflow string
+	sameTree            bool // sha is the head whose tree the commit has
+}
 
 // accepts: a run of the workflow on the sha, started by a push to main or a
-// hotfix/* branch of the repository itself.
+// hotfix/* branch of the repository itself; of the head with the commit's own
+// tree, its pull-request run.
 func (t trust) accepts(r workflowRun) bool {
-	return r.Path == t.workflow && r.HeadSHA == t.sha && r.Event == "push" &&
-		r.HeadRepository.FullName == t.repo &&
-		(r.HeadBranch == "main" || strings.HasPrefix(r.HeadBranch, "hotfix/"))
+	if r.Path != t.workflow || r.HeadSHA != t.sha || r.HeadRepository.FullName != t.repo {
+		return false
+	}
+	if t.sameTree {
+		return r.Event == "pull_request"
+	}
+	return r.Event == "push" && (r.HeadBranch == "main" || strings.HasPrefix(r.HeadBranch, "hotfix/"))
 }
 
 // page is one page of a GitHub listing: check runs or workflow runs.
@@ -106,16 +119,30 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	repo := fs.String("repo", "", "the repository (owner/name) whose pushes may carry the checks")
 	workflow := fs.String("workflow", "", "the workflow file whose runs may carry the checks (.github/workflows/ci.yml)")
 	runsFile := fs.String("workflow-runs", "", "file holding the workflow-runs answer for -sha")
+	tree := fs.String("tree", "", "directory holding the proof that a pull request's head has the commit's tree; its run then carries the checks")
+	compare := fs.String("compare", "", "print PARENT...HEAD of the pull request the commit merged, from the answers in this directory, and exit")
 	var required names
 	fs.Var(&required, "require", "a check run name that must have passed (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	if *compare != "" && fullSHA.MatchString(*sha) && strings.Contains(*repo, "/") {
+		return printComparison(*compare, *sha, *repo, stdout, stderr)
+	}
 	if !fullSHA.MatchString(*sha) || !strings.Contains(*repo, "/") || *workflow == "" || *runsFile == "" || len(required) == 0 || fs.NArg() != 0 {
 		fmt.Fprintln(stderr, "cigate: -sha <40 hex>, -repo OWNER/NAME, -workflow PATH, -workflow-runs FILE and at least one -require NAME are required")
 		return 2
 	}
-	suites, err := readSuites(*runsFile, trust{sha: *sha, repo: *repo, workflow: *workflow})
+	by := trust{sha: *sha, repo: *repo, workflow: *workflow}
+	if *tree != "" {
+		head, err := sameTree(*tree, *sha, *repo)
+		if err != nil {
+			fmt.Fprintf(stderr, "REFUSED %s: %v\n", (*sha)[:12], err)
+			return 1
+		}
+		by.sha, by.sameTree = head, true
+	}
+	suites, err := readSuites(*runsFile, by)
 	if err != nil {
 		fmt.Fprintln(stderr, "cigate:", err)
 		return 2
@@ -129,7 +156,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	for _, p := range pages {
 		checks = append(checks, p.CheckRuns...)
 	}
-	refusals := judge(checks, suites, *sha, *workflow, required)
+	refusals := judge(checks, suites, by.sha, *workflow, required)
 	if len(refusals) > 0 {
 		for _, r := range refusals {
 			fmt.Fprintf(stderr, "REFUSED %s: %s\n", (*sha)[:12], r)
@@ -137,6 +164,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	fmt.Fprintf(stdout, "cigate: %s passed %s in %s\n", (*sha)[:12], required.String(), *workflow)
+	if by.sameTree {
+		fmt.Fprintf(stdout, "cigate: the run is the pull request's, whose head %s has the same tree\n", by.sha[:12])
+	}
+	return 0
+}
+
+// printComparison prints PARENT...HEAD for the proof in dir.
+func printComparison(dir, sha, repo string, stdout, stderr io.Writer) int {
+	parent, head, err := parentAndHead(dir, sha, repo)
+	if err != nil {
+		fmt.Fprintf(stderr, "cigate: %s has no tested tree of a pull request: %v\n", sha[:12], err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "%s...%s\n", parent, head)
 	return 0
 }
 

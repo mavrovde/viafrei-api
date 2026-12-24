@@ -1,0 +1,198 @@
+# What a release needs beyond CI, on the pull request that sets version.txt (the
+# release-please one, or a hotfix's): mutation testing, the store's parity with
+# the frozen views, a minute of fuzzing a target, and DAST. They run before the
+# merge, so a tag is published within minutes; the tag and the image each wait
+# for "Release checks passed" on the same tree (scripts/ci-gate.sh release),
+# and nothing is published without it. Too long for every pull request: about
+# twenty minutes, half an hour for X.Y.0.
+name: Release checks
+
+on:
+  pull_request:
+    paths: [version.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  mutation:
+    name: Mutation
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutation.yml
+
+  parity-shard:
+    # The named statements against the frozen view statements they replaced:
+    # a verification set of its own (as the benchmark and internal/perf are),
+    # whose replays are not a test's time (TST-012 judges the integration
+    # step only); it lives until the views are dropped. It adds no covered
+    # statement; what it alone proves is that each statement answers the same
+    # rows under a custom and a generic plan as the view it replaced. The set runs in six
+    # shards side by side, each well inside the job cap: shard 1 is the
+    # world shard (TestResolveTheWorldOverTheStatements alone, every
+    # question), shards 2 to 6 each run every fifth other test of the
+    # package and their part of the named statements; each test runs in
+    # one shard (TestTheShardsPartitionThePackage), fails on a miss, and
+    # writes what it compared for the parity job to judge.
+    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: Pull the test images once, by digest (SSC-005)
+        # testcontainers-go starts its reaper by tag and pulls only a missing
+        # image, so the pinned reaper is pulled by digest and tagged with the
+        # name it asks for; PostGIS and the reaper come from mirror.gcr.io,
+        # Docker Hub's anonymous cache, never Docker Hub itself
+        # (TestNoImageComesFromDockerHub); the viafrei-database release that
+        # migrates every test database is the one database.pin names,
+        # anonymous to pull,
+        # which pinguard prints (and refuses when it is a local build or a
+        # placeholder). TestTestImagesArePinned holds these lines current.
+        run: |
+          docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+          database=$(go run ./internal/release/pinguard)
+          docker pull "$database"
+          docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
+          docker tag mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0 testcontainers/ryuk:0.14.0
+      - name: go test -tags integration (store parity against the frozen views)
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -o pipefail
+          go test -race -count=1 -tags integration -json ./internal/adapters/store -args -parity -parity.shard="$SHARD/6" -parity.ran="$PWD/parity-ran.json" | tee test-parity.json | go run ./internal/testkit/gotestsum-lite
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-parity-shard-${{ matrix.shard }}
+          path: |
+            test-parity.json
+            parity-ran.json
+          retention-days: 30
+          if-no-files-found: error
+
+  parity:
+    # The six shards judged together: every named statement ran in some
+    # shard and compared rows in some shard (no shard alone can say).
+    name: Store parity against the frozen views (PostGIS)
+    needs: [parity-shard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-parity-shard-*
+          path: parity-shards
+      - name: Every named statement ran and compared rows, over the shards
+        run: |
+          set -o pipefail
+          go run ./internal/testkit/paritygather parity-shards/test-parity-shard-{1,2,3,4,5,6}/parity-ran.json
+
+  fuzz:
+    # The release budget of the native fuzz targets (TEST-006, TST-016): a
+    # minute each. A longer run is fuzz-nightly.yml, by hand.
+    name: Fuzz every target (release budget, part ${{ matrix.shard }} of 4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: The targets of the part
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          targets=$(scripts/fuzz.sh --shard "$SHARD/4")
+          echo "FUZZ_TARGETS=$targets" >> "$GITHUB_ENV"
+      - name: Every fuzz target of the part, 60 s each
+        run: scripts/fuzz.sh 60s fuzz-report.md
+      - name: Report in the job summary
+        if: always()
+        run: cat fuzz-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fuzz-crashers-${{ matrix.shard }}
+          path: fuzz-crashers
+          retention-days: 30
+          if-no-files-found: ignore
+
+  zap:
+    name: DAST (OWASP ZAP against the compose stack)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # uploads SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/zap-scan.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-report
+          path: zap-report/
+          retention-days: 30
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('zap-report/zap.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: zap-report/zap.sarif
+          category: zap
+
+  passed:
+    # The one check of this workflow the release gate reads
+    # (TestTheLastJobNeedsEveryOther).
+    name: Release checks passed
+    needs: [mutation, parity-shard, parity, fuzz, zap]
+    # A check others rely on always runs and fails when a job it needs did not
+    # pass: GitHub counts a skipped required check as passed
+    # (TestNoRequiredCheckCanBeSkipped).
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: mutation=${{ needs.mutation.result }} parity-shard=${{ needs.parity-shard.result }} parity=${{ needs.parity.result }} fuzz=${{ needs.fuzz.result }} zap=${{ needs.zap.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"

@@ -1,6 +1,7 @@
 # Security checks
 
-Every check below runs on each pull request and weekly on Monday (`.github/workflows/security.yml`), except where noted. Snyk runs weekly on `main` (Mondays) and once per release, before anything is published (`.github/workflows/snyk.yml`, called by `release.yml`, the release run that release-please's `tag` job dispatches once the tag is pushed, with the repository's `SNYK_TOKEN`), and never on a pull request or a push. All
+Every check below runs on each pull request, and those of
+`.github/workflows/security.yml` also weekly on Monday, except where noted. All
 of them run in CI only. None reaches a live data source or production: the
 DAST scan targets the local compose stack.
 
@@ -20,15 +21,14 @@ SARIF, each result located on `api/openapi.json`.
 | Secrets in the whole history | gitleaks 8.30.1 | any finding (redacted in the log and the report) | `gitleaks` | SSC-017 |
 | Known vulnerabilities, reachable | govulncheck 1.9.0 (CI workflow) | a vulnerable function that is called | `govulncheck` | SSC-014 |
 | Known vulnerabilities, image | Trivy 0.76.0 `image` (CI workflow) | HIGH or CRITICAL with a fix | `trivy-image` | SSC-014 |
-| Known vulnerabilities, every dependency | Snyk Open Source, CLI 1.1308.1 (binary, sha256 checked; `snyk.yml`, weekly on `main` and once per release, never on a pull request) | high or critical, which stops a release before it is built; fails naming `SNYK_TOKEN` when the secret is absent | `snyk-open-source` | SSC-014 |
 | New dependencies in a pull request | GitHub dependency review (pull requests only) | a high advisory, or a licence outside the allow-list | — (pull request comment) | SSC-003 |
 | Licences of every module | go-licenses 2.0.1 | a licence outside the allow-list; the report is an artifact | — (artifact) | SSC-003 |
 | Dockerfile | Hadolint 2.15.1 (CI workflow) | a warning or worse | `hadolint` | SSC-005 |
 | Workflows and scripts | actionlint 1.7.7 and shellcheck (CI workflow) | any finding | — (log) | SSC-005, SSC-010 |
 | OpenAPI document | Spectral 6.17.0 with `.spectral.yaml` (CI workflow) | a warning or worse | `spectral` | — |
-| API fuzzing | Schemathesis against the compose stack: a short run on every pull request (CI workflow, `Compose smoke`), a long run weekly (Sundays, the nightly budget) with every answer within 2.05 s (`fuzz-nightly.yml`) | any failed property | — (log) | TST-010, TST-016 |
-| Parser fuzzing | Go native fuzzing, one target per parser (`test/fuzz/targets.tsv`): 20 s per target on every pull request (CI workflow, `Fuzz smoke`), 10 min weekly on Sundays (`fuzz-nightly.yml`, one job per target, each within 15 minutes) | a crash, a broken invariant, or a target with zero executions | — (report and reproducers as artifacts) | TEST-006, TST-016 |
-| DAST | OWASP ZAP API scan (`zap-stable` 20261016, from `mirror.gcr.io`) with the service's OpenAPI document, against the compose stack (`scripts/zap-scan.sh`), on every pull request and weekly | a rule at FAIL level in `scripts/zap-rules.tsv`; WARN-level alerts are in the report artifact | `zap` | TST-010 |
+| API fuzzing | Schemathesis against the compose stack: a short run on every pull request (CI workflow, `Compose smoke`), a long run by hand with every answer within 2.05 s (`fuzz-nightly.yml`) | any failed property | — (log) | TST-010, TST-016 |
+| Parser fuzzing | Go native fuzzing, one target per parser (`test/fuzz/targets.tsv`): 20 s per target on every pull request (CI workflow, `Fuzz smoke`), 60 s per target before every release (`release-checks.yml`), 10 min by hand (`fuzz-nightly.yml`, one job per target, each within 15 minutes) | a crash, a broken invariant, or a target with zero executions | — (report and reproducers as artifacts) | TEST-006, TST-016 |
+| DAST | OWASP ZAP API scan (`zap-stable` 20261016, from `mirror.gcr.io`) with the service's OpenAPI document, against the compose stack (`scripts/zap-scan.sh`), before every release (`release-checks.yml`) | a rule at FAIL level in `scripts/zap-rules.tsv`; WARN-level alerts are in the report artifact | `zap` | TST-010 |
 | Quality and coverage | SonarCloud, CI-based analysis with the Go coverage report (CI workflow) | the quality gate; fails naming `SONAR_TOKEN` when the secret is absent | — (the `SonarCloud Code Analysis` check) | — |
 | Repository posture | OpenSSF Scorecard (`scorecard.yml`, weekly and on a branch-protection change) | published to code scanning; target score 7.0 | Scorecard's own | SSC-012 |
 
@@ -42,7 +42,7 @@ fails it.
 | Kind of check | Kept | Removed, and why |
 |---|---|---|
 | SAST | CodeQL (`security-extended`), with gosec in golangci-lint as the lint-level pass | Semgrep: its Go and OWASP rulesets cover the classes CodeQL `security-extended` and gosec already report; its secrets, Dockerfile and workflow rulesets repeat gitleaks, Hadolint and actionlint |
-| Known vulnerabilities in dependencies | govulncheck (reachability: fails only on vulnerable code that is called) and Snyk Open Source (every advisory against the dependency graph; weekly on `main` and a gate of every release) | OSV-Scanner and Trivy `fs`: the same advisory databases over the same `go.mod`, a third and fourth report of each finding |
+| Known vulnerabilities in dependencies | govulncheck (reachability: fails only on vulnerable code that is called), GitHub dependency review (a high advisory of a dependency a pull request brings) and Dependabot alerts (the unchanged ones) | Snyk Open Source, OSV-Scanner and Trivy `fs`: the same advisory databases over the same `go.mod`, one more report of each finding |
 | Container image | Trivy `image` | Snyk Container: the same base-image and binary advisories, and a second token-metered test per run |
 | Secrets | GitHub secret scanning with push protection (new pushes) and gitleaks (the whole history, which push protection does not scan) | Trivy `fs` secret scanner and Checkov's secrets framework |
 | Dockerfile | Hadolint | Checkov's Dockerfile framework |
@@ -81,7 +81,7 @@ unit test. `scripts/fuzz.sh BUDGET [REPORT]` runs every target for BUDGET
 and writes a report with the executions, the new corpus entries and the
 crashes per target. A crash's reproducer is copied to `fuzz-crashers/` in
 the package layout. Commit it with the fix, and it becomes the unit test
-that keeps the fix. The weekly run also uploads the new interesting inputs
+that keeps the fix. The long run also uploads the new interesting inputs
 (`FUZZ_CORPUS_OUT`), to grow the corpus.
 
 Fuzzing reaches only the code under test or the compose stack the job

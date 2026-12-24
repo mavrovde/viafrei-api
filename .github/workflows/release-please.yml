@@ -3,8 +3,9 @@
 #   release       when a release pull request was merged, release-please
 #                 writes a DRAFT release (a draft creates no tag); otherwise
 #                 it does nothing.
-#   tag           scripts/ci-gate.sh checks the release commit's CI result
-#                 again (REL-015), the annotated tag vX.Y.Z is created on the
+#   tag           scripts/ci-gate.sh checks again that CI and the release
+#                 checks passed on the release commit's tree (REL-015), the
+#                 annotated tag vX.Y.Z is created on the
 #                 release commit and pushed, and release.yml is started as a
 #                 run of its own (workflow_dispatch, input tag). That run
 #                 builds, signs, attests, attaches the assets, publishes the
@@ -14,7 +15,7 @@
 #                 request. It runs after tag, so the version it proposes is
 #                 computed from the tag just pushed; after a failed tag job it
 #                 does not run.
-#   approve       approves the pull_request runs of CI and Security on that
+#   approve       approves the runs of CI, Security and Release checks on that
 #                 pull request (scripts/approve-release-runs.sh).
 # Every job uses the built-in GITHUB_TOKEN and nothing else, and none holds a
 # publishing grant: only release.yml publishes. A tag pushed with GITHUB_TOKEN
@@ -23,16 +24,16 @@
 # environment deploys from, so the release run's cosign identity stays
 # release.yml@refs/heads/main.
 #
-# It runs after CI has passed on a push to main, or by hand. The release pull
+# It runs after main.yml has passed on a push to main, or by hand. The release pull
 # request is opened with GITHUB_TOKEN (the repository allows GitHub Actions to
-# create pull requests). GitHub holds the pull_request runs of CI and Security
-# for that pull request as "action_required", and branch protection reads only
+# create pull requests). GitHub holds the pull_request runs of these
+# workflows for that pull request as "action_required", and branch protection reads only
 # pull_request runs, so the approve job approves them.
 name: Release Please
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Main]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -47,7 +48,7 @@ concurrency:
 jobs:
   release:
     name: Release (draft)
-    # A CI run on a push to this repository's main that succeeded, or a
+    # A run of main.yml on a push to this repository's main that succeeded, or a
     # maintainer by hand. The event and repository checks keep out a fork's
     # pull request from a branch named main.
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
@@ -79,6 +80,7 @@ jobs:
       contents: write
       checks: read
       actions: write # the gate reads workflow runs; the last step dispatches release.yml
+      pull-requests: read # the gate reads which pull request the commit merged
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,12 +88,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: CI passed on the release commit (REL-015)
+      - name: CI and the release checks passed on the release commit (REL-015)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ needs.release.outputs.sha }}
-        run: scripts/ci-gate.sh "$SHA"
+        run: |
+          scripts/ci-gate.sh ci "$SHA"
+          scripts/ci-gate.sh release "$SHA"
       - name: Create and push the annotated tag
         env:
           TAG: ${{ needs.release.outputs.tag }}
@@ -141,7 +145,7 @@ jobs:
           skip-github-release: true
 
   approve:
-    name: Approve CI and Security on the release pull request
+    name: Approve the checks of the release pull request
     needs: pull-request
     # always(): without it the implicit success() also asks the tag job, which
     # is skipped on every merge that cuts no release, so the approval never
@@ -151,13 +155,13 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      actions: write # approves CI and Security on the release pull request
+      actions: write # approves CI, Security and Release checks on the release pull request
     steps:
       # The approval script is read from main's checkout, not the release branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Approve CI and Security on the release pull request
+      - name: Approve the checks of the release pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

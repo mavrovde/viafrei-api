@@ -79,7 +79,7 @@ var nearbyScope = map[string]access.Scope{"fuel": "energy", "charging": "energy"
 func (s *Service) Nearby(ctx context.Context, key access.Record, q NearbyQuery) (NearbyAnswer, error) {
 	out := NearbyAnswer{}
 	var families []string
-	partial, ok := false, false
+	partial, unanswered, ok := false, false, false
 	var needs []string
 	for _, c := range q.Categories {
 		if slices.Contains(places.Needs, c) {
@@ -92,7 +92,7 @@ func (s *Service) Nearby(ctx context.Context, key access.Record, q NearbyQuery) 
 			return NearbyAnswer{}, err
 		}
 		if err == nil {
-			ok, partial = true, partial || a.Partial
+			ok, partial, unanswered = true, partial || a.Partial, unanswered || a.Unanswered
 			for _, f := range a.Families {
 				families = append(families, f.Source.Family)
 			}
@@ -105,7 +105,7 @@ func (s *Service) Nearby(ctx context.Context, key access.Record, q NearbyQuery) 
 			return NearbyAnswer{}, err
 		}
 		if err == nil {
-			ok, partial = true, partial || a.Partial
+			ok, partial, unanswered = true, partial || a.Partial, unanswered || a.Unanswered
 			for _, f := range a.Families {
 				families = append(families, f.Source.Family)
 			}
@@ -120,7 +120,7 @@ func (s *Service) Nearby(ctx context.Context, key access.Record, q NearbyQuery) 
 	if out.Motorways != nil {
 		at = oldestRead(at, out.Motorways.At) // their plans may be a kept read's
 	}
-	out.Meta = Answer[struct{}]{Families: fams, Partial: partial, At: at}
+	out.Meta = Answer[struct{}]{Families: fams, Partial: partial, Unanswered: unanswered, At: at}
 	return out, err
 }
 
@@ -226,7 +226,7 @@ func (s *Service) nearbyNeeds(ctx context.Context, key access.Record, q NearbyQu
 // search credits the rows it states (docs/parity.md).
 func meta[T any](a Answer[T]) Answer[struct{}] {
 	if len(a.Items) == 0 {
-		return Answer[struct{}]{Partial: a.Partial, At: a.At}
+		return Answer[struct{}]{Partial: a.Partial, Unanswered: a.Unanswered, At: a.At}
 	}
-	return Answer[struct{}]{Families: a.Families, Partial: a.Partial, At: a.At}
+	return Answer[struct{}]{Families: a.Families, Partial: a.Partial, Unanswered: a.Unanswered, At: a.At}
 }

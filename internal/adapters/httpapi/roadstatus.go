@@ -36,40 +36,46 @@ type RoadStatusCounts struct {
 
 // RoadStatusItem is one entry.
 type RoadStatusItem struct {
-	Status         string       `json:"status" enum:"closed,restricted,current,programme,planned"`
-	Term           string       `json:"term" enum:"closure,roadworks,restriction" doc:"What the entry is called."`
-	Family         string       `json:"sourceFamily"`
-	Road           string       `json:"road" doc:"The road the entry is on: for the road operator's entry, the motorway its title names first."`
-	ID             string       `json:"id"`
-	Kind           *string      `json:"kind" nullable:"true" doc:"The road operator's kind (closure, roadworks); null for another source's entry."`
-	Title          *string      `json:"title" nullable:"true"`
-	Subtitle       *string      `json:"subtitle" nullable:"true"`
-	Extent         *string      `json:"extent" nullable:"true"`
-	Description    []string     `json:"description" doc:"The road operator's description lines, without its start line and since clauses; empty for another source's entry."`
-	Segments       int          `json:"segments" doc:"The sections the road operator publishes the site as; 0 for another source's entry."`
-	EventType      *string      `json:"eventType" nullable:"true"`
-	Publisher      *string      `json:"publisher" nullable:"true"`
-	PublicationID  *string      `json:"publicationId" nullable:"true"`
-	PlaceText      *string      `json:"place" nullable:"true" doc:"The place a message's words name."`
-	DetailText     *string      `json:"detail" nullable:"true"`
-	SiteName       *string      `json:"siteName" nullable:"true"`
-	SectionName    *string      `json:"sectionName" nullable:"true"`
-	Cause          *string      `json:"cause" nullable:"true"`
-	ReferentFrom   *string      `json:"referentFrom" nullable:"true"`
-	ReferentTo     *string      `json:"referentTo" nullable:"true"`
-	Detour         bool         `json:"detour" doc:"A rerouting record."`
-	DetourVia      *string      `json:"detourVia" nullable:"true" doc:"The roads a rerouting record's alternative route takes."`
-	DetourVehicles bool         `json:"detourForSomeVehicles" doc:"The rerouting applies to some vehicles only."`
-	WindowStarts   []*time.Time `json:"windowStarts" doc:"The starts of the validity windows touching the window."`
-	WindowEnds     []*time.Time `json:"windowEnds"`
-	WindowCount    int          `json:"windowCount"`
-	ClosureFrom    *time.Time   `json:"closureFrom" nullable:"true" doc:"A closure ahead within a restriction's validity: its start."`
-	ClosureTo      *time.Time   `json:"closureTo" nullable:"true"`
-	From           *time.Time   `json:"from" nullable:"true"`
-	To             *time.Time   `json:"to" nullable:"true"`
-	MeasureTo      *time.Time   `json:"measureTo" nullable:"true" doc:"The end of the whole measure the description states."`
-	Lat            *float64     `json:"lat" nullable:"true"`
-	Lon            *float64     `json:"lon" nullable:"true"`
+	Status             string              `json:"status" enum:"closed,restricted,current,programme,planned"`
+	Term               string              `json:"term" enum:"closure,roadworks,restriction" doc:"What the entry is called."`
+	Family             string              `json:"sourceFamily"`
+	Road               string              `json:"road" doc:"The road the entry is on: for the road operator's entry, the motorway its title names first."`
+	ID                 string              `json:"id"`
+	Kind               *string             `json:"kind" nullable:"true" doc:"The road operator's kind (closure, roadworks); null for another source's entry."`
+	Title              *string             `json:"title" nullable:"true"`
+	Subtitle           *string             `json:"subtitle" nullable:"true"`
+	Extent             *string             `json:"extent" nullable:"true"`
+	Description        []string            `json:"description" doc:"The road operator's description lines, without its start line and since clauses; empty for another source's entry."`
+	Segments           int                 `json:"segments" doc:"The sections the road operator publishes the site as; 0 for another source's entry."`
+	EventType          *string             `json:"eventType" nullable:"true"`
+	Publisher          *string             `json:"publisher" nullable:"true"`
+	PublicationID      *string             `json:"publicationId" nullable:"true"`
+	PlaceText          *string             `json:"place" nullable:"true" doc:"The place a message's words name."`
+	DetailText         *string             `json:"detail" nullable:"true"`
+	SiteName           *string             `json:"siteName" nullable:"true"`
+	SectionName        *string             `json:"sectionName" nullable:"true"`
+	Cause              *string             `json:"cause" nullable:"true"`
+	ReferentFrom       *string             `json:"referentFrom" nullable:"true"`
+	ReferentTo         *string             `json:"referentTo" nullable:"true"`
+	Detour             bool                `json:"detour" doc:"A rerouting record."`
+	DetourVia          *string             `json:"detourVia" nullable:"true" doc:"The roads a rerouting record's alternative route takes."`
+	DetourVehicles     bool                `json:"detourForSomeVehicles" doc:"The rerouting applies to some vehicles only."`
+	WindowStarts       []*time.Time        `json:"windowStarts" doc:"The starts of the validity windows touching the window."`
+	WindowEnds         []*time.Time        `json:"windowEnds"`
+	WindowCount        int                 `json:"windowCount"`
+	ClosureFrom        *time.Time          `json:"closureFrom" nullable:"true" doc:"A closure ahead within a restriction's validity: its start."`
+	ClosureTo          *time.Time          `json:"closureTo" nullable:"true"`
+	From               *time.Time          `json:"from" nullable:"true"`
+	To                 *time.Time          `json:"to" nullable:"true"`
+	MeasureTo          *time.Time          `json:"measureTo" nullable:"true" doc:"The end of the whole measure the description states."`
+	Lat                *float64            `json:"lat" nullable:"true"`
+	Lon                *float64            `json:"lon" nullable:"true"`
+	TitleTranslation   *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	DetailTranslation  *MessageTranslation `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	CauseTranslation   *MessageTranslation `json:"causeTranslation,omitempty" doc:"The cause in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	PlaceTranslation   *MessageTranslation `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	SiteTranslation    *MessageTranslation `json:"siteNameTranslation,omitempty" doc:"The site in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	SectionTranslation *MessageTranslation `json:"sectionNameTranslation,omitempty" doc:"The section in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
 }
 
 // RoadStatusSource is a source that answered.
@@ -94,8 +100,10 @@ type RoadStatusGuidance struct {
 	Since   *time.Time `json:"since" nullable:"true"`
 	Until   *time.Time `json:"until" nullable:"true" doc:"Null when the publisher states none, or its stated end is its next pull."`
 
-	Publisher *string  `json:"publisher" nullable:"true" doc:"Whose recommendation it is: the publisher's name; null when none is registered: the source's attribution then names it."`
-	LocatedBy []string `json:"locatedBy" doc:"The source families of the registers the strategy is placed by, to credit beside its own; empty when it places itself."`
+	Publisher        *string             `json:"publisher" nullable:"true" doc:"Whose recommendation it is: the publisher's name; null when none is registered: the source's attribution then names it."`
+	LocatedBy        []string            `json:"locatedBy" doc:"The source families of the registers the strategy is placed by, to credit beside its own; empty when it places itself."`
+	WordsTranslation *MessageTranslation `json:"wordsTranslation,omitempty" doc:"The words in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated. In English, where the publisher gives its own words, those stand and this is absent."`
+	TitleTranslation *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated. In English, where the publisher gives its own words, those stand and this is absent."`
 }
 
 // RoadStatusStaleCheck is a strategy source not current.
@@ -121,7 +129,9 @@ func roadStatusBlock(a *roads.RoadStatusAnswer, missing []string) *RoadStatusBlo
 			PublicationID: v.PublicationID, PlaceText: v.PlaceText, DetailText: v.DetailText, SiteName: v.SiteName, SectionName: v.SectionName, Cause: v.Cause,
 			ReferentFrom: v.RefFrom, ReferentTo: v.RefTo, Detour: v.Detour, DetourVia: v.DetourVia, DetourVehicles: v.DetourVehicles,
 			WindowStarts: utcEach(v.WindowStarts), WindowEnds: utcEach(v.WindowEnds), WindowCount: v.WindowCount,
-			ClosureFrom: utc(v.ClosureFrom), ClosureTo: utc(v.ClosureTo), From: utc(v.From), To: utc(v.To), MeasureTo: utc(v.MeasureTo), Lat: v.Lat, Lon: v.Lon}
+			ClosureFrom: utc(v.ClosureFrom), ClosureTo: utc(v.ClosureTo), From: utc(v.From), To: utc(v.To), MeasureTo: utc(v.MeasureTo), Lat: v.Lat, Lon: v.Lon,
+			TitleTranslation: messageTranslation(v.TitleTranslation), DetailTranslation: messageTranslation(v.DetailTranslation), CauseTranslation: messageTranslation(v.CauseTranslation),
+			PlaceTranslation: messageTranslation(v.PlaceTranslation), SiteTranslation: messageTranslation(v.SiteTranslation), SectionTranslation: messageTranslation(v.SectionTranslation)}
 	}
 	for i, v := range a.Answered {
 		out.SourcesAnswered[i] = RoadStatusSource{Family: v.Family, AsOf: utc(v.AsOf)}
@@ -140,7 +150,8 @@ func roadStatusBlock(a *roads.RoadStatusAnswer, missing []string) *RoadStatusBlo
 func roadStatusGuidance(v roads.Strategy) RoadStatusGuidance {
 	how := answers.Of(v.Family)
 	return RoadStatusGuidance{Publisher: optional(how.PublisherName), LocatedBy: locatedBy(how), Road: v.Road, Family: v.Family, ID: v.ID, Kind: v.Kind, Via: v.Via, Words: v.Words, Title: v.Title,
-		TitleEn: v.TitleEn, WordsEn: v.WordsEn, From: v.From, To: v.To, Since: utc(v.Since), Until: utc(v.Until)}
+		TitleEn: v.TitleEn, WordsEn: v.WordsEn, From: v.From, To: v.To, Since: utc(v.Since), Until: utc(v.Until),
+		WordsTranslation: messageTranslation(v.WordsTranslation), TitleTranslation: messageTranslation(v.TitleTranslation)}
 }
 
 // roadStatusStaleCheck is a source not read for its age, its check in UTC.

@@ -1,0 +1,98 @@
+ViaFrei API
+Copyright 2026 ViaFrei
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+THE LICENCE ABOVE COVERS THIS CODE ONLY.
+
+DATA THE SERVICE ANSWERS WITH
+
+Data obtained through the ViaFrei API is not ours to relicense. It keeps its
+publisher's own terms, and those terms travel with the answer, not with this
+repository: meta.attribution names the publisher, the licence and the
+attribution text of each source, and meta.notes carries the conditions. Some
+sources are share-alike, some may be used for one purpose only (the MTS-K fuel
+prices: consumer information), and some may not be passed on. Show the
+attribution text wherever you show the data. The rules are in
+docs/attribution.md.
+
+MATERIAL OF OTHER PUBLISHERS IN THIS REPOSITORY
+
+These are the pieces we know of. They are not under the Apache License. Each
+keeps the licence named with it, and the attribution line is the one to show.
+
+  - Border lines of Germany, the Länder and the Kreise, simplified and
+    reprojected (internal/domain/vg250/arcs_gen.go). Datenlizenz Deutschland -
+    Namensnennung - Version 2.0 (https://www.govdata.de/dl-de/by-2-0).
+      Grenzen: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf (Daten verändert)
+
+  - Names of the German municipalities, districts, regions and Länder
+    (internal/domain/translation/places.txt), and the names, official keys,
+    points and populations of some large cities (internal/domain/now/jams.go, the
+    fixtures and the examples). Datenlizenz Deutschland - Namensnennung - Version 2.0
+    (https://www.govdata.de/dl-de/by-2-0).
+      Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)
+
+  - The areas of the sixteen Länder (internal/domain/places/land_facts.go).
+    Datenlizenz Deutschland - Namensnennung - Version 2.0
+    (https://www.govdata.de/dl-de/by-2-0).
+      Fläche: © Statistisches Bundesamt (Destatis), Gemeindeverzeichnis, Stand 31.12.2024
+
+  - The names and stop ids of eight main stations
+    (internal/adapters/store/now.go, and in tests and examples). CC BY 4.0
+    (https://creativecommons.org/licenses/by/4.0/).
+      Haltestellendaten: DELFI e.V. (zentrales Haltestellenverzeichnis), CC BY 4.0, bearbeitet
+
+  - Names of public bodies and companies that order, carry out or answer for
+    roadworks, a reviewed selection of values as six cities publish them
+    (internal/domain/roads/works_names.tsv):
+      Baustellen: Stadt Aachen (2026), Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet
+      Baustellen Dortmund: Stadt Dortmund (Tiefbauamt), Open Data Dortmund, Datenlizenz Deutschland – Zero – Version 2.0
+      Verkehrsrelevante Baustellen Freiburg — Datengrundlage: Stadt Freiburg, www.freiburg.de (Geodaten © Stadt Freiburg, geoportal.freiburg.de), Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet
+      Baustellen (Bauweiser): Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0, bearbeitet
+      Baustellen und Veranstaltungen: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, über MobiData BW, CC BY 4.0, bearbeitet
+      Baustellen: © Landeshauptstadt Kiel, Amt für Bauordnung, Vermessung und Geoinformation, CC BY 4.0, bearbeitet
+
+  - Place lines and a few phrases of traffic messages in the translation tests
+    (message_test.go and held_test.go in internal/domain/translation,
+    translations_internal_test.go in internal/app/features; one place line in
+    test/parity/translation), most of them with invented wording after the
+    place. They come from the one dataset in which VIZ.NRW publishes the traffic
+    messages of all the Länder. Datenlizenz Deutschland - Zero - Version 2.0
+    (https://www.govdata.de/dl-de/zero-2-0).
+      Verkehrsmeldungen der Polizei: Landesbetrieb Straßenbau NRW (VIZ.NRW) via Mobilithek, Datenlizenz Deutschland – Zero – Version 2.0
+    The line in test/parity/translation is the Hamburg police's:
+      Verkehrsmeldungen Hamburg: Polizei Hamburg – Landesmeldestelle, übermittelt im NMS-Gesamtdatensatz der VIZ.NRW via Mobilithek
+
+  - The note on the purpose of the fuel prices
+    (internal/domain/energy/fuel_board.go) is the MTS-K's own sentence, quoted
+    because it must be shown with the prices.
+
+Tests, examples and comments also name real roads, junctions, streets, towns
+and companies. Such a name alone is a fact, not a publisher's text, and is not
+listed here.
+
+SYNTHETIC DATA
+
+The generated fixtures (cmd/fixturegen) come from a seed and from lists of
+our own: fictional publishers, places, stations and prices (docs/test-data.md).
+The examples (api/examples, repeated in api/openapi.json) and the parity
+bundles (test/parity/bundles) are answers on those fixtures. A few rows planted
+beside them name real large cities and main stations, listed above; the jams,
+delays and counts shown for them are invented.
+
+The word tables of the translation (phrases.json, glossary.json and
+roadtext.json in internal/domain/translation) are part of this code. The
+OPUS-MT models are only named, by name and revision: no model is in this
+repository or in the image, and each keeps its own licence.
+
+SOFTWARE
+
+The service is built with Go and the Go modules listed in go.mod, each under
+its own licence. The image carries the licence text of Go and of every module
+the program links, in /licenses/third_party. One of them asks for its notice to
+be passed on:
+
+  go.yaml.in/yaml/v3
+  Copyright 2011-2016 Canonical Ltd.
+  Licensed under the Apache License, Version 2.0 (see LICENSE).

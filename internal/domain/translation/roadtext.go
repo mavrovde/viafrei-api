@@ -173,8 +173,12 @@ func connectors(in []keyed) []connector {
 			out = append(out, connector{key: c.Key, words: strings.Split(d, " ")})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b connector) int { return len(b.words) - len(a.words) })
-	return out
+	return longestFirst(out)
+}
+
+func longestFirst(in []connector) []connector {
+	slices.SortStableFunc(in, func(a, b connector) int { return len(b.words) - len(a.words) })
+	return in
 }
 
 // compile is a German pattern as an anchored expression: its literals

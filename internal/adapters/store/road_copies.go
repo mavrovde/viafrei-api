@@ -3,12 +3,13 @@ package store
 // twinOf is the publisher's id of the row that the road event e repeats: the
 // one its own payload (p) names, for a source of placed, or its twin by the
 // location register's node, for one of linked (answers.Copies); null for a
-// row that repeats none.
-func twinOf(p, placed, linked string) string {
+// row that repeats none, or one whose family is none of families for the key
+// (messagesGiven).
+func twinOf(p, placed, linked, families string) string {
 	return `(case when e.feed_key = any(` + placed + `::text[]) then ` + p + ` ->> 'twinOf'
                when e.feed_key = any(` + linked + `::text[]) then (
            select o.publication_id from road_event_twins l
-             join road_events o on o.id = l.origin_id and o.deleted_at is null and o.closed_at is null and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
+             join road_events o on o.id = l.origin_id and o.deleted_at is null and o.closed_at is null and ` + messagesGiven("o", families) + `
             where l.twin_id = e.id) end)`
 }
 

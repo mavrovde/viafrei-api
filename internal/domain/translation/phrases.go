@@ -46,6 +46,8 @@ type phrasesFile struct {
 	Lanes   []phraseEntry `json:"lanes"`
 	Things  []phraseEntry `json:"things"`
 	Phrases []phraseEntry `json:"phrases"`
+	// Connectors stand before a name in a place, as the template table's.
+	Connectors []phraseEntry `json:"connectors"`
 }
 
 // phraseBook is the phrases read: every language's words by key, the
@@ -58,6 +60,10 @@ type phraseBook struct {
 	lanes   map[string][]string
 	thing   *regexp.Regexp
 	onLane  *regexp.Regexp
+	// connectors are the location connectors the template table does not
+	// have, and loc their words in each language by key.
+	connectors []keyed
+	loc        map[string]map[string]string
 }
 
 // signValue is a signed detour's number, the one kind of value the template
@@ -74,7 +80,7 @@ func loadPhrases(raw []byte, values map[string]string, t *tables) (*phraseBook, 
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return nil, err
 	}
-	b := &phraseBook{words: map[string]map[string]string{}, things: map[string]string{}, lanes: map[string][]string{}}
+	b := &phraseBook{words: map[string]map[string]string{}, things: map[string]string{}, lanes: map[string][]string{}, loc: map[string]map[string]string{}}
 	for lang, p := range t.packs {
 		b.words[lang] = maps.Clone(p.Phrases)
 	}
@@ -124,6 +130,17 @@ func loadPhrases(raw []byte, values map[string]string, t *tables) (*phraseBook, 
 		for _, de := range e.De {
 			b.things[de] = e.Key
 		}
+	}
+	for _, e := range f.Connectors {
+		if len(e.De) == 0 {
+			return nil, fmt.Errorf("phrases: %s has no German", e.Key)
+		}
+		for lang, p := range t.packs {
+			if _, twice := p.Loc[e.Key]; twice || !sameHoles(e.Text[lang], [][2]string{{"x", ""}}) {
+				return nil, fmt.Errorf("phrases: the connector %s in %s: twice, or not with one name", e.Key, lang)
+			}
+		}
+		b.connectors, b.loc[e.Key] = append(b.connectors, keyed{Key: e.Key, De: e.De}), e.Text
 	}
 	if len(b.things) == 0 || len(b.lanes) == 0 {
 		return nil, errors.New("phrases: no thing or no lane")
@@ -181,6 +198,17 @@ func alternatives[V any](m map[string]V) string {
 	return strings.Join(keys, "|")
 }
 
+// addConnectors puts the book's connectors beside the table's own: a place is
+// read by one list, the longest spelling first.
+func (t *tables) addConnectors(b *phraseBook) {
+	t.prefix = longestFirst(append(t.prefix, connectors(b.connectors)...))
+	for key, words := range b.loc {
+		for lang, p := range t.packs {
+			p.Loc[key] = words[lang]
+		}
+	}
+}
+
 func mustPhrases(raw []byte, tableRaw []byte, t *tables) *phraseBook {
 	var j tablesJSON
 	err := json.Unmarshal(tableRaw, &j)
@@ -188,6 +216,7 @@ func mustPhrases(raw []byte, tableRaw []byte, t *tables) *phraseBook {
 	if err := errors.Join(err, more); err != nil {
 		panic(err)
 	}
+	t.addConnectors(b)
 	return b
 }
 

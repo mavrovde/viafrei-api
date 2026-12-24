@@ -85,7 +85,7 @@ func TestRoadConditionsIncludeLorryAndPermits(t *testing.T) {
 		f, _ := x["family"].(string)
 		credited = append(credited, f)
 	}
-	if n := len(slices.DeleteFunc(slices.Clone(credited), func(f string) bool { return f != "lorry_sevas_nrw" })); n != 1 || !strings.Contains(fmt.Sprint(m["warnings"]), "partial") {
+	if n := len(slices.DeleteFunc(slices.Clone(credited), func(f string) bool { return f != "lorry_sevas_nrw" })); n != 1 || !strings.Contains(fmt.Sprint(m["warnings"]), "code:withheld") {
 		t.Errorf("meta %v", m)
 	}
 	plain := decode(t, do(t, h, http.MethodGet, "/v1/road-conditions?at=50.8,12.2", bearer))

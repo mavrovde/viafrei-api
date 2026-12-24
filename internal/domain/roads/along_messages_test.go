@@ -382,7 +382,7 @@ func TestMessagesAlong(t *testing.T) {
 		*m.Detours[1].Via != "B10, A7" || !m.Detours[1].VehiclesOnly || m.Detours[1].Junction != nil {
 		t.Errorf("detours %+v", m.Detours)
 	}
-	if sh := m.Items[2]; !slices.Equal(sh.Credits, []string{"traffic_sh", "nms_events"}) || sh.Copies != 1 {
+	if sh := m.Items[2]; !slices.Equal(sh.Credits, []string{"traffic_sh", "nms_events"}) || sh.Copies != 1 || !slices.Equal(sh.Origins, []string{"nms_events"}) {
 		t.Errorf("carried %+v", sh)
 	}
 	for _, f := range []string{"bab_messages", TMCRegisterFamily, "nms_events", "polizei_hamburg_lms", "traffic_sh", "detours_nrw"} {

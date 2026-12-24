@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +37,9 @@ var domainSources = []struct {
 const (
 	adminFamily = "roadworks_nrw_lvz"
 	landFamily  = "sh_baustellen"
+	// a Land's roadworks messages, and the police's of every Land
+	landMessages   = "roadworks_mv"
+	policeMessages = "nms_events"
 )
 
 // domainSeed registers the sources as the platform does (their catalogue
@@ -52,7 +56,7 @@ func domainSeed(works ...string) []string {
 			values ('`+s.family+`', 'test', '`+s.family+`', 'cc0-1.0', '`+label+`', '`+s.credit+`', `+s.cadence+`, true, 'ingestor')
 			on conflict (feed_key) do update set enabled = true`)
 	}
-	for _, f := range []string{adminFamily, landFamily} {
+	for _, f := range []string{adminFamily, landFamily, landMessages, policeMessages} {
 		rows = append(rows, `insert into vf_seed.source (source_ref, domain, licence_code, attribution_text, terms_url, use_classes, freshness_target_s, stale_after_s, register_version)
 			select '`+f+`', 'roads', 'CC BY 4.0', 'Synthetic works of `+f+`.', 'https://example.org/`+f+`', '{consumer,non_commercial,commercial}', 900, 2700, current_date
 			where not exists (select 1 from contract_sources where source_ref = '`+f+`')`)
@@ -355,7 +359,7 @@ func TestAWorkTwoPublishersCarryIsListedOnce(t *testing.T) {
 	if slices.ContainsFunc(c.Items, func(v roads.Situation) bool { return v.ID == "datex:adm:bridge" }) {
 		t.Error("the message of the milder state is listed beside the closure it states too")
 	}
-	assertTwin(t, c, closure, adminFamily, "Synthetic works of "+adminFamily+".")
+	assertTwin(t, c, closure, adminFamily, "Synthetic works of "+adminFamily+".", "Brückenneubau", "Ersatzneubau")
 	if i := slices.IndexFunc(c.Items, func(v roads.Situation) bool { return v.ID == closure }); i < 0 || c.Items[i].Kind != roads.KindClosure || !c.Items[i].Blocked {
 		t.Error("the closure is not shown as a closure")
 	}
@@ -363,7 +367,7 @@ func TestAWorkTwoPublishersCarryIsListedOnce(t *testing.T) {
 		t.Errorf("the week ahead lists %v: a work that begins after the message ends is another", got)
 	}
 	n := domainAnswer(t, svc, k, norder.at, false)
-	assertTwin(t, n, land, norder.family, norder.credit)
+	assertTwin(t, n, land, norder.family, norder.credit, "Ulzburger Str. 7", "laut Plan")
 	if got := domainIDs(n); len(got) != 0 {
 		t.Errorf("Norderstedt lists %v beside the Land's site of the same state", got)
 	}
@@ -376,6 +380,39 @@ func TestAWorkTwoPublishersCarryIsListedOnce(t *testing.T) {
 		Filter: roads.Filter{MinSeverity: roads.SeverityRoadClosed}})
 	if err != nil || !slices.Equal(domainIDs(closures), []string{closure}) {
 		t.Errorf("the closures alone list %v: %v", domainIDs(closures), err)
+	}
+}
+
+// TestACityWorkAMessageStatesIsListedOnce: a city's closure the messages of
+// its Land (Rostock) or of the police (Bochum) state too, on the same street
+// over the same days, is listed once, as the city's row, with both credited.
+// The other city has no such work and lists none. It cites the source of the
+// messages, one of those asked for them, as every answer without a situation
+// does, and never the first city.
+func TestACityWorkAMessageStatesIsListedOnce(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006", "SEC-030")
+	for _, c := range []struct {
+		city, elsewhere int // of domainSources
+		messages        string
+	}{{1, 0, landMessages}, {0, 1, policeMessages}} {
+		city, elsewhere := domainSources[c.city], domainSources[c.elsewhere]
+		t.Run(city.family, func(t *testing.T) {
+			lon, lat := num(city.at.Lon), num(city.at.Lat)
+			st, _ := private(t, domainSeed(
+				strings.ReplaceAll(message("twin", "Musterallee, Leitungsarbeiten", lon, lat, yesterday, nextWeek), adminFamily, c.messages),
+				work(city.family, "twin", "Musterallee 3", "closed", num(city.at.Lon+0.001), lat, yesterday, nextWeek, "", ""),
+			)...)
+			svc, k := domainService(t, st)
+			got := domainAnswer(t, svc, k, city.at, false)
+			assertTwin(t, got, "roadworks:"+city.family+":twin", c.messages, "Synthetic works of "+c.messages+".")
+			if len(got.Items) != 1 || credits(got)[city.family] != city.credit {
+				t.Errorf("lists %d situations, credits %v", len(got.Items), credits(got))
+			}
+			other := domainAnswer(t, svc, k, elsewhere.at, false)
+			if cited := credits(other); len(other.Items) != 0 || cited[city.family] != "" || cited[c.messages] == "" {
+				t.Errorf("the place of %s lists %v and cites %v", elsewhere.family, domainIDs(other), cited)
+			}
+		})
 	}
 }
 
@@ -438,8 +475,9 @@ func assertUnfolded(t *testing.T, c features.Conditions, want []string) {
 }
 
 // assertTwin checks that c lists the situation id once, standing for a work
-// of family, and credits family by its line.
-func assertTwin(t *testing.T, c features.Conditions, id, family, credit string) {
+// of family, credits family by its line and shows none of that work's words
+// (theirs): what is shown is the text of the one source the item is of.
+func assertTwin(t *testing.T, c features.Conditions, id, family, credit string, theirs ...string) {
 	t.Helper()
 	n := 0
 	for _, v := range c.Items {
@@ -447,6 +485,12 @@ func assertTwin(t *testing.T, c features.Conditions, id, family, credit string) 
 			n++
 			if !slices.Equal(v.AlsoFrom, []string{family}) {
 				t.Errorf("%s stands for %v, want %s", id, v.AlsoFrom, family)
+			}
+			shown, err := json.Marshal(v)
+			for _, words := range theirs {
+				if err != nil || strings.Contains(string(shown), words) {
+					t.Errorf("%s shows %q of %s: %s %v", id, words, family, shown, err)
+				}
 			}
 		} else if len(v.AlsoFrom) > 0 {
 			t.Errorf("%s stands for %v", v.ID, v.AlsoFrom)

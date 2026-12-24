@@ -18,7 +18,7 @@ func TestPagesShareTheRoadContextOfTheLanguageItIsIn(t *testing.T) {
 	for _, c := range []struct {
 		op, lang string
 		want     bool
-	}{{"listRoadContext", "uk", true}, {"listRoadContext", "fr", false}, {"listRoadConditions", "fr", true}, {"getLocation", "uk", false}} {
+	}{{"listRoadContext", "uk", true}, {"listRoadContext", "fr", false}, {"listRoadConditions", "fr", true}, {"getLocation", "uk", false}, {"listStopBoards", "uk", false}} {
 		if got := ownPageLanguage(c.op, c.lang); got != c.want {
 			t.Errorf("%s in %s: %t", c.op, c.lang, got)
 		}

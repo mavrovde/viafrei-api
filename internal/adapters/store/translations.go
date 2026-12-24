@@ -7,7 +7,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // translationRead is one answer's read of the translation cache: the cached
@@ -74,6 +76,42 @@ func (s *Store) StreetsNear(ctx context.Context, keys []string, at []geo.Point, 
 			return nil
 		})
 		return out, err
+	})
+}
+
+// namesNear are those of the words $1 that are a street near the point ($3
+// longitude, $4 latitude) or a quarter, a town or a station near it. The open
+// OpenStreetMap addresses within $5 metres are read by their point
+// (osm_addresses_geom_gist), the places within $6 by their name's search form,
+// $2 (gazetteer_places_name_norm_btree). Each parameter is read through a
+// sub-select, as streetNearEach reads its own. ODbL: the statement reads
+// published names only to tell which words of a publisher's own text are
+// names; none is part of an answer.
+var namesNear = named("api_names_near", `
+select a.street as name
+  from osm_addresses a
+ where a.closed_at is null
+   and a.street = any((select $1::text[])::text[])
+   and st_dwithin(a.geom, st_point((select $3::float8), (select $4::float8))::geography, (select $5::float8))
+union
+select g.name
+  from gazetteer_places g
+ where g.closed_at is null and g.geom is not null
+   and g.kind in ('city', 'district', 'island', 'station')
+   and g.name_norm = any((select $2::text[])::text[]) and g.name = any((select $1::text[])::text[])
+   and st_dwithin(g.geom, st_point((select $3::float8), (select $4::float8))::geography, (select $6::float8))`,
+	"text[]", "text[]", "float8", "float8", "float8", "float8")
+
+// NamesNear are those of words that are the name of a street within streetM
+// metres of at, or of a quarter, a town or a station within placeM.
+func (s *Store) NamesNear(ctx context.Context, at translation.Point, words []string, streetM, placeM float64) ([]string, error) {
+	folds := make([]string, len(words))
+	for i, w := range words {
+		folds[i] = places.NameFold(w)
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]string, error) {
+		rows, _ := run(ctx, tx, namesNear, words, folds, at.Lon, at.Lat, streetM, placeM)
+		return pgx.CollectRows(rows, pgx.RowTo[string])
 	})
 }
 

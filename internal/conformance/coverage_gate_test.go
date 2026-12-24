@@ -58,7 +58,7 @@ func coverageGateFindings(src []byte) []string {
 		return []string{"ci.yml does not parse: " + err.Error()}
 	}
 	out := measureFindings(w)
-	for _, job := range []string{"test", "integration", "parity-shard", "parity", "coverage"} {
+	for _, job := range []string{"test", "integration-shard", "integration", "parity-shard", "parity", "coverage"} {
 		out = append(out, swallowFindings(job, w.Jobs[job])...)
 	}
 	out = append(out, needsFindings(w)...)
@@ -79,7 +79,7 @@ func runOf(j ciJob) string {
 // job merges their profiles with the boot smoke at -min 100.
 func measureFindings(w ciJobs) []string {
 	var out []string
-	for job, profile := range map[string]string{"test": "coverage-unit.out", "integration": "coverage-integration.out"} {
+	for job, profile := range map[string]string{"test": "coverage-unit.out", "integration-shard": "coverage-integration.out"} {
 		if r := runOf(w.Jobs[job]); !strings.Contains(r, "-coverpkg=./... -coverprofile="+profile) {
 			out = append(out, "job "+job+" does not measure every package into "+profile)
 		}
@@ -90,17 +90,16 @@ func measureFindings(w ciJobs) []string {
 	// for one test on two runs, 2026-11-26).
 	// Each package has 25 minutes, under the job's 30: the store package
 	// alone takes about 8, close to go's default of 10 on a loaded runner.
-	if r := runOf(w.Jobs["integration"]); !strings.Contains(r, `go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}"`) {
-		out = append(out, "job integration does not run its packages one at a time, each within 25m")
+	if r := runOf(w.Jobs["integration-shard"]); !strings.Contains(r, `go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}"`) {
+		out = append(out, "job integration-shard does not run its packages one at a time, each within 25m")
 	}
 	if r := runOf(w.Jobs["test"]); !strings.Contains(r, "go test -race -p 1 -shuffle=on -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage-unit.out -json ./...") {
 		out = append(out, "job test does not run its packages one at a time")
 	}
 	// internal/perf times the queries: it runs alone (-p 1), after the
 	// other integration packages, into a profile of its own.
-	if r := runOf(w.Jobs["integration"]); !strings.Contains(r, "grep -v '/internal/perf$'") ||
-		!strings.Contains(r, "-p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out -json ./internal/perf") {
-		out = append(out, "job integration does not run internal/perf alone into coverage-perf.out")
+	if r := runOf(w.Jobs["integration-shard"]); !strings.Contains(r, "-p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out -json ./internal/perf") {
+		out = append(out, "job integration-shard does not run internal/perf alone into coverage-perf.out")
 	}
 	// The parity of the named statements with the frozen views is a set of
 	// its own (-parity), in shards side by side, each into a profile of its
@@ -174,7 +173,7 @@ func TestCoverageGateIsWired(t *testing.T) {
 	}
 	for want, plant := range map[string][2]string{
 		"job coverage does not run covergate -min 100":     {"covergate -min 100", "covergate -min 95"},
-		"job integration does not measure every":           {"-coverpkg=./... -coverprofile=coverage-integration.out", "-coverprofile=coverage-integration.out"},
+		"job integration-shard does not measure every":     {"-coverpkg=./... -coverprofile=coverage-integration.out", "-coverprofile=coverage-integration.out"},
 		"does not run internal/perf alone":                 {"-race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out", "-race -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out"},
 		"job test does not run its packages one at a time": {"go test -race -p 1 -shuffle=on", "go test -race -shuffle=on"},
 		"does not run its packages one at a time":          {"-race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out", "-race -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out"},
@@ -189,6 +188,7 @@ func TestCoverageGateIsWired(t *testing.T) {
 		"job parity-shard does not run a shard":            {"./internal/adapters/store -args -parity", "./internal/adapters/store"},
 		"job parity does not judge the shards":             {"go run ./internal/testkit/paritygather ", "true "},
 		"swallows a failure with || true":                  {"-coverprofile=coverage-integration.out", "-coverprofile=coverage-integration.out || :"},
+		"job integration sets continue-on-error":           {"    name: Integration tests (PostGIS)\n", "    name: Integration tests (PostGIS)\n    continue-on-error: true\n"},
 		"job parity-shard sets continue-on-error": {"    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)\n",
 			"    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)\n    continue-on-error: true\n"},
 		"job parity sets continue-on-error": {"    name: Store parity against the frozen views (PostGIS)\n", "    name: Store parity against the frozen views (PostGIS)\n    continue-on-error: true\n"},

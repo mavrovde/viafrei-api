@@ -55,8 +55,8 @@ func TestATranslatorThatIsDownLeavesEveryMessagePending(t *testing.T) {
 	fr := WithMessageLanguage(context.Background(), "fr")
 	for round := range 2 {
 		items := []roads.Situation{
-			{Family: "nms_events", Description: text("Die A1 ist gesperrt.")},
-			{Family: "nms_events", Description: text("Achtung, Tiere am Rastplatz.")},
+			{Family: "traffic_kassel", Description: text("Die A1 ist gesperrt.")},
+			{Family: "traffic_kassel", Description: text("Achtung, Tiere am Rastplatz.")},
 		}
 		s.translateSituations(fr, items, "")
 		q.Drain(context.Background())
@@ -82,10 +82,10 @@ func TestNullAndEmptyTextsDiffer(t *testing.T) {
 	c := &cacheFake{}
 	s := translating(c, f)
 	m := &roads.Messages{Items: []roads.AlongMessage{
-		{Family: "nms_events", Author: "nms_events"},
-		{Family: "nms_events", Author: "nms_events", Detail: text("")},
+		{Family: "traffic_kassel", Author: "traffic_kassel"},
+		{Family: "traffic_kassel", Author: "traffic_kassel", Detail: text("")},
 	}}
-	s.translateAlong(WithMessageLanguage(context.Background(), "fr"), m)
+	s.translateAlong(WithMessageLanguage(context.Background(), "fr"), m, nil)
 	if m.Items[0].Translation != nil || m.Items[1].Translation != nil || len(f.jobs) != 0 || c.reads != 0 {
 		t.Fatalf("%+v %+v jobs %v reads %d", m.Items[0].Translation, m.Items[1].Translation, f.jobs, c.reads)
 	}
@@ -104,7 +104,7 @@ func TestASentenceOverThePlaceholderLimitIsAnsweredGerman(t *testing.T) {
 	for i := range words {
 		words[i] = "A7"
 	}
-	items := []roads.Situation{{Family: "nms_events", Description: text("Sperrung auf " + strings.Join(words, ",") + ".")}}
+	items := []roads.Situation{{Family: "traffic_kassel", Description: text("Sperrung auf " + strings.Join(words, ",") + ".")}}
 	s.translateSituations(WithMessageLanguage(context.Background(), "fr"), items, "")
 	if r := items[0].Translation; r == nil || r.State != translation.None || len(f.jobs) != 0 {
 		t.Fatalf("%+v jobs %d", r, len(f.jobs))
@@ -121,8 +121,8 @@ func TestNoRawCodeReachesAnAnsweredText(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
 	plain, end := "A1: zwischen A und B, Info: https://example.org/roadworks", roads.JamEnd{Text: "zwischen A und B"}
 	items := []roads.Situation{
-		{Family: "nms_events", Headline: "roadClosed", Description: text("roadClosed zwischen A und B. heavyTraffic")},
-		{Family: "nms_events", Headline: "Stau"},
+		{Family: "traffic_kassel", Headline: "roadClosed", Description: text("roadClosed zwischen A und B. heavyTraffic")},
+		{Family: "traffic_kassel", Headline: "Stau"},
 		{Family: "left_untranslated", Kind: roads.KindClosure, Headline: "roadClosed", Description: text("roadClosed zwischen A und B."), Subtitle: text("laneClosures"), PlaceText: text("Nord, roadClosed"),
 			Towards: text("slowTraffic"), JamEnd: &roads.JamEnd{Text: "zwischen heavyTraffic und B"}},
 		{Family: "autobahn", Headline: "A1 | AS McDorf", Description: &plain, Subtitle: &plain, PlaceText: &plain, JamEnd: &end},
@@ -139,10 +139,10 @@ func TestNoRawCodeReachesAnAnsweredText(t *testing.T) {
 		t.Errorf("a family whose words stay as published: %+v", v)
 	}
 	m := &roads.Messages{Items: []roads.AlongMessage{
-		{Family: "nms_events", Author: "nms_events", Title: "stationaryTraffic", Detail: text("stationaryTraffic, 3 km")},
-		{Family: "nms_events", Author: "polizei_hamburg_lms", Title: "accident"},
+		{Family: "traffic_kassel", Author: "traffic_kassel", Title: "stationaryTraffic", Detail: text("stationaryTraffic, 3 km")},
+		{Family: "traffic_kassel", Author: "polizei_hamburg_lms", Title: "accident"},
 	}}
-	s.translateAlong(WithMessageLanguage(context.Background(), "pl"), m)
+	s.translateAlong(WithMessageLanguage(context.Background(), "pl"), m, nil)
 	if m.Items[0].Title != "Stau" || *m.Items[0].Detail != "Stau, 3 km" || m.Items[1].Title != "Unfall" {
 		t.Errorf("%q %q %q", m.Items[0].Title, *m.Items[0].Detail, m.Items[1].Title)
 	}

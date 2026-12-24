@@ -105,7 +105,7 @@ rule set `viafrei.parity.rules/5` (`parity.Default`):
 | `data.access`, in `getChargingSite` only | The single site's `data[*].access`, for the same reason. |
 | `data[*].chargePoints[*].current`, and `data.chargePoints[*].current` in `getChargingSite` | The MCP capability states no current (AC/DC) per point. |
 | `meta.freshness` | API-only: the per-family freshness block of the read contract (ENV-003). |
-| `meta.warnings` | API-only: the warnings follow from API keys and licence classes, which the MCP capability has not got (for example `partial` when a commercial key withholds a family). |
+| `meta.warnings` | API-only: the warnings follow from API keys and licence classes, which the MCP capability has not got (for example `withheld` when a commercial key withholds a family). |
 | `meta.page.hasMore`, in a case that asks `min_kw` | The MCP capability states no count of the sites a power filter keeps, so under `min_kw` it cannot say whether there are more. Without `min_kw` it states the count of the circle, and the fact is compared. |
 | `meta.asOf` | Each side defines it differently: the API states the oldest `dataAsOf` of its live families (ENV-004), the MCP capability the newest current point status, or its clock when none is current. Neither is a format of the other. |
 | `data.station.location`, in `listStationDepartures` only | The MCP departure board states the stop's name and code, not its position. The site read the station's position from the digest route `/internal/station/:slug`, so the API answers it; it is not compared. |
@@ -381,8 +381,9 @@ nothing, so that family contributed nothing and neither side credits it.
   (a title word both use, not one any works may carry, "Vollsperrung" or
   "Arbeiten") whose first and last days both agree within a day. Two works that match one
   situation are both listed beside it. Its description is translated as a
-  traffic message's is, the street kept as a name, though the platform shows
-  the older stores' city roadworks in German alone; where the licence asks
+  traffic message's is, the street kept as a name, and so are its title and
+  the older stores' city roadworks, which the platform shows in German alone;
+  they wait for the traffic messages; where the licence asks
   that a change be stated, the credit then says so. The lamp does not read them, as it
   reads no city roadworks.
 - **A city roadwork names its place and its parties.** In an answer around a

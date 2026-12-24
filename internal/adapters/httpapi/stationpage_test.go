@@ -152,7 +152,7 @@ func TestAPageNamesWhereItsPointLiesAsDescribeLocationDoes(t *testing.T) {
 			h := featureHandler(t, config.Defaults(), f, nil)
 			body := decode(t, do(t, h, http.MethodGet, path, bearer))
 			data, _ := body["data"].(map[string]any)
-			if _, ok := data["whereabouts"]; ok || f.gotPageAt == nil || strings.Contains(fmt.Sprint(body["meta"]), "code:partial") {
+			if _, ok := data["whereabouts"]; ok || f.gotPageAt == nil || strings.Contains(fmt.Sprint(body["meta"]), "code:partial") || strings.Contains(fmt.Sprint(body["meta"]), "code:withheld") {
 				t.Fatalf("none answered, asked %v: %v %v", f.gotPageAt, data["whereabouts"], body["meta"])
 			}
 			f.pageLocation, f.pageLocationFams = where, gvisys
@@ -170,7 +170,7 @@ func TestAPageNamesWhereItsPointLiesAsDescribeLocationDoes(t *testing.T) {
 			if w.Code != http.StatusOK || got != fmt.Sprint(shape) || *f.gotPageAt != want {
 				t.Fatalf("%d, asked %v: %s, want %v", w.Code, f.gotPageAt, got, shape)
 			}
-			if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "family:bkg_gvisys") || !strings.Contains(m, "code:partial") {
+			if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "family:bkg_gvisys") || !strings.Contains(m, "code:withheld") || strings.Contains(m, "code:partial") {
 				t.Errorf("the description's family or partial: %s", m)
 			}
 			// A failed description leaves the block out and the page
@@ -191,13 +191,13 @@ func TestAPageNamesWhereItsPointLiesAsDescribeLocationDoes(t *testing.T) {
 			}
 		})
 	}
-	// A partial page whose description the licence post-check aborts: both
-	// warnings in one detail, the abort logged as an error.
+	// A page with something withheld whose description the licence post-check
+	// aborts: a warning for each cause, the abort logged as an error.
 	f := everyAnswer()
 	f.page.Meta.Partial, f.pageLocationErr = true, features.ErrGateViolation
 	var logs bytes.Buffer
 	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, &logs), http.MethodGet, "/v1/stations/8002549/page", bearer))
-	if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "withheld under the key's licence terms. The description of the page's point did not answer") {
+	if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "code:withheld") || !strings.Contains(m, "code:partial detail:The description of the page's point did not answer") {
 		t.Errorf("a partial page, its description aborted: %s", m)
 	}
 	if l := logs.String(); !strings.Contains(l, `"level":"ERROR"`) || !strings.Contains(l, "post-check aborted a page's whereabouts") {

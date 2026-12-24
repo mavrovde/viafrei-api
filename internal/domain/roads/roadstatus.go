@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // The sources of the road status by road number, and the kinds of them its
@@ -128,6 +129,9 @@ type RoadStatusPlannedRow struct {
 	DetourVehicles                                       *bool
 	Total, Planned, Current, Closed, Programme, Near, NC int
 	Families, CurrentFamilies, AlsoFamilies              []string
+	// CopiedBy are the sources whose own row of the message is a copy of this
+	// one and not listed.
+	CopiedBy []string
 }
 
 // StrategyRow is one row of the switched strategies' statement.
@@ -205,14 +209,22 @@ type RoadStatusItem struct {
 	// words name and their detail, its site, section and cause, its
 	// referents, its validity windows and closure dates, a detour's roads.
 	EventType, Publisher, PublicationID, PlaceText, DetailText *string
-	SiteName, SectionName, Cause, RefFrom, RefTo, DetourVia    *string
-	Detour, DetourVehicles                                     bool
-	WindowStarts, WindowEnds                                   []*time.Time
-	WindowCount                                                int
-	ClosureFrom, ClosureTo                                     *time.Time
-	From, To, MeasureTo                                        *time.Time
-	Lat, Lon                                                   *float64
-	DistanceM                                                  *int
+	// Origins are the authors a relay names by the publication (RelayedFrom)
+	// and the sources whose copy of it is not listed: each has to permit what
+	// is done with its words.
+	Origins                                                 []string
+	SiteName, SectionName, Cause, RefFrom, RefTo, DetourVia *string
+	Detour, DetourVehicles                                  bool
+	WindowStarts, WindowEnds                                []*time.Time
+	WindowCount                                             int
+	ClosureFrom, ClosureTo                                  *time.Time
+	From, To, MeasureTo                                     *time.Time
+	Lat, Lon                                                *float64
+	DistanceM                                               *int
+	// The texts in the message language asked; nil when none is asked or the
+	// source may not be translated.
+	TitleTranslation, DetailTranslation, CauseTranslation *translation.Result
+	PlaceTranslation, SiteTranslation, SectionTranslation *translation.Result
 }
 
 // RoadStatusCounts are the road status's totals.
@@ -232,10 +244,15 @@ type SourceAnswered struct {
 // Strategy is a switched strategy of the road operator, said as its
 // recommendation.
 type Strategy struct {
-	Road, Family, ID, Kind              string
+	Road, Family, ID, Kind string
+	// Origins are the authors a relay names, as an item's.
+	Origins                             []string
 	Via, Words, Title, TitleEn, WordsEn *string
 	From, To                            *string
 	Since, Until                        *time.Time
+	// Words and Title in the message language asked; nil when none is asked,
+	// the source may not be translated, or it gives its own English for en.
+	WordsTranslation, TitleTranslation *translation.Result
 }
 
 // RoadStatusAnswer is the platform's road status of one road.
@@ -365,10 +382,18 @@ func plannedItem(r RoadStatusPlannedRow, now time.Time, live bool) RoadStatusIte
 		ref += ":" + *r.PublicationID
 	}
 	return RoadStatusItem{Status: status, Term: term, Family: r.Family, Road: road, ID: ref, EventType: r.EventType, Publisher: r.Publisher,
-		PublicationID: r.PublicationID, PlaceText: r.PlaceText, DetailText: r.DetailText, SiteName: r.SiteName, SectionName: r.SectionName, Cause: r.Cause,
+		PublicationID: r.PublicationID, Origins: append(RelayedFrom(r.Family, orEmpty(r.PublicationID)), r.CopiedBy...), PlaceText: r.PlaceText, DetailText: r.DetailText, SiteName: r.SiteName, SectionName: r.SectionName, Cause: r.Cause,
 		RefFrom: r.From, RefTo: r.To, DetourVia: r.DetourVia, Detour: r.EventType != nil && *r.EventType == "reroutingManagement", DetourVehicles: isTrue(r.DetourVehicles),
 		WindowStarts: nonNil(r.WindowStarts), WindowEnds: nonNil(r.WindowEnds), WindowCount: deref(r.WindowCount), ClosureFrom: r.ClosureFrom, ClosureTo: r.ClosureTo,
 		From: r.Start, To: r.End, DistanceM: r.DistanceM, Description: []string{}}
+}
+
+// orEmpty is an optional text; empty for none.
+func orEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func isTrue(b *bool) bool { return b != nil && *b }
@@ -591,7 +616,7 @@ func StrategiesOf(rows []StrategyRow) []Strategy {
 		if title == nil {
 			title = firstIn(causes, "")
 		}
-		s := Strategy{Road: r.Road, Family: r.Family, ID: r.SourceID + "#" + r.PublicationID, Kind: kind, Words: CleanRoadEntryText(r.Words, ""), Title: title,
+		s := Strategy{Road: r.Road, Family: r.Family, Origins: RelayedFrom(r.Family, r.PublicationID), ID: r.SourceID + "#" + r.PublicationID, Kind: kind, Words: CleanRoadEntryText(r.Words, ""), Title: title,
 			TitleEn: firstIn(causes, "en"), WordsEn: firstIn(comments, "en"), From: r.From, To: r.To, Since: r.WindowFrom, Until: r.WindowTo}
 		if r.Via != nil {
 			if v := jsTrim(*r.Via); v != "" {

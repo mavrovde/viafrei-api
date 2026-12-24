@@ -267,6 +267,9 @@ type Situation struct {
 	// Headline is the publisher's, or ViaFrei's own word for a traffic
 	// message's kind (WordHeadline); empty when neither may be stated.
 	Headline string
+	// TitleTranslation is a city roadwork's title in the message language
+	// asked; nil for any other headline, and as Translation is.
+	TitleTranslation *translation.Result
 	// HeadlineBy is HeadlineByViaFrei for a headline of ViaFrei's own; empty
 	// for the publisher's or none.
 	HeadlineBy string

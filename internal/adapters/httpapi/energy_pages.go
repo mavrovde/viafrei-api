@@ -172,7 +172,7 @@ func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 		data.Whereabouts = w.data
 		return &ChargingSiteOutput{CacheControl: noStore, Body: ChargingSiteEnvelope{
 			Data:  data,
-			Meta:  s.dataMeta(ctx, w.fams, a.At, w.partial || w.unread, w.detail()),
+			Meta:  w.meta(ctx, s, a.At),
 			Links: s.selfLink(ctx),
 		}}, nil
 	})

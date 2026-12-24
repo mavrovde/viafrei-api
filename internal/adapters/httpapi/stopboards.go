@@ -107,11 +107,12 @@ type StopLine struct {
 
 // StopAlert is one service alert a stop is told.
 type StopAlert struct {
-	Header         string     `json:"header" doc:"The publisher's headline, verbatim (German)."`
-	Lines          []string   `json:"lines" doc:"The stop's lines the alert names; empty when it names none of them."`
-	Until          *time.Time `json:"until" nullable:"true" doc:"When it ends, as published; null when open-ended."`
-	NamesStop      bool       `json:"namesStop" doc:"True when the alert names one of the stop's own stops; false when it is told the stop only by one of its lines within its Kreis."`
-	SourceFamilies []string   `json:"sourceFamilies" example:"[\"service_alerts\"]" doc:"The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily."`
+	Header         string              `json:"header" doc:"The publisher's headline, verbatim (German)."`
+	Lines          []string            `json:"lines" doc:"The stop's lines the alert names; empty when it names none of them."`
+	Until          *time.Time          `json:"until" nullable:"true" doc:"When it ends, as published; null when open-ended."`
+	NamesStop      bool                `json:"namesStop" doc:"True when the alert names one of the stop's own stops; false when it is told the stop only by one of its lines within its Kreis."`
+	SourceFamilies []string            `json:"sourceFamilies" example:"[\"service_alerts\"]" doc:"The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily."`
+	Translation    *MessageTranslation `json:"headerTranslation,omitempty" doc:"The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."`
 }
 
 // StopBoardsWindow is the window the boards cover.
@@ -179,7 +180,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 				st.Lines[j] = StopLine{Line: l.Line, Mode: string(l.Mode)}
 			}
 			for j, a := range b.Alerts {
-				st.Alerts[j] = StopAlert{Header: a.Header, Lines: nonNil(a.Lines), Until: utc(a.Until), NamesStop: a.AtStation, SourceFamilies: nonNil(a.CarriedBy)}
+				st.Alerts[j] = StopAlert{Header: a.Header, Lines: nonNil(a.Lines), Until: utc(a.Until), NamesStop: a.AtStation, SourceFamilies: nonNil(a.CarriedBy), Translation: messageTranslation(a.Translation)}
 			}
 			data.Stops[i] = st
 		}

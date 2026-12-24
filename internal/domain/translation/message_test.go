@@ -118,7 +118,7 @@ func TestAMessageWithNoCertainPlaceIsPlannedInItsTexts(t *testing.T) {
 		{"stadtauswärts frei\nzwischen Siegburg und Lohmar\n\nnur nachts befahrbar", []string{"stadtauswärts frei zwischen [1] und [2]", "nur nachts befahrbar"}},
 		{"Straße des 17. Juni bleibt frei. Bitte warten.", []string{"Straße des [1]. Juni bleibt frei.", "Bitte warten."}},
 		{"A3 zwischen Siegburg und Lohmar Hangpflege, gesperrt", []string{"Hangpflege"}},
-		{"K68 zwischen Abzweig nach Lohmar und Siegburg", []string{"[1] zwischen Abzweig nach [2] und [3]"}},
+		{"K68 zwischen Abzweig nach Lohmar und Siegburg", nil},
 		{"K68 zwischen Kreisverkehr Zum kühlen Grund und Siegburg Hangpflege", []string{"[1] zwischen Kreisverkehr Zum kühlen Grund und [2] Hangpflege"}},
 		{"A3 Köln Richtung Frankfurt\n\nzwischen Siegburg und Überleitung B8, Siedlung", nil},
 		{"A8 München Richtung Stuttgart\nKreuz Ulm Überleitung zur A7 Richtung Füssen\nHang abgerutscht", []string{"Kreuz [1] Überleitung zur [2] Richtung [3]", "Hang abgerutscht"}},
@@ -219,7 +219,7 @@ func TestAPlaceWithANameTheTableCannotReadIsReadOnceMore(t *testing.T) {
 		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle, gesperrt, Hang rutscht", []string{"Hang rutscht"}, "B8 between Zum kühlen Grund and Zur alten Mühle: closed, Hang rutscht"},
 		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle Süd ist frei", []string{"[1] zwischen [2] und [3] Süd ist frei"}, ""},
 		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle/Nord ist frei", []string{"[1] zwischen [2] und [3]/Nord ist frei"}, ""},
-		{"B8 zwischen Abzweig nach Lohmar und Zum kühlen Grund Hangpflege, Hang rutscht", []string{"[1] zwischen Abzweig nach [2] und [3] Hangpflege, Hang rutscht"}, ""},
+		{"B8 zwischen Abzweig nach Lohmar und Zum kühlen Grund Hangpflege, Hang rutscht", []string{"Hangpflege", "Hang rutscht"}, "B8 between turn-off to Lohmar and Zum kühlen Grund: Hangpflege, Hang rutscht"},
 		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle, bis 16.01.2026", nil, "B8 between Zum kühlen Grund and Zur alten Mühle: until 16/01/2026"},
 		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle, der Verkehr wird abgeleitet, Hang rutscht", []string{"Hang rutscht"}, "B8 between Zum kühlen Grund and Zur alten Mühle: traffic is being diverted, Hang rutscht"},
 		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle" + roads + " gesperrt, Hang rutscht", []string{"Hang rutscht"}, "B8 between Zum kühlen Grund and Zur alten Mühle" + roads + ": closed, Hang rutscht"},
@@ -416,5 +416,57 @@ func TestTheOppositeDirectionIsNeverLeftGerman(t *testing.T) {
 	p := translation.MessagePlanOf([]string{"Verkehr wird über die Gegenfahrbahn geleitet"}, "en", nil)
 	if got, _, ok := p.Assemble(nil); !ok || got != "Traffic is routed onto the opposite carriageway" {
 		t.Errorf("%q %v", got, ok)
+	}
+}
+
+// TestAJoiningWordIsNoPartOfAName: a row's place is written with the word that
+// joins two of them ("Musterau Richtung Testheim"). Taken for one name it was
+// shown in German in the middle of a translated line; the names are masked,
+// and the word is the table's or the machine's.
+func TestAJoiningWordIsNoPartOfAName(t *testing.T) {
+	names := translation.NamesOf(translation.Row{Section: "A97 Musterau Richtung Testheim zwischen Raststätte Musterwald Ost und Rastplatz Testheimer Höhe"})
+	for lang, want := range map[string]string{
+		"en": "A97 Musterau towards Testheim between Raststätte Musterwald Ost and Rastplatz Testheimer Höhe: roadworks, until 14/03/2031, 06:00",
+		"ru": "A97 Musterau в направлении Testheim между Raststätte Musterwald Ost и Rastplatz Testheimer Höhe: дорожные работы, до 14.03.2031, 06:00",
+	} {
+		p := translation.MessagePlanOf([]string{"A97 Musterau Richtung Testheim zwischen Raststätte Musterwald Ost und Rastplatz Testheimer Höhe Baustelle, bis 14.03.2031 06:00 Uhr"}, lang, names)
+		if got, _, whole := p.Assemble(nil); !whole || got != want {
+			t.Errorf("%s: %q, asked %q, want %q", lang, got, asked(p), want)
+		}
+	}
+	for name, want := range map[string]string{
+		"Quillfeld Richtung Zobrau":      "[1] Richtung [2]",
+		"Quillfeld in Richtung Zobrau":   "[1] in Richtung [2]",
+		"Richtung Zobrau":                "Richtung [1]",
+		"Quillfeld zwischen Zobrau":      "[1] zwischen [2]",
+		"Quillfeld Höhe Zobrau":          "[1] Höhe [2]",
+		"Quillfeld in Höhe Zobrau":       "[1] in Höhe [2]",
+		"Quillfeld bei Zobrau":           "[1] bei [2]",
+		"Quillfeld nach Zobrau":          "[1] nach [2]",
+		"Rastplatz Quillfelder Höhe":     "[1]",
+		"Rastplatz Quillfelder Höhe Ost": "[1]",
+		"Quillfeld am Bach":              "[1]",
+		"Quillfeld Höhenweg":             "[1]",
+		"Quillfeld Höhe Ostheim":         "[1] Höhe [2]",
+	} {
+		if m := translation.MaskPlaces(name, translation.NameSet{name: true}); m.Text != want {
+			t.Errorf("%q: %q, want %q", name, m.Text, want)
+		}
+	}
+	// a joining word in a town's official name is part of it, whatever part of
+	// the name the row holds; between two other places it is not
+	for text, want := range map[string]string{
+		"Bauzaun in Bernau bei Berlin":                            "Bauzaun in [1]",
+		"Bernau bei Berlin Richtung Zobrau":                       "[1] Richtung [2]",
+		"Bernau bei Berliner Ring":                                "[1] bei [2]",
+		"Bauzaun in Ilbesheim bei Landau in der Pfalz bis Montag": "Bauzaun in [1] bis Montag",
+		"Bauzaun in Seelbach bei Hamm (Sieg) bis Montag":          "Bauzaun in [1] bis Montag",
+		"Bernau bei Zobrau":                                       "[1] bei [2]",
+	} {
+		for _, row := range []string{"Bernau", "Bernau bei Berlin", "Bernau bei Berlin Richtung Zobrau"} {
+			if m := translation.MaskPlaces(text, translation.NameSet{row: true, "Zobrau": true, "Berliner Ring": true}); m.Text != want {
+				t.Errorf("%q beside %q: %q, want %q", text, row, m.Text, want)
+			}
+		}
 	}
 }

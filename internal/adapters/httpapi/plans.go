@@ -35,9 +35,10 @@ type MotorwayPlanPlace struct {
 
 // MotorwayPlanWhat is what a plan is, as the platform's entry says it.
 type MotorwayPlanWhat struct {
-	Code    *string  `json:"code" nullable:"true" doc:"The publisher's record type when it is one of the codes the platform says in plain words (maintenanceWorks, roadOrCarriagewayOrLaneManagement, …); null otherwise. A key, never words to show."`
-	Measure *string  `json:"measure" nullable:"true" doc:"The measure in the publisher's words (German): its works type where it states one (Sonstiges states none), else its title's measure said once, without the road number, the stretch von X nach Y, a version tail, and the names of the junctions it is placed between; null when none is stated."`
-	Terms   []string `json:"terms" doc:"The road-works terms the measure is made of, in order and each once (surfaceRepair, surfaceRenewal, vergeCare, structureWorks, bridgeWorks, …, works): what a page in another language says term by term. Open enumeration."`
+	Code               *string             `json:"code" nullable:"true" doc:"The publisher's record type when it is one of the codes the platform says in plain words (maintenanceWorks, roadOrCarriagewayOrLaneManagement, …); null otherwise. A key, never words to show."`
+	Measure            *string             `json:"measure" nullable:"true" doc:"The measure in the publisher's words (German): its works type where it states one (Sonstiges states none), else its title's measure said once, without the road number, the stretch von X nach Y, a version tail, and the names of the junctions it is placed between; null when none is stated."`
+	Terms              []string            `json:"terms" doc:"The road-works terms the measure is made of, in order and each once (surfaceRepair, surfaceRenewal, vergeCare, structureWorks, bridgeWorks, …, works): what a page in another language says term by term. Open enumeration."`
+	MeasureTranslation *MessageTranslation `json:"measureTranslation,omitempty" doc:"The measure in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 }
 
 // MotorwayPlanDirection is which way a plan runs.
@@ -56,34 +57,37 @@ type MotorwayPlanImpact struct {
 
 // MotorwayPlanFacts are what a plan's record valid at its moment states.
 type MotorwayPlanFacts struct {
-	LocationFrom       *int       `json:"locationFrom" nullable:"true" doc:"The Alert-C primary location code (BASt location code list); null when the record is not located by one."`
-	LocationTo         *int       `json:"locationTo" nullable:"true" doc:"The Alert-C secondary location code; null when none."`
-	Senses             []string   `json:"senses" doc:"The Alert-C directions (positive, negative, both) of the records valid at the moment, else of every record."`
-	Lanes              PlanLanes  `json:"lanes" doc:"The record's lanes."`
-	HardShoulderClosed bool       `json:"hardShoulderClosed"`
-	SpeedKmh           *int       `json:"speedKmh" nullable:"true"`
-	Management         []string   `json:"management" doc:"The publisher's management types of the records valid at the moment."`
-	WorksType          *string    `json:"worksType" nullable:"true" doc:"The publisher's works type, verbatim (German)."`
-	Ends               []Position `json:"ends" doc:"The line's first and last point, when the record states a line."`
+	LocationFrom         *int                `json:"locationFrom" nullable:"true" doc:"The Alert-C primary location code (BASt location code list); null when the record is not located by one."`
+	LocationTo           *int                `json:"locationTo" nullable:"true" doc:"The Alert-C secondary location code; null when none."`
+	Senses               []string            `json:"senses" doc:"The Alert-C directions (positive, negative, both) of the records valid at the moment, else of every record."`
+	Lanes                PlanLanes           `json:"lanes" doc:"The record's lanes."`
+	HardShoulderClosed   bool                `json:"hardShoulderClosed"`
+	SpeedKmh             *int                `json:"speedKmh" nullable:"true"`
+	Management           []string            `json:"management" doc:"The publisher's management types of the records valid at the moment."`
+	WorksType            *string             `json:"worksType" nullable:"true" doc:"The publisher's works type, verbatim (German)."`
+	Ends                 []Position          `json:"ends" doc:"The line's first and last point, when the record states a line."`
+	WorksTypeTranslation *MessageTranslation `json:"worksTypeTranslation,omitempty" doc:"The works type in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 }
 
 // MotorwayPlanEntry is one plan of the motorway operator's planning source.
 type MotorwayPlanEntry struct {
-	ID           string                `json:"id" doc:"The source record and publication (sourceId#publicationId)."`
-	SourceFamily string                `json:"sourceFamily"`
-	Now          bool                  `json:"now" doc:"True when the instant lies inside the window given: in force by the plan (laut Planung jetzt), never said as in place; else planned with that window."`
-	Window       PlanWindow            `json:"window" doc:"The plan's first window that has not ended and begins within 7 days, else its overall span."`
-	MoreWindows  int                   `json:"moreWindows" doc:"How many more such windows follow the one given."`
-	Where        *string               `json:"where" nullable:"true" doc:"Where it is in the publisher's words (German): its section, else its works name, cleaned by the platform's entry rule; never the bare road number; null when neither says more."`
-	Title        *string               `json:"title" nullable:"true" doc:"The planning title (its works name), verbatim (German)."`
-	EventType    *string               `json:"eventType" nullable:"true" doc:"The publisher's record type (roadworks, maintenanceWorks, …)."`
-	Location     *Position             `json:"location" doc:"The plan's point; null when none is stored."`
-	Facts        *MotorwayPlanFacts    `json:"facts" doc:"What its record valid at its moment states; null when not read."`
-	Impact       []MotorwayPlanImpact  `json:"impact" doc:"Its impact, from the publisher's fields only."`
-	What         MotorwayPlanWhat      `json:"what" doc:"What the plan is: its record type, its measure and the measure's terms."`
-	Direction    MotorwayPlanDirection `json:"direction" doc:"Which way it runs."`
-	MapPoint     *Position             `json:"mapPoint" doc:"Its point on a map: the middle of the stretch it is placed on (its own point when it has exactly one and the stretch spans two junctions), the junction it is placed at, else its own point or its line's first point; null when none."`
-	Place        *MotorwayPlanPlace    `json:"place" doc:"Where on the motorway it lies (its location codes, else its point, else the two ends its title names); null when it lies on no junction of the register, or for a key that may not read the location code list."`
+	ID               string                `json:"id" doc:"The source record and publication (sourceId#publicationId)."`
+	SourceFamily     string                `json:"sourceFamily"`
+	Now              bool                  `json:"now" doc:"True when the instant lies inside the window given: in force by the plan (laut Planung jetzt), never said as in place; else planned with that window."`
+	Window           PlanWindow            `json:"window" doc:"The plan's first window that has not ended and begins within 7 days, else its overall span."`
+	MoreWindows      int                   `json:"moreWindows" doc:"How many more such windows follow the one given."`
+	Where            *string               `json:"where" nullable:"true" doc:"Where it is in the publisher's words (German): its section, else its works name, cleaned by the platform's entry rule; never the bare road number; null when neither says more."`
+	Title            *string               `json:"title" nullable:"true" doc:"The planning title (its works name), verbatim (German)."`
+	EventType        *string               `json:"eventType" nullable:"true" doc:"The publisher's record type (roadworks, maintenanceWorks, …)."`
+	Location         *Position             `json:"location" doc:"The plan's point; null when none is stored."`
+	Facts            *MotorwayPlanFacts    `json:"facts" doc:"What its record valid at its moment states; null when not read."`
+	Impact           []MotorwayPlanImpact  `json:"impact" doc:"Its impact, from the publisher's fields only."`
+	What             MotorwayPlanWhat      `json:"what" doc:"What the plan is: its record type, its measure and the measure's terms."`
+	Direction        MotorwayPlanDirection `json:"direction" doc:"Which way it runs."`
+	MapPoint         *Position             `json:"mapPoint" doc:"Its point on a map: the middle of the stretch it is placed on (its own point when it has exactly one and the stretch spans two junctions), the junction it is placed at, else its own point or its line's first point; null when none."`
+	Place            *MotorwayPlanPlace    `json:"place" doc:"Where on the motorway it lies (its location codes, else its point, else the two ends its title names); null when it lies on no junction of the register, or for a key that may not read the location code list."`
+	WhereTranslation *MessageTranslation   `json:"whereTranslation,omitempty" doc:"Where it is, in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	TitleTranslation *MessageTranslation   `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 }
 
 // MotorwayPlansData is the answer of listMotorwayPlans.
@@ -114,7 +118,8 @@ func planJunction(j roads.RegisterJunction) MotorwayPlanJunction {
 
 func motorwayPlan(p roads.Plan) MotorwayPlanEntry {
 	out := MotorwayPlanEntry{ID: p.ID, SourceFamily: p.Family, Now: p.Now, Window: planWindow(p.From, p.To), MoreWindows: p.MoreWindows,
-		Where: p.Where, Title: p.Title, EventType: p.EventType, Impact: make([]MotorwayPlanImpact, len(p.Impact))}
+		Where: p.Where, Title: p.Title, EventType: p.EventType, Impact: make([]MotorwayPlanImpact, len(p.Impact)),
+		WhereTranslation: messageTranslation(p.WhereTranslation), TitleTranslation: messageTranslation(p.TitleTranslation)}
 	if p.At != nil {
 		at := position(geo.Point{Lat: p.At.Lat, Lon: p.At.Lon})
 		out.Location = &at
@@ -126,12 +131,12 @@ func motorwayPlan(p roads.Plan) MotorwayPlanEntry {
 		}
 		out.Facts = &MotorwayPlanFacts{LocationFrom: f.LcdFrom, LocationTo: f.LcdTo, Senses: append([]string{}, f.Senses...), Lanes: PlanLanes{Restricted: f.LanesRestricted, Total: f.LanesTotal, Closed: f.LanesClosed},
 			HardShoulderClosed: f.HardShoulderClosed, SpeedKmh: f.SpeedKmh,
-			Management: append([]string{}, f.Management...), WorksType: f.WorksType, Ends: ends}
+			Management: append([]string{}, f.Management...), WorksType: f.WorksType, Ends: ends, WorksTypeTranslation: messageTranslation(f.WorksTypeTranslation)}
 	}
 	for i, m := range p.Impact {
 		out.Impact[i] = MotorwayPlanImpact{Code: m.Code, N: m.N, Of: m.Of, Kmh: m.Kmh}
 	}
-	out.What = MotorwayPlanWhat{Code: p.What.Code, Measure: p.What.Measure, Terms: append([]string{}, p.What.Terms...)}
+	out.What = MotorwayPlanWhat{Code: p.What.Code, Measure: p.What.Measure, Terms: append([]string{}, p.What.Terms...), MeasureTranslation: messageTranslation(p.What.MeasureTranslation)}
 	out.Direction = MotorwayPlanDirection{Kind: p.Direction.Kind, Toward: p.Direction.Toward}
 	if pt := p.Place.Point; pt != nil {
 		at := position(geo.Point{Lat: pt.Lat, Lon: pt.Lon})

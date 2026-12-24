@@ -148,6 +148,10 @@ func SituationNotes(items []Situation, place string) ([]translation.Row, []*geo.
 	var events []MessageEvent
 	at := map[string]int{}
 	for i, v := range items {
+		if v.Note.At == nil && v.CityWork() {
+			rows[i] = v.workRow(place)
+			continue
+		}
 		if v.Note.At == nil {
 			rows[i] = NoteRowOf(now.Event{Road: v.Road, What: v.Headline, Subtitle: v.Subtitle}, nil, place, "", false)
 			continue
@@ -177,14 +181,28 @@ func SituationNotes(items []Situation, place string) ([]translation.Row, []*geo.
 // and of Hamburg's own (the store's cityWorksNear).
 const cityWorksEvent = "roadworks:"
 
-// NoteTranslated says whether the platform's cards translate a situation's
-// description: only the rows of its road and motorway cards are. The road
-// operator's items carry no note (their description lines are shown as
-// published), and the city roadworks are listed in the road card's own
-// blocks, their words in German on the German page only, with no street
-// read for them. The works of the platform's newer store, which no such
-// block lists, are translated as a traffic message is: the store gives the
-// point their note is read at.
-func NoteTranslated(v Situation) bool {
-	return v.Family != MotorwayFamily && (!strings.HasPrefix(v.ID, cityWorksEvent) || v.Note.At != nil)
+// NoteTranslated says whether a situation's description is translated: every
+// one but the road operator's, whose description lines are shown as published.
+// The platform's cards left the city roadworks German; a reader of another
+// language needs their words as every other's.
+func NoteTranslated(v Situation) bool { return v.Family != MotorwayFamily }
+
+// CityWork reports whether the situation is a city's or a Land's open-data
+// roadwork: its title is its publisher's, no kind of ours.
+func (s *Situation) CityWork() bool { return strings.HasPrefix(s.ID, cityWorksEvent) }
+
+// workRow is what names places in the words of a city roadwork on the page of
+// place: its road and its publisher's place words.
+func (s *Situation) workRow(place string) translation.Row {
+	return translation.Row{Road: orEmpty(s.Road), Place: place, Section: orEmpty(s.PlaceText)}
 }
+
+// HeadlineRow is workRow, for the title of a city roadwork; false for any
+// other situation, whose headline is no text of its publisher's to translate.
+func (s *Situation) HeadlineRow(place string) (translation.Row, bool) {
+	return s.workRow(place), s.CityWork() && s.Headline != "" && s.HeadlineBy == ""
+}
+
+// Origins are the authors the relay that carries the situation names by its
+// publication (RelayedFrom); none when its family wrote it.
+func (s *Situation) Origins() []string { return RelayedFrom(s.Family, s.OriginKey) }

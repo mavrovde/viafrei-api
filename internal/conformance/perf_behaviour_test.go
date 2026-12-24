@@ -242,6 +242,8 @@ func perfBehaviours() map[string]behaviour {
 		"cache.cards_failed_max_age": {"1s", cardsWithAFailedCard},
 		// An answer that lists nothing is kept this long.
 		"cache.empty_max_age": {"2s", emptyBaysCacheControl},
+		// With no hold the second request reads the finished translation.
+		"cache.pending_hold": {"0s", pendingReads},
 		// The tier the late cards are admitted in, and their permits.
 		"admission.late_cards_tier":     {"bulk", lateCards},
 		"admission.late_cards_inflight": {"5", lateCards},
@@ -423,6 +425,34 @@ func (f *pagedFeatures) MotorwayConditions(context.Context, access.Record, roads
 		Road:   &roads.Road{Ref: "A8", Class: roads.ClassMotorway},
 		Lamp:   roads.LampGreen,
 	}, nil
+}
+
+// pendingFeatures answers a charging request with a text shown pending whose
+// translation is there right after.
+type pendingFeatures struct{ cachedFeatures }
+
+func (f *pendingFeatures) Charging(ctx context.Context, key access.Record, q energy.Query) (features.Answer[energy.Site], error) {
+	features.NotePending(ctx, features.PendingText{Tag: "t", Landed: func() bool { return true }})
+	return f.cachedFeatures.Charging(ctx, key, q)
+}
+
+// pendingReads reports how often two requests read an answer whose text is
+// translated between them.
+func pendingReads(t *testing.T, c *config.Config) string {
+	t.Helper()
+	f := &pendingFeatures{cachedFeatures{domain: "energy", sites: 1}}
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: everyScope{}, Features: f, Versions: &countedVersions{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/charging-options?at=1,2", nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", w.Code, w.Body)
+		}
+	}
+	return fmt.Sprint(f.reads.Load())
 }
 
 // motorwayPageCacheControl reports a motorway conditions answer's

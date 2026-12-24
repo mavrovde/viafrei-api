@@ -136,7 +136,7 @@ func TestMessageOperationsTakeTheSiteLanguages(t *testing.T) {
 		t.Errorf("roads card answered %q, messages %q", f.gotLang, f.gotMsgLang)
 	}
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/road-conditions?at=48.7,9.1&lang=xx", bearer), 400, "invalid-parameter")
-	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities?lang=ru", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/sharing-options?at=48.7,9.1&lang=ru", bearer), 400, "invalid-parameter")
 }
 
 // unloggedGuard is a SpotGuard that holds ok.

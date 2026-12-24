@@ -196,6 +196,9 @@ type fakeFeatures struct {
 	// mu guards the fields a call records: a bundled read (listPlaceCards)
 	// asks its cards side by side.
 	mu sync.Mutex
+
+	gotCardTexts [][]features.CardText
+	cardTextsErr error
 }
 
 // record runs set, the recording of one call, under the fake's lock.
@@ -505,7 +508,7 @@ func TestChargingOptionsWarnsOfStaleAndWithheldData(t *testing.T) {
 	f.charging.Partial = true
 	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options?at=52.52,13.405", bearer)
 	m := meta(t, decode(t, w))
-	if got := warningCodes(m); !slices.Equal(got, []string{"partial", "data_stale"}) {
+	if got := warningCodes(m); !slices.Equal(got, []string{"withheld", "data_stale"}) {
 		t.Errorf("warnings %v", got)
 	}
 	notes, _ := m["notes"].(map[string]any)
@@ -562,7 +565,7 @@ func TestParkingOptionsAnswer(t *testing.T) {
 	m := meta(t, body)
 	ws, _ := m["warnings"].([]any)
 	w0, _ := ws[0].(map[string]any)
-	if d, _ := w0["detail"].(string); w0["code"] != "partial" || !strings.Contains(d, "termsRequired") {
+	if d, _ := w0["detail"].(string); w0["code"] != "withheld" || !strings.Contains(d, "termsRequired") {
 		t.Errorf("warning %v", w0)
 	}
 	notes, _ := m["notes"].(map[string]any)
@@ -616,7 +619,7 @@ func TestPlaceOverviewAnswer(t *testing.T) {
 	if len(parts) != 2 || p0["status"] != "ok" || p0["problemType"] != nil {
 		t.Errorf("parts %v", parts)
 	}
-	if fr, _ := m["freshness"].([]any); len(fr) != 3 || !slices.Contains(warningCodes(m), "partial") {
+	if fr, _ := m["freshness"].([]any); len(fr) != 3 || !slices.Contains(warningCodes(m), "withheld") || slices.Contains(warningCodes(m), "partial") {
 		t.Errorf("meta %v", m)
 	}
 
@@ -850,8 +853,7 @@ func TestOverviewWithAMissingPartIsPartial(t *testing.T) {
 	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/places/pl-01-0001/overview", bearer)
 	m := meta(t, decode(t, w))
 	ws, _ := m["warnings"].([]any)
-	w0, _ := ws[0].(map[string]any)
-	if w.Code != http.StatusOK || !slices.Contains(warningCodes(m), "partial") || !strings.Contains(w0["detail"].(string), "meta.parts") {
+	if w.Code != http.StatusOK || slices.Contains(warningCodes(m), "withheld") || !strings.Contains(fmt.Sprint(ws), "code:partial detail:At least one asked part is not ok; meta.parts") {
 		t.Errorf("status %d, warnings %v", w.Code, ws)
 	}
 	// A part that was not asked for is no reason to warn.

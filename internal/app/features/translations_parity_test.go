@@ -85,7 +85,7 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 			fill = f
 		}
 		s := translating(cache, fill)
-		got := s.translate(WithMessageLanguage(context.Background(), c.Lang), []translation.Message{{Text: m.Text, Family: "nms_events", Row: row}})[0]
+		got := s.translate(WithMessageLanguage(context.Background(), c.Lang), []translation.Message{{Text: m.Text, Family: "traffic_kassel", Row: row}})[0]
 		want := translation.Result{State: translation.State(c.Result.State), Lang: c.Lang, Text: str(c.Result.Text), Machine: c.Result.Machine != nil && *c.Result.Machine}
 		if got != nil {
 			// The glossary's terms are the API's own (#105 B2), no platform's.
@@ -107,8 +107,9 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 			jobs[i] = translation.Job{Key: j.Key, Lang: j.Lang, Text: j.Masked, Slots: j.Slots}
 		}
 		for i := range f.jobs {
-			// What the placeholders stand for is the API's own (#105 E1).
-			f.jobs[i].Kinds = nil
+			// What the placeholders stand for is the API's own (#105 E1), and
+			// so is how soon a sentence is wanted (#551).
+			f.jobs[i].Kinds, f.jobs[i].Rank = nil, 0
 		}
 		if !reflect.DeepEqual(f.jobs, jobs) && (len(f.jobs) > 0 || len(jobs) > 0) {
 			t.Errorf("%s: jobs %+v, the platform %+v", c.Name, f.jobs, jobs)

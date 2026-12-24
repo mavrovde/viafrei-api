@@ -23,7 +23,7 @@ func TestMeasureOf(t *testing.T) {
 		title *string
 		want  string
 	}{
-		{sp("A3 von Montabaur (AS) nach Dernbach (AD) Fahrbahninstandhaltung - A3 Fahrbahninstandhaltung 1.0"), "Fahrbahninstandhaltung"},
+		{sp("A3 von Musterau (AS) nach Testheim (AD) Fahrbahninstandhaltung - A3 Fahrbahninstandhaltung 1.0"), "Fahrbahninstandhaltung"},
 		{sp("Erneuerung - Erneuerung der   Fahrbahn"), "Erneuerung der Fahrbahn"},
 		{sp("BAB 3: Grünpflege - Markierung - grünpflege"), "Grünpflege · Markierung"},
 		{sp("A3, : Arbeiten ,"), "Arbeiten"},

@@ -346,3 +346,127 @@ func TestAMotorwayRowThatCannotBeScannedFailsTheList(t *testing.T) {
 		t.Fatalf("collectMotorways = %v, %v, %v; want the scan's error alone", ms, counted, err)
 	}
 }
+
+// messageTable is a read of the traffic messages' table.
+var messageTable = regexp.MustCompile(`(?i)\broad_events\b`)
+
+// askedRule is messagesGiven of any alias, with any expression of families.
+var askedRule = anyOf(messagesGiven("ALIAS", "FAMILIES"))
+
+// carriedRule, keysRuled and rowRuled are what a statement asks beside a read
+// of messageReads: the restriction in the columns, the rule of the keys cur
+// holds, and any of the three for the row whose id is read.
+var (
+	carriedRule = regexp.MustCompile(regexp.QuoteMeta(eventPermitted))
+	keysRuled   = regexp.MustCompile(`(?s)\bcur as \([^;]*?f\.feed_key = any\(\(` + anyOf(ruledFamilies("FAMILIES")).String())
+	rowRuled    = regexp.MustCompile(askedRule.String() + `|` + carriedRule.String() + `|` + keysRuled.String())
+)
+
+// messageReads are the reads of the table that ask their rule in another way
+// than messagesGiven, each with why it hands on no restricted row and what
+// its statement asks beside it (nil: nothing, as it answers no row).
+var messageReads = []struct {
+	why   string
+	is    *regexp.Regexp
+	needs *regexp.Regexp
+}{
+	{why: "the traffic events, their restriction in the columns", needs: carriedRule,
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from road_events e\s`)},
+	{why: "the platform's relation of the traffic events, its restriction in the columns", needs: carriedRule,
+		is: regexp.MustCompile(`e\.confidentiality(?:,\s+e\.land_code,\s+NULL::text AS site_key)?\s+FROM road_events e\s`)},
+	{why: "the keys were decided before, in cur", needs: keysRuled,
+		is: regexp.MustCompile(`(?s)from road_events e\s+cross join lateral \([^;]*?` + regexp.QuoteMeta(keptMessages("e", "cur.keys")))},
+	{why: "the words of a listed situation", needs: rowRuled,
+		is: regexp.MustCompile(`(?s)from road_events e\s+cross join lateral \(select e\.payload #> '\{\}' as p offset 0\) d\s.*?where e\.id = s\.c31\b`)},
+	{why: "the words of a listed situation, to find its twin", needs: rowRuled,
+		is: regexp.MustCompile(`(?s)from road_events m,\s+jsonb_path_query\([^;]{0,200}?where m\.id = l\.note_ref\b`)},
+	{why: "the page's own row again", needs: rowRuled,
+		is: regexp.MustCompile(`from road_events e\s+where e\.id = k\.id\b`)},
+	{why: "the status's own row again", needs: rowRuled,
+		is: regexp.MustCompile(`join road_events x on x\.id = p\.id\b`)},
+	{why: "the jam's own row again", needs: rowRuled,
+		is: regexp.MustCompile(`from road_events x\s+where x\.deleted_at is null and x\.source_id = m\.source_id and x\.publication_id = m\.publication_id\b`)},
+	{why: "names the families that have rows, no row; the gate reads their terms after it",
+		is: regexp.MustCompile(`select e\.source_feed, e\.source_feed from road_events e where e\.deleted_at is null`)},
+	{why: "whether a family of the register has a row, no row",
+		is: regexp.MustCompile(`exists \(select from road_events e where e\.source_feed = s\.source_ref and e\.deleted_at is null\)`)},
+}
+
+// anyOf is the pattern of messagesGiven's text for every alias and families.
+func anyOf(rule string) *regexp.Regexp {
+	p := regexp.QuoteMeta(rule)
+	return regexp.MustCompile(strings.NewReplacer("ALIAS", `[a-z_0-9]+`, "FAMILIES", `[^;]{1,80}?`).Replace(p))
+}
+
+// unruledMessages says what of sql's reads of the traffic messages' table asks
+// no rule: empty when there is none. used is called with each of messageReads
+// that sql has.
+func unruledMessages(sql string, used func(int)) string {
+	asked, whole := len(askedRule.FindAllString(sql, -1)), sql
+	for i, r := range messageReads {
+		if !r.is.MatchString(sql) {
+			continue
+		}
+		used(i)
+		if r.needs != nil && !r.needs.MatchString(whole) {
+			return r.why + ": but the statement does not ask the rule beside it"
+		}
+		sql = r.is.ReplaceAllString(sql, " ")
+	}
+	if n := len(messageTable.FindAllString(sql, -1)); n > asked {
+		return "a read of road_events asks no rule: use messagesGiven"
+	}
+	return ""
+}
+
+// TestEveryReadOfTheMessagesAsksTheirRule: every named statement that reads
+// the traffic messages leaves out, or states, what their source or publisher
+// restricts. A new statement that does neither fails here; each other way to
+// read them is one of messageReads, and each of those is in use.
+func TestEveryReadOfTheMessagesAsksTheirRule(t *testing.T) {
+	used := map[int]bool{}
+	reads := 0
+	for _, s := range namedList() {
+		if !messageTable.MatchString(s.SQL) {
+			continue
+		}
+		reads++
+		if bad := unruledMessages(s.SQL, func(i int) { used[i] = true }); bad != "" {
+			t.Errorf("%s: %s", s.Name, bad)
+		}
+	}
+	if reads < 20 {
+		t.Errorf("only %d statements read the messages: the test looks past them", reads)
+	}
+	for i, r := range messageReads {
+		if !used[i] {
+			t.Errorf("no statement reads so any more: %s", r.why)
+		}
+	}
+}
+
+// TestAReadWithoutTheRuleIsFound: each way to forget the rule is named.
+func TestAReadWithoutTheRuleIsFound(t *testing.T) {
+	ruled := `select e.id from road_events e where e.deleted_at is null and ` + messagesGiven("e", "$1::text[]")
+	rewritten := opaque(ruled, "text[]")
+	forget(rewritten)
+	for name, c := range map[string]struct {
+		sql string
+		bad bool
+	}{
+		"asked":                       {ruled, false},
+		"asked, parameters opaque":    {rewritten, false},
+		"no rule":                     {`select e.id from road_events e where e.feed_key = any($1::text[])`, true},
+		"the publisher's alone":       {`select e.id from public.road_events e where ` + messageFree("e"), true},
+		"the families alone":          {`select e.id from road_events e where e.feed_key = any((` + ruledFamilies("$1::text[]") + `)::text[])`, true},
+		"one of two":                  {ruled + ` union all select x.id from road_events x`, true},
+		"the table whole":             {`select e.id from (select * from road_events where deleted_at is null) e`, true},
+		"a carried rule not asked":    {`select e.event_id from ` + trafficEventsOf("", "$2::timestamptz") + ` e where e.source_ref = any($1)`, true},
+		"a carried rule asked":        {`select e.event_id from ` + trafficEventsOf("", "$2::timestamptz") + ` e where ` + eventPermitted, false},
+		"by the id of an unruled row": {`select (select 1 from road_events e where e.id = k.id) from k`, true},
+	} {
+		if got := unruledMessages(c.sql, func(int) {}); (got != "") != c.bad {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}

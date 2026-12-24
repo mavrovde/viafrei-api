@@ -202,8 +202,10 @@ func (s *Service) newMessages(ctx context.Context, key access.Record) ([]roads.S
 		if err := checkAll([]string{v.Family}, permitted); err != nil {
 			return nil, err
 		}
-		if translation.StatesChange(v.Family) && !slices.Contains(stated, v.Family) {
-			stated = append(stated, v.Family)
+		for _, f := range append(v.Origins(), v.Family) {
+			if translation.StatesChange(f) && !slices.Contains(stated, f) {
+				stated = append(stated, f)
+			}
 		}
 	}
 	if len(stated) == 0 {
@@ -260,7 +262,7 @@ func (s *Service) earlyJobs(ctx context.Context, lang string, items []roads.Situ
 			continue
 		}
 		for _, m := range missing {
-			jobs = append(jobs, jobOf(m, lang))
+			jobs = append(jobs, jobOf(m, lang, p.message))
 		}
 	}
 	return jobs, nil

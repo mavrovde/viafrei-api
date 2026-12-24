@@ -144,7 +144,7 @@ func serve(environ []string, stderr io.Writer) int {
 
 	// The translation cache's background fill; off without a translator
 	// and the writer role.
-	fill, closeFill, err := wire.TranslationFill(ctx, cfg, log)
+	fill, closeFill, err := wire.TranslationFill(ctx, cfg, st, log)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return config.ExitCode

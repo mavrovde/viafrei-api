@@ -22,11 +22,11 @@ func (s *Service) eachWithoutCodes(family string, credits []string, texts ...**s
 // said to be (Situation.HeadlineBy).
 func (s *Service) situationWithoutCodes(ctx context.Context, v *roads.Situation) {
 	title := v.Headline
-	if v.Headline = s.withoutCodes(v.Family, nil, title); v.Headline == "" && title != "" {
+	if v.Headline = s.withoutCodes(v.Family, v.Origins(), title); v.Headline == "" && title != "" {
 		lang, _ := MessageLanguageOf(ctx)
 		v.HeadByKind(lang)
 	}
-	s.eachWithoutCodes(v.Family, nil, &v.Description, &v.Subtitle, &v.Towards, &v.PlaceText)
+	s.eachWithoutCodes(v.Family, v.Origins(), &v.Description, &v.Subtitle, &v.Towards, &v.PlaceText)
 	v.JamEnd = s.jamEndWithoutCodes(v.Family, v.JamEnd)
 }
 
@@ -69,12 +69,13 @@ func (s *Service) exitWithoutCodes(w *roads.ExitWays) {
 func (s *Service) reportsWithoutCodes(top []now.Event) {
 	for i := range top {
 		e := &top[i]
+		by := carriers(e.Source, e.SourceKey, e.Also)
 		if !e.Untitled {
-			if e.What = s.withoutCodes(e.Source, nil, e.What); e.What == "" {
+			if e.What = s.withoutCodes(e.Source, by, e.What); e.What == "" {
 				e.What, e.Untitled = e.Kind, true
 			}
 		}
-		s.eachWithoutCodes(e.Source, nil, &e.Subtitle, &e.Extent, &e.ReferentFrom, &e.ReferentTo)
+		s.eachWithoutCodes(e.Source, by, &e.Subtitle, &e.Extent, &e.ReferentFrom, &e.ReferentTo)
 	}
 }
 
@@ -84,7 +85,7 @@ func (s *Service) aroundMessageRows(m roads.Messages, b roads.Bridges) []roads.A
 	rows := roads.AroundMessageRows(m, b)
 	for i := range m.Items {
 		v := &m.Items[i]
-		v.Title = s.withoutCodes(v.Family, relayedFrom(*v), v.Title)
+		v.Title = s.withoutCodes(v.Family, v.Origins, v.Title)
 	}
 	s.bridgesWithoutCodes(&b)
 	for i, r := range roads.AroundMessageRows(m, b) {
@@ -98,9 +99,10 @@ func (s *Service) aroundMessageRows(m roads.Messages, b roads.Bridges) []roads.A
 func (s *Service) jamsWithoutCodes(longest []now.JamShown) {
 	for i := range longest {
 		l := &longest[i].Line
-		if l.Where = s.withoutCodes(l.Family, nil, l.Where); l.Where == "" {
+		by := jamAuthors(l)
+		if l.Where = s.withoutCodes(l.Family, by, l.Where); l.Where == "" {
 			l.Where = "—"
 		}
-		s.eachWithoutCodes(l.Family, nil, &l.Text, &l.Direction)
+		s.eachWithoutCodes(l.Family, by, &l.Text, &l.Direction)
 	}
 }

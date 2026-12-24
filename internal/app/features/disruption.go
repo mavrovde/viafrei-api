@@ -50,5 +50,11 @@ func (s *Service) Disruptions(ctx context.Context, key access.Record, q transit.
 		}
 		return v, contributed, err
 	})
+	texts := make([]freeText, len(v.Alerts))
+	for i := range v.Alerts {
+		a := &v.Alerts[i]
+		texts[i] = alertText(a.Header, []string{a.Family}, "", nil, &a.Translation)
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	return DisruptionAnswer{Disruptions: v, Meta: meta}, err
 }

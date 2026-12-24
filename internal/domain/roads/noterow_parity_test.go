@@ -182,11 +182,12 @@ func TestASituationOfNoMessageNamesItsRoad(t *testing.T) {
 	}
 }
 
-// TestTheCityRoadworksAreNotTranslated: the platform's road card lists the
-// city and Land roadworks and Hamburg's own in their own blocks, which its
-// translation step leaves as they are, while it translates a row of the
-// same words; so are the situations the store reads of them.
-func TestTheCityRoadworksAreNotTranslated(t *testing.T) {
+// TestTheCityRoadworksAreTranslatedBeyondThePlatform: the platform's road card
+// lists the city and Land roadworks and Hamburg's own in their own blocks,
+// which its translation step leaves German; they are translated here
+// (docs/parity.md), as a row of the same words is on both sides, and the road
+// operator's are on neither.
+func TestTheCityRoadworksAreTranslatedBeyondThePlatform(t *testing.T) {
 	raw, err := os.ReadFile("../../../test/parity/translation/golden.json")
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +205,7 @@ func TestTheCityRoadworksAreNotTranslated(t *testing.T) {
 		t.Error("a work of the newer store is not translated")
 	}
 	operator := roads.Situation{ID: "autobahn:x", Family: roads.MotorwayFamily}
-	if !w.ControlTranslated || roads.NoteTranslated(city) != w.CityWorksTranslated || roads.NoteTranslated(hamburg) != w.HhRoadworksTranslated ||
+	if !w.ControlTranslated || w.CityWorksTranslated || w.HhRoadworksTranslated || !roads.NoteTranslated(city) || !roads.NoteTranslated(hamburg) ||
 		!roads.NoteTranslated(row) || roads.NoteTranslated(operator) {
 		t.Errorf("the platform %+v; city %v, Hamburg %v, a row %v, the operator %v", w,
 			roads.NoteTranslated(city), roads.NoteTranslated(hamburg), roads.NoteTranslated(row), roads.NoteTranslated(operator))

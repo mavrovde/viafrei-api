@@ -4398,5 +4398,38 @@
     "uk": "етап будівництва {n}"
    }
   }
+ ],
+ "connectors": [
+  {
+   "key": "turnoff",
+   "de": [
+    "Abzweig nach",
+    "Abzweigung nach",
+    "Abzweig Richtung"
+   ],
+   "text": {
+    "bg": "отклонение за {x}",
+    "cs": "odbočka směr {x}",
+    "da": "afgreningen mod {x}",
+    "el": "διακλάδωση προς {x}",
+    "en": "turn-off to {x}",
+    "es": "bifurcación hacia {x}",
+    "fr": "embranchement vers {x}",
+    "hr": "odvojak za {x}",
+    "hu": "{x} felé vezető elágazás",
+    "it": "bivio per {x}",
+    "lt": "nuosuka į {x}",
+    "lv": "nogrieziens uz {x}",
+    "nl": "aftakking richting {x}",
+    "pl": "odgałęzienie w kierunku {x}",
+    "pt": "bifurcação para {x}",
+    "ro": "ramificația spre {x}",
+    "ru": "поворот на {x}",
+    "sk": "odbočka smer {x}",
+    "sr": "скретање за {x}",
+    "tr": "{x} sapağı",
+    "uk": "поворот на {x}"
+   }
+  }
  ]
 }

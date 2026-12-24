@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -183,6 +184,22 @@ type PlaceCardsData struct {
 	Coaches     PlaceCard  `json:"coaches" doc:"listCoachDepartures at the position, radius_m 5000, limit 5."`
 	Rules       PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`
 	Neighbours  *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
+	// CardTexts is additive: the stops card is one for every page language but
+	// German, and the road context's for the languages its kinds have no names
+	// in; their publishers' texts are here in the page's own.
+	CardTexts []CardText `json:"cardTexts,omitempty" doc:"The German texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), and the road context's detail. A client shows translation where the card named by card (data.stops, data.roadContext) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published; absent when lang is German or not asked, or when none may be."`
+}
+
+// CardText is one German text of a card and its translation.
+type CardText struct {
+	Card string `json:"card" enum:"stops,roadContext" doc:"The card that gives the text: a field of data."`
+	TranslatedText
+}
+
+// TranslatedText is one German text of an answer and its translation.
+type TranslatedText struct {
+	Original    string              `json:"original" doc:"The text as published, as the answer gives it."`
+	Translation *MessageTranslation `json:"translation" doc:"It in the language asked, names as published: done, pending or none. A machine translation is marked as one, with the German text at hand; under a share-alike licence it is passed on under the same licence, with the same credit."`
 }
 
 // PlaceCardsMeta is the meta member of listPlaceCards: the request's, and
@@ -215,6 +232,12 @@ type cardAnswer struct {
 	status int
 	header http.Header
 	body   []byte
+	// texts are the card's in the page's language (cardTexts); awaited
+	// is set until they are read.
+	texts   []CardText
+	awaited bool
+	// changed are the credits that say a text was translated, by family.
+	changed map[string]string
 }
 
 // cardWriter records a card's answer.
@@ -258,6 +281,7 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 				continue
 			}
 			pc := PlaceCard{Status: a.status, Answer: rawJSON(a.body)}
+			data.CardTexts = append(data.CardTexts, a.texts...)
 			switch c.name {
 			case "roads":
 				data.Roads = pc
@@ -341,6 +365,13 @@ func cardsCredits(answers []*cardAnswer) ([]Attribution, map[string]Notes) {
 			}
 		}
 	}
+	for i := range out {
+		for _, a := range answers {
+			if a != nil && a.changed[out[i].Family] != "" {
+				out[i].Text = a.changed[out[i].Family]
+			}
+		}
+	}
 	return out, notes
 }
 
@@ -400,11 +431,15 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 	hdr, _ := ctx.Value(cardHeadersKey{}).(http.Header)
 	answers, paths := make([]*cardAnswer, len(placeCards)), make([]string, len(placeCards))
 	var mu sync.Mutex // guards answers: a card may end after the wait for it
-	answered := func(i int, w *cardWriter) {
+	put := func(i int, a cardAnswer) {
 		mu.Lock()
 		defer mu.Unlock()
-		answers[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
+		answers[i] = &a
 	}
+	answered := func(i int, w *cardWriter) {
+		put(i, cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()})
+	}
+	pageLanguage, _ := features.MessageLanguageOf(ctx)
 	var wg sync.WaitGroup
 	late := admission.WithBound(admission.Below(ctx, admission.TierNamed(s.cfg.Admission.LateCardsTier), s.cfg.Admission.LateCardsInflight), s.cfg.CardsBound())
 	for i, c := range placeCards {
@@ -451,7 +486,16 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 			}()
 			w := &cardWriter{header: http.Header{}}
 			s.cards.ServeHTTP(w, r)
-			answered(i, w)
+			if c.name != "stops" && c.name != "roadContext" || w.status != http.StatusOK || pageLanguage == "" || pageLanguage == "de" {
+				answered(i, w)
+				return
+			}
+			// The card is ready before its texts: these hold no card back.
+			a := cardAnswer{status: w.status, header: w.header, body: w.body.Bytes(), awaited: true}
+			put(i, a)
+			a.texts, a.changed = s.cardTexts(rctx, placeCards[i].name, a.body)
+			a.awaited = false
+			put(i, a)
 		})
 	}
 	if bounded {
@@ -473,6 +517,91 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 	}
 	s.logFailedCards(ctx, got)
 	return got, short
+}
+
+// cardTexts are the German texts of a card that is one for several page
+// languages, each once, in the page's own: one read of the translation cache,
+// no alert, no lift and no departure read again. A text that may not be
+// translated is left out. With them the credits that say so, by family, where
+// a licence asks it.
+func (s *server) cardTexts(ctx context.Context, name string, card []byte) ([]CardText, map[string]string) {
+	var body struct {
+		Data struct {
+			Stops []struct {
+				Name     string
+				Location geo.Point
+				Alerts   []struct {
+					Header         string
+					SourceFamilies []string
+				}
+				Facilities *struct {
+					Facilities []struct {
+						Position                           *string
+						SourceFamily, PositionSourceFamily string
+						DescriptionShown                   bool
+					}
+				}
+			}
+			Kinds []struct {
+				Kind  string
+				Items []struct {
+					Detail       *string
+					SourceFamily string
+					Location     geo.Point
+				}
+			}
+		}
+	}
+	// a card's 200 is its operation's envelope
+	_ = json.Unmarshal(card, &body)
+	var asks []features.CardText
+	// equal texts of other authors are asked too: each has to permit it
+	add := func(t features.CardText) {
+		if !slices.ContainsFunc(asks, func(q features.CardText) bool {
+			return q.Text == t.Text && slices.Equal(q.By, t.By) && q.Lift == t.Lift && q.Kind == t.Kind
+		}) {
+			asks = append(asks, t)
+		}
+	}
+	for _, st := range body.Data.Stops {
+		for _, a := range st.Alerts {
+			add(features.CardText{Text: a.Header, By: a.SourceFamilies, Stop: st.Name, At: &st.Location})
+		}
+		if st.Facilities == nil {
+			continue
+		}
+		for _, f := range st.Facilities.Facilities {
+			if f.Position != nil && f.DescriptionShown {
+				add(features.CardText{Text: *f.Position, By: []string{cmp.Or(f.PositionSourceFamily, f.SourceFamily)}, Lift: true, At: &st.Location})
+			}
+		}
+	}
+	for _, k := range body.Data.Kinds {
+		for _, e := range k.Items {
+			if e.Detail != nil {
+				add(features.CardText{Text: *e.Detail, By: []string{e.SourceFamily}, Kind: k.Kind, At: &e.Location})
+			}
+		}
+	}
+	if len(asks) == 0 {
+		return nil, nil
+	}
+	results, credits, err := s.features.CardTexts(ctx, asks)
+	if err != nil {
+		s.log.WarnContext(ctx, "a card's texts are not given in the page's language: their credits could not be read", "kind", "card_texts_failed", "err", err.Error())
+		return nil, nil
+	}
+	changed := map[string]string{}
+	for _, f := range credits {
+		changed[f.Source.Family] = f.Source.AttributionText
+	}
+	var out []CardText
+	for i, r := range results {
+		if r != nil && !slices.ContainsFunc(out, func(h CardText) bool { return h.Original == asks[i].Text }) {
+			out = append(out, CardText{Card: name, TranslatedText: TranslatedText{Original: asks[i].Text, Translation: messageTranslation(r)}})
+		}
+	}
+	return out, changed
 }
 
 // cardsLife is the context the cards are read under, and its end: the
@@ -578,6 +707,14 @@ func cardsValidator(answers []*cardAnswer, failedMaxAge int) (etag, cacheControl
 		answered = true
 		h.Write([]byte(tag))
 		h.Write([]byte{0})
+		if a.awaited {
+			shorten(failedMaxAge)
+		}
+		if len(a.texts) > 0 {
+			said, _ := json.Marshal(a.texts) // plain values: it cannot fail
+			h.Write(said)
+			h.Write([]byte{0})
+		}
 		shorten(left)
 	}
 	if !answered {

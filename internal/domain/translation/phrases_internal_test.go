@@ -210,25 +210,42 @@ func TestALanguageLeftOutGoesToTheMachine(t *testing.T) {
 	}
 }
 
+// everywhere is text in every language, as the file writes it.
+func everywhere(text string) string {
+	all := map[string]string{}
+	for lang := range roadText.packs {
+		all[lang] = text
+	}
+	raw, _ := json.Marshal(all)
+	return string(raw)
+}
+
 // TestABrokenPhraseFileIsRefused: the loader names each defect and never
 // starts on it.
 func TestABrokenPhraseFileIsRefused(t *testing.T) {
 	const rest = `"lanes":[{"key":"l","de":["auf der Spur"],"all":"x"}],"things":[{"key":"t","de":["Ding"],"all":"y"}]`
 	values := map[string]string{"N": `\d+`}
 	for name, raw := range map[string]string{
-		"no json":              `{`,
-		"no German":            `{"phrases":[{"key":"a","all":"x"}]}`,
-		"a key twice":          `{"phrases":[{"key":"danger","de":["Gefahr"],"all":"x"}]}`,
-		"an empty text":        `{"phrases":[{"key":"a","de":["A"],"all":" "}]}`,
-		"a reference to none":  `{"phrases":[{"key":"a","de":["A"],"all":"@nothing"}]}`,
-		"an unknown value":     `{"phrases":[{"key":"a","de":["A {x:NO}"],"all":"{x}"}]}`,
-		"a value left out":     `{"phrases":[{"key":"a","de":["A {n:N}"],"all":"x"}]}`,
-		"a value of no German": `{"phrases":[{"key":"a","de":["A {n:N}"],"all":"{m}"}]}`,
-		"no thing and no lane": `{"phrases":[{"key":"a","de":["A"],"all":"x"}]}`,
+		"no json":                  `{`,
+		"no German":                `{"phrases":[{"key":"a","all":"x"}]}`,
+		"a key twice":              `{"phrases":[{"key":"danger","de":["Gefahr"],"all":"x"}]}`,
+		"an empty text":            `{"phrases":[{"key":"a","de":["A"],"all":" "}]}`,
+		"a reference to none":      `{"phrases":[{"key":"a","de":["A"],"all":"@nothing"}]}`,
+		"an unknown value":         `{"phrases":[{"key":"a","de":["A {x:NO}"],"all":"{x}"}]}`,
+		"a value left out":         `{"phrases":[{"key":"a","de":["A {n:N}"],"all":"x"}]}`,
+		"a value of no German":     `{"phrases":[{"key":"a","de":["A {n:N}"],"all":"{m}"}]}`,
+		"a connector of no German": `{` + rest + `,"connectors":[{"key":"a","text":{}}]}`,
+		"a connector twice":        `{` + rest + `,"connectors":[{"key":"at","de":["A"],"text":` + everywhere("a {x}") + `}]}`,
+		"a connector left out":     `{` + rest + `,"connectors":[{"key":"a","de":["A"],"text":{"en":"a {x}"}}]}`,
+		"a connector with no name": `{` + rest + `,"connectors":[{"key":"a","de":["A"],"text":` + everywhere("a") + `}]}`,
+		"no thing and no lane":     `{"phrases":[{"key":"a","de":["A"],"all":"x"}]}`,
 	} {
 		if _, err := loadPhrases([]byte(raw), values, roadText); err == nil {
 			t.Errorf("%s: read", name)
 		}
+	}
+	if b, err := loadPhrases([]byte(`{`+rest+`,"connectors":[{"key":"a","de":["A"],"text":`+everywhere("a {x}")+`}]}`), values, roadText); err != nil || len(b.connectors) != 1 {
+		t.Errorf("a whole connector: %v", err)
 	}
 	b, err := loadPhrases([]byte(`{`+rest+`,"phrases":[{"key":"a","de":["A {n:N}"],"text":{"en":"x {n}"}}]}`), values, roadText)
 	if err != nil || b.words["en"]["a"] != "x {n}" || b.words["fr"]["a"] != "" {
@@ -240,4 +257,15 @@ func TestABrokenPhraseFileIsRefused(t *testing.T) {
 		}
 	}()
 	mustPhrases([]byte(`{`), roadtextJSON, roadText)
+}
+
+// TestATableOfHoursThatIsNoneStopsTheStart: the embedded table is read once,
+// when the package loads.
+func TestATableOfHoursThatIsNoneStopsTheStart(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("a broken table was taken")
+		}
+	}()
+	mustHours([]byte("[]"))
 }

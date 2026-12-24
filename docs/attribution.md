@@ -113,7 +113,8 @@ accepted them, its items are listed without the restricted values. In every
 other case the family is served, with its attribution.
 
 A family that could have answered but was withheld is named by the warning
-`partial` in `meta.warnings`; when no family may answer, the request is
+`withheld` in `meta.warnings` (`partial` there says that a source or a part did not
+answer); when no family may answer, the request is
 refused with `403 source-not-permitted` or
 `403 terms-not-accepted` ([error codes](errors.md)). `GET /v1/key` lists the
 families your key may receive. Inside a family that is served, a row the

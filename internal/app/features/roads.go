@@ -206,6 +206,9 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	}
 	consulted = append(consulted, contributed[len(p.Items):]...)
 	consulted = append(consulted, also...)
+	for i := range p.Items {
+		consulted = append(consulted, publishers(p.Items[i].Origins())...)
+	}
 	// The weather families whose warnings the lamp reads, not those of road
 	// weather (a road-weather station's note and credit belong to an
 	// answer that states its readings).
@@ -357,6 +360,9 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		}
 		creditChanges(c.Families, c.Items)
 	}
+	if c.RoadStatus != nil {
+		s.translateTexts(ctx, c.Families, roadStatusTexts(ctx, c.RoadStatus))
+	}
 	return unregistered(c, q), nil
 }
 
@@ -436,6 +442,12 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 		return nil, err
 	}
 	c.RoadStatus = &a
+	for _, v := range a.Items {
+		answered = append(answered, publishers(v.Origins)...)
+	}
+	for _, st := range a.Strategies {
+		answered = append(answered, publishers(st.Origins)...)
+	}
 	return answered, nil
 }
 
@@ -480,7 +492,8 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	}
 	s.situationWithoutCodes(ctx, &sit)
 	items := []roads.Situation{sit}
-	fams, err := s.attributed(ctx, append([]string{sit.Family}, placedFor(gate, items)...))
+	credited := append(publishers(sit.Origins()), sit.Family)
+	fams, err := s.attributed(ctx, append(credited, placedFor(gate, items)...))
 	if err != nil {
 		return Answer[roads.Situation]{}, err
 	}

@@ -4,7 +4,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // A network credits the families of what it states, each once and sorted;
@@ -39,5 +41,19 @@ func TestPermitFamiliesOfKeepsThePermitFamilies(t *testing.T) {
 	}
 	if got := roads.PermitFamiliesOf(nil); got == nil || len(got) != 0 {
 		t.Errorf("none: %v", got)
+	}
+}
+
+// A network's families are those given that have rows in it, in their order;
+// a source registered later is one of them with no change here.
+func TestLorryFamiliesOfAreThoseWithRowsInTheNetwork(t *testing.T) {
+	before := answers.Use(answerseed.Set(answers.Registered{Source: "new_city", Rows: []string{"lorry:city"}}, answers.Registered{Source: "new_hb", Rows: []string{"lorry:hb"}},
+		answers.Registered{Source: "new_none"}, answers.Registered{Source: "new_both", Rows: []string{"lorry:hb", "lorry:city"}}))
+	t.Cleanup(func() { answers.Use(before) })
+	given := []string{"new_both", "new_hb", "new_none", "new_city", "unheard_of"}
+	for network, want := range map[string][]string{roads.LorryCityNetwork: {"new_both", "new_city"}, "hb": {"new_both", "new_hb"}, "ivm": {}} {
+		if got := roads.LorryFamiliesOf(network, given); got == nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", network, got, want)
+		}
 	}
 }

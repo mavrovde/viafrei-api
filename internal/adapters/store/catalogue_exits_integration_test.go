@@ -311,8 +311,8 @@ func exitTitled(road, id, title, lon string) string {
 // motorway is the list's road's.
 func TestAnExitSiteIsFiledUnderTheMotorwayItsTitleNames(t *testing.T) {
 	st, _ := private(t, exitsSeed[0],
-		exitTitled("A99", "f2", "A98 | Weil am Rhein - Lörrach-Süd", "7.701"),
-		exitTitled("A98", "f1", "A99, AS Hochrhein bis AS Murg, Brückenneubau", "7.601"),
+		exitTitled("A99", "f2", "A98 | Musterau - Testheim-Süd", "7.701"),
+		exitTitled("A98", "f1", "A99, AS Musterhain bis AS Testburg, Brückenneubau", "7.601"),
 		exitTitled("A98", "f5", "Fahrbahnerneuerung", "8.001"),
 		exitTitled("A98", "f6", "A7/A98 und A99 Erneuerung", "8.101"))
 	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},

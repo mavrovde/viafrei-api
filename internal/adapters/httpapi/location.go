@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -179,29 +180,28 @@ func locationEnvelope(s *server, ctx context.Context, a features.LocationAnswer)
 
 // pageWhereabouts is a page's whereabouts block and what it does to the
 // page's meta: the page's families with the block's credited (fams),
-// partial when the page or the block is, and unread when the block's read
-// failed.
+// partial when something of the page or the block was withheld from the key,
+// unread when the block's read failed, and silent, the causes the page itself
+// may lack rows for (unanswered).
 type pageWhereabouts struct {
 	data    *LocationData
 	fams    []provenance.Family
 	partial bool
 	unread  bool
+	silent  []string
 }
 
 // whereaboutsUnreadDetail is the partial warning of a page whose
 // whereabouts did not answer.
 const whereaboutsUnreadDetail = "The description of the page's point did not answer; whereabouts is left out."
 
-// detail is the partial warning's text: the licence terms' when a family
-// was withheld, the unread block's when its read failed, or both.
-func (w pageWhereabouts) detail() string {
-	switch {
-	case w.partial && w.unread:
-		return partialDetail + " " + whereaboutsUnreadDetail
-	case w.unread:
-		return whereaboutsUnreadDetail
+// meta is the meta of the page as of at: what was withheld from the key, and
+// what did not answer (silent, and the block when its read failed).
+func (w pageWhereabouts) meta(ctx context.Context, s *server, at time.Time) DataMeta {
+	if w.unread {
+		w.silent = append(w.silent, whereaboutsUnreadDetail)
 	}
-	return partialDetail
+	return unanswered(s.dataMeta(ctx, w.fams, at, w.partial, partialDetail), w.silent...)
 }
 
 // whereabouts reads the description of a page's point at

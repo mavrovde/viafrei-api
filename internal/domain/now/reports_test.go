@@ -179,11 +179,11 @@ func TestTitlePartsTakeOutTheRoadAndReferences(t *testing.T) {
 	cases := []struct {
 		road, title, section, what string
 	}{
-		{"A565", "A565 | Bonn-Tannenbusch - Bonn-Endenich", "Bonn-Tannenbusch - Bonn-Endenich", "<nil>"},
-		{"A565", "Sperrung | Bonn - Endenich", "Bonn - Endenich", "Sperrung"},
+		{"A97", "A97 | Musterau-Nord - Musterau-Süd", "Musterau-Nord - Musterau-Süd", "<nil>"},
+		{"A97", "Sperrung | Musterau - Südheim", "Musterau - Südheim", "Sperrung"},
 		{"A1", "x | null", "<nil>", "x | null"},
-		{"A33", "A33 - Fahrbahnverbreiterung - AlD 4601", "<nil>", "Fahrbahnverbreiterung"},
-		{"A33", "A33 -- Bauarbeiten -- 2023-000027_x", "<nil>", "Bauarbeiten"},
+		{"A97", "A97 - Fahrbahnverbreiterung - AlD 9004", "<nil>", "Fahrbahnverbreiterung"},
+		{"A97", "A97 -- Bauarbeiten -- 2099-000001_x", "<nil>", "Bauarbeiten"},
 		{"Ring", "  n/a ", "<nil>", "<nil>"},
 		{"A1", "", "<nil>", "<nil>"},
 	}

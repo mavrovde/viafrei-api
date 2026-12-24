@@ -43,15 +43,14 @@ var nowReportsRelation = `with road as (
          case when e.event_type = 'abnormalTraffic' then ` + worksText("dp.p") + ` end as works_text,
          null::text as detour_via,
          null::boolean as detour_vehicles,
-         ` + twinOf("dp.p", "$6", "$7") + ` as twin_of,
+         ` + twinOf("dp.p", "$6", "$7", "$2::text[]") + ` as twin_of,
          null::jsonb as entry_facts
     from (select * from road_events where deleted_at is null) e
    cross join lateral (
      select e.payload as p
      offset 0) dp
    where e.closed_at is null
-     and e.feed_key = any((` + ruledFamilies("$2::text[]") + `)::text[])
-     and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+     and ` + messagesGiven("e", "$2::text[]") + `
      and road_event_in_force_known(e.overall_start, e.overall_end, e.suspended, e.payload, e.valid_windows, $1::timestamptz)
      and e.feed_key = any(array(
        select f.feed_key from feed_checks f

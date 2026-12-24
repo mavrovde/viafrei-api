@@ -106,3 +106,7 @@ func TestNoNameOfAWorkIsAnsweredOrTranslated(t *testing.T) {
 		t.Errorf("the translator is asked %q", asked)
 	}
 }
+
+func (*askedFill) Mark() uint64 { return 0 }
+
+func (*askedFill) Landed(uint64, string, []string) bool { return false }

@@ -107,7 +107,7 @@ func TestMotorwayExitListsEachCarriageway(t *testing.T) {
 	// A failed read of the road operator reads its lists as unread, as the
 	// platform's page does, and hands the error on.
 	m.exit.LiveFailed = errStore
-	if a, err = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); err != nil || a.Ways.Live != roads.ExitLiveUnread || !errors.Is(a.LiveFailed, errStore) ||
+	if a, err = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); err != nil || a.Ways.Live != roads.ExitLiveUnread || !errors.Is(a.LiveFailed, errStore) || !a.Meta.Unanswered ||
 		slices.Contains(famNames(a.Meta.Families), roads.MotorwayFamily) {
 		t.Errorf("failed read: %+v %v", a, err)
 	}
@@ -118,7 +118,7 @@ func TestMotorwayExitWithoutTheLiveListsOrStops(t *testing.T) {
 	s, _ := exitService(f, m)
 	ctx := context.Background()
 	a, err := s.MotorwayExit(ctx, exitKey(roads.MotorwayFamily, "op", "lsr", "st", exitPark, "p_other"), "A3", "58:1:100")
-	if err != nil || a.Ways.Live != roads.ExitLiveUnread || !a.Meta.Partial || m.gotExit[3] != false {
+	if err != nil || a.Ways.Live != roads.ExitLiveUnread || !a.Meta.Partial || a.Meta.Unanswered || m.gotExit[3] != false {
 		t.Fatalf("%+v %v", a, err)
 	}
 	if a.Ways.Pos.Next == nil || a.Ways.Pos.Next.Kind != roads.StopService || a.Ways.Neg.Next != nil {

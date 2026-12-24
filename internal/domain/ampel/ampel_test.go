@@ -96,8 +96,8 @@ var ampelCases = []ampelCase{
 	{307, nil, append([]ampel.SightEntry{{Group: ampel.GroupOperator, State: ampel.SightFresh}}, ampel.MessageSightOf([]string{"08"}, coverage(), sightBy(fr, st, mi))...), ampel.LampAmber, []ampel.ReasonKey{ampel.KeySight}, nil},
 	{310, nil, []ampel.SightEntry{{Group: ampel.GroupOperator, State: ampel.SightFresh}, entry(mi, "03")}, ampel.LampAmber, []ampel.ReasonKey{ampel.KeySight}, []ampel.SightEntry{entry(mi, "03")}},
 	{313, nil, []ampel.SightEntry{{Group: ampel.GroupOperator, State: ampel.SightFresh}, entry(fr, "08")}, ampel.LampGreen, nil, nil},
-	{326, []ampel.Signal{ampel.OperatorEventSignal(ampel.OperatorEvent{Kind: "roadworks", Title: str("A7 | Kassel - Göttingen"), Blocked: true})}, nil, ampel.LampRed, []ampel.ReasonKey{"closure"}, nil},
-	{327, []ampel.Signal{ampel.OperatorEventSignal(ampel.OperatorEvent{Kind: "roadworks", Title: str("A7 | Kassel - Göttingen"), Subtitle: str("AS Kassel-Nord (aus Richtung Hannover)"), Blocked: true})}, nil, ampel.LampAmber, []ampel.ReasonKey{ampel.KeyRampClosure}, nil},
+	{326, []ampel.Signal{ampel.OperatorEventSignal(ampel.OperatorEvent{Kind: "roadworks", Title: str("A97 | Musterau - Testheim"), Blocked: true})}, nil, ampel.LampRed, []ampel.ReasonKey{"closure"}, nil},
+	{327, []ampel.Signal{ampel.OperatorEventSignal(ampel.OperatorEvent{Kind: "roadworks", Title: str("A97 | Musterau - Testheim"), Subtitle: str("AS Musterau-Nord (aus Richtung Testheim)"), Blocked: true})}, nil, ampel.LampAmber, []ampel.ReasonKey{ampel.KeyRampClosure}, nil},
 }
 
 type wordCase struct {
@@ -135,14 +135,14 @@ type scopeCase struct {
 // [7, null, {a: 1}]: entries that are not strings, skipped; the port takes
 // absent entries (nil) in their place.
 var closureCases = []scopeCase{
-	{188, strs("Zeitraum dieser Bauphase:", "", "Auffahrt auf die A9: AS Weißenfels (aus Richtung Pörstental)"), str(" AS Weißenfels (aus Richtung Pörstental)"), ampel.ScopeRamp},
-	{189, strs("Abfahrt von der A92: AK Neufahrn (aus Richtung Unterschleißheim)"), str(""), ampel.ScopeRamp},
-	{190, strs("Auffahrt auf die B91"), str(""), ampel.ScopeRamp},
-	{191, strs("Von Auffahrt auf die A9: AS Klein Marzehns (aus Richtung Rosselquelle) nach A9: Halle/Leipzig -> Berlin"), str(""), ampel.ScopeRamp},
-	{194, strs("Beginn: 05.07.26", "A45: Hagen -> Gießen, zwischen 3.7 km hinter Brachtsiepen und 1.5 km vor AS Drolshagen"), str(" Hagen -> Gießen"), ampel.ScopeCarriageway},
-	{195, strs("Von A9: Halle/Leipzig -> Nürnberg, zwischen 3.1 km hinter AS Bad Berneck/Himmelkron und AD Bayreuth/Kulmbach nach Abfahrt von der A9"), str(" Halle/Leipzig -> Nürnberg"), ampel.ScopeCarriageway},
-	{198, nil, str(" AK Köln-Gremberg (aus Richtung Köln-Poll)"), ampel.ScopeRamp},
-	{199, []*string{}, str(" Flensburg -> Füssen"), ampel.ScopeCarriageway},
+	{188, strs("Zeitraum dieser Bauphase:", "", "Auffahrt auf die A97: AS Musterfels (aus Richtung Mustertal)"), str(" AS Musterfels (aus Richtung Mustertal)"), ampel.ScopeRamp},
+	{189, strs("Abfahrt von der A97: AK Neumuster (aus Richtung Untertestheim)"), str(""), ampel.ScopeRamp},
+	{190, strs("Auffahrt auf die B999"), str(""), ampel.ScopeRamp},
+	{191, strs("Von Auffahrt auf die A97: AS Klein Mustern (aus Richtung Testquelle) nach A97: Musterau/Testwald -> Testheim"), str(""), ampel.ScopeRamp},
+	{194, strs("Beginn: 05.07.26", "A97: Musterhagen -> Testheim, zwischen 3.4 km hinter Mustersiepen und 1.2 km vor AS Testhagen"), str(" Musterhagen -> Testheim"), ampel.ScopeCarriageway},
+	{195, strs("Von A97: Musterau/Testwald -> Testheim, zwischen 2.6 km hinter AS Bad Musterbrunn/Testkron und AD Musterreuth/Testbach nach Abfahrt von der A97"), str(" Musterau/Testwald -> Testheim"), ampel.ScopeCarriageway},
+	{198, nil, str(" AK Musterau-Berg (aus Richtung Musterau-Tal)"), ampel.ScopeRamp},
+	{199, []*string{}, str(" Nordmuster -> Südmuster"), ampel.ScopeCarriageway},
 	{200, nil, nil, ampel.ScopeCarriageway},
 	{201, []*string{nil, nil, nil}, nil, ampel.ScopeCarriageway},
 }
@@ -150,7 +150,7 @@ var closureCases = []scopeCase{
 // messageScopeCases are messageScopeOf's cases (ts:228-232).
 var messageScopeCases = []scopeCase{
 	{229, strs("Auffahrt gesperrt", "Vollsperrung"), nil, ampel.ScopeCarriageway},
-	{230, strs("gesperrt ist die Ausfahrt Seevetal"), nil, ampel.ScopeRamp},
+	{230, strs("gesperrt ist die Ausfahrt Mustertal"), nil, ampel.ScopeRamp},
 	{231, []*string{nil, nil}, nil, ampel.ScopeCarriageway},
 }
 
@@ -169,15 +169,15 @@ var none = lampOf("")
 
 // messageCases are messageSignal's cases (ts:205-227).
 var messageCases = []messageCase{
-	{208, ampel.Message{Kind: "warning", What: "Gefahr", DetailText: str("Falschfahrer zwischen AS Soltau-Ost und AS Bispingen")}, ampel.Signal{Kind: ampel.SignalSafety, Word: ampel.WordWrongWay}, nil},
+	{208, ampel.Message{Kind: "warning", What: "Gefahr", DetailText: str("Falschfahrer zwischen AS Musterau-Ost und AS Testingen")}, ampel.Signal{Kind: ampel.SignalSafety, Word: ampel.WordWrongWay}, nil},
 	{209, ampel.Message{Kind: "accident", What: "Unfall", DetailText: str("Unfall, Fahrbahn voll gesperrt")}, ampel.Signal{Kind: ampel.SignalSafety, Word: ampel.WordAccidentClosure}, nil},
 	{210, ampel.Message{Kind: "other", What: "Gegenstände auf der Fahrbahn"}, ampel.Signal{}, lampOf(ampel.LampRed)},
 	{213, ampel.Message{Kind: "accident", What: "Unfall", DetailText: str("rechter Fahrstreifen gesperrt")}, ampel.Signal{Kind: ampel.SignalWarning}, nil},
 	{214, ampel.Message{Kind: "warning", What: "Glätte"}, ampel.Signal{Kind: ampel.SignalWarning}, nil},
 	{215, ampel.Message{Kind: "other", What: "Hinweis"}, ampel.Signal{Kind: ampel.SignalWarning}, nil},
-	{218, ampel.Message{Kind: "closure", What: "A7 Hamburg Richtung Hannover", DetailText: str("zwischen AS Soltau-Ost und AS Bispingen Vollsperrung")}, ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeCarriageway}, nil},
-	{219, ampel.Message{Kind: "closure", What: "A7", DetailText: str("Anschlussstelle Soltau-Ost: Auffahrt gesperrt")}, ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeRamp}, nil},
-	{220, ampel.Message{Kind: "closure", What: "A7", DetailText: str("gesperrt")}, ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeCarriageway}, nil},
+	{218, ampel.Message{Kind: "closure", What: "A97 Musterau Richtung Testheim", DetailText: str("zwischen AS Musterau-Ost und AS Testingen Vollsperrung")}, ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeCarriageway}, nil},
+	{219, ampel.Message{Kind: "closure", What: "A97", DetailText: str("Anschlussstelle Musterau-Ost: Auffahrt gesperrt")}, ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeRamp}, nil},
+	{220, ampel.Message{Kind: "closure", What: "A97", DetailText: str("gesperrt")}, ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeCarriageway}, nil},
 	{223, ampel.Message{Kind: "jam", What: "Stau", DelayS: secs(ampel.JamRedS)}, ampel.Signal{}, lampOf(ampel.LampRed)},
 	{224, ampel.Message{Kind: "jam", What: "Stau"}, ampel.Signal{}, lampOf(ampel.LampAmber)},
 	{225, ampel.Message{Kind: "restriction", What: "Fahrbahnverengung"}, ampel.Signal{Kind: ampel.SignalRoadworks, Scope: ampel.ScopeCarriageway}, nil},
@@ -190,10 +190,10 @@ type rowCase struct {
 	want ampel.Signal
 }
 
-// row is the platform's r() (ts:318): a warning titled "A7 | Kassel -
-// Göttingen" with no traffic type, delay, subtitle or description.
+// row is the platform's r() (ts:318): a warning titled "A97 | Musterau -
+// Testheim" with no traffic type, delay, subtitle or description.
 func row(f func(*ampel.OperatorEvent)) ampel.OperatorEvent {
-	r := ampel.OperatorEvent{Kind: "warning", Title: str("A7 | Kassel - Göttingen")}
+	r := ampel.OperatorEvent{Kind: "warning", Title: str("A97 | Musterau - Testheim")}
 	f(&r)
 	return r
 }
@@ -202,11 +202,13 @@ func row(f func(*ampel.OperatorEvent)) ampel.OperatorEvent {
 // "false" is the port's Blocked; the delay "1800" is the number the port
 // takes.
 var rowCases = []rowCase{
-	{320, row(func(r *ampel.OperatorEvent) { r.Kind, r.Description = "closure", strs("Auffahrt auf die A7: gesperrt") }), ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeRamp}},
+	{320, row(func(r *ampel.OperatorEvent) {
+		r.Kind, r.Description = "closure", strs("Auffahrt auf die A97: gesperrt")
+	}), ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeRamp}},
 	{321, row(func(r *ampel.OperatorEvent) { r.Kind = "roadworks" }), ampel.Signal{Kind: ampel.SignalRoadworks, Scope: ampel.ScopeCarriageway}},
 	{323, row(func(r *ampel.OperatorEvent) { r.Kind, r.Blocked = "roadworks", true }), ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeCarriageway}},
 	{324, row(func(r *ampel.OperatorEvent) {
-		r.Kind, r.Blocked, r.Subtitle = "roadworks", true, str("AS Kassel-Nord (aus Richtung Hannover)")
+		r.Kind, r.Blocked, r.Subtitle = "roadworks", true, str("AS Musterau-Nord (aus Richtung Testheim)")
 	}), ampel.Signal{Kind: ampel.SignalClosure, Scope: ampel.ScopeRamp}},
 	{325, row(func(r *ampel.OperatorEvent) { r.Kind = "roadworks" }), ampel.Signal{Kind: ampel.SignalRoadworks, Scope: ampel.ScopeCarriageway}},
 	{328, row(func(r *ampel.OperatorEvent) { r.TrafficType, r.DelayS = str("STATIONARY_TRAFFIC"), secs(1800) }), ampel.Signal{Kind: ampel.SignalJam, DelayS: secs(1800)}},
@@ -664,7 +666,7 @@ func TestTheFoldIsJavaScripts(t *testing.T) {
 	if w := ampel.SafetyWordOf(strs("Tiere\u00a0auf\vder Fahrbahn")); w != ampel.WordAnimal {
 		t.Errorf("no-break space: %q", w)
 	}
-	if s := ampel.ClosureScopeOf(strs("\u00a0\ufeffAuffahrt auf die A9"), nil); s != ampel.ScopeRamp {
+	if s := ampel.ClosureScopeOf(strs("\u00a0\ufeffAuffahrt auf die A97"), nil); s != ampel.ScopeRamp {
 		t.Errorf("trimmed line: %q", s)
 	}
 	if w := ampel.SafetyWordOf(strs("\u0130N FALSCHER FAHRTRICHTUNG")); w != ampel.WordNone {

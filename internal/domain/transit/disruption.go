@@ -4,6 +4,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Alert is a service alert in force, as its network publishes it.
@@ -21,6 +23,9 @@ type Alert struct {
 	PlacedBy  string
 	ChangedAt *time.Time
 	Family    string
+	// Translation is Header in the message language asked; nil when none is
+	// asked or its family may not be translated.
+	Translation *translation.Result
 }
 
 // Punctuality is the share of late trips of an area over the source's

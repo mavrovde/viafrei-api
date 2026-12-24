@@ -169,7 +169,7 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 			part("departures", func() { board, boardErr = s.Departures(ctx, key, window) })
 		}
 		part("facilities", func() {
-			facil, facilErr = s.Facilities(ctx, key, transit.FacilityQuery{StationID: stopPlace, Limit: s.set.PageLiftLimit})
+			facil, facilErr = s.facilities(ctx, key, transit.FacilityQuery{StationID: stopPlace, Limit: s.set.PageLiftLimit})
 		})
 	}
 	// DB's board of the station speaks for the trains it lists, as the
@@ -291,6 +291,12 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 	if err != nil {
 		return StationPage{}, err
 	}
+	texts := make([]freeText, len(alerts))
+	for i := range alerts {
+		texts[i] = alertText(&alerts[i].Header, alerts[i].CarriedBy, rec.Name, rec.At, &alerts[i].Translation)
+	}
+	texts = append(texts, liftTexts(out.Lifts, rec.At)...)
+	s.translateTexts(ctx, fams, texts)
 	out.Meta = Answer[struct{}]{Families: fams, Partial: partial, At: now}
 	return out, nil
 }

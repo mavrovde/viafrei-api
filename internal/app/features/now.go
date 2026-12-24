@@ -12,6 +12,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -88,29 +89,32 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 	for _, t := range reg {
 		held[t.Family] = true
 	}
-	// split is the asked families the key may read, and those it may not
-	// (or the register does not hold).
-	split := func(asked ...string) (permitted, missing []string) {
+	// split is the asked families the key may read, and whether there are
+	// others. Those are never named: a tile's Missing are sources the key
+	// may read that did not answer.
+	split := func(asked ...string) (permitted []string, withheld bool) {
 		for _, f := range asked {
 			if held[f] && gate.Permits(f) {
 				permitted = append(permitted, f)
 			} else {
-				missing = append(missing, f)
+				withheld = true
 			}
 		}
-		return permitted, missing
+		return permitted, withheld
 	}
 	stale := s.set.NowStale
 	stationFamilies, _ := split(access.Answering(reg, "transit")...)
 	tiles := make([]NowTile, len(topics))
 	var wg sync.WaitGroup
 	parts := partPanics{log: s.log, answer: "now"}
+	// asked are, by tile, the families its read asks.
+	asked, partial := make([][]string, len(topics)), false
 	for i, topic := range topics {
 		tiles[i] = NowTile{Topic: topic, Cadence: s.set.NowCadence, Seen: now.Seen{StaleAfter: stale}, Sources: []string{}, Missing: []string{}}
 		t := &tiles[i]
 		if topic == now.Reports {
-			permitted, missing := split(append(slices.Clone(now.ReportFamilies()), catalogue.ExitRegisterFamily)...)
-			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.ReportsStaleS*time.Second
+			permitted, withheld := split(append(slices.Clone(now.ReportFamilies()), catalogue.ExitRegisterFamily)...)
+			asked[i], partial, t.Seen.StaleAfter = permitted, partial || withheld, now.ReportsStaleS*time.Second
 			// A roads source that nothing says the reports read or not, as
 			// after a start with the sources' values lost; the location-code
 			// list is asked by its name and is none.
@@ -129,8 +133,8 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 			continue
 		}
 		if topic == now.Jams {
-			permitted, missing := split(append(slices.Clone(now.JamPoliceFamilies()), now.JamMotorwayFamily, now.JamPlacesFamily)...)
-			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.JamsStaleS*time.Second
+			permitted, withheld := split(append(slices.Clone(now.JamPoliceFamilies()), now.JamMotorwayFamily, now.JamPlacesFamily)...)
+			asked[i], partial, t.Seen.StaleAfter = permitted, partial || withheld, now.JamsStaleS*time.Second
 			if !slices.Contains(permitted, now.NationwideJamFamily()) || !slices.Contains(permitted, now.JamPlacesFamily) {
 				t.Outcome = now.OutcomeWithheld
 				continue
@@ -142,11 +146,11 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 			})
 			continue
 		}
-		permitted, missing := split(transit.TripUpdatesFamily, timetableFamily, gazetteerFamily)
+		permitted, withheld := split(transit.TripUpdatesFamily, timetableFamily, gazetteerFamily)
 		if topic == now.Station {
-			permitted, missing = split(transit.TripUpdatesFamily, timetableFamily)
+			permitted, withheld = split(transit.TripUpdatesFamily, timetableFamily)
 		}
-		t.Missing = append(t.Missing, missing...)
+		asked[i], partial = permitted, partial || withheld
 		if !slices.Contains(permitted, transit.TripUpdatesFamily) {
 			t.Outcome = now.OutcomeWithheld
 			continue
@@ -188,17 +192,22 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 	wg.Wait()
 	parts.raise()
 	var credited []string
-	partial := false
-	for _, t := range tiles {
+	unanswered := false
+	for i := range tiles {
+		t := &tiles[i]
+		if t.Outcome == now.OutcomeTimeout || t.Outcome == now.OutcomeUnavailable {
+			t.Missing = asked[i]
+		}
 		credited = append(credited, t.Sources...)
-		partial = partial || len(t.Missing) > 0 || t.Outcome == now.OutcomeWithheld
+		unanswered = unanswered || len(t.Missing) > 0
 	}
 	fams, err := s.creditsOf(ctx, credited)
 	if err != nil {
 		return NowAnswer{}, err
 	}
+	s.translateTexts(ctx, fams, nowTexts(tiles))
 	at := oldestRead(s.now(), provenance.KeptReadAt(ctx))
-	return NowAnswer{Tiles: tiles, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: at}}, nil
+	return NowAnswer{Tiles: tiles, Meta: Answer[struct{}]{Families: fams, Partial: partial, Unanswered: unanswered, At: at}}, nil
 }
 
 // partContext is ctx bounded by the part deadline, when one is set.
@@ -258,6 +267,9 @@ func (s *Service) nowReports(ctx context.Context, t *NowTile, permitted []string
 		return
 	}
 	t.Sources = f.ReportFamiliesShown()
+	for _, v := range f.Items {
+		t.Sources = credit(t.Sources, publishers(roads.RelayedFrom(v.Family, v.SourceKey)))
+	}
 	if f.ExitSlugsShown() {
 		t.Sources = append(t.Sources, catalogue.ExitRegisterFamily)
 	}
@@ -286,6 +298,19 @@ func (s *Service) nowJams(ctx context.Context, t *NowTile, permitted []string) {
 	f, seen := now.BuildJams(rows, police, motorway, asked, t.Seen.StaleAfter)
 	s.jamsWithoutCodes(f.Longest)
 	t.Seen, t.Jams, t.Sources = seen, &f, f.Families
+	for i := range f.Longest {
+		t.Sources = credit(t.Sources, publishers(jamAuthors(&f.Longest[i].Line)))
+	}
+}
+
+// credit is sources with those of more it does not hold.
+func credit(sources, more []string) []string {
+	for _, f := range more {
+		if !slices.Contains(sources, f) {
+			sources = append(sources, f)
+		}
+	}
+	return sources
 }
 
 // slugFamilies are the register families the stations' slugs came from,

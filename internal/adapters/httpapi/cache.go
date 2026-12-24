@@ -17,6 +17,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -73,6 +74,10 @@ type cacheNote struct {
 	// again is set when the answer may change with no version it notes: it
 	// is read again after its max-age, and what it says is in shown.
 	again bool
+	// pending are the texts the answer shows pending: once the translation
+	// of one is there and the answer is as old as cache.pending_hold, it is
+	// read anew, whatever its sources' versions say.
+	pending []features.PendingText
 	// empty is the domain of an answer that lists nothing and so has no
 	// family; "" for any other.
 	empty string
@@ -179,6 +184,17 @@ func noteContent(ctx context.Context, content any) {
 	}
 }
 
+// notePending records a text the answer shows pending. The answer is told
+// anew once its translation is there (translated), under another ETag, and
+// read again after its max-age, for another process may have stored it.
+func (n *cacheNote) notePending(t features.PendingText) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.pending, n.again = append(n.pending, t), true
+	sum := sha256.Sum256([]byte(t.Tag))
+	n.shown = append(n.shown, "pending "+base64.RawURLEncoding.EncodeToString(sum[:]))
+}
+
 // noteEmpty records, of an answer of domain that credits no family because
 // it lists nothing, that no version tells when it changes: it is validated
 // by its content, and read again after cache.empty_max_age (at most its
@@ -241,6 +257,8 @@ type entry struct {
 	// read: one that turned stale since was confirmed at a version the
 	// answer never saw (correctness over 304s).
 	confirmed []familyVersion
+	// pending is cacheNote.pending.
+	pending []features.PendingText
 	// bound is cacheNote.bound: the answer is neither current nor served
 	// stale at or after it.
 	bound time.Time
@@ -277,6 +295,12 @@ type entry struct {
 	// as one request reads it again (replayHeld).
 	held bool
 	swr  time.Duration
+}
+
+// translated reports whether a text e shows pending is translated since: e is
+// then read anew (cache.pending_hold).
+func (e *entry) translated() bool {
+	return slices.ContainsFunc(e.pending, func(t features.PendingText) bool { return t.Landed() })
 }
 
 // current reports whether e still answers at at, on the answers' clock,
@@ -643,21 +667,17 @@ func (s *server) cache(ctx huma.Context, next func(huma.Context)) {
 	}
 	now := s.now()
 	e := s.results.get(key, now)
-	if _, _, held := s.holdOf(ctx.Operation()); held && s.replayHeld(ctx, e, key, inm, vs, versioned, now) {
+	// An answer a text of which is translated since is read anew by one
+	// request, and goes on answering the others until that read is there.
+	retold := e != nil && now.Sub(e.built) >= s.cfg.Cache.PendingHold && e.translated()
+	if (!retold || s.results.flying(key)) && s.replay(ctx, e, key, inm, vs, versioned, now) {
 		return
-	}
-	if e != nil && versioned && e.current(vs, s.at()) {
-		if etagMatch(inm, e.etag) {
-			s.sendNotModified(ctx, e)
-			return
-		}
-		if e.body != nil && now.Before(e.expires) {
-			s.sendEntry(ctx, e, inm)
-			return
-		}
 	}
 	f, leader := s.results.join(key)
 	if !leader {
+		if retold && s.replay(ctx, e, key, inm, vs, versioned, now) {
+			return
+		}
 		select {
 		case <-f.done:
 			if f.e != nil {
@@ -681,6 +701,27 @@ func (s *server) cache(ctx huma.Context, next func(huma.Context)) {
 		return
 	}
 	s.run(ctx, next, key, inm, f, vs, versioned)
+}
+
+// replay answers a request from its stored answer e when it may: a held
+// operation's as replayHeld says, any while its versions are current, by a 304
+// or, until its max-age, its body. It reports whether it answered.
+func (s *server) replay(ctx huma.Context, e *entry, key, inm string, vs provenance.Versions, versioned bool, now time.Time) bool {
+	if _, _, held := s.holdOf(ctx.Operation()); held && s.replayHeld(ctx, e, key, inm, vs, versioned, now) {
+		return true
+	}
+	if e == nil || !versioned || !e.current(vs, s.at()) {
+		return false
+	}
+	if etagMatch(inm, e.etag) {
+		s.sendNotModified(ctx, e)
+		return true
+	}
+	if e.body == nil || !now.Before(e.expires) {
+		return false
+	}
+	s.sendEntry(ctx, e, inm)
+	return true
 }
 
 // acceptsTerms reports whether the request states its end user's acceptance
@@ -730,7 +771,7 @@ func sendProblem(ctx huma.Context, p *Problem) {
 // when versioned.
 func (s *server) run(ctx huma.Context, next func(huma.Context), key, inm string, f *flight, vs provenance.Versions, versioned bool) {
 	note := &cacheNote{}
-	b := &bufferedContext{humaContext: huma.WithValue(ctx, cacheNoteKey{}, note), header: http.Header{}}
+	b := &bufferedContext{humaContext: huma.WithContext(ctx, context.WithValue(features.WithPending(ctx.Context(), note.notePending), cacheNoteKey{}, note)), header: http.Header{}}
 	var stored, answer *entry
 	defer func() {
 		if f != nil {
@@ -772,7 +813,7 @@ func (s *server) run(ctx huma.Context, next func(huma.Context), key, inm string,
 func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs provenance.Versions, versioned bool, b *bufferedContext) *entry {
 	e := &entry{
 		key: key, header: b.header.Clone(), body: slices.Clone(b.body.Bytes()), requestID: RequestIDFrom(ctx),
-		register: vs.Register, until: note.until, unversioned: !versioned || note.degraded,
+		register: vs.Register, until: note.until, unversioned: !versioned || note.degraded, pending: note.pending,
 	}
 	seen := map[string]bool{}
 	for _, f := range note.fams {

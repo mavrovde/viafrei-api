@@ -20,10 +20,10 @@ var motorwaySeed = []string{
 	`select vf_test.ensure_day('public.autobahn_events', now()), vf_test.ensure_day('public.autobahn_events', now() - interval '25 minutes')`,
 	`insert into public.autobahn_roads (road) values ('A99') on conflict do nothing`,
 	`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, abnormal_traffic_type, delay_s, geom, extent, raw, raw_hash, source)
-	 select now() - make_interval(mins => m), 'A99', 'warning', 'j1.de1', 'A99 | AS Haar - AS Ottobrunn', 'München -> Salzburg', 'STATIONARY_TRAFFIC', 1200 + 600 * (20 - m) / 10,
+	 select now() - make_interval(mins => m), 'A99', 'warning', 'j1.de1', 'A99 | AS Musterau - AS Testheim', 'München -> Salzburg', 'STATIONARY_TRAFFIC', 1200 + 600 * (20 - m) / 10,
 	        'SRID=4326;POINT(11.6 48.1)'::geography, '48.1,11.6,' || (48.1 + 0.01 * (30 - m)) || ',11.6',
-	        jsonb_build_object('description', jsonb_build_array('Stau', 'zwischen AS Haar und AS Ottobrunn', '', 'Ereignismeldung:', '- Unfall', '- Durchschnittsgeschwindigkeit 10 km/h'),
-	                           'routeRecommendation', jsonb_build_array('U1 ab AS Haar'), 'isBlocked', 'false',
+	        jsonb_build_object('description', jsonb_build_array('Stau', 'zwischen AS Musterau und AS Testheim', '', 'Ereignismeldung:', '- Unfall', '- Durchschnittsgeschwindigkeit 10 km/h'),
+	                           'routeRecommendation', jsonb_build_array('U1 ab AS Musterau'), 'isBlocked', 'false',
 	                           'startTimestamp', to_char((now() - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
 	        decode(md5('j1' || m), 'hex'), 'autobahn'
 	   from unnest(array[20, 10, 1]) m
@@ -36,7 +36,7 @@ var motorwaySeed = []string{
 	                ('closure', 'c1', 'A99 | Vollsperrung', jsonb_build_array('Vollsperrung'), 'true', now() + interval '2 days')) v(k, x, t, d, b, s)`,
 	`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
 	 select ((date_trunc('hour', now() at time zone 'Europe/Berlin') - make_interval(days => 7 * g)) at time zone 'Europe/Berlin') + make_interval(hours => h), 'A99',
-	        case when h = 0 then array['A99 | AS Haar - AS Ottobrunn'] else array[]::text[] end, case when h = 0 then array['München -> Salzburg'] else array[]::text[] end
+	        case when h = 0 then array['A99 | AS Musterau - AS Testheim'] else array[]::text[] end, case when h = 0 then array['München -> Salzburg'] else array[]::text[] end
 	   from generate_series(1, 6) g, generate_series(-1, 1) h`,
 	`insert into public.los_sites (site_id, carriageway, geom, road, first_seen_at, last_seen_at, source_feed, source_publisher)
 	 values ('s1', 'hfb', 'SRID=4326;POINT(11.6 48.1)', 'A99', now(), now(), 'los_nrw_sites', 'p'), ('mq.s2', 'hfb', 'SRID=4326;POINT(11.7 48.2)', 'A99', now(), now(), 'los_nrw_sites', 'p')`,
@@ -47,7 +47,7 @@ var motorwaySeed = []string{
 	`insert into public.los_lane_state (lane_id, site_id, status, measured_at, status_since, last_seen_at, source_feed, source_publisher)
 	 values ('fs.s2_1', 'mq.s2', 'impossible', now() - interval '1 minute', now(), now(), 'los_nrw_lanes', 'p')`,
 	`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, name, road_number, geom)
-	 values (58, 1, 990001, '1.0', 'P', 1, 1, 'Haar', 'A99', 'SRID=4326;POINT(11.61 48.1)'), (58, 1, 990002, '1.0', 'P', 1, 1, 'Ottobrunn', 'A99', 'SRID=4326;POINT(11.71 48.2)')`,
+	 values (58, 1, 990001, '1.0', 'P', 1, 1, 'Musterau', 'A99', 'SRID=4326;POINT(11.61 48.1)'), (58, 1, 990002, '1.0', 'P', 1, 1, 'Testheim', 'A99', 'SRID=4326;POINT(11.71 48.2)')`,
 	// Rows the platform's live views drop, so a read that loses their
 	// filters lists them: a closed site, a site on a slip road, a
 	// confidential reading, a location of another table and a deleted plan.
@@ -88,7 +88,7 @@ func TestMotorwayReadsTheToolsStatements(t *testing.T) {
 	if len(r.Events) != 2 || !r.Events[0].IsJam() || r.Events[1].Segments != 2 || len(r.Lamp) != 2 {
 		t.Fatalf("events %+v", r.Events)
 	}
-	if m := r.Measured; m == nil || m.Sites != 2 || m.Slow != 1 || m.Standstill != 1 || m.LaneSites != 1 || !slices.Equal(m.Families, []string{"los_nrw", "los_nrw_lane_sites", "los_nrw_lanes", "los_nrw_sites"}) || !slices.Equal(m.SlowNear, []string{"Ottobrunn", "Haar"}) {
+	if m := r.Measured; m == nil || m.Sites != 2 || m.Slow != 1 || m.Standstill != 1 || m.LaneSites != 1 || !slices.Equal(m.Families, []string{"los_nrw", "los_nrw_lane_sites", "los_nrw_lanes", "los_nrw_sites"}) || !slices.Equal(m.SlowNear, []string{"Testheim", "Musterau"}) {
 		t.Errorf("measured %+v", r.Measured)
 	}
 	if len(r.Plans) != 1 || *r.Plans[0].Cause != "Mäharbeiten" {
@@ -99,8 +99,8 @@ func TestMotorwayReadsTheToolsStatements(t *testing.T) {
 	}
 	a := roads.MotorwayAnswerOf(r, 3, now)
 	j := a.Entries[0].Jam
-	if j == nil || j.Trend == nil || j.Trend.Direction != "growing" || j.Usual == nil || j.Usual.Verdict != "usual" || j.End == nil || *j.End.Place != "AS Haar" ||
-		!slices.Equal(j.Causes, []string{"Unfall"}) || !slices.Equal(j.Detours, []string{"U1 ab AS Haar"}) {
+	if j == nil || j.Trend == nil || j.Trend.Direction != "growing" || j.Usual == nil || j.Usual.Verdict != "usual" || j.End == nil || *j.End.Place != "AS Musterau" ||
+		!slices.Equal(j.Causes, []string{"Unfall"}) || !slices.Equal(j.Detours, []string{"U1 ab AS Musterau"}) {
 		t.Errorf("jam detail %+v", j)
 	}
 	if p := a.Entries[1].Phase; p.Start == nil || p.End == nil || p.MeasureEnd == nil {

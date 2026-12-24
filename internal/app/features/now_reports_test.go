@@ -82,7 +82,7 @@ func TestReportsTileRanksAndPlacesTheReports(t *testing.T) {
 	f.nearErr = errors.New("boom")
 	a, _ = s.Now(ctx, key("commercial", site, "autobahn"), []live.Topic{live.Reports})
 	if r := a.Tiles[0]; r.Outcome != live.OutcomeOK || *r.Reports.Items[0].Place.Why != live.WhyLookupUnavailable || len(r.Reports.Items[1].Place.ExitSlugs) != 0 ||
-		!slices.Equal(r.Sources, []string{"autobahn"}) || !slices.Equal(r.Missing, []string{"roadworks_bast", "ald_14d", "bab_messages", "nms_events", "bast_lcl"}) {
+		!slices.Equal(r.Sources, []string{"autobahn"}) || len(r.Missing) != 0 || !a.Meta.Partial || a.Meta.Unanswered {
 		t.Errorf("without names %+v", r)
 	}
 	f.junctionErr = errors.New("boom")

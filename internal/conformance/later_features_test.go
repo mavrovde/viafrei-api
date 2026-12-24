@@ -19,6 +19,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/spot"
 	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
 
@@ -277,4 +278,8 @@ func (laterFeatures) SpeedAlong(context.Context, access.Record, roads.SpeedAlong
 
 func (laterFeatures) MapRailDelays(context.Context, access.Record, string) (features.MapRailDelaysAnswer, error) {
 	return features.MapRailDelaysAnswer{}, nil
+}
+
+func (laterFeatures) CardTexts(context.Context, []features.CardText) ([]*translation.Result, []provenance.Family, error) {
+	return nil, nil, nil
 }

@@ -164,12 +164,7 @@
             "autobahn",
             "bast_lcl"
           ],
-          "missingSources": [
-            "roadworks_bast",
-            "ald_14d",
-            "bab_messages",
-            "roads_alpha"
-          ],
+          "missingSources": [],
           "figures": {
             "items": [
               {
@@ -265,10 +260,7 @@
             "autobahn",
             "bkg_gvisys"
           ],
-          "missingSources": [
-            "traffic_bw",
-            "traffic_sh"
-          ],
+          "missingSources": [],
           "figures": {
             "current": true,
             "radiusKm": 25,
@@ -514,7 +506,7 @@
       "notesByFamily": {},
       "warnings": [
         {
-          "code": "partial",
+          "code": "withheld",
           "detail": "A source family that could answer was withheld under the key's licence terms."
         }
       ]

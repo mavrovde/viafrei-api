@@ -56,6 +56,9 @@ invoke() {
     internal/testkit/paritygather)
       expect 2 "$bin"
       ;;
+    internal/testkit/shardplan)
+      expect 2 "$bin"
+      ;;
     internal/testkit/mutgate)
       expect 2 "$bin"
       ;;
@@ -66,6 +69,9 @@ invoke() {
       expect 2 "$bin"
       ;;
     internal/release/inventory)
+      expect 2 "$bin"
+      ;;
+    internal/release/licences)
       expect 2 "$bin"
       ;;
     internal/release/pinguard)

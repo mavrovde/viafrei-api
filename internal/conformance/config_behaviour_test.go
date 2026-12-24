@@ -336,6 +336,9 @@ func behaviours() map[string]behaviour {
 			return fmt.Sprint(err == nil)
 		}},
 		"translation.workers":               {"2", translationFill},
+		"translation.name_street_m":         {"300", translationFill},
+		"translation.name_place_m":          {"5000", translationFill},
+		"translation.oldest_every":          {"3", translationFill},
 		"translation.queue_max":             {"50", translationFill},
 		"translation.failure_cool":          {"2h", translationFill},
 		"translation.refused_cool":          {"48h", translationFill},

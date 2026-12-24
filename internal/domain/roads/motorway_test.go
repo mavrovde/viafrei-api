@@ -49,7 +49,7 @@ func TestMotorwayDescription(t *testing.T) {
 		"abcdefghijklmnopqrstuvwxyz":            "abcdefghijklmnopqrs…",
 		"abcdefghijklmnopqrs uvwxyz":            "abcdefghijklmnopqrs…",
 		"(—  abcdefghijklmnopqrstuvwxyz":        "(—  abcdefghijklmno…",
-		"Sperrung: Haar, Ottobrunn – Unterhach": "Sperrung: Haar…",
+		"Sperrung: Auen, Testheime – Unterdorf": "Sperrung: Auen…",
 	} {
 		if got := roads.ClipAtWord(in, 20); got != want {
 			t.Errorf("clip %q: %q, want %q", in, got, want)

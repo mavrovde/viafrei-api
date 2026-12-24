@@ -263,7 +263,7 @@ func parityCase(t *testing.T, tx pgx.Tx, name, legacy, own string, args []any) i
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), caseBound)
 	defer cancel()
-	want := collect(t, ctx, tx, legacy, args)
+	want := collect(t, ctx, tx, legacy, store.FrozenArgs(name, args))
 	for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
 		if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
 			t.Fatal(err)

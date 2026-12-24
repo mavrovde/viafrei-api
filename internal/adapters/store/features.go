@@ -27,7 +27,7 @@ import (
 // publisher's website, the stale bound and the feed status.
 func provenanceRows(filter, lang string) string {
 	return `
-with ` + sourceCTE(true) + `,
+with ` + sourceCTE(srcFreshness) + `,
 fresh as (` + freshnessRows + `)
 select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, coalesce(` + licenceURL("s.licence_code") + `, s.fact_licence_url),
        s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page, s.website, s.stale_after_s,
@@ -55,12 +55,14 @@ func noteKept(lang string) string {
 }
 
 // noteArrays are the kinds and the texts of family s's register notes for
-// an answer in lang (noteKept), as two arrays in the same order.
+// an answer in lang (noteKept), as two arrays in the same order: by the id
+// src holds, as the view of the sources read again for each family was half
+// of the statement.
 func noteArrays(lang string) string {
-	return `array(select n.note_kind from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and ` + noteKept(lang) + ` order by n.note_kind, n.body),
-       array(select n.body from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and ` + noteKept(lang) + ` order by n.note_kind, n.body)`
+	return `array(select n.note_kind from source_register_notes n
+             where n.source_id = s.register_id and ` + noteKept(lang) + ` order by n.note_kind, n.body),
+       array(select n.body from source_register_notes n
+             where n.source_id = s.register_id and ` + noteKept(lang) + ` order by n.note_kind, n.body)`
 }
 
 // provenanceRead is the provenance of the families $1, the notes in $2.

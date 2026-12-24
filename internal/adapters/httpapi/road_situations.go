@@ -54,27 +54,29 @@ func (NullableRoadSituationGemeinde) Schema(r huma.Registry) *huma.Schema {
 
 // RoadSituationItem is one source's reading of a situation on the road.
 type RoadSituationItem struct {
-	SourceID      string                        `json:"sourceId"`
-	PublicationID string                        `json:"publicationId" doc:"The publisher's id of the situation: one publication read by two sources is two readings, which a client folds by it."`
-	EventType     *string                       `json:"eventType" nullable:"true" doc:"The publisher's record type, as published (constructionWorks, accident); null when none is."`
-	Kind          string                        `json:"kind" doc:"The platform's road-now kind of the type: accident, jam, roadworks, restriction, warning or other. Open enumeration."`
-	Closes        bool                          `json:"closes" doc:"The situation closes the road, by its type or by its own words (a lane, path or weight-limit closure alone does not)."`
-	Start         *time.Time                    `json:"start" nullable:"true" doc:"The start of its overall window; null when none is published."`
-	End           *time.Time                    `json:"end" nullable:"true" doc:"The end of its overall window; null when open-ended."`
-	ClosedAt      *time.Time                    `json:"closedAt" nullable:"true" doc:"When its source stopped publishing it; null while published."`
-	EndedAt       *time.Time                    `json:"endedAt" nullable:"true" doc:"When it ended: when its source stopped publishing it, or the end of its window if earlier; or the end of its window once past. Null while neither."`
-	FirstSeen     time.Time                     `json:"firstSeen"`
-	LastSeen      time.Time                     `json:"lastSeen"`
-	InForce       bool                          `json:"inForce" doc:"Published and in force now by its windows."`
-	Fresh         bool                          `json:"fresh" doc:"Its source was checked within three of its cadences (or is paused after a check)."`
-	Group         *string                       `json:"group" nullable:"true" enum:"now,soon,ended" doc:"Where the platform's road page shows it: now (in force, its source fresh), soon (published by a fresh source, not in force), ended (ended within the last 7 days); null when the page does not show it (an open reading of a stale source, or one that ended earlier)."`
-	Lat           *float64                      `json:"lat" nullable:"true" doc:"Its point's latitude; null when the publisher gave no point."`
-	Lon           *float64                      `json:"lon" nullable:"true"`
-	PlaceText     *string                       `json:"place" nullable:"true" doc:"The publisher's own words for its place (event name, location description or road name), German; null when none."`
-	DetailText    *string                       `json:"detail" nullable:"true" doc:"The publisher's own description, German; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
-	DetourVia     *string                       `json:"detourVia" nullable:"true" doc:"A signed detour's roads as the publisher numbers them, comma-separated; null when none."`
-	Gemeinde      NullableRoadSituationGemeinde `json:"gemeinde" doc:"The Gemeinde nearest its point within roads.situations_place_max_m (15 km by default), when the key may read the gazetteer; null without one."`
-	SourceFamily  string                        `json:"sourceFamily" doc:"Its credit in meta.attribution."`
+	SourceID          string                        `json:"sourceId"`
+	PublicationID     string                        `json:"publicationId" doc:"The publisher's id of the situation: one publication read by two sources is two readings, which a client folds by it."`
+	EventType         *string                       `json:"eventType" nullable:"true" doc:"The publisher's record type, as published (constructionWorks, accident); null when none is."`
+	Kind              string                        `json:"kind" doc:"The platform's road-now kind of the type: accident, jam, roadworks, restriction, warning or other. Open enumeration."`
+	Closes            bool                          `json:"closes" doc:"The situation closes the road, by its type or by its own words (a lane, path or weight-limit closure alone does not)."`
+	Start             *time.Time                    `json:"start" nullable:"true" doc:"The start of its overall window; null when none is published."`
+	End               *time.Time                    `json:"end" nullable:"true" doc:"The end of its overall window; null when open-ended."`
+	ClosedAt          *time.Time                    `json:"closedAt" nullable:"true" doc:"When its source stopped publishing it; null while published."`
+	EndedAt           *time.Time                    `json:"endedAt" nullable:"true" doc:"When it ended: when its source stopped publishing it, or the end of its window if earlier; or the end of its window once past. Null while neither."`
+	FirstSeen         time.Time                     `json:"firstSeen"`
+	LastSeen          time.Time                     `json:"lastSeen"`
+	InForce           bool                          `json:"inForce" doc:"Published and in force now by its windows."`
+	Fresh             bool                          `json:"fresh" doc:"Its source was checked within three of its cadences (or is paused after a check)."`
+	Group             *string                       `json:"group" nullable:"true" enum:"now,soon,ended" doc:"Where the platform's road page shows it: now (in force, its source fresh), soon (published by a fresh source, not in force), ended (ended within the last 7 days); null when the page does not show it (an open reading of a stale source, or one that ended earlier)."`
+	Lat               *float64                      `json:"lat" nullable:"true" doc:"Its point's latitude; null when the publisher gave no point."`
+	Lon               *float64                      `json:"lon" nullable:"true"`
+	PlaceText         *string                       `json:"place" nullable:"true" doc:"The publisher's own words for its place (event name, location description or road name), German; null when none."`
+	DetailText        *string                       `json:"detail" nullable:"true" doc:"The publisher's own description, German; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
+	DetourVia         *string                       `json:"detourVia" nullable:"true" doc:"A signed detour's roads as the publisher numbers them, comma-separated; null when none."`
+	Gemeinde          NullableRoadSituationGemeinde `json:"gemeinde" doc:"The Gemeinde nearest its point within roads.situations_place_max_m (15 km by default), when the key may read the gazetteer; null without one."`
+	SourceFamily      string                        `json:"sourceFamily" doc:"Its credit in meta.attribution."`
+	PlaceTranslation  *MessageTranslation           `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	DetailTranslation *MessageTranslation           `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 }
 
 // RoadSituationsData is the data member of listRoadSituations.
@@ -137,7 +139,8 @@ func roadSituationItem(v features.RoadSituation) RoadSituationItem {
 	}
 	out := RoadSituationItem{SourceID: v.SourceID, PublicationID: v.PublicationID, EventType: v.EventType, Kind: v.Kind, Closes: v.Closes,
 		Start: utc(v.Start), End: utc(v.End), ClosedAt: utc(v.ClosedAt), EndedAt: utc(v.EndedAt), FirstSeen: v.FirstSeen.UTC(), LastSeen: v.LastSeen.UTC(),
-		InForce: v.InForce, Fresh: v.Fresh, Lat: v.Lat, Lon: v.Lon, PlaceText: v.PlaceText, DetailText: v.DetailText, DetourVia: v.DetourVia, SourceFamily: v.Family}
+		InForce: v.InForce, Fresh: v.Fresh, Lat: v.Lat, Lon: v.Lon, PlaceText: v.PlaceText, DetailText: v.DetailText, DetourVia: v.DetourVia, SourceFamily: v.Family,
+		PlaceTranslation: messageTranslation(v.PlaceTranslation), DetailTranslation: messageTranslation(v.DetailTranslation)}
 	if v.Group != "" {
 		g := v.Group
 		out.Group = &g

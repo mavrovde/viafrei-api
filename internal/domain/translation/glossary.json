@@ -182,6 +182,7 @@
   },
   {
    "key": "longTermWorks",
+   "works": true,
    "de": [
     "Dauerbaustelle"
    ],
@@ -212,6 +213,7 @@
   },
   {
    "key": "dayWorks",
+   "works": true,
    "de": [
     "Tagesbaustelle"
    ],
@@ -242,6 +244,7 @@
   },
   {
    "key": "mobileWorks",
+   "works": true,
    "de": [
     "Wanderbaustelle"
    ],
@@ -272,6 +275,7 @@
   },
   {
    "key": "nightWorks",
+   "works": true,
    "de": [
     "Nachtbaustelle"
    ],
@@ -302,6 +306,7 @@
   },
   {
    "key": "roadworks",
+   "works": true,
    "de": [
     "Baustelle",
     "Bauarbeiten",

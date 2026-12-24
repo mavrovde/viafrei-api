@@ -165,78 +165,135 @@ func privateWith(t *testing.T, env ...string) (*store.Store, *pgtest.DB) {
 	return storeWith(t, cp.ReaderURL, env...), cp
 }
 
-// The data status is read on every read, so a change of a family's data,
-// confirmation or interval reaches the next answer; a change of its
-// register rows reaches answers once the snapshot is
-// db.provenance_snapshot_ttl old, and a failed read of either half fails
-// the read.
-func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *testing.T) {
-	req.Covers(t, "ENV-003")
+// provenanceBeside is a private copy of the database with a family that has
+// notes in English and a data status row of its own, a store that reads the
+// split and one that reads the statement whole.
+type provenanceBeside struct {
+	cp         *pgtest.DB
+	split, one *store.Store
+	fam        string
+}
+
+func besideProvenance(t *testing.T) provenanceBeside {
+	t.Helper()
 	split, cp := privateWith(t, splitRead)
-	one := storeWith(t, cp.ReaderURL, oneStatement)
-	ctx := bounded(t)
-	// A family with notes in English and a data status row of its own.
-	var fam string
+	p := provenanceBeside{cp: cp, split: split, one: storeWith(t, cp.ReaderURL, oneStatement)}
 	ownerOf(t, cp, `select s.source_ref from public.contract_sources s
   join public.source_register_notes n on n.source_id = s.register_id and n.lang = 'en'
   join control.data_status x on x.key = s.source_ref and x.last_changed_at is not null
  where exists (select from control.feed_state f where f.key = s.source_ref and f.last_changed_at is not null)
- order by s.source_ref limit 1`, &fam)
-	read := func(st *store.Store) provenance.Family {
-		t.Helper()
-		got, err := st.Provenance(ctx, []string{fam}, "en")
-		if err != nil || len(got) != 1 {
-			t.Fatalf("%s: %+v %v", fam, got, err)
-		}
-		return got[0]
-	}
-	first := read(split)
-	if !reflect.DeepEqual(first, read(one)) {
-		t.Fatalf("before any change: split %+v, one %+v", first, read(one))
-	}
+ order by s.source_ref limit 1`, &p.fam)
+	return p
+}
 
+// halves is the split read of the family.
+func (p provenanceBeside) halves(t *testing.T, ctx context.Context) provenance.Family {
+	t.Helper()
+	got, err := p.split.Provenance(ctx, []string{p.fam}, "en")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%s: %+v %v", p.fam, got, err)
+	}
+	return got[0]
+}
+
+// both are the two reads of one state of the rows, side by side: nothing is
+// written between them, and the statement is the longest wait of the tests.
+func (p provenanceBeside) both(t *testing.T, ctx context.Context) (halves, whole provenance.Family) {
+	t.Helper()
+	done := make(chan struct{})
+	var got []provenance.Family
+	var err error
+	go func() { defer close(done); got, err = p.one.Provenance(ctx, []string{p.fam}, "en") }()
+	split, splitErr := p.split.Provenance(ctx, []string{p.fam}, "en")
+	<-done
+	if err != nil || splitErr != nil || len(got) != 1 || len(split) != 1 {
+		t.Fatalf("%s: split %+v %v, one %+v %v", p.fam, split, splitErr, got, err)
+	}
+	return split[0], got[0]
+}
+
+// note adds words to the family's register notes.
+func (p provenanceBeside) note(t *testing.T, words string) {
+	t.Helper()
+	ownerExec(t, p.cp, `update public.source_register_notes n set body = n.body || ' (`+words+`)' from public.contract_sources s
+ where n.source_id = s.register_id and s.source_ref = '`+p.fam+`'`)
+}
+
+// The data status is read on every read, so a change of a family's data,
+// confirmation or interval reaches the next answer.
+func TestTheSplitProvenanceReadsTheDataStatusLive(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	p, ctx := besideProvenance(t), bounded(t)
+	first, want := p.both(t, ctx)
+	if !reflect.DeepEqual(first, want) {
+		t.Fatalf("before any change: split %+v, one %+v", first, want)
+	}
 	// The family's data state (the status view's ledger) changed and
 	// confirmed again.
-	ownerExec(t, cp, `update control.feed_state set last_changed_at = last_changed_at - interval '1 hour',
-  last_success_at = coalesce(last_success_at, now()) - interval '1 minute' where key = '`+fam+`'`)
-	live := read(split)
-	if !reflect.DeepEqual(live, read(one)) || reflect.DeepEqual(live.DataAsOf, first.DataAsOf) || live.Version == first.Version {
-		t.Fatalf("the data status changed: split %+v, one %+v, before %+v", live, read(one), first)
+	ownerExec(t, p.cp, `update control.feed_state set last_changed_at = last_changed_at - interval '1 hour',
+  last_success_at = coalesce(last_success_at, now()) - interval '1 minute' where key = '`+p.fam+`'`)
+	live, want := p.both(t, ctx)
+	if !reflect.DeepEqual(live, want) || reflect.DeepEqual(live.DataAsOf, first.DataAsOf) || live.Version == first.Version {
+		t.Fatalf("the data status changed: split %+v, one %+v, before %+v", live, want, first)
 	}
+}
 
-	ownerExec(t, cp, `update public.source_register_notes n set body = n.body || ' (changed)' from public.contract_sources s
- where n.source_id = s.register_id and s.source_ref = '`+fam+`'`)
-	changed := read(one)
-	if reflect.DeepEqual(changed.Notes, live.Notes) {
-		t.Fatal("the note did not change")
-	}
-	if kept := read(split); !reflect.DeepEqual(kept, live) {
-		t.Errorf("within the snapshot's lifetime: %+v, want the kept notes %+v", kept, live)
-	}
-	// The keeper renews it off the request path: its first step is at once.
-	keep, stop := context.WithCancel(ctx)
-	kept := make(chan struct{})
-	go func() { split.KeepProvenance(keep); close(kept) }()
-	for end := time.Now().Add(5 * time.Second); !reflect.DeepEqual(read(split), changed); {
-		if time.Now().After(end) {
-			t.Fatalf("the keeper did not renew: %+v, want %+v", read(split), changed)
+// A change of a family's register rows reaches answers once the snapshot is
+// db.provenance_snapshot_ttl old: the keeper renews it off the request path,
+// and past db.provenance_stale_for without a renewal a request reads it. Each
+// way is a subtest with a bound of its own, over the same copy.
+func TestTheSplitProvenanceReadsTheRegisterPerSnapshot(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	p := besideProvenance(t)
+	var changed provenance.Family
+	t.Run("the keeper renews it", func(t *testing.T) {
+		ctx := bounded(t)
+		first := p.halves(t, ctx)
+		p.note(t, "changed")
+		var kept provenance.Family
+		if kept, changed = p.both(t, ctx); !reflect.DeepEqual(kept, first) {
+			t.Errorf("within the snapshot's lifetime: %+v, want the kept notes %+v", kept, first)
 		}
-		time.Sleep(10 * time.Millisecond)
+		if reflect.DeepEqual(changed.Notes, first.Notes) {
+			t.Fatal("the note did not change")
+		}
+		// The keeper's first step is at once.
+		keep, stop := context.WithCancel(ctx)
+		ended := make(chan struct{})
+		go func() { p.split.KeepProvenance(keep); close(ended) }()
+		for end := time.Now().Add(5 * time.Second); !reflect.DeepEqual(p.halves(t, ctx), changed); {
+			if time.Now().After(end) {
+				t.Fatalf("the keeper did not renew: %+v, want %+v", p.halves(t, ctx), changed)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		stop()
+		<-ended
+	})
+	t.Run("a stale one is read by the request", func(t *testing.T) {
+		p.note(t, "again")
+		_, staleFor := p.split.ProvenanceSnapshot()
+		store.AgeProvenanceSnapshots(p.split, staleFor)
+		if renewed, want := p.both(t, bounded(t)); !reflect.DeepEqual(renewed, want) || reflect.DeepEqual(renewed.Notes, changed.Notes) {
+			t.Errorf("once the snapshot is stale: %+v, want %+v", renewed, want)
+		}
+	})
+}
+
+// A language is its own snapshot, read on its first ask: with English held,
+// German answers its own notes, those the one statement answers.
+func TestEveryLanguageIsAProvenanceSnapshotOfItsOwn(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	fams := registerFamilies(t, seeded(t))
+	split, one := storeWith(t, db.ReaderURL, splitRead), storeWith(t, db.ReaderURL, oneStatement)
+	ctx := bounded(t)
+	en, err := split.Provenance(ctx, fams, "en")
+	if err != nil {
+		t.Fatal(err)
 	}
-	stop()
-	<-kept
-	// Past db.provenance_stale_for without a renewal, a request reads it.
-	ownerExec(t, cp, `update public.source_register_notes n set body = n.body || ' (again)' from public.contract_sources s
- where n.source_id = s.register_id and s.source_ref = '`+fam+`'`)
-	_, staleFor := split.ProvenanceSnapshot()
-	store.AgeProvenanceSnapshots(split, staleFor)
-	if renewed, want := read(split), read(one); !reflect.DeepEqual(renewed, want) || reflect.DeepEqual(renewed.Notes, changed.Notes) {
-		t.Errorf("once the snapshot is stale: %+v, want %+v", renewed, want)
-	}
-	// A language is its own snapshot, read on its first ask.
-	de, err := split.Provenance(ctx, []string{fam}, "de")
-	if want, _ := one.Provenance(ctx, []string{fam}, "de"); err != nil || !reflect.DeepEqual(de, want) {
-		t.Errorf("German: %+v %v, want %+v", de, err, want)
+	de, err := split.Provenance(ctx, fams, "de")
+	if want, wantErr := one.Provenance(ctx, fams, "de"); err != nil || wantErr != nil || !reflect.DeepEqual(de, want) || reflect.DeepEqual(de, en) {
+		t.Errorf("German: %+v %v, want %+v %v, English %+v", de, err, want, wantErr, en)
 	}
 }
 

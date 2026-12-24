@@ -85,8 +85,8 @@ func TestTheReportsTileNamesTheSourcesItMayLack(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := a.Tiles[0].Missing; !slices.Equal(got, c.want) || a.Meta.Partial != (len(c.want) > 0) {
-				t.Errorf("missing %v, want %v; partial %t; read %v", got, c.want, a.Meta.Partial, f.reportFamilies)
+			if got := a.Tiles[0].Missing; !slices.Equal(got, c.want) || a.Meta.Partial || a.Meta.Unanswered != (len(c.want) > 0) {
+				t.Errorf("missing %v, want %v; unanswered %t; read %v", got, c.want, a.Meta.Unanswered, f.reportFamilies)
 			}
 		})
 	}

@@ -22,6 +22,29 @@ const legacyRecordInForce = `case when jsonb_path_exists(dp.p, '$.situationRecor
                            and (v.u is null or v.u::timestamptz > greatest(least($3::timestamptz, r.window_to - interval '1 second'), r.window_from))
                          order by v.f::timestamptz desc limit 1) end`
 
+// legacySourceRule is a deliberate rule change carried into the frozen reads
+// of a road's plans and status: a message e is read only when the first source
+// rule its family matches gives it to the key (#560), where the platform left
+// that to the answer. It is spelt here from the rules' own columns, not with
+// the store's rule (ruledFamilies).
+const legacySourceRule = `coalesce((select not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold'
+              and (coalesce(k.audience, 'public') <> 'own' or current_setting('viafrei_api.own_key', true) = 'on')
+             from contract_source_rules k where e.feed_key ~ k.pattern order by k.priority limit 1), true)`
+
+// legacyCopiedBy is the column the frozen read of a road's planned messages
+// never had: the families whose own row of the message is a copy of the row p
+// and not listed (#551). The copies are the pairs that read names in its text
+// (also_feed_keys), by the message's id, by the location register's node, or
+// by both.
+const legacyCopiedBy = `(select array_agg(distinct m0.feed_key order by m0.feed_key)
+            from m0 join (values ('traffic_berlin', 'traffic_lms_berlin', true, false), ('viz_berlin', 'traffic_berlin', true, true),
+                   ('roadworks_mv_planned', 'roadworks_mv', true, true), ('ald_14d', 'roadworks_bast', true, true),
+                   ('roadworks_akd', 'roadworks_bast', true, true), ('sperrinfosys_sn', 'roadworks_ald_sn', false, true),
+                   ('roadworks_he_gesammelt', 'roadworks_he', true, true), ('traffic_nrw', 'nms_events', true, true),
+                   ('traffic_nrw_einzel', 'nms_events', true, true), ('traffic_hamburg', 'nms_events', true, true)) c(copy, original, by_id, by_node)
+              on c.copy = m0.feed_key and c.original = p.feed_key
+           where (c.by_id and m0.publication_id = p.publication_id) or (c.by_node and m0.twin_of = p.publication_id))`
+
 // The reads below had no view: each answers as the platform's own read
 // of the same answer (the pattern of #222), its statement text as the
 // platform states it, with the key's families where the named statement
@@ -1858,7 +1881,7 @@ cross join lateral (` + site + `) b`
                       e.payload -> 'situationRecord' -> 0) as n
     ) o
     left join lateral (select x from unnest(e.valid_windows) x where x @> $3::timestamptz limit 1) w on true
-   where e.feed_key = any($1::text[]) and e.closed_at is null and e.road_number = any($2::text[])
+   where e.feed_key = any($1::text[]) and ` + legacySourceRule + ` and e.closed_at is null and e.road_number = any($2::text[])
      and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
      and road_event_in_force(e.overall_start, e.overall_end, e.payload, e.valid_windows, $3::timestamptz)
    order by array_position($2::text[], e.road_number), coalesce(lower(w.x), e.overall_start) nulls last, e.publication_id
@@ -2755,7 +2778,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
   WHERE (deleted_at IS NULL)) e
     where e.closed_at is null
       and e.road_number = any($1::text[])
-      and e.feed_key = any($4::text[])
+      and e.feed_key = any($4::text[]) and ` + legacySourceRule + `
 
       and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
       and (e.overall_start is null or e.overall_start <= $3::timestamptz)
@@ -2872,7 +2895,8 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
                from jsonb_path_query(x.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)
               group by 1
            ) v) as detour_via,
-         jsonb_path_exists(x.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') as detour_vehicles
+         jsonb_path_exists(x.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') as detour_vehicles,
+         ` + legacyCopiedBy + ` as copied_by
   from page p
 
 
@@ -3029,7 +3053,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
    FROM road_events
   WHERE (deleted_at IS NULL)) e
         cross join lateral (select (select x from unnest(e.valid_windows) x where (upper_inf(x) or upper(x) > $3::timestamptz) and lower(x) <= $4::timestamptz order by (upper_inf(x) or upper(x) > $3::timestamptz) desc, lower(x) limit 1) as x) w
-       where e.feed_key = any($1::text[]) and e.closed_at is null and e.road_number = any($2::text[])
+       where e.feed_key = any($1::text[]) and ` + legacySourceRule + ` and e.closed_at is null and e.road_number = any($2::text[])
          and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
          and case
                when e.feed_key = any($6::text[]) then

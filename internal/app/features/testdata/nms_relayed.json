@@ -1,0 +1,22 @@
+{
+  "licence_covers_relayed": true,
+  "relayed": [
+    {"credit": "polizei_hamburg_lms", "id_pattern": "^LMS/r_LMS/[0-9]+_LMS-TH/58$", "land": null},
+    {"credit": "", "id_pattern": "_LMS-HB/64$", "land": "04"},
+    {"credit": "", "id_pattern": "_LMS-TH/65$", "land": "16"},
+    {"credit": "", "id_pattern": "_LMS-TH/66$", "land": "15"},
+    {"credit": "", "id_pattern": "_LMS-TH/67$", "land": "13"},
+    {"credit": "", "id_pattern": "_LMS-HE/54$", "land": "06"},
+    {"credit": "", "id_pattern": "_LMS-SN/59$", "land": "14"},
+    {"credit": "", "id_pattern": "_LMS-BR/72$", "land": "11"},
+    {"credit": "", "id_pattern": "_LMS-BR/61$", "land": "12"},
+    {"credit": "", "id_pattern": " NI LMS-NI *$", "land": "03"},
+    {"credit": "", "id_pattern": " NW LMS-NW *$", "land": "05"},
+    {"credit": "", "id_pattern": " SH LMS-SH *$", "land": "01"},
+    {"credit": "", "id_pattern": " BW LMS-BW *$", "land": "08"},
+    {"credit": "", "id_pattern": " BY LMS-BY *$", "land": "09"},
+    {"credit": "", "id_pattern": " SL LMS-SL *$", "land": "10"},
+    {"credit": "", "id_pattern": " RP LMS-RP *$", "land": "07"},
+    {"credit": "", "id_pattern": "^TIC-WZEX/22/DE-MDM-Landesbetrieb Mobilität Rheinland-Pfalz/", "land": "07"}
+  ]
+}

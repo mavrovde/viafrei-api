@@ -27,19 +27,21 @@ type RoadContextInput struct {
 
 // RoadContextItem is one entry of the road context around a position.
 type RoadContextItem struct {
-	ID           string         `json:"id"`
-	SourceFamily string         `json:"sourceFamily" doc:"The source family of the entry; its attribution is in meta.attribution."`
-	Variant      *string        `json:"variant" nullable:"true" doc:"The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; any other kind: the source's own word. Open; null when none."`
-	Name         *string        `json:"name" nullable:"true" doc:"The street, crossing or route as published; null when none is."`
-	Ref          *string        `json:"ref" nullable:"true" doc:"The road or route number (U 21, B 113); null when none is published."`
-	Detail       *string        `json:"detail" nullable:"true" doc:"What else the publisher states in words, verbatim in German; null when nothing."`
-	DetourState  *string        `json:"detourState" nullable:"true" enum:"standby,dated" doc:"What a detour is. standby (motorway_detour): a route signed for the case that the motorway is closed. dated (detour): a route published for works, between validFrom and validTo. Neither says that traffic is sent along it now: whether a road is closed is listRoadConditions' answer. null for a kind that is no detour. Open enumeration."`
-	ValidFrom    *string        `json:"validFrom" nullable:"true" format:"date" doc:"The first day the publisher states; null when none."`
-	ValidTo      *string        `json:"validTo" nullable:"true" format:"date" doc:"The last day the publisher states; null when none. An entry is listed on the Berlin days between the two alone."`
-	Facts        map[string]any `json:"facts" nullable:"true" doc:"The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request."`
-	Location     Position       `json:"location" doc:"The point of the entry nearest the asked position."`
-	DistanceM    int            `json:"distanceM"`
-	SeenAt       time.Time      `json:"publishedSeenAt" doc:"When the source last published the entry."`
+	ID           string  `json:"id"`
+	SourceFamily string  `json:"sourceFamily" doc:"The source family of the entry; its attribution is in meta.attribution."`
+	Variant      *string `json:"variant" nullable:"true" doc:"The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; any other kind: the source's own word. Open; null when none."`
+	Name         *string `json:"name" nullable:"true" doc:"The street, crossing or route as published; null when none is."`
+	Ref          *string `json:"ref" nullable:"true" doc:"The road or route number (U 21, B 113); null when none is published."`
+	Detail       *string `json:"detail" nullable:"true" doc:"What else the publisher states in words, verbatim in German; null when nothing."`
+	// DetailTranslation is additive.
+	DetailTranslation *MessageTranslation `json:"detailTranslation,omitempty" doc:"detail in the language asked (lang), names as published: done, pending or none; absent when it is a name (a border crossing's, the street of a motorway's detour), when lang is German or not asked, and when the source may not be translated."`
+	DetourState       *string             `json:"detourState" nullable:"true" enum:"standby,dated" doc:"What a detour is. standby (motorway_detour): a route signed for the case that the motorway is closed. dated (detour): a route published for works, between validFrom and validTo. Neither says that traffic is sent along it now: whether a road is closed is listRoadConditions' answer. null for a kind that is no detour. Open enumeration."`
+	ValidFrom         *string             `json:"validFrom" nullable:"true" format:"date" doc:"The first day the publisher states; null when none."`
+	ValidTo           *string             `json:"validTo" nullable:"true" format:"date" doc:"The last day the publisher states; null when none. An entry is listed on the Berlin days between the two alone."`
+	Facts             map[string]any      `json:"facts" nullable:"true" doc:"The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request."`
+	Location          Position            `json:"location" doc:"The point of the entry nearest the asked position."`
+	DistanceM         int                 `json:"distanceM"`
+	SeenAt            time.Time           `json:"publishedSeenAt" doc:"When the source last published the entry."`
 }
 
 // RoadContextKind are the entries of one kind.
@@ -158,7 +160,7 @@ func roadContextData(a features.RoadContextAnswer, q roads.ContextQuery) RoadCon
 	for i, g := range a.Groups {
 		k := RoadContextKind{Kind: g.Kind, Name: g.Name, Language: g.Language, RadiusM: g.RadiusM, Total: g.Total, Variants: g.Variants, Items: make([]RoadContextItem, len(g.Items))}
 		for j, v := range g.Items {
-			k.Items[j] = RoadContextItem{ID: v.ID, SourceFamily: v.Family, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail,
+			k.Items[j] = RoadContextItem{ID: v.ID, SourceFamily: v.Family, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail, DetailTranslation: messageTranslation(v.DetailTranslation),
 				ValidFrom: v.Fact("valid_from"), ValidTo: v.Fact("valid_to"), Facts: v.Facts, Location: position(v.At),
 				DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.SeenAt.UTC()}
 			if st := roads.DetourStateOf(v.Kind); st != "" {

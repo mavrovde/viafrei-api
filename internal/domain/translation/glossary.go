@@ -29,10 +29,13 @@ var glossaryJSON []byte
 // Term is one term of the glossary: its key, its German words and its
 // word in each language.
 type Term struct {
-	Key    string            `json:"key"`
-	De     []string          `json:"de"`
-	Phrase bool              `json:"phrase"`
-	Terms  map[string]string `json:"terms"`
+	Key    string   `json:"key"`
+	De     []string `json:"de"`
+	Phrase bool     `json:"phrase"`
+	// Works is a term for works on a road: a safety word, but no danger that
+	// must be said first.
+	Works bool              `json:"works"`
+	Terms map[string]string `json:"terms"`
 }
 
 type glossaryFile struct {

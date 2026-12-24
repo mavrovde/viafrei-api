@@ -2,6 +2,7 @@ package translate_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -217,5 +218,31 @@ func TestAFailedRenewalPausesTheOthers(t *testing.T) {
 		if cooled, _ := q.Held(); len(s.asked()) != c.calls || cooled != c.cooled {
 			t.Errorf("%s: asked %q, %d cooling", name, s.asked(), cooled)
 		}
+	}
+}
+
+// TestNamesThatCannotBeReadPauseTheRenewals: the next sentence to renew would
+// fare no better, so one is tried a pause, and it waits again.
+func TestNamesThatCannotBeReadPauseTheRenewals(t *testing.T) {
+	s := &stub{answer: echo}
+	set := settings
+	set.CoolingMax = 100
+	q, clk, log := queue(t, newCache(), s, set)
+	near := &places{err: errors.New("down")}
+	q.WithNames(near)
+	for i := range 20 {
+		j := job("en", "Hang bei Dornbusch "+strconv.Itoa(i))
+		j.At = &translation.Point{Lat: 50, Lon: 8}
+		q.Renew(j)
+	}
+	q.Drain(context.Background())
+	if n := strings.Count(log.String(), "reason=names"); n != 1 || len(s.asked()) != 0 {
+		t.Fatalf("%d warnings, asked %q", n, s.asked())
+	}
+	near.err = nil
+	clk.add(set.RetryCool)
+	q.Drain(context.Background())
+	if n := q.Counts().Stored; n != 20 {
+		t.Errorf("%d of 20 renewed", n)
 	}
 }

@@ -40,6 +40,34 @@ type TranslationFill interface {
 	// from before: asked when no reader waits for one, the most shown first.
 	Renew(translation.Job)
 	Touch(lang, model string, keys []string)
+	// Mark is the moment the cache is read at; Landed whether it holds the
+	// translation of one of keys in lang that it did not then.
+	Mark() uint64
+	Landed(mark uint64, lang string, keys []string) bool
+}
+
+// PendingText is what an answer shows pending: Tag names its sentences, and
+// Landed reports whether the translation of one of them is there since, so
+// that an answer kept from before is told anew.
+type PendingText struct {
+	Tag    string
+	Landed func() bool
+}
+
+type pendingKey struct{}
+
+// WithPending has note told of every text an answer read under ctx shows
+// pending.
+func WithPending(ctx context.Context, note func(PendingText)) context.Context {
+	return context.WithValue(ctx, pendingKey{}, note)
+}
+
+// NotePending tells the note under ctx (WithPending), if any, of a text shown
+// pending.
+func NotePending(ctx context.Context, t PendingText) {
+	if note, ok := ctx.Value(pendingKey{}).(func(PendingText)); ok {
+		note(t)
+	}
 }
 
 // translate answers the messages in the message language the request asks
@@ -83,7 +111,9 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	// deadline): nobody sees its answer, so none of its sentences is
 	// handed to the fill or counted as shown pending (#105 E1).
 	gone := false
+	var mark uint64
 	if fill != nil && len(keys) > 0 {
+		mark = fill.Mark()
 		got, err := s.repos.Translations.Translations(ctx, lang, model, keys)
 		gone = cancelled(ctx)
 		switch {
@@ -104,6 +134,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			fill.Touch(lang, model, read)
 		}
 	}
+	var waited []string
 	for i, p := range plans {
 		if p == nil {
 			continue
@@ -114,7 +145,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		case done:
 			if fill != nil && !gone && !slices.ContainsFunc(missing, overLimit) {
 				for _, m := range missing {
-					fill.Renew(jobOf(m, lang))
+					fill.Renew(jobOf(m, lang, p.message))
 				}
 			}
 			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.lines.Keys()) > 0, Terms: terms}
@@ -125,10 +156,16 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		default:
 			for _, m := range missing {
-				fill.Enqueue(jobOf(m, lang))
+				fill.Enqueue(jobOf(m, lang, p.message))
+				waited = append(waited, m.Key)
 			}
 			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		}
+	}
+	if len(waited) > 0 {
+		slices.Sort(waited)
+		waited = slices.Compact(waited)
+		NotePending(ctx, PendingText{Tag: lang + " " + strings.Join(waited, " "), Landed: func() bool { return fill.Landed(mark, lang, waited) }})
 	}
 	return out
 }
@@ -137,10 +174,11 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 // and, when it has a sentence for the cache, as its held translations were
 // asked before.
 type planned struct {
-	note  string
-	names translation.NameSet
-	lines translation.Plan
-	held  []translation.Plan
+	message translation.Message
+	note    string
+	names   translation.NameSet
+	lines   translation.Plan
+	held    []translation.Plan
 }
 
 // plan plans a message in lang; nil when it is not planned (plannable).
@@ -150,6 +188,28 @@ func (s *Service) plan(m translation.Message, lang string) *planned {
 		return nil
 	}
 	names := translation.NamesOf(m.Row)
+	if m.Place {
+		p, ok := translation.PlacePlanOf(*note, lang)
+		if !ok {
+			return nil
+		}
+		return &planned{m, *note, names, p, nil}
+	}
+	if m.Hours {
+		p, ok := translation.HoursPlanOf(*note, lang)
+		if !ok {
+			return nil
+		}
+		return &planned{m, *note, names, p, nil}
+	}
+	if m.Plain {
+		p := translation.PlainPlanOf(*note, lang, names)
+		return &planned{m, *note, names, p, nil}
+	}
+	if m.Streets {
+		p := translation.StreetPlanOf(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names)
+		return &planned{m, *note, names, p, nil}
+	}
 	texts, marks := []string{cmp.Or(m.Lines, m.Text)}, []string{*note}
 	if over, under := strings.CutSuffix(m.Text, "\n"+m.Under); under && m.Under != "" {
 		// two texts, each through the entry rule by itself: a marker that ends
@@ -161,7 +221,7 @@ func (s *Service) plan(m translation.Message, lang string) *planned {
 			}
 		}
 	}
-	p := &planned{note: strings.Join(marks, " "), names: names, lines: translation.Plan{Lang: lang}}
+	p := &planned{message: m, note: strings.Join(marks, " "), names: names, lines: translation.Plan{Lang: lang}}
 	for i, n := range marks {
 		p.lines = p.lines.Under(planMessage(roads.NoteLines(texts[i], n), lang, names))
 	}
@@ -208,9 +268,9 @@ func (p *planned) assemble(cached map[string]string) (string, []translation.Sent
 	return "", missing, false
 }
 
-// jobOf is a missing sentence as the fill takes it.
-func jobOf(m translation.Sentence, lang string) translation.Job {
-	return translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots), Kinds: m.Masked.Kinds()}
+// jobOf is a missing sentence of a text of rank as the fill takes it.
+func jobOf(m translation.Sentence, lang string, of translation.Message) translation.Job {
+	return translation.Job{Rank: translation.RankOf(of), At: of.At, Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots), Kinds: m.Masked.Kinds()}
 }
 
 // cancelled reports whether ctx was cancelled: its caller went away. A
@@ -300,15 +360,24 @@ func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []trans
 // translateSituations sets the translation of every situation's
 // description, its names those of its card row on the page of place
 // (roads.SituationNotes; empty for a page of none), with the street read
-// near each that asks one. A description the platform's cards do not
-// translate (roads.NoteTranslated: the road operator's, a city roadwork's)
-// is never translated.
+// near each that asks one. The road operator's description is never translated
+// (roads.NoteTranslated). A city roadwork's title is translated too; its words
+// wait for the traffic messages'.
 func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
 	msgs, asks := s.messagesOf(ctx, items, place)
 	s.streetsAt(ctx, asks, msgs)
-	res := s.translate(ctx, msgs)
+	into := make([]**translation.Result, len(items))
 	for i := range items {
-		items[i].Translation = res[i]
+		into[i] = &items[i].Translation
+	}
+	for i := range items {
+		if row, ok := items[i].HeadlineRow(place); ok {
+			t := origin{family: items[i].Family, credits: items[i].Origins(), row: row, at: items[i].Location}.words(&items[i].Headline, &items[i].TitleTranslation)
+			msgs, into = append(msgs, t.Message), append(into, t.into)
+		}
+	}
+	for i, r := range s.translate(ctx, msgs) {
+		*into[i] = r
 	}
 }
 
@@ -324,7 +393,14 @@ func (s *Service) messagesOf(ctx context.Context, items []roads.Situation, place
 	msgs := make([]translation.Message, len(items))
 	for i, v := range items {
 		if v.Description != nil && roads.NoteTranslated(v) {
-			msgs[i] = translation.Message{Text: *v.Description, Family: v.Family, Row: rows[i]}
+			o := origin{family: v.Family, credits: v.Origins(), row: rows[i], at: v.Location}
+			msgs[i] = o.message(v.Description, nil).Message
+			switch {
+			case v.CityWork() && v.Note.At == nil:
+				msgs[i] = o.words(v.Description, nil).Message
+			case v.CityWork():
+				msgs[i].Beside = true
+			}
 			if v.Note.WorksKind != nil {
 				msgs[i].Under = *v.Note.WorksKind
 			}
@@ -381,26 +457,45 @@ func creditChanges(fams []provenance.Family, items []roads.Situation) {
 
 // creditTranslated states, in the credit of each family whose licence asks it
 // (translation.StatesChange), that a text of it was translated, where items
-// show one: the family's translated credit replaces its line in fams. A
-// family that holds no such credit answers its text in German alone.
+// show one: the family's translated credit replaces its line in fams. A text
+// of a family that holds no such credit is answered in German alone.
 func creditTranslated(fams []provenance.Family, items []roads.Situation) {
 	for i := range items {
 		v := &items[i]
-		if v.Translation == nil || !translation.StatesChange(v.Family) {
-			continue
-		}
-		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == v.Family })
-		holds := false
-		if at >= 0 {
-			var f provenance.Family
-			if f, holds = fams[at].Translated(); holds && v.Translation.State == translation.Done {
-				fams[at] = f
+		for _, t := range []**translation.Result{&v.Translation, &v.TitleTranslation} {
+			if *t != nil && !creditText(fams, append(v.Origins(), v.Family), (*t).State) {
+				*t = nil
 			}
 		}
+	}
+}
+
+// creditText credits in fams a text of authors (every family that wrote or
+// carries it), translated to state, where a licence of theirs asks it; false,
+// and no credit changed, when one of those holds no such credit there: the
+// text stays German alone.
+func creditText(fams []provenance.Family, authors []string, state translation.State) bool {
+	changed := map[int]provenance.Family{}
+	for _, a := range authors {
+		if !translation.StatesChange(a) {
+			continue
+		}
+		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == a })
+		if at < 0 {
+			return false
+		}
+		f, holds := fams[at].Translated()
 		if !holds {
-			v.Translation = nil
+			return false
+		}
+		changed[at] = f
+	}
+	if state == translation.Done {
+		for at, f := range changed {
+			fams[at] = f
 		}
 	}
+	return true
 }
 
 // withoutCodes is a publisher's answered text with its raw exchange-format
@@ -474,7 +569,7 @@ func (s *Service) roadStatusWithoutCodes(a *roads.RoadStatusAnswer) {
 	for i := range a.Items {
 		v := &a.Items[i]
 		v.Description = s.linesWithoutCodes(v.Family, v.Description)
-		s.eachWithoutCodes(v.Family, nil, &v.Title, &v.Subtitle, &v.PlaceText, &v.DetailText, &v.SiteName, &v.SectionName, &v.Cause, &v.RefFrom, &v.RefTo, &v.DetourVia)
+		s.eachWithoutCodes(v.Family, v.Origins, &v.Title, &v.Subtitle, &v.PlaceText, &v.DetailText, &v.SiteName, &v.SectionName, &v.Cause, &v.RefFrom, &v.RefTo, &v.DetourVia)
 	}
 	s.strategiesWithoutCodes(a.Strategies)
 }
@@ -488,8 +583,8 @@ func (s *Service) bridgesWithoutCodes(b *roads.Bridges) {
 	}
 	for i := range b.Items {
 		v := &b.Items[i]
-		v.Text = s.withoutCodes(v.Family, nil, v.Text)
-		if v.Name = s.withoutCodes(v.Family, nil, v.Name); v.Name == "" {
+		v.Text = s.withoutCodes(v.Family, v.Origins, v.Text)
+		if v.Name = s.withoutCodes(v.Family, v.Origins, v.Name); v.Name == "" {
 			v.Name, v.NameBy = roads.BridgeWord, roads.HeadlineByViaFrei
 		}
 	}
@@ -501,9 +596,9 @@ func (s *Service) bridgesWithoutCodes(b *roads.Bridges) {
 func (s *Service) plansWithoutCodes(p *roads.MotorwayPlans) {
 	for i := range p.Plans {
 		v := &p.Plans[i]
-		s.eachWithoutCodes(v.Family, nil, &v.Where, &v.Title, &v.What.Measure)
+		s.eachWithoutCodes(v.Family, v.Origins, &v.Where, &v.Title, &v.What.Measure)
 		if v.Facts != nil {
-			s.eachWithoutCodes(v.Family, nil, &v.Facts.WorksType)
+			s.eachWithoutCodes(v.Family, v.Origins, &v.Facts.WorksType)
 		}
 	}
 	s.strategiesWithoutCodes(p.Strategies)
@@ -515,7 +610,7 @@ func (s *Service) plansWithoutCodes(p *roads.MotorwayPlans) {
 func (s *Service) strategiesWithoutCodes(sts []roads.Strategy) {
 	for i := range sts {
 		v := &sts[i]
-		s.eachWithoutCodes(v.Family, nil, &v.Words, &v.Title, &v.Via)
+		s.eachWithoutCodes(v.Family, v.Origins, &v.Words, &v.Title, &v.Via)
 		for _, t := range []**string{&v.WordsEn, &v.TitleEn} {
 			if *t != nil && roads.HasRawCodeInEnglish(**t) {
 				*t = nil
@@ -545,47 +640,45 @@ func (s *Service) motorwayWithoutCodes(m *roads.MotorwayAnswer) {
 	}
 }
 
-// relayedFrom is the publisher a relay names as v's author; nil when its
-// family is the author.
-func relayedFrom(v roads.AlongMessage) []string {
-	if v.Author == v.Family {
-		return nil
-	}
-	return []string{v.Author}
-}
-
-// translateAlong sets the translation of every message's detail along a
-// motorway; its authors are its family and the publisher a relay names,
-// its names those of its card row (NoteRow).
-func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
+// translateAlong sets the translation of every message's detail, title and
+// place along a motorway, and of the detours' titles and places; a message's
+// authors are its family and those beside it (Origins), its names those of its
+// card row (NoteRow). fams are the answer's credits (translateTexts).
+func (s *Service) translateAlong(ctx context.Context, m *roads.Messages, fams []provenance.Family) {
 	if m == nil {
 		return
 	}
-	msgs := make([]translation.Message, len(m.Items))
 	for i, v := range m.Items {
-		credits := relayedFrom(v)
+		credits := v.Origins
 		m.Items[i].Title = s.withoutCodes(v.Family, credits, v.Title)
 		m.Items[i].Place = s.withoutCodesIn(v.Family, credits, v.Place)
 		m.Items[i].Detail = s.withoutCodesIn(v.Family, credits, v.Detail)
-		if d := m.Items[i].Detail; d != nil {
-			msgs[i] = translation.Message{Text: *d, Family: v.Family, Credits: credits, Row: v.NoteRow}
-			if v.DetailLines != nil {
-				msgs[i].Lines = *v.DetailLines
-			}
-		}
 	}
 	for i := range m.Detours {
 		d := &m.Detours[i]
-		d.Title = s.withoutCodes(d.Family, nil, d.Title)
-		s.eachWithoutCodes(d.Family, nil, &d.Place, &d.Via)
+		d.Title = s.withoutCodes(d.Family, d.Origins, d.Title)
+		s.eachWithoutCodes(d.Family, d.Origins, &d.Place, &d.Via)
 	}
-	asks := make([]*geo.Point, len(m.Items))
-	for i, v := range m.Items {
-		asks[i] = v.StreetAt
-	}
-	s.streetsAt(ctx, asks, msgs)
-	res := s.translate(ctx, msgs)
+	var texts []freeText
 	for i := range m.Items {
-		m.Items[i].Translation = res[i]
+		v := &m.Items[i]
+		o := origin{v.Family, v.Origins, v.NoteRow, v.At}
+		detail := o.message(v.Detail, &v.Translation)
+		detail.street = v.StreetAt
+		if v.DetailLines != nil {
+			detail.Lines = *v.DetailLines
+		}
+		texts = append(texts, detail)
 	}
+	for i := range m.Items {
+		v := &m.Items[i]
+		o := origin{v.Family, v.Origins, v.NoteRow, v.At}
+		texts = append(texts, o.beside(&v.Title, &v.TitleTranslation), o.place(v.Place, &v.PlaceTranslation))
+	}
+	for i := range m.Detours {
+		d := &m.Detours[i]
+		o := origin{family: d.Family, credits: d.Origins, row: translation.Row{Section: deref(d.Place)}, at: d.At}
+		texts = append(texts, o.beside(&d.Title, &d.TitleTranslation), o.place(d.Place, &d.PlaceTranslation))
+	}
+	s.translateTexts(ctx, fams, texts)
 }

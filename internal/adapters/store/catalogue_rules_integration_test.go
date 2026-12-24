@@ -13,7 +13,13 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
@@ -461,5 +467,332 @@ func TestTownSlugsReadEachKeysSlug(t *testing.T) {
 	}
 	if got, err := st.TownSlugs(bounded(t), nil); err != nil || len(got) != 0 {
 		t.Errorf("no key: %v %v", got, err)
+	}
+}
+
+// restrictable is a publisher the platform never knew, whose messages the
+// reads of road_events are asked for.
+const restrictable = "invented_messages"
+
+// restrictableSeed is a message of restrictable at the A101's junction
+// Sausneskamp, a jam near Berlin and a message on a federal road, and a
+// sweep of the road operator's over the A101, without which the read of a
+// motorway stops before its plans.
+func restrictableSeed() []string {
+	jam := jamPayload("queuingTraffic", "active", "2 km Stau")
+	return append(publisherFeed(restrictable, "1 minute"),
+		`select vf_test.ensure_day('public.autobahn_events', now())`,
+		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, source)
+		 values (now() - interval '1 minute', 'A101', 'roadworks', 'swept', 'A101 | Baustelle', 'Nord -> Süd', 'autobahn')`,
+		publisherEvent(restrictable, "at-a101", "accident", jam, "geom = st_setsrid(st_makepoint(12.273215, 50.840925), 4326)", "road_number = 'A101'"),
+		publisherEvent(restrictable, "berlin", "abnormalTraffic", jam, "geom = st_setsrid(st_makepoint(13.41, 52.51767), 4326)", "road_number = 'A100'"),
+		publisherEvent(restrictable, "at-b9901", "accident", `'{}'::jsonb`, "road_number = 'B9901'"))
+}
+
+// messageRead is a read of road_events: whether it gives a message of
+// restrictable.
+type messageRead struct {
+	name  string
+	gives func(ctx context.Context, st *store.Store) (bool, error)
+}
+
+// having is whether one of rows is restrictable's by family.
+func having[T any](rows []T, err error, family func(T) string) (bool, error) {
+	return slices.ContainsFunc(rows, func(r T) bool { return family(r) == restrictable }), err
+}
+
+func situationFamily(s roads.Situation) string { return s.Family }
+
+// messageReadsOf are the reads, asked at at with the family as a key's gate
+// would let it through; id is the situation of the message on the A101.
+func messageReadsOf(at time.Time, id string) []messageRead {
+	fams := []string{restrictable}
+	near := roads.AreaQuery{At: geo.Point{Lat: 50.840925, Lon: 12.273215}, RadiusM: 2000, Limit: 50}
+	list := func(q roads.AreaQuery) func(context.Context, *store.Store) (bool, error) {
+		return func(ctx context.Context, st *store.Store) (bool, error) {
+			p, err := st.SituationsNear(ctx, q, onRoads(fams), at)
+			some, err := having(p.Items, err, situationFamily)
+			return some || len(p.Messages) > 0, err
+		}
+	}
+	corridor := func(q roads.CorridorQuery) func(context.Context, *store.Store) (bool, error) {
+		q.Limit = 50
+		return func(ctx context.Context, st *store.Store) (bool, error) {
+			p, err := st.SituationsOnRoad(ctx, q, onRoads(fams), at)
+			some, err := having(p.Items, err, situationFamily)
+			return some || len(p.Messages) > 0 || len(p.Covering) > 0, err
+		}
+	}
+	return []messageRead{
+		{"the messages along a motorway", func(ctx context.Context, st *store.Store) (bool, error) {
+			r, err := st.MotorwayMessages(ctx, "A101", fams, at)
+			return having(r.Rows, err, func(v roads.MessageRow) string { return v.Source })
+		}},
+		{"the road pages listed", func(ctx context.Context, st *store.Store) (bool, error) {
+			p, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Roads, Limit: 50000}, fams, at)
+			return slices.ContainsFunc(p.Items, func(e catalogue.Entry) bool { return strings.Contains(e.Slug, "b9901") }), err
+		}},
+		{"a road's page", func(ctx context.Context, st *store.Store) (bool, error) {
+			rows, err := st.RoadSituations(ctx, catalogue.RoadPage{Key: "B9901"}, fams, at, 50)
+			return having(rows, err, func(v catalogue.RoadSituationRow) string { return v.Family })
+		}},
+		{"a motorway's plan in force", func(ctx context.Context, st *store.Store) (bool, error) {
+			r, err := st.Motorway(ctx, roads.MotorwayQuery{Road: "A101", Limit: 10, Now: at, Plans: fams})
+			return having(r.Plans, err, func(v roads.PlanNow) string { return v.Family })
+		}},
+		{"a road's status", func(ctx context.Context, st *store.Store) (bool, error) {
+			r, err := st.RoadStatus(ctx, roads.RoadStatusQuery{Road: "A101", Now: at, WindowEnd: at.Add(time.Hour), Open: fams, Limit: 10})
+			return having(r.Planned, err, func(v roads.RoadStatusPlannedRow) string { return v.Family })
+		}},
+		{"a road's strategies", func(ctx context.Context, st *store.Store) (bool, error) {
+			r, err := st.RoadStatus(ctx, roads.RoadStatusQuery{Road: "A101", Now: at, WindowEnd: at.Add(time.Hour), Strategies: fams, Limit: 10})
+			return having(r.Strategies, err, func(v roads.StrategyRow) string { return v.Family })
+		}},
+		{"a motorway's plans", func(ctx context.Context, st *store.Store) (bool, error) {
+			r, err := st.MotorwayPlans(ctx, "A101", fams, at, false)
+			return having(r.Rows, err, func(v roads.StrategyRow) string { return v.Family })
+		}},
+		{"the jams around the cities", func(ctx context.Context, st *store.Store) (bool, error) {
+			rows, err := st.NowJamsPolice(ctx, fams, nil, at)
+			return having(rows, err, func(v now.PoliceJamRow) string {
+				if v.Family == nil {
+					return ""
+				}
+				return *v.Family
+			})
+		}},
+		{"the reports in force", func(ctx context.Context, st *store.Store) (bool, error) {
+			rows, err := st.NowReports(ctx, fams, at)
+			return having(rows, err, func(v now.ReportRow) string { return v.Source })
+		}},
+		{"the national counts", func(ctx context.Context, st *store.Store) (bool, error) {
+			r, err := st.National(ctx, "roads", fams, at, time.Hour)
+			return len(r.Rows) > 0, err
+		}},
+		{"the motorways listed", func(ctx context.Context, st *store.Store) (bool, error) {
+			ms, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: roads.CatalogueDefaultLimit}, fams, at)
+			return slices.ContainsFunc(ms, func(m roads.Motorway) bool { return m.Situations > 0 }), err
+		}},
+		{"the motorways' lamps", func(ctx context.Context, st *store.Store) (bool, error) {
+			lamps, err := st.RoadLamps(ctx, []string{"A101"}, onRoads(fams), at)
+			return len(lamps["A101"].Messages) > 0, err
+		}},
+		{"the situations near a point", list(near)},
+		{"the situations of the country", list(roads.AreaQuery{State: "de", Limit: 50})},
+		{"the situations on a motorway", corridor(roads.CorridorQuery{Road: "A101"})},
+		{"the situations on another road", corridor(roads.CorridorQuery{Road: "B9901", Unregistered: true, Class: "federal"})},
+		{"a situation", func(ctx context.Context, st *store.Store) (bool, error) {
+			s, err := st.Situation(ctx, id, fams, time.Time{})
+			if s.ID == "" { // none is an error of its own
+				return false, ctx.Err()
+			}
+			return s.Family == restrictable, err
+		}},
+		{"situations by id", func(ctx context.Context, st *store.Store) (bool, error) {
+			rows, err := st.Situations(ctx, []string{id}, fams, time.Time{})
+			return having(rows, err, situationFamily)
+		}},
+		{"the new messages", func(ctx context.Context, st *store.Store) (bool, error) {
+			rows, err := st.NewMessages(ctx, fams, at, at.Add(-30*time.Minute), 50)
+			return having(rows, err, situationFamily)
+		}},
+	}
+}
+
+// restrictions are the ways a message is restricted, one after the other on
+// the same rows, with whom it still reaches.
+var restrictions = []struct {
+	name        string
+	plant       func(t *testing.T, cp *pgtest.DB)
+	public, own bool
+}{
+	{"open", func(*testing.T, *pgtest.DB) {}, true, true},
+	{"for own keys by its source's rule", func(t *testing.T, cp *pgtest.DB) { plantRule(t, cp, 3, "^"+restrictable+"$", "own", "open") }, false, true},
+	{"withheld by its source's rule", func(t *testing.T, cp *pgtest.DB) { plantRule(t, cp, 2, "^"+restrictable+"$", "public", "withhold") }, false, false},
+	{"open again", func(t *testing.T, cp *pgtest.DB) { plantRule(t, cp, 1, "^"+restrictable+"$", "public", "open") }, true, true},
+	{"restricted by its publisher", func(t *testing.T, cp *pgtest.DB) {
+		ownerExec(t, cp, `update public.road_events set confidentiality = 'internalUse' where feed_key = '`+restrictable+`'`)
+	}, false, false},
+}
+
+// TestNoReadGivesARestrictedMessage: each read of the traffic messages, asked
+// with a family the key's gate let through, gives its messages to the keys
+// its source's rule and its publisher name, and to no other.
+func TestNoReadGivesARestrictedMessage(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	before := answers.Use(answerseed.Set(answers.Registered{Source: restrictable, Answers: []byte(`{"reads": ["road_pages"]}`)}))
+	t.Cleanup(func() { answers.Use(before) })
+	st, cp := private(t, restrictableSeed()...)
+	at := time.Now()
+	p, err := st.SituationsNear(bounded(t), roads.AreaQuery{State: "de", Limit: 50}, onRoads([]string{restrictable}), at)
+	i := slices.IndexFunc(p.Items, func(s roads.Situation) bool { return s.OriginKey == "at-a101" })
+	if err != nil || i < 0 {
+		t.Fatalf("the message is not listed: %+v %v", ids(p.Items), err)
+	}
+	reads := messageReadsOf(at, p.Items[i].ID)
+	for _, c := range restrictions {
+		c.plant(t, cp)
+		for _, r := range reads {
+			t.Run(c.name+"/"+r.name, func(t *testing.T) {
+				for aud, want := range map[access.Audience]bool{access.AudiencePublic: c.public, access.AudienceOwn: c.own} {
+					if got, err := r.gives(access.WithAudience(bounded(t), aud), st); err != nil || got != want {
+						t.Errorf("%s key: given %v, %v", aud, got, err)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestTheLampOfACrossingCountsNoRestrictedMessage: the page of a crossing
+// motorway's point counts a message there while its source's rule gives it.
+func TestTheLampOfACrossingCountsNoRestrictedMessage(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	st, cp := private(t, append(slices.Clone(crossingsSeed), publisherEvent(restrictable, "x-msg", "accident", `'{}'::jsonb`,
+		"geom = st_setsrid(st_makepoint(9.111, 48.7), 4326)", "road_number = 'A96'"))...)
+	count := func() int {
+		t.Helper()
+		read, err := st.MotorwayCrossings(bounded(t), "A97", onRoads([]string{restrictable}), crossingsNow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, p := range read.Pages {
+			n += len(p.Messages)
+		}
+		return n
+	}
+	if n := count(); n == 0 {
+		t.Fatal("the message is not counted while it is open")
+	}
+	plantRule(t, cp, 0, "^"+restrictable+"$", "own", "open")
+	if n := count(); n != 0 {
+		t.Errorf("%d messages of a source for own keys, counted for another", n)
+	}
+}
+
+// TestACopyNamesNoRestrictedOriginal: a message linked to its original names
+// the original's id only while the key may read the original's source.
+func TestACopyNamesNoRestrictedOriginal(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	linked := answers.Current().Copies().Linked
+	if len(linked) == 0 {
+		t.Fatal("no source is linked to its originals")
+	}
+	rows := append(restrictableSeed(), publisherFeed(linked[0], "1 minute")...)
+	st, cp := private(t, append(rows,
+		publisherEvent(linked[0], "copy", "accident", `'{}'::jsonb`, "geom = st_setsrid(st_makepoint(12.273215, 50.840925), 4326)", "road_number = 'A101'"),
+		`insert into public.road_event_twins (twin_id, origin_id, rule, score)
+		 select c.id, o.id, 'asb_node', 3 from public.road_events c, public.road_events o where c.publication_id = 'copy' and o.publication_id = 'at-a101'`)...)
+	named := func(aud access.Audience, fams ...string) string {
+		t.Helper()
+		r, err := st.MotorwayMessages(access.WithAudience(bounded(t), aud), "A101", append(fams, linked[0]), time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range r.Rows {
+			if row.SourceKey == "copy" {
+				if row.TwinOf == nil {
+					return ""
+				}
+				return *row.TwinOf
+			}
+		}
+		t.Fatalf("the copy is not read: %+v", r.Rows)
+		return ""
+	}
+	if got := named(access.AudiencePublic, restrictable); got != "at-a101" {
+		t.Errorf("an open original: %q", got)
+	}
+	if got := named(access.AudiencePublic); got != "" {
+		t.Errorf("an original of a family the key may not read: %q", got)
+	}
+	plantRule(t, cp, 0, "^"+restrictable+"$", "own", "open")
+	if got := named(access.AudiencePublic, restrictable); got != "" {
+		t.Errorf("an original for own keys, asked by another: %q", got)
+	}
+	if got := named(access.AudienceOwn, restrictable); got != "at-a101" {
+		t.Errorf("an original for own keys, asked by one: %q", got)
+	}
+}
+
+// TestAConsumerSourceIsNoFamilyOfAnotherUse: the class of a source's rule
+// (kept to consumers, or not to be passed on) is read by the gate, so the
+// reads of its messages are never asked for it by a key of another use; and
+// the families that have messages, named without their terms, pass that gate.
+func TestAConsumerSourceIsNoFamilyOfAnotherUse(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	st, cp := private(t, append(restrictableSeed(), factsOf(restrictable, "{licence,share_alike}", "false")...)...)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
+	refused := func(use access.UseClass) access.Refusal {
+		t.Helper()
+		reg, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return access.NewGate(reg, access.Plan{Name: "named", UseClass: use, Sources: []string{restrictable}}, access.AudiencePublic, nil, nil).Refused(restrictable)
+	}
+	if got := refused("commercial"); got != access.Allowed {
+		t.Fatalf("an open source: %q", got)
+	}
+	for i, class := range []string{"consumer_only", "no_redistribution"} {
+		plantRule(t, cp, 1-i, "^"+restrictable+"$", "public", class)
+		if got := refused("commercial"); got != access.UseClassForbidden {
+			t.Errorf("%s, a commercial key: %q", class, got)
+		}
+		if got := refused("consumer"); got != access.Allowed {
+			t.Errorf("%s, a consumer key: %q", class, got)
+		}
+	}
+	if fams, err := st.Feeding(bounded(t), provenance.DatasetRoadEvents, []string{"other"}); err != nil || slices.Contains(fams, restrictable) {
+		t.Errorf("a family the gate left out is named for the answer: %v %v", fams, err)
+	}
+}
+
+// TestARoadsPlansAskTheirSourcesRule: a motorway's plans in force, its status
+// and its strategies give a source kept to own keys to an own key alone. The
+// sources are the platform's, so the parity replays both keys' reads beside
+// the frozen statements.
+func TestARoadsPlansAskTheirSourcesRule(t *testing.T) {
+	const kept = "routing_bab"
+	plans := []string{kept, "roadworks_akd"}
+	st, cp := private(t, append(slices.Clone(plansSeed),
+		`select vf_test.ensure_day('public.autobahn_events', now())`,
+		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, source)
+		 values (now() - interval '1 minute', 'A101', 'roadworks', 'swept', 'A101 | Baustelle', 'Nord -> Süd', 'autobahn')`)...)
+	plantRule(t, cp, 3, "^"+kept+"$", "own", "open")
+	at := time.Now()
+	given := func(aud access.Audience) map[string][]string {
+		t.Helper()
+		ctx := access.WithAudience(bounded(t), aud)
+		m, err := st.Motorway(ctx, roads.MotorwayQuery{Road: "A101", Limit: 10, Now: at, Plans: plans})
+		s, serr := st.RoadStatus(ctx, roads.RoadStatusQuery{Road: "A101", Now: at, WindowEnd: at.Add(72 * time.Hour), Open: plans, Strategies: plans, Limit: 10})
+		p, perr := st.MotorwayPlans(ctx, "A101", plans, at, false)
+		if err != nil || serr != nil || perr != nil {
+			t.Fatalf("%s: %v %v %v", aud, err, serr, perr)
+		}
+		out := map[string][]string{}
+		for _, v := range m.Plans {
+			out["in force"] = append(out["in force"], v.Family)
+		}
+		for _, v := range s.Planned {
+			out["status"] = append(out["status"], v.Family)
+		}
+		for _, v := range s.Strategies {
+			out["strategies"] = append(out["strategies"], v.Family)
+		}
+		for _, v := range p.Rows {
+			out["plans"] = append(out["plans"], v.Family)
+		}
+		return out
+	}
+	public, own := given(access.AudiencePublic), given(access.AudienceOwn)
+	for _, read := range []string{"in force", "status", "strategies", "plans"} {
+		if slices.Contains(public[read], kept) || !slices.Contains(public[read], "roadworks_akd") {
+			t.Errorf("%s: a public key is given %v", read, public[read])
+		}
+		if !slices.Contains(own[read], kept) || !slices.Contains(own[read], "roadworks_akd") {
+			t.Errorf("%s: an own key is given %v", read, own[read])
+		}
 	}
 }

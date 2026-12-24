@@ -123,13 +123,13 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 	f := &fillFake{}
 	s := translating(c, f)
 	items := []roads.Situation{
-		{Family: "nms_events", Description: text("Die A1 ist gesperrt.")},
-		{Family: "nms_events", Description: text("Die A1 ist gesperrt. Stau auf 5 km.")},
+		{Family: "traffic_kassel", Description: text("Die A1 ist gesperrt.")},
+		{Family: "traffic_kassel", Description: text("Die A1 ist gesperrt. Stau auf 5 km.")},
 		{Family: "traffic_bw", Description: text("Die A1 ist gesperrt.")},
-		{Family: "nms_events"},
+		{Family: "traffic_kassel"},
 		{Family: roads.MotorwayFamily, Description: text("Die A1 ist gesperrt.")},
 		{Family: "left_untranslated", Description: text("Die A1 ist gesperrt.")},
-		{Family: "nms_events", Description: text("null - null")},
+		{Family: "traffic_kassel", Description: text("null - null")},
 	}
 	s.translateSituations(WithMessageLanguage(context.Background(), "fr"), items, "")
 	model, _ := translation.CacheModel("fr")
@@ -148,7 +148,7 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 		}
 	}
 	if len(f.jobs) != 1 || !reflect.DeepEqual(f.jobs[0], translation.Job{Key: translation.Key("[1] auf [2]."), Lang: "fr", Text: "[1] auf [2].", Slots: 2,
-		Kinds: []translation.SlotKind{translation.SlotTerm, translation.SlotMeasure}}) ||
+		Kinds: []translation.SlotKind{translation.SlotTerm, translation.SlotMeasure}, Rank: translation.RankSafety}) ||
 		!slices.Equal(f.touched, []string{hit}) {
 		t.Errorf("fill %+v touched %v", f.jobs, f.touched)
 	}
@@ -156,7 +156,7 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 	// Without a fill the cache is never read, a warm row neither: a miss is
 	// none; the table's sentence is done, not machine-translated.
 	none := &cacheFake{rows: map[string]string{hit: "La [1] est fermée."}}
-	items = []roads.Situation{{Family: "nms_events", Description: text("Die A1 ist gesperrt.")}, {Family: "nms_events", Description: text("Stau.")}}
+	items = []roads.Situation{{Family: "traffic_kassel", Description: text("Die A1 ist gesperrt.")}, {Family: "traffic_kassel", Description: text("Stau.")}}
 	translating(none, nil).translateSituations(WithMessageLanguage(context.Background(), "fr"), items, "")
 	if r := items[0].Translation; r == nil || !reflect.DeepEqual(*r, translation.Result{State: translation.None, Lang: "fr", Terms: []string{}, LeftOut: true}) {
 		t.Errorf("no fill %+v", r)
@@ -176,16 +176,16 @@ func TestNothingIsTranslatedWhenNotAsked(t *testing.T) {
 		"unserved":    WithMessageLanguage(context.Background(), "xx"),
 	} {
 		c := &cacheFake{}
-		items := []roads.Situation{{Family: "nms_events", Description: text("Stau.")}}
+		items := []roads.Situation{{Family: "traffic_kassel", Description: text("Stau.")}}
 		translating(c, &fillFake{}).translateSituations(ctx, items, "")
 		if c.reads != 0 || items[0].Translation != nil {
 			t.Errorf("%s: read %d, %+v", name, c.reads, items[0].Translation)
 		}
 	}
 	fr := WithMessageLanguage(context.Background(), "fr")
-	items := []roads.Situation{{Family: "nms_events", Description: text("Stau.")}}
+	items := []roads.Situation{{Family: "traffic_kassel", Description: text("Stau.")}}
 	translating(nil, nil).translateSituations(fr, items, "")
-	empty := []roads.Situation{{Family: "nms_events", Description: text("  ")}}
+	empty := []roads.Situation{{Family: "traffic_kassel", Description: text("  ")}}
 	c := &cacheFake{}
 	translating(c, &fillFake{}).translateSituations(fr, empty, "")
 	if items[0].Translation != nil || empty[0].Translation != nil || c.reads != 0 {
@@ -195,7 +195,7 @@ func TestNothingIsTranslatedWhenNotAsked(t *testing.T) {
 	var logs bytes.Buffer
 	f := &fillFake{}
 	s := translating(&cacheFake{err: errors.New("down")}, f).WithLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
-	items = []roads.Situation{{Family: "nms_events", Description: text("Achtung, Tiere am Rastplatz.")}}
+	items = []roads.Situation{{Family: "traffic_kassel", Description: text("Achtung, Tiere am Rastplatz.")}}
 	s.translateSituations(fr, items, "")
 	if r := items[0].Translation; r == nil || r.State != translation.Pending || len(f.jobs) == 0 || len(f.touched) != 0 ||
 		!strings.Contains(logs.String(), `"kind":"translation_read_failed"`) {
@@ -208,14 +208,14 @@ func TestNothingIsTranslatedWhenNotAsked(t *testing.T) {
 func TestAlongEveryAuthorMustPermitTheTranslation(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
 	m := &roads.Messages{Items: []roads.AlongMessage{
-		{Family: "nms_events", Author: "polizei_hamburg_lms", Detail: text("Stau.")},
-		{Family: "nms_events", Author: "other", Detail: text("Stau.")},
-		{Family: "nms_events", Author: "nms_events", Detail: text("Stau.")},
-		{Family: "nms_events"},
+		{Family: "traffic_kassel", Author: "polizei_hamburg_lms", Origins: []string{"polizei_hamburg_lms"}, Detail: text("Stau.")},
+		{Family: "traffic_kassel", Author: "polizei_hamburg_lms", Origins: []string{"polizei_hamburg_lms", "other"}, Detail: text("Stau.")},
+		{Family: "traffic_kassel", Author: "traffic_kassel", Detail: text("Stau.")},
+		{Family: "traffic_kassel"},
 		{Family: "traffic_bw", Author: "traffic_bw", Detail: text("Stau.")},
 	}}
-	s.translateAlong(WithMessageLanguage(context.Background(), "fr"), m)
-	s.translateAlong(WithMessageLanguage(context.Background(), "fr"), nil)
+	s.translateAlong(WithMessageLanguage(context.Background(), "fr"), m, nil)
+	s.translateAlong(WithMessageLanguage(context.Background(), "fr"), nil, nil)
 	got := make([]bool, len(m.Items))
 	for i, v := range m.Items {
 		got[i] = v.Translation != nil
@@ -234,13 +234,13 @@ func TestTheRowsNamesAreMasked(t *testing.T) {
 	s := translating(&cacheFake{}, f)
 	ctx := WithMessageLanguage(context.Background(), "en")
 	items := []roads.Situation{
-		{Family: "nms_events", Road: text("A4"), Headline: "A4 | Bad Hersfeld - Kirchheim Süd", Subtitle: text("Erfurt -> Kassel"),
-			Description: text("Gefahr bei Bad Hersfeld und Kirchheim Süd Richtung Kassel in Niederaula.")},
+		{Family: "traffic_kassel", Road: text("A97"), Headline: "A97 | Bad Musterau - Testheim Süd", Subtitle: text("Erfurt -> Kassel"),
+			Description: text("Gefahr bei Bad Musterau und Testheim Süd Richtung Kassel in Niederaula.")},
 	}
 	s.translateSituations(ctx, items, "")
 	s.translateAlong(ctx, &roads.Messages{Items: []roads.AlongMessage{
-		{Family: "nms_events", Author: "nms_events", NoteRow: translation.Row{Section: "Rastplatz Ost"}, Detail: text("Achtung bei Wildeck am Rastplatz Ost.")},
-	}})
+		{Family: "traffic_kassel", Author: "traffic_kassel", NoteRow: translation.Row{Section: "Rastplatz Ost"}, Detail: text("Achtung bei Wildeck am Rastplatz Ost.")},
+	}}, nil)
 	var got []string
 	for _, j := range f.jobs {
 		got = append(got, j.Text)
@@ -260,15 +260,15 @@ func TestTheNearestStreetIsMasked(t *testing.T) {
 	items := func() *roads.Messages {
 		return &roads.Messages{Items: []roads.AlongMessage{
 			{Family: "traffic_bw", Author: "traffic_bw", StreetAt: at, Detail: text("Gesperrt am Rosenhang.")},
-			{Family: "nms_events", Author: "nms_events", StreetAt: at, Detail: text("Gesperrt am Rosenhang.")},
-			{Family: "nms_events", Author: "nms_events", Detail: text("Achtung am Rosenhang.")},
-			{Family: "nms_events", Author: "nms_events", StreetAt: at, NoteRow: translation.Row{Road: "B7"}, Detail: text("Stau am Rosenhang.")},
-			{Family: "nms_events", Author: "nms_events", StreetAt: at, Detail: text("Glätte am Rosenhang.")},
+			{Family: "traffic_kassel", Author: "traffic_kassel", StreetAt: at, Detail: text("Gesperrt am Rosenhang.")},
+			{Family: "traffic_kassel", Author: "traffic_kassel", Detail: text("Achtung am Rosenhang.")},
+			{Family: "traffic_kassel", Author: "traffic_kassel", StreetAt: at, NoteRow: translation.Row{Road: "B7"}, Detail: text("Stau am Rosenhang.")},
+			{Family: "traffic_kassel", Author: "traffic_kassel", StreetAt: at, Detail: text("Glätte am Rosenhang.")},
 		}}
 	}
 	c := &cacheFake{streets: map[string]string{"1": "Rosenhang", "3": "Rosenhang", "4": "Rosenhang"}}
 	f := &fillFake{}
-	translating(c, f).translateAlong(WithMessageLanguage(context.Background(), "en"), items())
+	translating(c, f).translateAlong(WithMessageLanguage(context.Background(), "en"), items(), nil)
 	var got []string
 	for _, j := range f.jobs {
 		got = append(got, j.Text)
@@ -279,9 +279,9 @@ func TestTheNearestStreetIsMasked(t *testing.T) {
 	}
 
 	german := &cacheFake{}
-	translating(german, &fillFake{}).translateAlong(WithMessageLanguage(context.Background(), "de"), items())
+	translating(german, &fillFake{}).translateAlong(WithMessageLanguage(context.Background(), "de"), items(), nil)
 	none := &cacheFake{}
-	translating(none, &fillFake{}).translateAlong(WithMessageLanguage(context.Background(), "en"), &roads.Messages{Items: []roads.AlongMessage{{Family: "nms_events", Author: "nms_events", Detail: text("Stau.")}}})
+	translating(none, &fillFake{}).translateAlong(WithMessageLanguage(context.Background(), "en"), &roads.Messages{Items: []roads.AlongMessage{{Family: "traffic_kassel", Author: "traffic_kassel", Detail: text("Stau.")}}}, nil)
 	if len(german.asked) != 0 || len(none.asked) != 0 {
 		t.Errorf("read without a translation asked %v, without an ask %v", german.asked, none.asked)
 	}
@@ -289,7 +289,7 @@ func TestTheNearestStreetIsMasked(t *testing.T) {
 	var logs bytes.Buffer
 	f = &fillFake{}
 	failing := &cacheFake{streetErr: errors.New("down")}
-	translating(failing, f).WithLogger(slog.New(slog.NewJSONHandler(&logs, nil))).translateAlong(WithMessageLanguage(context.Background(), "en"), items())
+	translating(failing, f).WithLogger(slog.New(slog.NewJSONHandler(&logs, nil))).translateAlong(WithMessageLanguage(context.Background(), "en"), items(), nil)
 	if len(f.jobs) == 0 || f.jobs[0].Text != "Gesperrt am Rosenhang." || !strings.Contains(logs.String(), `"kind":"translation_street_read_failed"`) {
 		t.Errorf("failed read: jobs %+v, log %s", f.jobs, logs.String())
 	}
@@ -302,9 +302,9 @@ func TestTheNearestStreetIsMasked(t *testing.T) {
 func TestASituationListNamesThePageAndTheStreet(t *testing.T) {
 	at := &geo.Point{Lat: 51.3, Lon: 9.5}
 	items := []roads.Situation{
-		{Family: "nms_events", Description: text("Gesperrt am Rosenhang."), Note: roads.SituationNote{At: at}},
-		{Family: "nms_events", Description: text("Gesperrt in Hainholz.")},
-		{ID: "roadworks:nms_events:1", Family: "nms_events", Description: text("Kanalbau am Rosenhang.")},
+		{Family: "traffic_kassel", Description: text("Gesperrt am Rosenhang."), Note: roads.SituationNote{At: at}},
+		{Family: "traffic_kassel", Description: text("Gesperrt in Hainholz.")},
+		{ID: "roadworks:traffic_kassel:1", Family: "traffic_kassel", Headline: "Kanalbau: Neue Gasse", PlaceText: text("Am Rosenhang, Mitte"), Description: text("Vollsperrung, Zufahrt Am Rosenhang frei.")},
 	}
 	c := &cacheFake{streets: map[string]string{"0": "Rosenhang"}}
 	f := &fillFake{}
@@ -314,7 +314,8 @@ func TestASituationListNamesThePageAndTheStreet(t *testing.T) {
 		got = append(got, j.Text)
 	}
 	if len(c.asked) != 1 || !slices.Equal(c.asked[0], []string{"0"}) || c.at[0] != *at ||
-		!slices.Equal(got, []string{"Gesperrt am [1].", "Gesperrt in [1]."}) || items[2].Translation != nil {
+		!slices.Equal(got, []string{"Gesperrt am [1].", "Gesperrt in [1].", "[1], Zufahrt [2] frei.", "Kanalbau: [1]"}) || items[2].Translation == nil || items[2].TitleTranslation == nil || items[0].TitleTranslation != nil ||
+		f.jobs[2].Rank >= f.jobs[0].Rank || f.jobs[3].Rank != translation.RankBeside {
 		t.Errorf("asked %v, jobs %q, a city roadwork %+v", c.asked, got, items[2].Translation)
 	}
 }
@@ -330,23 +331,23 @@ func TestAPhraseIsPendingOnceForEveryPlace(t *testing.T) {
 	key := translation.Key("Hang abgerutscht")
 	ctx := WithMessageLanguage(context.Background(), "en")
 	situations := func(s *Service) []*translation.Result {
-		items := []roads.Situation{{Family: "nms_events", Description: text(one)}, {Family: "nms_events", Description: text(two)}}
+		items := []roads.Situation{{Family: "traffic_kassel", Description: text(one)}, {Family: "traffic_kassel", Description: text(two)}}
 		s.translateSituations(ctx, items, "")
 		return []*translation.Result{items[0].Translation, items[1].Translation}
 	}
 	along := func(s *Service) []*translation.Result {
 		flat := func(v string) *string { return text(strings.ReplaceAll(v, "\n", " ")) }
 		m := &roads.Messages{Items: []roads.AlongMessage{
-			{Family: "nms_events", Author: "nms_events", Detail: flat(one), DetailLines: text(one)},
-			{Family: "nms_events", Author: "nms_events", Detail: flat(two), DetailLines: text(two)}}}
-		s.translateAlong(ctx, m)
+			{Family: "traffic_kassel", Author: "traffic_kassel", Detail: flat(one), DetailLines: text(one)},
+			{Family: "traffic_kassel", Author: "traffic_kassel", Detail: flat(two), DetailLines: text(two)}}}
+		s.translateAlong(ctx, m, nil)
 		return []*translation.Result{m.Items[0].Translation, m.Items[1].Translation}
 	}
 	for name, answer := range map[string]func(*Service) []*translation.Result{"situations": situations, "along": along} {
 		f := &fillFake{}
 		answer(translating(&cacheFake{}, f))
 		for _, j := range f.jobs {
-			if !reflect.DeepEqual(j, translation.Job{Key: key, Lang: "en", Text: "Hang abgerutscht"}) {
+			if !reflect.DeepEqual(j, translation.Job{Key: key, Lang: "en", Text: "Hang abgerutscht", Rank: translation.RankMessage}) {
 				t.Errorf("%s: asked %+v", name, j)
 			}
 		}
@@ -375,7 +376,7 @@ func TestATranslationHeldFromBeforeIsAnsweredUntilThePhrasesAre(t *testing.T) {
 	const note = "A70 Schweinfurt/Werneck Richtung Bamberg\nzwischen Haßfurt und Knetzgau\nHang abgerutscht"
 	ctx := WithMessageLanguage(context.Background(), "en")
 	before := map[string]string{}
-	rows, _ := roads.SituationNotes([]roads.Situation{{Family: "nms_events", Description: text(note)}}, "")
+	rows, _ := roads.SituationNotes([]roads.Situation{{Family: "traffic_kassel", Description: text(note)}}, "")
 	for _, k := range translation.TextPlanOf(*roads.NoteOf(text(note)), "en", translation.NamesOf(rows[0])).Sentences {
 		before[k.Key] = "held from before: " + k.Masked.Text
 	}
@@ -384,7 +385,7 @@ func TestATranslationHeldFromBeforeIsAnsweredUntilThePhrasesAre(t *testing.T) {
 	}
 	ask := func() (*translation.Result, *fillFake) {
 		f := &fillFake{}
-		items := []roads.Situation{{Family: "nms_events", Description: text(note)}}
+		items := []roads.Situation{{Family: "traffic_kassel", Description: text(note)}}
 		translating(&cacheFake{rows: before}, f).translateSituations(ctx, items, "")
 		return items[0].Translation, f
 	}
@@ -427,7 +428,8 @@ func TestATranslationHeldUnderTheOldMaskingIsShown(t *testing.T) {
 		if name == "gone" {
 			cache.err = context.Canceled
 		}
-		items := []roads.Situation{{Family: "nms_events", Description: &c.note}}
+		at := &geo.Point{Lat: 51.3, Lon: 9.5}
+		items := []roads.Situation{{Family: "traffic_kassel", Description: &c.note, Location: at}}
 		translating(cache, f).translateSituations(WithMessageLanguage(c.ctx, "en"), items, "")
 		texts := func(jobs []translation.Job) (out []string) {
 			for _, j := range jobs {
@@ -438,10 +440,15 @@ func TestATranslationHeldUnderTheOldMaskingIsShown(t *testing.T) {
 		if r := items[0].Translation; r == nil || r.State != c.state || r.Text != c.shown || !slices.Equal(texts(f.renewed), c.renewed) || !slices.Equal(texts(f.jobs), c.asked) {
 			t.Errorf("%s: %+v, renewed %q, asked %q", name, r, texts(f.renewed), texts(f.jobs))
 		}
+		for _, j := range f.renewed {
+			if *j.At != translation.Point(*at) || j.Rank != translation.RankMessage {
+				t.Errorf("%s: renewed without its point or rank: %+v", name, j)
+			}
+		}
 	}
 	// two texts, each held
 	f := &fillFake{}
-	m := translation.Message{Text: old + "\n" + "Hang bei Melle", Under: "Hang bei Melle", Family: "nms_events"}
+	m := translation.Message{Text: old + "\n" + "Hang bei Melle", Under: "Hang bei Melle", Family: "traffic_kassel"}
 	rows[translation.Key("Hang bei Melle")] = "Slope near Melle"
 	got := translating(&cacheFake{rows: rows}, f).translate(WithMessageLanguage(context.Background(), "en"), []translation.Message{m})[0]
 	if got.State != translation.Done || got.Text != "Fence near Melle.\nSlope near Melle" || len(f.renewed) != 2 {
@@ -464,7 +471,7 @@ func TestACityWorkOfTheNewerStoreIsTranslated(t *testing.T) {
 	c, f := &cacheFake{}, &fillFake{}
 	items := work()
 	translating(c, f).translateSituations(ctx, items, "Bochum")
-	if len(f.jobs) != 1 || strings.Contains(f.jobs[0].Text, "Hellweg") || strings.Contains(f.jobs[0].Text, "Geisental") ||
+	if len(f.jobs) != 2 || f.jobs[1].Text != "Kanalbau" || f.jobs[0].Rank != translation.RankBeside || strings.Contains(f.jobs[0].Text, "Hellweg") || strings.Contains(f.jobs[0].Text, "Geisental") ||
 		!strings.Contains(f.jobs[0].Text, "Behelfsampel") || len(c.asked) != 0 || items[0].Translation == nil || items[0].Translation.State != translation.Pending {
 		t.Fatalf("jobs %+v, streets asked %v, translation %+v", f.jobs, c.asked, items[0].Translation)
 	}
@@ -519,6 +526,10 @@ func TestATranslatedTextStatesTheChangeInItsCredit(t *testing.T) {
 		t.Error("the translated credit is shown as a note")
 	}
 }
+
+func (*fillFake) Mark() uint64 { return 0 }
+
+func (*fillFake) Landed(uint64, string, []string) bool { return false }
 
 // TestTheKindOfWorksIsASentenceOfItsOwn: the kind that stands under a work's
 // name is no part of the name's sentence. The name is asked as it is without a

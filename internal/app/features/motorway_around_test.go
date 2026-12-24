@@ -346,8 +346,14 @@ func TestMotorwayAroundLayers(t *testing.T) {
 		t.Errorf("situation read: %v", err)
 	}
 	r.readErr = nil
+	// The operator's lists that did not answer are not withheld.
+	m.exit.LiveFailed = errStore
+	if a, err = s.MotorwayAround(ctx, k, q); err != nil || a.Meta.Partial || !a.Meta.Unanswered {
+		t.Errorf("unanswered: withheld %v, unanswered %v, %v", a.Meta.Partial, a.Meta.Unanswered, err)
+	}
+	m.exit.LiveFailed = nil
 	// The layers withheld: partial; each read failing.
-	if a, err = s.MotorwayAround(ctx, aroundKey(), q); err != nil || !a.Meta.Partial {
+	if a, err = s.MotorwayAround(ctx, aroundKey(), q); err != nil || !a.Meta.Partial || a.Meta.Unanswered {
 		t.Errorf("withheld %v %v", a.Meta.Partial, err)
 	}
 	for name, fail := range map[string]func(bool){

@@ -79,7 +79,7 @@ type PunctualityTile struct {
 	CadenceSeconds int64           `json:"cadenceSeconds" doc:"How often the tile's figure can change, in seconds: the interval the site asks it again in."`
 	Seen           NowSeen         `json:"seen" doc:"The newest figure behind the tile."`
 	Sources        []string        `json:"sources" doc:"The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches."`
-	MissingSources []string        `json:"missingSources" doc:"The source families the tile asked that did not answer; the figures leave them out."`
+	MissingSources []string        `json:"missingSources" doc:"The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld."`
 	Figures        *NowPunctuality `json:"figures,omitempty" doc:"Present when the outcome is ok."`
 }
 
@@ -89,7 +89,7 @@ type StationTile struct {
 	CadenceSeconds int64        `json:"cadenceSeconds" doc:"How often the tile's figure can change, in seconds: the interval the site asks it again in."`
 	Seen           NowSeen      `json:"seen" doc:"The newest figure behind the tile."`
 	Sources        []string     `json:"sources" doc:"The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches."`
-	MissingSources []string     `json:"missingSources" doc:"The source families the tile asked that did not answer; the figures leave them out."`
+	MissingSources []string     `json:"missingSources" doc:"The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld."`
 	Figures        *NowStations `json:"figures,omitempty" doc:"Present when the outcome is ok."`
 }
 
@@ -101,31 +101,36 @@ type NowDirection struct {
 
 // NowPlace is where a report is, in words.
 type NowPlace struct {
-	Kind      string    `json:"kind" enum:"section,note,junction,none" doc:"section: the stretch the publisher names (text); note: the publisher's second line (text); junction: the nearest named junction of the road (name, metres); none: no place, and why."`
-	Text      *string   `json:"text" nullable:"true"`
-	Name      *string   `json:"name" nullable:"true"`
-	Metres    *int      `json:"metres" nullable:"true"`
-	Why       *string   `json:"why" nullable:"true" enum:"no_coordinates,no_place_nearby,lookup_unavailable,gazetteer_not_loaded,gazetteer_not_attributable" doc:"For kind none: the publisher sent no point; no named junction is near; the lookup failed; no gazetteer is loaded; the publisher's licence does not let a junction name stand beside its report."`
-	ExitSlugs []*string `json:"exitSlugs" doc:"One per named end of the place, in the order its text names them (section: each end; note and junction: the one junction): the motorway exit page's path segment, null when no junction of that name on the road has one. Empty when the location-code list is not among the key's families."`
+	Kind string  `json:"kind" enum:"section,note,junction,none" doc:"section: the stretch the publisher names (text); note: the publisher's second line (text); junction: the nearest named junction of the road (name, metres); none: no place, and why."`
+	Text *string `json:"text" nullable:"true"`
+	// TextTranslation is additive.
+	TextTranslation *MessageTranslation `json:"textTranslation,omitempty" doc:"text in the language asked (lang), names as published: done, pending or none; absent when lang is German or not asked, or when a source that wrote or carries it may not be translated."`
+	Name            *string             `json:"name" nullable:"true"`
+	Metres          *int                `json:"metres" nullable:"true"`
+	Why             *string             `json:"why" nullable:"true" enum:"no_coordinates,no_place_nearby,lookup_unavailable,gazetteer_not_loaded,gazetteer_not_attributable" doc:"For kind none: the publisher sent no point; no named junction is near; the lookup failed; no gazetteer is loaded; the publisher's licence does not let a junction name stand beside its report."`
+	ExitSlugs       []*string           `json:"exitSlugs" doc:"One per named end of the place, in the order its text names them (section: each end; note and junction: the one junction): the motorway exit page's path segment, null when no junction of that name on the road has one. Empty when the location-code list is not among the key's families."`
 }
 
 // NowReport is one ranked report.
 type NowReport struct {
-	Rank               int           `json:"rank" doc:"Its place in the ranking, 1 first."`
-	Kind               string        `json:"kind" doc:"The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration."`
-	What               *string       `json:"what" nullable:"true" doc:"What is happening, in the publisher's words with its internal references taken out; null when the title says nothing beyond the road."`
-	WhatVerbatim       string        `json:"whatVerbatim" doc:"The publisher's title exactly as it arrived; empty when it gives none, or when left out (a text that carries a raw exchange-format code and may not be changed is left out as a whole): kind says what the report is."`
-	Road               *string       `json:"road" nullable:"true" example:"A9"`
-	Place              NowPlace      `json:"place"`
-	Direction          *NowDirection `json:"direction" doc:"The direction the publisher states; null when none."`
-	WhereRaw           *string       `json:"whereRaw" nullable:"true" doc:"Where, in the publisher's raw words (its extent or referents); null when none."`
-	Since              *time.Time    `json:"since" nullable:"true"`
-	Until              *time.Time    `json:"until" nullable:"true"`
-	DelaySeconds       *int          `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
-	Seen               NowSeen       `json:"seen" doc:"When the report was last seen current: the freshness of the claim, not of the event."`
-	SourceFamily       string        `json:"sourceFamily"`
-	AlsoSourceFamilies []string      `json:"alsoSourceFamilies" doc:"The other families that publish the same event, credited beside sourceFamily."`
-	Location           *NowPoint     `json:"location" doc:"Where it is; null when the publisher sends no point."`
+	Rank int     `json:"rank" doc:"Its place in the ranking, 1 first."`
+	Kind string  `json:"kind" doc:"The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration."`
+	What *string `json:"what" nullable:"true" doc:"What is happening, in the publisher's words with its internal references taken out; null when the title says nothing beyond the road."`
+	// WhatTranslation and WhereRawTranslation are additive.
+	WhatTranslation     *MessageTranslation `json:"whatTranslation,omitempty" doc:"what in the language asked (lang), names as published: done, pending or none; absent when lang is German or not asked, or when a source that wrote or carries it may not be translated. whatVerbatim has none: it is the publisher's own title."`
+	WhereRawTranslation *MessageTranslation `json:"whereRawTranslation,omitempty" doc:"whereRaw in the language asked (lang), names as published: done, pending or none; absent when it is names alone, when lang is German or not asked, or when a source that wrote or carries it may not be translated."`
+	WhatVerbatim        string              `json:"whatVerbatim" doc:"The publisher's title exactly as it arrived; empty when it gives none, or when left out (a text that carries a raw exchange-format code and may not be changed is left out as a whole): kind says what the report is."`
+	Road                *string             `json:"road" nullable:"true" example:"A9"`
+	Place               NowPlace            `json:"place"`
+	Direction           *NowDirection       `json:"direction" doc:"The direction the publisher states; null when none."`
+	WhereRaw            *string             `json:"whereRaw" nullable:"true" doc:"Where, in the publisher's raw words (its extent or referents); null when none."`
+	Since               *time.Time          `json:"since" nullable:"true"`
+	Until               *time.Time          `json:"until" nullable:"true"`
+	DelaySeconds        *int                `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
+	Seen                NowSeen             `json:"seen" doc:"When the report was last seen current: the freshness of the claim, not of the event."`
+	SourceFamily        string              `json:"sourceFamily"`
+	AlsoSourceFamilies  []string            `json:"alsoSourceFamilies" doc:"The other families that publish the same event, credited beside sourceFamily."`
+	Location            *NowPoint           `json:"location" doc:"Where it is; null when the publisher sends no point."`
 }
 
 // NowPoint is a report's point.
@@ -145,7 +150,7 @@ type ReportsTile struct {
 	CadenceSeconds int64       `json:"cadenceSeconds" doc:"How often the tile's figure can change, in seconds: the interval the site asks it again in."`
 	Seen           NowSeen     `json:"seen" doc:"The newest figure behind the tile."`
 	Sources        []string    `json:"sources" doc:"The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches."`
-	MissingSources []string    `json:"missingSources" doc:"The source families the tile asked that did not answer; the figures leave them out."`
+	MissingSources []string    `json:"missingSources" doc:"The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld."`
 	Figures        *NowReports `json:"figures,omitempty" doc:"Present when the outcome is ok."`
 }
 
@@ -158,19 +163,21 @@ type NowJamCity struct {
 
 // NowJam is one of the longest jams.
 type NowJam struct {
-	City               string     `json:"city" doc:"The key of the city it is nearest to."`
-	Origin             string     `json:"origin" enum:"police,autobahn" doc:"police: a police traffic message; autobahn: a road operator jam warning no police message tells."`
-	SourceFamily       string     `json:"sourceFamily"`
-	AlsoSourceFamilies []string   `json:"alsoSourceFamilies" doc:"The other families that carry the same message, credited beside sourceFamily."`
-	Roads              []string   `json:"roads" doc:"The motorway or federal road numbers the message opens with; the warning's road."`
-	Where              string     `json:"where" doc:"Where, in the publisher's own words: the message's lines joined, or the warning's title and second line."`
-	Text               *string    `json:"text" nullable:"true" doc:"The police message as published; null for a road operator warning."`
-	Since              *time.Time `json:"since" nullable:"true"`
-	DistanceM          int        `json:"distanceM" doc:"From the city's point."`
-	Direction          *string    `json:"direction" nullable:"true" doc:"The direction the message's first line states."`
-	QueueKm            *float64   `json:"queueKm" nullable:"true" doc:"The queue the message states, in kilometres; null when it states none."`
-	DelaySeconds       *int       `json:"delaySeconds" nullable:"true" doc:"The road operator's delay for this jam, its own warning's or its twin's."`
-	JamType            *string    `json:"jamType" nullable:"true" doc:"The publisher's jam type. Open enumeration."`
+	City               string   `json:"city" doc:"The key of the city it is nearest to."`
+	Origin             string   `json:"origin" enum:"police,autobahn" doc:"police: a police traffic message; autobahn: a road operator jam warning no police message tells."`
+	SourceFamily       string   `json:"sourceFamily"`
+	AlsoSourceFamilies []string `json:"alsoSourceFamilies" doc:"The other families that carry the same message, credited beside sourceFamily."`
+	Roads              []string `json:"roads" doc:"The motorway or federal road numbers the message opens with; the warning's road."`
+	Where              string   `json:"where" doc:"Where, in the publisher's own words: the message's lines joined, or the warning's title and second line."`
+	Text               *string  `json:"text" nullable:"true" doc:"The police message as published; null for a road operator warning."`
+	// TextTranslation is additive.
+	TextTranslation *MessageTranslation `json:"textTranslation,omitempty" doc:"text in the language asked (lang), names as published: done, pending or none; absent when lang is German or not asked, or when a source that wrote or carries it may not be translated. where is the message's own lines joined, so this is its translation too."`
+	Since           *time.Time          `json:"since" nullable:"true"`
+	DistanceM       int                 `json:"distanceM" doc:"From the city's point."`
+	Direction       *string             `json:"direction" nullable:"true" doc:"The direction the message's first line states."`
+	QueueKm         *float64            `json:"queueKm" nullable:"true" doc:"The queue the message states, in kilometres; null when it states none."`
+	DelaySeconds    *int                `json:"delaySeconds" nullable:"true" doc:"The road operator's delay for this jam, its own warning's or its twin's."`
+	JamType         *string             `json:"jamType" nullable:"true" doc:"The publisher's jam type. Open enumeration."`
 }
 
 // NowJams are the jams tile's figures.
@@ -188,7 +195,7 @@ type JamsTile struct {
 	CadenceSeconds int64    `json:"cadenceSeconds" doc:"How often the tile's figure can change, in seconds: the interval the site asks it again in."`
 	Seen           NowSeen  `json:"seen" doc:"The newest figure behind the tile."`
 	Sources        []string `json:"sources" doc:"The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches."`
-	MissingSources []string `json:"missingSources" doc:"The source families the tile asked that did not answer; the figures leave them out."`
+	MissingSources []string `json:"missingSources" doc:"The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld."`
 	Figures        *NowJams `json:"figures,omitempty" doc:"Present when the outcome is ok."`
 }
 
@@ -276,7 +283,7 @@ func registerGermanyNow(api huma.API, s *server, op huma.Operation) {
 		// (nowCacheNotes), and not at all with a tile whose read failed.
 		return &GermanyNowOutput{CacheControl: noStore, Body: GermanyNowEnvelope{
 			Data:  data,
-			Meta:  s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail),
+			Meta:  s.answerMeta(ctx, a.Meta),
 			Links: s.selfLink(ctx),
 		}}, nil
 	})
@@ -352,8 +359,8 @@ func nowStations(st now.StationFigures) *NowStations {
 func nowReports(f now.ReportsFigures, at time.Time) *NowReports {
 	out := &NowReports{Items: make([]NowReport, 0, len(f.Items))}
 	for _, r := range f.Items {
-		item := NowReport{Rank: r.Rank, Kind: r.Kind, What: r.What, WhatVerbatim: r.WhatVerbatim, Road: r.Road,
-			Place:    NowPlace{Kind: r.Place.Kind, Text: r.Place.Text, Name: r.Place.Name, Metres: r.Place.Metres, Why: r.Place.Why, ExitSlugs: r.Place.ExitSlugs},
+		item := NowReport{Rank: r.Rank, Kind: r.Kind, What: r.What, WhatTranslation: messageTranslation(r.WhatTranslation), WhereRawTranslation: messageTranslation(r.WhereTranslation), WhatVerbatim: r.WhatVerbatim, Road: r.Road,
+			Place:    NowPlace{Kind: r.Place.Kind, Text: r.Place.Text, TextTranslation: messageTranslation(r.Place.TextTranslation), Name: r.Place.Name, Metres: r.Place.Metres, Why: r.Place.Why, ExitSlugs: r.Place.ExitSlugs},
 			WhereRaw: r.WhereRaw, Since: utcOf(r.Since), Until: utcOf(r.Until), DelaySeconds: r.DelayS, Seen: nowSeen(r.Seen, at),
 			SourceFamily: r.Family, AlsoSourceFamilies: r.Also}
 		if r.Direction != nil {
@@ -392,7 +399,7 @@ func nowJams(f now.JamsFigures) *NowJams {
 			also = []string{}
 		}
 		out.Longest = append(out.Longest, NowJam{City: j.City, Origin: origin, SourceFamily: l.Family, AlsoSourceFamilies: also, Roads: l.Roads,
-			Where: l.Where, Text: l.Text, Since: utcOf(l.Since), DistanceM: l.DistanceM, Direction: l.Direction, QueueKm: l.QueueKm,
+			Where: l.Where, Text: l.Text, TextTranslation: messageTranslation(l.TextTranslation), Since: utcOf(l.Since), DistanceM: l.DistanceM, Direction: l.Direction, QueueKm: l.QueueKm,
 			DelaySeconds: l.DelayS, JamType: l.JamType})
 	}
 	return out

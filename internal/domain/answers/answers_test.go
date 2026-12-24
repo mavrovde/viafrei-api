@@ -172,7 +172,7 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 		"parties":       {`{"owner": "x"}`, `{"client": ""}`, `[]`},
 		"parking_twins": {`[{"source": "x"}]`, `[{"within_m": 5}]`, `[{"source": "x", "within_m": 5, "same_name_within_m": -1}]`}, "yields_within_m": {`-1`, `"3"`}, "reading_max_age_s": {`0`, `"3"`},
 		"live_caveat": {`"x"`}, "database_name": {`""`, `4`}, "list_kind": {`"weekly"`},
-		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "name_is_key": {`1`}, "no_such_field": {`1`},
+		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "licence_covers_relayed": {`1`, `"yes"`}, "name_is_key": {`1`}, "no_such_field": {`1`},
 	} {
 		for _, v := range values {
 			f, wrong := answers.Read("s", []byte(`{"`+field+`": `+v+`}`))
@@ -181,7 +181,7 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 			}
 			if on := restricting[field]; on != nil && !on(f) {
 				t.Errorf("%s = %s does not restrict", field, v)
-			} else if on == nil && (f.Rank != answers.DefaultRank || f.Plan != answers.PlanNone || f.Strategy || f.CurrentOnly || f.PublicName != "s" || f.Copies != nil || f.ParkingTwins != nil || f.Reads != nil || f.ReadingMaxAgeS != 0) {
+			} else if on == nil && (f.Rank != answers.DefaultRank || f.LicenceCoversRelayed || f.Plan != answers.PlanNone || f.Strategy || f.CurrentOnly || f.PublicName != "s" || f.Copies != nil || f.ParkingTwins != nil || f.Reads != nil || f.ReadingMaxAgeS != 0) {
 				t.Errorf("%s = %s: %+v", field, v, f)
 			}
 		}

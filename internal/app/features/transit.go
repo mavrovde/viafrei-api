@@ -373,6 +373,14 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	// The register that links a stop's page labels the boards (#305).
 	fams = provenance.MarkLabels(fams, labels, listed)
 	fams = provenance.MarkLive(fams, live)
+	var texts []freeText
+	for i := range bs {
+		for j := range bs[i].Alerts {
+			a := &bs[i].Alerts[j]
+			texts = append(texts, alertText(&a.Header, a.CarriedBy, bs[i].Stop.Name, &bs[i].Stop.At, &a.Translation))
+		}
+	}
+	s.translateTexts(ctx, fams, texts)
 	return StopBoards{Answer: Answer[transit.StopBoard]{Items: bs, Families: fams, Partial: partial, At: s.now()}, AlertsTotal: alertsTotal}, nil
 }
 
@@ -499,8 +507,18 @@ func (s *Service) facilityGate(ctx context.Context, key access.Record) (facility
 }
 
 // Facilities answers "do the lifts work at this station" for key, as
-// transit.ListFacilities lists them.
+// transit.ListFacilities lists them, where each is in the message language
+// asked too.
 func (s *Service) Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (StationFacilities, error) {
+	a, err := s.facilities(ctx, key, q)
+	if err == nil {
+		s.translateTexts(ctx, a.Families, liftTexts(a.Items, &a.Station.Location))
+	}
+	return a, err
+}
+
+// facilities is Facilities in German alone.
+func (s *Service) facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (StationFacilities, error) {
 	g, err := s.facilityGate(ctx, key)
 	if err != nil {
 		return StationFacilities{}, err
@@ -543,6 +561,27 @@ func (s *Service) StopFacilities(ctx context.Context, key access.Record, ids []s
 			return nil, err
 		}
 		out[i] = &a
+	}
+	// All stops' lifts are one read of the cache, and each stop's answer
+	// keeps its own credits.
+	var fams []provenance.Family
+	var texts []freeText
+	for _, a := range out {
+		if a == nil {
+			continue
+		}
+		texts = append(texts, liftTexts(a.Items, &a.Station.Location)...)
+		for _, f := range a.Families {
+			if !slices.ContainsFunc(fams, func(k provenance.Family) bool { return k.Source.Family == f.Source.Family }) {
+				fams = append(fams, f)
+			}
+		}
+	}
+	s.translateTexts(ctx, fams, texts)
+	for _, a := range out {
+		if a != nil {
+			creditTexts(a.Families, liftTexts(a.Items, nil))
+		}
 	}
 	return out, nil
 }

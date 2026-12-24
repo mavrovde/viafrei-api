@@ -235,6 +235,27 @@ func relayOriginOf(family, id string) string {
 	return ""
 }
 
+// UnknownAuthor stands for the author of a relay's message whose id names none
+// of the publishers the relay's facts list (answers.Facts.Relayed). It is no
+// source, so it permits nothing, and it is never credited.
+const UnknownAuthor = "?"
+
+// RelayedFrom is the publisher a relay names as the author of its message by
+// the message's id (id), as it is credited: UnknownAuthor where the relay's
+// facts list publishers and the id is none's; none when the facts ask no other
+// credit for it, when the relay's licence covers whatever it passes on
+// (answers.Facts.LicenceCoversRelayed), and for a source that relays nothing.
+func RelayedFrom(family, id string) []string {
+	if o := relayOriginOf(family, id); o != "" {
+		return []string{o}
+	}
+	f := answers.Of(family)
+	if len(f.Relayed) == 0 || f.LicenceCoversRelayed || slices.ContainsFunc(f.Relayed, func(r answers.Relayed) bool { return r.ID.MatchString(id) }) {
+		return nil
+	}
+	return []string{UnknownAuthor}
+}
+
 func relayOriginLandOf(family, id string) string {
 	if !isNmsRelay(family) {
 		return ""
@@ -437,8 +458,8 @@ func applyRelayRule(events []MessageEvent, munis []RelayMuni) ([]MessageEvent, i
 				}
 			}
 		}
-		if own != "" {
-			e.Origins = []string{own}
+		if isNmsRelay(e.Source) {
+			e.Origins = RelayedFrom(e.Source, e.publication())
 		}
 		out = append(out, e)
 	}
@@ -667,8 +688,12 @@ func foldRoadSites(events []MessageEvent) []roadSite {
 type AlongMessage struct {
 	Kind, Family, Author string
 	Credits              []string
-	Title                string
-	Place, Detail        *string
+	// Origins are its authors beside its family: the publishers the relays
+	// that carry it name (UnknownAuthor for one they do not), and the other
+	// sources that carry it. Each has to permit a change of its words.
+	Origins       []string
+	Title         string
+	Place, Detail *string
 	// DetailLines is Detail as the publisher breaks its lines, read by its
 	// translation alone.
 	DetailLines    *string
@@ -682,6 +707,8 @@ type AlongMessage struct {
 	// is asked, the language is German, or the message may not be
 	// translated.
 	Translation *translation.Result
+	// TitleTranslation and PlaceTranslation are Title and Place so.
+	TitleTranslation, PlaceTranslation *translation.Result
 	// NoteRow is the row of the platform's road card Detail is shown on,
 	// as its translation reads names from it (NoteRowOf): no page's place;
 	// the street near StreetAt is set by the translation step.
@@ -697,8 +724,12 @@ type AlongMessage struct {
 type Bridge struct {
 	Family, Name, State, Text string
 	NameBy                    string
-	At                        *geo.Point
-	Junction                  *Junction
+	// Origins are its other authors, as a message's.
+	Origins  []string
+	At       *geo.Point
+	Junction *Junction
+	// Translation is Text in the message language asked, as a message's.
+	Translation *translation.Result
 }
 
 // BridgeWord is ViaFrei's own name of a bridge whose publisher gives none, or
@@ -710,10 +741,14 @@ const BridgeWord = "Brücke"
 // only, its point and junction.
 type Detour struct {
 	Family, Title string
-	Place, Via    *string
-	VehiclesOnly  bool
-	At            *geo.Point
-	Junction      *Junction
+	// Origins are its other authors, as a message's.
+	Origins      []string
+	Place, Via   *string
+	VehiclesOnly bool
+	At           *geo.Point
+	Junction     *Junction
+	// Title and Place in the message language asked, as a message's.
+	TitleTranslation, PlaceTranslation *translation.Result
 }
 
 // PoliceSight is how current the police messages of one Land along the
@@ -759,13 +794,19 @@ func creditsOf(e MessageEvent) []string {
 		add(f)
 	}
 	for _, o := range e.Origins {
-		add(o)
+		if o != UnknownAuthor {
+			add(o)
+		}
 	}
 	if answers.Of(e.Source).ByLocationCode {
 		add(TMCRegisterFamily)
 	}
 	return out
 }
+
+// authorsOf are the authors of a message beside its source: the publishers a
+// relay names and every other source that carries it.
+func authorsOf(e MessageEvent) []string { return append(slices.Clone(e.Origins), e.Also...) }
 
 // policeSight is the police messages' sight of each Land, in the road's
 // order: the best of the Land's own police source and the national relay,
@@ -854,14 +895,14 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 			}
 			credit(&b.Credits, creditsOf(e))
 			p, j := place(e)
-			b.Items = append(b.Items, Bridge{Family: e.Source, Name: name, NameBy: by, State: string(state), Text: *text, At: p, Junction: j})
+			b.Items = append(b.Items, Bridge{Family: e.Source, Origins: authorsOf(e), Name: name, NameBy: by, State: string(state), Text: *text, At: p, Junction: j})
 		case isDetours(e.Source) || e.Detour != nil:
 			if !namesMotorway(road, e) && (e.Detour == nil || e.Detour.Via == nil || !strings.Contains(*e.Detour.Via, road)) {
 				continue
 			}
 			credit(&m.Credits, creditsOf(e))
 			p, j := place(e)
-			d := Detour{Family: e.Source, Title: now.EventTitle(e.Event), Place: CleanRoadEntryText(e.PlaceText, ""), At: p, Junction: j}
+			d := Detour{Family: e.Source, Origins: authorsOf(e), Title: now.EventTitle(e.Event), Place: CleanRoadEntryText(e.PlaceText, ""), At: p, Junction: j}
 			if e.Detour != nil {
 				d.Via, d.VehiclesOnly = e.Detour.Via, e.Detour.VehiclesOnly
 			}
@@ -879,11 +920,11 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 		}
 		credit(&m.Credits, lines)
 		author := e.Source
-		if len(e.Origins) > 0 {
+		if len(e.Origins) > 0 && e.Origins[0] != UnknownAuthor {
 			author = e.Origins[0]
 		}
 		p, j := place(e)
-		m.Items = append(m.Items, AlongMessage{Kind: e.Kind, Family: e.Source, Author: author, Credits: lines, Title: now.EventTitle(e.Event),
+		m.Items = append(m.Items, AlongMessage{Kind: e.Kind, Family: e.Source, Author: author, Origins: authorsOf(e), Credits: lines, Title: now.EventTitle(e.Event),
 			Place: CleanRoadEntryText(e.PlaceText, ""), Detail: e.DetailText, DetailLines: e.DetailLines, DelayS: e.DelayS, Since: e.Since, Until: e.Until,
 			BothDirections: s.bothDirections, Copies: len(s.members), At: p, Junction: j,
 			NoteRow: NoteRowOf(e.Event, e.PlaceText, "", "", s.bothDirections), StreetAt: StreetAsk(e.Event, e.PlaceText)})

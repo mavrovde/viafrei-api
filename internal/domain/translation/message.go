@@ -180,9 +180,15 @@ var abbreviated = regexp.MustCompile(`(?:^|[^\p{L}])(?:\p{L}|zw|bzw|ca|inkl|exkl
 // wholeSentences are a text's sentences with those cut at an abbreviation
 // put together again.
 func wholeSentences(text string) []string {
+	return joined(Sentences(text), func(before, _ string) bool { return abbreviated.MatchString(before) })
+}
+
+// joined are the sentences with each that was cut from the one before it put
+// to it again.
+func joined(in []string, cut func(before, next string) bool) []string {
 	var out []string
-	for _, s := range Sentences(text) {
-		if n := len(out) - 1; n >= 0 && abbreviated.MatchString(out[n]) {
+	for _, s := range in {
+		if n := len(out) - 1; n >= 0 && cut(out[n], s) {
 			out[n] += " " + s
 		} else {
 			out = append(out, s)
@@ -511,6 +517,20 @@ func placeLines(lines []string) int {
 func isPlace(line string) bool {
 	en, ok := placeIn(Normalise(line), roadText.packs["en"])
 	return ok && !roadWord.MatchString(en) && !noNameIn(en)
+}
+
+// PlacePlanOf plans a text that says only where for lang: read whole by the
+// template table, its connectors ("zwischen", "Richtung") in the language's
+// words and its names kept. False when the table does not read it, or leaves
+// it as it is: the names are the publisher's, and no machine is asked.
+func PlacePlanOf(text, lang string) (Plan, bool) {
+	pack, ok := PackOf(lang)
+	de := Normalise(text)
+	if !ok || !isPlace(de) {
+		return Plan{}, false
+	}
+	p := planPlace(de, lang, pack)
+	return p, p.Sentences[0].Template != de
 }
 
 // roadWord is a German word for a part of the road or for what happens on

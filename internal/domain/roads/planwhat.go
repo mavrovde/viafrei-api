@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // RecordCodes are the record and management types the road sources
@@ -189,6 +191,8 @@ type What struct {
 	Code    *string
 	Measure *string
 	Terms   []string
+	// MeasureTranslation is Measure as Plan's texts are translated.
+	MeasureTranslation *translation.Result
 }
 
 // WhatOf is what a plan is, as the platform's entry rule reads it: the

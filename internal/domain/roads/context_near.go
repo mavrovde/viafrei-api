@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // The kinds of road context around a position.
@@ -114,19 +115,27 @@ type ContextQuery struct {
 // ContextEntry is one entry of a kind around a position. Total and Variants
 // count every entry of its kind in the radius.
 type ContextEntry struct {
-	Kind      string
-	Family    string
-	ID        string
-	Variant   *string
-	Name      *string
-	Ref       *string
-	Detail    *string
-	Facts     map[string]any
-	At        geo.Point
-	DistanceM float64
-	SeenAt    time.Time
-	Total     int
-	Variants  map[string]int
+	Kind    string
+	Family  string
+	ID      string
+	Variant *string
+	Name    *string
+	Ref     *string
+	Detail  *string
+	// DetailTranslation is Detail in the message language asked.
+	DetailTranslation *translation.Result
+	Facts             map[string]any
+	At                geo.Point
+	DistanceM         float64
+	SeenAt            time.Time
+	Total             int
+	Variants          map[string]int
+}
+
+// ContextNamed reports whether the words of a kind's entries are the name of a
+// place: a border crossing's, the street a motorway's detour is signed on.
+func ContextNamed(kind string) bool {
+	return kind == "border_crossing" || kind == "motorway_detour"
 }
 
 // Fact is the entry's published fact key as text; nil when it states none.

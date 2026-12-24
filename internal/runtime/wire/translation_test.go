@@ -17,7 +17,7 @@ import (
 func TestTranslationSettingsAreThePlatformsByDefault(t *testing.T) {
 	cfg := config.Defaults()
 	want := translate.Settings{MaxPending: 200, CoolingMax: 20000, TouchedMax: 50000, WaitAsks: 20, Workers: 1, EarlyCalls: 300, AskTime: 5 * time.Second,
-		FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: 400 * time.Millisecond, TouchFlush: time.Minute,
+		NameStreetM: 500, NamePlaceM: 10000, OldestEvery: 5, FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: 400 * time.Millisecond, TouchFlush: time.Minute,
 		DrainTimeout: 5 * time.Second, StatsEvery: 15 * time.Minute}
 	if got := wire.TranslationSettings(cfg); got != want {
 		t.Fatalf("settings %+v", got)
@@ -36,21 +36,21 @@ func TestTheFillRunsOnlyWithATranslatorAndTheWriter(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cfg := config.Defaults()
-	if q, closeFill, err := wire.TranslationFill(ctx, cfg, slog.Default()); q != nil || err != nil {
+	if q, closeFill, err := wire.TranslationFill(ctx, cfg, nil, slog.Default()); q != nil || err != nil {
 		t.Fatalf("off by default: %v %v", q, err)
 	} else {
 		closeFill()
 	}
 	cfg.Translation.TranslatorURL = "http://translator.invalid"
-	if q, _, err := wire.TranslationFill(ctx, cfg, slog.Default()); q != nil || err != nil {
+	if q, _, err := wire.TranslationFill(ctx, cfg, nil, slog.Default()); q != nil || err != nil {
 		t.Fatalf("no writer: %v %v", q, err)
 	}
 	cfg.Translation.WriterURL = config.NewSecret("postgres://w:hidden@%zz/db")
-	if _, _, err := wire.TranslationFill(ctx, cfg, slog.Default()); err == nil || strings.Contains(err.Error(), "hidden") {
+	if _, _, err := wire.TranslationFill(ctx, cfg, nil, slog.Default()); err == nil || strings.Contains(err.Error(), "hidden") {
 		t.Fatalf("a bad writer URL: %v", err)
 	}
 	cfg.Translation.WriterURL = config.NewSecret("postgres://w:hidden@127.0.0.1:1/db")
-	q, closeFill, err := wire.TranslationFill(ctx, cfg, slog.Default())
+	q, closeFill, err := wire.TranslationFill(ctx, cfg, nil, slog.Default())
 	if q == nil || err != nil {
 		t.Fatalf("on: %v %v", q, err)
 	}

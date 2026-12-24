@@ -45,7 +45,7 @@ along_events as materialized (
     cross join lateral (select st_centroid(e.geom) as c) k
    where e.geom is not null
      and e.closed_at is null
-     and e.feed_key = any((` + ruledFamilies("$2::text[]") + `)::text[])
+     and ` + messagesGiven("e", "$2::text[]") + `
      and k.c && l.box
      and st_dwithin(k.c::geography, l.g::geography, $9::float8)
 ),
@@ -82,7 +82,7 @@ road as (
               group by 1
            ) v) end as detour_via,
          case when $10::boolean and e.event_type = 'reroutingManagement' then jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') end as detour_vehicles,
-         ` + twinOf("dp.p", "$11", "$12") + ` as twin_of,
+         ` + twinOf("dp.p", "$11", "$12", "$2::text[]") + ` as twin_of,
          case when $10::boolean then (coalesce(e.entry_static, jsonb_build_object(
     'pri', coalesce(jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod4PrimaryPointLocation.alertCLocation.specificLocation."#text"'),
                     jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod2PrimaryPointLocation.alertCLocation.specificLocation."#text"')),
@@ -131,8 +131,7 @@ road as (
      offset 0) dp
     left join lateral (` + recordTold("e", "dp.p", "$1::timestamptz") + `) told on $10::boolean
    where e.closed_at is null
-     and e.feed_key = any((` + ruledFamilies("$2::text[]") + `)::text[])
-     and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+     and ` + messagesGiven("e", "$2::text[]") + `
      and road_event_in_force_known(e.overall_start, e.overall_end, e.suspended, e.payload, e.valid_windows, $1::timestamptz)
      and ($3::text is null or e.road_number = $3::text)
      and (e.id = any(array(select a.id from along_events a)))

@@ -4,10 +4,13 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -149,5 +152,53 @@ func TestPlaceLorryReadsEachNetworkAroundThePoint(t *testing.T) {
 	}
 	if r, err = st.PlaceLorry(bounded(t), at, nil); err != nil || r.Networks[0].Covered || len(r.Networks[0].Groups) != 0 {
 		t.Errorf("no family: %+v %v", r.Networks[0], err)
+	}
+}
+
+// manyRuns are a ledger as production has it: a few runs of each lorry source
+// among very many of the others, and its statistics.
+var manyRuns = []string{
+	`insert into public.feed_runs (feed_key, started_at, finished_at, status)
+	 select 'busy_' || f, t, t, 'ok' from generate_series(1, 20) f, (select now() - make_interval(mins => m) t from generate_series(1, 1000) m) r`,
+	`analyze public.feed_runs`, //nolint:misspell // the SQL keyword
+}
+
+// TestEveryLorryStatementKeepsItsPlan: a connection plans a network's
+// statement for its first five calls and then keeps one plan, whatever place
+// is asked. Planned on every call, the two empty networks were measured to
+// spend longer on the plan than on the read.
+func TestEveryLorryStatementKeepsItsPlan(t *testing.T) {
+	_, cp := private(t, manyRuns...)
+	fams := roads.LorryFamilies()
+	for _, r := range store.NamedReads() {
+		for _, n := range roads.LorryPlaceNetworks {
+			if r.Name != "api_lorry_place_"+n {
+				continue
+			}
+			t.Run(n, func(t *testing.T) {
+				ctx := bounded(t)
+				c, err := pgx.Connect(ctx, cp.ReaderURL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = c.Close(t.Context()) })
+				if _, err := c.Prepare(ctx, r.Name, r.SQL); err != nil {
+					t.Fatal(err)
+				}
+				for i := range 12 {
+					args := []any{7.0 + float64(i%6), 48.0 + float64(i%5), float64(roads.LorryPlaceRadiusM), roads.LorryPlaceNamed, float64(roads.LorryPlaceCoverageM), fams}
+					if len(r.Types) == 7 {
+						args = append(args, roads.LorryFamiliesOf(n, fams))
+					}
+					if _, err := c.Exec(ctx, r.Name, args...); err != nil {
+						t.Fatal(err)
+					}
+				}
+				var generic, custom int64
+				if err := c.QueryRow(ctx, fmt.Sprintf("select generic_plans, custom_plans from pg_prepared_statements where name = '%s'", r.Name), pgx.QueryExecModeSimpleProtocol).Scan(&generic, &custom); err != nil || custom != 5 || generic != 7 {
+					t.Errorf("%d generic and %d custom plans, %v; want 7 and 5", generic, custom, err)
+				}
+			})
+		}
 	}
 }

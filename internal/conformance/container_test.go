@@ -21,7 +21,8 @@ var (
 
 // dockerfileFindings lists every rule the Dockerfile breaks: an external base
 // image not pinned by digest, a runtime stage that is not distroless,
-// non-root and last, or an ENV/ARG/LABEL naming a secret.
+// non-root and last, no licence label or licence files in it, or an
+// ENV/ARG/LABEL naming a secret.
 func dockerfileFindings(src string) []string {
 	var out []string
 	stages := map[string]bool{}
@@ -51,6 +52,16 @@ func dockerfileFindings(src string) []string {
 	}
 	if !strings.Contains(runtime, `org.opencontainers.image.source="https://github.com/mavrovde/viafrei-api"`) {
 		out = append(out, "the runtime stage has no OCI source label")
+	}
+	if !strings.Contains(runtime, `org.opencontainers.image.licenses="Apache-2.0"`) {
+		out = append(out, "the runtime stage has no licence label")
+	}
+	if !regexp.MustCompile(`(?m)^COPY LICENSE NOTICE /licenses/$`).MatchString(runtime) {
+		out = append(out, "the runtime stage does not carry LICENSE and NOTICE")
+	}
+	if !strings.Contains(src, `go run ./internal/release/licences -goos "$TARGETOS" -goarch "$TARGETARCH" -out /out/licenses ./cmd/viafrei-api`+"\n") ||
+		!regexp.MustCompile(`(?m)^COPY --from=build /out/licenses /licenses/third_party/$`).MatchString(runtime) {
+		out = append(out, "the runtime stage does not carry the licences of what the binary links")
 	}
 	for _, line := range strings.Split(src, "\n") {
 		f := strings.Fields(line)
@@ -87,6 +98,9 @@ func TestDockerfileRulesCanSayNo(t *testing.T) {
 		"no /app healthcheck":                                regexp.MustCompile(`(?m)^HEALTHCHECK.*$`).ReplaceAllString(string(good), ""),
 		"last stage must be runtime":                         string(good) + "\nFROM runtime AS debug\n",
 		"no OCI source label":                                strings.Replace(string(good), "image.source=", "image.origin=", 1),
+		"no licence label":                                   strings.Replace(string(good), `licenses="Apache-2.0"`, `licenses="MIT"`, 1),
+		"not carry LICENSE and NOTICE":                       strings.Replace(string(good), "COPY LICENSE NOTICE", "COPY LICENSE", 1),
+		"licences of what the binary links":                  strings.Replace(string(good), "-out /out/licenses ./cmd/viafrei-api\n", "-out /out/licenses ./cmd/viafrei-api || true\n", 1),
 	} {
 		if bad == string(good) {
 			t.Fatalf("plant for %q changed nothing", want)

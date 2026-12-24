@@ -191,19 +191,21 @@ var (
   limit $4::int offset $5::int`, "text[]", "timestamptz[]", "text[]", "int", "int", "timestamptz")
 	motorwayLos = namedOpaque("api_motorway_measured", `
   with cross_section as (
-    select site_id, road, status, geom, measured_at
-      from (select s.site_id, s.road, s.geom, t.status, t.measured_at, t.last_seen_at
+    select site_id, road, status, geom, measured_at, families
+      from (select s.site_id, s.road, s.geom, t.status, t.measured_at, t.last_seen_at, array[t.source_feed, s.source_feed] as families
            from los_sites s join los_state t on t.site_id = s.site_id
           where s.closed_at is null and s.carriageway = 'hfb' and s.road is not null and s.geom is not null
+            and s.source_feed = any($4::text[]) and t.source_feed = any($4::text[])
             and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and coalesce(t.confidentiality, 'noRestriction') = 'noRestriction') los_now
      where road = any($1::text[])
        and last_seen_at >= $2::timestamptz
        and status in ('freeFlow', 'heavy', 'congested', 'impossible')
   ), by_lane as (
-    select distinct on (l.site_id) l.site_id, l.road, l.status, l.geom, l.measured_at
-      from (select t.site_id, c.road, c.geom, t.status, t.measured_at, t.last_seen_at
+    select distinct on (l.site_id) l.site_id, l.road, l.status, l.geom, l.measured_at, l.families
+      from (select t.site_id, c.road, c.geom, t.status, t.measured_at, t.last_seen_at, array[c.source_feed, t.source_feed, s.source_feed] as families
            from los_lane_state t join los_lane_sites s on s.lane_id = t.lane_id join los_sites c on c.site_id = t.site_id
           where s.closed_at is null and c.closed_at is null and c.carriageway = 'hfb' and c.road is not null and c.geom is not null
+            and c.source_feed = any($4::text[]) and t.source_feed = any($4::text[]) and s.source_feed = any($4::text[])
             and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and coalesce(t.confidentiality, 'noRestriction') = 'noRestriction'
             and coalesce(c.confidentiality, 'noRestriction') = 'noRestriction') l
      where l.road = any($1::text[])
@@ -213,9 +215,9 @@ var (
        and $3::boolean
      order by l.site_id, case l.status when 'impossible' then 0 when 'congested' then 1 when 'heavy' then 2 when 'freeFlow' then 3 end, l.measured_at desc
   ), fresh as (
-    select road, status, geom, measured_at, false as lane_read from cross_section
+    select road, status, geom, measured_at, families, false as lane_read from cross_section
     union all
-    select road, status, geom, measured_at, true as lane_read from by_lane
+    select road, status, geom, measured_at, families, true as lane_read from by_lane
   ), named as (
     select f.road, p.name, min(case f.status when 'impossible' then 0 else 1 end) as rank
       from fresh f
@@ -236,10 +238,11 @@ var (
          count(*) filter (where f.status = 'freeFlow')::int as free,
          count(*) filter (where f.lane_read)::int as lane_sites,
          max(f.measured_at) as measured_at,
-         coalesce((select array_agg(n.name order by n.rank, n.name) from named n where n.road = f.road), '{}') as slow_near
+         coalesce((select array_agg(n.name order by n.rank, n.name) from named n where n.road = f.road), '{}') as slow_near,
+         (select array_agg(distinct x.s collate "C" order by x.s collate "C") from fresh r, unnest(r.families) x(s) where r.road = f.road) as families
     from fresh f
    group by f.road
-   order by f.road`, "text[]", "timestamptz", "boolean")
+   order by f.road`, "text[]", "timestamptz", "boolean", "text[]")
 	motorwayPlans = named("api_motorway_plans_now", `
   select e.feed_key, e.publication_id, e.source_id, e.road_number, e.event_type,
          `+worksName("o.n")+` as name,

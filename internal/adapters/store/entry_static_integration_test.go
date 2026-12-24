@@ -48,7 +48,7 @@ func TestStrategyEntryFactsReadTheStoredHalf(t *testing.T) {
 	now := time.Now()
 	read := func() map[string]string {
 		rows, _ := conn.Query(ctx, `select q.publication_id, q.entry_facts::text from (`+strategySQL(t)+`) q`,
-			[]string{"roadworks_bast", "routing_bab"}, []string{"A99"}, now, now.Add(roads.StrategyPlanDays*24*time.Hour), roads.StrategyPlanMax, roads.StrategyFamilies)
+			[]string{"roadworks_bast", "routing_bab"}, []string{"A99"}, now, now.Add(roads.StrategyPlanDays*24*time.Hour), roads.StrategyPlanMax, roads.StrategyFamilies())
 		out := map[string]string{}
 		var id string
 		var facts *string

@@ -112,6 +112,10 @@
           "jamEnd": null,
           "town": null,
           "autobahnList": null,
+          "scope": "national",
+          "precedence": 1000,
+          "motorwayOperator": false,
+          "plannedOnly": false,
           "state": "10"
         },
         {
@@ -150,6 +154,10 @@
           "jamEnd": null,
           "town": null,
           "autobahnList": null,
+          "scope": "national",
+          "precedence": 1000,
+          "motorwayOperator": false,
+          "plannedOnly": false,
           "state": "10"
         },
         {
@@ -188,6 +196,10 @@
           "jamEnd": null,
           "town": null,
           "autobahnList": null,
+          "scope": "national",
+          "precedence": 1000,
+          "motorwayOperator": false,
+          "plannedOnly": false,
           "state": "10"
         }
       ],
@@ -211,7 +223,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "roads_alpha",
@@ -219,7 +232,8 @@
           "ageS": 150,
           "staleAfterS": 900,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:57:30Z"
+          "lastCheckedAt": "2026-03-29T23:57:30Z",
+          "role": "source"
         }
       ],
       "attribution": [

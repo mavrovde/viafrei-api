@@ -10,6 +10,8 @@ import (
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // Jams is the topic of the jams reported now in the ten largest cities.
@@ -39,13 +41,20 @@ const (
 	jamTwinM = 3000
 )
 
-// NationwideJamFamily is the nationwide police relay: the tile states a
-// count only while it is current.
-const NationwideJamFamily = "nms_events"
+// NationwideJamFamily is the nationwide police relay, empty when no source is
+// one: the tile states a count only while it is current.
+func NationwideJamFamily() string {
+	for _, f := range JamPoliceFamilies() {
+		if answers.Of(f).Police == answers.PoliceRelay {
+			return f
+		}
+	}
+	return ""
+}
 
 // JamPoliceFamilies are the police sources that report jams by point; the
 // relay among them carries the others' messages under their own ids.
-var JamPoliceFamilies = []string{"nms_events", "traffic_bw", "traffic_sh"}
+func JamPoliceFamilies() []string { return answers.Current().Reading(answers.ReadJams) }
 
 // JamMotorwayFamily is the road operator, whose jam warnings count beside
 // the police's.
@@ -55,8 +64,9 @@ const JamMotorwayFamily = "autobahn"
 // are drawn around.
 const JamPlacesFamily = "bkg_gvisys"
 
-// JamRVWDFamily is the source whose note rides with its line.
-const JamRVWDFamily = "traffic_bw"
+// jamNoteLand is the Land whose police source's note rides with its line
+// (JamsFigures.RVWD).
+const jamNoteLand = "08"
 
 // JamCity is one of the ten largest cities: its key, its municipality key
 // and its point.
@@ -190,9 +200,9 @@ func jamQueueKm(text string, length *string) *float64 {
 func foldJams(police []PoliceJamRow, motorway []MotorwayJamRow) (lines []JamLine, twins, relayed int) {
 	// a collator of its own: one is not safe for concurrent use
 	jamCollator := collate.New(language.English)
-	originator := map[string]int{}
+	originator, nationwide := map[string]int{}, NationwideJamFamily()
 	for i, r := range police {
-		if _, ok := originator[r.ID]; !ok && *r.Family != NationwideJamFamily {
+		if _, ok := originator[r.ID]; !ok && *r.Family != nationwide {
 			originator[r.ID] = i
 		}
 	}
@@ -200,7 +210,7 @@ func foldJams(police []PoliceJamRow, motorway []MotorwayJamRow) (lines []JamLine
 	var speaking []int
 	for i, r := range police {
 		into, ok := originator[r.ID]
-		if *r.Family != NationwideJamFamily || !ok {
+		if *r.Family != nationwide || !ok {
 			speaking = append(speaking, i)
 			continue
 		}
@@ -329,7 +339,7 @@ func BuildJams(police []PoliceJamRow, asked []string, motorway []MotorwayJamRow,
 	if len(police) > 0 {
 		current = slices.DeleteFunc(slices.Clone(police[0].CurrentFeeds), func(s string) bool { return !slices.Contains(asked, s) })
 	}
-	if !slices.Contains(current, NationwideJamFamily) {
+	if !slices.Contains(current, NationwideJamFamily()) {
 		return f, Seen{StaleAfter: staleAfter}
 	}
 	head := police[0]
@@ -409,6 +419,6 @@ func BuildJams(police []PoliceJamRow, asked []string, motorway []MotorwayJamRow,
 	if slices.ContainsFunc(f.Cities, func(c JamCityCount) bool { return c.PlaceID != nil }) {
 		f.Families = append(f.Families, JamPlacesFamily)
 	}
-	f.RVWD = slices.Contains(current, JamRVWDFamily)
+	f.RVWD = slices.ContainsFunc(current, func(s string) bool { return answers.Of(s).Land == jamNoteLand })
 	return f, seenAt(head.CheckedAt, staleAfter)
 }

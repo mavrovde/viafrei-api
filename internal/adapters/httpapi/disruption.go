@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -66,6 +67,8 @@ type DisruptionPunctuality struct {
 	StopsSeen        int        `json:"stopsReporting"`
 	ObservedAt       *time.Time `json:"observedAt" nullable:"true" doc:"The newest report counted."`
 	SourceFamily     string     `json:"sourceFamily"`
+	// Modes are the modes counted.
+	Modes []string `json:"modes" doc:"The modes the source counts (bus, tram, ...), where it counts some only; empty when it counts every mode it runs or states none."`
 	// Previous is the trend's earlier count.
 	Previous *PunctualityWindow `json:"previous" doc:"The same count over the window of windowMin minutes before this one, for the trend; null when the source counted no trip in it."`
 }
@@ -174,7 +177,7 @@ func disruptionEnvelope(s *server, ctx context.Context, a features.DisruptionAns
 		data.Punctuality = &DisruptionPunctuality{AreaLevel: p.AreaLevel, AreaCode: p.AreaCode, AreaName: p.AreaName, WindowMin: punctualityWindowMin,
 			TripsObserved: p.TripsObserved, TripsLate: p.TripsLate, TripsSkipping: p.TripsSkipping, TripsUntimed: p.TripsUntimed,
 			MedianWorstDelay: p.MedianWorstDelay, StopsSeen: p.StopsSeen, ObservedAt: utc(p.ObservedAt), SourceFamily: p.Family,
-			LateOverMin: transit.LateOverMin}
+			LateOverMin: transit.LateOverMin, Modes: nonNil(answers.Of(p.Family).PunctualityModes)}
 		if w := p.Previous; w != nil {
 			data.Punctuality.Previous = &PunctualityWindow{TripsObserved: w.TripsObserved, TripsLate: w.TripsLate}
 		}

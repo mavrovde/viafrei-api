@@ -29,7 +29,7 @@ func provenanceRows(filter, lang string) string {
 	return `
 with ` + sourceCTE(true) + `,
 fresh as (` + freshnessRows + `)
-select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, ` + licenceURL("s.licence_code") + `,
+select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, coalesce(` + licenceURL("s.licence_code") + `, s.fact_licence_url),
        s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page, s.website, s.stale_after_s,
        f.data_as_of, f.confirmed_at, ` + familyVersion + `,
        ` + noteArrays(lang) + `

@@ -27,6 +27,54 @@ type Terms struct {
 	// its plan, audience or acceptances (LIC-009): the read contract states
 	// why (for example no_api_terms).
 	HoldReason string
+	// Rows are the kinds of rows the family has that say by themselves which
+	// question they answer (RowsCityWorks and the kinds after it): what it
+	// has rows of decides which answers read it, never its name. It is no
+	// term: the gate does not read it.
+	Rows []string
+}
+
+// The kinds of rows of Terms.Rows.
+const (
+	// RowsStopSurvey are what a survey counted at a stop.
+	RowsStopSurvey = "stop_survey"
+	// RowsRoadEvents are road messages, of any publisher.
+	RowsRoadEvents = "road_messages"
+	// RowsCityWorks are rows of the two stores of the cities' and Länder's
+	// open roadworks portals, which hold planned and running works alone.
+	RowsCityWorks = "city_works"
+	// RowsBorderCrossing and RowsMotorwayDetour are the road context's rows
+	// of these kinds.
+	RowsBorderCrossing = "border_crossing"
+	RowsMotorwayDetour = "motorway_detour"
+	// RowsWebcam, RowsMeasured, RowsMeasuredLanes and RowsPlatform are traffic
+	// cameras, measured traffic at a cross-section and per lane, and the
+	// platforms of stations.
+	RowsWebcam        = "webcam"
+	RowsMeasured      = "measured_traffic"
+	RowsMeasuredLanes = "measured_lanes"
+	RowsPlatform      = "station_platform"
+	// RowsRoadStation are road-weather stations.
+	RowsRoadStation = "road_weather_station"
+	// RowsLorry, followed by a network's key, are rows of the lorry network
+	// of that key, each a table of its own; RowsLongLorry are roads of the
+	// long-lorry network.
+	RowsLorry     = "lorry:"
+	RowsLongLorry = "lorry:long"
+)
+
+// WithRows are named, in their order, and after them the other families of
+// the register that have rows of kind, sorted: a source not known by name
+// is read as soon as its rows are there.
+func WithRows(named []string, register []Terms, kind string) []string {
+	out := slices.Clone(named)
+	for _, t := range register {
+		if slices.Contains(t.Rows, kind) && !slices.Contains(named, t.Family) {
+			out = append(out, t.Family)
+		}
+	}
+	slices.Sort(out[len(named):])
+	return out
 }
 
 // Audience is who a key, a source family or a row is for.
@@ -79,6 +127,9 @@ type profile struct {
 	useClass                    UseClass
 	audience                    Audience
 	sources, accepted, disabled set
+	// every is a plan of every source (Plan.Every) held by one of ViaFrei's
+	// own keys.
+	every bool
 }
 
 func newProfile(plan Plan, audience Audience, accepted []string, disabled []string) profile {
@@ -88,8 +139,12 @@ func newProfile(plan Plan, audience Audience, accepted []string, disabled []stri
 		sources:  setOf(plan.Sources),
 		accepted: setOf(accepted),
 		disabled: setOf(disabled),
+		every:    plan.Every() && audience == AudienceOwn,
 	}
 }
+
+// inPlan reports whether the key's plan includes family.
+func (p profile) inPlan(family string) bool { return p.every || p.sources.has(family) }
 
 // set is a list of names held for lookup.
 type set map[string]struct{}
@@ -134,7 +189,7 @@ func (p profile) decide(t Terms) Refusal {
 	if t.AcceptanceRequired && p.audience != AudienceOwn {
 		return OwnAudienceOnly
 	}
-	if !p.sources.has(t.Family) {
+	if !p.inPlan(t.Family) {
 		return NotInPlan
 	}
 	if len(t.UseClasses) == 0 {
@@ -168,7 +223,7 @@ func NewGate(register []Terms, plan Plan, audience Audience, accepted []string, 
 	for _, t := range register {
 		if r := p.decide(t); r != Allowed {
 			g.refused[t.Family] = r
-			if r == Disabled && p.sources.has(t.Family) {
+			if r == Disabled && p.inPlan(t.Family) {
 				g.off = append(g.off, t.Family)
 			}
 			continue
@@ -259,6 +314,14 @@ type Source struct {
 	// SourceURL is the page the source register names for the family (its
 	// publisher's dataset or offer page); nil when none is recorded.
 	SourceURL *string
+}
+
+// Open is whether every key may read the source for every use, no terms to
+// accept and no hold: only such a source may be answered under another
+// one's name, for a key is then asked for that name alone.
+func (t Terms) Open() bool {
+	return t.HoldReason == "" && !t.AcceptanceRequired && t.Audience == AudiencePublic &&
+		!slices.ContainsFunc([]UseClass{"consumer", "non_commercial", "commercial"}, func(c UseClass) bool { return !slices.Contains(t.UseClasses, c) })
 }
 
 // Answering returns the families of the register that answer for domain:

@@ -31,8 +31,24 @@ func weatherPlatformReads(t *testing.T) map[string]string {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
+	// Each now says which source an English text comes from, which the
+	// platform's had in its text: carried here, as it had one alone.
+	for name, c := range map[string][2]string{
+		"api_motorway_warnings":     {", w.level_source", englishOf},
+		"api_weather_cell_warnings": {", w.level_source", englishOf},
+		"api_weather_warnings_page": {", w.level_source", englishOf},
+		"api_state_events_english":  {"select w.event, e.event", ", '" + englishFamily + "'"},
+	} {
+		if strings.Count(out[name], c[0]) != 1 {
+			t.Fatalf("%s: %q is not once in the frozen statement", name, c[0])
+		}
+		out[name] = strings.Replace(out[name], c[0], c[0]+c[1], 1)
+	}
 	return out
 }
+
+// englishOf is the source of the English text joined as en, empty without one.
+const englishOf = `, case when num_nonnulls(en.en_headline, en.en_description, en.en_instruction, en.en_sha256) > 0 then '` + englishFamily + `' else '' end`
 
 // weatherDomainsSeed plants, beside the seed's warnings, two motorway
 // junctions (A96 960001 and 960005) and two warnings over them in force

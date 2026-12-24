@@ -13,6 +13,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -68,13 +69,15 @@ type StopBoard struct {
 // StopSurvey is what a step-free survey counted at a stop: a count, never
 // a statement that a lift works.
 type StopSurvey struct {
-	Source    string              `json:"source" example:"vbb_haltestellenzugaenge" doc:"The survey's source family (in meta.attribution): bfrk_spnv, bfrk_oepnv, dresden_bf_haltestellen, muenster_bf_haltestellen, vbb_haltestellenzugaenge. Of several surveys listing the stop, a railway station's survey speaks before a stop's, then the city surveys in this order; every survey listing it is credited. Open enumeration."`
+	Source    string              `json:"source" example:"city_survey" doc:"The survey's source family (in meta.attribution)."`
 	Validated *bool               `json:"validated" nullable:"true" doc:"Whether the publisher checked the stop's row; null when it states no data status (the city surveys)."`
 	Lifts     int                 `json:"lifts" minimum:"0" doc:"The lifts the survey counted."`
 	Ramps     int                 `json:"ramps" minimum:"0" doc:"The ramps the survey counted."`
 	Guidance  int                 `json:"guidance" minimum:"0" doc:"The platforms with a tactile guidance strip."`
 	Boarding  *StopSurveyBoarding `json:"boarding,omitempty" doc:"The platforms by the publisher's boarding class; absent when it classed none."`
 	StepFree  *string             `json:"stepFree" nullable:"true" enum:"yes,partial" doc:"The publisher's statement for the whole stop: yes or partial; null when it states none."`
+
+	PublisherName *string `json:"publisherName" nullable:"true" doc:"The name of the survey's publisher; null when none is registered: the source's attribution then names it."`
 }
 
 // StopSurveyBoarding are a stop's platforms by boarding class.
@@ -89,7 +92,7 @@ func stopSurvey(v *transit.Survey) *StopSurvey {
 	if v == nil {
 		return nil
 	}
-	out := &StopSurvey{Source: v.Source, Validated: v.Validated, Lifts: v.Lifts, Ramps: v.Ramps, Guidance: v.Guidance, StepFree: v.StepFree}
+	out := &StopSurvey{PublisherName: optional(answers.Of(v.Source).PublisherName), Source: v.Source, Validated: v.Validated, Lifts: v.Lifts, Ramps: v.Ramps, Guidance: v.Guidance, StepFree: v.StepFree}
 	if b := v.Boarding; b != nil {
 		out.Boarding = &StopSurveyBoarding{Level: b.Level, Limited: b.Limited, None: b.None}
 	}
@@ -108,7 +111,7 @@ type StopAlert struct {
 	Lines          []string   `json:"lines" doc:"The stop's lines the alert names; empty when it names none of them."`
 	Until          *time.Time `json:"until" nullable:"true" doc:"When it ends, as published; null when open-ended."`
 	NamesStop      bool       `json:"namesStop" doc:"True when the alert names one of the stop's own stops; false when it is told the stop only by one of its lines within its Kreis."`
-	SourceFamilies []string   `json:"sourceFamilies" example:"[\"delfi_rt_sa\"]" doc:"The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily."`
+	SourceFamilies []string   `json:"sourceFamilies" example:"[\"service_alerts\"]" doc:"The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily."`
 }
 
 // StopBoardsWindow is the window the boards cover.

@@ -59,9 +59,12 @@ func TestSourcesStateEachFamilysStatus(t *testing.T) {
 			StaleAfter: time.Hour, NeverStale: never, DataAsOf: asOf, Version: name}
 	}
 	old, fresh, later := fixedNow.Add(-2*time.Hour), fixedNow.Add(-time.Minute), fixedNow.Add(time.Hour)
-	f.sources = []provenance.Family{fam("a_grey", nil, true), fam("b_green", &fresh, false), fam("c_red", &old, false), fam("d_later", &later, false)}
-	f.sourcesMeta = features.Answer[struct{}]{Families: f.sources[1:2:2], At: fixedNow}
-	f.sourcesMeta.Families = append(f.sourcesMeta.Families, f.sources[3])
+	fams := []provenance.Family{fam("a_grey", nil, true), fam("b_green", &fresh, false), fam("c_red", &old, false), fam("d_later", &later, false)}
+	f.sourcesMeta = features.Answer[struct{}]{Families: fams[1:2:2], At: fixedNow}
+	f.sourcesMeta.Families = append(f.sourcesMeta.Families, fams[3])
+	for _, v := range fams {
+		f.sources = append(f.sources, features.ListedSource{Family: v, Shown: true})
+	}
 	body := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/sources", bearer).Body.String()
 	for _, want := range []string{`"family":"a_grey"`, `"status":"grey"`, `"family":"b_green"`, `"status":"green"`, `"family":"c_red"`, `"status":"red"`, `"staleAfterS":3600`} {
 		if !strings.Contains(body, want) {
@@ -70,6 +73,37 @@ func TestSourcesStateEachFamilysStatus(t *testing.T) {
 	}
 	if !strings.Contains(body, `"sourceUrl":null,"dataAsOf":null,"status":"grey"`) {
 		t.Errorf("never stale: %s", body)
+	}
+}
+
+// A source states what is held of its terms; what is not held is null, never
+// made up from another field.
+func TestSourcesStateTheirTerms(t *testing.T) {
+	f := everyAnswer()
+	text := func(s string) *string { return &s }
+	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	full := features.ListedSource{Shown: false, DatabaseName: "Network DB",
+		Family: provenance.Family{NeverStale: true, Source: access.Source{Family: "full", Licence: "ODbL 1.0", LicenceURL: "https://example.org/odbl", ShareAlike: true, ShareAlikeOffer: text("https://example.org/export"), AttributionText: "© full"},
+			Notes: []provenance.Note{{Kind: provenance.TranslatedCredit, Text: "Based on full"}}},
+		Legal: provenance.Legal{SourceName: text("Network"), PublisherName: text("City"), TextURL: text("https://example.org/text"), URLKind: text("licence_text"), ChangesNote: text("changed"),
+			NoRedistribution: true, CheckedOn: &day, Notes: []provenance.LegalNote{{Kind: provenance.Condition, Lang: "de", Body: "Nur so."}}},
+		Terms:       []access.TermsText{{Gate: "g", Lang: "de", Body: "Bitte zustimmen.", URL: "https://example.org/terms"}},
+		CreditParts: []features.CreditPart{{Family: "codes", AttributionText: "© codes"}, {Family: "other"}},
+	}
+	bare := features.ListedSource{Shown: true, Family: provenance.Family{NeverStale: true, Source: access.Source{Family: "bare", Licence: "x", LicenceURL: "https://example.org/x"}}}
+	f.sources = []features.ListedSource{bare, full}
+	f.sourcesMeta = features.Answer[struct{}]{At: fixedNow}
+	body := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/sources", bearer).Body.String()
+	for _, want := range []string{
+		`"shown":true,"sourceName":null,"publisherName":null,"databaseName":null,"licenceTextUrl":null,"licenceUrlKind":null,"changesNote":null,"conditions":[],"exportUrl":null,"termsCheckedAt":null,"creditParts":[]`, `"summaryText":null`,
+		`"usage":{"scope":"city","precedence":1000,"role":"reference","motorwayOperator":false,"plannedOnly":false,"programme":false,"strategy":false,"permit":false,"endIsNextRead":false,"timeIsPublication":false,"liveCaveat":false,"basis":"list","mapUse":true,"modes":[]}`, `"mapUse":false`,
+		`"shown":false,"sourceName":"Network","publisherName":"City","databaseName":"Network DB","licenceTextUrl":"https://example.org/text","licenceUrlKind":"licence_text","changesNote":"changed"`,
+		`"conditions":[{"kind":"no_redistribution","text":null,"textLanguage":null,"url":null},{"kind":"accept_terms","text":"Bitte zustimmen.","textLanguage":"de","url":"https://example.org/terms"},{"kind":"verbatim_note","text":"Nur so.","textLanguage":"de","url":null},{"kind":"share_alike","text":"Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: ODbL 1.0.","textLanguage":"de","url":"https://example.org/odbl"}`,
+		`"exportUrl":"https://example.org/export","termsCheckedAt":"2026-11-03","creditParts":[{"family":"codes","attribution":"© codes"},{"family":"other","attribution":null}]`, `"summaryText":"Based on full"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("sources lack %s: %s", want, body)
+		}
 	}
 }
 

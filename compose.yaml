@@ -45,7 +45,7 @@ services:
   # gives the API's read-only role its password. It runs on every start and
   # changes nothing on a database already at the head.
   db-migrate:
-    image: ghcr.io/mavrovde/viafrei-database:0.34.0@sha256:09364741f17df3f3a4336deae4c723a06d9bcfac4ad7a72abe48140a9c56e72b
+    image: ghcr.io/mavrovde/viafrei-database:0.36.1@sha256:8ae1dee5668960f3757331cfb8163f9a0256c1605d436b92632917ff590057f0
     depends_on:
       db:
         condition: service_healthy
@@ -101,7 +101,7 @@ services:
   # defaults for tables it has never seen (with those, the near reads chose
   # parallel plans the analyzed database never does).
   db-seed:
-    image: ghcr.io/mavrovde/viafrei-database:0.34.0@sha256:09364741f17df3f3a4336deae4c723a06d9bcfac4ad7a72abe48140a9c56e72b
+    image: ghcr.io/mavrovde/viafrei-database:0.36.1@sha256:8ae1dee5668960f3757331cfb8163f9a0256c1605d436b92632917ff590057f0
     depends_on:
       db-migrate:
         condition: service_completed_successfully
@@ -155,6 +155,11 @@ services:
       # The per-address limit of keyless requests (RATE-001); the fuzzing
       # scripts switch it off with 0, see docs/rate-limits.md.
       VFAPI_RATELIMIT_ANON_RPS: ${VFAPI_RATELIMIT_ANON_RPS:-1}
+      # No loader runs beside this stack, so nothing states how the sources
+      # are answered and waiting for it (health.answers_wait, 30 minutes)
+      # would keep the API not ready: it serves at once, on the restricting
+      # side, and /readyz still reports source_answers as failed.
+      VFAPI_HEALTH_ANSWERS_WAIT: 0s
     ports:
       # Loopback only. Override API_PUBLISH in .env on a host without IPv6 loopback.
       - "${API_PUBLISH:-[::1]:8080}:8080"

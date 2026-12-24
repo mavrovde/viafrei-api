@@ -41,6 +41,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/perf"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -72,6 +73,7 @@ var (
 // TestMain starts PostGIS, adds day partitions beside the default ones and
 // loads the fixtures: all setup, outside every test body.
 func TestMain(m *testing.M) {
+	answerseed.Use()
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), pgtest.SetupBound)
 	loadErr = loadFixtures(ctx)

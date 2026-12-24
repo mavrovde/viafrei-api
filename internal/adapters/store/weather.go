@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
@@ -27,17 +27,21 @@ import (
 // (weather_warnings_live_area_geom): the read contract's view cast the area
 // to geometry(MultiPolygon,4326), an expression no index holds, and read
 // every open warning's area on prod (1.4 s a call).
-var warningPlaced = `from domains.weather_warnings w
-` + warningPlacedWhere
+func warningPlaced(names string) string {
+	return `from domains.weather_warnings w
+` + warningPlacedWhere(names)
+}
 
 // warningPlacedWhere is warningPlaced's condition, for a read that joins
 // more to the warning first.
-var warningPlacedWhere = `where w.closed_at is null and w.valid_from is not null
+func warningPlacedWhere(names string) string {
+	return `where w.closed_at is null and w.valid_from is not null
   and w.closed_reason is distinct from 'withdrawn'
-  and ` + warningOfFamilies("w", "$1") + `
+  and ` + warningOfFamilies("w", "$1", names) + `
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
   and w.geom is not null and w.geom && (select st_setsrid(st_makepoint($4::float8, $3::float8), 4326))
   and st_intersects(w.geom::geography, (select st_setsrid(st_makepoint($4::float8, $3::float8), 4326)::geography))`
+}
 
 // warningHazard is the hazard of the warning aliased w, by its DWD event, as
 // the platform maps it.
@@ -48,11 +52,13 @@ const warningHazard = `case when w.event ~* 'gewitter' then 'thunderstorm'
   when w.event ~* 'frost' then 'frost' when w.event ~* 'uv' then 'uv' else 'other' end`
 
 // warningColumns are a warning's columns, as scanWarning reads them.
-var warningColumns = `select 'dwd:' || w.id warning_id, ` + warningFamily("w") + ` source_feed, ` + warningHazard + ` hazard, w.level::int warning_level,
+func warningColumns(names string) string {
+	return `select 'dwd:' || w.id warning_id, ` + warningFamily("w", names) + ` source_feed, ` + warningHazard + ` hazard, w.level::int warning_level,
        coalesce(w.severity, w.level::text), 'Deutscher Wetterdienst', coalesce(w.headline, w.event),
        'de', w.valid_from, w.valid_to, coalesce(w.area_desc, ''), w.warncell_id, w.event, w.identifier, w.published_at,
        w.description, w.instruction, w.urgency, w.certainty, en.en_headline, en.en_description, en.en_instruction,
-       ` + descriptionUnaltered("w") + `, ` + englishUnaltered + `, w.level_source`
+       ` + descriptionUnaltered("w") + `, ` + englishUnaltered + `, w.level_source, coalesce(en.en_family, '')`
+}
 
 // descriptionUnaltered is whether the description of the warning aliased a
 // is, provably, the text the issuer published, as the platform judges it
@@ -77,57 +83,43 @@ const englishUnaltered = `coalesce(coalesce(en.en_sha256, '') <> '' and (coalesc
 // issue, window, cell and event code II, as the platform's
 // weather_warning_english did), the newest by issue, read only while the
 // English source is among the families ($1). No match is NULLs.
-var warningEnglish = `left join lateral (select e.headline en_headline, e.description en_description, e.instruction en_instruction,
-         e.content_sha256 en_sha256
+func warningEnglish(names string) string {
+	return `left join lateral (select e.headline en_headline, e.description en_description, e.instruction en_instruction,
+         e.content_sha256 en_sha256, ` + warningFamily("e", names) + ` en_family
     from domains.weather_warnings_en e
-   where '` + englishWarnings + `' = any((select $1::text[])::text[]) and e.closed_at is null
+   where ` + warningOfFamilies("e", "$1", names) + ` and e.closed_at is null
      and e.sent_at = w.published_at and e.valid_from = w.valid_from and e.valid_to is not distinct from w.valid_to
      and e.warncell_ids ? w.warncell_id and e.event_ii = w.event_code_ii
    order by e.sent_at desc nulls last
    limit 1) en on true
 `
-
-// englishWarnings is the source family of the DWD's English warnings.
-const englishWarnings = "dwd_warnings_en"
-
-// warningSources are the DWD warnings' sources the API names by another
-// family than their id. The warnings are the domain tables': the German ones
-// in domains.weather_warnings, the DWD's own English text in
-// domains.weather_warnings_en, each row owned by its source (source_id). The
-// API names a warning's family as it did when the platform's tables carried
-// it (source_feed): these two by this table, any other source by its id.
-var warningSources = []struct{ source, family string }{
-	{"dwd-warnungen-gemeinden", germanWarnings},
-	{"dwd-cap-en", englishWarnings},
 }
 
-// germanWarnings is the source family of the DWD's German warnings.
-const germanWarnings = "dwd_warnings"
-
-// warningFamily is the family of the warning row aliased a, by its source
-// (warningSources).
-func warningFamily(a string) string {
-	out := "coalesce(case " + a + ".source_id"
-	for _, m := range warningSources {
-		out += " when '" + m.source + "' then '" + m.family + "'"
-	}
-	return out + " end, " + a + ".source_id)"
+// warningFamily is the family of the warning row aliased a: the name its
+// source (source_id) is answered by, else the source's own. names is the
+// jsonb parameter of the names (Store.sourceNames), as an object by source.
+func warningFamily(a, names string) string {
+	return "coalesce((select " + names + "::jsonb) ->> " + a + ".source_id, " + a + ".source_id)"
 }
 
 // warningOfFamilies is the condition that the warning row aliased a is of a
-// family the text[] parameter p names (warningFamily): a source
-// warningSources names, of its family, or another source, by its id. The
-// sources are one array, read once, so the owner key's index holds it.
-func warningOfFamilies(a, p string) string {
-	values := make([]string, len(warningSources))
-	sources := make([]string, len(warningSources))
-	for i, m := range warningSources {
-		values[i] = "('" + m.source + "', '" + m.family + "')"
-		sources[i] = "'" + m.source + "'"
+// family the text[] parameter p names (warningFamily). The sources are one
+// array, read once, so the owner key's index holds it.
+func warningOfFamilies(a, p, names string) string {
+	fams, all := "(select "+p+"::text[])::text[]", "(select "+names+"::jsonb)"
+	return a + ".source_id = any(array(select m.key from jsonb_each_text(" + all + ") m where m.value = any(" + fams + ")" +
+		" union all select f.f from unnest(" + fams + ") f(f) where not " + all + " ? f.f))"
+}
+
+// sourceNames are the names sources are answered by where they are not their
+// own (answers.Set.Names), of the last read of the register: the parameter
+// names of the warnings' statements. They are kept with the set, so values
+// lost from the database take no warning away.
+func (s *Store) sourceNames() string {
+	if set := s.answersUse.Load(); set != nil {
+		return set.Names()
 	}
-	fams := "(select " + p + "::text[])::text[]"
-	return a + ".source_id = any(array(select m.s from (values " + strings.Join(values, ", ") + ") m(s, f) where m.f = any(" + fams + ")" +
-		" union all select f.f from unnest(" + fams + ") f(f) where f.f not in (" + strings.Join(sources, ", ") + ")))"
+	return answers.Current().Names()
 }
 
 // warningsPage reads the placed warnings in force at now or starting before
@@ -136,22 +128,22 @@ func warningOfFamilies(a, p string) string {
 // kept, $7 whether the unmapped ones are kept, $8 every mapped hazard, $9
 // the limit. Every parameter is read through a subquery, so the plan cache
 // keeps the generic plan.
-var warningsPage = named("api_weather_warnings_page", warningColumns+`
+var warningsPage = named("api_weather_warnings_page", warningColumns("$11")+`
 from domains.weather_warnings w
-`+warningEnglish+warningPlacedWhere+`
+`+warningEnglish("$11")+warningPlacedWhere("$11")+`
   and w.valid_from < (select $10::timestamptz)
   and w.level >= (select $5::int)
   and (`+warningHazard+` = any((select $6::text[])::text[])
        or ((select $7::bool) and not `+warningHazard+` = any((select $8::text[])::text[])))
 order by warning_level desc, w.valid_from, warning_id
-limit (select $9::bigint)`, "text[]", "timestamptz", "float8", "float8", "int", "text[]", "bool", "text[]", "bigint", "timestamptz")
+limit (select $9::bigint)`, "text[]", "timestamptz", "float8", "float8", "int", "text[]", "bool", "text[]", "bigint", "timestamptz", "jsonb")
 
 // warningsHere reads every placed warning, whatever the floor and the
 // hazards keep: its level, whether it is in force, and its next start or
 // end after now.
 var warningsHere = named("api_weather_warnings_here", `select 'dwd:' || w.id, w.level::int, w.valid_from <= (select $2::timestamptz),
   case when w.valid_from > (select $2::timestamptz) then w.valid_from else w.valid_to end
-`+warningPlaced, "text[]", "timestamptz", "float8", "float8")
+`+warningPlaced("$5"), "text[]", "timestamptz", "float8", "float8", "jsonb")
 
 // levelOf refuses a stored level outside 0 to 4 rather than re-grading it
 // (FR-WEATHER-002); the error names the warning.
@@ -174,9 +166,9 @@ func scanWarning(r pgx.CollectableRow) (weather.Warning, error) {
 	err := r.Scan(&v.ID, &v.Family, &hazard, &level, &v.LevelName, &v.Issuer, &v.Headline,
 		&v.TextLanguage, &v.From, &until, &v.AreaName, &v.CellID, &v.Event, &v.Identifier, &v.Published,
 		&v.Description, &v.Instruction, &v.Urgency, &v.Certainty, &en.Headline, &en.Description, &en.Instruction,
-		&v.Unaltered, &en.Unaltered, &v.LevelSource)
+		&v.Unaltered, &en.Unaltered, &v.LevelSource, &en.Family)
 	if en.Headline != nil || en.Description != nil || en.Instruction != nil {
-		en.Family, v.English = englishWarnings, &en
+		v.English = &en
 	}
 	v.Hazard, v.From = weather.MapHazard(hazard), v.From.UTC()
 	if v.Published != nil {
@@ -214,7 +206,7 @@ func (s *Store) WarningsAt(ctx context.Context, q weather.Query, families []stri
 	// nothing the caller holds is written after a read past its deadline.
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (weather.Scope, error) {
 		var out weather.Scope
-		rows, _ := run(ctx, tx, warningsPage, families, now, q.At.Lat, q.At.Lon, int(q.MinLevel), hazards, other, every, q.Limit+1, now.Add(q.LookAhead))
+		rows, _ := run(ctx, tx, warningsPage, families, now, q.At.Lat, q.At.Lon, int(q.MinLevel), hazards, other, every, q.Limit+1, now.Add(q.LookAhead), s.sourceNames())
 		var err error
 		if out.Warnings, err = pgx.CollectRows(rows, scanWarning); err != nil {
 			return out, err
@@ -225,7 +217,7 @@ func (s *Store) WarningsAt(ctx context.Context, q weather.Query, families []stri
 			inForce bool
 			next    *time.Time
 		)
-		rows, _ = run(ctx, tx, warningsHere, families, now, q.At.Lat, q.At.Lon)
+		rows, _ = run(ctx, tx, warningsHere, families, now, q.At.Lat, q.At.Lon, s.sourceNames())
 		_, err = pgx.ForEachRow(rows, []any{&id, &level, &inForce, &next}, func() error {
 			if next != nil && (out.NextChange == nil || next.Before(*out.NextChange)) {
 				t := next.UTC()
@@ -333,7 +325,7 @@ func ruledFamilies(expr string) string {
 func openFamilies(expr string) string {
 	return ruledFamilies(expr) + `
    and not exists (select from public.source_facts o where o.source_id = x.f and not coalesce(o.facts @>
-       '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+       '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "hold_reason": null, "origin_restriction": null},
          "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}', false))`
 }
 

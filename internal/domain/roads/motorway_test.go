@@ -126,10 +126,10 @@ func TestMotorwayQuery(t *testing.T) {
 	req.Covers(t, "FR-ROAD-003")
 	now := at("2026-11-25T08:00:00Z")
 	q, ok := roads.MotorwayQueryOf("A1", 5, now, []string{"autobahn", "roadworks_akd", "los_nrw", "los_nrw_sites", "los_nrw_lanes"})
-	if !ok || !q.Measured || q.Lanes || !slices.Equal(q.Plans, []string{"roadworks_akd"}) || q.Road != "A1" || q.Limit != 5 || !q.Now.Equal(now) {
+	if !ok || !slices.Equal(q.Measured, []string{"los_nrw", "los_nrw_sites"}) || !slices.Equal(q.Lanes, []string{"los_nrw_lanes"}) || !slices.Equal(q.Plans, []string{"roadworks_akd"}) || q.Road != "A1" || q.Limit != 5 || !q.Now.Equal(now) {
 		t.Errorf("%+v %v", q, ok)
 	}
-	if q, ok = roads.MotorwayQueryOf("A1", 5, now, []string{"los_nrw"}); ok || q.Measured || len(q.Plans) != 0 {
+	if q, ok = roads.MotorwayQueryOf("A1", 5, now, []string{"r1"}); ok || len(q.Measured) != 0 || len(q.Plans) != 0 {
 		t.Errorf("none: %+v %v", q, ok)
 	}
 	if !roads.JamUsualFrom(now).Equal(now.Add(-(8*7*24 + 2) * time.Hour)) {
@@ -174,7 +174,7 @@ func TestMotorwayAnswer(t *testing.T) {
 	}
 	usual := []roads.JamUsualRow{{I: 1, WeeksObserved: 8, WeeksWithJam: 3, HowCases: 9, HowFrom: ptr(1), HowTo: ptr(3)}, {I: 1}, {I: 2, WeeksObserved: 3, HowCases: 9, HowFrom: ptr(0), HowTo: ptr(2)}}
 	read := roads.MotorwayRead{Tick: now, Events: []roads.MotorwayEventRow{jam, other, works}, Lamp: []roads.MotorwayEventRow{jam, other, works},
-		Measured: &roads.Measured{Sites: 2, LaneSites: 1}, JamTicks: ticks, JamUsual: usual}
+		Measured: &roads.Measured{Sites: 2, LaneSites: 1, Families: []string{"los_nrw", "los_nrw_sites", "los_nrw_lanes", "los_nrw_lane_sites"}}, JamTicks: ticks, JamUsual: usual}
 	a := roads.MotorwayAnswerOf(read, 4, now)
 	if len(a.Entries) != 3 || a.Entries[2].Jam != nil || a.Entries[2].Phase.Start == nil || len(a.Plans) != 0 ||
 		!slices.Equal(a.Families, []string{"los_nrw", "los_nrw_sites", "los_nrw_lanes", "los_nrw_lane_sites"}) || a.LampReasonsTotal != 3 {
@@ -204,7 +204,7 @@ func TestMotorwayAnswer(t *testing.T) {
 		t.Errorf("other trend %+v %+v", k.Trend, k.Usual)
 	}
 	// Fewer sweeps, a measured state without lanes, a plan, and the usual verdict.
-	read.JamTicks, read.Measured = ticks[:2], &roads.Measured{Sites: 1}
+	read.JamTicks, read.Measured = ticks[:2], &roads.Measured{Sites: 1, Families: []string{"los_nrw", "los_nrw_sites"}}
 	read.Plans = []roads.PlanNow{{Family: "roadworks_akd"}, {Family: "roadworks_akd"}}
 	read.JamUsual = []roads.JamUsualRow{{I: 1, WeeksObserved: 4, WeeksWithJam: 2, HowCases: 8, HowFrom: ptr(2), HowTo: ptr(1)}}
 	now = at("2026-11-25T10:00:00Z")

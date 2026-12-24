@@ -198,6 +198,18 @@ CREATE OR REPLACE FUNCTION vf_test.ensure_register(p_source text, p_attribution 
   on conflict (source_id) do nothing
 $$;
 
+-- An older source beside the fixture's own, under its register row; nothing
+-- where the register has no such row or the source is registered already.
+CREATE OR REPLACE FUNCTION vf_test.seed_older(p_source text, p_register text) RETURNS void LANGUAGE sql AS $$
+  insert into public.feed_source_links (feed_key, source_id)
+  select p_source, r.source_id from public.source_register r
+   where r.source_id = p_register and not exists (select from public.feed_catalog c where c.feed_key = p_source)
+  on conflict (feed_key) do nothing;
+  insert into public.feed_catalog (feed_key, provider, display_name, licence_id)
+  select p_source, 'test', r.attribution_text, r.source_id from public.source_register r where r.source_id = p_register
+  on conflict (feed_key) do nothing
+$$;
+
 -- ------------------------------------------------------------------ register
 
 CREATE OR REPLACE FUNCTION vf_test.seed_publisher() RETURNS trigger LANGUAGE plpgsql AS $$

@@ -86,7 +86,7 @@ func (f *askedFeatures) CityTraffic(_ context.Context, _ access.Record, q roads.
 }
 
 func (f *askedFeatures) RoadContext(_ context.Context, _ access.Record, q roads.ContextQuery) (features.RoadContextAnswer, error) {
-	f.asked = fmt.Sprintf("%d %v %+v", q.Limit, q.CameraM, q.Rules)
+	f.asked = fmt.Sprintf("%d %v %+v %+v", q.Limit, q.CameraM, q.Rules, q.Others)
 	return features.RoadContextAnswer{}, nil
 }
 

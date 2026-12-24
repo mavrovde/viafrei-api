@@ -102,6 +102,8 @@ services:
       VFAPI_AUTH_PEPPER: ${VFAPI_AUTH_PEPPER:?set VFAPI_AUTH_PEPPER (scripts/load-test.sh does)}
       VFAPI_AUTH_KEY_CACHE_TTL: 10m
       VFAPI_RATELIMIT_ANON_RPS: "0"
+      # As api's in compose.yaml, which this instance does not extend.
+      VFAPI_HEALTH_ANSWERS_WAIT: 0s
       # Its own name, so the runner counts the storage connections of api
       # alone against db.pool_max + db.keeper_pool_max + db.status_pool_max
       # (NFR-CAP-002).

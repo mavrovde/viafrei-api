@@ -72,8 +72,8 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 	planMessage = func(lines []string, lang string, names translation.NameSet) translation.Plan {
 		return translation.PlanOf(strings.Join(lines, " "), lang, names)
 	}
-	defer func(p func(string, string, translation.NameSet) translation.Plan) { planWhole = p }(planWhole)
-	planWhole = translation.PlanOf
+	defer func(p func([]string, string, string, translation.NameSet) []translation.Plan) { planHeld = p }(planHeld)
+	planHeld = func([]string, string, string, translation.NameSet) []translation.Plan { return nil }
 	for _, c := range g.States {
 		m := g.Messages[c.Message]
 		row := translation.Row{Road: str(m.Item.Road), Place: str(m.Place), Junction: str(m.Item.Junction),

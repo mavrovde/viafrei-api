@@ -15,7 +15,9 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/oascheck"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -59,6 +61,12 @@ func checkContract(t *testing.T, method, target string, w *httptest.ResponseReco
 // when it does not load, and prints the operation × status coverage of the
 // handler tests after them.
 func TestMain(m *testing.M) {
+	// The seeded sources, and two invented ones: one states every fact.
+	answerseed.Use(
+		answers.Registered{Source: "invented_stated", Publisher: "City of Example", Answers: []byte(`{"scope": "national", "duplicate_rank": 3, "motorway_operator": true, "plan": "plans_only",
+			"by_location_code": true, "strategy": true, "units": "number", "punctuality_modes": ["bus"], "no_map": true, "since_year": 2015, "streets_named": true,
+			"name_is_key": true, "role": "sweep", "list_kind": "check_log", "publisher_name": "Another"}`)},
+		answers.Registered{Source: "invented_second", Answers: []byte(`{"publisher_name": "Second"}`)})
 	var err error
 	if doc, err = loadContract(); err != nil {
 		fmt.Fprintln(os.Stderr, "the contract (api/openapi.json) does not load:", err)

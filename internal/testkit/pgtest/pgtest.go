@@ -45,6 +45,7 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/baseseed"
 )
 
@@ -193,7 +194,8 @@ func (db *DB) imageAddress(ctx context.Context, containerIP func(context.Context
 // Seed writes rows, statements of the form `insert into vf_seed.<relation>
 // (<columns>) values ...` in the read contract's own names, into the
 // database's platform tables through the test seed (baseseed): a test reads
-// them back with the API's own statements, as production would.
+// them back with the API's own statements, as production would. The sources it
+// registers are answered as the seed states them (answerseed).
 func (db *DB) Seed(ctx context.Context, rows string) error {
 	return SeedWith(ctx, db.OwnerURL, rows)
 }
@@ -208,7 +210,7 @@ func SeedWith(ctx context.Context, dbURL, rows string) error {
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 	// One simple query is one transaction: the statements commit together.
-	if _, err := conn.Exec(ctx, baseseed.Script(seedName, rows)); err != nil {
+	if _, err := conn.Exec(ctx, baseseed.Script(seedName, rows)+"\n"+answerseed.SQL()); err != nil {
 		return fmt.Errorf("pgtest: seed: %w", err)
 	}
 	return nil
@@ -324,7 +326,7 @@ func (db *DB) finish(ctx context.Context, connString func(context.Context, ...st
 
 // passwords sets the password of each role, as the image's roles step does
 // in production from its secret files, and installs the test seed's
-// staging tables (baseseed).
+// staging tables (baseseed) and how the sources are answered (answerseed).
 func passwords(ctx context.Context, ownerURL, readerPassword, accessPassword string) error {
 	conn, err := connect(ctx, ownerURL)
 	if err != nil {
@@ -337,7 +339,7 @@ func passwords(ctx context.Context, ownerURL, readerPassword, accessPassword str
 		}
 	}
 	// The seed's staging tables and triggers, so every copy can plant rows.
-	if _, err := conn.Exec(ctx, baseseed.Triggers()); err != nil {
+	if _, err := conn.Exec(ctx, baseseed.Triggers()+"\n"+answerseed.SQL()); err != nil {
 		return fmt.Errorf("install the test seed: %w", err)
 	}
 	return nil

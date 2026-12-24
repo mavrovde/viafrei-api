@@ -108,7 +108,7 @@ func TestTheLampsReferenceMovesWithWhatAJunctionsStateIsDerivedFrom(t *testing.T
 	// The fingerprint read on every versions read: the location code list
 	// and the gazetteer are not probed, and reach it within
 	// db.reference_versions_ttl (TestTheReferenceFingerprintsAreReadWhenTheirRowsMove).
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	conn, err := cp.Owner(bounded(t))
 	if err != nil {
 		t.Fatal(err)

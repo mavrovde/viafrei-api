@@ -37,15 +37,15 @@ func TestContextAlongPlacesTheStandingDetours(t *testing.T) {
 	}
 	exits := []Junction{{ID: "58:1:11", Name: "Karlsruhe-Durlach"}, {ID: "58:1:13", Name: "Offenbacher Kreuz"}}
 	r := ContextRead{Register: reg, Exits: exits, Standing: []StandingRow{
-		{UNumber: "U 1", FromNo: no("47"), ToNo: no("52"), To: no("AK Offenbacher Kreuz")},
-		{UNumber: "U 2", FromNo: no("60"), ToNo: no("52"), To: no("Offenbach Mitte")},
-		{UNumber: "U 3", FromNo: no(" "), ToNo: no("52")},
-		{UNumber: "U 4", FromNo: no("99"), To: no("x")},
-		{UNumber: "U 5", ToNo: no("52"), To: no("AK Offenbacher Kreuz")},
+		{Family: "bw_bedarfsumleitungen", UNumber: "U 1", FromNo: no("47"), ToNo: no("52"), To: no("AK Offenbacher Kreuz")},
+		{Family: "bw_bedarfsumleitungen", UNumber: "U 2", FromNo: no("60"), ToNo: no("52"), To: no("Offenbach Mitte")},
+		{Family: "bw_bedarfsumleitungen", UNumber: "U 3", FromNo: no(" "), ToNo: no("52")},
+		{Family: "bw_bedarfsumleitungen", UNumber: "U 4", FromNo: no("99"), To: no("x")},
+		{Family: "bw_bedarfsumleitungen", UNumber: "U 5", ToNo: no("52"), To: no("AK Offenbacher Kreuz")},
 	}}
 	_, d := ContextAlong(r)
 	s := d.Standing
-	if d.Outcome != OutcomeOK || len(s) != 5 || !slices.Equal(d.Credits, []string{BWDetourFamily}) {
+	if d.Outcome != OutcomeOK || len(s) != 5 || !slices.Equal(d.Credits, []string{"bw_bedarfsumleitungen"}) {
 		t.Fatalf("part %+v", d)
 	}
 	if s[0].FromEnd == nil || s[0].FromEnd.ID != "58:1:11" || s[0].ToEnd == nil || s[0].ToEnd.ID != "58:1:13" || s[0].Junction.ID != "58:1:11" {

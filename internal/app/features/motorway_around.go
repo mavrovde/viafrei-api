@@ -375,14 +375,20 @@ func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate acc
 		return slices.ContainsFunc(reg, func(t access.Terms) bool { return t.Family == f })
 	}
 	partial := false
-	if gate.Permits(roads.WebcamsFamily) {
-		read, err := s.repos.Motorways.MotorwayWebcams(ctx, road)
+	var webcams []string
+	for _, f := range access.WithRows(roads.WebcamFamilies(), reg, access.RowsWebcam) {
+		if gate.Permits(f) {
+			webcams = append(webcams, f)
+		} else {
+			partial = partial || withheld(f)
+		}
+	}
+	if len(webcams) > 0 {
+		read, err := s.repos.Motorways.MotorwayWebcams(ctx, road, webcams)
 		if err != nil {
 			return nil, false, err
 		}
 		in.Rows = append(in.Rows, roads.AroundCameraRows(roads.WebcamsOf(read, now))...)
-	} else {
-		partial = withheld(roads.WebcamsFamily)
 	}
 	if len(weather) > 0 {
 		read, err := s.repos.Motorways.MotorwayRoadWeather(ctx, road, weather, now, now.Add(-s.set.Road.Current), now.Add(s.set.Road.LookAhead), now.Add(-s.set.MotorwayRuns.Unavailable))
@@ -393,7 +399,7 @@ func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate acc
 		in.Rows, in.Slippery = append(in.Rows, rows...), slip
 	}
 	var readable []string
-	for _, f := range roads.MessageFamilies {
+	for _, f := range roads.MessageFamilies() {
 		if gate.Permits(f) {
 			readable = append(readable, f)
 		} else {

@@ -37,10 +37,10 @@ order by s.category, s.name, g.slug`, "text[]")
 var mapWeatherDistricts = named("api_map_weather_districts", `
 select substring(w.warncell_id collate "C" from 2 for 5), max(w.level::int)::int,
        coalesce(array_agg(distinct w.event order by w.event) filter (where w.event is not null), '{}'),
-       array_agg(distinct `+warningFamily("w")+` order by `+warningFamily("w")+`)
-`+warningsInForceOf+`
+       array_agg(distinct `+warningFamily("w", "$3")+` order by `+warningFamily("w", "$3")+`)
+`+warningsInForceOf("$3")+`
 group by 1
-order by 1`, "text[]", "timestamptz")
+order by 1`, "text[]", "timestamptz", "jsonb")
 
 // mapWeatherNext is when the districts of mapWeatherDistricts next change
 // with the clock alone: the earliest start after $2, or end, of a warning
@@ -53,10 +53,10 @@ order by 1`, "text[]", "timestamptz")
 var mapWeatherNext = named("api_map_weather_next", `
 select least(
   (select min(w.valid_from)
-   `+warningsOpenOf+`
+   `+warningsOpenOf("$3")+`
      and w.valid_from > (select $2::timestamptz)),
   (select min(w.valid_to)
-   `+warningsInForceOf+`))`, "text[]", "timestamptz")
+   `+warningsInForceOf("$3")+`))`, "text[]", "timestamptz", "jsonb")
 
 // MapRailStations returns the live map's railway stations of the families
 // (mapRailStations).
@@ -82,7 +82,7 @@ type weatherDistrictsRead struct {
 func (s *Store) MapWeatherDistricts(ctx context.Context, families []string, now time.Time) ([]weather.District, *time.Time, error) {
 	v, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (weatherDistrictsRead, error) {
 		var out weatherDistrictsRead
-		rows, _ := run(ctx, tx, mapWeatherDistricts, families, now)
+		rows, _ := run(ctx, tx, mapWeatherDistricts, families, now, s.sourceNames())
 		var err error
 		if out.districts, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (weather.District, error) {
 			var d weather.District
@@ -90,7 +90,7 @@ func (s *Store) MapWeatherDistricts(ctx context.Context, families []string, now 
 		}); err != nil {
 			return out, err
 		}
-		if err := runRow(ctx, tx, mapWeatherNext, families, now).Scan(&out.next); err != nil {
+		if err := runRow(ctx, tx, mapWeatherNext, families, now, s.sourceNames()).Scan(&out.next); err != nil {
 			return out, err
 		}
 		if out.next != nil {

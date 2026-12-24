@@ -20,6 +20,7 @@ import (
 // otherReads are the register's reads the pass does not make.
 type otherReads = interface {
 	Feeding(ctx context.Context, dataset provenance.Dataset, families []string) ([]string, error)
+	SourceLegal(ctx context.Context, families []string) ([]provenance.Legal, error)
 	TermsTexts(ctx context.Context, gates []string) ([]access.TermsText, error)
 }
 
@@ -36,7 +37,7 @@ func (r *earlyRegister) Register(context.Context) ([]access.Terms, error) {
 	all := []access.UseClass{"consumer"}
 	return []access.Terms{
 		{Family: "nms_events", Domain: "roads", UseClasses: all, Version: "v1"},
-		{Family: "traffic_berlin", Domain: "roads", UseClasses: all, Version: "v1"},
+		{Family: "left_untranslated", Domain: "roads", UseClasses: all, Version: "v1"},
 		{Family: "norderstedt-baustellen", Domain: "roads", UseClasses: all, Version: "v1"},
 		{Family: "traffic_sh", Domain: "roads", UseClasses: all, Version: "v1", HoldReason: "no_api_terms"},
 	}, r.err
@@ -47,7 +48,7 @@ func (r *earlyRegister) Provenance(context.Context, []string, string) ([]provena
 }
 
 var earlySite = access.Record{Audience: access.AudienceOwn, Plan: access.Plan{UseClass: "consumer", Scopes: []access.Scope{"roads:read"},
-	Sources: []string{"nms_events", "traffic_berlin", "norderstedt-baustellen", "traffic_sh"}}}
+	Sources: []string{"nms_events", "left_untranslated", "norderstedt-baustellen", "traffic_sh"}}}
 
 var earlySet = EarlySettings{Languages: 2, Every: time.Millisecond, Window: 30 * time.Minute, Messages: 50, Memory: 6 * time.Hour}
 
@@ -57,7 +58,7 @@ func earlyService(c *cacheFake, f *fillFake, r *earlyRegister, set EarlySettings
 	var log bytes.Buffer
 	at := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 	s := New(Repositories{Register: r, Translations: c, TranslationFill: f},
-		Settings{UntranslatedFamilies: []string{"traffic_berlin"}, StreetNearM: 150, StreetReads: 2, Early: set}, func() time.Time { return at }).
+		Settings{StreetNearM: 150, StreetReads: 2, Early: set}, func() time.Time { return at }).
 		WithLogger(slog.New(slog.NewTextHandler(&log, nil)))
 	for _, l := range langs {
 		s.translateSituations(WithMessageLanguage(context.Background(), l), []roads.Situation{{Family: "nms_events", Description: text("Achtung, Tiere am Rastplatz.")}}, "")
@@ -88,7 +89,7 @@ func TestNewMessagesAreHandedOverBeforeTheyAreShown(t *testing.T) {
 	news := []roads.Situation{
 		message("m:1:1", "nms_events", "Achtung, Tiere am Rastplatz."),
 		message("m:1:2", "nms_events", "Die A1 ist gesperrt."),
-		message("m:1:3", "traffic_berlin", "Die A1 ruht."),
+		message("m:1:3", "left_untranslated", "Die A1 ruht."),
 		{ID: "m:1:4", Family: "nms_events"},
 	}
 	c := &cacheFake{news: news, rows: map[string]string{translation.Key("Die [1] ist gesperrt."): "La [1] est fermée."}}
@@ -100,7 +101,7 @@ func TestNewMessagesAreHandedOverBeforeTheyAreShown(t *testing.T) {
 	if !slices.Equal(f.langs, []string{"fr", "en"}) || len(f.jobs) != 0 || len(f.touched) != 0 {
 		t.Errorf("languages %v, shown %v, touched %v", f.langs, f.jobs, f.touched)
 	}
-	if !slices.Equal(c.newOf, []string{"nms_events", "norderstedt-baustellen", "traffic_berlin"}) || c.newSince != 30*time.Minute || c.newLimit != 50 {
+	if !slices.Equal(c.newOf, []string{"left_untranslated", "nms_events", "norderstedt-baustellen"}) || c.newSince != 30*time.Minute || c.newLimit != 50 {
 		t.Errorf("read %v since %s, at most %d", c.newOf, c.newSince, c.newLimit)
 	}
 	// what an answer that shows the same messages asks for
@@ -128,7 +129,7 @@ func TestAMessageTranslatedIsNotPlannedAgain(t *testing.T) {
 			t.Errorf("pass %d: %d reads, handed over %v, %v", pass, c.reads, f.early, err)
 		}
 	}
-	c.news = []roads.Situation{message("m:1:5", "nms_events", "Tiere. Sperrung auf "+strings.Repeat("A7 ", translation.MaxSlots+1)+"dort.")}
+	c.news = []roads.Situation{message("m:1:5", "nms_events", "Tiere. Sperrung auf "+strings.Repeat("A7,", translation.MaxSlots+1)+"dort.")}
 	if err := s.EarlyPass(context.Background(), earlySite); err != nil || len(f.early) != 0 {
 		t.Errorf("over the limit: handed over %v, %v", f.early, err)
 	}

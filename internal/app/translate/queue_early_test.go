@@ -257,7 +257,7 @@ func TestAnEarlySentenceThatFailsIsNotAskedAgainAtOnce(t *testing.T) {
 		cooling int
 		counts  translate.Counts
 	}{
-		{"refused", lost, false, 1, translate.Counts{EarlyQueued: 1, EarlyRefused: 1, FormCalls: 2, EarlyCalls: 3}},
+		{"refused", lost, false, 1, translate.Counts{EarlyQueued: 1, EarlyRefused: 1, FormCalls: 3, EarlyCalls: 4}},
 		{"down", says(translation.Outcome{Reason: translation.Unavailable}), false, 1, translate.Counts{EarlyQueued: 1, EarlyFailed: 1, EarlyCalls: 1}},
 		{"never ready", says(translation.Outcome{Reason: translation.Taken}), false, 1, translate.Counts{EarlyQueued: 1, EarlyFailed: 1, EarlyCalls: 3}},
 		{"another process's", lost, true, 0, translate.Counts{EarlyQueued: 1, EarlyLeft: 1}},

@@ -10,7 +10,6 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
-	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -29,16 +28,10 @@ type cityFake struct {
 	land     string
 	gotFams  map[string][]string
 	gotKind  string
-	gotHour  int
-	gotPast  []pastAsk
+	gotPast  []roads.PastAsk
 	gotNow   time.Time
+	gotNear  roads.ContextQuery
 	gotCoach transit.CoachQuery
-}
-
-type pastAsk struct {
-	sites  []int64
-	starts int
-	length time.Duration
 }
 
 func (c *cityFake) asked(name string, fams []string) error {
@@ -55,22 +48,19 @@ func (c *cityFake) CityStates(_ context.Context, q roads.CityTrafficQuery, fams 
 	return c.states, c.asked("states", fams)
 }
 
-func (c *cityFake) CityCounts(_ context.Context, q roads.CityTrafficQuery, kind string, hour int, fams []string) (roads.CountsRead, error) {
-	c.gotKind, c.gotHour = kind, hour
-	return c.counts, c.asked("counts", fams)
-}
-
-func (c *cityFake) CityCountsPast(_ context.Context, sites []int64, starts []time.Time, length time.Duration, fams []string) ([]roads.CountPast, error) {
-	c.gotPast = append(c.gotPast, pastAsk{sites, len(starts), length})
-	return c.past, c.asked("past", fams)
-}
-
-func (c *cityFake) LandsAt(_ context.Context, at []geo.Point) ([]string, error) {
-	return []string{c.land}, c.asked("land", nil)
+func (c *cityFake) CityCounts(_ context.Context, q roads.CityTrafficQuery, kindOf func(string, time.Time) string, fams []string) (roads.CountsRead, error) {
+	c.gotKind = kindOf(c.land, q.Now)
+	out := c.counts
+	out.Land = c.land
+	c.gotPast = roads.PastAsks(roads.Sections(out.Sites), q.Set.HistoryDays, func(at time.Time) string { return kindOf(c.land, at) })
+	if len(c.gotPast) > 0 {
+		out.Past = c.past
+	}
+	return out, c.asked("counts", fams)
 }
 
 func (c *cityFake) RoadContext(_ context.Context, q roads.ContextQuery, fams []string) (roads.ContextNear, error) {
-	c.gotNow = q.Now
+	c.gotNow, c.gotNear = q.Now, q
 	return c.near, c.asked("context", fams)
 }
 
@@ -115,13 +105,13 @@ func TestCityTrafficComparesEachSectionWithItsOwnPast(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.gotKind != "workday" || c.gotHour != 7 || a.SectionsTotal != 7 || len(a.Counts) != 4 || len(a.States) != 1 {
-		t.Fatalf("%q %d %+v", c.gotKind, c.gotHour, a)
+	if c.gotKind != "workday" || a.SectionsTotal != 7 || len(a.Counts) != 4 || len(a.States) != 1 {
+		t.Fatalf("%q %+v", c.gotKind, a)
 	}
 	// one read per interval length, each start asked once; the hour's own
 	// start (06:30 Berlin) on the same nine workdays
-	if len(c.gotPast) != 2 || !slices.Equal(c.gotPast[0].sites, []int64{1, 2}) || c.gotPast[0].starts != 10 || c.gotPast[0].length != quarter ||
-		!slices.Equal(c.gotPast[1].sites, []int64{3}) || c.gotPast[1].length != time.Hour {
+	if len(c.gotPast) != 2 || !slices.Equal(c.gotPast[0].Sites, []int64{1, 2}) || len(c.gotPast[0].Starts) != 10 || c.gotPast[0].Length != quarter ||
+		!slices.Equal(c.gotPast[1].Sites, []int64{3}) || c.gotPast[1].Length != time.Hour {
 		t.Fatalf("past %+v", c.gotPast)
 	}
 	if u := a.Counts[0].Usual; u == nil || *u.Vehicles != 100 || !u.HolidaysKnown || *a.Counts[0].Percent != 50 || a.Counts[1].Usual != nil || a.Counts[3].UsualWhy != roads.UsualTooOld {
@@ -130,7 +120,7 @@ func TestCityTrafficComparesEachSectionWithItsOwnPast(t *testing.T) {
 	if got := names(a.Meta.Families); !slices.Equal(got, []string{"bays", "counts", "sites", "state"}) {
 		t.Errorf("credited %v", got)
 	}
-	if fams := c.gotFams["states"]; !slices.Equal(fams, []string{"counts", "sites", "state"}) || !slices.Equal(c.gotFams["past"], fams) {
+	if fams := c.gotFams["states"]; !slices.Equal(fams, []string{"counts", "sites", "state"}) || !slices.Equal(c.gotFams["counts"], fams) {
 		t.Errorf("read %v", c.gotFams)
 	}
 	if !a.ChangesAt.Equal(time.Date(2026, 12, 23, 7, 0, 0, 0, time.UTC)) || !a.Meta.At.Equal(cityClock) {
@@ -156,7 +146,7 @@ func TestCityTrafficWithNothingCreditsNone(t *testing.T) {
 
 func TestCityTrafficFailsWithAnyOfItsReads(t *testing.T) {
 	req.Covers(t, "FR-ROAD-001")
-	for _, part := range []string{"states", "land", "counts", "past"} {
+	for _, part := range []string{"states", "counts"} {
 		c := &cityFake{err: map[string]error{part: errStore}, counts: roads.CountsRead{Sites: []roads.CountSite{{ID: 1, Family: "sites", Count: &roads.SiteCount{Family: "counts", Start: cityClock.Add(-time.Hour), End: cityClock}}}}}
 		if _, err := cityService(c).CityTraffic(context.Background(), cityKey, roads.CityTrafficQuery{Set: citySettings}); !errors.Is(err, errStore) {
 			t.Errorf("%s: %v", part, err)

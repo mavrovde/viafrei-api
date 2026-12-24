@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -81,7 +82,7 @@ road as (
               group by 1
            ) v) end as detour_via,
          case when $10::boolean and e.event_type = 'reroutingManagement' then jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') end as detour_vehicles,
-         (case when e.feed_key in ('sperrinfosys_sn') then dp.p ->> 'twinOf' when e.feed_key in ('viz_berlin', 'roadworks_mv_planned', 'ald_14d', 'roadworks_akd', 'roadworks_he_gesammelt', 'traffic_nrw', 'traffic_nrw_einzel', 'traffic_hamburg') then (select o.publication_id from road_event_twins l join (select * from road_events where deleted_at is null) o on o.id = l.origin_id and o.closed_at is null and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction' where l.twin_id = e.id) end) as twin_of,
+         ` + twinOf("dp.p", "$11", "$12") + ` as twin_of,
          case when $10::boolean then (coalesce(e.entry_static, jsonb_build_object(
     'pri', coalesce(jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod4PrimaryPointLocation.alertCLocation.specificLocation."#text"'),
                     jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod2PrimaryPointLocation.alertCLocation.specificLocation."#text"')),
@@ -269,7 +270,7 @@ select origin, source, source_id, source_key, event_type, abnormal_traffic_type,
        lon::float8, lat::float8, since, until, delay_s::int, last_seen_at, jam_record, works_text,
        place_text, detail_text, detour_via, detour_vehicles, twin_of
 from (`+motorwayMessagesRelation+`
-) r`, "timestamptz", "text[]", "text", "int", "int", "float8", "float8[]", "float8[]", "float8", "boolean")
+) r`, "timestamptz", "text[]", "text", "int", "int", "float8", "float8[]", "float8[]", "float8", "boolean", "text[]", "text[]")
 
 // relayMunis are the open, keyed municipalities within $3 metres
 // (relayMuniReachM) of each point ($1 longitudes, $2 latitudes), with their points:
@@ -323,8 +324,9 @@ func (s *Store) MotorwayMessages(ctx context.Context, road string, families []st
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.MessagesRead, error) {
 		out := roads.MessagesRead{Rows: []roads.MessageRow{}, Checks: map[string]ampel.Confirmation{}, Lands: []string{}}
 		if len(lons) > 0 && len(families) > 0 {
+			c := answers.Current().Copies()
 			rows, _ := run(ctx, tx, motorwayMessages, at, families, nil, messagesAutobahnFreshS, roads.MessagesMax+1, messagesCadences,
-				lons, lats, float64(roads.MessagesCorridorM), true)
+				lons, lats, float64(roads.MessagesCorridorM), true, c.Placed, c.Linked)
 			var err error
 			if out.Rows, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.MessageRow, error) {
 				var m roads.MessageRow
@@ -348,7 +350,7 @@ func (s *Store) MotorwayMessages(ctx context.Context, road string, families []st
 				return out, err
 			}
 		}
-		rows, _ := run(ctx, tx, feedChecks, roads.PoliceSightFamilies)
+		rows, _ := run(ctx, tx, feedChecks, roads.PoliceSightFamilies())
 		var (
 			key string
 			c   ampel.Confirmation

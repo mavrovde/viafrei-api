@@ -161,18 +161,18 @@ func TestStationPageReadsDBsBoard(t *testing.T) {
 		if f.fake == nil {
 			f.fake = &fake{}
 		}
-		f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TrainBoardFamily, Domain: "transit", UseClasses: all, Version: "v1"})
+		f.reg = append(slices.Clone(trRegister), access.Terms{Family: "db_timetables", Domain: "transit", UseClasses: all, Version: "v1"})
 		return features.New(features.Repositories{Register: f, Transit: f, TrainBoards: b}, features.Settings{Language: "en", PageLiftLimit: 500, PageBoardLimit: 1000}, func() time.Time { return now })
 	}
-	k := key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2", transit.TrainBoardFamily)
+	k := key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2", "db_timetables")
 	f := pageFake()
 	f.record.EVANo = &eva
 	p, err := svc(f, &boards{board: db}).StationPage(context.Background(), k, features.StationPageQuery{StationID: eva, Departures: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Departures) != 3 || p.Departures[0].Family != transit.TrainBoardFamily || *p.Departures[0].DelayMin != 3 || p.Departures[1].Family != "t1" ||
-		!p.Departures[2].Cancelled || !slices.Contains(p.Sections["departures"].Sources, transit.TrainBoardFamily) || p.Ampel.Trips != 3 {
+	if len(p.Departures) != 3 || p.Departures[0].Family != "db_timetables" || *p.Departures[0].DelayMin != 3 || p.Departures[1].Family != "t1" ||
+		!p.Departures[2].Cancelled || !slices.Contains(p.Sections["departures"].Sources, "db_timetables") || p.Ampel.Trips != 3 {
 		t.Errorf("%+v %+v", p.Departures, p.Sections["departures"])
 	}
 	// A station with no stop place is read by DB's board alone.
@@ -186,7 +186,7 @@ func TestStationPageReadsDBsBoard(t *testing.T) {
 	f = pageFake()
 	f.record.EVANo = &eva
 	p, err = svc(f, &boards{board: db}).StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: eva, Departures: 10})
-	if err != nil || len(p.Departures) != 2 || slices.Contains(p.Sections["departures"].Sources, transit.TrainBoardFamily) {
+	if err != nil || len(p.Departures) != 2 || slices.Contains(p.Sections["departures"].Sources, "db_timetables") {
 		t.Errorf("not permitted %+v: %v", p.Departures, err)
 	}
 	f = pageFake()

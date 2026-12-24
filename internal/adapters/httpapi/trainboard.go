@@ -135,7 +135,7 @@ func registerTrainBoard(api huma.API, s *server, op huma.Operation) {
 				}
 				data.Departures = append(data.Departures, TrainBoardDeparture{Line: d.Line, Category: d.Category, Number: d.Number, Destination: d.Destination,
 					PlannedAt: d.PlannedAt.UTC(), ExpectedAt: d.ExpectedAt().UTC(), DelayMin: d.DelayMin(), Platform: platform, PlannedPlatform: d.Platform,
-					PlatformChanged: d.PlatformChanged(), Cancelled: d.Cancelled, StationPart: d.StationPart, SourceFamily: transit.TrainBoardFamily})
+					PlatformChanged: d.PlatformChanged(), Cancelled: d.Cancelled, StationPart: d.StationPart, SourceFamily: transit.TrainBoardFamily()})
 			}
 		}
 		if c := a.Cap; c != nil {

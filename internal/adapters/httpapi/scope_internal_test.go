@@ -46,6 +46,14 @@ var scoped = operation{id: "getScoped", method: http.MethodGet, path: "/v1/scope
 
 func TestScopeIsEnforcedPerOperation(t *testing.T) {
 	req.Covers(t, "SEC-020")
+	a := &stubAuth{}
+	h, doc, err := build(Deps{Config: config.Defaults(), Auth: a}, []operation{scoped}, onPublic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc()), `"x-required-scope": "roads"`) {
+		t.Fatal("the scope is not in the document")
+	}
 	for _, c := range []struct {
 		scopes []access.Scope
 		status int
@@ -54,17 +62,8 @@ func TestScopeIsEnforcedPerOperation(t *testing.T) {
 		{nil, http.StatusForbidden},
 		{[]access.Scope{"energy", "roads"}, http.StatusOK},
 	} {
-		// Each case builds the API, which is most of its cost: one subtest
-		// each (TST-012).
 		t.Run(fmt.Sprintf("scopes %v", c.scopes), func(t *testing.T) {
-			a := &stubAuth{p: auth.Principal{Key: access.Record{Plan: access.Plan{Name: "pro", Scopes: c.scopes}}}}
-			h, doc, err := build(Deps{Config: config.Defaults(), Auth: a}, []operation{scoped}, onPublic)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(string(doc()), `"x-required-scope": "roads"`) {
-				t.Fatal("the scope is not in the document")
-			}
+			a.p, a.client = auth.Principal{Key: access.Record{Plan: access.Plan{Name: "pro", Scopes: c.scopes}}}, ""
 			w := httptest.NewRecorder()
 			r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/scoped", nil)
 			r.RemoteAddr = "198.51.100.7"

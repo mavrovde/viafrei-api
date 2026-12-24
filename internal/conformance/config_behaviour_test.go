@@ -20,10 +20,11 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
-	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/logging"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -80,6 +81,14 @@ func (r slowReader) ContractVersion(ctx context.Context) (string, error) {
 		return "", ctx.Err()
 	}
 }
+
+// readNotAnswered is a source register read, on a database that does not
+// state how the sources are answered.
+type readNotAnswered struct{}
+
+func (readNotAnswered) RegisterRead() bool      { return true }
+func (readNotAnswered) RegisterRefreshed() bool { return true }
+func (readNotAnswered) AnswersStated() bool     { return false }
 
 func behaviours() map[string]behaviour {
 	return map[string]behaviour{
@@ -208,6 +217,14 @@ func behaviours() map[string]behaviour {
 			ttl, _ := store.New(nil, c).FeedingSnapshot()
 			return ttl.String()
 		}},
+		"db.covered_snapshot_ttl": {"20m", func(t *testing.T, c *config.Config) string {
+			ttl, _ := store.New(nil, c).CoveredSnapshot()
+			return ttl.String()
+		}},
+		"db.covered_stale_for": {"3h", func(t *testing.T, c *config.Config) string {
+			_, staleFor := store.New(nil, c).CoveredSnapshot()
+			return staleFor.String()
+		}},
 		"db.feeding_stale_for": {"3h", func(t *testing.T, c *config.Config) string {
 			_, staleFor := store.New(nil, c).FeedingSnapshot()
 			return staleFor.String()
@@ -255,6 +272,13 @@ func behaviours() map[string]behaviour {
 		"health.ready_timeout": {"1s", func(t *testing.T, c *config.Config) string {
 			expected, _ := health.ExpectedVersion("", dbcontract.ContractVersion)
 			return fmt.Sprint(health.NewChecker(slowReader{600 * time.Millisecond}, expected, c.Health.ReadyTimeout).Check(context.Background()).Ready)
+		}},
+		"health.answers_wait": {"0s", func(t *testing.T, c *config.Config) string {
+			expected, _ := health.ExpectedVersion("", dbcontract.ContractVersion)
+			return fmt.Sprint(health.NewChecker(slowReader{}, expected, c.Health.ReadyTimeout).WithRegister(readNotAnswered{}, c.Health.AnswersWait, time.Now).Check(context.Background()).Ready)
+		}},
+		"health.answers_min_percent": {"100", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(answerseed.Set(answers.Registered{Source: "silent", Older: true}).Lacking(c.Health.AnswersMinPercent))
 		}},
 		"health.probe_timeout": {"100ms", probeVerdict},
 		"health.listen_addr": {"localhost:9098", func(t *testing.T, c *config.Config) string {
@@ -330,9 +354,6 @@ func behaviours() map[string]behaviour {
 		"translation.touched_max":           {"100", translationFill},
 		"translation.drain_timeout":         {"3s", translationFill},
 		"translation.stats_every":           {"0s", translationFill},
-		"translation.untranslated_families": {"a,b", func(_ *testing.T, c *config.Config) string {
-			return fmt.Sprint(wire.FeatureSettings(c).UntranslatedFamilies)
-		}},
 		"translation.street_near_m": {"80", func(_ *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).StreetNearM)
 		}},
@@ -403,6 +424,9 @@ func behaviours() map[string]behaviour {
 		"roads.context_border_radius_m":     {"777", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_detour_radius_m":     {"777", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_standby_radius_m":    {"777", featureAsk("/v1/road-context?at=1,2")},
+		"roads.context_other_radius_m":      {"777", featureAsk("/v1/road-context?at=1,2")},
+		"roads.context_other_kinds_max":     {"3", featureAsk("/v1/road-context?at=1,2")},
+		"roads.context_other_limit":         {"3", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_camera_radius_m":     {"777", featureAsk("/v1/road-context?at=1,2")},
 		"transit.coach_radius_m":            {"700", featureAsk("/v1/coach-departures?at=1,2")},
 		"transit.coach_limit":               {"3", featureAsk("/v1/coach-departures?at=1,2")},
@@ -468,10 +492,7 @@ func behaviours() map[string]behaviour {
 		"roads.related_leaves_m":             {"2500", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.related_leaves_along_m":       {"12000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.related_bridge_m":             {"1800", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
-		"roads.national_motorway_families": {"autobahn", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(store.New(nil, c).NationalMotorwayFamilies())
-		}},
-		"fuel.motorway_per_anchor": {"3", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"fuel.motorway_per_anchor":           {"3", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.situations_default": {"30", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(httpapi.RoadSituationsLimit(c.Roads, 0))
 		}},
@@ -566,21 +587,6 @@ func behaviours() map[string]behaviour {
 		}},
 		"db.plan_history_check": {"7m", func(t *testing.T, c *config.Config) string {
 			return store.New(nil, c).PlanHistoryCheck().String()
-		}},
-		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))
-		}},
-		"roads.planned_federal_families": {"alpha", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassFederal))
-		}},
-		"roads.planned_state_families": {"alpha", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassState))
-		}},
-		"roads.planned_place_families": {"alpha", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.Place)
-		}},
-		"roads.planned_land_families": {"alpha", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.Land)
 		}},
 		"weather.max_warnings": {"7", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).MaxWarnings)

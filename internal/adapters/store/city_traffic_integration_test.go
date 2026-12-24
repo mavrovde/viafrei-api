@@ -35,8 +35,8 @@ var cityTrafficSeed = []string{
 	 values ('hh_verkehrslage', date_trunc('minute', now()), date_trunc('minute', now()) - interval '5 minutes', 5, 'not_free'),
 	        ('bonn_verkehrslage', date_trunc('minute', now()), now() - interval '2 days', 1, 'all')
 	 on conflict (feed_key) do update set observed_at = excluded.observed_at, measured_at = excluded.measured_at, segments = excluded.segments, listing = excluded.listing`,
-	`insert into public.city_traffic_state (segment_id, status, level, speed_kmh, status_since, last_seen_at, source_feed, source_publisher)
-	 select v.id, v.status, v.level, v.speed, now() - interval '20 minutes', date_trunc('minute', now()) - v.age, v.feed, 'p'
+	`insert into public.city_traffic_state (segment_id, status, level, speed_kmh, status_since, last_seen_at, source_feed, source_publisher, extras)
+	 select v.id, v.status, v.level, v.speed, now() - interval '20 minutes', date_trunc('minute', now()) - v.age, v.feed, 'p', case v.id when 9002 then '{"street": "Aachener Straße"}'::jsonb end
 	   from (values (9001, 'dicht', 'heavy', null::int, interval '0', 'hh_verkehrslage'), (9002, 'zäh', 'congested', 12, interval '0', 'hh_verkehrslage'),
 	                (9003, 'keine Angabe', null, null, interval '0', 'hh_verkehrslage'), (9004, 'dicht', 'heavy', null, interval '5 minutes', 'hh_verkehrslage'),
 	                (9005, 'dicht', 'heavy', null, interval '0', 'hh_verkehrslage'), (9006, 'Stau', 'congested', null, interval '0', 'bonn_verkehrslage')) v(id, status, level, speed, age, feed)`,
@@ -98,6 +98,10 @@ func TestCityStatesAreTheNewestListingNearThePosition(t *testing.T) {
 		s.Items[0].Since == nil || s.Items[1].ID != 9002 || *s.Items[1].SpeedKmh != 12 || s.Items[1].At.Lat < 54.5019 || s.Items[1].At.Lat > 54.5021 {
 		t.Errorf("segments %+v", s.Items)
 	}
+	// The street is the one the source names, and none where it names none.
+	if s.Items[0].Street != nil || s.Items[1].Street == nil || *s.Items[1].Street != "Aachener Straße" {
+		t.Errorf("streets %v %v", s.Items[0].Street, s.Items[1].Street)
+	}
 	// The limit bounds the segments, not the counts.
 	q.Limit = 1
 	if got, err = st.CityStates(bounded(t), q, cityTrafficFamilies); err != nil || len(got[0].Items) != 1 || got[0].NotFlowing != 2 {
@@ -143,7 +147,7 @@ func TestCityCountsAreTheNearestSectionsWithEveryDirection(t *testing.T) {
 	st, cp := private(t, cityTrafficSeed...)
 	now := time.Now()
 	q := cityQuery(now)
-	got, err := st.CityCounts(bounded(t), q, "workday", 7, cityTrafficFamilies)
+	got, err := st.CitySites(bounded(t), q, "workday", 7, cityTrafficFamilies)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,20 +176,20 @@ func TestCityCountsAreTheNearestSectionsWithEveryDirection(t *testing.T) {
 		*profiled.Street != "Grunerstraße" || *profiled.Towards != "Leipziger Straße" {
 		t.Errorf("profiled %+v", profiled)
 	}
-	if got, err = st.CityCounts(bounded(t), q, "saturday", 8, cityTrafficFamilies); err != nil || got.Sites[3].Profile != nil || got.Sites[3].ProfileMonth == nil {
+	if got, err = st.CitySites(bounded(t), q, "saturday", 8, cityTrafficFamilies); err != nil || got.Sites[3].Profile != nil || got.Sites[3].ProfileMonth == nil {
 		t.Errorf("no value for the hour %+v %v", got, err)
 	}
 	q.Set.Sections = 1
-	if got, err = st.CityCounts(bounded(t), q, "workday", 7, cityTrafficFamilies); err != nil || !slices.Equal(ids(got), []int64{9101, 9102, 9103}) || got.Sections != 2 {
+	if got, err = st.CitySites(bounded(t), q, "workday", 7, cityTrafficFamilies); err != nil || !slices.Equal(ids(got), []int64{9101, 9102, 9103}) || got.Sections != 2 {
 		t.Errorf("one section %v %v", ids(got), err)
 	}
 	// without the counts' family no site of it is counted now
-	if got, err = st.CityCounts(bounded(t), cityQuery(now), "workday", 7, []string{"hh_verkehrszaehlstellen"}); err != nil || len(got.Sites) != 0 {
+	if got, err = st.CitySites(bounded(t), cityQuery(now), "workday", 7, []string{"hh_verkehrszaehlstellen"}); err != nil || len(got.Sites) != 0 {
 		t.Errorf("without the counts %v %v", ids(got), err)
 	}
 	fst, f := faultyOn(t, cp.ReaderURL)
 	failEnds(t, fst, f, "CityCounts", func(ctx context.Context, s *store.Store) error {
-		_, err := s.CityCounts(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
+		_, err := s.CitySites(ctx, cityQuery(now), "workday", 7, cityTrafficFamilies)
 		return err
 	})
 }
@@ -207,8 +211,60 @@ func TestCityCountsPastAreTheNewestReadingOfTheSameInterval(t *testing.T) {
 		t.Errorf("another family %+v %v", got, err)
 	}
 	fst, f := faultyOn(t, cp.ReaderURL)
+	failEach(t, fst, f, "CityCounts, its three reads", func(ctx context.Context, s *store.Store) error {
+		_, err := s.CityCounts(ctx, cityQuery(time.Now()), func(string, time.Time) string { return "workday" }, cityTrafficFamilies)
+		return err
+	})
 	failEnds(t, fst, f, "CityCountsPast", func(ctx context.Context, s *store.Store) error {
 		_, err := s.CityCountsPast(ctx, sites, starts, 15*time.Minute, cityTrafficFamilies)
+		return err
+	})
+}
+
+// TestOutsideTheCoveredAreasNothingIsRead: with the covered areas read, a
+// position with a measured street or a counting site near it is answered as
+// before, one without is answered as storage answers it, and a city planted
+// afterwards is answered once the areas are read again.
+func TestOutsideTheCoveredAreasNothingIsRead(t *testing.T) {
+	req.Covers(t, "FR-ROAD-002")
+	st, cp := private(t, cityTrafficSeed...)
+	st.WithCoveredSnapshot(time.Minute, time.Hour)
+	workday := func(string, time.Time) string { return "workday" }
+	near, away := cityQuery(time.Now()), cityQuery(time.Now())
+	away.At = geo.Point{Lat: 51, Lon: 4.5}
+	ask := func(what string, states, sites int, awayStates int) {
+		t.Helper()
+		got, err := st.CityStates(bounded(t), near, cityTrafficFamilies)
+		counts, err2 := st.CityCounts(bounded(t), near, workday, cityTrafficFamilies)
+		if err != nil || err2 != nil || len(got) != states || len(counts.Sites) != sites || len(counts.Past) == 0 {
+			t.Errorf("%s: %d states, %d sites, %d past, %v %v", what, len(got), len(counts.Sites), len(counts.Past), err, err2)
+		}
+		got, err = st.CityStates(bounded(t), away, cityTrafficFamilies)
+		counts, err2 = st.CityCounts(bounded(t), away, workday, cityTrafficFamilies)
+		if err != nil || err2 != nil || len(got) != awayStates || len(counts.Sites) != 0 || counts.Sections != 0 {
+			t.Errorf("%s, away: %d states, %+v, %v %v", what, len(got), counts, err, err2)
+		}
+	}
+	ask("before the areas are read", 1, 4, 0)
+	if err := st.ReadCovered(bounded(t)); err != nil {
+		t.Fatal(err)
+	}
+	ask("with the areas", 1, 4, 0)
+	ownerExec(t, cp, `update public.city_traffic_segments set geom = st_setsrid(st_makeline(st_makepoint(4.49, 51), st_makepoint(4.51, 51)), 4326)::geography where id = 9005`)
+	ask("a new city, the areas not read again", 1, 4, 0)
+	if err := st.ReadCovered(bounded(t)); err != nil {
+		t.Fatal(err)
+	}
+	ask("a new city", 1, 4, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { st.KeepCovered(ctx); close(done) }()
+	cancel()
+	<-done
+	fst, f := faultyOn(t, cp.ReaderURL)
+	failEnds(t, fst, f, "ReadCovered", func(ctx context.Context, s *store.Store) error { return s.ReadCovered(ctx) })
+	failEnds(t, fst, f, "CityCounts", func(ctx context.Context, s *store.Store) error {
+		_, err := s.WithCoveredSnapshot(0, 0).CityCounts(ctx, near, workday, cityTrafficFamilies)
 		return err
 	})
 }

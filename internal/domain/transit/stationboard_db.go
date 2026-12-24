@@ -109,7 +109,7 @@ func TrainLabel(x TrainDeparture) *string {
 // lends its journey, route type and mode, never a figure. A row no
 // timetable row is is a train, or a bus when DB's board says one.
 func dbRow(x TrainDeparture, d *Departure) Departure {
-	fam := TrainBoardFamily
+	fam := TrainBoardFamily()
 	src := fam
 	out := Departure{PlannedAt: x.PlannedAt, Line: TrainLabel(x), Category: x.Category, TrainNumber: x.Number, Destination: x.Destination,
 		Headsign: x.Destination, PlannedPlatform: x.Platform, Platform: x.Platform, PlatformChanged: x.PlatformChanged(),

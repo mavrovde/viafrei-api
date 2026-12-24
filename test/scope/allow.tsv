@@ -7,6 +7,8 @@ column	api/openapi.json	contractVersion	the version of the read contract itself 
 column	api/openapi.json	licenceUrl	member name of the attribution object fixed by Spec: Data Licensing and Attribution, section 2; the licence vocabulary, not a storage name
 column	api/openapi.json	shareAlike	member name of the attribution object fixed by Spec: Data Licensing and Attribution, section 2; the licence vocabulary, not a storage name
 column	api/openapi.json	share_alike	query parameter of listParkingOptions named for the licence vocabulary of the attribution object (shareAlike, Spec: Data Licensing and Attribution, section 2): where the share-alike databases' sites go; not a storage name
+column	api/openapi.json	publisherName	member name of a listed source: the publisher its licence asks to be named; the licence vocabulary (Spec: Data Licensing and Attribution, section 2), not a storage name
+column	api/openapi.json	sourceName	member name of a listed source: the source its licence asks to be named; the licence vocabulary (Spec: Data Licensing and Attribution, section 2), not a storage name
 column	api/openapi.json	termsUrl	member name of the attribution object fixed by Spec: Data Licensing and Attribution, section 2; the licence vocabulary, not a storage name
 column	api/openapi.json	dataAsOf	member name of the freshness entry fixed by Spec: Common Envelope, meta.freshness; the envelope vocabulary, not a storage name
 column	api/openapi.json	observedAt	member name of a reported state fixed by Spec: Resource Model, observations; the resource vocabulary, not a storage name
@@ -63,6 +65,7 @@ denylist	internal/adapters/store/catalogue.go	-	owner decision 2026-11-23: the s
 denylist	internal/adapters/store/catalogue_exits.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/catalogue_exits_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/now_reports.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_copies.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/now_reports_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/parking_sid_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/parking_circles_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
@@ -404,3 +407,6 @@ vocabulary	internal/adapters/store/coaches_integration_test.go	feed	the platform
 vocabulary	internal/adapters/store/road_context_integration_test.go	feed	the platform's source columns, register and status ledger names, which this test writes
 vocabulary	internal/adapters/store/held_sources_integration_test.go	ingest	the schema of the platform's source register, which this test writes a source to so that its facts can be stated
 denylist	internal/fixtures/planted_city.go	-	owner decision 2026-11-23: the city traffic, coach and road context rows are carried by no relation of the read contract, so they are written to the platform's tables directly (cityRows), and this file names them
+denylist	internal/adapters/store/source_answers_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/invented_sources_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/row_kinds.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

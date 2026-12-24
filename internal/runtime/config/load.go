@@ -288,9 +288,6 @@ func newValidator() *validator.Validate {
 	_ = v.RegisterValidation("key_prefix", func(fl validator.FieldLevel) bool {
 		return keyPrefixPattern.MatchString(fl.Field().String())
 	})
-	_ = v.RegisterValidation("family", func(fl validator.FieldLevel) bool {
-		return familyPattern.MatchString(fl.Field().String())
-	})
 	_ = v.RegisterValidation("rfc3339", func(fl validator.FieldLevel) bool {
 		_, err := time.Parse(time.RFC3339, fl.Field().String())
 		return err == nil
@@ -301,9 +298,6 @@ func newValidator() *validator.Validate {
 // keyPrefixPattern is the form of a key prefix: two groups of lowercase
 // letters or digits, each closed by an underscore.
 var keyPrefixPattern = regexp.MustCompile(`^[a-z0-9]{1,5}_[a-z0-9]{1,5}_$`)
-
-// familyPattern is a source family's key.
-var familyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // MinPepperBytes is the shortest accepted MAC pepper.
 const MinPepperBytes = 32

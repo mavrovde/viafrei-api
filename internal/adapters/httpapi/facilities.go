@@ -2,11 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -32,6 +35,29 @@ type StationFacility struct {
 	// StateExplanation and NameShared: the operator's word and a twin.
 	StateExplanation *string `json:"stateExplanation" nullable:"true" doc:"The operator's explanation of the state, verbatim (not monitored, under maintenance, or the operator's own words); null when it gives none or one that repeats the state (available, not available)."`
 	NameShared       bool    `json:"nameShared" doc:"Another unit of the station has the same kind and position, listed or beyond the limit: name this unit by its number."`
+
+	Label            *string `json:"label" nullable:"true" doc:"What to call the unit where its source asks that its own description is not shown (descriptionShown false): its number; null when it has none, and for any other source."`
+	DescriptionShown bool    `json:"descriptionShown" doc:"False when the source's terms ask that position, its own description, is not shown as the unit's name: show label."`
+}
+
+// unitNumber and textNumber are a unit's number: the last part of its id
+// ("...:081-51"), else the one its description starts with.
+var (
+	unitNumber = regexp.MustCompile(`:(\d{1,4}-\d{1,4})$`)
+	textNumber = regexp.MustCompile(`^\pL+\s+(\d{1,4})(?:\D|$)`)
+)
+
+// unitLabel is the number a unit is called by.
+func unitLabel(id string, position *string) *string {
+	if m := unitNumber.FindStringSubmatch(id); m != nil {
+		return &m[1]
+	}
+	if position != nil {
+		if m := textNumber.FindStringSubmatch(strings.TrimSpace(*position)); m != nil {
+			return &m[1]
+		}
+	}
+	return nil
 }
 
 // FacilityCounts counts every facility of the asked kind by state.
@@ -185,7 +211,10 @@ func facilitiesData(a features.StationFacilities) StationFacilitiesData {
 	rows := make([]StationFacility, len(a.Items))
 	for i, f := range a.Items {
 		rows[i] = StationFacility{ID: f.ID, Kind: f.Kind, Position: f.Position, State: f.State, SourceFamily: f.Family, EquipmentNo: f.EquipmentNo,
-			StateExplanation: f.StateExplanation, NameShared: f.NameShared}
+			StateExplanation: f.StateExplanation, NameShared: f.NameShared, DescriptionShown: answers.Of(f.Family).Units != answers.UnitsByNumber}
+		if !rows[i].DescriptionShown {
+			rows[i].Label = unitLabel(f.ID, f.Position)
+		}
 	}
 	return StationFacilitiesData{
 		Station:    FacilityStation{Name: a.Station.Name},

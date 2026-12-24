@@ -237,3 +237,27 @@ func TestAStreetClassAndADirectionHaveCodes(t *testing.T) {
 		t.Error("no words have a heading")
 	}
 }
+
+// The earlier counts are asked once per length of interval, each start
+// once; a site silent in its section's newest interval, a section not
+// counted now and one without an earlier day of its kind are not asked.
+func TestPastAsksOneQuestionPerLength(t *testing.T) {
+	req.Covers(t, "FR-ROAD-001")
+	start := time.Date(2026, 12, 23, 6, 15, 0, 0, time.UTC)
+	site := func(id int64, start time.Time, length time.Duration) roads.CountSite {
+		return roads.CountSite{ID: id, Count: &roads.SiteCount{Start: start, End: start.Add(length)}}
+	}
+	sections := [][]roads.CountSite{{site(1, start, 15*time.Minute), site(2, start.Add(-15*time.Minute), 15*time.Minute), {ID: 3}}, {site(4, start, 15*time.Minute)}, {site(5, start, time.Hour)}, {{ID: 6}}}
+	every := func(time.Time) string { return "day" }
+	got := roads.PastAsks(sections, 3, every)
+	if len(got) != 2 || !slices.Equal(got[0].Sites, []int64{1, 4}) || len(got[0].Starts) != 3 || !got[0].Starts[0].Equal(start.AddDate(0, 0, -1)) || got[0].Length != 15*time.Minute ||
+		!slices.Equal(got[1].Sites, []int64{5}) || got[1].Length != time.Hour {
+		t.Errorf("%+v", got)
+	}
+	if got := roads.PastAsks(sections, 0, every); got != nil {
+		t.Errorf("no day in reach: %+v", got)
+	}
+	if h := roads.BerlinHour(start); h != 7 {
+		t.Errorf("hour %d", h)
+	}
+}

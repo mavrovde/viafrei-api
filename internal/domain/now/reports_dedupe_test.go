@@ -27,7 +27,7 @@ func topReportsScan(rows []ReportRow) []Event {
 		}
 		k := kept[i]
 		winner, loser := k, e
-		if precedenceOf(e.Source) < precedenceOf(k.Source) {
+		if staysBefore(e.Source, k.Source) {
 			winner, loser = e, k
 		}
 		also := append(append(append([]string{}, k.Also...), e.Also...), loser.Source)

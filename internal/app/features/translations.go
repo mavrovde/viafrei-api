@@ -36,6 +36,9 @@ type TranslationCache interface {
 type TranslationFill interface {
 	Early(langs []string, jobs []translation.Job)
 	Enqueue(translation.Job) translate.Result
+	// Renew hands over a sentence of a message shown in a translation held
+	// from before: asked when no reader waits for one, the most shown first.
+	Renew(translation.Job)
 	Touch(lang, model string, keys []string)
 }
 
@@ -55,12 +58,12 @@ type TranslationFill interface {
 // glossary's words go to no machine: planned as term slots and filled
 // term by term, and every answer names the message's terms in the
 // language, with, unless done, whether words outside the glossary are
-// left out (#105 B2). A message whose phrases are not all held but whose
-// whole text is (it was translated before its phrases were read one by one)
-// is answered with that translation and asks for nothing: a release of the
-// phrases never shows a translated message pending again nor has the
-// translators do all shown messages anew (#105 E1). The price: a wrong word
-// in that translation stays until the phrases are held or the message ends.
+// left out (#105 B2). A message whose sentences are not all held but that is
+// held as it was keyed before (translation.HeldPlansOf) is answered with that
+// translation, and its missing sentences are handed over to be asked when no
+// reader waits (Renew): a release that keys sentences anew never shows a
+// translated message pending again (#105 E1). The price: a wrong word in
+// that translation stays until the new ones are held or the message ends.
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
 	lang, model, ok := s.asked(ctx)
@@ -109,6 +112,11 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		terms, outside := translation.TermsOf(p.note, lang, p.names)
 		switch {
 		case done:
+			if fill != nil && !gone && !slices.ContainsFunc(missing, overLimit) {
+				for _, m := range missing {
+					fill.Renew(jobOf(m, lang))
+				}
+			}
 			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.lines.Keys()) > 0, Terms: terms}
 		case fill == nil || slices.ContainsFunc(missing, overLimit):
 			// no fill, or a sentence no translation could carry: German
@@ -126,11 +134,13 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 }
 
 // planned is a message's note as it is planned in a language: line by line,
-// and as one text, as its held translations were asked before.
+// and, when it has a sentence for the cache, as its held translations were
+// asked before.
 type planned struct {
-	note         string
-	names        translation.NameSet
-	lines, whole translation.Plan
+	note  string
+	names translation.NameSet
+	lines translation.Plan
+	held  []translation.Plan
 }
 
 // plan plans a message in lang; nil when it is not planned (plannable).
@@ -140,47 +150,62 @@ func (s *Service) plan(m translation.Message, lang string) *planned {
 		return nil
 	}
 	names := translation.NamesOf(m.Row)
+	texts, marks := []string{cmp.Or(m.Lines, m.Text)}, []string{*note}
 	if over, under := strings.CutSuffix(m.Text, "\n"+m.Under); under && m.Under != "" {
 		// two texts, each through the entry rule by itself: a marker that ends
 		// the first is none of the second's words
-		lines, whole := translation.Plan{Lang: lang}, translation.Plan{Lang: lang}
-		var said []string
+		texts, marks = nil, nil
 		for _, text := range []string{over, m.Under} {
 			if n := roads.NoteOf(&text); n != nil {
-				said = append(said, *n)
-				lines, whole = lines.Under(planMessage(roads.NoteLines(text, *n), lang, names)), whole.Under(planWhole(*n, lang, names))
+				texts, marks = append(texts, text), append(marks, *n)
 			}
 		}
-		return &planned{strings.Join(said, " "), names, lines, whole}
 	}
-	return &planned{*note, names, planMessage(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names), planWhole(*note, lang, names)}
+	p := &planned{note: strings.Join(marks, " "), names: names, lines: translation.Plan{Lang: lang}}
+	for i, n := range marks {
+		p.lines = p.lines.Under(planMessage(roads.NoteLines(texts[i], n), lang, names))
+	}
+	if len(p.lines.Keys()) == 0 {
+		return p
+	}
+	for i, n := range marks {
+		for j, h := range planHeld(roads.NoteLines(texts[i], n), n, lang, names) {
+			if i == 0 {
+				p.held = append(p.held, translation.Plan{Lang: lang})
+			}
+			p.held[j] = p.held[j].Under(h)
+		}
+	}
+	return p
 }
 
-// wanted is keys with those to read for the message: its lines' and, when
-// these have any, those of its whole text, which may be held from before.
+// wanted is keys with those to read for the message: its lines' and those it
+// may be held under from before.
 func (p *planned) wanted(keys []string) []string {
-	own := p.lines.Keys()
-	if len(own) == 0 {
-		return keys
-	}
-	for _, k := range slices.Concat(own, p.whole.Keys()) {
-		if !slices.Contains(keys, k) {
-			keys = append(keys, k)
+	for _, plan := range append([]translation.Plan{p.lines}, p.held...) {
+		for _, k := range plan.Keys() {
+			if !slices.Contains(keys, k) {
+				keys = append(keys, k)
+			}
 		}
 	}
 	return keys
 }
 
 // assemble is the message's text from the cached sentences, those its lines
-// miss, and whether it is whole.
+// miss, and whether it is whole: by its lines or, while these miss any, as it
+// is held from before.
 func (p *planned) assemble(cached map[string]string) (string, []translation.Sentence, bool) {
 	text, missing, done := p.lines.Assemble(cached)
-	if !done {
-		if t, _, held := p.whole.Assemble(cached); held {
-			return t, nil, true
+	if done {
+		return text, nil, true
+	}
+	for _, h := range p.held {
+		if t, _, held := h.Assemble(cached); held {
+			return t, missing, true
 		}
 	}
-	return text, missing, done
+	return "", missing, false
 }
 
 // jobOf is a missing sentence as the fill takes it.
@@ -210,9 +235,8 @@ func overLimit(s translation.Sentence) bool { return len(s.Masked.Slots) > trans
 // term slots (#105 B2).
 var planMessage = translation.MessagePlanOf
 
-// planWhole plans a message as one text, as its held translations were
-// asked before.
-var planWhole = translation.TextPlanOf
+// planHeld plans a message as its held translations were asked before.
+var planHeld = translation.HeldPlansOf
 
 // asked is the message language the request asks and its cache model,
 // when the road text serves it and a cache is configured.
@@ -227,7 +251,7 @@ func (s *Service) asked(ctx context.Context) (lang, model string, ok bool) {
 // is not one the settings leave untranslated; nil else.
 func (s *Service) plannable(m translation.Message) *string {
 	note := roads.NoteOf(&m.Text)
-	if note == nil || !translation.MayTranslate(m.Family, m.Credits) || slices.Contains(s.set.UntranslatedFamilies, m.Family) {
+	if note == nil || !translation.MayTranslate(m.Family, m.Credits) {
 		return nil
 	}
 	return note
@@ -400,7 +424,7 @@ func (s *Service) withoutCodes(family string, credits []string, text string) str
 // unchangeable reports whether the words of family, relayed from the
 // publishers credits names, may not be changed.
 func (s *Service) unchangeable(family string, credits []string) bool {
-	return !translation.MayTranslate(family, credits) || slices.Contains(s.set.UntranslatedFamilies, family)
+	return !translation.MayTranslate(family, credits)
 }
 
 // withoutCodesIn is withoutCodes of an optional text: the same pointer when

@@ -18,8 +18,8 @@ func TestAroundLayerRows(t *testing.T) {
 	if *stops[0].Name != "Op" || *stops[1].Name != "Site" || stops[2].Name != nil || !slices.Equal(stops[0].Credits, []string{"f1"}) {
 		t.Fatalf("stop names %+v", stops)
 	}
-	cams := AroundCameraRows(Webcams{Items: []Webcam{{WebcamRow: WebcamRow{ID: "k1", Label: "Cam", Location: geo.Point{Lat: 50, Lon: 9}}}}})
-	if len(cams) != 1 || cams[0].Kind != AroundCamera || *cams[0].Name != "Cam" || cams[0].Credits[0] != WebcamsFamily {
+	cams := AroundCameraRows(Webcams{Items: []Webcam{{WebcamRow: WebcamRow{Family: "hh_verkehrskameras", ID: "k1", Label: "Cam", Location: geo.Point{Lat: 50, Lon: 9}}}}})
+	if len(cams) != 1 || cams[0].Kind != AroundCamera || *cams[0].Name != "Cam" || cams[0].Credits[0] != "hh_verkehrskameras" {
 		t.Fatalf("cameras %+v", cams)
 	}
 	cls := func(c int) *int { return &c }

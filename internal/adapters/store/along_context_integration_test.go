@@ -28,9 +28,9 @@ func contextSeed() []string {
 		return `insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, ref, props, geom, anchor, content_hash, first_seen_at, last_seen_at, closed_at)
 		  values ('` + feed + `', 'p', '` + id + `', '` + kind + `', '` + map[string]string{roads.BorderKind: "motorway", roads.MotorwayDetourKind: "signed"}[kind] + `', '` + name + `', ` + ref + `, '` + props + `', ` + geom + `, ` + geom + `, 'h` + id + `', now(), now(), ` + closed + `)`
 	}
-	rows := append(publisherFeed(roads.BorderFamily, "1 minute"), publisherFeed(roads.MotorwayDetourFamily, "1 minute")...)
+	rows := append(publisherFeed("bb_grenzuebergaenge", "1 minute"), publisherFeed("hh_bedarfsumleitungen", "1 minute")...)
 	rows = append(rows, publisherFeed("stale_detours", "2 hours")...)
-	rows = append(rows, publisherFeed(roads.BWDetourFamily, "1 minute")...)
+	rows = append(rows, publisherFeed("bw_bedarfsumleitungen", "1 minute")...)
 	rows = append(rows, `insert into public.bw_detours (version_date, source_url, sheet_row, autobahn, autobahn_raw, direction, u_number,
 	    from_junction_no, from_junction, to_junction_no, to_junction, route, first_seen_at, last_seen_at, closed_at, source_feed, source_publisher) values
 	  ('2026-10-12', 'https://bw.example/u.xlsx', 2, 'A101', 'A 101', 'Süd', 'U 2', '1', 'Sausneskamp', '99', 'Nirgendwo', 'über die B 1', now(), now(), null, 'bw_bedarfsumleitungen', 'p'),
@@ -38,13 +38,13 @@ func contextSeed() []string {
 	  ('2026-10-12', 'https://bw.example/u.xlsx', 4, 'A101', 'A 101', null, 'U 3', null, null, null, null, null, now(), now(), now(), 'bw_bedarfsumleitungen', 'p'),
 	  ('2026-10-12', 'https://bw.example/u.xlsx', 5, 'A4', 'A 4', null, 'U 4', null, null, null, null, null, now(), now(), null, 'bw_bedarfsumleitungen', 'p')`)
 	return append(rows,
-		row(roads.BorderFamily, "b1", roads.BorderKind, "Grenze", "'A101'", "{}", pt(0.001), "null"),
-		row(roads.BorderFamily, "b2", roads.BorderKind, "Andere", "'A4'", "{}", pt(0.001), "null"),
-		row(roads.MotorwayDetourFamily, "d1", roads.MotorwayDetourKind, "U 1", "null", "{}", pt(0.002), "null"),
-		row(roads.MotorwayDetourFamily, "d2", roads.MotorwayDetourKind, "U 1", "null", "{}", pt(0.004), "null"),
-		row(roads.MotorwayDetourFamily, "d3", roads.MotorwayDetourKind, "U 2", "null", "{}", pt(0.045), "null"),
-		row(roads.MotorwayDetourFamily, "d4", roads.MotorwayDetourKind, "U 3", "null", "{}", pt(0.002), "now()"),
-		row(roads.MotorwayDetourFamily, "d5", roads.MotorwayDetourKind, "U 4", "null", `{"valid_from": "2999-01-01"}`, pt(0.002), "null"),
+		row("bb_grenzuebergaenge", "b1", roads.BorderKind, "Grenze", "'A101'", "{}", pt(0.001), "null"),
+		row("bb_grenzuebergaenge", "b2", roads.BorderKind, "Andere", "'A4'", "{}", pt(0.001), "null"),
+		row("hh_bedarfsumleitungen", "d1", roads.MotorwayDetourKind, "U 1", "null", "{}", pt(0.002), "null"),
+		row("hh_bedarfsumleitungen", "d2", roads.MotorwayDetourKind, "U 1", "null", "{}", pt(0.004), "null"),
+		row("hh_bedarfsumleitungen", "d3", roads.MotorwayDetourKind, "U 2", "null", "{}", pt(0.045), "null"),
+		row("hh_bedarfsumleitungen", "d4", roads.MotorwayDetourKind, "U 3", "null", "{}", pt(0.002), "now()"),
+		row("hh_bedarfsumleitungen", "d5", roads.MotorwayDetourKind, "U 4", "null", `{"valid_from": "2999-01-01"}`, pt(0.002), "null"),
 		row("stale_detours", "s1", roads.MotorwayDetourKind, "U 5", "null", "{}", pt(0.002), "null"))
 }
 
@@ -56,7 +56,7 @@ func contextSeed() []string {
 func TestMotorwayContextReadsAlongTheLine(t *testing.T) {
 	st, pdb := private(t, contextSeed()...)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
-	fams := []string{roads.BorderFamily, roads.MotorwayDetourFamily, roads.BWDetourFamily, "stale_detours"}
+	fams := []string{"bb_grenzuebergaenge", "hh_bedarfsumleitungen", "bw_bedarfsumleitungen", "stale_detours"}
 	r, err := st.MotorwayContext(ctx, "A101", fams, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -80,11 +80,11 @@ func TestMotorwayContextReadsAlongTheLine(t *testing.T) {
 		t.Errorf("judged %+v %+v", b, d)
 	}
 	// the standing detours alone: read without a row, the junctions read for them
-	if r, err = st.MotorwayContext(ctx, "A101", []string{roads.BWDetourFamily}, time.Now()); err != nil || len(r.Rows) != 0 || len(r.Standing) != 2 || len(r.Exits) == 0 {
+	if r, err = st.MotorwayContext(ctx, "A101", []string{"bw_bedarfsumleitungen"}, time.Now()); err != nil || len(r.Rows) != 0 || len(r.Standing) != 2 || len(r.Exits) == 0 {
 		t.Errorf("standing alone: %+v %v", r, err)
 	}
 	// three hours on, past three of its cadences, the register counts as unchecked
-	if r, err = st.MotorwayContext(ctx, "A101", []string{roads.BWDetourFamily}, time.Now().Add(3*time.Hour)); err != nil || len(r.Standing) != 0 {
+	if r, err = st.MotorwayContext(ctx, "A101", []string{"bw_bedarfsumleitungen"}, time.Now().Add(3*time.Hour)); err != nil || len(r.Standing) != 0 {
 		t.Errorf("unchecked: %+v %v", r.Standing, err)
 	}
 	if r, err = st.MotorwayContext(ctx, "A99", fams, time.Now()); err != nil || len(r.Rows) != 0 || r.Exits != nil || len(r.Lands) != 0 {

@@ -268,7 +268,7 @@ func parityCase(t *testing.T, tx pgx.Tx, name, legacy, own string, args []any) i
 		if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
 			t.Fatal(err)
 		}
-		if got := collect(t, ctx, tx, name, args); !reflect.DeepEqual(got, want) {
+		if got := collect(t, ctx, tx, name, store.WithNames(name, args)); !reflect.DeepEqual(got, want) {
 			t.Errorf("own %s %v, %s:\n got %q\nwant %q", own, args, plan, got, want)
 		}
 	}
@@ -305,7 +305,7 @@ const settlingRuns = 6
 // each call.
 func settlesGeneric(ctx context.Context, tx pgx.Tx, name string, args []any) error {
 	for range settlingRuns {
-		rows, err := tx.Query(ctx, name, args...)
+		rows, err := tx.Query(ctx, name, store.WithNames(name, args)...)
 		if err != nil {
 			return err
 		}
@@ -468,7 +468,7 @@ func TestEveryStationShapeAnswersAsTheView(t *testing.T) {
 // parity hook).
 func TestEveryStationShapeAnswersAsTheViewOverTheStoredFold(t *testing.T) {
 	st, pdb := private(t)
-	st.WithReferenceVersions(0) // the schema read again on every read
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0) // the schema read again on every read
 	ctx := bounded(t)
 	conn, err := pdb.Owner(ctx)
 	if err != nil {

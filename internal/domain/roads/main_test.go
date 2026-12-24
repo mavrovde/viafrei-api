@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/watchdog"
 )
 
@@ -20,6 +21,7 @@ const deadline = 10 * time.Second
 // internal/testkit/watchdog.
 func TestMain(m *testing.M) {
 	flag.Parse()
+	answerseed.Use()
 	stop := watchdog.Arm("internal/domain/roads", deadline, flag.Lookup, os.Stderr, os.Exit)
 	code := m.Run()
 	stop()

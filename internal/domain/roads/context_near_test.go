@@ -28,6 +28,13 @@ func TestTheContextRulesTakeEachKindsRadius(t *testing.T) {
 	}
 }
 
+func TestOnlyTheKindsOfTheRulesAreRuled(t *testing.T) {
+	req.Covers(t, "FR-ROAD-001")
+	if !roads.ContextRuled(roads.ContextBorderCrossing) || roads.ContextRuled("invented_rank") || roads.ContextRuled("") {
+		t.Error("which kinds have a rule")
+	}
+}
+
 // A detour is never said to be in force: a motorway's is a standby route, a
 // works detour one with dates.
 func TestADetourIsStandbyOrDated(t *testing.T) {

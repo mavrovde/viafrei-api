@@ -25,28 +25,31 @@ var webcamsSeed = []string{
 	 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
 }
 
+// cams is the source of the cameras.
+var cams = []string{"hh_verkehrskameras"}
+
 // The webcams along the motorway: the open cameras within a kilometre of
 // its line, nearest first, the camera list's check and the road's
 // junctions; a road with no line reads none but the check; every
 // statement's fault fails the read.
 func TestMotorwayWebcamsReadTheCorridor(t *testing.T) {
 	st, pdb := private(t, webcamsSeed...)
-	r, err := st.MotorwayWebcams(bounded(t), "A101")
+	r, err := st.MotorwayWebcams(bounded(t), "A101", cams)
 	if err != nil || len(r.Rows) != 2 || r.Rows[0].ID != "at" || r.Rows[1].ID != "off" || r.Rows[0].DistanceM > r.Rows[1].DistanceM || r.Rows[1].DistanceM > roads.WebcamsCorridorM {
 		t.Fatalf("read %+v %v", r, err)
 	}
-	if r.Rows[0].Label != "A101 Sausneskamp" || r.Rows[0].Location.Lon != 12.273215 || r.Check == nil || r.Check.At == nil || r.Check.IntervalS == nil || *r.Check.IntervalS != 3600 || len(r.Exits) == 0 {
-		t.Errorf("read %+v check %+v", r.Rows[0], r.Check)
+	if r.Rows[0].Label != "A101 Sausneskamp" || r.Rows[0].Location.Lon != 12.273215 || r.Checks[cams[0]] == nil || r.Checks[cams[0]].At == nil || r.Checks[cams[0]].IntervalS == nil || *r.Checks[cams[0]].IntervalS != 3600 || len(r.Exits) == 0 {
+		t.Errorf("read %+v check %+v", r.Rows[0], r.Checks)
 	}
-	if w := roads.WebcamsOf(r, *r.Check.At); w.Outcome != roads.OutcomeOK || w.Items[0].Junction == nil {
+	if w := roads.WebcamsOf(r, *r.Checks[cams[0]].At); w.Outcome != roads.OutcomeOK || w.Items[0].Junction == nil {
 		t.Errorf("judged %+v", w)
 	}
-	if r, err = st.MotorwayWebcams(bounded(t), "A99"); err != nil || len(r.Rows) != 0 || r.Exits != nil || r.Check == nil {
+	if r, err = st.MotorwayWebcams(bounded(t), "A99", cams); err != nil || len(r.Rows) != 0 || r.Exits != nil || r.Checks[cams[0]] == nil {
 		t.Errorf("no line: %+v %v", r, err)
 	}
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	failEach(t, fst, f, "MotorwayWebcams", func(ctx context.Context, s *store.Store) error {
-		_, err := s.MotorwayWebcams(ctx, "A101")
+		_, err := s.MotorwayWebcams(ctx, "A101", cams)
 		return err
 	})
 }
@@ -55,8 +58,8 @@ func TestMotorwayWebcamsReadTheCorridor(t *testing.T) {
 // corridor reads no junction.
 func TestMotorwayWebcamsWithoutACheck(t *testing.T) {
 	st, _ := private(t)
-	r, err := st.MotorwayWebcams(bounded(t), "A101")
-	if err != nil || r.Check != nil || len(r.Rows) != 0 || r.Exits != nil {
+	r, err := st.MotorwayWebcams(bounded(t), "A101", cams)
+	if err != nil || r.Checks[cams[0]] != nil || len(r.Rows) != 0 || r.Exits != nil {
 		t.Errorf("read %+v %v", r, err)
 	}
 }

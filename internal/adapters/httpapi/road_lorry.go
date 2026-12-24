@@ -3,9 +3,11 @@ package httpapi
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -35,6 +37,9 @@ type RoadLorryNetwork struct {
 	Restrictions     []RoadLorryRestriction `json:"restrictions" doc:"The nearest named restrictions of each group, three at most a group, each once."`
 	Priority         []RoadLorryPriority    `json:"priority" doc:"The priority sections within 5 km by family and category, nearest first: a route the publisher recommends for lorries, neither an obligation nor a permission."`
 	ReadDates        []RoadLorryRead        `json:"readDates" doc:"When each lorry family the key may read was last read."`
+
+	Publisher    *string `json:"publisher" nullable:"true" doc:"The name of the network's publisher; null when none is registered or when creditedFamilies is empty: the attributions then name it."`
+	StreetsNamed bool    `json:"streetsNamed" doc:"True when the network names the streets of its priority routes; false when streets holds the name of the nearest street only."`
 }
 
 // RoadLorryKind is a kind's count.
@@ -96,6 +101,7 @@ type RoadLorryLongRoad struct {
 	SourceFamily string  `json:"sourceFamily"`
 	Segments     int     `json:"segments"`
 	NearestM     float64 `json:"nearestM"`
+	Since        *int    `json:"since" nullable:"true" doc:"The year since which the road is permitted, where the source's list is of one year; null otherwise. The source's conditions are in meta.notesByFamily."`
 }
 
 // roadLorry is a's block of data.lorry in language.
@@ -105,7 +111,8 @@ func roadLorry(a features.PlaceLorryAnswer, language string) *RoadLorry {
 	var dbs []string
 	for i, n := range a.Facts.Networks {
 		credited := a.Credited[i]
-		b := RoadLorryNetwork{Network: n.Network, Covered: n.Covered, CoveredFamilies: nonNil(n.CoveredFamilies), CreditedFamilies: credited,
+		by, named := lorryPublisher(credited)
+		b := RoadLorryNetwork{Publisher: by, StreetsNamed: named, Network: n.Network, Covered: n.Covered, CoveredFamilies: nonNil(n.CoveredFamilies), CreditedFamilies: credited,
 			OdblDatabases: roads.LorryODbLDatabases(credited), Kinds: make([]RoadLorryKind, len(n.Kinds)), Groups: make([]RoadLorryGroup, len(n.Groups)),
 			Restrictions: make([]RoadLorryRestriction, len(n.Restrictions)), Priority: make([]RoadLorryPriority, len(n.Priority)), ReadDates: make([]RoadLorryRead, len(n.Reads))}
 		for k, x := range n.Kinds {
@@ -134,7 +141,7 @@ func roadLorry(a features.PlaceLorryAnswer, language string) *RoadLorry {
 		out.Networks[i] = b
 	}
 	for i, l := range a.Facts.Long {
-		out.LongRoads[i] = RoadLorryLongRoad{Road: l.Road, SourceFamily: l.Family, Segments: l.Segments, NearestM: l.NearestM}
+		out.LongRoads[i] = RoadLorryLongRoad{Since: sinceYear(l.Family), Road: l.Road, SourceFamily: l.Family, Segments: l.Segments, NearestM: l.NearestM}
 	}
 	if offer := roads.LorryODbLOffer(dbs, language); offer != "" {
 		out.OdblOffer = &offer
@@ -150,4 +157,28 @@ func permitFamilies(fams []provenance.Family) []string {
 		names[i] = f.Source.Family
 	}
 	return roads.PermitFamiliesOf(names)
+}
+
+// lorryPublisher is the name of the publishers of families, and whether one
+// of them names the streets of its routes.
+func lorryPublisher(families []string) (*string, bool) {
+	var names []string
+	named := false
+	for _, f := range families {
+		how := answers.Of(f)
+		named = named || how.StreetsNamed
+		if n := how.PublisherName; n != "" && !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+	return optional(strings.Join(names, ", ")), named
+}
+
+// sinceYear is the year the rows of family are in force since; nil when it
+// states none.
+func sinceYear(family string) *int {
+	if y := answers.Of(family).SinceYear; y != 0 {
+		return &y
+	}
+	return nil
 }

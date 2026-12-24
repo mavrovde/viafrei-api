@@ -63,7 +63,13 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
          order by 2, 1 limit 3) x
   cross join (values (interval '1 minute'), (interval '3 hours')) w(w)
   union all select '0:none', now(), now() + interval '1 hour', ` + platformlessFamilies),
-	"api_register_probe":          casesOf(`select`),
+	"api_register_probe":       casesOf(`select`),
+	"api_register_differences": casesOf(`select`),
+	"api_register_rows":        casesOf(`select`),
+	"api_source_answers":       casesOf(`select`),
+	// Every family, a few and none.
+	"api_source_legal": casesOf(`select f from (select array_agg(source_ref) f from public.contract_sources union all select '{}'::text[]
+	       union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) x`),
 	"api_provenance_static_probe": casesOf(`select`),
 	// Every language the API answers, and one without notes.
 	"api_provenance_static": casesOf(`select l from (values ('de'), ('en'), ('fr')) l(l)`),
@@ -354,16 +360,16 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 			{[]float64{9.001, 9.101, 9.5}, []float64{47.6, 47.6, 47.6}, []string{"A97", "A97", "A96"}, float64(now.JunctionNearM)},
 			{[]float64{}, []float64{}, []string{}, float64(now.JunctionNearM)}}
 	},
-	"api_now_reports": casesOf(`select v.t, f.f, ` + "1800, 5000, 3.0::float8" + ` from (values (now()), (now() - interval '1 day')) v(t),
+	"api_now_reports": casesOf(`select v.t, f.f, ` + "1800, 5000, 3.0::float8, " + twinSources + ` from (values (now()), (now() - interval '1 day')) v(t),
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
 	// the seeded road's line (its location-code points, as the register
 	// draws it) at the messages' time and a day before, of every family and
 	// none, and a road with no line
-	"api_motorway_messages": casesOf(`select v.t, f.f, null::text, 1800, 401, 3.0::float8, l.lons, l.lats, 2000.0::float8, true
+	"api_motorway_messages": casesOf(`select v.t, f.f, null::text, 1800, 401, 3.0::float8, l.lons, l.lats, 2000.0::float8, true, ` + twinSources + `
   from (values (now()), (now() - interval '1 day')) v(t), (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
        (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
           from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
-  union all select now(), ` + platformlessFamilies + `, null::text, 1800, 401, 3.0::float8, '{}'::float8[], '{}'::float8[], 2000.0::float8, false`),
+  union all select now(), ` + platformlessFamilies + `, null::text, 1800, 401, 3.0::float8, '{}'::float8[], '{}'::float8[], 2000.0::float8, false, ` + twinSources),
 	// the seeded messages' point, and two points, one far off
 	"api_motorway_relay_munis": casesOf(`select p.lons, p.lats, 30000.0::float8
   from (values (array[12.273215]::float8[], array[50.840925]::float8[]), (array[12.273215, -19.0]::float8[], array[50.840925, 75.0]::float8[])) p(lons, lats)`),
@@ -443,6 +449,8 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_city_counts_near": casesOf(`select 4.5::float8, y.y, 1000::float8, l.l, f.f, now() + a.a, 2700::float8, 600::float8, k.k, 7 from (values (54.5::float8), (10::float8)) y(y), (values (5::bigint), (1::bigint)) l(l),
   (values ('{berlin_verkehrsdetektion,bonn_verkehrslage,hh_verkehrslage,hh_verkehrszaehlstellen,hh_verkehrszaehlung}'::text[]), ('{}'::text[])) f(f), (values (interval '0'), (interval '3 hours')) a(a), (values ('workday'), ('saturday')) k(k)`),
 	"api_city_counts_past": cityPastCases,
+	"api_covered_city":     func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+	"api_covered_coach":    func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
 	// the evening of the seed, from the stops and from none, the window short
 	// and long, the predictions current and not
 	"api_coach_departures": casesOf(`select 4.6::float8, y.y, 5000::float8, n.n, n.n + w.w, 20::bigint, f.f, 10800::float8, 300::float8 from (values (54.6::float8), (10::float8)) y(y), (values ('2026-11-10T23:30:00Z'::timestamptz), ('2026-11-10T23:40:00Z')) n(n),
@@ -556,7 +564,7 @@ select s.*, a.a from (` + speedCases + `) s, (values ('09162000'), ('00000000'))
        (values ('2026-03-30'::date, array['speed_alpha', 'osm_speed_cameras'], '{08999002}'::text[]), (current_date, '{}'::text[], '{}'::text[])) x(day, f, cells)`),
 	// the forecast checked, unchecked, of no family, its run along the road
 	// too old, and a road with no station
-	"api_road_forecast_checked": casesOf(`select x.f, x.at, x.road, 1000::float8, 60, x.oldest
+	"api_road_forecast_checked": casesOf(`select x.f, x.at, x.road, 1000::float8, 60, x.oldest, 'dwd_road_forecast'::text
   from (values (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:00Z'::timestamptz, 'A98', '2102-12-31 00:00Z'::timestamptz),
                (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:06Z'::timestamptz, 'A98', '2102-12-31 00:00Z'::timestamptz),
                (array['dwd_road_catalogue'], '2103-01-01 00:00Z'::timestamptz, 'A98', '2102-12-31 00:00Z'::timestamptz),
@@ -564,7 +572,7 @@ select s.*, a.a from (` + speedCases + `) s, (values ('09162000'), ('00000000'))
                (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:00Z'::timestamptz, 'A97', '2103-01-01 00:00Z'::timestamptz)) x(f, at, road, oldest)`),
 	// the planted stations' road at their time, the forecast unchecked, of
 	// no family, and another road
-	"api_motorway_road_weather": casesOf(`select x.f, x.road, 1000::float8, 60, x.at - interval '1 hour', x.at + interval '24 hours', x.at
+	"api_motorway_road_weather": casesOf(`select x.f, x.road, 1000::float8, 60, x.at - interval '1 hour', x.at + interval '24 hours', x.at, 'dwd_road_forecast'::text
   from (values (array['dwd_road_catalogue', 'dwd_road_forecast'], 'A98', '2103-01-01 00:00Z'::timestamptz),
                (array['dwd_road_catalogue', 'dwd_road_forecast'], 'A98', now()),
                ('{}'::text[], 'A98', '2103-01-01 00:00Z'::timestamptz),
@@ -662,6 +670,8 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_city_states_near":     platformlessCopy(cityTrafficSeed...),
 	"api_city_counts_near":     platformlessCopy(cityTrafficSeed...),
 	"api_city_counts_past":     platformlessCopy(cityTrafficSeed...),
+	"api_covered_city":         platformlessCopy(cityTrafficSeed...),
+	"api_covered_coach":        platformlessCopy(coachSeed...),
 	"api_coach_departures":     platformlessCopy(coachSeed...),
 	"api_traffic_cameras_near": platformlessCopy(contextNearSeed...),
 	"api_road_context_near":    platformlessCopy(contextNearSeed...),
@@ -750,8 +760,17 @@ func platformlessCopy(rows ...string) func(t *testing.T) string {
 var platformlessNoRows = map[string]string{
 	"api_area_punctuality_snapshot": "the shared fixture keeps no punctuality snapshot; a planted one is read in TestTheSnapshotAnswersAsTheDefinitionAtItsInstant",
 	"api_stop_stations":             "the shared fixture's stops lie near no station page",
+	"api_register_differences":      "no source of the shared fixture states facts of its own; planted ones are read in TestASourceIsReadByItsOwnFacts",
 	"api_state_events_english":      "the shared fixture keeps no English event name",
 	"api_plan_drifted":              "a fresh connection holds no statement whose plan history drifted; a drifted one is read in TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric",
+}
+
+// The tables that tell the kinds of a source's rows, each asked alone.
+func init() {
+	for _, name := range store.RowKindReads() {
+		platformlessCases[name] = casesOf(`select`)
+		platformlessNoRows[name] = "the shared fixture may hold no row of its table; one is planted in each in TestASourceNobodyKnowsAnswersByItsRowAlone"
+	}
 }
 
 // TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan: every named
@@ -799,31 +818,35 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 			if _, err := tx.Conn().Prepare(ctx, name, byName[name].SQL); err != nil {
 				t.Fatal(err)
 			}
-			if err := settlesGeneric(ctx, tx, name, argSets[0]); err != nil {
-				t.Error(err)
-			}
+			t.Run("settles", func(t *testing.T) {
+				if err := settlesGeneric(ctx, tx, name, argSets[0]); err != nil {
+					t.Error(err)
+				}
+			})
 			rows := 0
 			// Under the public audience and under the key's own, as the
 			// parity replays each run under its own (rowRule).
 			for _, own := range []string{"off", "on"} {
-				if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
-					t.Fatal(err)
-				}
-				for _, args := range argSets {
-					var want []string
-					for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
+				t.Run("own key "+own, func(t *testing.T) {
+					if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
+						t.Fatal(err)
+					}
+					var answered [2][][]string
+					for p, plan := range []string{"force_custom_plan", "force_generic_plan"} {
 						if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
 							t.Fatal(err)
 						}
-						got := collect(t, ctx, tx, name, args)
-						if plan == "force_custom_plan" {
-							want = got
-						} else if !reflect.DeepEqual(got, want) {
-							t.Errorf("own key %s, %v: the generic plan's rows\n %q\nthe custom plan's\n %q", own, args, got, want)
+						for _, args := range argSets {
+							answered[p] = append(answered[p], collect(t, ctx, tx, name, store.WithNames(name, args)))
 						}
 					}
-					rows += len(want)
-				}
+					for i, want := range answered[0] {
+						if got := answered[1][i]; !reflect.DeepEqual(got, want) {
+							t.Errorf("%v: the generic plan's rows\n %q\nthe custom plan's\n %q", argSets[i], got, want)
+						}
+						rows += len(want)
+					}
+				})
 			}
 			if rows == 0 && platformlessNoRows[name] == "" {
 				t.Error("no case answered a row: the check proves nothing")
@@ -885,16 +908,21 @@ func forecastCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	return out
 }
 
-// roadContextCases are the plan cases of api_road_context_near: at the seed
-// and away from it, one and all listed, of its source and of none.
+// roadContextCases are the plan cases of api_road_context_near, of kinds with
+// a rule and of one no code names: at the seed
+// and away from it, one and all listed, of every street and of one, of its source and of none.
 func roadContextCases(*testing.T, context.Context, *pgx.Conn) [][]any {
-	first := "priority_1"
+	first, none := "priority_1", ""
 	var out [][]any
 	for _, lat := range []float64{54.7, 10} {
 		for _, limit := range []int{5, 1} {
-			for _, f := range [][]string{{"ctx_near"}, {}} {
-				out = append(out, []any{4.7, lat, []string{"detour", "winter_service"}, []float64{1500, 1000}, []int{limit, limit}, time.Now(),
-					[]*string{nil, &first}, []bool{true, true}, []bool{false, false}, []*string{nil, nil}, f})
+			for _, street := range []string{"", "ring"} {
+				for _, f := range [][]string{{"ctx_near"}, {}} {
+					out = append(out, []any{4.7, lat, []string{"detour", "winter_service"}, []float64{1500, 1000}, []int{limit, limit}, time.Now(),
+						[]*string{nil, &first}, []bool{true, true}, []bool{false, false}, []*string{nil, nil}, f, street},
+						// a kind nobody knew when this was built, which no variant leads
+						[]any{4.7, lat, []string{"invented_rank"}, []float64{500}, []int{limit}, time.Now(), []*string{&none}, []bool{false}, []bool{false}, []*string{nil}, f, street})
+				}
 			}
 		}
 	}
@@ -960,3 +988,7 @@ func parkingCorridorCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]an
 where cardinality(c.fs) > 0 and c.am is null and c.free = 0
   and c.t = (select max(observed_at) - interval '1 second' from public.parking_occupancy)`)(t, ctx, c)
 }
+
+// twinSources are the sources whose rows name their original, and those whose
+// original is looked up (answers.Copies), as a statement's last two arguments.
+const twinSources = `'{sperrinfosys_sn}'::text[], '{viz_berlin,roadworks_mv_planned,ald_14d,roadworks_akd,roadworks_he_gesammelt,traffic_nrw,traffic_nrw_einzel,traffic_hamburg}'::text[]`

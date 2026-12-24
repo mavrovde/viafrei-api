@@ -164,14 +164,14 @@ pts as (
       and st_dwithin(p.geom, j.geom, (select $5::float8))
     offset 0) p
   where q.lcd = `+atJunction("q.ref", "p.geom", "(select $5::float8)")+`)
-select distinct on (pts.ref, pts.lcd, w.id) pts.ref, pts.lcd, `+warningFamily("w")+`, w.level::int
+select distinct on (pts.ref, pts.lcd, w.id) pts.ref, pts.lcd, `+warningFamily("w", "$6")+`, w.level::int
 from pts
 join domains.weather_warnings w on st_intersects(w.geom, pts.geom::geometry(Point,4326))
   and w.valid_from is not null and w.closed_at is null
   and coalesce(w.closed_reason, '') <> 'withdrawn'
-  and `+warningOfFamilies("w", "$1")+`
+  and `+warningOfFamilies("w", "$1", "$6")+`
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz)) and w.valid_from <= (select $2::timestamptz)
-order by pts.ref, pts.lcd, w.id`, "text[]", "timestamptz", "text[]", "int4[]", "float8")
+order by pts.ref, pts.lcd, w.id`, "text[]", "timestamptz", "text[]", "int4[]", "float8", "jsonb")
 
 // MotorwayCrossings reads the crossings of the motorway road (a canonical
 // reference) in its register's order, and the lamp page of every other
@@ -291,7 +291,7 @@ func (s *Store) crossingPages(ctx context.Context, tx pgx.Tx, pages map[roads.Ju
 			if len(fams.Weather) == 0 {
 				return nil
 			}
-			res, _ := run(ctx, tx, crossingWarnings, fams.Weather, now, refs, codes, reach)
+			res, _ := run(ctx, tx, crossingWarnings, fams.Weather, now, refs, codes, reach, s.sourceNames())
 			var (
 				k roads.JunctionRef
 				w roads.Warning

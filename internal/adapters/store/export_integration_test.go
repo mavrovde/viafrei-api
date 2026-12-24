@@ -13,12 +13,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -205,6 +207,72 @@ func NamedReads() []NamedRead {
 	return out
 }
 
+// takesNames is whether the last parameter of the named statement is the
+// names the sources are answered by (Store.sourceNames), the only jsonb
+// parameter, and how many parameters it has.
+func takesNames(name string) (bool, int) {
+	n := namesTakers()[name]
+	return n > 0, n
+}
+
+// namesTakers are the statements that take the names, each by the count of
+// its parameters: listed once, for a test asks for every case it runs.
+var namesTakers = sync.OnceValue(func() map[string]int {
+	out := map[string]int{}
+	for _, s := range namedList() {
+		if n := len(s.Types); n > 0 && s.Types[n-1] == "jsonb" {
+			out[s.Name] = n
+		}
+	}
+	return out
+})
+
+// WithNames are the arguments of a case of the named statement, with the
+// sources' names behind them where it takes them and the case has none.
+func WithNames(name string, args []any) []any {
+	if takes, n := takesNames(name); takes && len(args) == n-1 {
+		return append(slices.Clone(args), answers.Current().Names())
+	}
+	return args
+}
+
+// frozenParams are how many parameters the frozen statement of a named one
+// has, where the named one takes, behind them, the sources the frozen one
+// names in its text.
+var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13}
+
+// unknownToPlatform are the tests, by name, that answer from sources the
+// platform never knew.
+var unknownToPlatform sync.Map
+
+// UnknownToThePlatform says that t and its subtests register a source the
+// platform never knew, or state how one is answered otherwise than it did:
+// the frozen statements name their sources in their text and their register
+// reads no facts of a source, so there is nothing to compare; t asserts the
+// rows itself.
+func UnknownToThePlatform(t testing.TB) {
+	unknownToPlatform.Store(t.Name(), true)
+	t.Cleanup(func() { unknownToPlatform.Delete(t.Name()) })
+}
+
+func isUnknownToPlatform(t testing.TB) bool {
+	parent, _, _ := strings.Cut(t.Name(), "/")
+	_, ok := unknownToPlatform.Load(parent)
+	return ok
+}
+
+// withoutNames are the arguments of the named statement as the frozen one it
+// replaced takes them: that one has the names as text of its own.
+func withoutNames(name string, args []any) []any {
+	if n := frozenParams[name]; n > 0 && len(args) > n {
+		return args[:n]
+	}
+	if takes, n := takesNames(name); takes && len(args) == n {
+		return args[:n-1]
+	}
+	return args
+}
+
 // RunNamed runs sql as a named statement of the store called name, on tx.
 func RunNamed(ctx context.Context, tx pgx.Tx, name, sql string) error {
 	rows, err := run(ctx, tx, stmt{Name: name, SQL: sql}, nil...)
@@ -356,6 +424,10 @@ var noPlatformRead = map[string]string{
 	"api_spot_candidates":             "a read the site's \"use my location\" added in this API (locateSpot: the nearest objects with a page of each kind around one position, the platform's spot statement spelt over the base tables); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestSpotCandidatesReadEachKindOnItsRules)",
 	"api_bound_value_log":             "the API's own read of the reader session's two bound-value log limits, which locateSpot is served under (health.Unlogged); it answers no question (TestTheReaderLogsNoBoundValue)",
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
+	"api_register_differences":        "the API's own check of the terms a source's facts and its register row state differently, for its log; it answers no question",
+	"api_register_rows":               "the API's own read of which tables hold rows of a source, so that a new source is read by its rows (TestASourceNobodyKnowsAnswersByItsRowAlone); the platform holds that in its code",
+	"api_source_legal":                "the legal details of the list of sources (publisher, licence text, conditions), new in this API; the platform lists none, and its rows are asserted on their own",
+	"api_source_answers":              "the API's own read of how the sources are answered, as the database states it (TestTheRegisterAnswersTheOlderSourcesAsItsValuesState); the platform holds that in its code",
 	"api_register_probe":              "the API's own probe of the row versions its register cache is read from; it answers no question",
 	"api_provenance_static_probe":     "the API's own probe of the row versions the register half of its provenance (api_provenance_static) is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",
@@ -446,6 +518,8 @@ var noPlatformRead = map[string]string{
 	"api_city_states_near":            "a read the site's pages added in this API (the measured state of the city streets around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityStatesAreTheNewestListingNearThePosition)",
 	"api_city_counts_near":            "a read the site's pages added in this API (the counting sites around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityCountsAreTheNearestSectionsWithEveryDirection)",
 	"api_city_counts_past":            "a read the site's pages added in this API (their counts of the same interval on earlier days); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityCountsPastAreTheNewestReadingOfTheSameInterval)",
+	"api_covered_city":                "the API's own read of the areas that hold a measured street or a counting site, so it asks storage only there; it answers no question, and what it leaves out is asserted (TestOutsideTheCoveredAreasNothingIsRead)",
+	"api_covered_coach":               "the API's own read of the areas that hold a coach stop, so it asks storage only there; it answers no question, and what it leaves out is asserted (TestOutsideTheCoveredAreasNothingIsRead)",
 	"api_coach_departures":            "a read the site's pages added in this API (the coach departures around a position, over the timetable's own tables); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCoachDeparturesAreThoseLeavingInTheWindow)",
 	"api_road_context_near":           "the road context the site's pages ask of this API, with its streets and routes counted by name; it replaced no view statement (api_parking_road_context, the read of the same text without that count, has one), and its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
 	"api_traffic_cameras_near":        "a read the site's pages added in this API (the public traffic cameras around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
@@ -472,6 +546,22 @@ var noPlatformRead = map[string]string{
 	"api_road_points":                 "a read the site's pages added in this API (the motorway points a road's ends are read from); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
 }
 
+func init() {
+	for _, t := range rowTables {
+		noPlatformRead[t.alone.Name] = noPlatformRead[rowKindsRead.Name]
+	}
+}
+
+// RowKindReads are the names of the statements that ask one table alone for
+// the kinds of its rows.
+func RowKindReads() []string {
+	out := make([]string, len(rowTables))
+	for i, t := range rowTables {
+		out[i] = t.alone.Name
+	}
+	return out
+}
+
 // NoPlatformRead is why a named statement has no platform statement to
 // compare with; empty when it has one.
 func NoPlatformRead(name string) string { return noPlatformRead[name] }
@@ -486,6 +576,13 @@ func ParityOn() bool { return *parity }
 // its budget.
 func EnableParity() {
 	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
+		if outlast(ctx, s) {
+			return
+		}
+		t, inTest := ctx.Value(testKey{}).(testing.TB)
+		if inTest && isUnknownToPlatform(t) {
+			return
+		}
 		legacy, ok := legacyReads[s.Name]
 		if !ok {
 			// A twin over the stops' stored fold (foldedStops), the
@@ -514,7 +611,6 @@ func EnableParity() {
 		}
 		key := fmt.Sprintf("%s\x1f%s\x1f%#v", s.Name, own, args)
 		c := parityCheck{name: s.Name, sql: s.SQL, legacy: legacy, args: slices.Clone(args), own: own}
-		t, inTest := ctx.Value(testKey{}).(testing.TB)
 		if inTest {
 			key = t.Name() + "\x1f" + key
 		}
@@ -613,7 +709,7 @@ func replay(ctx context.Context, conn *pgx.Conn, c parityCheck, onMiss func(Pari
 	if err != nil {
 		return err
 	}
-	want, frozenErr := textRows(ctx, sp, c.legacy, c.args)
+	want, frozenErr := textRows(ctx, sp, c.legacy, withoutNames(c.name, c.args))
 	if frozenErr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -715,6 +811,22 @@ func textRows(ctx context.Context, tx pgx.Tx, sql string, args []any) ([]string,
 }
 
 func sorted(rows []string) []string { s := slices.Clone(rows); slices.Sort(s); return s }
+
+// FactField is one fact of a source the register read and openFamilies ask
+// for: whether it restricts, and whether it is then null or any text.
+type FactField struct {
+	Path            string
+	Restricts, Text bool
+}
+
+// FactFields are the facts of factFields.
+func FactFields() []FactField {
+	out := make([]FactField, len(factFields))
+	for i, f := range factFields {
+		out[i] = FactField{f.path, f.stated != "", f.stated == factText}
+	}
+	return out
+}
 
 // RegisterProbe is the register's probe (api_register_probe) as the service's
 // role reads it.
@@ -851,3 +963,68 @@ func OnStatus(ctx context.Context) context.Context { return onStatus(ctx) }
 
 // CallAt is callAt.
 const CallAt = callAt
+
+// StreetFoldOf is streetFoldOf.
+func StreetFoldOf(expr string) string { return streetFoldOf(expr) }
+
+// RoadContextArgs are the arguments RoadContext sends api_road_context_near.
+func RoadContextArgs(q roads.ContextQuery, families []string) []any {
+	return append(contextArgs(q.At, q.Now, contextNearRules(q), families), streetAsked(q.Street))
+}
+
+// CitySites is the first half of CityCounts, for a kind of day and an hour.
+func (s *Store) CitySites(ctx context.Context, q roads.CityTrafficQuery, dayKind string, hour int, families []string) (roads.CountsRead, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.CountsRead, error) {
+		return citySites(ctx, tx, q, dayKind, hour, families)
+	})
+}
+
+// CityCountsPast is its second half.
+func (s *Store) CityCountsPast(ctx context.Context, sites []int64, starts []time.Time, length time.Duration, families []string) ([]roads.CountPast, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.CountPast, error) {
+		return cityPast(ctx, tx, roads.PastAsk{Sites: sites, Starts: starts, Length: length}, families)
+	})
+}
+
+// ReadCovered reads the covered cells once, as KeepCovered does.
+func (s *Store) ReadCovered(ctx context.Context) error {
+	return s.covers.refresh(ctx, s.nowFn, s.readCovered)
+}
+
+// outlasted is the statement OutlastAt holds; nil for none.
+var outlasted atomic.Pointer[string]
+
+// The hook stands before any test runs and is never exchanged under one: a
+// read that outlives its caller may still be running statements.
+func init() {
+	beside = func(ctx context.Context, _ pgx.Tx, s stmt, _ []any) { outlast(ctx, s) }
+}
+
+// outlast waits for the end of ctx when s is the statement held, and says
+// whether it was.
+func outlast(ctx context.Context, s stmt) bool {
+	name := outlasted.Load()
+	if name == nil || *name != s.Name {
+		return false
+	}
+	<-ctx.Done()
+	return true
+}
+
+// OutlastAt holds every run of the named statement until its read's time is
+// up, until the function it returns is called.
+func OutlastAt(name string) func() {
+	outlasted.Store(&name)
+	return func() { outlasted.Store(nil) }
+}
+
+// RowKindsAfterTheEnd reads the kinds of rows in a transaction that has
+// ended; nil when none begins.
+func (s *Store) RowKindsAfterTheEnd(ctx context.Context) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil // the test expects the error of the read alone
+	}
+	_ = tx.Rollback(ctx)
+	return addRowKinds(ctx, tx, rowKindsRead, map[string][]string{})
+}

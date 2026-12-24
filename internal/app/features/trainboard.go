@@ -62,10 +62,10 @@ func (s *Service) TrainBoard(ctx context.Context, key access.Record, q TrainBoar
 	now := s.now()
 	var out TrainBoardAnswer
 	_, meta, err := listedBoard(ctx, s, key, func(permitted []string) (struct{}, []string, error) {
-		if !slices.Contains(permitted, transit.TrainBoardFamily) {
+		if !slices.Contains(permitted, transit.TrainBoardFamily()) {
 			return struct{}{}, nil, access.ErrNonePermitted
 		}
-		fams := []string{transit.TrainBoardFamily}
+		fams := []string{transit.TrainBoardFamily()}
 		b, asOf, err := s.freshTrainBoard(ctx, q.EVA, now)
 		if err != nil {
 			return struct{}{}, nil, err
@@ -106,7 +106,7 @@ func (s *Service) TrainBoard(ctx context.Context, key access.Record, q TrainBoar
 	// reference load and never lowers meta.asOf (#305).
 	var live []string
 	if out.Board != nil {
-		live = append(live, transit.TrainBoardFamily)
+		live = append(live, transit.TrainBoardFamily())
 	}
 	if out.Interchange != nil {
 		live = append(live, liveSources(out.Interchange.Departures)...)
@@ -121,7 +121,7 @@ func (s *Service) TrainBoard(ctx context.Context, key access.Record, q TrainBoar
 // worker wrote while fresh, nil when neither is; asOf is the newest read
 // held, if any.
 func (s *Service) freshTrainBoard(ctx context.Context, eva string, now time.Time) (b *transit.TrainBoard, asOf *time.Time, err error) {
-	fams := []string{transit.TrainBoardFamily}
+	fams := []string{transit.TrainBoardFamily()}
 	rec, err := s.repos.TrainBoards.TrainBoard(ctx, eva, fams)
 	if err != nil {
 		return nil, nil, err

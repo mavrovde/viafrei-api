@@ -1187,7 +1187,7 @@ func permissions(k access.Record) string {
 	slices.Sort(scopes)
 	return strings.Join([]string{
 		string(k.Environment), string(k.Plan.UseClass),
-		strings.Join(sources, ","), strings.Join(scopes, ","), string(audience),
+		strings.Join(sources, ","), strconv.FormatBool(k.Plan.Every()), strings.Join(scopes, ","), string(audience),
 	}, "|")
 }
 

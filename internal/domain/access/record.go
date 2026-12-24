@@ -57,7 +57,8 @@ type Plan struct {
 	UseClass UseClass
 	Tier     string
 	Scopes   []Scope
-	// Sources are the source families the plan includes.
+	// Sources are the source families the plan includes, or EverySource
+	// alone (Every).
 	Sources []string
 	// Rate and Burst are the plan's token bucket: Rate requests a second,
 	// Burst at once (RATE-002).
@@ -65,6 +66,23 @@ type Plan struct {
 	// QuotaDay and QuotaMonth are the units a key may use per quota day
 	// and month; 0 means no quota (RATE-003).
 	QuotaDay, QuotaMonth int64
+}
+
+// EverySource in place of a plan's source families is every family the
+// register publishes, now and later, so a new source needs no change of the
+// plan. It widens the plan alone: a family's terms, hold, audience and
+// acceptance and the disabled list decide as they do for a family named.
+const EverySource = "*"
+
+// wholePlans are the plans of ViaFrei's own two services, the site's and the
+// MCP server's: the only ones EverySource means anything in.
+var wholePlans = []string{"site", "mcp"}
+
+// Every reports whether the plan includes every source: EverySource, alone,
+// in the plan of the site or the MCP server. In any other plan, or beside
+// another name, it is the name of no family and grants nothing.
+func (p Plan) Every() bool {
+	return len(p.Sources) == 1 && p.Sources[0] == EverySource && slices.Contains(wholePlans, p.Name)
 }
 
 // Has reports whether the plan grants scope.

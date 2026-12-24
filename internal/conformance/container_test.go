@@ -135,7 +135,8 @@ type composeFile struct {
 // composeFindings: the database is never published, the API only on a
 // loopback address, both have healthchecks, the database is migrated by the
 // release database.pin names (pinRef), which also seeds it after that, and
-// the API waits for both to end well and for a healthy database, runs read-only without capabilities, and
+// the API waits for both to end well and for a healthy database, but not for
+// answers of the sources that nothing states there, runs read-only without capabilities, and
 // no secret is written into the file (every one is interpolated from .env).
 func composeFindings(src []byte, pinRef string) []string {
 	var c composeFile
@@ -173,6 +174,9 @@ func composeFindings(src []byte, pinRef string) []string {
 	}
 	if api.DependsOn["db-seed"].Condition != "service_completed_successfully" {
 		out = append(out, "the API does not wait for the database to be migrated and seeded")
+	}
+	if api.Environment["VFAPI_HEALTH_ANSWERS_WAIT"] != "0s" {
+		out = append(out, "the API waits for the sources' answers, which nothing in the stack states")
 	}
 	if !api.ReadOnly || len(api.CapDrop) != 1 || api.CapDrop[0] != "ALL" {
 		out = append(out, "the API must run read-only with every capability dropped")
@@ -235,6 +239,7 @@ func TestComposeRulesCanSayNo(t *testing.T) {
 		"database publishes a port":              {"    networks: [backend]\n\n  # The platform's schema", "    networks: [backend]\n    ports: [\"5432:5432\"]\n\n  # The platform's schema"},
 		"on the loopback defaults":               {`"${API_PUBLISH:-[::1]:8080}:8080"`, `"8080:8080"`},
 		"its health listener":                    {`"${API_HEALTH_PUBLISH:-[::1]:8082}:8082"`, `"8082:8082"`},
+		"waits for the sources' answers":         {"VFAPI_HEALTH_ANSWERS_WAIT: 0s", "VFAPI_HEALTH_ANSWERS_WAIT: 30m"},
 		"does not wait for a healthy":            {"      db:\n        condition: service_healthy\n      db-seed:", "      db:\n        condition: service_started\n      db-seed:"},
 		"written into compose.yaml":              {"POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}", "POSTGRES_PASSWORD: hunter2"},
 		"read-only with every capability":        {"read_only: true\n    cap_drop: [ALL]\n    security_opt: [\"no-new-privileges:true\"]\n    # Design", "read_only: false\n    cap_drop: [ALL]\n    security_opt: [\"no-new-privileges:true\"]\n    # Design"},

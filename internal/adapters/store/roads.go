@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -821,13 +822,14 @@ func coverageOf(rows pgx.Rows) (map[string]ampel.Coverage, error) {
 // those in force are the lamp's, and the earliest start or end after now of
 // any is when the scope changes. A warning is published (begun or not, not
 // deleted), not withdrawn and not cancelled, of the families $1, and has not
-// ended at $2.
+// ended at $2. The names of the sources come after types (sourceNames).
 func lampWarnings(name, cond string, types ...string) stmt {
-	return named(name, lampRowSelect+`
+	names := "$" + strconv.Itoa(3+len(types))
+	return named(name, lampRowSelect(names)+`
 from domains.weather_warnings w
-where `+lampOpenFilter+`
+where `+lampOpenFilter(names)+`
   and `+cond+`
-order by w.level::int desc, 'dwd:' || w.id`, append([]string{"text[]", "timestamptz"}, types...)...)
+order by w.level::int desc, 'dwd:' || w.id`, append(append([]string{"text[]", "timestamptz"}, types...), "jsonb")...)
 }
 
 // lampStateOrder is the second key of a Land's warnings, the warning's id as
@@ -843,16 +845,20 @@ const lampStateOrder = `('dwd:' || w.id) collate "C"`
 
 // lampRowSelect is the row of a lamp's warning, of w: its family, its
 // level, whether it has begun at $2, and its next start or end.
-var lampRowSelect = `
-select ` + warningFamily("w") + `, w.level::int, w.valid_from <= (select $2::timestamptz),
+func lampRowSelect(names string) string {
+	return `
+select ` + warningFamily("w", names) + `, w.level::int, w.valid_from <= (select $2::timestamptz),
   case when w.valid_from > (select $2::timestamptz) then w.valid_from else w.valid_to end`
+}
 
 // lampOpenFilter is lampWarnings' condition on a warning, w, before its
 // scope's.
-var lampOpenFilter = `w.valid_from is not null and w.closed_at is null
+func lampOpenFilter(names string) string {
+	return `w.valid_from is not null and w.closed_at is null
   and coalesce(w.closed_reason, '') <> 'withdrawn'
-  and ` + warningOfFamilies("w", "$1") + `
+  and ` + warningOfFamilies("w", "$1", names) + `
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz))`
+}
 
 // The lamp's warnings by scope. On a road they are those on the location-code
 // points of the road's junctions, as the platform's motorway page and its
@@ -894,16 +900,16 @@ var (
 	// own warnings on the open warnings' Land index (viafrei-database 0393),
 	// not every open warning of the country, as one condition with an or
 	// read them (on prod 11 ms for a Land with no warning, 4 227 rows read).
-	warningsInState = named("api_lamp_warnings_state", lampRowSelect+`
+	warningsInState = named("api_lamp_warnings_state", lampRowSelect("$4")+`
 from (select w.id, w.source_id, w.level, w.valid_from, w.valid_to
         from domains.weather_warnings w
-       where `+lampOpenFilter+` and (select $3::text) = 'de'
+       where `+lampOpenFilter("$4")+` and (select $3::text) = 'de'
       union all
       select w.id, w.source_id, w.level, w.valid_from, w.valid_to
         from domains.weather_warnings w
-       where `+lampOpenFilter+` and (select $3::text) <> 'de'
+       where `+lampOpenFilter("$4")+` and (select $3::text) <> 'de'
          and left(w.warncell_id, 1) in ('7', '8') and substr(w.warncell_id, 2, 2) = (select $3::text)) w
-order by w.level::int desc, `+lampStateOrder, "text[]", "timestamptz", "text")
+order by w.level::int desc, `+lampStateOrder, "text[]", "timestamptz", "text", "jsonb")
 )
 
 // scope is one read of the lamp's scope, run in the page's snapshot.
@@ -982,7 +988,7 @@ func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 	s, err := scanSituationWith(r, &c.counts, &also, &place, &names)
 	s.AlsoFrom = also
 	s.CleanCityWork(place)
-	s.Works, s.WorksUnlisted = roads.WorksParties(s.Family, names)
+	s.Works, s.WorksUnlisted = roads.WorksParties(names)
 	c.situation = s
 	return c, err
 }
@@ -1172,7 +1178,7 @@ func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, n
 			// One read of the warnings that have not ended: those in
 			// force are the lamp's, and the earliest start or end after
 			// now of any is when the scope changes.
-			res, _ := run(ctx, tx, sc.warnings, append([]any{fams.Weather, now}, sc.warningArgs...)...)
+			res, _ := run(ctx, tx, sc.warnings, append(append([]any{fams.Weather, now}, sc.warningArgs...), s.sourceNames())...)
 			// A read that found none is an empty list, never nil: nil
 			// means the warnings were not read.
 			out.Warnings = []roads.Warning{}
@@ -1465,7 +1471,8 @@ answering as (
        case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
+		"text[]", "text[]", "text[]")
 }
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
@@ -1633,7 +1640,8 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.At.Lat, q.At.Lon, q.RadiusM,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	args = append(args, start, end, q.Offset)
+	parties := answers.Current().Parties()
+	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property)
 	return s.read(ctx, situationsNear, args, q.Limit, fams, now, scope{
 		messages: messagesNear,
 		args:     []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM},

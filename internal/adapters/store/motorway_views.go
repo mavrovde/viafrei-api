@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -67,7 +69,7 @@ with p as materialized (
   join domains.weather_warnings w on w.geom && p.g and st_intersects(w.geom, p.g)
   where w.closed_at is null and w.valid_from is not null
     and w.closed_reason is distinct from 'withdrawn'
-    and `+warningOfFamilies("w", "$1")+`
+    and `+warningOfFamilies("w", "$1", "$6")+`
     and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
     and w.valid_from <= (select $4::timestamptz)
   group by w.id
@@ -78,10 +80,10 @@ with p as materialized (
   order by w.level::int desc, w.valid_from, 'dwd:' || w.id
   limit (select $5::bigint)
 )
-`+warningColumns+`, h.lats, h.lons
+`+warningColumns("$6")+`, h.lats, h.lons
 from top h
 join domains.weather_warnings w on w.id = h.id
-`+warningEnglish+`order by warning_level desc, w.valid_from, warning_id`, "text[]", "timestamptz", "text", "timestamptz", "bigint")
+`+warningEnglish("$6")+`order by warning_level desc, w.valid_from, warning_id`, "text[]", "timestamptz", "text", "timestamptz", "bigint", "jsonb")
 
 // MotorwayWarnings reads, in one snapshot, the warnings of families on the
 // road in force at now or starting by until, worst first, at most limit,
@@ -89,7 +91,7 @@ join domains.weather_warnings w on w.id = h.id
 func (s *Store) MotorwayWarnings(ctx context.Context, road string, families []string, now, until time.Time, limit int) (roads.RoadWarnings, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.RoadWarnings, error) {
 		var out roads.RoadWarnings
-		rows, _ := run(ctx, tx, motorwayWarnings, families, now, road, until, limit)
+		rows, _ := run(ctx, tx, motorwayWarnings, families, now, road, until, limit, s.sourceNames())
 		var err error
 		out.Warnings, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.RoadWarning, error) {
 			var lats, lons []float64
@@ -150,7 +152,7 @@ with p as materialized (
   where s.closed_at is null and not s.inactive
     and s.source_feed = any((select $1::text[])::text[])
     and exists (select 1 from feed_checks k
-                where k.feed_key = '`+roadForecastFamily+`'
+                where k.feed_key = (select $8::text)
                   and (k.checked_at > (select $7::timestamptz) - make_interval(secs => 3 * coalesce(k.cadence_s, 600))
                        or (k.paused and k.checked_at is not null)))
   group by s.station_id, s.name, s.segment_type, s.position_source, s.source_feed, s.geom
@@ -161,9 +163,9 @@ select n.station_id, n.name, n.segment_type, n.position_source, n.source_feed, n
        f.valid_at, f.run_at, f.rc::int, f.ts::numeric::float8, f.tl::numeric::float8, f.rrl1c::numeric::float8, f.rrs1c::numeric::float8
 from near n
 join road_weather_forecast f on f.station_id = n.station_id
-where '`+roadForecastFamily+`' = any((select $1::text[])::text[])
+where (select $8::text) = any((select $1::text[])::text[])
   and f.valid_at >= (select $5::timestamptz) and f.valid_at <= (select $6::timestamptz)
-order by n.station_id, f.valid_at`, "text[]", "text", "float8", "int", "timestamptz", "timestamptz", "timestamptz")
+order by n.station_id, f.valid_at`, "text[]", "text", "float8", "int", "timestamptz", "timestamptz", "timestamptz", "text")
 
 // roadForecastChecked is whether the road-weather forecast is offered at
 // $2: its family among the families $1, its source checked within three
@@ -191,13 +193,13 @@ with p as materialized (
   order by s.station_id
   limit (select $5::int)
 )
-select '`+roadForecastFamily+`' = any((select $1::text[])::text[])
+select (select $7::text) = any((select $1::text[])::text[])
    and exists (select 1 from feed_checks k
-               where k.feed_key = '`+roadForecastFamily+`'
+               where k.feed_key = (select $7::text)
                  and (k.checked_at > (select $2::timestamptz) - make_interval(secs => 3 * coalesce(k.cadence_s, 600))
                       or (k.paused and k.checked_at is not null)))
    and coalesce((select max(f.run_at) from near n join road_weather_forecast f on f.station_id = n.station_id) >= (select $6::timestamptz), true) checked`,
-	"text[]", "timestamptz", "text", "float8", "int", "timestamptz")
+	"text[]", "timestamptz", "text", "float8", "int", "timestamptz", "text")
 
 // MotorwayRoadWeather reads at now, in one snapshot, the road-weather
 // stations of families along the road with their hours from from to until,
@@ -205,9 +207,10 @@ select '`+roadForecastFamily+`' = any((select $1::text[])::text[])
 // whether the forecast is offered, its newest run along the road not older
 // than oldest.
 func (s *Store) MotorwayRoadWeather(ctx context.Context, road string, families []string, now, from, until, oldest time.Time) (roads.RoadWeatherRead, error) {
+	forecast := answers.First(answers.ReadRoadForecast)
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.RoadWeatherRead, error) {
 		out := roads.RoadWeatherRead{Stations: []weather.RoadStation{}}
-		rows, _ := run(ctx, tx, motorwayRoadWeather, families, road, float64(roads.RoadWeatherRadiusM), roads.RoadWeatherStations, from, until, now)
+		rows, _ := run(ctx, tx, motorwayRoadWeather, families, road, float64(roads.RoadWeatherRadiusM), roads.RoadWeatherStations, from, until, now, forecast)
 		type row struct {
 			st weather.RoadStation
 			h  weather.RoadHour
@@ -224,14 +227,14 @@ func (s *Store) MotorwayRoadWeather(ctx context.Context, road string, families [
 		}
 		for _, x := range read {
 			if n := len(out.Stations); n == 0 || out.Stations[n-1].ID != x.st.ID {
-				x.st.ForecastFamily = roadForecastFamily
+				x.st.ForecastFamily = forecast
 				out.Stations = append(out.Stations, x.st)
 			}
 			last := &out.Stations[len(out.Stations)-1]
 			last.Hours = append(last.Hours, x.h)
 		}
 		if len(out.Stations) == 0 {
-			return out, runRow(ctx, tx, roadForecastChecked, families, now, road, float64(roads.RoadWeatherRadiusM), roads.RoadWeatherStations, oldest).Scan(&out.Checked)
+			return out, runRow(ctx, tx, roadForecastChecked, families, now, road, float64(roads.RoadWeatherRadiusM), roads.RoadWeatherStations, oldest, forecast).Scan(&out.Checked)
 		}
 		out.Checked = true
 		rows, _ = run(ctx, tx, motorwayExitsWarm, road)

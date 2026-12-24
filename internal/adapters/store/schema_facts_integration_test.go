@@ -24,7 +24,7 @@ import (
 // stays: the platform's stops_live view reads it (0364).
 func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 	st, pdb := private(t)
-	st.WithReferenceVersions(0) // the schema read again on every read
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0) // the schema read again on every read
 	ctx := bounded(t)
 	conn, err := pdb.Owner(ctx)
 	if err != nil {
@@ -154,7 +154,7 @@ create index osm_pois_bigrams_gin on public.osm_pois using gin (public.contract_
 func TestTheTwoLetterIndexAnswersAsTheScan(t *testing.T) {
 	st, pdb := private(t, poiOrderSeed...)
 	var logs syncBuffer
-	st.WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 	ctx := bounded(t)
 	conn, err := pdb.Owner(ctx)
 	if err != nil {

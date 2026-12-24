@@ -20,7 +20,7 @@ func TestEveryTermsFieldTakesPartInTheRegisterComparison(t *testing.T) {
 		case reflect.Bool:
 			f.SetBool(!f.Bool())
 		case reflect.Slice:
-			f.Set(reflect.Append(f, reflect.ValueOf(UseClass("commercial"))))
+			f.Set(reflect.Append(f, reflect.ValueOf("commercial").Convert(f.Type().Elem())))
 		default:
 			t.Fatalf("field %s of kind %s: teach this test and sameTerms about it", typ.Field(i).Name, f.Kind())
 		}

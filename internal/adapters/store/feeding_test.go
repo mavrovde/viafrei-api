@@ -42,7 +42,7 @@ func TestFeedingSnapshot(t *testing.T) {
 		t.Fatal("a dataset without rows answered")
 	}
 	for d, rows := range datasetRows {
-		if want := "select '" + string(d) + "'::text d, r.family, r.ruled from (\n" + rows + ") r(family, ruled)"; !strings.Contains(feedingRead.SQL, want) {
+		if want := "select '" + string(d) + "'::text d, r.family, r.ruled from (\n" + strings.ReplaceAll(rows, namesOfFeeding, "$1") + ") r(family, ruled)"; !strings.Contains(feedingRead.SQL, want) {
 			t.Errorf("the read lacks the rows of %q", d)
 		}
 	}

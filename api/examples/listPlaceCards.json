@@ -136,7 +136,9 @@
                   "groups": [],
                   "restrictions": [],
                   "priority": [],
-                  "readDates": []
+                  "readDates": [],
+                  "publisher": null,
+                  "streetsNamed": false
                 },
                 {
                   "network": "ivm",
@@ -148,7 +150,9 @@
                   "groups": [],
                   "restrictions": [],
                   "priority": [],
-                  "readDates": []
+                  "readDates": [],
+                  "publisher": null,
+                  "streetsNamed": false
                 },
                 {
                   "network": "hb",
@@ -160,7 +164,9 @@
                   "groups": [],
                   "restrictions": [],
                   "priority": [],
-                  "readDates": []
+                  "readDates": [],
+                  "publisher": null,
+                  "streetsNamed": false
                 },
                 {
                   "network": "city",
@@ -172,7 +178,9 @@
                   "groups": [],
                   "restrictions": [],
                   "priority": [],
-                  "readDates": []
+                  "readDates": [],
+                  "publisher": null,
+                  "streetsNamed": false
                 }
               ],
               "longLorryRoads": [],
@@ -194,7 +202,8 @@
                 "ageS": 150,
                 "staleAfterS": 900,
                 "stale": false,
-                "lastCheckedAt": "2026-03-29T23:57:30Z"
+                "lastCheckedAt": "2026-03-29T23:57:30Z",
+                "role": "source"
               },
               {
                 "family": "dwd_eta",
@@ -202,7 +211,8 @@
                 "ageS": 150,
                 "staleAfterS": 900,
                 "stale": false,
-                "lastCheckedAt": "2026-03-29T23:57:30Z"
+                "lastCheckedAt": "2026-03-29T23:57:30Z",
+                "role": "source"
               },
               {
                 "family": "roads_alpha",
@@ -210,7 +220,8 @@
                 "ageS": 150,
                 "staleAfterS": 900,
                 "stale": false,
-                "lastCheckedAt": "2026-03-29T23:57:30Z"
+                "lastCheckedAt": "2026-03-29T23:57:30Z",
+                "role": "source"
               }
             ],
             "attribution": [
@@ -306,7 +317,8 @@
                 "ageS": 150,
                 "staleAfterS": 900,
                 "stale": false,
-                "lastCheckedAt": "2026-03-29T23:57:30Z"
+                "lastCheckedAt": "2026-03-29T23:57:30Z",
+                "role": "source"
               },
               {
                 "family": "dwd_eta",
@@ -314,7 +326,8 @@
                 "ageS": 150,
                 "staleAfterS": 900,
                 "stale": false,
-                "lastCheckedAt": "2026-03-29T23:57:30Z"
+                "lastCheckedAt": "2026-03-29T23:57:30Z",
+                "role": "source"
               }
             ],
             "attribution": [
@@ -730,7 +743,8 @@
                 "ageS": null,
                 "staleAfterS": 9007199254740991,
                 "stale": false,
-                "lastCheckedAt": null
+                "lastCheckedAt": null,
+                "role": "reference"
               },
               {
                 "family": "bkg_gvisys",
@@ -738,7 +752,8 @@
                 "ageS": null,
                 "staleAfterS": 9007199254740991,
                 "stale": false,
-                "lastCheckedAt": null
+                "lastCheckedAt": null,
+                "role": "reference"
               },
               {
                 "family": "geonames",
@@ -746,7 +761,8 @@
                 "ageS": null,
                 "staleAfterS": 9007199254740991,
                 "stale": false,
-                "lastCheckedAt": null
+                "lastCheckedAt": null,
+                "role": "reference"
               },
               {
                 "family": "osm",
@@ -754,7 +770,8 @@
                 "ageS": null,
                 "staleAfterS": 9007199254740991,
                 "stale": false,
-                "lastCheckedAt": null
+                "lastCheckedAt": null,
+                "role": "reference"
               },
               {
                 "family": "roads_alpha",
@@ -762,7 +779,8 @@
                 "ageS": 150,
                 "staleAfterS": 900,
                 "stale": false,
-                "lastCheckedAt": "2026-03-29T23:57:30Z"
+                "lastCheckedAt": "2026-03-29T23:57:30Z",
+                "role": "source"
               }
             ],
             "attribution": [
@@ -900,7 +918,8 @@
                 "ageS": 43200,
                 "staleAfterS": 259200,
                 "stale": false,
-                "lastCheckedAt": "2026-03-29T12:00:00Z"
+                "lastCheckedAt": "2026-03-29T12:00:00Z",
+                "role": "source"
               }
             ],
             "attribution": [
@@ -940,6 +959,7 @@
           "data": {
             "official": [],
             "officialTotal": 0,
+            "officialWithoutPoint": 0,
             "osm": [],
             "osmTotal": 0
           },
@@ -1255,7 +1275,8 @@
                 "ageS": 0,
                 "staleAfterS": 9007199254740991,
                 "stale": false,
-                "lastCheckedAt": "2026-10-22T00:00:00Z"
+                "lastCheckedAt": "2026-10-22T00:00:00Z",
+                "role": "reference"
               }
             ],
             "attribution": [
@@ -1319,7 +1340,8 @@
                 "ageS": null,
                 "staleAfterS": 9007199254740991,
                 "stale": false,
-                "lastCheckedAt": null
+                "lastCheckedAt": null,
+                "role": "reference"
               }
             ],
             "attribution": [

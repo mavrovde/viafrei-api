@@ -42,7 +42,7 @@ func TestTheChargingCorridorRefusesATextItNoLongerMatches(t *testing.T) {
 // points matched once more, and its order reads their distance. The line is
 // dumped once for each of the two tables the sites stand in: the platform's
 // own and the offer's.
-func TestTheParkingCorridorDumpsTheLineOnce(t *testing.T) {
+func TestTheParkingCorridorDumpsTheLineOnceATable(t *testing.T) {
 	if n := strings.Count(parkingCorridor.SQL, "st_dumppoints"); n != 2 {
 		t.Errorf("the corridor dumps the line %d times, want once a table", n)
 	}

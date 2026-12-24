@@ -54,15 +54,18 @@ func TestAFreeSpaceFilterStillOffersTheTerms(t *testing.T) {
 	}
 }
 
-// limited is a store of sites that keeps the families asked and the limit,
-// as the real one does.
+// limited is a store of sites that keeps the families asked, the free-space
+// filter, which leaves out a site whose report is withheld, and the limit, as
+// the real one does.
 type limited struct {
 	*fake
 	held []parking.Site
 }
 
 func (f limited) ParkingNear(_ context.Context, q parking.Query, listed, _ []string, _ time.Time) ([]parking.Site, bool, *time.Time, error) {
-	out := slices.DeleteFunc(slices.Clone(f.held), func(v parking.Site) bool { return !slices.Contains(listed, v.Family) })
+	out := slices.DeleteFunc(slices.Clone(f.held), func(v parking.Site) bool {
+		return !slices.Contains(listed, v.Family) || q.FreeMin > 0 && (v.Occupancy == nil || slices.Contains(q.Withheld, v.Occupancy.Family))
+	})
 	if len(out) > q.Limit {
 		return out[:q.Limit], true, nil, nil
 	}
@@ -75,6 +78,22 @@ func (f limited) ParkingCircles(ctx context.Context, qs []parking.Query, listed,
 		out[i].Sites, out[i].More, _, _ = f.ParkingNear(ctx, q, listed, reports, at)
 	}
 	return out, nil
+}
+
+// TestAFilteredListedSiteOffersTheTermsOfItsReport (#562): the free-space
+// filter leaves out an open family's site whose newest report is withheld, and
+// no site is of the gated family itself: the terms of that report are offered.
+func TestAFilteredListedSiteOffersTheTermsOfItsReport(t *testing.T) {
+	req.Covers(t, "FR-PARK-003", "SEC-030")
+	for report, want := range map[string]int{"p2": 1, "p1": 0} {
+		f := &fake{}
+		held := []parking.Site{{ID: "s", Family: "p1", Occupancy: &parking.Occupancy{Family: report}}}
+		s := features.New(features.Repositories{Register: f, Parking: limited{f, held}, Places: f}, features.Settings{Language: "en", CoverageScan: 20}, func() time.Time { return now })
+		a, err := s.Parking(context.Background(), ownKey("commercial", allScopes, everything...), parking.Query{Road: "A7", FreeMin: 5, Limit: 1})
+		if err != nil || len(a.Items) != 1-want || len(a.Terms) != want {
+			t.Errorf("a report of %s: items %+v, terms %+v, %v", report, a.Items, a.Terms, err)
+		}
+	}
 }
 
 // TestSitesBehindTermsTakeNoPlaceOfAList (#562): whatever the limit, sites

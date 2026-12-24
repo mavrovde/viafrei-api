@@ -9,17 +9,20 @@ const legacySpeedColumns = `c.camera_id, c.camera_kind, c.enforces, c.street, c.
        c.max_speed_kmh, c.max_speed_hgv_kmh, c.valid_from, c.valid_to, c.data_as_of,
        case when c.data_as_of < ($4::date - interval '12 months') then extract(year from c.data_as_of)::int end,
        st_y(c.location), st_x(c.location), c.source_ref, count(*) over (),
-       count(*) filter (where c.location is null) over ()
+       count(*) filter (where c.location is null) over (),
+       ` + legacySpeedExtras + `
 from contract.speed_camera c`
 
 // legacySpeedOfficial leaves out Hamburg's traffic webcams (hh:), which the
-// view listed as fixed cameras though they enforce nothing (#301).
+// view listed as fixed cameras though they enforce nothing (#301); of the sites
+// a town counted at in one period the one with the most cases comes first (#547).
 var legacySpeedOfficial = `select ` + legacySpeedColumns + `
 where c.camera_id not like 'osm:%' and c.camera_id not like 'hh:%' and ` + legacySpeedNear + `
   and (c.camera_kind <> 'mobile_announced' or coalesce(c.valid_to, c.valid_from) >= $4::date)
   and c.source_ref = any($5::text[]) and ` + permitted("c") + `
 order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.camera_kind),
-         c.valid_from nulls last, coalesce(c.street, c.location_text, ''), c.camera_id
+         c.valid_from nulls last, ` + legacySpeedCases + ` desc nulls last,
+         coalesce(c.street, c.location_text, ''), c.camera_id
 limit $6::int`
 
 func legacySpeedCellOf(point string) string {

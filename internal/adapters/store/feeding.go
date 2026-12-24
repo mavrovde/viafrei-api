@@ -23,6 +23,10 @@ type feeding struct {
 // dataset, and when it was read.
 type feedingSnapshot = snapshot[feeding]
 
+// namesOfFeeding stands for the parameter of the sources' names in
+// datasetRows (feedingSQL).
+const namesOfFeeding = "$names"
+
 // datasetRows are, for each dataset, the families of its rows as the read
 // contract's views of the dataset held them (the views it replaces named in
 // each): a family holds rows of the dataset when one of its rows is one the
@@ -31,6 +35,8 @@ type feedingSnapshot = snapshot[feeding]
 // answer reads), so they are read from the rows themselves, off the request
 // path. Each row is (dataset, family, the text the family's source rule is
 // matched with, or null where the view applied no rule).
+// The names of the sources (sourceNames) are namesOfFeeding, the parameter of
+// the statement a dataset's rows are read in.
 var datasetRows = map[provenance.Dataset]string{
 	// fuel_station: the stations not deleted with a point; the rule matches the
 	// family or ''.
@@ -53,7 +59,7 @@ var datasetRows = map[provenance.Dataset]string{
   union all
   select (select w.source_id from domains.weather_warnings w where w.source_id > f.s and w.valid_from is not null order by w.source_id limit 1)
   from f where f.s is not null)
-select ` + warningFamily("w") + ` s from (select s source_id from f where s is not null) w) f`,
+select ` + warningFamily("w", namesOfFeeding) + ` s from (select s source_id from f where s is not null) w) f`,
 	// service_alert: the alerts not closed.
 	provenance.DatasetAlerts: `select a.source_feed, a.source_feed from delfi_service_alerts a where a.closed_at is null`,
 	// sharing_station and sharing_vehicle: the stations not closed and the
@@ -77,7 +83,7 @@ select ` + warningFamily("w") + ` s from (select s source_id from f where s is n
 // source rule, the first by priority, does not exclude them: the rule decided
 // once a family, after the rows are reduced to their distinct families
 // (materialised, so the planner does not test the rule on every row).
-var feedingRead = named("api_feeding", feedingSQL(false))
+var feedingRead = named("api_feeding", feedingSQL(false), "jsonb")
 
 // feedingHoldings reads the same families, each dataset counted no earlier
 // than $1 (control.family_holdings_datasets.checked_at) from the holdings
@@ -85,7 +91,7 @@ var feedingRead = named("api_feeding", feedingSQL(false))
 // other dataset, stale or never counted, from its rows as feedingRead does
 // (a dataset taken from its holdings scans none of its rows: its arm is cut
 // by a one-time filter). The rule is decided as feedingRead decides it.
-var feedingHoldings = named("api_feeding_holdings", feedingSQL(true), "timestamptz")
+var feedingHoldings = named("api_feeding_holdings", feedingSQL(true), "timestamptz", "jsonb")
 
 // feedingSQL is the families' read from the rows of every dataset, or, with
 // holdings, from the holdings of each dataset counted since $1 and from the
@@ -93,8 +99,9 @@ var feedingHoldings = named("api_feeding_holdings", feedingSQL(true), "timestamp
 func feedingSQL(holdings bool) string {
 	sets := slices.Sorted(maps.Keys(datasetRows))
 	parts := make([]string, 0, len(sets)+1)
-	with := ""
+	with, names := "", "$1"
 	if holdings {
+		names = "$2"
 		//nolint:misspell // materialized is the SQL keyword
 		with = `fresh as materialized (select c.dataset from control.family_holdings_datasets c where c.checked_at >= $1::timestamptz),
 `
@@ -102,7 +109,7 @@ func feedingSQL(holdings bool) string {
 	}
 	for _, d := range sets {
 		part := `select '` + string(d) + `'::text d, r.family, r.ruled from (
-` + datasetRows[d] + `) r(family, ruled)`
+` + strings.ReplaceAll(datasetRows[d], namesOfFeeding, names) + `) r(family, ruled)`
 		if holdings {
 			part += `
 where not exists (select from fresh f where f.dataset = '` + string(d) + `')`
@@ -188,7 +195,7 @@ func (s *Store) readFeeding(ctx context.Context) ([]feeding, error) {
 			args = append(args, s.nowFn().Add(-s.holders.staleFor))
 		}
 		// A failed query surfaces through CollectRows.
-		rows, _ := run(ctx, tx, read, args...)
+		rows, _ := run(ctx, tx, read, append(args, s.sourceNames())...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (feeding, error) {
 			var v feeding
 			err := r.Scan(&v.dataset, &v.family)

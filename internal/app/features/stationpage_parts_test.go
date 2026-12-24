@@ -65,7 +65,7 @@ func partsPage(readsAtOnce int, errs ...error) (*features.Service, *parts, acces
 	f := pageFake()
 	f.record.EVANo = &eva
 	f.fake = &fake{}
-	f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TrainBoardFamily, Domain: "transit", UseClasses: all, Version: "v1"})
+	f.reg = append(slices.Clone(trRegister), access.Terms{Family: "db_timetables", Domain: "transit", UseClasses: all, Version: "v1"})
 	b := &boards{}
 	if len(errs) == 3 {
 		f.depErr, f.facErr, b.err = errs[0], errs[1], errs[2]
@@ -73,7 +73,7 @@ func partsPage(readsAtOnce int, errs ...error) (*features.Service, *parts, acces
 	p := &parts{started: make(chan string, 3), release: make(chan struct{})}
 	svc := features.New(features.Repositories{Register: f, Transit: partsTransit{f, p}, TrainBoards: partsBoards{b, p}},
 		features.Settings{Language: "en", AlertsRead: 12, PageLiftLimit: 500, PageBoardLimit: 1000, ReadsAtOnce: readsAtOnce}, func() time.Time { return now })
-	return svc, p, key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2", transit.TrainBoardFamily)
+	return svc, p, key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2", "db_timetables")
 }
 
 // LCP 3: the board, the lifts and DB's board each take the station's

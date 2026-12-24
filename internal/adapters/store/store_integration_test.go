@@ -22,6 +22,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -32,6 +33,7 @@ const testBound = 2 * time.Second
 var db *pgtest.DB
 
 func TestMain(m *testing.M) {
+	answerseed.Use()
 	flag.Parse()
 	if err := setShard("."); err != nil {
 		fmt.Fprintln(os.Stderr, "sharding the run:", err)
@@ -46,6 +48,9 @@ func TestMain(m *testing.M) {
 	if err == nil {
 		db, err = pgtest.Seeded(ctx, rows)
 	}
+	if err == nil {
+		err = englishWarnings(ctx)
+	}
 	cancel()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "loading the fixtures:", err)
@@ -57,6 +62,18 @@ func TestMain(m *testing.M) {
 	}
 	db.Stop()
 	os.Exit(code)
+}
+
+// englishWarnings registers the source of the DWD's English messages, whose
+// rows the seed writes: they are answered under the name its values state.
+func englishWarnings(ctx context.Context) error {
+	conn, err := db.Owner(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	_, err = conn.Exec(ctx, answerseed.SourcesSQL("dwd-cap-en"))
+	return err
 }
 
 // lapped is a context for a keeper's lap in a test: it carries t and no

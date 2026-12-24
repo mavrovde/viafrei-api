@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // Reports is the topic of the ranked road reports.
@@ -40,10 +42,8 @@ const (
 	JunctionNearM = 25000
 )
 
-// ReportFamilies are the families the ranked reports are read from: the
-// road operator's sweeps, the national roadworks, the 14-day works, the
-// national police relay and the motorway messages.
-var ReportFamilies = []string{"autobahn", "roadworks_bast", "ald_14d", "nms_events", "bab_messages"}
+// ReportFamilies are the sources the ranked reports are read from.
+func ReportFamilies() []string { return answers.Current().Reading(answers.ReadNational) }
 
 // JunctionNamers are the families whose junction names may stand beside a
 // report: the road operator's.
@@ -215,13 +215,9 @@ func CompareEvents(a, b Event) int {
 	return strings.Compare(a.Key, b.Key)
 }
 
-var precedence = map[string]int{"autobahn": 0, "nms_events": 1, "roadworks_bast": 2}
-
-func precedenceOf(source string) int {
-	if p, ok := precedence[source]; ok {
-		return p
-	}
-	return 9
+// staysBefore reports whether of two rows of one event a's stays, not b's.
+func staysBefore(a, b string) bool {
+	return answers.Of(a).DuplicateRank < answers.Of(b).DuplicateRank
 }
 
 func normText(s string) string {
@@ -296,7 +292,7 @@ func TopReports(rows []ReportRow) []Event {
 		}
 		k := kept[i]
 		winner, loser := k, e
-		if precedenceOf(e.Source) < precedenceOf(k.Source) {
+		if staysBefore(e.Source, k.Source) {
 			winner, loser = e, k
 		}
 		also := append(append(append([]string{}, k.Also...), e.Also...), loser.Source)

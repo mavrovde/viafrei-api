@@ -44,15 +44,16 @@ Every pull request runs a breaking-change diff of the OpenAPI document
 against the default branch and against the last released document; a
 breaking change inside `/v1` fails it. The one exception is a fix of a defect
 that contradicts the specification and that the diff reports as breaking: it
-is listed, line by line as the diff states it, in `api/oasdiff-accepted.txt`,
-and its commit names it in a `BREAKING CHANGE:` footer, so the changelog
-announces it.
+is listed, line by line as the diff states it, in `api/oasdiff-accepted.txt`
+and in the table below, and the changelog names it.
 
 | Accepted | Why |
 |---|---|
 | `data.warnings[].level` minimum 1 → 0 in `GET /v1/watch` and `GET /v1/weather-risk` (0.4.0) | The DWD's level-0 advance notices (Vorabinformation Unwetter) are warnings of the specification's levels 0 to 4, which the platform lists; the API left them out. A client reading `level` must accept 0. |
 | `GET /v1/stations/{stationId}/page` for an id that names no station: 200 with `data: null` → 404 `not-found` | Every other operation that reads one item by its id answers 404 not-found when none has it; the station page answered an empty 200, which a client could not tell from a page. A client must handle the 404. |
 | `data.pageUrl`, `data.sections[header].header.stationNo` and `.slug` became nullable in `GET /v1/stations/{stationId}/page` | A stop that listStations answers and DB's register does not hold had no page (the answer was empty). It is now paged from its own name, point, departures and facilities: it has no register number or station slug, and its `pageUrl` is its page under the nearest station page that lists it among the stops around it, or null where no station page lists it. A client reading these fields must accept null. |
+| `data.kinds[].kind` in `GET /v1/road-context` lost its closed list of values (2.24.0) | Every enumeration of the contract is open; this one was written as closed. A source brings its own kinds of places with it, so clients must expect kinds they do not know: show them by `name`, or leave them out. |
+| A word of `kinds` in `GET /v1/road-context` that no source answers: 400 `invalid-parameter` → 200 without an entry of it and with the warning `unknown_kind` (2.24.0) | The words are no closed list any more, so the service cannot tell a wrong one from one whose source is not connected yet. A client that relied on the 400 must read `meta.warnings`. |
 
 ## Deprecation and sunset
 

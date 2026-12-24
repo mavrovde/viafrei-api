@@ -21,9 +21,9 @@ func TestNoRawCodeReachesARoadStatusOrMotorway(t *testing.T) {
 		Items: []roads.RoadStatusItem{
 			{Family: "nms_events", Title: text("roadClosed"), Subtitle: &plain, Description: []string{"laneClosures zwischen A und B", "heavyTraffic", plain},
 				PlaceText: text("bei B queuingTraffic"), DetailText: text("heavyTraffic"), SiteName: &plain, Cause: text("accidentInvestigationWork")},
-			{Family: "traffic_berlin", Title: text("roadClosed"), Subtitle: &plain, Description: []string{plain, "A1: accident"},
+			{Family: "left_untranslated", Title: text("roadClosed"), Subtitle: &plain, Description: []string{plain, "A1: accident"},
 				RefFrom: text("slowTraffic"), RefTo: &plain, DetourVia: text("contraflow")},
-			{Family: "traffic_berlin", Title: &plain, Description: same},
+			{Family: "left_untranslated", Title: &plain, Description: same},
 		},
 		Strategies: []roads.Strategy{{Family: "nms_events", Words: text("Umleitung wegen roadClosed"), Title: &plain, Via: text("laneClosures U1"), TitleEn: text("accident"), WordsEn: text("roadClosed")}},
 	}
@@ -166,8 +166,8 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
 	s.bridgesWithoutCodes(nil)
 	b := &roads.Bridges{Items: []roads.Bridge{
-		{Family: roads.BridgeFamily, Name: "Brücke roadClosed", Text: "laneClosures, Gewicht 7,5 t"},
-		{Family: "traffic_berlin", Name: "Brücke roadClosed", Text: "roadClosed"},
+		{Family: "bridges_sh", Name: "Brücke roadClosed", Text: "laneClosures, Gewicht 7,5 t"},
+		{Family: "left_untranslated", Name: "Brücke roadClosed", Text: "roadClosed"},
 	}}
 	s.bridgesWithoutCodes(b)
 	if v := b.Items[0]; v.Name != "Brücke Vollsperrung" || v.Text != "Sperrung, Gewicht 7,5 t" {
@@ -177,13 +177,13 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 		t.Errorf("a code in words that may not be changed: %+v", v)
 	}
 	plain := "Kreuz Kaiserberg"
-	m := &roads.Messages{Detours: []roads.Detour{{Family: roads.NRWDetourFamily, Title: "roadClosed A1", Place: text("bei B roadClosed"), Via: text("laneClosures U1")}, {Family: roads.NRWDetourFamily, Place: &plain}, {Family: roads.NRWDetourFamily}}}
+	m := &roads.Messages{Detours: []roads.Detour{{Family: "detours_nrw", Title: "roadClosed A1", Place: text("bei B roadClosed"), Via: text("laneClosures U1")}, {Family: "detours_nrw", Place: &plain}, {Family: "detours_nrw"}}}
 	s.translateAlong(t.Context(), m)
 	if *m.Detours[0].Place != "bei B Vollsperrung" || m.Detours[0].Title != "Vollsperrung A1" || *m.Detours[0].Via != "Sperrung U1" || m.Detours[1].Place != &plain || m.Detours[2].Place != nil {
 		t.Errorf("%+v", m.Detours)
 	}
 	p := roads.MotorwayPlans{
-		Plans: []roads.Plan{{Family: "nms_events", Where: text("roadClosed AS Nord")}, {Family: "nms_events", Where: &plain}, {Family: "nms_events", Where: text("heavyTraffic")}, {Family: "traffic_berlin", Where: text("roadClosed"), Title: text("roadworks"),
+		Plans: []roads.Plan{{Family: "nms_events", Where: text("roadClosed AS Nord")}, {Family: "nms_events", Where: &plain}, {Family: "nms_events", Where: text("heavyTraffic")}, {Family: "left_untranslated", Where: text("roadClosed"), Title: text("roadworks"),
 			What: roads.What{Measure: text("narrowLanes")}, Facts: &roads.EntryFacts{WorksType: text("resurfacingWork")}}},
 		Strategies: []roads.Strategy{{Family: "nms_events", Words: text("wegen roadClosed")}},
 	}

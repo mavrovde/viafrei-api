@@ -8,7 +8,8 @@ const legacySpeedNear = `st_dwithin(c.location::geography, st_setsrid(st_makepoi
 const legacySpeedColumns = `c.camera_id, c.camera_kind, c.enforces, c.street, c.location_text, c.name, c.direction,
        c.max_speed_kmh, c.max_speed_hgv_kmh, c.valid_from, c.valid_to, c.data_as_of,
        case when c.data_as_of < ($4::date - interval '12 months') then extract(year from c.data_as_of)::int end,
-       st_y(c.location), st_x(c.location), c.source_ref, count(*) over ()
+       st_y(c.location), st_x(c.location), c.source_ref, count(*) over (),
+       count(*) filter (where c.location is null) over ()
 from contract.speed_camera c`
 
 // legacySpeedOfficial leaves out Hamburg's traffic webcams (hh:), which the

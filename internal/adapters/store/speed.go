@@ -34,13 +34,14 @@ const speedOSMRows = `(
   from osm_speed_cameras o where o.closed_at is null)`
 
 // speedColumnsOf are a location's columns, today the parameter of the
-// Berlin day asked; the count is every row the statement matched before
-// its limit.
+// Berlin day asked; the counts are every row the statement matched before its
+// limit, and those of them with no point.
 func speedColumnsOf(today string) string {
 	return `c.camera_id, c.kind, c.enforces, c.street, c.location_text, c.name, c.direction,
        c.max_speed_kmh::int, c.max_speed_hgv_kmh::int, c.valid_from, c.valid_to, c.data_as_of,
        case when c.data_as_of < (` + today + `::date - interval '12 months') then extract(year from c.data_as_of)::int end,
-       st_y(c.geom::geometry), st_x(c.geom::geometry), c.source_ref, count(*) over ()`
+       st_y(c.geom::geometry), st_x(c.geom::geometry), c.source_ref, count(*) over (),
+       count(*) filter (where c.geom is null) over ()`
 }
 
 // speedColumns are the columns of the circle's reads, $4 the day.
@@ -295,7 +296,7 @@ func scanSpeed(osm bool) func(pgx.CollectableRow) (speedRow, error) {
 		var lat, lon *float64
 		err := r.Scan(&v.c.ID, &v.c.Kind, &v.c.Enforces, &v.c.Street, &v.c.LocationText, &name, &v.c.Direction,
 			&v.c.MaxSpeedKmh, &v.c.MaxSpeedHGVKm, &v.c.ValidFrom, &v.c.ValidTo, &v.c.DataAsOf, &v.c.StaleYear,
-			&lat, &lon, &v.c.Family, &v.total)
+			&lat, &lon, &v.c.Family, &v.total, &v.noPoint)
 		if osm {
 			v.c.LocationText = name // OpenStreetMap's node name is its location text
 		} else {
@@ -309,8 +310,8 @@ func scanSpeed(osm bool) func(pgx.CollectableRow) (speedRow, error) {
 }
 
 type speedRow struct {
-	c     roads.SpeedCamera
-	total int
+	c              roads.SpeedCamera
+	total, noPoint int
 }
 
 func speedBlock(rows []speedRow) ([]roads.SpeedCamera, int) {
@@ -391,6 +392,9 @@ func (s *Store) SpeedCameras(ctx context.Context, q roads.SpeedQuery, families [
 			return out, err
 		}
 		out.Official, out.OfficialTotal = speedBlock(officials)
+		if len(officials) > 0 {
+			out.OfficialWithoutPoint = officials[0].noPoint
+		}
 		out.OSM, out.OSMTotal = speedBlock(osm)
 		return out, nil
 	})

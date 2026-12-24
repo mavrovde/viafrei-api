@@ -112,7 +112,8 @@
           "ageS": 60,
           "staleAfterS": 180,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:59:00Z"
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "sweep"
         },
         {
           "family": "bkg_gvisys",
@@ -120,7 +121,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "destatis_gv_laender",
@@ -128,7 +130,8 @@
           "ageS": 0,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": "2026-11-03T17:01:27Z"
+          "lastCheckedAt": "2026-11-03T17:01:27Z",
+          "role": "reference"
         }
       ],
       "attribution": [
@@ -173,6 +176,9 @@
         "condition": [],
         "purpose": []
       },
+      "lampFamilies": [
+        "autobahn"
+      ],
       "notesByFamily": {},
       "warnings": []
     },

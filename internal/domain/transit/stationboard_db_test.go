@@ -42,13 +42,13 @@ func TestWithTrainBoardSpeaksForTheTrainsItLists(t *testing.T) {
 	for _, d := range out {
 		by[d.JourneyID] = d
 	}
-	if d := by["far"]; d.Family != transit.TrainBoardFamily || *d.DelayMin != 2 || *d.Platform != "3" || *d.PlannedPlatform != "2" || !d.PlatformChanged || !d.Live {
+	if d := by["far"]; d.Family != "db_timetables" || *d.DelayMin != 2 || *d.Platform != "3" || *d.PlannedPlatform != "2" || !d.PlatformChanged || !d.Live {
 		t.Errorf("far %+v", d)
 	}
-	if d := by["near"]; !d.Cancelled || d.DelayMin != nil || d.ExpectedAt != nil || d.Family != transit.TrainBoardFamily {
+	if d := by["near"]; !d.Cancelled || d.DelayMin != nil || d.ExpectedAt != nil || d.Family != "db_timetables" {
 		t.Errorf("near %+v", d)
 	}
-	if by["bus"].Family != "t" || by["late"].Family != "t" || by["num"].Family != transit.TrainBoardFamily || *by["num"].Line != "IC 2023" {
+	if by["bus"].Family != "t" || by["late"].Family != "t" || by["num"].Family != "db_timetables" || *by["num"].Line != "IC 2023" {
 		t.Errorf("rest %+v %+v %+v", by["bus"], by["late"], by["num"])
 	}
 	if d := by["db_timetables:2026-03-30T00:30:00Z:S 3"]; d.Mode != "sbahn" || d.RouteType != 2 {

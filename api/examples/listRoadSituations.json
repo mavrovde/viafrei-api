@@ -114,7 +114,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "roadworks_bayern",
@@ -122,7 +123,8 @@
           "ageS": 60,
           "staleAfterS": 2700,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:59:00Z"
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "source"
         }
       ],
       "attribution": [

@@ -124,7 +124,7 @@ func slippery(h weather.RoadHour) bool { return h.Class != nil && *h.Class >= Sl
 func AroundCameraRows(w Webcams) []AroundRow {
 	out := make([]AroundRow, 0, len(w.Items))
 	for _, c := range w.Items {
-		out = append(out, AroundRow{Kind: AroundCamera, ID: refOf(c.ID), Name: refOf(c.Label), Points: []LatLon{pointOf(c.Location)}, Credits: []string{WebcamsFamily}})
+		out = append(out, AroundRow{Kind: AroundCamera, ID: refOf(c.ID), Name: refOf(c.Label), Points: []LatLon{pointOf(c.Location)}, Credits: []string{c.Family}})
 	}
 	return out
 }

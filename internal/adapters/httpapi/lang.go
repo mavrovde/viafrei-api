@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // The language of an answer's texts, asked per request as the platform's
@@ -66,9 +67,20 @@ func askLanguage(api huma.API) func(huma.Context, func(huma.Context)) {
 // the figures, so the page asking is in the person's own language, and one
 // of the site's languages was refused as no answer language (lang=uk
 // answered 400, api#111).
+//
+// The road context joins too: a source names its kinds of places in the
+// languages it likes (nameLanguage says which one is given).
 var SiteLanguageOperations = []string{
 	"listPlaceCards", "listRoadConditions", "getMotorwayConditions", "listMotorwayAlong", "listStateRoadConditions", "listRoadSituations",
-	"getMotorwayAround", "listParkingOptions", "listMotorwayParking",
+	"getMotorwayAround", "listParkingOptions", "listMotorwayParking", "listRoadContext",
+}
+
+// ownPageLanguage reports whether the operation's answer to the page language
+// l is another one than to l's answer language (features.AnswerLanguageOf), so
+// that a card asks it in l. The road context's differs only where a source
+// names a kind of places in l: one stored card serves every other page.
+func ownPageLanguage(op, l string) bool {
+	return slices.Contains(SiteLanguageOperations, op) && (op != "listRoadContext" || answers.Current().NamesKindsIn(l))
 }
 
 func siteLanguageParam() *huma.Param {

@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // msgRow is a message row of family at the point, of the event type, with
@@ -132,12 +134,12 @@ func TestApplyRelayRule(t *testing.T) {
 	if !slices.Equal(lms.Also, []string{"nms_events", "traffic_berlin"}) {
 		t.Errorf("carried %v", lms.Also)
 	}
-	if hh := out[1]; !slices.Equal(hh.Origins, []string{"polizei_hamburg"}) {
+	if hh := out[1]; !slices.Equal(hh.Origins, []string{"polizei_hamburg_lms"}) {
 		t.Errorf("origin %v", hh.Origins)
 	}
 	// a relayed message whose Land's own row lists it, with its origin
 	ev := eventsOf(msgRow("traffic_sh", "LMS/r_LMS/2_LMS-TH/58", "accident", 54, 10), msgRow("nms_events", "LMS/r_LMS/2_LMS-TH/58", "accident", 54, 10))
-	if out, told = applyRelayRule(ev, nil); len(out) != 1 || told != 0 || !slices.Equal(out[0].Origins, []string{"polizei_hamburg"}) || !slices.Equal(out[0].Also, []string{"nms_events"}) {
+	if out, told = applyRelayRule(ev, nil); len(out) != 1 || told != 0 || !slices.Equal(out[0].Origins, []string{"polizei_hamburg_lms"}) || !slices.Equal(out[0].Also, []string{"nms_events"}) {
 		t.Errorf("listed %+v %d", out, told)
 	}
 	// with no Land answering every relayed message stays
@@ -198,8 +200,14 @@ func TestRelayKeysAndClosures(t *testing.T) {
 		*detourClosureID("sperrinfosys_sn", sp("x/umleitung")) != "x" {
 		t.Error("closure id")
 	}
-	if relayOriginLandOf("traffic_bw", "a_LMS-TH/58") != "" || relayOriginLandOf("traffic_hamburg", "a_LMS-HB/64") != "04" || relayOriginLandOf(RelayFamily, "plain") != "" {
+	if relayOriginLandOf("traffic_bw", "a_LMS-TH/58") != "" || relayOriginLandOf("traffic_hamburg", "a_LMS-HB/64") != "04" || relayOriginLandOf("nms_events", "plain") != "" {
 		t.Error("origin land")
+	}
+	// A relay whose source states whose messages it carries, and their Land.
+	before := answers.Use(answerseed.Set(answers.Registered{Source: "invented_relay", Answers: []byte(`{"police": "relay", "relayed": [{"id_pattern": "^x-", "credit": "x", "land": "07"}, {"id_pattern": "^y-", "credit": "y"}]}`)}))
+	defer answers.Use(before)
+	if a, b := relayOriginLandOf("invented_relay", "x-1"), relayOriginLandOf("invented_relay", "y-1"); a != "07" || b != "" {
+		t.Errorf("a stated Land %q, none stated %q", a, b)
 	}
 }
 
@@ -338,14 +346,14 @@ func TestMessagesAlong(t *testing.T) {
 			msgRow("nms_events", "m4", "accident", 54.2, 10.0, withRoad("A1")),
 			msgRow("traffic_sh", "m5", "roadworks", 0, 0, withRoad("A7"), func(r *MessageRow) { r.Lat, r.Lon = nil, nil }),
 			msgRow("nms_events", "m5", "roadworks", 0, 0, withRoad("A7"), func(r *MessageRow) { r.Lat, r.Lon = nil, nil }),
-			msgRow(BridgeFamily, "b1", "roadOrCarriagewayOrLaneManagement", 54.3, 9.7, withPlace("Rader  Hochbrücke"), withDetail("Windwarnung:  nur für PKW")),
-			msgRow(BridgeFamily, "b2", "roadOrCarriagewayOrLaneManagement", 54.3, 9.7, withDetail("undefiniert")),
-			msgRow(BridgeFamily, "b3", "roadOrCarriagewayOrLaneManagement", 54.3, 9.7, withTitle("Kanalbrücke"), withDetail("gesperrt")),
-			msgRow(NRWDetourFamily, "d1", "reroutingManagement", 51, 7, withPlace("A7 Umleitung U12")),
-			msgRow(NRWDetourFamily, "d2", "reroutingManagement", 48, 9, withRoad("B10"), func(r *MessageRow) { r.DetourVia = sp("B10, A7"); r.DetourVehicles = new(true) }),
-			msgRow(NRWDetourFamily, "d3", "reroutingManagement", 48, 9, withRoad("B10"), func(r *MessageRow) { r.DetourVehicles = new(false) }),
+			msgRow("bridges_sh", "b1", "roadOrCarriagewayOrLaneManagement", 54.3, 9.7, withPlace("Rader  Hochbrücke"), withDetail("Windwarnung:  nur für PKW")),
+			msgRow("bridges_sh", "b2", "roadOrCarriagewayOrLaneManagement", 54.3, 9.7, withDetail("undefiniert")),
+			msgRow("bridges_sh", "b3", "roadOrCarriagewayOrLaneManagement", 54.3, 9.7, withTitle("Kanalbrücke"), withDetail("gesperrt")),
+			msgRow("detours_nrw", "d1", "reroutingManagement", 51, 7, withPlace("A7 Umleitung U12")),
+			msgRow("detours_nrw", "d2", "reroutingManagement", 48, 9, withRoad("B10"), func(r *MessageRow) { r.DetourVia = sp("B10, A7"); r.DetourVehicles = new(true) }),
+			msgRow("detours_nrw", "d3", "reroutingManagement", 48, 9, withRoad("B10"), func(r *MessageRow) { r.DetourVehicles = new(false) }),
 			msgRow("traffic_bw", "d5", "reroutingManagement", 48, 9, withRoad("B10"), func(r *MessageRow) { r.DetourVia = sp("A7"); r.DetourVehicles = new(true) }),
-			msgRow(NRWDetourFamily, "d4", "reroutingManagement", 51, 7, withPlace("A1 Umleitung")),
+			msgRow("detours_nrw", "d4", "reroutingManagement", 51, 7, withPlace("A1 Umleitung")),
 		},
 		Lands: []string{"01", "02"},
 		Exits: exits,
@@ -366,18 +374,18 @@ func TestMessagesAlong(t *testing.T) {
 		t.Errorf("tmc %+v", bab)
 	}
 	if len(b.Items) != 2 || b.Items[0].Name != "Rader Hochbrücke" || b.Items[0].State != "restricted" || b.Items[0].Text != "Windwarnung: nur für PKW" ||
-		b.Items[1].Name != "Kanalbrücke" || b.Items[1].State != "closed" || !slices.Equal(b.Credits, []string{BridgeFamily}) {
+		b.Items[1].Name != "Kanalbrücke" || b.Items[1].State != "closed" || !slices.Equal(b.Credits, []string{"bridges_sh"}) {
 		t.Errorf("bridges %+v", b)
 	}
 	// ranked by key: d1, then d2 (its roads run over the motorway); d3 and d4 are another road's, d5 not the motorway's
-	if len(m.Detours) != 2 || m.Detours[0].Family != NRWDetourFamily || m.Detours[0].Via != nil || *m.Detours[0].Place != "A7 Umleitung U12" ||
+	if len(m.Detours) != 2 || m.Detours[0].Family != "detours_nrw" || m.Detours[0].Via != nil || *m.Detours[0].Place != "A7 Umleitung U12" ||
 		*m.Detours[1].Via != "B10, A7" || !m.Detours[1].VehiclesOnly || m.Detours[1].Junction != nil {
 		t.Errorf("detours %+v", m.Detours)
 	}
 	if sh := m.Items[2]; !slices.Equal(sh.Credits, []string{"traffic_sh", "nms_events"}) || sh.Copies != 1 {
 		t.Errorf("carried %+v", sh)
 	}
-	for _, f := range []string{"bab_messages", TMCRegisterFamily, "nms_events", "polizei_hamburg_lms", "traffic_sh", NRWDetourFamily} {
+	for _, f := range []string{"bab_messages", TMCRegisterFamily, "nms_events", "polizei_hamburg_lms", "traffic_sh", "detours_nrw"} {
 		if !slices.Contains(m.Credits, f) {
 			t.Errorf("credits %v lack %s", m.Credits, f)
 		}

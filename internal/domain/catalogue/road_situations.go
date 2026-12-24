@@ -46,7 +46,7 @@ var ErrUnknownRoadPage = errors.New("no road page has this road")
 func (p RoadPage) Families(permitted []string) []string {
 	var out []string
 	for _, f := range permitted {
-		if land, ok := RoadPageFamilies[f]; ok && (p.Land == "" || land == p.Land) {
+		if land, ok := RoadPageLand(f); ok && (p.Land == "" || land == p.Land) {
 			out = append(out, f)
 		}
 	}

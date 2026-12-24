@@ -970,6 +970,7 @@ rule and the source's own facts), by key, and keeps its index reads.
 | api_coach_departures | listCoachDepartures | owner | 20 km, see below | 5 to 20 | the stops' position index, then a range of seconds a service day of each stop's departures |
 | api_city_states_near | listCityTraffic | owner | Hamburg, 2 km, 96 ms; 3 km with 50 segments 169 ms; Berlin (none measured) 1 ms | 5 to 50 | the segments' position index, each segment's state by its key |
 | api_city_counts_near | listCityTraffic | api_reader | Hamburg 51 ms | 15 | the counting sites' position index, counts and profiles by site |
+| api_covered_city, api_covered_coach | the background, every db.covered_snapshot_ttl | owner | not measured on production | the cells of 0.05 degrees that hold something | every segment, open counting site and open coach stop, once |
 | api_city_counts_past | listCityTraffic | owner | Hamburg, 14 sites, 28 days, 19 to 64 ms | 126 | each day's partition by site, measure and interval |
 | api_road_context_near | listRoadContext | api_reader | Karlsruhe 44 ms, Hamburg 33 ms | 5 | the open context rows' position index, once a kind |
 | api_traffic_cameras_near | listRoadContext | api_reader | Hamburg 21 ms | 5 | the open cameras |
@@ -985,3 +986,10 @@ run of a window not read before: Berlin 255 ms, München 155 ms, Hamburg
 77 ms, Frankfurt 67 ms, Dresden 97 ms; 19 to 103 ms read again; planning 30
 to 108 ms once a connection. Berlin's own first window could not be made cold
 a second time.
+
+Since 2.24.0 the cut is made before the timetable is joined at all: of each
+stop, service day and clock the earliest departures alone, as many as the list
+holds, are read in the order of the stop's departures' index, and trips, days,
+routes and operators are looked up for those (coachDue); where no coach stop
+lies within the radius nothing is read (db.covered_snapshot_ttl). The rows are
+the same (TestCoachDeparturesAreThoseOfTheReadThatJoinsThemAll).

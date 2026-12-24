@@ -1795,7 +1795,9 @@ cross join lateral (` + site + `) b`
          count(*) filter (where f.status = 'freeFlow')::int as free,
          count(*) filter (where f.lane_read)::int as lane_sites,
          max(f.measured_at) as measured_at,
-         coalesce((select array_agg(n.name order by n.rank, n.name) from named n where n.road = f.road), '{}') as slow_near
+         coalesce((select array_agg(n.name order by n.rank, n.name) from named n where n.road = f.road), '{}') as slow_near,
+         array(select distinct x.s collate "C" from unnest(case when bool_or(f.lane_read) then '{los_nrw_lane_sites,los_nrw_lanes,los_nrw_sites}'::text[] else '{}' end
+                 || case when bool_or(not f.lane_read) then '{los_nrw,los_nrw_sites}'::text[] else '{}' end) x(s) order by 1) as families
     from fresh f
    group by f.road
    order by f.road`
@@ -3782,7 +3784,7 @@ var legacyPoiKey = `(select o.id from public.osm_pois o where ` + poiRef("o") + 
 // as it states it.
 func webcamsCorridorSQL(relation string) string {
 	return `
-  select c.camera_id, c.location_label, st_y(c.geom) as lat, st_x(c.geom) as lon, c.last_seen_at, c.distance_m
+  select c.camera_id, c.location_label, st_y(c.geom) as lat, st_x(c.geom) as lon, c.last_seen_at, c.distance_m, 'hh_verkehrskameras'::text
     from (
       select distinct on (c.camera_id) c.*
         from unnest($1::float8[], $2::float8[]) as p(lon, lat)

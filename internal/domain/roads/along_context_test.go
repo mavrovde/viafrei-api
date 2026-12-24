@@ -16,18 +16,18 @@ func TestContextAlong(t *testing.T) {
 	}
 	r := ContextRead{
 		Rows: []ContextRow{
-			row(BorderKind, BorderFamily, "b1", 53.3), row(BorderKind, BorderFamily, "b2", 53.31),
-			row(MotorwayDetourKind, MotorwayDetourFamily, "d1", 50), row("traffic_signal", "x", "s", 53.3),
+			row(BorderKind, "bb_grenzuebergaenge", "b1", 53.3), row(BorderKind, "bb_grenzuebergaenge", "b2", 53.31),
+			row(MotorwayDetourKind, "hh_bedarfsumleitungen", "d1", 50), row("traffic_signal", "x", "s", 53.3),
 		},
 		Lands: []string{"13", "12"},
 		Exits: []Junction{{ID: "j", Name: "Pomellen", Lat: 53.3, Lon: 14.4}},
 	}
 	b, d := ContextAlong(r)
 	if b.Outcome != OutcomeOK || len(b.Items) != 2 || b.Items[0].ID != "b1" || b.Items[1].Junction == nil || b.Items[1].Junction.Name != "Pomellen" ||
-		!b.BorderLand || !slices.Equal(b.Credits, []string{BorderFamily}) {
+		!b.BorderLand || !slices.Equal(b.Credits, []string{"bb_grenzuebergaenge"}) {
 		t.Errorf("borders %+v", b)
 	}
-	if d.Outcome != OutcomeOK || len(d.Items) != 1 || d.Items[0].Junction != nil || !slices.Equal(d.Credits, []string{MotorwayDetourFamily}) {
+	if d.Outcome != OutcomeOK || len(d.Items) != 1 || d.Items[0].Junction != nil || !slices.Equal(d.Credits, []string{"hh_bedarfsumleitungen"}) {
 		t.Errorf("detours %+v", d)
 	}
 	b, d = ContextAlong(ContextRead{Lands: []string{"02", "06"}})

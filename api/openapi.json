@@ -1810,6 +1810,15 @@
           },
           "location": {
             "$ref": "#/components/schemas/Position"
+          },
+          "sourceFamily": {
+            "description": "The source family of the camera; its attribution is in meta.attribution.",
+            "type": "string"
+          },
+          "viewOn": {
+            "description": "Where a person views this camera's images: its publisher's page; left out when the source names none.",
+            "format": "uri",
+            "type": "string"
           }
         },
         "required": [
@@ -1817,7 +1826,8 @@
           "label",
           "location",
           "distanceM",
-          "junction"
+          "junction",
+          "sourceFamily"
         ],
         "type": "object"
       },
@@ -2489,9 +2499,17 @@
                   "null"
                 ]
               },
+              "motorwayOperator": {
+                "description": "True when the source is the motorways' own operator.",
+                "type": "boolean"
+              },
               "place": {
                 "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
                 "type": "string"
+              },
+              "plannedOnly": {
+                "description": "True when the source publishes plans only: its row says that works are planned for the time, never that they are under way.",
+                "type": "boolean"
               },
               "position": {
                 "additionalProperties": false,
@@ -2583,6 +2601,11 @@
                   "null"
                 ]
               },
+              "precedence": {
+                "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
+                "format": "int64",
+                "type": "integer"
+              },
               "road": {
                 "description": "The road reference without spaces (A8); null when the situation is on no numbered road.",
                 "type": [
@@ -2598,6 +2621,15 @@
                   "state",
                   "urban",
                   "other"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the source (sourceFamily) reaches: national, one Land, or a city or district. Open enumeration.",
+                "enum": [
+                  "national",
+                  "land",
+                  "city"
                 ],
                 "type": "string"
               },
@@ -2714,6 +2746,10 @@
               "jamEnd",
               "town",
               "autobahnList",
+              "scope",
+              "precedence",
+              "motorwayOperator",
+              "plannedOnly",
               "state"
             ],
             "type": [
@@ -3469,6 +3505,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -3734,6 +3777,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -4081,6 +4131,13 @@
             "description": "Only when data is empty: how many charging sites the key may read within the radius, every filter dropped (the platform's \"I know N charging sites in that circle\").",
             "format": "int64",
             "type": "integer"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -4517,6 +4574,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "fromRegister": {
+            "description": "True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -4616,6 +4677,7 @@
           "sourceEnded",
           "bay",
           "sourceVersion",
+          "fromRegister",
           "terms"
         ],
         "type": "object"
@@ -4720,6 +4782,10 @@
             "description": "Distance from the asked position, in metres.",
             "format": "int64",
             "type": "integer"
+          },
+          "fromRegister": {
+            "description": "True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone.",
+            "type": "boolean"
           },
           "id": {
             "type": "string"
@@ -4918,6 +4984,7 @@
           "sourceEnded",
           "bay",
           "sourceVersion",
+          "fromRegister",
           "terms"
         ],
         "type": "object"
@@ -5737,6 +5804,26 @@
         ],
         "type": "object"
       },
+      "CreditPart": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "Its attribution; null when that source is not in this list (another domain, or not for this key).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "attribution"
+        ],
+        "type": "object"
+      },
       "CursorPage": {
         "additionalProperties": false,
         "properties": {
@@ -5794,6 +5881,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -5841,7 +5935,9 @@
             "enum": [
               "partial",
               "data_stale",
-              "served_stale"
+              "served_stale",
+              "unknown_kind",
+              "kinds_left_out"
             ],
             "type": "string"
           },
@@ -6077,6 +6173,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -6341,6 +6444,13 @@
                   "null"
                 ]
               },
+              "modes": {
+                "description": "The modes the source counts (bus, tram, ...), where it counts some only; empty when it counts every mode it runs or states none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "name": {
                 "type": [
                   "string",
@@ -6421,6 +6531,7 @@
               "stopsReporting",
               "observedAt",
               "sourceFamily",
+              "modes",
               "previous"
             ],
             "type": [
@@ -6492,6 +6603,13 @@
               "integer",
               "null"
             ]
+          },
+          "modes": {
+            "description": "The modes the source counts (bus, tram, ...), where it counts some only; empty when it counts every mode it runs or states none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "type": [
@@ -6573,6 +6691,7 @@
           "stopsReporting",
           "observedAt",
           "sourceFamily",
+          "modes",
           "previous"
         ],
         "type": "object"
@@ -7145,6 +7264,16 @@
               "null"
             ]
           },
+          "role": {
+            "description": "What the family is in an answer: sweep, the motorway operator's own reading of every motorway; warnings, the official weather warnings; reference, a register or another source with no fixed interval; source, any other. Open enumeration.",
+            "enum": [
+              "sweep",
+              "warnings",
+              "reference",
+              "source"
+            ],
+            "type": "string"
+          },
           "stale": {
             "description": "True when ageS is above staleAfterS, or dataAsOf is unknown; never for a family with no fixed interval.",
             "type": "boolean"
@@ -7161,7 +7290,8 @@
           "ageS",
           "staleAfterS",
           "stale",
-          "lastCheckedAt"
+          "lastCheckedAt",
+          "role"
         ],
         "type": "object"
       },
@@ -7601,6 +7731,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -10284,6 +10421,14 @@
           "name": {
             "type": "string"
           },
+          "nameIsRegisterKey": {
+            "description": "True when name is a key of the register, not a name to show: call the zone by city.",
+            "type": "boolean"
+          },
+          "national": {
+            "description": "True when the row is of the national register of zones, false for a city's own publication.",
+            "type": "boolean"
+          },
           "publisher": {
             "type": [
               "string",
@@ -10319,7 +10464,9 @@
           "inside",
           "distanceM",
           "sameZone",
-          "sourceFamily"
+          "sourceFamily",
+          "national",
+          "nameIsRegisterKey"
         ],
         "type": "object"
       },
@@ -11063,7 +11210,7 @@
           },
           "webcams": {
             "additionalProperties": false,
-            "description": "The webcams part; null when not asked.",
+            "description": "The webcams part; null when not asked, and when no source of cameras names a page on which its images are seen.",
             "properties": {
               "items": {
                 "description": "The open cameras within 1 km of any point of the motorway's line, nearest first, each once; 20 at most.",
@@ -11092,7 +11239,7 @@
                 "type": "string"
               },
               "viewOn": {
-                "description": "Where a person views the images: the publisher's traffic portal. The list holds locations only, no image.",
+                "description": "Where a person views the images: the traffic portal of the first source of cameras that names one; each camera states its own. The list holds locations only, no image.",
                 "format": "uri",
                 "type": "string"
               }
@@ -11943,6 +12090,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -12228,6 +12382,13 @@
                 },
                 "type": "array"
               },
+              "missingSources": {
+                "description": "The sources of road messages whose entries the status may lack, because how they are answered cannot be read at the moment; empty when the status is whole.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "plannedWorksHaveNoCoordinates": {
                 "description": "The planning data carries no coordinates: planned works are filed by road and section.",
                 "type": "boolean"
@@ -12253,6 +12414,7 @@
               "hiddenClosures",
               "canRaise",
               "sourcesAnswered",
+              "missingSources",
               "guidance",
               "guidanceNotCurrent",
               "plannedWorksHaveNoCoordinates"
@@ -13289,6 +13451,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -13388,6 +13557,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -14538,6 +14714,16 @@
       "MotorwaySpeedCamera": {
         "additionalProperties": false,
         "properties": {
+          "basis": {
+            "description": "What the row rests on: list, a list kept up to date; yearly_statistic, the statistic of a past year, which does not say that the place is checked today; check_log, the record of checks made; announcement, a check announced for a time. Open enumeration.",
+            "enum": [
+              "list",
+              "yearly_statistic",
+              "check_log",
+              "announcement"
+            ],
+            "type": "string"
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -14728,7 +14914,8 @@
           "dataAsOf",
           "staleYear",
           "location",
-          "sourceFamily"
+          "sourceFamily",
+          "basis"
         ],
         "type": "object"
       },
@@ -15448,6 +15635,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -16875,6 +17069,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -17493,6 +17694,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -18068,7 +18276,7 @@
             "description": "The last report; null when none is published, or while the terms are not accepted.",
             "properties": {
               "free": {
-                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
+                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID: the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -18253,6 +18461,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -18455,7 +18670,7 @@
             "description": "The last report; null when none is published, or while the terms are not accepted.",
             "properties": {
               "free": {
-                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
+                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID: the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -19054,6 +19269,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -19628,6 +19850,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -20153,7 +20382,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Per check: pass or fail (punctuality_snapshot: pass, stale or unreadable). Present when not ready, or when a detail that leaves the instance ready fails (bound_values_unlogged: the database session may log bound values, so locateSpot is switched off; punctuality_snapshot: stale when the newest snapshot of the areas' punctuality is older than db.punctuality_snapshot_max_age or missing, unreadable when its age could not be read; either way no area answers punctuality figures).",
+            "description": "Per check: pass or fail (punctuality_snapshot: pass, stale or unreadable). Present when not ready, or when a detail that leaves the instance ready fails (bound_values_unlogged: the database session may log bound values, so locateSpot is switched off; punctuality_snapshot: stale when the newest snapshot of the areas' punctuality is older than db.punctuality_snapshot_max_age or missing, unreadable when its age could not be read; either way no area answers punctuality figures; source_register: the last read of the sources and their terms failed, so those of the last good read are in use).",
             "type": "object"
           },
           "status": {
@@ -20668,6 +20897,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -20770,7 +21006,7 @@
             "$ref": "#/components/schemas/RoadCameras"
           },
           "kinds": {
-            "description": "One entry per kind with an entry in its radius, in the order of the parameter kinds' values; a kind not named has none there from any source held, which is no statement that there is none.",
+            "description": "One entry per kind with an entry in its radius, in the order the parameter kinds names them, then the kinds the sources bring with them by their word; a kind not named has none there from any source held, which is no statement that there is none.",
             "items": {
               "$ref": "#/components/schemas/RoadContextKind"
             },
@@ -20889,7 +21125,7 @@
             ]
           },
           "variant": {
-            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing. Open; null when none.",
+            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; any other kind: the source's own word. Open; null when none.",
             "type": [
               "string",
               "null"
@@ -20917,28 +21153,32 @@
         "additionalProperties": false,
         "properties": {
           "items": {
-            "description": "The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once.",
+            "description": "The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once. A kind a source brings with it: nearest first.",
             "items": {
               "$ref": "#/components/schemas/RoadContextItem"
             },
             "type": "array"
           },
           "kind": {
-            "description": "Open enumeration; treat an unknown value as other.",
-            "enum": [
-              "detour",
-              "motorway_detour",
-              "winter_service",
-              "loading_zone",
-              "pedestrian_zone_access",
-              "traffic_signal",
-              "signal_installation",
-              "border_crossing"
-            ],
+            "description": "The kind's word, open: detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation, border_crossing, or one a source brings with it. Show one you do not know by its name, its entries by their name and detail.",
             "type": "string"
           },
+          "name": {
+            "description": "What the kind is called in one entry's words (a taxi rank), as a source of the entries names it: in the language asked, else in that of the answer's own texts (meta.language), else in German; null when none names it, as for the kinds listed under kind.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nameLanguage": {
+            "description": "The language of name (BCP 47), which may be another than the one asked; null when name is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "radiusM": {
-            "description": "The kind's radius around the position (roads.context_*_radius_m).",
+            "description": "The kind's radius around the position (roads.context_*_radius_m); of a kind a source brings with it the largest radius a source states for it, else roads.context_other_radius_m.",
             "format": "int64",
             "type": "integer"
           },
@@ -20962,6 +21202,8 @@
         },
         "required": [
           "kind",
+          "name",
+          "nameLanguage",
           "radiusM",
           "total",
           "variants",
@@ -21215,6 +21457,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "since": {
+            "description": "The year since which the road is permitted, where the source's list is of one year; null otherwise. The source's conditions are in meta.notesByFamily.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           }
@@ -21223,7 +21473,8 @@
           "road",
           "sourceFamily",
           "segments",
-          "nearestM"
+          "nearestM",
+          "since"
         ],
         "type": "object"
       },
@@ -21286,6 +21537,13 @@
             },
             "type": "array"
           },
+          "publisher": {
+            "description": "The name of the network's publisher; null when none is registered or when creditedFamilies is empty: the attributions then name it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "readDates": {
             "description": "When each lorry family the key may read was last read.",
             "items": {
@@ -21299,6 +21557,10 @@
               "$ref": "#/components/schemas/RoadLorryRestriction"
             },
             "type": "array"
+          },
+          "streetsNamed": {
+            "description": "True when the network names the streets of its priority routes; false when streets holds the name of the nearest street only.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -21311,7 +21573,9 @@
           "groups",
           "restrictions",
           "priority",
-          "readDates"
+          "readDates",
+          "publisher",
+          "streetsNamed"
         ],
         "type": "object"
       },
@@ -21741,9 +22005,17 @@
               "null"
             ]
           },
+          "motorwayOperator": {
+            "description": "True when the source is the motorways' own operator.",
+            "type": "boolean"
+          },
           "place": {
             "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
             "type": "string"
+          },
+          "plannedOnly": {
+            "description": "True when the source publishes plans only: its row says that works are planned for the time, never that they are under way.",
+            "type": "boolean"
           },
           "position": {
             "additionalProperties": false,
@@ -21835,6 +22107,11 @@
               "null"
             ]
           },
+          "precedence": {
+            "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
+            "format": "int64",
+            "type": "integer"
+          },
           "road": {
             "description": "The road reference without spaces (A8); null when the situation is on no numbered road.",
             "type": [
@@ -21850,6 +22127,15 @@
               "state",
               "urban",
               "other"
+            ],
+            "type": "string"
+          },
+          "scope": {
+            "description": "How far the source (sourceFamily) reaches: national, one Land, or a city or district. Open enumeration.",
+            "enum": [
+              "national",
+              "land",
+              "city"
             ],
             "type": "string"
           },
@@ -21966,6 +22252,10 @@
           "jamEnd",
           "town",
           "autobahnList",
+          "scope",
+          "precedence",
+          "motorwayOperator",
+          "plannedOnly",
           "state"
         ],
         "type": "object"
@@ -22281,6 +22571,20 @@
             ],
             "type": "string"
           },
+          "locatedBy": {
+            "description": "The source families of the registers the strategy is placed by, to credit beside its own; empty when it places itself.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "publisher": {
+            "description": "Whose recommendation it is: the publisher's name; null when none is registered: the source's attribution then names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "road": {
             "type": "string"
           },
@@ -22354,7 +22658,9 @@
           "from",
           "to",
           "since",
-          "until"
+          "until",
+          "publisher",
+          "locatedBy"
         ],
         "type": "object"
       },
@@ -22651,11 +22957,16 @@
           },
           "sourceFamily": {
             "type": "string"
+          },
+          "strategy": {
+            "description": "True for a source of strategies (guidance), false for one of works and messages.",
+            "type": "boolean"
           }
         },
         "required": [
           "sourceFamily",
-          "lastChecked"
+          "lastChecked",
+          "strategy"
         ],
         "type": "object"
       },
@@ -23133,12 +23444,76 @@
         ],
         "type": "object"
       },
+      "SourceCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "no_redistribution: the data may be shown, not passed on. accept_terms: a person must accept text before the data is answered (accept_terms). verbatim_note: show text word for word beside the data. share_alike: a version derived from the data is under the same licence.",
+            "enum": [
+              "no_redistribution",
+              "accept_terms",
+              "verbatim_note",
+              "share_alike"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "The text to show, unaltered; null when only the condition itself is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "textLanguage": {
+            "description": "BCP 47 language of text. A condition held in several languages is listed once for each.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The page the condition is published on, or the licence for share_alike; null when none is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "textLanguage",
+          "url"
+        ],
+        "type": "object"
+      },
       "SourceRow": {
         "additionalProperties": false,
         "properties": {
           "attribution": {
             "description": "The attribution text: show it with any data of the source. Empty when the register holds none: a client then shows the publisher and the licence.",
             "type": "string"
+          },
+          "changesNote": {
+            "description": "The statement that the data was changed, apart from the attribution (which may hold it as well); null when none is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "conditions": {
+            "description": "What the licence or the publisher asks beyond the attribution; empty when nothing is recorded.",
+            "items": {
+              "$ref": "#/components/schemas/SourceCondition"
+            },
+            "type": "array"
+          },
+          "creditParts": {
+            "description": "Further sources a row of this source may also be credited to, such as the register of location codes that places it or the publisher it relays; an answer's meta.attribution names those it used. Empty when none.",
+            "items": {
+              "$ref": "#/components/schemas/CreditPart"
+            },
+            "type": "array"
           },
           "dataAsOf": {
             "description": "The instant up to which the source's data was last known current; null when never.",
@@ -23148,9 +23523,23 @@
               "null"
             ]
           },
+          "databaseName": {
+            "description": "The name of the database, where the licence asks for it to be named; null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "domain": {
             "description": "The domain the family answers for. Empty when the register gives the family none.",
             "type": "string"
+          },
+          "exportUrl": {
+            "description": "Where the share-alike version of the data is offered; null for a source without that duty.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "family": {
             "type": "string"
@@ -23158,16 +23547,56 @@
           "licence": {
             "type": "string"
           },
+          "licenceTextUrl": {
+            "description": "Where the text of the licence can be read. Null when the licence has no text of its own: do not present licenceUrl as one, licenceUrlKind says what it leads to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "licenceUrl": {
             "description": "The licence's canonical URL; empty when the register links none (the licence is still named).",
             "format": "uri",
             "type": "string"
           },
+          "licenceUrlKind": {
+            "description": "What licenceUrl leads to: the licence's text, a statute, the source's own terms, a page of the provider, or the description of a class of use of the access point; null when not recorded.",
+            "enum": [
+              "licence_text",
+              "statute",
+              "source_terms",
+              "provider_page",
+              "rights_class",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publisher": {
             "type": "string"
           },
+          "publisherName": {
+            "description": "The publisher's name alone, as the source's registration gives it; null when none is recorded: the attribution then names it. (publisher is the register's longer title.)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "shareAlike": {
             "type": "boolean"
+          },
+          "shown": {
+            "description": "True when the source's data is answered to this key (after its terms are accepted, where conditions holds accept_terms). False for a source that is only listed: its licence does not allow its data to be answered here.",
+            "type": "boolean"
+          },
+          "sourceName": {
+            "description": "The name of the source, as its registration gives it; null when none is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sourceUrl": {
             "description": "The page the source register names for the family; null when none is recorded.",
@@ -23190,11 +23619,30 @@
             ],
             "type": "string"
           },
+          "summaryText": {
+            "description": "The attribution to use instead where the source's texts are shown summarised or translated; null when none is recorded: attribution then applies.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "termsCheckedAt": {
+            "description": "The day the source's terms were last read; null when not recorded.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "termsUrl": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "usage": {
+            "$ref": "#/components/schemas/SourceUsage",
+            "description": "What the source's rows are, so that a client can word and order them without knowing the source by name."
           }
         },
         "required": [
@@ -23208,7 +23656,20 @@
           "termsUrl",
           "sourceUrl",
           "dataAsOf",
-          "status"
+          "status",
+          "shown",
+          "sourceName",
+          "publisherName",
+          "databaseName",
+          "licenceTextUrl",
+          "licenceUrlKind",
+          "changesNote",
+          "conditions",
+          "exportUrl",
+          "termsCheckedAt",
+          "creditParts",
+          "usage",
+          "summaryText"
         ],
         "type": "object"
       },
@@ -23245,6 +23706,105 @@
         ],
         "type": "object"
       },
+      "SourceUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "description": "As SpeedCamera.basis.",
+            "enum": [
+              "list",
+              "yearly_statistic",
+              "check_log",
+              "announcement"
+            ],
+            "type": "string"
+          },
+          "endIsNextRead": {
+            "description": "True when the end it states is the time of its next reading, not the end of the event.",
+            "type": "boolean"
+          },
+          "liveCaveat": {
+            "description": "True when its publisher warns that its live figures can be wrong: show the note of the source beside them.",
+            "type": "boolean"
+          },
+          "mapUse": {
+            "description": "False when its rows may not be drawn on a map of other sources' rows: a share-alike database, or a source whose terms say so.",
+            "type": "boolean"
+          },
+          "modes": {
+            "description": "The modes its punctuality counts cover, where it counts some only.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "motorwayOperator": {
+            "description": "True for the motorways' own operator.",
+            "type": "boolean"
+          },
+          "permit": {
+            "description": "True when its rows are permits: the work may be done in the time, it need not be under way.",
+            "type": "boolean"
+          },
+          "plannedOnly": {
+            "description": "True when it publishes plans only.",
+            "type": "boolean"
+          },
+          "precedence": {
+            "description": "As RoadSituation.precedence.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "programme": {
+            "description": "True when its rows are a yearly works programme, whose dates are not yet fixed.",
+            "type": "boolean"
+          },
+          "role": {
+            "description": "As meta.freshness[].role.",
+            "enum": [
+              "sweep",
+              "warnings",
+              "reference",
+              "source"
+            ],
+            "type": "string"
+          },
+          "scope": {
+            "description": "How far the source reaches. Open enumeration.",
+            "enum": [
+              "national",
+              "land",
+              "city"
+            ],
+            "type": "string"
+          },
+          "strategy": {
+            "description": "True when its rows are switched strategies (guidance).",
+            "type": "boolean"
+          },
+          "timeIsPublication": {
+            "description": "True when the time it states is that of the publication, not of the last change.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scope",
+          "precedence",
+          "role",
+          "motorwayOperator",
+          "plannedOnly",
+          "programme",
+          "strategy",
+          "permit",
+          "endIsNextRead",
+          "timeIsPublication",
+          "liveCaveat",
+          "basis",
+          "mapUse",
+          "modes"
+        ],
+        "type": "object"
+      },
       "SourcesEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -23271,6 +23831,16 @@
       "SpeedCamera": {
         "additionalProperties": false,
         "properties": {
+          "basis": {
+            "description": "What the row rests on: list, a list kept up to date; yearly_statistic, the statistic of a past year, which does not say that the place is checked today; check_log, the record of checks made; announcement, a check announced for a time. Open enumeration.",
+            "enum": [
+              "list",
+              "yearly_statistic",
+              "check_log",
+              "announcement"
+            ],
+            "type": "string"
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -23405,7 +23975,8 @@
           "dataAsOf",
           "staleYear",
           "location",
-          "sourceFamily"
+          "sourceFamily",
+          "basis"
         ],
         "type": "object"
       },
@@ -23421,6 +23992,11 @@
           },
           "officialTotal": {
             "description": "Official locations in the area before the limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "officialWithoutPoint": {
+            "description": "Those of officialTotal with no point: a street of a municipality's list, which no map can show.",
             "format": "int64",
             "type": "integer"
           },
@@ -23440,6 +24016,7 @@
         "required": [
           "official",
           "officialTotal",
+          "officialWithoutPoint",
           "osm",
           "osmTotal"
         ],
@@ -23858,6 +24435,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -24654,6 +25238,10 @@
       "StationFacility": {
         "additionalProperties": false,
         "properties": {
+          "descriptionShown": {
+            "description": "False when the source's terms ask that position, its own description, is not shown as the unit's name: show label.",
+            "type": "boolean"
+          },
           "equipmentNo": {
             "description": "DB's equipment number of the unit, as its source lists it, the number the platform's station facilities check names a unit by; null when the source gives none (the unit is then named by its id).",
             "type": [
@@ -24667,6 +25255,13 @@
           "kind": {
             "description": "elevator, escalator or other. Open enumeration.",
             "type": "string"
+          },
+          "label": {
+            "description": "What to call the unit where its source asks that its own description is not shown (descriptionShown false): its number; null when it has none, and for any other source.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "nameShared": {
             "description": "Another unit of the station has the same kind and position, listed or beyond the limit: name this unit by its number.",
@@ -24702,7 +25297,9 @@
           "sourceFamily",
           "equipmentNo",
           "stateExplanation",
-          "nameShared"
+          "nameShared",
+          "label",
+          "descriptionShown"
         ],
         "type": "object"
       },
@@ -24873,6 +25470,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -25049,7 +25653,7 @@
             "description": "The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily.",
             "examples": [
               [
-                "delfi_rt_sa"
+                "service_alerts"
               ]
             ],
             "items": {
@@ -25270,6 +25874,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "publisherName": {
+            "description": "The name of the survey's publisher; null when none is registered: the source's attribution then names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ramps": {
             "description": "The ramps the survey counted.",
             "format": "int64",
@@ -25277,9 +25888,9 @@
             "type": "integer"
           },
           "source": {
-            "description": "The survey's source family (in meta.attribution): bfrk_spnv, bfrk_oepnv, dresden_bf_haltestellen, muenster_bf_haltestellen, vbb_haltestellenzugaenge. Of several surveys listing the stop, a railway station's survey speaks before a stop's, then the city surveys in this order; every survey listing it is credited. Open enumeration.",
+            "description": "The survey's source family (in meta.attribution).",
             "examples": [
-              "vbb_haltestellenzugaenge"
+              "city_survey"
             ],
             "type": "string"
           },
@@ -25309,7 +25920,8 @@
           "lifts",
           "ramps",
           "guidance",
-          "stepFree"
+          "stepFree",
+          "publisherName"
         ],
         "type": "object"
       },
@@ -26319,6 +26931,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -27194,7 +27813,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -27542,7 +28162,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -27550,7 +28171,8 @@
                             "ageS": 450,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:52:30Z"
+                            "lastCheckedAt": "2026-03-29T23:52:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -27926,7 +28548,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -28418,6 +29041,7 @@
                           "sourceEnded": null,
                           "bay": null,
                           "sourceVersion": null,
+                          "fromRegister": false,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -28519,6 +29143,7 @@
                           "sourceEnded": null,
                           "bay": null,
                           "sourceVersion": null,
+                          "fromRegister": false,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -28539,7 +29164,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -28916,6 +29542,7 @@
                         "sourceEnded": null,
                         "bay": null,
                         "sourceVersion": null,
+                        "fromRegister": false,
                         "terms": {
                           "open247": null,
                           "card": null,
@@ -28937,7 +29564,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -29352,7 +29980,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "hh_verkehrszaehlstellen",
@@ -29360,7 +29989,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "hh_verkehrszaehlung",
@@ -29368,7 +29998,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -29776,7 +30407,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-routes",
@@ -29784,7 +30416,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-service-dates",
@@ -29792,7 +30425,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-stops",
@@ -29800,7 +30434,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-stop-times",
@@ -29808,7 +30443,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-trips",
@@ -29816,7 +30452,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-trip-updates",
@@ -29824,7 +30461,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -30254,7 +30892,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                            "lastCheckedAt": "2026-10-22T00:00:00Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -30392,7 +31031,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                            "lastCheckedAt": "2026-10-22T00:00:00Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -30807,7 +31447,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -31125,7 +31766,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -32815,7 +33457,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_alpha",
@@ -32823,7 +33466,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -32831,7 +33475,8 @@
                             "ageS": 450,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:52:30Z"
+                            "lastCheckedAt": "2026-03-29T23:52:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "park_alpha",
@@ -32839,7 +33484,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -32847,7 +33493,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "tankerkoenig_gamma",
@@ -32855,7 +33502,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -33311,7 +33959,8 @@
                             "missingSources": [
                               "roadworks_bast",
                               "ald_14d",
-                              "bab_messages"
+                              "bab_messages",
+                              "roads_alpha"
                             ],
                             "figures": {
                               "items": [
@@ -33503,7 +34152,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -33511,7 +34161,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -33519,7 +34170,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "db_stada",
@@ -33527,7 +34179,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -33535,7 +34188,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "nms_events",
@@ -33543,7 +34197,8 @@
                             "ageS": 60,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "tripupdates",
@@ -33551,7 +34206,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -33644,6 +34300,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -33985,7 +34644,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -34522,7 +35182,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "geonames",
@@ -34530,7 +35191,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -34538,7 +35200,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -34922,7 +35585,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -35254,7 +35918,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                            "lastCheckedAt": "2026-10-22T00:00:00Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -35568,7 +36233,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -35838,7 +36504,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_et_ex",
@@ -35846,7 +36513,8 @@
                             "ageS": 60,
                             "staleAfterS": 300000000,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -36155,7 +36823,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -36497,7 +37166,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -36847,7 +37517,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -37235,7 +37906,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_eta",
@@ -37243,7 +37915,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -37559,7 +38232,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -37645,7 +38319,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -37653,7 +38328,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -37686,6 +38362,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": []
                       },
@@ -38108,7 +38787,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38225,7 +38905,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38291,7 +38972,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38374,7 +39056,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38834,7 +39517,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "bw_bedarfsumleitungen",
@@ -38842,7 +39526,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "hh_bedarfsumleitungen",
@@ -38850,7 +39535,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38934,7 +39620,9 @@
                                 "state": null,
                                 "lat": 50.840925,
                                 "lon": 12.273215
-                              }
+                              },
+                              "sourceFamily": "hh_verkehrskameras",
+                              "viewOn": "https://geoportal-hamburg.de/verkehrsportal/"
                             },
                             {
                               "id": "ex-cam2",
@@ -38952,7 +39640,9 @@
                                 "state": null,
                                 "lat": 51.703899,
                                 "lon": 10.291756
-                              }
+                              },
+                              "sourceFamily": "hh_verkehrskameras",
+                              "viewOn": "https://geoportal-hamburg.de/verkehrsportal/"
                             }
                           ]
                         }
@@ -38969,7 +39659,8 @@
                             "ageS": 60,
                             "staleAfterS": 10800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -39163,7 +39854,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "lorry_ivm_vorrangnetz",
@@ -39171,7 +39863,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "lorry_sevas_nrw",
@@ -39179,7 +39872,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -39362,7 +40056,8 @@
                             "ageS": 60,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "traffic_sh",
@@ -39370,7 +40065,8 @@
                             "ageS": 60,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -40174,7 +40870,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -40182,7 +40879,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_vg250",
@@ -40190,7 +40888,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -40235,6 +40934,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -40517,7 +41219,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -40525,7 +41228,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -40979,7 +41683,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "charge_alpha",
@@ -40987,7 +41692,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -41594,6 +42300,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": null
                           },
                           {
@@ -41632,6 +42342,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": null
                           }
                         ],
@@ -41651,7 +42365,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -41659,7 +42374,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -41852,6 +42568,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "06"
                           }
                         ],
@@ -41871,7 +42591,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -41879,7 +42600,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -42237,7 +42959,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_eta",
@@ -42245,7 +42968,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -42253,7 +42977,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -42666,7 +43391,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -42674,7 +43400,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -42707,6 +43434,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -43028,7 +43758,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -43452,7 +44183,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -43910,7 +44642,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -43918,7 +44651,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_eta",
@@ -43926,7 +44660,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -43934,7 +44669,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -44277,7 +45013,11 @@
                             "from": null,
                             "to": null,
                             "since": "2026-03-29T23:00:00Z",
-                            "until": "2026-03-30T02:00:00Z"
+                            "until": "2026-03-30T02:00:00Z",
+                            "publisher": "Autobahn GmbH",
+                            "locatedBy": [
+                              "bast_lcl"
+                            ]
                           }
                         ],
                         "plans": [
@@ -44414,7 +45154,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "roadworks_akd",
@@ -44422,7 +45163,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "routing_bab",
@@ -44430,7 +45172,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -45304,7 +46047,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_road_catalogue",
@@ -45312,7 +46056,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_road_forecast",
@@ -45320,7 +46065,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -45646,6 +46392,7 @@
                               "lon": 12.273215
                             },
                             "sourceFamily": "speed_alpha",
+                            "basis": "list",
                             "junction": {
                               "id": "58:1:1001",
                               "number": "1",
@@ -45678,6 +46425,7 @@
                               "lon": 10.291756
                             },
                             "sourceFamily": "osm_speed_cameras",
+                            "basis": "list",
                             "junction": {
                               "id": "58:1:1002",
                               "number": "2",
@@ -45703,7 +46451,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm_speed_cameras",
@@ -45711,7 +46460,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "speed_alpha",
@@ -45719,7 +46469,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -46226,7 +46977,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           }
                         ],
                         "attribution": [
@@ -46247,6 +46999,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -46687,7 +47442,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_alpha",
@@ -46695,7 +47451,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_eta",
@@ -46703,7 +47460,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -47102,7 +47860,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -47463,7 +48222,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -48208,7 +48968,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "frankfurt_behindertenparkplaetze",
@@ -48216,7 +48977,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -48699,7 +49461,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -49185,7 +49948,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   },
                                   {
                                     "network": "ivm",
@@ -49197,7 +49962,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   },
                                   {
                                     "network": "hb",
@@ -49209,7 +49976,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   },
                                   {
                                     "network": "city",
@@ -49221,7 +49990,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   }
                                 ],
                                 "longLorryRoads": [],
@@ -49243,7 +50014,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 },
                                 {
                                   "family": "dwd_eta",
@@ -49251,7 +50023,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 },
                                 {
                                   "family": "roads_alpha",
@@ -49259,7 +50032,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -49355,7 +50129,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 },
                                 {
                                   "family": "dwd_eta",
@@ -49363,7 +50138,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -49779,7 +50555,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "bkg_gvisys",
@@ -49787,7 +50564,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "geonames",
@@ -49795,7 +50573,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "osm",
@@ -49803,7 +50582,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "roads_alpha",
@@ -49811,7 +50591,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -49949,7 +50730,8 @@
                                   "ageS": 43200,
                                   "staleAfterS": 259200,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T12:00:00Z"
+                                  "lastCheckedAt": "2026-03-29T12:00:00Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -49989,6 +50771,7 @@
                             "data": {
                               "official": [],
                               "officialTotal": 0,
+                              "officialWithoutPoint": 0,
                               "osm": [],
                               "osmTotal": 0
                             },
@@ -50304,7 +51087,8 @@
                                   "ageS": 0,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-10-22T00:00:00Z"
+                                  "lastCheckedAt": "2026-10-22T00:00:00Z",
+                                  "role": "reference"
                                 }
                               ],
                               "attribution": [
@@ -50368,7 +51152,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 }
                               ],
                               "attribution": [
@@ -50889,7 +51674,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -51188,7 +51974,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -51587,7 +52374,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "geonames",
@@ -51595,7 +52383,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -51603,7 +52392,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -51918,7 +52708,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -52323,7 +53114,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -52331,7 +53123,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_eta",
@@ -52339,7 +53132,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -52347,7 +53141,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -52777,7 +53572,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -53226,7 +54022,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -53532,7 +54329,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -54862,6 +55660,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           }
                         ]
@@ -54878,7 +55680,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -54886,7 +55689,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -55140,7 +55944,7 @@
     },
     "/v1/road-context": {
       "get": {
-        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
+        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. A source may bring further kinds with it (taxi ranks, bicycle stands), each answered with the name the source gives it. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
         "operationId": "listRoadContext",
         "parameters": [
           {
@@ -55159,23 +55963,21 @@
             }
           },
           {
-            "description": "The kinds to answer, comma-separated; every one when absent. The cameras are answered either way.",
+            "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). One answer reads at most roads.context_other_kinds_max of the kinds the sources bring, and names the ones it left out (kinds_left_out). The cameras are answered either way.",
             "explode": false,
             "in": "query",
             "name": "kinds",
             "schema": {
-              "description": "The kinds to answer, comma-separated; every one when absent. The cameras are answered either way.",
-              "items": {
-                "enum": [
+              "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). One answer reads at most roads.context_other_kinds_max of the kinds the sources bring, and names the ones it left out (kinds_left_out). The cameras are answered either way.",
+              "examples": [
+                [
                   "detour",
-                  "motorway_detour",
-                  "winter_service",
-                  "loading_zone",
-                  "pedestrian_zone_access",
-                  "traffic_signal",
-                  "signal_installation",
-                  "border_crossing"
-                ],
+                  "winter_service"
+                ]
+              ],
+              "items": {
+                "maxLength": 63,
+                "minLength": 1,
                 "type": "string"
               },
               "type": "array",
@@ -55183,12 +55985,12 @@
             }
           },
           {
-            "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one.",
+            "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5, and roads.context_other_limit, 5, for a kind a source brings with it. The totals count every one.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one.",
+              "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5, and roads.context_other_limit, 5, for a kind a source brings with it. The totals count every one.",
               "format": "int64",
               "maximum": 20,
               "minimum": 1,
@@ -55196,14 +55998,49 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. Ask one street at a time: two in one, as in A / B, match no entry of either. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way.",
+            "explode": false,
+            "in": "query",
+            "name": "street",
+            "schema": {
+              "description": "Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. Ask one street at a time: two in one, as in A / B, match no entry of either. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way.",
+              "examples": [
+                "Am Markt"
+              ],
+              "maxLength": 100,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -55225,6 +56062,8 @@
                         "kinds": [
                           {
                             "kind": "detour",
+                            "name": null,
+                            "nameLanguage": null,
                             "radiusM": 1500,
                             "total": 1,
                             "variants": {
@@ -55258,6 +56097,8 @@
                           },
                           {
                             "kind": "winter_service",
+                            "name": null,
+                            "nameLanguage": null,
                             "radiusM": 1000,
                             "total": 2,
                             "variants": {
@@ -55334,7 +56175,8 @@
                             "ageS": 60,
                             "staleAfterS": 10800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "karlsruhe_winterdienst",
@@ -55342,7 +56184,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -55657,6 +56500,10 @@
                         "jamEnd": null,
                         "town": null,
                         "autobahnList": null,
+                        "scope": "national",
+                        "precedence": 1000,
+                        "motorwayOperator": false,
+                        "plannedOnly": false,
                         "state": null
                       },
                       "meta": {
@@ -55671,7 +56518,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -56079,7 +56927,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "roadworks_bayern",
@@ -56087,7 +56936,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -56431,7 +57281,8 @@
                             "ageS": 30,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:30Z"
+                            "lastCheckedAt": "2026-03-29T23:59:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -56663,7 +57514,7 @@
     },
     "/v1/sources": {
       "get": {
-        "description": "Every source family the key may read, of one domain or all: its publisher, attribution text, licence and terms, and whether its data is still arriving (green inside its freshness window, red stale, grey never known current). The platform's attribution, coverage and source-status resources. By family.",
+        "description": "Every source family the key may read, of one domain or all: its publisher, attribution text, licence, terms and conditions, and whether its data is still arriving (green inside its freshness window, red stale, grey never known current). The platform's attribution, coverage and source-status resources. By family.",
         "operationId": "listSources",
         "parameters": [
           {
@@ -56715,7 +57566,35 @@
                           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
                           "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
                           "dataAsOf": null,
-                          "status": "grey"
+                          "status": "grey",
+                          "shown": true,
+                          "sourceName": null,
+                          "publisherName": null,
+                          "databaseName": null,
+                          "licenceTextUrl": "https://licences.example/dl-de-by-2-0",
+                          "licenceUrlKind": "licence_text",
+                          "changesNote": "Daten verändert",
+                          "conditions": [],
+                          "exportUrl": null,
+                          "termsCheckedAt": "2026-09-20",
+                          "creditParts": [],
+                          "usage": {
+                            "scope": "city",
+                            "precedence": 1000,
+                            "role": "reference",
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
+                            "programme": false,
+                            "strategy": false,
+                            "permit": false,
+                            "endIsNextRead": false,
+                            "timeIsPublication": false,
+                            "liveCaveat": false,
+                            "basis": "list",
+                            "mapUse": true,
+                            "modes": []
+                          },
+                          "summaryText": null
                         },
                         {
                           "family": "geonames",
@@ -56728,7 +57607,35 @@
                           "termsUrl": "https://download.geonames.org/export/dump/",
                           "sourceUrl": "https://download.geonames.org/export/dump/",
                           "dataAsOf": null,
-                          "status": "grey"
+                          "status": "grey",
+                          "shown": true,
+                          "sourceName": null,
+                          "publisherName": null,
+                          "databaseName": null,
+                          "licenceTextUrl": "https://licences.example/cc-by-4-0",
+                          "licenceUrlKind": "licence_text",
+                          "changesNote": "bearbeitet",
+                          "conditions": [],
+                          "exportUrl": null,
+                          "termsCheckedAt": "2026-10-08",
+                          "creditParts": [],
+                          "usage": {
+                            "scope": "city",
+                            "precedence": 1000,
+                            "role": "reference",
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
+                            "programme": false,
+                            "strategy": false,
+                            "permit": false,
+                            "endIsNextRead": false,
+                            "timeIsPublication": false,
+                            "liveCaveat": false,
+                            "basis": "list",
+                            "mapUse": true,
+                            "modes": []
+                          },
+                          "summaryText": null
                         },
                         {
                           "family": "osm",
@@ -56741,7 +57648,48 @@
                           "termsUrl": "https://www.openstreetmap.org/copyright",
                           "sourceUrl": "https://www.openstreetmap.org/copyright",
                           "dataAsOf": null,
-                          "status": "grey"
+                          "status": "grey",
+                          "shown": true,
+                          "sourceName": null,
+                          "publisherName": null,
+                          "databaseName": null,
+                          "licenceTextUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                          "licenceUrlKind": "licence_text",
+                          "changesNote": null,
+                          "conditions": [
+                            {
+                              "kind": "share_alike",
+                              "text": "Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: ODbL 1.0.",
+                              "textLanguage": "de",
+                              "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+                            },
+                            {
+                              "kind": "share_alike",
+                              "text": "Our version derived from it is available under the same licence: ODbL 1.0.",
+                              "textLanguage": "en",
+                              "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+                            }
+                          ],
+                          "exportUrl": "https://viafrei.de/impressum",
+                          "termsCheckedAt": "2026-10-26",
+                          "creditParts": [],
+                          "usage": {
+                            "scope": "city",
+                            "precedence": 1000,
+                            "role": "reference",
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
+                            "programme": false,
+                            "strategy": false,
+                            "permit": false,
+                            "endIsNextRead": false,
+                            "timeIsPublication": false,
+                            "liveCaveat": false,
+                            "basis": "list",
+                            "mapUse": false,
+                            "modes": []
+                          },
+                          "summaryText": null
                         }
                       ],
                       "meta": {
@@ -56756,7 +57704,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "geonames",
@@ -56764,7 +57713,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -56772,7 +57722,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -57075,6 +58026,7 @@
                       "data": {
                         "official": [],
                         "officialTotal": 0,
+                        "officialWithoutPoint": 0,
                         "osm": [
                           {
                             "id": "osm:node800029",
@@ -57094,7 +58046,8 @@
                               "lat": 50.260982,
                               "lon": 6.401139
                             },
-                            "sourceFamily": "osm_speed_cameras"
+                            "sourceFamily": "osm_speed_cameras",
+                            "basis": "list"
                           },
                           {
                             "id": "osm:node800030",
@@ -57114,7 +58067,8 @@
                               "lat": 50.29929,
                               "lon": 6.308556
                             },
-                            "sourceFamily": "osm_speed_cameras"
+                            "sourceFamily": "osm_speed_cameras",
+                            "basis": "list"
                           }
                         ],
                         "osmTotal": 2
@@ -57131,7 +58085,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -57409,7 +58364,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -57768,7 +58724,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -57776,7 +58733,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "destatis_gv_laender",
@@ -57784,7 +58742,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-11-03T17:01:27Z"
+                            "lastCheckedAt": "2026-11-03T17:01:27Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -57829,6 +58788,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": []
                       },
@@ -58343,6 +59305,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           },
                           {
@@ -58381,6 +59347,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           },
                           {
@@ -58419,6 +59389,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           }
                         ],
@@ -58442,7 +59416,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "roads_alpha",
@@ -58450,7 +59425,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -58782,7 +59758,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -59258,7 +60235,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -59266,7 +60244,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -59299,6 +60278,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -59575,7 +60557,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -59967,7 +60950,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -59975,7 +60959,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -60086,7 +61071,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -60094,7 +61080,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -60590,7 +61577,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -60911,7 +61899,9 @@
                             "sourceFamily": "openstation_siri_fm",
                             "equipmentNo": null,
                             "stateExplanation": null,
-                            "nameShared": false
+                            "nameShared": false,
+                            "label": null,
+                            "descriptionShown": true
                           },
                           {
                             "id": "equipment:100004",
@@ -60921,7 +61911,9 @@
                             "sourceFamily": "openstation_siri_fm",
                             "equipmentNo": null,
                             "stateExplanation": null,
-                            "nameShared": false
+                            "nameShared": false,
+                            "label": null,
+                            "descriptionShown": true
                           }
                         ],
                         "platforms": null
@@ -60938,7 +61930,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -60946,7 +61939,8 @@
                             "ageS": 450,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:52:30Z"
+                            "lastCheckedAt": "2026-03-29T23:52:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -61349,7 +62343,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -61357,7 +62352,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -61759,7 +62755,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -62109,7 +63106,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -62459,7 +63457,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -62526,7 +63525,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -62936,6 +63936,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           }
                         ]
@@ -62952,7 +63956,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -63313,7 +64318,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [

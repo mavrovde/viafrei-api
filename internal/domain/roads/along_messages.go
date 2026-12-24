@@ -13,6 +13,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -34,69 +35,53 @@ const (
 	MessagesMax       = 400
 )
 
-// Families the messages read names on its own.
-const (
-	// BridgeFamily is Schleswig-Holstein's bridge states.
-	BridgeFamily = "bridges_sh"
-	// NRWDetourFamily is North Rhine-Westphalia's signed detours.
-	NRWDetourFamily = "detours_nrw"
-	// RelayFamily is the national police relay.
-	RelayFamily = "nms_events"
-	// TMCRegisterFamily is the location-code register a message placed by
-	// its codes is credited with.
-	TMCRegisterFamily = "bast_lcl"
-)
+// TMCRegisterFamily is the location-code register a message placed by its
+// codes is credited with.
+const TMCRegisterFamily = answers.LocationCodeRegister
+
+// MessageFamilies are the sources the messages read asks: the national
+// messages, the Land messages and the city sources.
+func MessageFamilies() []string { return answers.Current().Reading(answers.ReadMotorwayMessages) }
+
+// PoliceSightFamilies are the sources the police sight is judged by: each
+// Land's own police source and the national relay.
+func PoliceSightFamilies() []string {
+	return answers.Current().Which(func(f answers.Facts) bool { return f.Police != answers.PoliceNone })
+}
+
+// isBridges and isDetours say whether the source's rows are listed as bridge
+// states, or as signed detours.
+func isBridges(family string) bool { return answers.Of(family).Block == answers.BlockBridges }
+func isDetours(family string) bool { return answers.Of(family).Block == answers.BlockDetours }
+
+// BridgeFamilies are the sources of bridge states among the messages read.
+func BridgeFamilies() []string {
+	return slices.DeleteFunc(slices.Clone(MessageFamilies()), func(f string) bool { return !isBridges(f) })
+}
+
+// isLocalMessages reports whether the source is a Land's or a city's own of
+// the messages read: its row of a message stands before a relay's.
+func isLocalMessages(family string) bool {
+	return answers.Of(family).Scope != answers.ScopeNational && slices.Contains(MessageFamilies(), family)
+}
+
+// isRelay reports whether the source is the national police relay itself.
+func isRelay(family string) bool { return answers.Of(family).Police == answers.PoliceRelay }
+
+// copyOf is the source this one repeats and how a copy is told; false for a
+// source that repeats none.
+func copyOf(family string) (answers.Copy, bool) {
+	if c := answers.Of(family).Copies; len(c) > 0 {
+		return c[0], true
+	}
+	return answers.Copy{}, false
+}
 
 var (
-	// MessageFamilies are the sources the messages read asks, in the
-	// platform's order: the national messages, the Land messages and the
-	// city sources.
-	MessageFamilies = []string{"nms_events", "bab_messages", "traffic_bw", "traffic_sh", "traffic_berlin", "traffic_lms_berlin", "viz_berlin",
-		"traffic_koeln_events", "traffic_hannover", "roadworks_bremen", "traffic_ruesselsheim", "traffic_kassel", "traffic_leipzig", BridgeFamily}
-	// PoliceSightFamilies are the sources the police sight is judged by:
-	// each Land's own police source and the national relay.
-	PoliceSightFamilies = []string{"traffic_lms_berlin", "traffic_bw", "traffic_sh", RelayFamily}
-
-	// policeLandFamilies are the Länder's own police sources, and
-	// policeCurrentOnly those answered only while current.
-	policeLandFamilies = map[string][]string{"11": {"traffic_lms_berlin"}, "08": {"traffic_bw"}, "01": {"traffic_sh"}}
-	policeCurrentOnly  = []string{"traffic_bw"}
 	// policeRelayLands are the Länder the national relay carries
 	// (measured 2026-10-21: every one).
 	policeRelayLands = []string{"01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16"}
 
-	// landMessageFamilies are the Land message sources and
-	// cityRoadEventFamilies the city sources; landOfFamily the Land of each
-	// Land source.
-	landMessageFamilies   = []string{"traffic_bw", "traffic_sh", "traffic_berlin", "traffic_lms_berlin", "viz_berlin"}
-	cityRoadEventFamilies = []string{"traffic_koeln_events", "traffic_hannover", "roadworks_bremen", "traffic_ruesselsheim", "traffic_kassel", "traffic_leipzig", BridgeFamily}
-	landOfFamily          = map[string]string{"traffic_bw": "08", "traffic_sh": "01", "traffic_berlin": "11", "traffic_lms_berlin": "11", "viz_berlin": "11"}
-
-	// nmsRelayFamilies are the national relay and its failovers;
-	// relayedBy the source each relaying or twin source copies;
-	// twinByPlace the sources twinned by place and dates, nodeTwin those
-	// twinned by the register's node.
-	nmsRelayFamilies = []string{RelayFamily, "traffic_nrw", "traffic_nrw_einzel", "traffic_hamburg"}
-	relayedBy        = map[string]string{"traffic_berlin": "traffic_lms_berlin", "viz_berlin": "traffic_berlin", "roadworks_mv_planned": "roadworks_mv",
-		"ald_14d": "roadworks_bast", "roadworks_akd": "roadworks_bast", "sperrinfosys_sn": "roadworks_ald_sn", "roadworks_he_gesammelt": "roadworks_he",
-		"traffic_nrw": RelayFamily, "traffic_nrw_einzel": RelayFamily, "traffic_hamburg": RelayFamily}
-	twinByPlace = []string{"sperrinfosys_sn"}
-	nodeTwin    = []string{"viz_berlin", "roadworks_mv_planned", "ald_14d", "roadworks_akd", "roadworks_he_gesammelt", "traffic_nrw", "traffic_nrw_einzel", "traffic_hamburg"}
-
-	// tmcLocated are the sources that place a message by its location
-	// codes (credited with TMCRegisterFamily).
-	tmcLocated = []string{"bab_messages"}
-
-	// relayOrigins are the publishers a relayed message names by its id,
-	// relayOriginCredits the family each is credited as.
-	relayOrigins = []struct {
-		origin, family string
-		id             *regexp.Regexp
-	}{
-		{"polizei_hamburg", RelayFamily, regexp.MustCompile(`^LMS/r_LMS/[0-9]+_LMS-TH/58$`)},
-		{"polizei_hamburg", "traffic_hamburg", regexp.MustCompile(`^LMS/r_LMS/[0-9]+_LMS-TH/58$`)},
-	}
-	relayOriginCredits = map[string]string{"polizei_hamburg": "polizei_hamburg_lms"}
 	// relayOriginLands are the Länder a relayed message's id names.
 	relayOriginLands = []struct {
 		id   *regexp.Regexp
@@ -234,12 +219,17 @@ var (
 )
 
 // isNmsRelay says whether the source is the national relay or a failover.
-func isNmsRelay(family string) bool { return slices.Contains(nmsRelayFamilies, family) }
+func isNmsRelay(family string) bool {
+	c, copies := copyOf(family)
+	return isRelay(family) || copies && isRelay(c.Source)
+}
 
+// relayOriginOf is the family the publisher a relay names by the id of a
+// message is credited as; empty when it names none.
 func relayOriginOf(family, id string) string {
-	for _, r := range relayOrigins {
-		if r.family == family && r.id.MatchString(id) {
-			return r.origin
+	for _, r := range answers.Of(family).Relayed {
+		if r.Credit != "" && r.ID.MatchString(id) {
+			return r.Credit
 		}
 	}
 	return ""
@@ -249,6 +239,11 @@ func relayOriginLandOf(family, id string) string {
 	if !isNmsRelay(family) {
 		return ""
 	}
+	for _, r := range answers.Of(family).Relayed {
+		if r.Land != nil && r.ID.MatchString(id) {
+			return *r.Land
+		}
+	}
 	for _, r := range relayOriginLands {
 		if r.id.MatchString(id) {
 			return r.land
@@ -257,8 +252,14 @@ func relayOriginLandOf(family, id string) string {
 	return ""
 }
 
+// told reports whether a copy of family's is told by by.
+func told(family, by string) bool {
+	c, ok := copyOf(family)
+	return ok && c.By == by
+}
+
 func detourClosureID(family string, id *string) *string {
-	if !slices.Contains(twinByPlace, family) || id == nil || !strings.HasSuffix(*id, detourIDSuffix) {
+	if !told(family, answers.ByPlace) || id == nil || !strings.HasSuffix(*id, detourIDSuffix) {
 		return nil
 	}
 	c := strings.TrimSuffix(*id, detourIDSuffix)
@@ -266,7 +267,7 @@ func detourClosureID(family string, id *string) *string {
 }
 
 func relayKeysOf(family string, id, twinOf *string) []string {
-	if slices.Contains(twinByPlace, family) {
+	if told(family, answers.ByPlace) {
 		if twinOf == nil {
 			return nil
 		}
@@ -276,7 +277,7 @@ func relayKeysOf(family string, id, twinOf *string) []string {
 	if id != nil {
 		out = append(out, *id)
 	}
-	if slices.Contains(nodeTwin, family) && twinOf != nil && (id == nil || *twinOf != *id) {
+	if told(family, answers.ByNode) && twinOf != nil && (id == nil || *twinOf != *id) {
 		out = append(out, *twinOf)
 	}
 	return out
@@ -303,8 +304,8 @@ func nearestMuniAGS(munis []RelayMuni, lat, lon float64) string {
 func answeringLands(events []MessageEvent) []string {
 	var lands []string
 	for _, e := range events {
-		if l, ok := landOfFamily[e.Source]; ok && slices.Contains(landMessageFamilies, e.Source) && !slices.Contains(lands, l) {
-			lands = append(lands, l)
+		if f := answers.Of(e.Source); f.Scope == answers.ScopeLand && f.Land != "" && !slices.Contains(lands, f.Land) {
+			lands = append(lands, f.Land)
 		}
 	}
 	slices.Sort(lands)
@@ -323,7 +324,7 @@ func RelayMuniAsk(events []MessageEvent) (lons, lats []float64, ok bool) {
 	}
 	lons, lats = []float64{}, []float64{}
 	for _, e := range events {
-		if e.Source == RelayFamily && e.Kind != "jam" && e.Lat != nil && e.Lon != nil {
+		if isRelay(e.Source) && e.Kind != "jam" && e.Lat != nil && e.Lon != nil {
 			lons, lats = append(lons, *e.Lon), append(lats, *e.Lat)
 		}
 	}
@@ -350,17 +351,18 @@ func (c *carriedBy) add(family, origin string) {
 // rows shown in their order, and how many were left to a Land.
 func applyRelayRule(events []MessageEvent, munis []RelayMuni) ([]MessageEvent, int) {
 	lands := answeringLands(events)
-	local := append(slices.Clone(landMessageFamilies), cityRoadEventFamilies...)
 	listers := map[string]int{}
 	for i, e := range events {
-		if _, seen := listers[e.publication()]; slices.Contains(local, e.Source) && e.PublicationID != nil && !seen {
+		if _, seen := listers[e.publication()]; e.PublicationID != nil && !seen && isLocalMessages(e.Source) {
 			listers[*e.PublicationID] = i
 		}
 	}
 	originRow := map[string]int{}
 	origins := map[string]bool{}
-	for _, o := range relayedBy {
-		origins[o] = true
+	for _, e := range events {
+		if c, ok := copyOf(e.Source); ok {
+			origins[c.Source] = true
+		}
 	}
 	for i, e := range events {
 		if k := e.Source + "#" + e.publication(); origins[e.Source] && e.Kind != "jam" && e.PublicationID != nil {
@@ -378,11 +380,11 @@ func applyRelayRule(events []MessageEvent, munis []RelayMuni) ([]MessageEvent, i
 		return 0, false
 	}
 	for _, e := range events {
-		origin, ok := relayedBy[e.Source]
+		origin, ok := copyOf(e.Source)
 		if !ok || e.PublicationID == nil {
 			continue
 		}
-		if o, found := originOf(origin, relayKeysOf(e.Source, e.PublicationID, e.TwinOf)); found {
+		if o, found := originOf(origin.Source, relayKeysOf(e.Source, e.PublicationID, e.TwinOf)); found {
 			if l, listed := listers[*e.PublicationID]; listed && events[l].Source == e.Source {
 				listers[*e.PublicationID] = o
 			}
@@ -403,12 +405,12 @@ func applyRelayRule(events []MessageEvent, munis []RelayMuni) ([]MessageEvent, i
 		if e.Detour != nil && detourClosureID(e.Source, e.PublicationID) != nil {
 			continue
 		}
-		relayOf, relaying := relayedBy[e.Source]
+		relayOf, relaying := copyOf(e.Source)
 		var keys []string
 		if relaying && e.Kind != "jam" {
 			keys = relayKeysOf(e.Source, e.PublicationID, e.TwinOf)
 		}
-		if o, found := originOf(relayOf, keys); found {
+		if o, found := originOf(relayOf.Source, keys); found {
 			carry(events[o].Key).add(e.Source, "")
 			continue
 		}
@@ -757,9 +759,9 @@ func creditsOf(e MessageEvent) []string {
 		add(f)
 	}
 	for _, o := range e.Origins {
-		add(relayOriginCredits[o])
+		add(o)
 	}
-	if slices.Contains(tmcLocated, e.Source) {
+	if answers.Of(e.Source).ByLocationCode {
 		add(TMCRegisterFamily)
 	}
 	return out
@@ -771,10 +773,23 @@ func creditsOf(e MessageEvent) []string {
 // names no Land.
 func policeSight(lands []string, checks map[string]ampel.Confirmation, at time.Time) []PoliceSight {
 	coverage := map[string]ampel.Coverage{}
+	var relays, currentOnly []string
+	own := map[string][]string{}
+	for _, source := range PoliceSightFamilies() {
+		f := answers.Of(source)
+		if f.CurrentOnly {
+			currentOnly = append(currentOnly, source)
+		}
+		if f.Police == answers.PoliceRelay {
+			relays = append(relays, source)
+		} else if f.Land != "" {
+			own[f.Land] = append(own[f.Land], source)
+		}
+	}
 	for _, l := range lands {
-		c := ampel.Coverage{Own: policeLandFamilies[l], CurrentOnly: policeCurrentOnly}
+		c := ampel.Coverage{Own: own[l], CurrentOnly: currentOnly}
 		if slices.Contains(policeRelayLands, l) {
-			c.Carried = []string{RelayFamily}
+			c.Carried = relays
 		}
 		coverage[l] = c
 	}
@@ -796,7 +811,7 @@ func policeSight(lands []string, checks map[string]ampel.Confirmation, at time.T
 func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges) {
 	events, truncated := MessageEventsOf(r.Rows)
 	own := slices.DeleteFunc(events, func(e MessageEvent) bool {
-		return e.Source != BridgeFamily && e.Source != NRWDetourFamily && !namesMotorway(road, e)
+		return !isBridges(e.Source) && !isDetours(e.Source) && !namesMotorway(road, e)
 	})
 	relayed, toldByLand := applyRelayRule(own, r.Munis)
 	m := Messages{Items: []AlongMessage{}, Detours: []Detour{}, Sight: policeSight(r.Lands, r.Checks, at), ToldByLand: toldByLand, Truncated: truncated, Credits: []string{}}
@@ -824,7 +839,7 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 	// licence check of each row passes them all).
 	for _, e := range relayed {
 		switch {
-		case e.Source == BridgeFamily:
+		case isBridges(e.Source):
 			text := CleanRoadEntryText(e.DetailText, "")
 			state := ampel.BridgeStateOf(text)
 			if state == ampel.BridgeNone || text == nil {
@@ -840,7 +855,7 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 			credit(&b.Credits, creditsOf(e))
 			p, j := place(e)
 			b.Items = append(b.Items, Bridge{Family: e.Source, Name: name, NameBy: by, State: string(state), Text: *text, At: p, Junction: j})
-		case e.Source == NRWDetourFamily || e.Detour != nil:
+		case isDetours(e.Source) || e.Detour != nil:
 			if !namesMotorway(road, e) && (e.Detour == nil || e.Detour.Via == nil || !strings.Contains(*e.Detour.Via, road)) {
 				continue
 			}
@@ -865,7 +880,7 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 		credit(&m.Credits, lines)
 		author := e.Source
 		if len(e.Origins) > 0 {
-			author = relayOriginCredits[e.Origins[0]]
+			author = e.Origins[0]
 		}
 		p, j := place(e)
 		m.Items = append(m.Items, AlongMessage{Kind: e.Kind, Family: e.Source, Author: author, Credits: lines, Title: now.EventTitle(e.Event),

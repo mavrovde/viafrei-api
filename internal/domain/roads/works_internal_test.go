@@ -9,7 +9,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-const madeUpNames = "# a remark\n\ncity\tclient\tpublic\tStadt Musterstadt\ncity\tcontractor\tcompany\tMuster Bau GmbH\nland\trequester\tcompany\tMusterwerke\nport\tresponsible\tpublic\tMusteramt\n"
+const madeUpNames = "# a remark\n\nclient\tpublic\tStadt Musterstadt\ncontractor\tcompany\tMuster Bau GmbH\nrequester\tcompany\tMusterwerke\nresponsible\tpublic\tMusteramt\n"
 
 // Only a whole name on the list, of its own source and in its own role, is
 // answered; every other is counted, and an empty one is no name.
@@ -23,26 +23,24 @@ func TestOnlyAListedNameIsAnswered(t *testing.T) {
 	client := WorksParty{WorksClient, "Stadt Musterstadt", WorksPublic}
 	firm := WorksParty{WorksContractor, "Muster Bau GmbH", WorksCompany}
 	for name, c := range map[string]struct {
-		family   string
 		names    map[string]*string
 		want     []WorksParty
 		unlisted int
 	}{
-		"both, in the order of the roles": {"city", map[string]*string{"contractor": s("Muster Bau GmbH"), "client": s("Stadt Musterstadt")}, []WorksParty{client, firm}, 0},
-		"runs of spaces":                  {"city", map[string]*string{"client": s("  Stadt   Musterstadt ")}, []WorksParty{client}, 0},
-		"requester":                       {"land", map[string]*string{"requester": s("Musterwerke")}, []WorksParty{{WorksRequester, "Musterwerke", WorksCompany}}, 0},
-		"responsible":                     {"port", map[string]*string{"responsible": s("Musteramt")}, []WorksParty{{WorksResponsible, "Musteramt", WorksPublic}}, 0},
-		"one listed, one not":             {"city", map[string]*string{"client": s("Erika Mustermann"), "contractor": s("Muster Bau GmbH")}, []WorksParty{firm}, 1},
-		"a listed name with more":         {"city", map[string]*string{"contractor": s("Muster Bau GmbH Frau Mustermann")}, nil, 1},
-		"part of a listed name":           {"city", map[string]*string{"client": s("Musterstadt")}, nil, 1},
-		"another case":                    {"city", map[string]*string{"client": s("STADT MUSTERSTADT")}, nil, 1},
-		"another source":                  {"land", map[string]*string{"client": s("Stadt Musterstadt")}, nil, 1},
-		"another role":                    {"city", map[string]*string{"contractor": s("Stadt Musterstadt")}, nil, 1},
-		"none given":                      {"city", map[string]*string{"client": nil, "contractor": s(" ")}, nil, 0},
-		"a role that is none":             {"city", map[string]*string{"owner": s("Stadt Musterstadt")}, nil, 0},
-		"no names":                        {"city", nil, nil, 0},
+		"both, in the order of the roles": {map[string]*string{"contractor": s("Muster Bau GmbH"), "client": s("Stadt Musterstadt")}, []WorksParty{client, firm}, 0},
+		"runs of spaces":                  {map[string]*string{"client": s("  Stadt   Musterstadt ")}, []WorksParty{client}, 0},
+		"requester":                       {map[string]*string{"requester": s("Musterwerke")}, []WorksParty{{WorksRequester, "Musterwerke", WorksCompany}}, 0},
+		"responsible":                     {map[string]*string{"responsible": s("Musteramt")}, []WorksParty{{WorksResponsible, "Musteramt", WorksPublic}}, 0},
+		"one listed, one not":             {map[string]*string{"client": s("Erika Mustermann"), "contractor": s("Muster Bau GmbH")}, []WorksParty{firm}, 1},
+		"a listed name with more":         {map[string]*string{"contractor": s("Muster Bau GmbH Frau Mustermann")}, nil, 1},
+		"part of a listed name":           {map[string]*string{"client": s("Musterstadt")}, nil, 1},
+		"another case":                    {map[string]*string{"client": s("STADT MUSTERSTADT")}, nil, 1},
+		"another role":                    {map[string]*string{"contractor": s("Stadt Musterstadt")}, nil, 1},
+		"none given":                      {map[string]*string{"client": nil, "contractor": s(" ")}, nil, 0},
+		"a role that is none":             {map[string]*string{"owner": s("Stadt Musterstadt")}, nil, 0},
+		"no names":                        {nil, nil, 0},
 	} {
-		if got, n := worksPartiesOf(list, c.family, c.names); !slices.Equal(got, c.want) || n != c.unlisted {
+		if got, n := worksPartiesOf(list, c.names); !slices.Equal(got, c.want) || n != c.unlisted {
 			t.Errorf("%s: %v, %d not listed; want %v, %d", name, got, n, c.want, c.unlisted)
 		}
 	}
@@ -65,23 +63,23 @@ func TestTheReviewedNamesHoldNoPerson(t *testing.T) {
 		words := strings.FieldsFunc(strings.ToLower(k.name), func(r rune) bool { return strings.ContainsRune(" ,;/()", r) })
 		for _, w := range words {
 			if strings.HasPrefix(w, "privat") || slices.Contains(persons, w) {
-				t.Errorf("a name of %s, %s holds the word %q", k.family, k.role, w)
+				t.Errorf("a name of a %s holds the word %q", k.role, w)
 			}
 		}
 	}
 	listed, other := "Stadt Dortmund", "Erika Mustermann"
-	if got, n := WorksParties("dortmund_baustellen", map[string]*string{"client": &listed, "contractor": &other}); len(got) != 1 || got[0].Kind != WorksPublic || n != 1 {
+	if got, n := WorksParties(map[string]*string{"client": &listed, "contractor": &other}); len(got) != 1 || got[0].Kind != WorksPublic || n != 1 {
 		t.Errorf("a listed name: %v, %d", got, n)
 	}
 }
 
 // A line that is no name fails by its number, and never repeats its text.
 func TestABrokenLineOfTheNamesFailsByItsNumber(t *testing.T) {
-	const ok = "city\tclient\tpublic\tStadt Musterstadt"
+	const ok = "client\tpublic\tStadt Musterstadt"
 	for name, line := range map[string]string{
-		"three parts": "city\tclient\tStadt X", "no source": "\tclient\tpublic\tStadt X", "no name": "city\tclient\tpublic\t",
-		"two spaces": "city\tclient\tpublic\tStadt  X", "an unknown role": "city\towner\tpublic\tStadt X",
-		"an unknown kind": "city\tclient\tperson\tStadt X", "twice": ok,
+		"three parts": "client\tStadt X", "no source": "\tclient\tpublic\tStadt X", "no name": "client\tpublic\t",
+		"two spaces": "client\tpublic\tStadt  X", "an unknown role": "owner\tpublic\tStadt X",
+		"an unknown kind": "client\tperson\tStadt X", "twice": ok,
 	} {
 		_, err := readWorksNames(ok + "\n" + line)
 		if err == nil || !strings.Contains(err.Error(), "line 2 ") || strings.Contains(err.Error(), "Stadt") {

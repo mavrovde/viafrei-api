@@ -284,3 +284,48 @@ func TestAnUnreadablePunctualitySnapshotIsLoggedAndToldApart(t *testing.T) {
 		t.Fatalf("the failed read is not logged with its error: %s", line)
 	}
 }
+
+type registerState struct{ read, refreshed, stated bool }
+
+func (r *registerState) RegisterRead() bool      { return r.read }
+func (r *registerState) RegisterRefreshed() bool { return r.refreshed }
+func (r *registerState) AnswersStated() bool     { return r.stated }
+
+// Without one read of the source register no key is answered: the instance
+// is not ready, however long it waited. How the sources are answered is
+// waited for until health.answers_wait is over; then, and after it was found
+// once, its loss is a detail, as a register that could not be read again is.
+func TestReadinessWaitsForTheRegisterAndForTheAnswersAWhile(t *testing.T) {
+	at := time.Unix(1000, 0)
+	r := &registerState{}
+	c := health.NewChecker(&reader{version: "0.1"}, mustExpect(t), time.Second).WithRegister(r, time.Minute, func() time.Time { return at })
+	check := func(what string, ready bool, register, answers string) {
+		t.Helper()
+		res := c.Check(context.Background())
+		if res.Ready != ready || res.Checks[health.CheckSourceRegister] != register || res.Checks[health.CheckSourceAnswers] != answers {
+			t.Errorf("%s: %+v", what, res)
+		}
+	}
+	check("at the start", false, health.Fail, health.Fail)
+	at = at.Add(time.Hour)
+	check("never read, an hour later", false, health.Fail, health.Fail)
+	at = at.Add(-time.Hour)
+	r.read, r.refreshed = true, true
+	check("read, no answers", false, health.Pass, health.Fail)
+	at = at.Add(time.Minute)
+	check("the wait is over", true, health.Pass, health.Fail)
+	at = at.Add(-time.Minute)
+	r.stated = true
+	check("whole", true, health.Pass, health.Pass)
+	r.stated, r.refreshed = false, false
+	check("lost after it served", true, health.Fail, health.Fail)
+}
+
+func mustExpect(t *testing.T) service.ContractVersion {
+	t.Helper()
+	v, err := health.ExpectedVersion("", "0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}

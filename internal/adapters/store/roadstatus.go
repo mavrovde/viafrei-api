@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -94,7 +95,7 @@ func boolClass(b bool) int {
 // force at now (begun, not a plans-only source, in a window of its own
 // when it has some) and closing the road, by type or by text.
 func plannedClass(v roads.RoadStatusPlannedRow, now time.Time) int {
-	if (v.Start != nil && v.Start.After(now)) || v.Family == "roadworks_akd" || (isSet(v.Windowed) && !isSet(v.WindowNow)) {
+	if (v.Start != nil && v.Start.After(now)) || answers.Of(v.Family).Plan == answers.PlansOnly || (isSet(v.Windowed) && !isSet(v.WindowNow)) {
 		return classFalse
 	}
 	switch {
@@ -139,8 +140,10 @@ func (s *Store) roadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (road
 		if !out.Tick.IsZero() {
 			live = road
 		}
+		c := answers.Current().Copies()
 		rows, _ := run(ctx, tx, roadStatusPlanned, road, q.Now, q.WindowEnd, q.Open, q.Limit, nil, nil, nil, live,
-			roads.RoadStatusClosesTextFamilies, roads.RoadStatusMessageFamilies, roads.RoadStatusPlanFamilies, roads.RoadStatusProgrammeFamilies)
+			roads.RoadStatusClosesTextFamilies(), roads.RoadStatusMessageFamilies(), roads.RoadStatusPlanFamilies(), roads.RoadStatusProgrammeFamilies(),
+			c.Placed, c.Linked, c.Source, c.Of, c.By, roads.PlansOnlyFamilies())
 		var err error
 		out.Planned, err = pgx.CollectRows(rows, scanRoadStatusPlanned)
 		errs = append(errs, err, readChecked(ctx, tx, &out), readStrategies(ctx, tx, q, &out))
@@ -213,7 +216,7 @@ func readStrategies(ctx context.Context, tx pgx.Tx, q roads.RoadStatusQuery, out
 		return err
 	}
 	rows, _ = run(ctx, tx, roadStatusStrategy, current, []string{q.Road}, q.Now, q.Now.Add(roads.StrategyPlanDays*24*time.Hour),
-		roads.StrategyPlanMax, roads.StrategyFamilies)
+		roads.StrategyPlanMax, roads.StrategyFamilies())
 	out.Strategies, err = pgx.CollectRows(rows, scanStrategyRow)
 	return err
 }

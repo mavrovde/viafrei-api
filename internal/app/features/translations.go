@@ -251,7 +251,7 @@ func (s *Service) asked(ctx context.Context) (lang, model string, ok bool) {
 // is not one the settings leave untranslated; nil else.
 func (s *Service) plannable(m translation.Message) *string {
 	note := roads.NoteOf(&m.Text)
-	if note == nil || !translation.MayTranslate(m.Family, m.Credits) || slices.Contains(s.set.UntranslatedFamilies, m.Family) {
+	if note == nil || !translation.MayTranslate(m.Family, m.Credits) {
 		return nil
 	}
 	return note
@@ -424,7 +424,7 @@ func (s *Service) withoutCodes(family string, credits []string, text string) str
 // unchangeable reports whether the words of family, relayed from the
 // publishers credits names, may not be changed.
 func (s *Service) unchangeable(family string, credits []string) bool {
-	return !translation.MayTranslate(family, credits) || slices.Contains(s.set.UntranslatedFamilies, family)
+	return !translation.MayTranslate(family, credits)
 }
 
 // withoutCodesIn is withoutCodes of an optional text: the same pointer when

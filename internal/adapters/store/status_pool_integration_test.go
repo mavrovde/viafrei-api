@@ -290,7 +290,7 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 		t.Helper()
 		before := count.read()
 		for range rounds {
-			if err := store.RefreshRegister(ctx, st); err != nil {
+			if err := store.RefreshRegister(bounded(t), st); err != nil {
 				t.Fatalf("a register refresh while requests hold every permit: %v", err)
 			}
 		}
@@ -335,7 +335,10 @@ func TestTheAttributionKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 		t.Helper()
 		before := count.read()
 		for range rounds {
-			if err := store.RenewProvenance(ctx, st); err != nil {
+			// Each its own deadline, as in the service: a statement is given
+			// what is left of it, and the 15 renewals of this test together
+			// outlast one where a renewal takes twice as long.
+			if err := store.RenewProvenance(bounded(t), st); err != nil {
 				t.Fatalf("a renewal while requests hold every permit: %v", err)
 			}
 		}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -86,6 +87,9 @@ func text(name, v string) error {
 	return nil
 }
 
+// familyName is the form of a source family's name.
+var familyName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
 // PutPlan creates or changes a plan. A change reaches keys of the plan within
 // auth.revocation_propagation (SEC-022).
 func (k *Keys) PutPlan(ctx context.Context, p access.Plan, actor string) error {
@@ -105,6 +109,13 @@ func (k *Keys) PutPlan(ctx context.Context, p access.Plan, actor string) error {
 		if !slices.Contains(access.Scopes, s) {
 			return fmt.Errorf("%w: scope %q is not one of %v", ErrInput, s, access.Scopes)
 		}
+	}
+	if slices.Contains(p.Sources, access.EverySource) {
+		if !p.Every() {
+			return fmt.Errorf("%w: %q is every source: it stands alone, and only in the site's and the MCP server's own plan", ErrInput, access.EverySource)
+		}
+	} else if i := slices.IndexFunc(p.Sources, func(f string) bool { return !familyName.MatchString(f) }); i >= 0 {
+		return fmt.Errorf("%w: source %d of the plan is no family name (lower case letters, digits, _ and -)", ErrInput, i+1)
 	}
 	if p.Rate < 1 || p.Rate > maxLimit || p.Burst < 1 || p.Burst > maxLimit {
 		return fmt.Errorf("%w: rate and burst must be 1 to %d", ErrInput, maxLimit)

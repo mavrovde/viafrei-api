@@ -5,8 +5,6 @@ package store_test
 import (
 	"testing"
 	"time"
-
-	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // A station's board is its newest recorded fetch, by planned time, with the
@@ -21,7 +19,7 @@ values ('8099001', now() - interval '3 minutes', now() + interval '5 minutes', n
 	if n != 3 {
 		t.Fatalf("planted %d of 3", n)
 	}
-	b, err := st.TrainBoard(bounded(t), "8099001", []string{transit.TrainBoardFamily})
+	b, err := st.TrainBoard(bounded(t), "8099001", []string{"db_timetables"})
 	if err != nil || b == nil || len(b.Departures) != 2 || time.Since(b.FetchedAt) > time.Minute || b.FetchedAt.Location() != time.UTC {
 		t.Fatalf("board %+v %v", b, err)
 	}
@@ -32,7 +30,7 @@ values ('8099001', now() - interval '3 minutes', now() + interval '5 minutes', n
 	if b, err := st.TrainBoard(bounded(t), "8099001", []string{"other"}); err != nil || b != nil {
 		t.Errorf("another family: %+v %v", b, err)
 	}
-	if b, err := st.TrainBoard(bounded(t), "8099002", []string{transit.TrainBoardFamily}); err != nil || b != nil {
+	if b, err := st.TrainBoard(bounded(t), "8099002", []string{"db_timetables"}); err != nil || b != nil {
 		t.Errorf("no board: %+v %v", b, err)
 	}
 }

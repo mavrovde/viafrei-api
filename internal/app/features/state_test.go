@@ -21,7 +21,7 @@ type statesFake struct {
 	err          error
 	gotLand      string
 	gotFams      []string
-	english      map[string]string
+	english      map[string]weather.EventName
 	enErr        error
 	askedEnglish int
 	towns        places.LandTownsRead
@@ -33,9 +33,9 @@ type statesFake struct {
 	alertsAt time.Time
 }
 
-func (f *statesFake) StateEventsEnglish(_ context.Context, _ string, _ []string, _ time.Time) (map[string]string, string, error) {
+func (f *statesFake) StateEventsEnglish(_ context.Context, _ string, _ []string, _ time.Time) (map[string]weather.EventName, error) {
 	f.askedEnglish++
-	return f.english, "f-en", f.enErr
+	return f.english, f.enErr
 }
 
 func (f *statesFake) StateWarnings(_ context.Context, land string, fams []string, _ time.Time) ([]weather.StateWarning, error) {
@@ -93,7 +93,7 @@ func TestStateWarningsNameTheEventsInTheAskedLanguage(t *testing.T) {
 	warnings := func() []weather.StateWarning {
 		return []weather.StateWarning{{Event: &snow, Level: 2, Families: []string{"f1"}}, {Event: &frost, Level: 1, Families: []string{"f1"}}, {Level: 1, Families: []string{"f1"}}}
 	}
-	en := map[string]string{"SCHNEEFALL": "snowfall"}
+	en := map[string]weather.EventName{"SCHNEEFALL": {Name: "snowfall", Family: "f-en"}}
 	f := &statesFake{warnings: warnings(), english: en}
 	v, a, err := enService(f).StateWarnings(features.WithLanguage(context.Background(), "en"), k, "09")
 	if err != nil || *v[0].Event != "snowfall" || *v[1].Event != "FROST" || v[2].Event != nil ||

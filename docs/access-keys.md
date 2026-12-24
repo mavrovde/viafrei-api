@@ -92,9 +92,17 @@ else is denied:
    `accept_terms`: the site and the MCP server put the terms to their end
    user, and no other key gets a figure through the API (data steward
    2026-12-21);
-4. the family is in the key's plan;
+4. the family is in the key's plan; the plans of ViaFrei's own two services,
+   `site` and `mcp`, may name `*` in place of the families: every family the
+   register publishes, a new one too, for a key of audience `own`. It widens
+   the plan alone, every other rule here decides as before. In any other
+   plan, for any other key or beside another name, `*` is the name of no
+   family and grants nothing;
 5. the plan's use class (`consumer`, `non_commercial`, `commercial`) is one
-   the family's terms permit;
+   the family's terms permit. The terms are the source register's and those
+   the source's own configuration states in the database (`source_facts`):
+   either alone is enough, where they differ the stricter one is applied and
+   the difference is logged, and a family with neither permits no use;
 6. when the terms require acceptance, the request accepted the current terms
    (`accept_terms`, the family's terms gate such as `sid-terms-1`). Acceptance
    is never a property of the key (owner decision 2026-11-16): the caller's
@@ -213,10 +221,17 @@ key, its plan and its quota are access-store data, so changing them is a
 ```sh
 viafrei-api keys plan  -name site -use-class consumer -tier critical \
                        -scopes places,roads,energy,parking,transit,accessibility,weather,rules,site \
-                       -sources <the families the site shows> \
+                       -sources '*' \
                        -rate R -burst B -quota-day D -actor ops
 viafrei-api keys issue -plan site -label "ViaFrei web" -contact ops@example.test -audience own -actor ops
 ```
+
+`'*'` (quoted for the shell) is every family the register publishes (rule 4
+of the licence gate), so a new source needs no change of the plan. The tool
+refuses it in any other plan than `site` and `mcp`. An instance older than
+this rule reads it as the name of no family and would refuse every source:
+change the plan only when every instance runs a release that knows it, and
+change it back before going back to an older one.
 
 Its quota is the plan's own, counted per key: a used-up MCP key leaves the
 site's quota intact, and the reverse. The one value to tune is

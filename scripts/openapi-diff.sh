@@ -20,7 +20,7 @@
 # defect that contradicts the specification (docs/versioning.md): each line is
 # one error exactly as oasdiff states it, METHOD PATH and message. A line that
 # no longer matches accepts nothing; a new break is refused until it is listed
-# there and its commit names it in a BREAKING CHANGE footer.
+# there, and the changelog names it.
 set -euo pipefail
 
 OASDIFF="go run github.com/oasdiff/oasdiff@v1.34.0"

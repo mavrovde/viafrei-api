@@ -85,13 +85,13 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
 // over the register's open rows, for one motorway, in the register's order.
 var motorwayStandingDetours = named("api_motorway_standing_detours", `
 select d.u_number, d.direction, d.extra, d.from_junction_no, d.from_junction,
-       d.to_junction_no, d.to_junction, d.route, to_char(d.version_date, 'YYYY-MM-DD') as version_date
+       d.to_junction_no, d.to_junction, d.route, to_char(d.version_date, 'YYYY-MM-DD') as version_date, d.source_feed
   from bw_detours d
  where d.closed_at is null
    and d.autobahn = $1::text
-   and '`+roads.BWDetourFamily+`' = any((`+ruledFamilies("$3::text[]")+`)::text[])
+   and d.source_feed = any((`+ruledFamilies("$3::text[]")+`)::text[])
    and exists (select 1 from feed_checks c
-                where c.feed_key = '`+roads.BWDetourFamily+`'
+                where c.feed_key = d.source_feed
                   and (c.checked_at > $2::timestamptz - make_interval(secs => 3 * coalesce(c.cadence_s, 600)) or (c.paused and c.checked_at is not null)))
  order by d.u_number, d.id`,
 	"text", "timestamptz", "text[]")
@@ -132,12 +132,12 @@ func (s *Store) MotorwayContext(ctx context.Context, road string, families []str
 				return out, err
 			}
 		}
-		if slices.Contains(families, roads.BWDetourFamily) {
+		if len(families) > 0 {
 			rows, _ := run(ctx, tx, motorwayStandingDetours, road, at, families)
 			var err error
 			if out.Standing, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.StandingRow, error) {
 				var v roads.StandingRow
-				err := r.Scan(&v.UNumber, &v.Direction, &v.Extra, &v.FromNo, &v.From, &v.ToNo, &v.To, &v.Route, &v.VersionDate)
+				err := r.Scan(&v.UNumber, &v.Direction, &v.Extra, &v.FromNo, &v.From, &v.ToNo, &v.To, &v.Route, &v.VersionDate, &v.Family)
 				return v, err
 			}); err != nil {
 				return out, err

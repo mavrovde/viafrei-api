@@ -158,7 +158,7 @@ func cityTrafficData(a features.CityTrafficAnswer, q roads.CityTrafficQuery) Cit
 		}
 		for j, g := range st.Items {
 			v.Segments[j] = CityTrafficSegment{ID: strconv.FormatInt(g.ID, 10), Level: g.Level, Word: g.Word, SpeedKmh: g.SpeedKmh, Since: utc(g.Since),
-				Location: position(g.At), DistanceM: g.DistanceM}
+				Street: g.Street, Location: position(g.At), DistanceM: g.DistanceM}
 			v.Segments[j].StreetClassCode, v.Segments[j].StreetClass = roads.StreetClassOf(g.RoadClass)
 		}
 		data.States[i] = v

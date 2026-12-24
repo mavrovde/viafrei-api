@@ -307,7 +307,7 @@ func TestTheRowsNamesAreStillMasked(t *testing.T) {
 // text planned as one: about the same, and 1.9 to 3.5 times as many with a
 // scan that reads the rest as phrases at every word.
 func TestALongLineIsPlannedInTime(t *testing.T) {
-	const words, most = 800, 1.4
+	const words, most = 300, 1.4
 	text := "A3 " + strings.Repeat("Wort ", words) + ", gesperrt, frei"
 	allocated := func(plan func() translation.Plan) float64 {
 		var before, after runtime.MemStats

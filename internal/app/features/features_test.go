@@ -133,6 +133,8 @@ type fake struct {
 	reg             []access.Terms // replaces register when set
 	regCalls        int
 	termsErr        error
+	legal           []provenance.Legal
+	legalErr        error
 	gotTerms        []string
 	notes           map[string][]provenance.Note
 	texts           map[string]string
@@ -173,6 +175,10 @@ func (f *fake) Register(context.Context) ([]access.Terms, error) {
 		return f.reg, f.regErr
 	}
 	return register, f.regErr
+}
+
+func (f *fake) SourceLegal(context.Context, []string) ([]provenance.Legal, error) {
+	return f.legal, f.legalErr
 }
 
 func (f *fake) TermsTexts(_ context.Context, gates []string) ([]access.TermsText, error) {

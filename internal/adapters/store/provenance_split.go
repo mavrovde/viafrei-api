@@ -28,7 +28,7 @@ import (
 // without the data status.
 var provenanceStaticRead = named("api_provenance_static", `
 with `+sourceCTE(true)+`
-select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, `+licenceURL("s.licence_code")+`,
+select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, coalesce(`+licenceURL("s.licence_code")+`, s.fact_licence_url),
        s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page, s.website, s.register_cadence_s,
        `+noteArrays("$1::text")+`
 from src s

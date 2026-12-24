@@ -124,16 +124,17 @@ where not coalesce(k.excluded, false))`
 // worksListed are the columns of a listed city roadwork (the row s: its
 // family c2, its publisher's key c24) that its own row alone holds, read by
 // its primary key: the names it gives for its parties, by role
-// (roads.WorksRoles), null for a store that publishes none. The organisation
-// column names the client only in Hamburg's store; Karlsruhe's is the
-// publishing authority.
+// (roads.WorksRoles), null for a store that publishes none. $18 to $20 are
+// where the sources state them (answers.Parties): the source, the role and
+// the property. The organisation column names the client only in the table of
+// Hamburg's works; in the other stores it may be the publishing authority.
 const worksListed = `,
-       case when s.c2 = 'hh_bauweiser' then (select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.site_id = s.c24)
-            when s.c2 in ('aachen_baustellen', 'freiburg_baustellen', 'dortmund_baustellen', 'kiel_baustellen', 'karlsruhe_baustellen', 'karlsruhe_veranstaltungen') then (
-         select case p.source_feed
-                  when 'aachen_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr', 'contractor', p.props ->> 'firma')
-                  when 'freiburg_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr')
-                  when 'dortmund_baustellen' then jsonb_build_object('client', p.props ->> 'auftraggeber')
-                  when 'kiel_baustellen' then jsonb_build_object('responsible', p.props ->> 'Verantwortlich')
-                  else jsonb_build_object('requester', p.props ->> 'verursacher') end
-         from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24) end`
+       coalesce((select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.source_feed = s.c2 and h.site_id = s.c24),
+                (select jsonb_object_agg(k.r, p.props ->> k.p) from unnest($18::text[], $19::text[], $20::text[]) k(f, r, p)
+                   join opendata_roadworks p on p.source_feed = k.f and p.site_id = s.c24 where k.f = s.c2),
+                (select jsonb_object_agg(k.r, case k.p when 'organisation' then w.organisation else w.extras ->> k.p end)
+                   from unnest($18::text[], $19::text[], $20::text[]) k(f, r, p)
+                   join lateral (select w.organisation, w.extras from domains.road_works w
+                                  where w.source_id = k.f and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
+                                  order by w.external_id limit 1) w on true
+                  where k.f = s.c2))`

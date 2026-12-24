@@ -19,3 +19,6 @@ type StateWarning struct {
 	Until    *time.Time
 	Families []string
 }
+
+// EventName is an event's English name and the family it comes from.
+type EventName struct{ Name, Family string }

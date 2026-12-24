@@ -166,6 +166,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].id",
           "value": "charge_alpha:cs-01-0001"
         },
@@ -404,6 +408,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].fromRegister",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].id",
@@ -692,6 +700,10 @@
           "value": "0"
         },
         {
+          "name": "data.fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data.id",
           "value": "charge_alpha:cs-01-0002"
         },
@@ -934,6 +946,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].id",
           "value": "charge_alpha:cs-01-0001"
         },
@@ -1060,6 +1076,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].fromRegister",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].id",
@@ -1304,6 +1324,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].id",
           "value": "charge_alpha:cs-01-0001"
         },
@@ -1542,6 +1566,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].fromRegister",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].id",
@@ -1790,6 +1818,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].id",
           "value": "charge_alpha:cs-01-0001"
         },
@@ -2028,6 +2060,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].fromRegister",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].id",
@@ -4269,8 +4305,20 @@
           "value": "8.48918"
         },
         {
+          "name": "data.situations[datex:syn:ev-00011].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00011].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].road",
@@ -4279,6 +4327,10 @@
         {
           "name": "data.situations[datex:syn:ev-00011].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].severity",
@@ -4451,8 +4503,20 @@
           "value": "9.14934"
         },
         {
+          "name": "data.situations[datex:syn:ev-00001].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00001].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00001].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00001].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00001].road",
@@ -4461,6 +4525,10 @@
         {
           "name": "data.situations[datex:syn:ev-00001].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00001].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00001].severity",
@@ -4551,8 +4619,20 @@
           "value": "9.33409"
         },
         {
+          "name": "data.situations[datex:syn:ev-00003].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00003].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00003].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00003].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00003].road",
@@ -4561,6 +4641,10 @@
         {
           "name": "data.situations[datex:syn:ev-00003].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00003].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00003].severity",
@@ -4651,8 +4735,20 @@
           "value": "10.95832"
         },
         {
+          "name": "data.situations[datex:syn:ev-00020].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00020].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00020].road",
@@ -4661,6 +4757,10 @@
         {
           "name": "data.situations[datex:syn:ev-00020].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00020].severity",
@@ -4751,8 +4851,20 @@
           "value": "10.65518"
         },
         {
+          "name": "data.situations[datex:syn:ev-00022].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00022].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00022].road",
@@ -4761,6 +4873,10 @@
         {
           "name": "data.situations[datex:syn:ev-00022].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00022].severity",
@@ -4851,8 +4967,20 @@
           "value": "12.95947"
         },
         {
+          "name": "data.situations[datex:syn:ev-00028].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00028].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00028].road",
@@ -4861,6 +4989,10 @@
         {
           "name": "data.situations[datex:syn:ev-00028].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00028].severity",
@@ -4951,8 +5083,20 @@
           "value": "11.85840"
         },
         {
+          "name": "data.situations[datex:syn:ev-00031].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00031].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00031].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00031].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00031].road",
@@ -4961,6 +5105,10 @@
         {
           "name": "data.situations[datex:syn:ev-00031].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00031].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00031].severity",
@@ -5051,8 +5199,20 @@
           "value": "10.53095"
         },
         {
+          "name": "data.situations[datex:syn:ev-00032].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00032].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00032].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00032].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00032].road",
@@ -5061,6 +5221,10 @@
         {
           "name": "data.situations[datex:syn:ev-00032].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00032].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00032].severity",
@@ -5151,8 +5315,20 @@
           "value": "9.87016"
         },
         {
+          "name": "data.situations[datex:syn:ev-00033].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00033].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00033].road",
@@ -5161,6 +5337,10 @@
         {
           "name": "data.situations[datex:syn:ev-00033].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00033].severity",
@@ -5503,12 +5683,20 @@
           "value": "2"
         },
         {
+          "name": "data.facilities[equipment:100001].descriptionShown",
+          "value": "true"
+        },
+        {
           "name": "data.facilities[equipment:100001].id",
           "value": "equipment:100001"
         },
         {
           "name": "data.facilities[equipment:100001].kind",
           "value": "elevator"
+        },
+        {
+          "name": "data.facilities[equipment:100001].label",
+          "value": "null"
         },
         {
           "name": "data.facilities[equipment:100001].nameShared",
@@ -5531,12 +5719,20 @@
           "value": "null"
         },
         {
+          "name": "data.facilities[equipment:100002].descriptionShown",
+          "value": "true"
+        },
+        {
           "name": "data.facilities[equipment:100002].id",
           "value": "equipment:100002"
         },
         {
           "name": "data.facilities[equipment:100002].kind",
           "value": "elevator"
+        },
+        {
+          "name": "data.facilities[equipment:100002].label",
+          "value": "null"
         },
         {
           "name": "data.facilities[equipment:100002].nameShared",
@@ -5624,12 +5820,20 @@
           "value": "2"
         },
         {
+          "name": "data.facilities[equipment:100001].descriptionShown",
+          "value": "true"
+        },
+        {
           "name": "data.facilities[equipment:100001].id",
           "value": "equipment:100001"
         },
         {
           "name": "data.facilities[equipment:100001].kind",
           "value": "elevator"
+        },
+        {
+          "name": "data.facilities[equipment:100001].label",
+          "value": "null"
         },
         {
           "name": "data.facilities[equipment:100001].nameShared",
@@ -5798,8 +6002,20 @@
           "value": "12.95947"
         },
         {
+          "name": "data.situations[datex:syn:ev-00028].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00028].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00028].road",
@@ -5808,6 +6024,10 @@
         {
           "name": "data.situations[datex:syn:ev-00028].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00028].severity",
@@ -6613,6 +6833,10 @@
           "value": "0"
         },
         {
+          "name": "data.officialWithoutPoint",
+          "value": "0"
+        },
+        {
           "name": "data.osm",
           "value": "[]"
         },
@@ -6666,6 +6890,10 @@
         },
         {
           "name": "data.officialTotal",
+          "value": "0"
+        },
+        {
+          "name": "data.officialWithoutPoint",
           "value": "0"
         },
         {
@@ -8582,6 +8810,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].id",
           "value": "charge_alpha:cs-01-0001"
         },
@@ -8788,6 +9020,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].id",
           "value": "charge_alpha:cs-01-0001"
         },
@@ -8986,6 +9222,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].fromRegister",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].id",
@@ -10042,6 +10282,10 @@
           "value": "[]"
         },
         {
+          "name": "data.roadStatus.missingSources",
+          "value": "[]"
+        },
+        {
           "name": "data.roadStatus.plannedWorksHaveNoCoordinates",
           "value": "true"
         },
@@ -10114,8 +10358,20 @@
           "value": "11.28249"
         },
         {
+          "name": "data.situations[datex:syn:bast-0001].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0001].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].precedence",
+          "value": "2"
         },
         {
           "name": "data.situations[datex:syn:bast-0001].road",
@@ -10124,6 +10380,10 @@
         {
           "name": "data.situations[datex:syn:bast-0001].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:bast-0001].severity",
@@ -10214,8 +10474,20 @@
           "value": "9.30103"
         },
         {
+          "name": "data.situations[datex:syn:bast-0002].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0002].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].precedence",
+          "value": "2"
         },
         {
           "name": "data.situations[datex:syn:bast-0002].road",
@@ -10224,6 +10496,10 @@
         {
           "name": "data.situations[datex:syn:bast-0002].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:bast-0002].severity",
@@ -10314,8 +10590,20 @@
           "value": "8.55437"
         },
         {
+          "name": "data.situations[datex:syn:bast-0003].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0003].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].precedence",
+          "value": "2"
         },
         {
           "name": "data.situations[datex:syn:bast-0003].road",
@@ -10324,6 +10612,10 @@
         {
           "name": "data.situations[datex:syn:bast-0003].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:bast-0003].severity",
@@ -11021,6 +11313,10 @@
           "value": "[]"
         },
         {
+          "name": "data.roadStatus.missingSources",
+          "value": "[]"
+        },
+        {
           "name": "data.roadStatus.plannedWorksHaveNoCoordinates",
           "value": "true"
         },
@@ -11093,8 +11389,20 @@
           "value": "11.28249"
         },
         {
+          "name": "data.situations[datex:syn:bast-0001].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0001].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].precedence",
+          "value": "2"
         },
         {
           "name": "data.situations[datex:syn:bast-0001].road",
@@ -11103,6 +11411,10 @@
         {
           "name": "data.situations[datex:syn:bast-0001].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:bast-0001].severity",
@@ -11193,8 +11505,20 @@
           "value": "9.30103"
         },
         {
+          "name": "data.situations[datex:syn:bast-0002].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0002].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].precedence",
+          "value": "2"
         },
         {
           "name": "data.situations[datex:syn:bast-0002].road",
@@ -11203,6 +11527,10 @@
         {
           "name": "data.situations[datex:syn:bast-0002].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:bast-0002].severity",
@@ -11293,8 +11621,20 @@
           "value": "8.55437"
         },
         {
+          "name": "data.situations[datex:syn:bast-0003].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0003].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].precedence",
+          "value": "2"
         },
         {
           "name": "data.situations[datex:syn:bast-0003].road",
@@ -11303,6 +11643,10 @@
         {
           "name": "data.situations[datex:syn:bast-0003].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:bast-0003].severity",
@@ -11393,8 +11737,20 @@
           "value": "10.29845"
         },
         {
+          "name": "data.situations[datex:syn:bast-0004].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0004].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0004].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0004].precedence",
+          "value": "2"
         },
         {
           "name": "data.situations[datex:syn:bast-0004].road",
@@ -11403,6 +11759,10 @@
         {
           "name": "data.situations[datex:syn:bast-0004].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0004].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:bast-0004].severity",
@@ -11579,8 +11939,20 @@
           "value": "10.95832"
         },
         {
+          "name": "data.situations[datex:syn:ev-00020].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00020].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00020].road",
@@ -11589,6 +11961,10 @@
         {
           "name": "data.situations[datex:syn:ev-00020].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00020].severity",
@@ -11679,8 +12055,20 @@
           "value": "10.65518"
         },
         {
+          "name": "data.situations[datex:syn:ev-00022].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00022].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00022].road",
@@ -11689,6 +12077,10 @@
         {
           "name": "data.situations[datex:syn:ev-00022].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00022].severity",
@@ -11827,6 +12219,10 @@
           "value": "[]"
         },
         {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].fromRegister",
+          "value": "false"
+        },
+        {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].id",
           "value": "charge_alpha:cs-16-0047"
         },
@@ -11909,6 +12305,10 @@
         {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].alsoFamilies",
           "value": "[]"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].fromRegister",
+          "value": "false"
         },
         {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].id",
@@ -12147,8 +12547,20 @@
           "value": "10.24957"
         },
         {
+          "name": "data.situations[datex:syn:ev-00010].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00010].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00010].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00010].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00010].road",
@@ -12157,6 +12569,10 @@
         {
           "name": "data.situations[datex:syn:ev-00010].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00010].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00010].severity",
@@ -12247,8 +12663,20 @@
           "value": "8.48918"
         },
         {
+          "name": "data.situations[datex:syn:ev-00011].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00011].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].road",
@@ -12257,6 +12685,10 @@
         {
           "name": "data.situations[datex:syn:ev-00011].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].severity",
@@ -12347,8 +12779,20 @@
           "value": "9.87016"
         },
         {
+          "name": "data.situations[datex:syn:ev-00033].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00033].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00033].road",
@@ -12357,6 +12801,10 @@
         {
           "name": "data.situations[datex:syn:ev-00033].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00033].severity",
@@ -12499,8 +12947,20 @@
           "value": "8.48918"
         },
         {
+          "name": "data.situations[datex:syn:ev-00011].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].plannedOnly",
+          "value": "false"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00011].position",
           "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].precedence",
+          "value": "1000"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].road",
@@ -12509,6 +12969,10 @@
         {
           "name": "data.situations[datex:syn:ev-00011].roadType",
           "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].scope",
+          "value": "national"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].severity",
@@ -13588,212 +14052,2668 @@
       "ruling": "Lead ruling 2026-11-17: compared are the live-source families viafrei://coverage lists (family, staleAfterS, shareAlike); the reference families (bast_lcl, bkg_gvisys, delfi_static, geonames, osm, osm_speed_cameras, viafrei_rules), the domain and the domain filter are API-only. Lead ruling 2026-11-17 (round 3): its condition and purpose notes are register texts and are left out (meta.notes); a family not reviewed yet (no use class) is listed to ViaFrei's own keys, as the coverage resource lists it, and served to none.",
       "facts": [
         {
+          "name": "data[charge_alpha].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha].family",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[charge_alpha].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[charge_alpha].publisherName",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[charge_alpha].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[charge_alpha].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha].staleAfterS",
           "value": "1800"
+        },
+        {
+          "name": "data[charge_alpha].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[charge_alpha].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[charge_alpha].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_alpha].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_alpha].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[charge_alpha].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_alpha].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_alpha].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_alpha].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[charge_alpha].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_alpha].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[charge_alpha].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[charge_alpha].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_alpha].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].changesNote",
+          "value": "Reformatted and merged."
+        },
+        {
+          "name": "data[charge_beta].conditions[0].kind",
+          "value": "share_alike"
+        },
+        {
+          "name": "data[charge_beta].conditions[0].text",
+          "value": "Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: CC BY-SA 4.0."
+        },
+        {
+          "name": "data[charge_beta].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[charge_beta].conditions[0].url",
+          "value": "https://licences.example/cc-by-sa-4-0"
+        },
+        {
+          "name": "data[charge_beta].conditions[1].kind",
+          "value": "share_alike"
+        },
+        {
+          "name": "data[charge_beta].conditions[1].text",
+          "value": "Our version derived from it is available under the same licence: CC BY-SA 4.0."
+        },
+        {
+          "name": "data[charge_beta].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[charge_beta].conditions[1].url",
+          "value": "https://licences.example/cc-by-sa-4-0"
+        },
+        {
+          "name": "data[charge_beta].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[charge_beta].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_beta].exportUrl",
+          "value": "https://viafrei.de/impressum"
         },
         {
           "name": "data[charge_beta].family",
           "value": "charge_beta"
         },
         {
+          "name": "data[charge_beta].licenceTextUrl",
+          "value": "https://licences.example/cc-by-sa-4-0"
+        },
+        {
+          "name": "data[charge_beta].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[charge_beta].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[charge_beta].shareAlike",
           "value": "true"
+        },
+        {
+          "name": "data[charge_beta].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[charge_beta].sourceName",
+          "value": "null"
         },
         {
           "name": "data[charge_beta].staleAfterS",
           "value": "1800"
         },
         {
+          "name": "data[charge_beta].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_beta].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[charge_beta].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[charge_beta].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.mapUse",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[charge_beta].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[charge_beta].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[charge_beta].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[charge_beta].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[charge_beta].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[0].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[0].text",
+          "value": "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[0].url",
+          "value": "null"
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[1].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[1].text",
+          "value": "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[chargepool_gamma].conditions[1].url",
+          "value": "null"
+        },
+        {
+          "name": "data[chargepool_gamma].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[chargepool_gamma].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[chargepool_gamma].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[chargepool_gamma].family",
           "value": "chargepool_gamma"
+        },
+        {
+          "name": "data[chargepool_gamma].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[chargepool_gamma].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[chargepool_gamma].publisherName",
+          "value": "null"
         },
         {
           "name": "data[chargepool_gamma].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[chargepool_gamma].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[chargepool_gamma].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[chargepool_gamma].staleAfterS",
           "value": "1800"
+        },
+        {
+          "name": "data[chargepool_gamma].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[chargepool_gamma].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[chargepool_gamma].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].changesNote",
+          "value": "bearbeitet"
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[0].kind",
+          "value": "share_alike"
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[0].text",
+          "value": "Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: CC BY-SA."
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[0].url",
+          "value": "https://www.dcat-ap.de/def/licenses/cc-by-sa"
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[1].kind",
+          "value": "share_alike"
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[1].text",
+          "value": "Our version derived from it is available under the same licence: CC BY-SA."
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[delfi_rt_tu].conditions[1].url",
+          "value": "https://www.dcat-ap.de/def/licenses/cc-by-sa"
+        },
+        {
+          "name": "data[delfi_rt_tu].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[delfi_rt_tu].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[delfi_rt_tu].exportUrl",
+          "value": "https://viafrei.de/impressum"
         },
         {
           "name": "data[delfi_rt_tu].family",
           "value": "delfi_rt_tu"
         },
         {
+          "name": "data[delfi_rt_tu].licenceTextUrl",
+          "value": "https://www.dcat-ap.de/def/licenses/cc-by-sa"
+        },
+        {
+          "name": "data[delfi_rt_tu].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[delfi_rt_tu].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[delfi_rt_tu].shareAlike",
           "value": "true"
+        },
+        {
+          "name": "data[delfi_rt_tu].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[delfi_rt_tu].sourceName",
+          "value": "null"
         },
         {
           "name": "data[delfi_rt_tu].staleAfterS",
           "value": "180"
         },
         {
+          "name": "data[delfi_rt_tu].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[delfi_rt_tu].termsCheckedAt",
+          "value": "2026-10-12"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.mapUse",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_rt_tu].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[delfi_sa_alpha].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[delfi_sa_alpha].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[delfi_sa_alpha].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[delfi_sa_alpha].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[delfi_sa_alpha].family",
           "value": "delfi_sa_alpha"
+        },
+        {
+          "name": "data[delfi_sa_alpha].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[delfi_sa_alpha].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[delfi_sa_alpha].publisherName",
+          "value": "null"
         },
         {
           "name": "data[delfi_sa_alpha].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[delfi_sa_alpha].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[delfi_sa_alpha].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[delfi_sa_alpha].staleAfterS",
           "value": "900"
+        },
+        {
+          "name": "data[delfi_sa_alpha].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[delfi_sa_alpha].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[delfi_sa_alpha].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[dwd_alpha].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[dwd_alpha].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[dwd_alpha].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[dwd_alpha].exportUrl",
+          "value": "null"
         },
         {
           "name": "data[dwd_alpha].family",
           "value": "dwd_alpha"
         },
         {
+          "name": "data[dwd_alpha].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[dwd_alpha].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[dwd_alpha].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[dwd_alpha].shareAlike",
           "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[dwd_alpha].sourceName",
+          "value": "null"
         },
         {
           "name": "data[dwd_alpha].staleAfterS",
           "value": "900"
         },
         {
+          "name": "data[dwd_alpha].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[dwd_alpha].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[dwd_alpha].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[dwd_alpha].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[dwd_alpha].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[dwd_alpha].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[dwd_alpha].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[dwd_alpha].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[dwd_alpha].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_alpha].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[dwd_eta].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[dwd_eta].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[dwd_eta].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[dwd_eta].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[dwd_eta].family",
           "value": "dwd_eta"
+        },
+        {
+          "name": "data[dwd_eta].licenceTextUrl",
+          "value": "https://licences.example/dl-de-by-2-0"
+        },
+        {
+          "name": "data[dwd_eta].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[dwd_eta].publisherName",
+          "value": "null"
         },
         {
           "name": "data[dwd_eta].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[dwd_eta].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[dwd_eta].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[dwd_eta].staleAfterS",
           "value": "900"
+        },
+        {
+          "name": "data[dwd_eta].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[dwd_eta].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[dwd_eta].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[dwd_eta].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[dwd_eta].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[dwd_eta].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[dwd_eta].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[dwd_eta].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[dwd_eta].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[dwd_eta].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[gbfs_nextbike].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[gbfs_nextbike].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[gbfs_nextbike].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[gbfs_nextbike].exportUrl",
+          "value": "null"
         },
         {
           "name": "data[gbfs_nextbike].family",
           "value": "gbfs_nextbike"
         },
         {
+          "name": "data[gbfs_nextbike].licenceTextUrl",
+          "value": "https://licences.example/cc0-1-0"
+        },
+        {
+          "name": "data[gbfs_nextbike].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[gbfs_nextbike].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[gbfs_nextbike].shareAlike",
           "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[gbfs_nextbike].sourceName",
+          "value": "null"
         },
         {
           "name": "data[gbfs_nextbike].staleAfterS",
           "value": "180"
         },
         {
+          "name": "data[gbfs_nextbike].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[gbfs_nextbike].termsCheckedAt",
+          "value": "2026-10-06"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[gbfs_nextbike].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[lez_alpha].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[lez_alpha].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[lez_alpha].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[lez_alpha].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[lez_alpha].family",
           "value": "lez_alpha"
+        },
+        {
+          "name": "data[lez_alpha].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[lez_alpha].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[lez_alpha].publisherName",
+          "value": "null"
         },
         {
           "name": "data[lez_alpha].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[lez_alpha].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[lez_alpha].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[lez_alpha].staleAfterS",
           "value": "259200"
+        },
+        {
+          "name": "data[lez_alpha].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[lez_alpha].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[lez_alpha].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[lez_alpha].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[lez_alpha].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[lez_alpha].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[lez_alpha].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[lez_alpha].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[lez_alpha].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[lez_alpha].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].changesNote",
+          "value": "bearbeitet"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[0].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[0].text",
+          "value": "Die hier vorliegenden Daten erheben keinen Anspruch auf Vollständigkeit oder Richtigkeit. Sie sind auch von keiner rechtlichen oder amtlichen Bedeutung. Die Daten sind weder für Navigation noch für ähnliche Zwecke geeignet."
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[0].url",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[1].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[1].text",
+          "value": "The data make no claim to be complete or correct. They have no legal or official meaning either. The data are not suitable for navigation or similar purposes (our translation of the publisher's notice)."
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].conditions[1].url",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].exportUrl",
+          "value": "null"
         },
         {
           "name": "data[lorry_bast_langlkw].family",
           "value": "lorry_bast_langlkw"
         },
         {
+          "name": "data[lorry_bast_langlkw].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[lorry_bast_langlkw].shareAlike",
           "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].sourceName",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].termsCheckedAt",
+          "value": "2026-10-19"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.role",
+          "value": "reference"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_bast_langlkw].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].exportUrl",
+          "value": "null"
         },
         {
           "name": "data[lorry_koeln_beschraenkungen].family",
           "value": "lorry_koeln_beschraenkungen"
         },
         {
+          "name": "data[lorry_koeln_beschraenkungen].licenceTextUrl",
+          "value": "https://www.govdata.de/dl-de/zero-2-0"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[lorry_koeln_beschraenkungen].shareAlike",
           "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].sourceName",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].termsCheckedAt",
+          "value": "2026-10-19"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.role",
+          "value": "reference"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[lorry_koeln_beschraenkungen].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[openstation_siri_fm].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[openstation_siri_fm].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[openstation_siri_fm].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[openstation_siri_fm].exportUrl",
+          "value": "null"
         },
         {
           "name": "data[openstation_siri_fm].family",
           "value": "openstation_siri_fm"
         },
         {
+          "name": "data[openstation_siri_fm].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[openstation_siri_fm].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[openstation_siri_fm].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[openstation_siri_fm].shareAlike",
           "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[openstation_siri_fm].sourceName",
+          "value": "null"
         },
         {
           "name": "data[openstation_siri_fm].staleAfterS",
           "value": "2700"
         },
         {
+          "name": "data[openstation_siri_fm].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[openstation_siri_fm].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[openstation_siri_fm].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[park_alpha].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[park_alpha].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[park_alpha].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[park_alpha].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[park_alpha].family",
           "value": "park_alpha"
+        },
+        {
+          "name": "data[park_alpha].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[park_alpha].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[park_alpha].publisherName",
+          "value": "null"
         },
         {
           "name": "data[park_alpha].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[park_alpha].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[park_alpha].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[park_alpha].staleAfterS",
           "value": "900"
+        },
+        {
+          "name": "data[park_alpha].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[park_alpha].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[park_alpha].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[park_alpha].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[park_alpha].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[park_alpha].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[park_alpha].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[park_alpha].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[park_alpha].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[park_alpha].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].changesNote",
+          "value": "Reformatted and merged."
+        },
+        {
+          "name": "data[park_beta].conditions[0].kind",
+          "value": "share_alike"
+        },
+        {
+          "name": "data[park_beta].conditions[0].text",
+          "value": "Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: CC BY-SA 4.0."
+        },
+        {
+          "name": "data[park_beta].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[park_beta].conditions[0].url",
+          "value": "https://licences.example/cc-by-sa-4-0"
+        },
+        {
+          "name": "data[park_beta].conditions[1].kind",
+          "value": "share_alike"
+        },
+        {
+          "name": "data[park_beta].conditions[1].text",
+          "value": "Our version derived from it is available under the same licence: CC BY-SA 4.0."
+        },
+        {
+          "name": "data[park_beta].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[park_beta].conditions[1].url",
+          "value": "https://licences.example/cc-by-sa-4-0"
+        },
+        {
+          "name": "data[park_beta].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[park_beta].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[park_beta].exportUrl",
+          "value": "https://viafrei.de/impressum"
         },
         {
           "name": "data[park_beta].family",
           "value": "park_beta"
         },
         {
+          "name": "data[park_beta].licenceTextUrl",
+          "value": "https://licences.example/cc-by-sa-4-0"
+        },
+        {
+          "name": "data[park_beta].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[park_beta].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[park_beta].shareAlike",
           "value": "true"
+        },
+        {
+          "name": "data[park_beta].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[park_beta].sourceName",
+          "value": "null"
         },
         {
           "name": "data[park_beta].staleAfterS",
           "value": "900"
         },
         {
+          "name": "data[park_beta].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[park_beta].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[park_beta].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[park_beta].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.mapUse",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[park_beta].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[park_beta].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[park_beta].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[park_beta].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[park_beta].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[roads_alpha].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[roads_alpha].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[roads_alpha].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[roads_alpha].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[roads_alpha].family",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data[roads_alpha].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[roads_alpha].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[roads_alpha].publisherName",
+          "value": "null"
         },
         {
           "name": "data[roads_alpha].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[roads_alpha].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[roads_alpha].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[roads_alpha].staleAfterS",
           "value": "900"
+        },
+        {
+          "name": "data[roads_alpha].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[roads_alpha].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[roads_alpha].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[roads_alpha].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[roads_alpha].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[roads_alpha].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[roads_alpha].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[roads_alpha].usage.scope",
+          "value": "national"
+        },
+        {
+          "name": "data[roads_alpha].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_alpha].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[roads_epsilon].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[roads_epsilon].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[roads_epsilon].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[roads_epsilon].exportUrl",
+          "value": "null"
         },
         {
           "name": "data[roads_epsilon].family",
           "value": "roads_epsilon"
         },
         {
+          "name": "data[roads_epsilon].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[roads_epsilon].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[roads_epsilon].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[roads_epsilon].shareAlike",
           "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].shown",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].sourceName",
+          "value": "null"
         },
         {
           "name": "data[roads_epsilon].staleAfterS",
           "value": "900"
         },
         {
+          "name": "data[roads_epsilon].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[roads_epsilon].termsCheckedAt",
+          "value": "null"
+        },
+        {
+          "name": "data[roads_epsilon].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[roads_epsilon].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[roads_epsilon].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[roads_epsilon].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[roads_epsilon].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[roads_epsilon].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[roads_epsilon].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[roads_epsilon].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[speed_alpha].conditions",
+          "value": "[]"
+        },
+        {
+          "name": "data[speed_alpha].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[speed_alpha].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[speed_alpha].exportUrl",
+          "value": "null"
+        },
+        {
           "name": "data[speed_alpha].family",
           "value": "speed_alpha"
+        },
+        {
+          "name": "data[speed_alpha].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[speed_alpha].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[speed_alpha].publisherName",
+          "value": "null"
         },
         {
           "name": "data[speed_alpha].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[speed_alpha].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[speed_alpha].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[speed_alpha].staleAfterS",
           "value": "259200"
+        },
+        {
+          "name": "data[speed_alpha].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[speed_alpha].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[speed_alpha].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[speed_alpha].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[speed_alpha].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[speed_alpha].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[speed_alpha].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[speed_alpha].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[speed_alpha].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[speed_alpha].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[0].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[0].text",
+          "value": "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[0].url",
+          "value": "null"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[1].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[1].text",
+          "value": "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].conditions[1].url",
+          "value": "null"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].exportUrl",
+          "value": "null"
         },
         {
           "name": "data[tankerkoenig_gamma].family",
           "value": "tankerkoenig_gamma"
         },
         {
+          "name": "data[tankerkoenig_gamma].licenceTextUrl",
+          "value": "https://licences.example/cc-by-4-0"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].publisherName",
+          "value": "null"
+        },
+        {
           "name": "data[tankerkoenig_gamma].shareAlike",
           "value": "false"
         },
         {
+          "name": "data[tankerkoenig_gamma].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].sourceName",
+          "value": "null"
+        },
+        {
           "name": "data[tankerkoenig_gamma].staleAfterS",
           "value": "900"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[tankerkoenig_gamma].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[0].kind",
+          "value": "accept_terms"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[0].text",
+          "value": "Angaben, deren Quellenzeile den Stellplatz-Informationsdienst (SID) der Toll Collect GmbH nennt, dürfen Sie unentgeltlich, auch kommerziell, nutzen, vervielfältigen, weitergeben, verändern und mit anderen Daten verknüpfen. Ergänzend gelten die Nutzungsbedingungen der Toll Collect GmbH für den Stellplatz-Informationsdienst, Version 1.0, Stand 10.04.2026. Deren Ziffern 6 und 7 beschreiben, wie die Belegung ermittelt wird und wo ihre Genauigkeit endet. Sie verpflichten sich:\na) Zweck: Sie nutzen die Angaben nur als Hilfsmittel, um belegten Parkraum zu erkennen. Sie sagen nicht verlässlich oder genau voraus, ob ein Stellplatz frei ist. Ihre gesetzlichen Pflichten bleiben unberührt, insbesondere die Fahrtüchtigkeit und die Lenk- und Ruhezeiten.\nb) Keine Identifizierung: Sie verarbeiten die Angaben nicht, um einzelne Fahrzeuge oder Personen zu identifizieren. Das gilt auch in Verbindung mit anderen Daten und beim Einsatz künstlicher Intelligenz.\nc) Quelle: Sie geben bei jeder Verwendung die Quelle an: „Lkw-Stellplätze: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek“.\nd) Weitergabe: Wenn Sie die Angaben in welcher Form auch immer an Dritte weitergeben, weisen Sie diese ausdrücklich auf die Bedingungen und die mögliche Ungenauigkeit nach Buchstabe e hin. Sie verpflichten die Dritten vertraglich, die Bedingungen dieses Abschnitts einzuhalten. Die Weitergabe darf keine Haftung der Toll Collect GmbH gegenüber den Dritten begründen.\ne) Hinweis: Die Angaben können ungenau, unvollständig oder veraltet sein und erheben keinen Anspruch auf Vollständigkeit oder jederzeitige Richtigkeit. Die Toll Collect GmbH ist nicht Ihr Vertragspartner und übernimmt Ihnen gegenüber keine Gewähr.\nf) Ende: Beschränkt oder untersagt die Toll Collect GmbH die Nutzung, endet Ihr Recht im selben Umfang. Auf unsere Aufforderung löschen Sie gespeicherte Angaben unverzüglich und bestätigen uns die Löschung in Textform."
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[0].url",
+          "value": "https://viafrei.de/terms#sid"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[1].kind",
+          "value": "accept_terms"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[1].text",
+          "value": "Figures whose source line names Toll Collect GmbH's Stellplatz-Informationsdienst (SID) may be used free of charge, including commercially. You may copy them, pass them on, modify them and combine them with other data. In addition, the Toll Collect GmbH terms of use for the Stellplatz-Informationsdienst, version 1.0 of 10 April 2026 apply. Their sections 6 and 7 describe how occupancy is derived and where its accuracy ends. You agree to the following:\na) Purpose: you use the figures only as an aid to recognising occupied parking space. They do not reliably or exactly predict whether a space is free. Your legal duties are unaffected, in particular fitness to drive and driving and rest times.\nb) No identification: you do not process the figures to identify individual vehicles or persons. This includes processing combined with other data or using artificial intelligence.\nc) Source: you name the source on every use: “Lkw-Stellplätze: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek”.\nd) Passing on: if you pass the figures to third parties in any form, you expressly tell them about these conditions and about the possible inaccuracy described in (e). You bind them by contract to comply with this section. Passing the figures on must not create any liability of Toll Collect GmbH towards those third parties.\ne) Notice: the figures may be inaccurate, incomplete or out of date and do not claim to be complete or correct at all times. Toll Collect GmbH is not your contracting party and gives you no warranty.\nf) End: if Toll Collect GmbH restricts or forbids the use, your right ends to the same extent. At our request you delete stored figures without delay and confirm the deletion to us in text form."
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[1].url",
+          "value": "https://viafrei.de/en/terms#sid"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[2].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[2].text",
+          "value": "Nutzung nur nach Annahme der Bedingungen (synthetisch)."
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[2].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[2].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[3].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[3].text",
+          "value": "Use only after accepting the terms (synthetic)."
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[3].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[3].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[4].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[4].text",
+          "value": "Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch)."
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[4].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[4].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[5].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[5].text",
+          "value": "Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch)."
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[5].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].conditions[5].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].exportUrl",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].family",
+          "value": "truckpark_sid_dyn"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].licenceTextUrl",
+          "value": "https://licences.example/synthetic-terms-of-use-1"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].publisherName",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].shareAlike",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].sourceName",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].staleAfterS",
+          "value": "900"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_dyn].usage.timeIsPublication",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].changesNote",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[0].kind",
+          "value": "accept_terms"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[0].text",
+          "value": "Angaben, deren Quellenzeile den Stellplatz-Informationsdienst (SID) der Toll Collect GmbH nennt, dürfen Sie unentgeltlich, auch kommerziell, nutzen, vervielfältigen, weitergeben, verändern und mit anderen Daten verknüpfen. Ergänzend gelten die Nutzungsbedingungen der Toll Collect GmbH für den Stellplatz-Informationsdienst, Version 1.0, Stand 10.04.2026. Deren Ziffern 6 und 7 beschreiben, wie die Belegung ermittelt wird und wo ihre Genauigkeit endet. Sie verpflichten sich:\na) Zweck: Sie nutzen die Angaben nur als Hilfsmittel, um belegten Parkraum zu erkennen. Sie sagen nicht verlässlich oder genau voraus, ob ein Stellplatz frei ist. Ihre gesetzlichen Pflichten bleiben unberührt, insbesondere die Fahrtüchtigkeit und die Lenk- und Ruhezeiten.\nb) Keine Identifizierung: Sie verarbeiten die Angaben nicht, um einzelne Fahrzeuge oder Personen zu identifizieren. Das gilt auch in Verbindung mit anderen Daten und beim Einsatz künstlicher Intelligenz.\nc) Quelle: Sie geben bei jeder Verwendung die Quelle an: „Lkw-Stellplätze: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek“.\nd) Weitergabe: Wenn Sie die Angaben in welcher Form auch immer an Dritte weitergeben, weisen Sie diese ausdrücklich auf die Bedingungen und die mögliche Ungenauigkeit nach Buchstabe e hin. Sie verpflichten die Dritten vertraglich, die Bedingungen dieses Abschnitts einzuhalten. Die Weitergabe darf keine Haftung der Toll Collect GmbH gegenüber den Dritten begründen.\ne) Hinweis: Die Angaben können ungenau, unvollständig oder veraltet sein und erheben keinen Anspruch auf Vollständigkeit oder jederzeitige Richtigkeit. Die Toll Collect GmbH ist nicht Ihr Vertragspartner und übernimmt Ihnen gegenüber keine Gewähr.\nf) Ende: Beschränkt oder untersagt die Toll Collect GmbH die Nutzung, endet Ihr Recht im selben Umfang. Auf unsere Aufforderung löschen Sie gespeicherte Angaben unverzüglich und bestätigen uns die Löschung in Textform."
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[0].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[0].url",
+          "value": "https://viafrei.de/terms#sid"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[1].kind",
+          "value": "accept_terms"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[1].text",
+          "value": "Figures whose source line names Toll Collect GmbH's Stellplatz-Informationsdienst (SID) may be used free of charge, including commercially. You may copy them, pass them on, modify them and combine them with other data. In addition, the Toll Collect GmbH terms of use for the Stellplatz-Informationsdienst, version 1.0 of 10 April 2026 apply. Their sections 6 and 7 describe how occupancy is derived and where its accuracy ends. You agree to the following:\na) Purpose: you use the figures only as an aid to recognising occupied parking space. They do not reliably or exactly predict whether a space is free. Your legal duties are unaffected, in particular fitness to drive and driving and rest times.\nb) No identification: you do not process the figures to identify individual vehicles or persons. This includes processing combined with other data or using artificial intelligence.\nc) Source: you name the source on every use: “Lkw-Stellplätze: Toll Collect GmbH, Stellplatz-Informationsdienst (SID) via Mobilithek”.\nd) Passing on: if you pass the figures to third parties in any form, you expressly tell them about these conditions and about the possible inaccuracy described in (e). You bind them by contract to comply with this section. Passing the figures on must not create any liability of Toll Collect GmbH towards those third parties.\ne) Notice: the figures may be inaccurate, incomplete or out of date and do not claim to be complete or correct at all times. Toll Collect GmbH is not your contracting party and gives you no warranty.\nf) End: if Toll Collect GmbH restricts or forbids the use, your right ends to the same extent. At our request you delete stored figures without delay and confirm the deletion to us in text form."
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[1].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[1].url",
+          "value": "https://viafrei.de/en/terms#sid"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[2].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[2].text",
+          "value": "Nutzung nur nach Annahme der Bedingungen (synthetisch)."
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[2].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[2].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[3].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[3].text",
+          "value": "Use only after accepting the terms (synthetic)."
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[3].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[3].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[4].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[4].text",
+          "value": "Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch)."
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[4].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[4].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[5].kind",
+          "value": "verbatim_note"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[5].text",
+          "value": "Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch)."
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[5].textLanguage",
+          "value": "en"
+        },
+        {
+          "name": "data[truckpark_sid_static].conditions[5].url",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].creditParts",
+          "value": "[]"
+        },
+        {
+          "name": "data[truckpark_sid_static].databaseName",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].exportUrl",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].family",
+          "value": "truckpark_sid_static"
+        },
+        {
+          "name": "data[truckpark_sid_static].licenceTextUrl",
+          "value": "https://licences.example/synthetic-terms-of-use-1"
+        },
+        {
+          "name": "data[truckpark_sid_static].licenceUrlKind",
+          "value": "licence_text"
+        },
+        {
+          "name": "data[truckpark_sid_static].publisherName",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].shareAlike",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].shown",
+          "value": "true"
+        },
+        {
+          "name": "data[truckpark_sid_static].sourceName",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].staleAfterS",
+          "value": "259200"
+        },
+        {
+          "name": "data[truckpark_sid_static].summaryText",
+          "value": "null"
+        },
+        {
+          "name": "data[truckpark_sid_static].termsCheckedAt",
+          "value": "2026-01-15"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.basis",
+          "value": "list"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.endIsNextRead",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.liveCaveat",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.mapUse",
+          "value": "true"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.modes",
+          "value": "[]"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.permit",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.programme",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.role",
+          "value": "source"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.scope",
+          "value": "city"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.strategy",
+          "value": "false"
+        },
+        {
+          "name": "data[truckpark_sid_static].usage.timeIsPublication",
+          "value": "false"
         },
         {
           "name": "meta.attribution[charge_alpha].family",
@@ -13866,6 +16786,14 @@
         {
           "name": "meta.attribution[tankerkoenig_gamma].family",
           "value": "tankerkoenig_gamma"
+        },
+        {
+          "name": "meta.attribution[truckpark_sid_dyn].family",
+          "value": "truckpark_sid_dyn"
+        },
+        {
+          "name": "meta.attribution[truckpark_sid_static].family",
+          "value": "truckpark_sid_static"
         }
       ]
     },
@@ -15482,6 +18410,10 @@
         },
         {
           "name": "data.roadStatus.items",
+          "value": "[]"
+        },
+        {
+          "name": "data.roadStatus.missingSources",
           "value": "[]"
         },
         {

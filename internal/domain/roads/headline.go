@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
@@ -87,18 +88,13 @@ func wordOf(eventType *string, kind Kind) headlineWord {
 	return neutralWord
 }
 
-// ruledHeadlineFamilies are the families whose words stay as published and
-// whose headline ViaFrei may word itself all the same (the data steward's
-// ruling of 2026-12-22).
-var ruledHeadlineFamilies = []string{"ald_14d", "roadworks_akd", "traffic_hamburg", "traffic_hannover", "traffic_sh"}
-
 // mayWordHeadline reports whether ViaFrei may word the headline of a message
 // of family: its licence permits an adaptation, or it is ruled for the
 // headline alone. Any other, one the licence list does not hold among them,
 // is answered with no headline. The credit it is shown under is the caller's
 // to judge (provenance.Family.Edited).
 func mayWordHeadline(family string) bool {
-	return slices.Contains(ruledHeadlineFamilies, family) || translation.MayTranslate(family, nil)
+	return answers.Of(family).OwnHeadline || translation.MayTranslate(family, nil)
 }
 
 // isMessage reports whether the situation of id is a traffic message, whose

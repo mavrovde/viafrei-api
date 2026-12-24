@@ -55,11 +55,7 @@ func Filled(fams []Family, at time.Time, lang string) ([]Family, error) {
 	nextYear := time.Date(local.Year()+1, time.January, 1, 0, 0, 0, 0, berlin).UTC()
 	var day string
 	if oldest != nil {
-		layout := "2006-01-02"
-		if lang == "de" {
-			layout = "02.01.2006"
-		}
-		day = oldest.In(berlin).Format(layout)
+		day = oldest.In(berlin).Format(dayLayout(lang))
 	}
 	out := make([]Family, len(fams))
 	for i, f := range fams {
@@ -78,4 +74,13 @@ func Filled(fams []Family, at time.Time, lang string) ([]Family, error) {
 		out[i] = f
 	}
 	return out, nil
+}
+
+// dayLayout is how a day is written in lang: dd.mm.yyyy in German, yyyy-mm-dd
+// otherwise.
+func dayLayout(lang string) string {
+	if lang == "de" {
+		return "02.01.2006"
+	}
+	return "2006-01-02"
 }

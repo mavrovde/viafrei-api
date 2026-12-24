@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -33,6 +34,9 @@ type Register interface {
 	// TermsTexts returns the texts of the given terms gates, every
 	// language.
 	TermsTexts(ctx context.Context, gates []string) ([]access.TermsText, error)
+	// SourceLegal returns what is held of the terms of the given families
+	// beside their credit.
+	SourceLegal(ctx context.Context, families []string) ([]provenance.Legal, error)
 }
 
 // Charging is the port to the charging store.
@@ -164,8 +168,8 @@ type Repositories struct {
 
 // PlannedWorks are the roads families of planned works an answer over a
 // window ahead reads, alone, as the platform's roadworks-ahead answer reads
-// each road class from its own families and a place from its own
-// (roads.planned_*families).
+// each road class from its own families and a place from its own,
+// as the sources' facts state them (planned_for).
 type PlannedWorks struct {
 	// Motorway are read on a motorway, and on a road of any class but
 	// federal and state, which the platform reads as a motorway.
@@ -174,6 +178,15 @@ type PlannedWorks struct {
 	Federal, State []string
 	// Place are read around a position, Land in a Land.
 	Place, Land []string
+}
+
+// PlannedWorksOf are the planned works' sources as set states them.
+func PlannedWorksOf(set *answers.Set) PlannedWorks {
+	of := func(ask string) []string {
+		return set.Which(func(f answers.Facts) bool { return slices.Contains(f.PlannedFor, ask) })
+	}
+	return PlannedWorks{Motorway: of(answers.PlannedMotorway), Federal: of(answers.PlannedFederal), State: of(answers.PlannedState),
+		Place: of(answers.PlannedPlace), Land: of(answers.PlannedLand)}
 }
 
 // OnRoad are the families of planned works read on a road of class c.
@@ -185,6 +198,13 @@ func (p PlannedWorks) OnRoad(c roads.Class) []string {
 		return p.State
 	}
 	return p.Motorway
+}
+
+// Around are the families of planned works read around a position: Place's
+// and every other source of register whose rows are the cities' roadworks,
+// which are works alone, so a new city need not state it.
+func (p PlannedWorks) Around(register []access.Terms) []string {
+	return access.WithRows(p.Place, register, access.RowsCityWorks)
 }
 
 // InLand are the families of planned works read in a Land over a window
@@ -213,9 +233,6 @@ type Settings struct {
 	// PlacesLargest caps the place catalogue above a population floor
 	// (pagination.places_largest).
 	PlacesLargest int
-	// UntranslatedFamilies are the families whose messages are never
-	// translated (translation.untranslated_families).
-	UntranslatedFamilies []string
 	// StreetNearM is how far a street may lie from a message's point and
 	// still name it (translation.street_near_m); StreetReads how many
 	// messages of one answer get a street read (translation.street_reads).
@@ -258,9 +275,6 @@ type Settings struct {
 	// MotorwayFuelMax is the most filling stations the motorway fuel card
 	// lists (fuel.motorway_max).
 	MotorwayFuelMax int
-	// PlannedWorks are the roads families of planned works an answer over a
-	// window ahead reads, alone, by what it asks about.
-	PlannedWorks PlannedWorks
 	// MaxWarnings is the most warnings a weather answer lists.
 	MaxWarnings int
 	// LookAhead is how far ahead a weather answer lists the warnings
@@ -929,7 +943,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	}
 	// A publisher's warning about its live figures goes with a figure of
 	// its: without one, its condition is not shown.
-	unshown := slices.DeleteFunc(slices.Clone(parking.OccupancyCaveatFamilies), func(f string) bool { return slices.Contains(occupancy, f) })
+	unshown := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !parking.HasOccupancyCaveat(f) || slices.Contains(occupancy, f) })
 	fams = withholdConditions(withholdConditions(fams, pending), unshown)
 	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: gate.SwitchedOff(answering), Unnoted: unnoted, At: now, NextReport: next, Around: around, Scope: scope}, nil
 }

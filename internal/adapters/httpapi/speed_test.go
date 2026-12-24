@@ -29,8 +29,8 @@ func TestSpeedCamerasAnswer(t *testing.T) {
 		SpeedCameras: roads.SpeedCameras{
 			Official: []roads.SpeedCamera{{ID: "se:1", Kind: "mobile_announced", Street: sp("Hauptstraße"), ValidFrom: &from,
 				Location: &geo.Point{Lat: 50.9, Lon: 6.9}, Family: "src-alpha-roads"}},
-			OfficialTotal: 2,
-			OSM:           []roads.SpeedCamera{{ID: "osm:node1", Kind: "fixed", Family: "src-alpha-roads"}}, OSMTotal: 1,
+			OfficialTotal: 2, OfficialWithoutPoint: 1,
+			OSM: []roads.SpeedCamera{{ID: "osm:node1", Kind: "fixed", Family: "src-alpha-roads"}}, OSMTotal: 1,
 		},
 		Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow},
 	}
@@ -43,7 +43,7 @@ func TestSpeedCamerasAnswer(t *testing.T) {
 	if f.gotSpeed.RadiusM != 5000 || f.gotSpeed.Limit != 1 {
 		t.Errorf("asked %+v", f.gotSpeed)
 	}
-	for _, want := range []string{`"firstDay":"2026-03-30"`, `"officialTotal":2`, `"id":"osm:node1"`, `"location":null`, `"hasMore":true`} {
+	for _, want := range []string{`"firstDay":"2026-03-30"`, `"officialTotal":2`, `"officialWithoutPoint":1`, `"id":"osm:node1"`, `"location":null`, `"hasMore":true`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}

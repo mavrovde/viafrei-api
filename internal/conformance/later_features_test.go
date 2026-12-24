@@ -111,7 +111,7 @@ func (laterFeatures) PlaceLorry(context.Context, access.Record, geo.Point) (feat
 	return features.PlaceLorryAnswer{}, nil
 }
 
-func (laterFeatures) Sources(context.Context, access.Record, string) ([]provenance.Family, features.Answer[struct{}], error) {
+func (laterFeatures) Sources(context.Context, access.Record, string) ([]features.ListedSource, features.Answer[struct{}], error) {
 	return nil, features.Answer[struct{}]{}, nil
 }
 

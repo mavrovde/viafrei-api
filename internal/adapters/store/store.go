@@ -27,6 +27,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/breaker"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -85,14 +86,11 @@ type Store struct {
 	// warmConns and warmStmts are db.warm_connections and how many
 	// statements each new connection prepares (WarmPool).
 	warmConns, warmStmts int
-	// motorwayFamilies are roads.national_motorway_families: the families
-	// whose situations the national picture counts on the motorways.
-	motorwayFamilies []string
-	reach            Reach
-	admit            *admission.Controller
-	budget           SharedBudget
-	pace             pace
-	log              *slog.Logger
+	reach                Reach
+	admit                *admission.Controller
+	budget               SharedBudget
+	pace                 pace
+	log                  *slog.Logger
 	// connLog is the logger of the statements a new connection's server
 	// refuses to prepare (PoolConfig's AfterConnect); WithLogger sets it.
 	connLog *connLog
@@ -111,6 +109,7 @@ type Store struct {
 	// (db.land_jam_place_chunk).
 	jamChunk int
 	holders  feedingSnapshot
+	covers   snapshot[coveredCell]
 	lands    junctionLands
 	// landKept keeps the site's Land questions off the request path (#365); nil when off.
 	landKept *landKeeper
@@ -149,10 +148,27 @@ type Store struct {
 	// when off.
 	motorwayKept *kept[keptValue[any]]
 
-	refs    references
-	facts   schemaFacts
-	regKept registerKept
-	cells   officialCells
+	refs  references
+	facts schemaFacts
+	// useAnswers takes how the sources are answered, as each read of the
+	// register finds it (WithAnswers).
+	useAnswers func(*answers.Set)
+	// regFailed is whether the last background read of the register failed
+	// (RegisterRefreshed).
+	regFailed atomic.Bool
+	// regRead is whether the register was read once (RegisterRead), and
+	// rowsUnread whether a table of the kinds of rows was not at the last
+	// read (readRowKinds).
+	regRead, rowsUnread atomic.Bool
+	// answersUse is the set last handed to useAnswers, answersLost whether
+	// the last read found the sources' answers lost (AnswersStated), and
+	// answersMin the least share of the sources, in percent, that state them
+	// (health.answers_min_percent).
+	answersUse  atomic.Pointer[answers.Set]
+	answersLost atomic.Bool
+	answersMin  int
+	regKept     registerKept
+	cells       officialCells
 	// jamHist keeps the oldest hour of the jam history (db.jam_history_ttl).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).
@@ -390,19 +406,20 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		roads:             roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
-		mapLines:         snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		related:          snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		holders:          feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
-		refs:             references{ttl: cfg.DB.ReferenceVersionsTTL},
-		provSnap:         provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
-		freshHeld:        newFreshHeld(cfg.DB.ProvenanceStatusTTL),
-		plans:            newPlanHistory(cfg.DB.PlanHistoryCheck),
-		sourcesMemo:      statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
-		warmConns:        cfg.DB.WarmConnections,
-		frames:           frameCache{freshFor: cfg.DB.MapFrameFreshFor},
-		jamChunk:         cfg.DB.LandJamPlaceChunk,
-		jamHist:          jamHistory{ttl: cfg.DB.JamHistoryTTL},
-		motorwayFamilies: cfg.Roads.NationalMotorwayFamilies,
+		mapLines:    snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		related:     snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		holders:     feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
+		covers:      snapshot[coveredCell]{ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
+		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL},
+		provSnap:    provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
+		freshHeld:   newFreshHeld(cfg.DB.ProvenanceStatusTTL),
+		plans:       newPlanHistory(cfg.DB.PlanHistoryCheck),
+		sourcesMemo: statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
+		warmConns:   cfg.DB.WarmConnections,
+		answersMin:  cfg.Health.AnswersMinPercent,
+		frames:      frameCache{freshFor: cfg.DB.MapFrameFreshFor},
+		jamChunk:    cfg.DB.LandJamPlaceChunk,
+		jamHist:     jamHistory{ttl: cfg.DB.JamHistoryTTL},
 		reach: Reach{
 			PlaceMaxM: float64(cfg.Roads.SituationsPlaceMaxM),
 			Fuel:      roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},

@@ -27,7 +27,35 @@
         "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
         "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
         "dataAsOf": null,
-        "status": "grey"
+        "status": "grey",
+        "shown": true,
+        "sourceName": null,
+        "publisherName": null,
+        "databaseName": null,
+        "licenceTextUrl": "https://licences.example/dl-de-by-2-0",
+        "licenceUrlKind": "licence_text",
+        "changesNote": "Daten verändert",
+        "conditions": [],
+        "exportUrl": null,
+        "termsCheckedAt": "2026-09-20",
+        "creditParts": [],
+        "usage": {
+          "scope": "city",
+          "precedence": 1000,
+          "role": "reference",
+          "motorwayOperator": false,
+          "plannedOnly": false,
+          "programme": false,
+          "strategy": false,
+          "permit": false,
+          "endIsNextRead": false,
+          "timeIsPublication": false,
+          "liveCaveat": false,
+          "basis": "list",
+          "mapUse": true,
+          "modes": []
+        },
+        "summaryText": null
       },
       {
         "family": "geonames",
@@ -40,7 +68,35 @@
         "termsUrl": "https://download.geonames.org/export/dump/",
         "sourceUrl": "https://download.geonames.org/export/dump/",
         "dataAsOf": null,
-        "status": "grey"
+        "status": "grey",
+        "shown": true,
+        "sourceName": null,
+        "publisherName": null,
+        "databaseName": null,
+        "licenceTextUrl": "https://licences.example/cc-by-4-0",
+        "licenceUrlKind": "licence_text",
+        "changesNote": "bearbeitet",
+        "conditions": [],
+        "exportUrl": null,
+        "termsCheckedAt": "2026-10-08",
+        "creditParts": [],
+        "usage": {
+          "scope": "city",
+          "precedence": 1000,
+          "role": "reference",
+          "motorwayOperator": false,
+          "plannedOnly": false,
+          "programme": false,
+          "strategy": false,
+          "permit": false,
+          "endIsNextRead": false,
+          "timeIsPublication": false,
+          "liveCaveat": false,
+          "basis": "list",
+          "mapUse": true,
+          "modes": []
+        },
+        "summaryText": null
       },
       {
         "family": "osm",
@@ -53,7 +109,48 @@
         "termsUrl": "https://www.openstreetmap.org/copyright",
         "sourceUrl": "https://www.openstreetmap.org/copyright",
         "dataAsOf": null,
-        "status": "grey"
+        "status": "grey",
+        "shown": true,
+        "sourceName": null,
+        "publisherName": null,
+        "databaseName": null,
+        "licenceTextUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+        "licenceUrlKind": "licence_text",
+        "changesNote": null,
+        "conditions": [
+          {
+            "kind": "share_alike",
+            "text": "Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: ODbL 1.0.",
+            "textLanguage": "de",
+            "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+          },
+          {
+            "kind": "share_alike",
+            "text": "Our version derived from it is available under the same licence: ODbL 1.0.",
+            "textLanguage": "en",
+            "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+          }
+        ],
+        "exportUrl": "https://viafrei.de/impressum",
+        "termsCheckedAt": "2026-10-26",
+        "creditParts": [],
+        "usage": {
+          "scope": "city",
+          "precedence": 1000,
+          "role": "reference",
+          "motorwayOperator": false,
+          "plannedOnly": false,
+          "programme": false,
+          "strategy": false,
+          "permit": false,
+          "endIsNextRead": false,
+          "timeIsPublication": false,
+          "liveCaveat": false,
+          "basis": "list",
+          "mapUse": false,
+          "modes": []
+        },
+        "summaryText": null
       }
     ],
     "meta": {
@@ -68,7 +165,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "geonames",
@@ -76,7 +174,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "osm",
@@ -84,7 +183,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         }
       ],
       "attribution": [

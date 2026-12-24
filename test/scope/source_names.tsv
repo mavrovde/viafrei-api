@@ -1,0 +1,21 @@
+# The names of sources the product code may hold (TestNoProductCodeNamesASource): name, tab, reason.
+# Only registers whose own keys the code joins or prints, and tables that carry no source of their own.
+# Every other source is known by what the database states of it.
+autobahn	the road operator's own tables carry no source; its ids and its sweeps are read by them
+bast_lcl	the location-code list: the register every row placed by its codes is credited with
+bkg_gvisys	the official register of municipalities, whose keys place and name everything
+bkg_vg250	the official boundaries, drawn into the code at build time with their own version
+bnetza_lsr	the official register of charging points, whose rows are the sites
+db_stada	the register of stations, whose numbers the station pages are keyed by
+delfi_rt_sa	the national timetable's own alerts: the one publication that withdraws its messages, so an alert of any other needs to be seen within a day
+delfi_static	the national timetable, whose tables carry no source
+delfi_zhv	the national register of stops, whose ids the station reads join
+destatis_gv_laender	the areas of the Länder, sixteen figures of the statistical office kept in the code with their credit
+gazetteer	no source: the name under which the gazetteer's version is kept
+geonames	the register of districts and places, whose ids the place ids hold
+osm	OpenStreetMap: its own ids and its own licence, which keeps its rows apart
+osm_speed_cameras	OpenStreetMap's cameras, a table of its own under its licence
+osm_streets	OpenStreetMap's streets, a table of its own under its licence
+osm_underground_stations	OpenStreetMap's match of underground stations, which decides whether a station's page exists
+tripupdates	the national timetable's realtime updates, whose tables carry no source
+viafrei_rules	our own driving rules, no source of anybody else

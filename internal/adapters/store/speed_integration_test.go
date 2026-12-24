@@ -262,6 +262,9 @@ values ('se:990101', 'fixed', 'speed', st_setsrid(st_makepoint(-18.0, 77.0), 432
 				t.Errorf("an unlocated row has a location: %+v", c.Location)
 			}
 		}
+		if want := map[string]int{"": 0, "99000101": 1}[q.AGS]; got.OfficialWithoutPoint != want {
+			t.Errorf("%d without a point, want %d", got.OfficialWithoutPoint, want)
+		}
 		return out, got.OfficialTotal
 	}
 	if got, n := ids(q); !slices.Equal(got, []string{"se:990101"}) || n != 1 {

@@ -174,7 +174,7 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 	}
 	// DB's board of the station speaks for the trains it lists, as the
 	// platform's station page reads it, where the key reads DB Timetables.
-	trainBoard := rec.EVANo != nil && slices.Contains(stations, transit.TrainBoardFamily)
+	trainBoard := rec.EVANo != nil && slices.Contains(stations, transit.TrainBoardFamily())
 	if trainBoard {
 		eva := *rec.EVANo
 		part("train_board", func() { db, _, dbErr = s.freshTrainBoard(ctx, eva, now) })

@@ -10,6 +10,7 @@ import (
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 )
 
@@ -19,66 +20,22 @@ import (
 // the families that yield to any other row near them), so its site and its
 // tool list the same lots; listParkingOptions folds by the same rule.
 
-// twinRule is one edge: a row of Family (the broader table) within Within
-// metres of a row of the edge's operator family is that operator's lot and is
-// hidden behind it. SameExternalID asks the publisher's ids to agree too
-// (a neighbour is never a twin), AnyKind lets the kinds differ, and
-// SameNameWithin widens the radius for a pair whose names fold alike.
-type twinRule struct {
-	Family         string
-	Within         float64
-	SameExternalID bool
-	AnyKind        bool
-	SameNameWithin float64
-}
-
-// twinRules are the edges by the operator's family (the row kept): the
-// registry's supersedes edges and the provider-level ones, as the platform
-// states them.
-var twinRules = map[string][]twinRule{
-	// The registry's edges.
-	"park_koeln_static":         {{Family: "park_nrw_parken", Within: 500, SameExternalID: true}},
-	"park_christophorus_static": {{Family: "truckpark_static", Within: 300}},
-	"park_bosch_static":         {{Family: "truckpark_static", Within: 300}},
-	"park_thiersheim_static":    {{Family: "truckpark_static", Within: 300}},
-	"hh_park_ride":              {{Family: "hh_parkhaeuser", Within: 50, AnyKind: true}},
-	"muc_park_ride":             {{Family: "muc_parkhaeuser", Within: 100, AnyKind: true}},
-	"kiel_park_ride":            {{Family: "kiel_parkplaetze", Within: 10, AnyKind: true}},
-	// The provider-level edges.
-	"truckpark_static":     {{Family: "autobahn", Within: 100, SameExternalID: true}},
-	"park_nrw_parken":      {{Family: "park_wuppertal_static", Within: 500, SameExternalID: true}},
-	"leipzig_pr":           {{Family: "park_leipzig_pr_static", Within: 60, SameNameWithin: 500}},
-	"park_konstanz_static": {{Family: "parkapi_bw_konstanz", Within: 120, AnyKind: true}},
-}
-
-// parkAPIPrefix is the prefix of every family of MobiData BW's ParkAPI
-// bundle, one per register id.
-const parkAPIPrefix = "parkapi_bw_"
+// twinRule is one edge, a fact of the operator's source: a row of Source (the
+// broader table) within WithinM metres of a row of the operator's is that
+// operator's lot and is hidden behind it. SameID asks the publisher's ids to
+// agree too (a neighbour is never a twin), AnyKind lets the kinds differ, and
+// SameNameWithinM widens the radius for a pair whose names fold alike.
+type twinRule answers.Twin
 
 // yieldRadius is how near another family's row a row of this family yields to
 // it (a bundle that republishes other publishers' sites); 0 for a family that
 // does not yield.
-func yieldRadius(family string) float64 {
-	switch {
-	case strings.HasPrefix(family, parkAPIPrefix):
-		return 30
-	case family == "vrr_park_ride":
-		return 50
-	}
-	return 0
-}
-
-// parkAPIMaxAgeS is ParkAPI's declared maximum age of a reading that may
-// be shown, in seconds: a registry fact of the source, not a tunable.
-const parkAPIMaxAgeS = 1800
+func yieldRadius(family string) float64 { return answers.Of(family).YieldsWithinM }
 
 // maxReadingAge is a family's declared maximum age of a reading that may be
 // shown; 0 when the family declares none.
 func maxReadingAge(family string) time.Duration {
-	if strings.HasPrefix(family, parkAPIPrefix) {
-		return time.Duration(parkAPIMaxAgeS) * time.Second
-	}
-	return 0
+	return time.Duration(answers.Of(family).ReadingMaxAgeS) * time.Second
 }
 
 // TwinRow is what the twin rule reads of a listed site.
@@ -126,21 +83,21 @@ func twinNameKey(name *string) string {
 
 // radiusOf is the radius a pair must lie within for rule r.
 func (r twinRule) radiusOf(a, b TwinRow) float64 {
-	if r.SameNameWithin == 0 {
-		return r.Within
+	if r.SameNameWithinM == 0 {
+		return r.WithinM
 	}
 	if k := twinNameKey(a.Name); k != "" && k == twinNameKey(b.Name) {
-		return max(r.Within, r.SameNameWithin)
+		return max(r.WithinM, r.SameNameWithinM)
 	}
-	return r.Within
+	return r.WithinM
 }
 
 // matches reports whether row x is operator op's twin under r.
 func (r twinRule) matches(op, x TwinRow) bool {
-	if r.Family != x.Family || (!r.AnyKind && op.StoredKind != x.StoredKind) || metresBetween(op.At, x.At) > r.radiusOf(op, x) {
+	if r.Source != x.Family || (!r.AnyKind && op.StoredKind != x.StoredKind) || metresBetween(op.At, x.At) > r.radiusOf(op, x) {
 		return false
 	}
-	if !r.SameExternalID {
+	if !r.SameID {
 		return true
 	}
 	return x.ExternalID != nil && *x.ExternalID != "" && op.ExternalID != nil && *op.ExternalID != "" &&
@@ -193,8 +150,8 @@ func FoldTwins(rows []TwinRow, now time.Time) map[int]int {
 // operatorOf is the first row whose family has an edge that r is the twin of.
 func operatorOf(rows []TwinRow, r TwinRow) (int, bool) {
 	for j, op := range rows {
-		for _, rule := range twinRules[op.Family] {
-			if rule.matches(op, r) {
+		for _, rule := range answers.Of(op.Family).ParkingTwins {
+			if twinRule(rule).matches(op, r) {
 				return j, true
 			}
 		}

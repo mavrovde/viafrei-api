@@ -47,7 +47,7 @@ select w.warning_id, w.source_ref, w.hazard, w.warning_level, w.level_label, w.i
        w.text_lang, w.valid_from, w.valid_to, coalesce(w.area_name, ''),
        w.warn_cell_id, w.event, w.identifier, w.published_at,
        x.description, x.instruction, x.urgency, x.certainty, en.en_headline, en.en_description, en.en_instruction,
-       ` + descriptionUnaltered("x") + `, ` + englishUnaltered + `, x.level_source
+       ` + descriptionUnaltered("x") + `, ` + englishUnaltered + `, x.level_source, case when en.en_sha256 is not null then 'dwd_warnings_en' else '' end
 `
 
 const legacyZoneAlive = `(z.checked_at > $3::timestamptz - make_interval(secs => 3 * coalesce(z.cadence_s, 2592000))

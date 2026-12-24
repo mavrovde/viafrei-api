@@ -119,7 +119,7 @@ func (m *motorwaysFake) MotorwayMessages(ctx context.Context, road string, famil
 	return m.messages, m.messagesErr
 }
 
-func (m *motorwaysFake) MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error) {
+func (m *motorwaysFake) MotorwayWebcams(ctx context.Context, road string, _ []string) (roads.WebcamsRead, error) {
 	m.gotRoad = road
 	if m.webcamsPanic != nil {
 		panic(m.webcamsPanic)

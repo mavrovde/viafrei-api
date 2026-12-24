@@ -62,55 +62,95 @@ limit (select $5::int8)`, "float8", "float8", "float8", "text", "int8", "text", 
 // of ($1, $2), whose period holds the Berlin day of $6 and whose feed was
 // checked within three of its cycles, as today's ROAD_CONTEXT_NEAR over
 // road_context_live.
-var roadContextNear = named("api_parking_road_context", roadContextSQL("", ""), roadContextTypes...)
+var roadContextNear = named("api_parking_road_context", roadContextSQL("", "", ""), roadContextTypes...)
 
 // roadContextTypes are the types of the road context statements' arguments.
 var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]", "timestamptz", "text[]", "boolean[]", "boolean[]", "text[]", "text[]"}
 
 // roadContextSQL is the road context read of roadContextNear, with the
 // columns outer at the end of its list, read from the columns inner of a
-// kind (n: its entries, one per name where the rule says so).
-func roadContextSQL(outer, inner string) string {
+// kind (d: its entries by name, one each, where the rule names a street or
+// route once), of the rows w under the further condition where.
+//
+// The surroundings are read once, within the widest radius, whatever the
+// number of kinds: no index holds the kind, so a read for each would pass
+// every other kind's rows again. A kind that is not asked has no place in the
+// list of the kinds, so no box, and is dropped there. The sources are asked
+// once whether they are open and checked, not once a row. The rows are
+// counted and ranked by a few narrow columns (m, t); the wide ones are read
+// of the listed rows alone, by their key. A row is measured once: its
+// distance decides whether it lies in its kind's radius, but for the
+// hundredth at the edge, where st_dwithin does, which can differ from the
+// distance there.
+//
+//nolint:misspell // materialized is the SQL keyword
+func roadContextSQL(outer, inner, where string) string {
+	const (
+		point  = `st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)`
+		degree = ` / 111320.0 / greatest(cos(radians((select $2::float8))), 0.2)`
+	)
+	of := func(array string) string { return `((select ` + array + `))[r.ord]` }
 	return `
-select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
-       st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged` + outer + `
-  from unnest((select $3::text[]), (select $4::float8[]), (select $5::int[]), (select $7::text[]), (select $8::boolean[]), (select $9::boolean[]), (select $10::text[]))
-       with ordinality as k(kind, radius_m, lim, prefer, one_per_name, count_parts, flag, ord)
+with near as (
+  select array_position((select $3::text[]), w.kind) as ord, w.source_feed, w.feature_id, w.variant, w.name, w.props, w.geom
+    from road_context_features w
+   where w.closed_at is null and w.answerable
+     and w.source_feed = any((select coalesce(array_agg(c.feed_key), '{}') from feed_checks c
+                               where c.feed_key = any((` + openFamilies("(select $11::text[])") + `)::text[])
+                                 and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))::text[])
+     and w.geom && (select st_expand(` + point + `, (select max(r) from unnest((select $4::float8[])) r)` + degree + `))
+     and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
+     and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` + where + `
+  offset 0
+),
+measured as (
+  select r.ord, r.source_feed, r.feature_id, r.variant, r.name, r.props, r.geom, ` + of("$4::float8[]") + ` as radius_m, st_distance(r.geom::geography, (select ` + point + `::geography)) as distance_m
+    from near r
+   where r.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[r.ord]
+  offset 0
+),
+m as materialized (
+  select r.ord, r.source_feed, r.feature_id, r.variant, r.distance_m,
+         case when ` + of("$8::boolean[]") + ` then r.name end as name, case when ` + of("$8::boolean[]") + ` then r.props->>'valid_to' end as valid_to,
+         case when ` + of("$9::boolean[]") + `
+              then (select count(*)::int from st_dump(r.geom) d where st_dwithin(d.geom::geography, ` + point + `::geography, r.radius_m))
+              else 1 end as parts_in,
+         r.props->>` + of("$10::text[]") + ` = 'true' as flagged
+    from measured r
+   where case when r.distance_m < 0.99 * r.radius_m then true when r.distance_m > 1.01 * r.radius_m then false
+              else st_dwithin(r.geom::geography, ` + point + `::geography, r.radius_m) end
+),
+t as materialized (
+  select m.ord, m.variant, sum(m.parts_in)::int as n, (count(*) filter (where m.flagged))::int as flagged from m group by m.ord, m.variant
+)
+select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_text, w.props,
+       st_y(w.at) as lat, st_x(w.at) as lon, x.distance_m, w.last_seen_at,
+       (select sum(t.n)::int from t where t.ord = k.ord) as total,
+       (select jsonb_object_agg(t.variant, t.n) filter (where t.variant is not null) from t where t.ord = k.ord) as variants, x.parts_in,
+       case when k.flag is null then null else (select sum(t.flagged)::int from t where t.ord = k.ord) end as flagged` + outer + `
+  from unnest((select $3::text[]), (select $5::int[]), (select $7::text[]), (select $8::boolean[]), (select $10::text[]))
+       with ordinality as k(kind, lim, prefer, one_per_name, flag, ord)
   cross join lateral (
-    with m as (
-      select w.source_feed, w.feature_id, w.variant, w.name, w.ref, w.detail_text, w.props, w.last_seen_at,
-             st_closestpoint(w.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)) as at,
-             st_distance(w.geom::geography, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography) as distance_m,
-             case when k.count_parts
-                  then (select count(*)::int from st_dump(w.geom) d where st_dwithin(d.geom::geography, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, k.radius_m))
-                  else 1 end as parts_in
-        from road_context_features w
-       where w.closed_at is null and w.answerable
-         and w.kind = k.kind
-         and w.source_feed = any((` + openFamilies("(select $11::text[])") + `)::text[])
-         and w.geom && st_expand(st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326), k.radius_m / 111320.0 / greatest(cos(radians((select $2::float8))), 0.2))
-         and st_dwithin(w.geom::geography, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, k.radius_m)
-         and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
-         and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
-         and exists (select 1 from feed_checks c
-                      where c.feed_key = w.source_feed
-                        and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))
-    ),
-    n as (
-      select distinct on (case when k.one_per_name then m.name else m.source_feed || ':' || m.feature_id end)
-             m.source_feed, m.feature_id, m.variant, m.name, m.ref, m.detail_text, m.props, m.last_seen_at, m.at, m.distance_m, m.parts_in
+    with d as (
+      select distinct on (m.name) m.source_feed, m.feature_id, m.variant, m.distance_m, m.parts_in
         from m
-       order by case when k.one_per_name then m.name else m.source_feed || ':' || m.feature_id end,
-                (m.variant is not distinct from k.prefer) desc, m.distance_m, m.props->>'valid_to' desc nulls first, m.source_feed, m.feature_id
+       where m.ord = k.ord and k.one_per_name
+       order by m.name, (m.variant is not distinct from k.prefer) desc, m.distance_m, m.valid_to desc nulls first, m.source_feed, m.feature_id
     )
-    select n.source_feed, n.feature_id, n.variant, n.name, n.ref, n.detail_text, n.props, n.last_seen_at, n.at, n.distance_m, n.parts_in,
-           (select sum(m.parts_in)::int from m) as total,
-           (select jsonb_object_agg(v.variant, v.n) from (select variant, sum(parts_in)::int as n from m group by variant) v) as variants,
-           case when k.flag is null then null else (select count(*)::int from m where m.props->>k.flag = 'true') end as flagged` + inner + `
-      from n
-     order by (n.variant is not distinct from k.prefer) desc, n.distance_m, n.source_feed, n.feature_id
-     limit k.lim
+    select l.source_feed, l.feature_id, l.variant, l.distance_m, l.parts_in` + inner + `
+      from (select n.source_feed, n.feature_id, n.variant, n.distance_m, n.parts_in
+              from (select d.source_feed, d.feature_id, d.variant, d.distance_m, d.parts_in from d
+                    union all
+                    select m.source_feed, m.feature_id, m.variant, m.distance_m, m.parts_in from m where m.ord = k.ord and not k.one_per_name) n
+             order by (n.variant is not distinct from k.prefer) desc, n.distance_m, n.source_feed, n.feature_id
+             limit k.lim) l
   ) x
+  cross join lateral (
+    select w.name, w.ref, w.detail_text, w.props, w.last_seen_at, st_closestpoint(w.geom, ` + point + `) as at
+      from road_context_features w
+     where w.source_feed = x.source_feed and w.feature_id = x.feature_id
+    offset 0
+  ) w
  order by k.ord, (x.variant is not distinct from k.prefer) desc, x.distance_m, x.source_feed, x.feature_id`
 }
 

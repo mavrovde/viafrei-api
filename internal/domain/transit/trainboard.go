@@ -3,11 +3,13 @@ package transit
 import (
 	"slices"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
-// TrainBoardFamily is the one family a train board is of: DB Timetables,
-// CC BY 4.0. No share-alike family is ever blended into a board.
-const TrainBoardFamily = "db_timetables"
+// TrainBoardFamily is the one family a train board is of, empty when none is
+// registered. No share-alike family is ever blended into a board.
+func TrainBoardFamily() string { return answers.First(answers.ReadTrainBoard) }
 
 // TrainBoardFreshS is how old, in seconds, a stored board may be and still be served:
 // the MCP server's own cache lifetime of the DB Timetables changes it read

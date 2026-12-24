@@ -5,14 +5,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
-// SurveyOrder are the step-free surveys of a stop (the DL-DE surveys the
-// platform keeps by stop DHID), in the order a stop's survey is taken from:
-// a railway station's survey before a stop's, then the city surveys. A
-// stop several surveys list is said once, by the first, and every survey
-// listing it is credited (the platform's stepFreeShown and SURVEY_ORDER).
-var SurveyOrder = []string{"bfrk_spnv", "bfrk_oepnv", "dresden_bf_haltestellen", "muenster_bf_haltestellen", "vbb_haltestellenzugaenge"}
+// A stop's survey is taken from the step-free surveys (kept by stop DHID) by
+// their rank, a fact of each: a railway station's survey before a stop's, then
+// the city surveys. A stop several surveys list is said once, by the first,
+// and every survey listing it is credited.
 
 // SurveyRow is what one survey counted at one stop DHID: lifts, ramps,
 // platforms with a tactile guidance strip, the platforms by boarding class
@@ -77,19 +77,14 @@ func StopDHIDs(s NearStop) []string {
 	return slices.Compact(out)
 }
 
-// surveyRank is family's place in SurveyOrder; a family it does not name
-// comes after every survey it names.
-func surveyRank(family string) int {
-	if i := slices.Index(SurveyOrder, family); i >= 0 {
-		return i
-	}
-	return len(SurveyOrder)
-}
+// surveyRank is family's place among the surveys; one that states none comes
+// after every survey that does.
+func surveyRank(family string) int { return answers.Of(family).Rank }
 
 // StopSurvey is the survey a stop of the DHIDs shows from rows (every
 // survey row read for the answer's stops) and the surveys to credit for it:
 // of the rows filed under the stop's DHIDs that count anything, the first
-// by SurveyOrder, then by DHID; credited are the surveys of those rows that
+// by rank, then by DHID; credited are the surveys of those rows that
 // also list the shown row's DHID. Nil and none when no row counts anything:
 // the survey is then silent, never "no lift".
 func StopSurvey(dhids []string, rows []SurveyRow) (*Survey, []string) {

@@ -4,12 +4,19 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -81,6 +88,30 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 	if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 2 || len(got.Cameras) != 1 || got.CamerasTotal != 2 || got.Rows[1].Total != 2 {
 		t.Errorf("limit %+v %v", got, err)
 	}
+	// One street, however its name is written: its total counts it alone,
+	// and the other kinds hold none of that name.
+	for _, asked := range []string{"Gasse", "GÄSSE", " gasse "} {
+		q := contextQuery(now)
+		q.Street, q.Limit = asked, 1
+		if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 1 || got.Rows[0].ID != "w3" || got.Rows[0].Total != 1 || len(got.Cameras) != 1 {
+			t.Errorf("street %q: %+v %v", asked, got, err)
+		}
+	}
+	q = contextQuery(now)
+	for _, asked := range []string{"Gass", "..", "Ring 1"} {
+		q.Street = asked
+		if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 0 {
+			t.Errorf("street %q: %+v %v", asked, got, err)
+		}
+	}
+	// The statement folds a name as places.StreetFold does.
+	for _, name := range []string{"Königstr.", "Am Straßenbahnhof", "Groß-Gerauer Str", "Café Allée 5", "Str. des 17. Juni"} {
+		var folded string
+		ownerOf(t, cp, `select `+store.StreetFoldOf(`'`+name+`'::text`), &folded)
+		if folded != places.StreetFold(name) {
+			t.Errorf("%s: folded %q, want %q", name, folded, places.StreetFold(name))
+		}
+	}
 	// The cameras' source not checked within three of its cadences.
 	if got, err = st.RoadContext(bounded(t), contextQuery(now.Add(4*time.Hour)), fams); err != nil || len(got.Rows) != 0 || len(got.Cameras) != 0 {
 		t.Errorf("stale %+v %v", got, err)
@@ -93,6 +124,74 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 		_, err := s.RoadContext(ctx, contextQuery(now), fams)
 		return err
 	})
+}
+
+// inventedKindSeed: places of a kind nobody knew when this was built, of two
+// sources, one closed, and one of another such kind.
+var inventedKindSeed = []string{
+	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) select k, 'p', k, (select licence_id from public.feed_catalog limit 1), 3600
+	   from unnest(array['invented-ranks', 'invented-stands']) k on conflict (feed_key) do update set cadence_s = 3600, closed_at = null`,
+	`insert into control.feed_state (ledger, key, updated_at, last_success_at) select 'feed', k, now(), now() from unnest(array['invented-ranks', 'invented-stands']) k
+	   on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
+	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, detail_text, props, geom, anchor, content_hash, first_seen_at, last_seen_at, closed_at)
+	 select v.f, 'p', v.id, v.kind, v.variant, 'Platz', 'vier Taxis', '{}', g.g, g.g, v.id, now(), now(), v.closed
+	   from (values ('invented-ranks', 'r1', 'invented_rank', 'covered', 0.001, null::timestamptz), ('invented-ranks', 'r2', 'invented_rank', 'plain', 0.002, null), ('invented-ranks', 'r3', 'invented_rank', 'plain', 0.0001, now()),
+	                ('invented-ranks', 'p1', 'invented_pump', 'plain', 0.001, null), ('invented-stands', 's1', 'invented_rank', 'plain', 0.004, null)) v(f, id, kind, variant, d, closed)
+	  cross join lateral (select st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326) g) g`,
+}
+
+// TestAKindNobodyKnewIsAnsweredFromItsFacts: nothing but the source's facts
+// names the kind. Its rows are read nearest first, whatever their variant,
+// within the radius asked; and once the source is held neither its rows are
+// given nor is it one whose kinds are.
+func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	req.Covers(t, "FR-ROAD-002", "SEC-030")
+	st, cp := private(t, inventedKindSeed...)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
+	var set *answers.Set
+	st.WithAnswers(func(s *answers.Set) { set = s })
+	const source = "invented-ranks"
+	// ask states one fact of the source, and gives the kinds of the open
+	// source and the rows read.
+	ask := func(path, value string) (kinds, rows []string) {
+		t.Helper()
+		stateFacts(t, cp, source, path, value)
+		ownerExec(t, cp, `update public.source_facts set facts = facts || '{"kinds": [{"kind": "invented_rank", "names": {"de": "Stand"}, "radius_m": 300}, {"kind": "invented_pump", "names": {"de": "Pumpe"}}]}' where source_id = '`+source+`'`)
+		reg, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range reg {
+			if r.Family == source && r.Open() {
+				for _, k := range set.PlaceKinds(source) {
+					kinds = append(kinds, k.Kind+" "+k.Names["de"])
+				}
+			}
+		}
+		got, err := st.RoadContext(bounded(t), roads.ContextQuery{At: contextAt, Now: time.Now(), Limit: 5, CameraM: 5000,
+			Rules: []roads.ContextNearRule{{Kind: "invented_rank", RadiusM: 300, Limit: 1, Nearest: true}, {Kind: "invented_pump", RadiusM: 500, Nearest: true}}}, []string{source, "invented-stands"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range got.Rows {
+			rows = append(rows, r.ID)
+			if *r.Detail != "vier Taxis" || r.Kind == "invented_rank" && r.Total != 2 {
+				t.Errorf("row %+v", r)
+			}
+		}
+		return kinds, rows
+	}
+	// The nearest stands first: no variant leads.
+	if kinds, rows := ask("{display,shown}", "true"); !slices.Equal(kinds, []string{"invented_rank Stand", "invented_pump Pumpe"}) || !slices.Equal(rows, []string{"r1", "p1"}) {
+		t.Errorf("open: %q %q", kinds, rows)
+	}
+	for _, held := range [][2]string{{"{display,shown}", "false"}, {"{display,hold_reason}", `"some_reason"`}, {"{display,terms_gate}", `"some-terms-1"`}, {"{display,audience}", `"own"`},
+		{"{display,origin_restriction}", `"some_police"`}, {"{licence,use_classes}", `["consumer"]`}} {
+		if kinds, rows := ask(held[0], held[1]); len(kinds)+len(rows) > 0 {
+			t.Errorf("%s: %q %q", held[0], kinds, rows)
+		}
+	}
 }
 
 // forecastSeed: facility 1 with two editions of the weekday and one Sunday
@@ -153,5 +252,107 @@ func TestParkingForecastReadsTheEditionsInForce(t *testing.T) {
 	failEnds(t, fst, f, "ParkingForecast", func(ctx context.Context, s *store.Store) error {
 		_, err := s.ParkingForecast(ctx, ids, "weekday", []string{"fc_test"}, now)
 		return err
+	})
+}
+
+// crowdedBudget bounds one read of the road context at the most crowded
+// place.
+const crowdedBudget = 500 * time.Millisecond
+
+// planNodes calls each on every node of a JSON plan.
+func planNodes(plan any, each func(map[string]any)) {
+	switch v := plan.(type) {
+	case []any:
+		for _, e := range v {
+			planNodes(e, each)
+		}
+	case map[string]any:
+		each(v)
+		for _, e := range v {
+			planNodes(e, each)
+		}
+	}
+}
+
+// TestTheRoadContextOfACrowdedPlaceIsReadInTime: with every kind that has a
+// rule and ten that have none, asked 10 km around, and 5,000 wide rows of
+// each there, the surroundings are read once, by the index of the places, no
+// sort goes to disk, and the read is within its budget. The rows are planted
+// with the row triggers off: those take longer than the rows.
+func TestTheRoadContextOfACrowdedPlaceIsReadInTime(t *testing.T) {
+	const statement, table, index = "api_road_context_near", "road_context_features", "road_context_features_answerable_geom"
+	q := contextQuery(time.Now())
+	q.At = geo.Point{Lat: 53.55, Lon: 9.99}
+	for i := range 10 {
+		q.Rules = append(q.Rules, roads.ContextNearRule{Kind: fmt.Sprintf("open_%d", i), RadiusM: 10000, Nearest: true})
+	}
+	var kinds []string
+	for _, r := range q.Rules {
+		kinds = append(kinds, r.Kind)
+	}
+	st, cp := private(t,
+		`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) select 'crowd', 'p', 'crowd', licence_id, 3600 from public.feed_catalog limit 1`,
+		`insert into control.feed_state (ledger, key, updated_at, last_success_at) values ('feed', 'crowd', now(), now())`,
+		`set session_replication_role = replica`,
+		`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, detail_text, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+		 select 'crowd', 'p', k.kind || i, k.kind, coalesce('{"detour": ["motor_vehicles", "cars"], "motorway_detour": ["signed", "signed"], "winter_service": ["priority_1", "priority_2"], "loading_zone": ["load_deliver", "alternating"], "pedestrian_zone_access": ["pedestrian_zone", "no_entry"], "traffic_signal": ["acoustic", "plain"], "signal_installation": ["junction", "other"], "border_crossing": ["federal", "other"]}'::jsonb -> k.kind ->> (i % 3 = 0)::int, case when i % 3 = 0 then 'covered' else 'plain' end), 'Platz ' || i, repeat('x', 60), jsonb_build_object('note', repeat('y', 200)), g.g, g.g, k.kind || i, now(), now()
+		   from unnest('{`+strings.Join(kinds, ",")+`}'::text[]) k(kind) cross join generate_series(1, 5000) i
+		  cross join lateral (select st_setsrid(st_makepoint(9.99 + ((i % 71) - 35) * 0.003, 53.55 + ((i % 73) - 36) * 0.0018), 4326) g) g`,
+		`reset session_replication_role`,
+		`analyze public.road_context_features`) //nolint:misspell // the SQL keyword
+	reads := store.NamedReads()
+	at := slices.IndexFunc(reads, func(r store.NamedRead) bool { return r.Name == statement })
+	if at < 0 {
+		t.Fatal("no such statement: " + statement)
+	}
+	t.Run("listed", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-002")
+		got, err := st.RoadContext(bounded(t), q, []string{"crowd"})
+		if err != nil || len(got.Rows) != q.Limit*len(q.Rules) {
+			t.Fatalf("%d rows listed of %d kinds: %v", len(got.Rows), len(q.Rules), err)
+		}
+	})
+	t.Run("planned", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-002")
+		ctx := bounded(t)
+		conn, err := pgx.Connect(ctx, cp.ReaderURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = conn.Close(t.Context()) })
+		best := time.Hour
+		// twice: the first read warms the pages of the table
+		for range 2 {
+			var raw []byte
+			if err := conn.QueryRow(ctx, "explain (analyze, timing off, format json) "+reads[at].SQL, store.RoadContextArgs(q, []string{"crowd"})...).Scan(&raw); err != nil { //nolint:misspell // the SQL keyword
+				t.Fatal(err)
+			}
+			var plan []struct {
+				Plan any     `json:"Plan"`
+				Ms   float64 `json:"Execution Time"`
+			}
+			if err := json.Unmarshal(raw, &plan); err != nil || len(plan) != 1 {
+				t.Fatal(err, len(plan))
+			}
+			passes := 0
+			planNodes(plan[0].Plan, func(n map[string]any) {
+				switch {
+				case n["Relation Name"] == table && n["Node Type"] == "Seq Scan":
+					t.Errorf("%s is read whole", table)
+				case n["Index Name"] == index:
+					passes += int(n["Actual Loops"].(float64))
+				case n["Sort Space Type"] == "Disk":
+					t.Errorf("a sort of %v kB on disk by %v", n["Sort Space Used"], n["Sort Key"])
+				}
+			})
+			if passes != 1 {
+				t.Errorf("%s is read %d times", index, passes)
+			}
+			best = min(best, time.Duration(plan[0].Ms*float64(time.Millisecond)))
+		}
+		t.Logf("%d kinds of 5,000 rows: %v", len(kinds), best)
+		if best > crowdedBudget {
+			t.Errorf("the read took %v, over %v", best, crowdedBudget)
+		}
 	})
 }

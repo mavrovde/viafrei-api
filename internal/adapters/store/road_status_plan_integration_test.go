@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -40,15 +41,17 @@ func TestRoadStatusPlannedPayloadOnce(t *testing.T) {
 	}
 	defer func() { _ = conn.Close(ctx) }()
 	arr := func(l []string) string { return `'{` + strings.Join(l, ",") + `}'` }
+	c := answers.Current().Copies()
 	var raw []byte
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "prepare rp(text[], timestamptz, timestamptz, text[], int, float8, float8, float8, text[], text[], text[], text[], text[]) as "+sql); err != nil {
+		if _, err := tx.Exec(ctx, "prepare rp(text[], timestamptz, timestamptz, text[], int, float8, float8, float8, text[], text[], text[], text[], text[], text[], text[], text[], text[], text[], text[]) as "+sql); err != nil {
 			return err
 		}
 		// EXECUTE takes no bound parameters: the arguments are literals.
-		return tx.QueryRow(ctx, fmt.Sprintf("explain (verbose, format json) execute rp('{A3}', now(), now() + interval '3 days', %s, 10, null, null, null, '{A3}', %s, %s, %s, %s)",
-			arr(roads.RoadStatusFamilies), arr(roads.RoadStatusClosesTextFamilies), arr(roads.RoadStatusMessageFamilies),
-			arr(roads.RoadStatusPlanFamilies), arr(roads.RoadStatusProgrammeFamilies))).Scan(&raw)
+		return tx.QueryRow(ctx, fmt.Sprintf("explain (verbose, format json) execute rp('{A3}', now(), now() + interval '3 days', %s, 10, null, null, null, '{A3}', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+			arr(roads.RoadStatusFamilies()), arr(roads.RoadStatusClosesTextFamilies()), arr(roads.RoadStatusMessageFamilies()),
+			arr(roads.RoadStatusPlanFamilies()), arr(roads.RoadStatusProgrammeFamilies()),
+			arr(c.Placed), arr(c.Linked), arr(c.Source), arr(c.Of), arr(c.By), arr(roads.PlansOnlyFamilies()))).Scan(&raw)
 	})
 	if err != nil {
 		t.Fatal(err)

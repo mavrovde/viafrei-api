@@ -447,7 +447,7 @@ func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []trans
 func (s *Service) stopSurveys(ctx context.Context, reg []access.Terms, gate access.Gate, bs []transit.StopBoard) ([]string, bool, error) {
 	var answering, dhids []string
 	for _, t := range reg {
-		if slices.Contains(transit.SurveyOrder, t.Family) {
+		if slices.Contains(t.Rows, access.RowsStopSurvey) {
 			answering = append(answering, t.Family)
 		}
 	}

@@ -1,6 +1,7 @@
 package roads
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -16,8 +17,8 @@ func TestWebcamsOf(t *testing.T) {
 	fresh, old := now.Add(-10*time.Minute), now.Add(-2*time.Hour)
 	f := func(x float64) *float64 { return &x }
 	rows := []WebcamRow{
-		{ID: "a", Label: "near", Location: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 5},
-		{ID: "b", Label: "far", Location: geo.Point{Lat: 48.0, Lon: 11.0}, DistanceM: 900},
+		{Family: "cams", ID: "a", Label: "near", Location: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 5},
+		{Family: "cams", ID: "b", Label: "far", Location: geo.Point{Lat: 48.0, Lon: 11.0}, DistanceM: 900},
 	}
 	exits := []Junction{{ID: "j1", Name: "Moorfleet", Lat: 53.51, Lon: 10.0}}
 	for _, c := range []struct {
@@ -35,7 +36,8 @@ func TestWebcamsOf(t *testing.T) {
 		{"never checked", &ampel.Confirmation{IntervalS: f(600)}, rows, OutcomeUnavailable},
 		{"no ledger", nil, rows, OutcomeUnavailable},
 	} {
-		w := WebcamsOf(WebcamsRead{Rows: c.rows, Check: c.check, Exits: exits}, now)
+		w := WebcamsOf(WebcamsRead{Rows: append(slices.Clone(c.rows), WebcamRow{Family: "unchecked", ID: "u"}),
+			Checks: map[string]*ampel.Confirmation{"cams": c.check, "unchecked": nil}, Exits: exits}, now)
 		if w.Outcome != c.want || w.Items == nil {
 			t.Errorf("%s: %+v", c.name, w)
 			continue
@@ -46,5 +48,11 @@ func TestWebcamsOf(t *testing.T) {
 		if c.want == OutcomeOK && (len(w.Items) != 2 || w.Items[0].Junction == nil || w.Items[0].Junction.Name != "Moorfleet" || w.Items[1].Junction != nil || w.CheckedAt != c.check.At) {
 			t.Errorf("%s: placed %+v", c.name, w.Items)
 		}
+	}
+	// of two sources the one checked longest ago says when the list was checked
+	older := now.Add(-20 * time.Minute)
+	w := WebcamsOf(WebcamsRead{Rows: rows, Checks: map[string]*ampel.Confirmation{"cams": {At: &fresh, IntervalS: f(600)}, "more": {At: &older, IntervalS: f(600)}}}, now)
+	if len(w.Items) != 2 || *w.CheckedAt != older || !slices.Equal(w.Families, []string{"cams", "more"}) {
+		t.Errorf("two sources: %+v", w)
 	}
 }

@@ -416,7 +416,7 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 			q.Set(langParameter, l)
 		}
 		// a card of provider messages is asked in the page's own language
-		if l, ok := features.MessageLanguageOf(ctx); ok && slices.Contains(SiteLanguageOperations, c.op) {
+		if l, ok := features.MessageLanguageOf(ctx); ok && ownPageLanguage(c.op, l) {
 			q.Set(langParameter, l)
 		}
 		path := strings.Replace(c.path, "{placeId}", in.Place, 1)

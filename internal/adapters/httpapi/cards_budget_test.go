@@ -69,16 +69,18 @@ func TestATimeBudgetOutOfBoundsIsRefused(t *testing.T) {
 	short.Deadline.Request = time.Second
 	least := config.Defaults()
 	least.Compose.CardsTimeMin = 350 * time.Millisecond
+	// One handler for each configuration: building one is what takes time.
+	usual, shortest, floored := featureHandler(t, config.Defaults(), everyAnswer(), nil), featureHandler(t, short, everyAnswer(), nil), featureHandler(t, least, everyAnswer(), nil)
 	for _, c := range []struct {
-		cfg    *config.Config
+		h      http.Handler
 		budget string
 		status int
 	}{
-		{config.Defaults(), "200", 200}, {config.Defaults(), "2000", 200}, {config.Defaults(), "199", 400}, {config.Defaults(), "2001", 400},
-		{config.Defaults(), "0", 400}, {config.Defaults(), "-500", 400}, {config.Defaults(), "500.5", 400}, {config.Defaults(), "soon", 400}, {config.Defaults(), "", 400},
-		{short, "1000", 200}, {short, "1001", 400}, {least, "400", 200}, {least, "399", 400},
+		{usual, "200", 200}, {usual, "2000", 200}, {usual, "199", 400}, {usual, "2001", 400},
+		{usual, "0", 400}, {usual, "-500", 400}, {usual, "500.5", 400}, {usual, "soon", 400}, {usual, "", 400},
+		{shortest, "1000", 200}, {shortest, "1001", 400}, {floored, "400", 200}, {floored, "399", 400},
 	} {
-		w := do(t, featureHandler(t, c.cfg, everyAnswer(), nil), http.MethodGet, "/v1/place-cards?at=52.52,13.405&time_budget_ms="+c.budget, bearer)
+		w := do(t, c.h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&time_budget_ms="+c.budget, bearer)
 		if c.status == http.StatusOK {
 			if w.Code != http.StatusOK {
 				t.Errorf("%q: %d %s", c.budget, w.Code, w.Body)

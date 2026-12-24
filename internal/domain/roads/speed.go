@@ -95,8 +95,11 @@ func PlaceCameras(cs []SpeedCamera, exits []Junction) []PlacedCamera {
 type SpeedCameras struct {
 	Official      []SpeedCamera
 	OfficialTotal int
-	OSM           []SpeedCamera
-	OSMTotal      int
+	// OfficialWithoutPoint are those of OfficialTotal that have no point: a
+	// street of a town's list, which no map shows.
+	OfficialWithoutPoint int
+	OSM                  []SpeedCamera
+	OSMTotal             int
 }
 
 // The notice every speed-camera answer carries as a condition, as the

@@ -43,6 +43,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/invariant"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -115,7 +116,7 @@ func serve(environ []string, stderr io.Writer) int {
 	}
 	defer st.Close()
 	adm := admission.New(wire.AdmissionSettings(cfg), nil)
-	st.WithAdmission(adm).WithSharedBudget(wire.SharedBudget(cfg)).WithLogger(log).WithBreaker(wire.Breaker(cfg, log))
+	st.WithAdmission(adm).WithSharedBudget(wire.SharedBudget(cfg)).WithLogger(log).WithBreaker(wire.Breaker(cfg, log)).WithAnswers((*answers.Set).Take)
 	go st.KeepRegister(ctx)
 	go st.KeepProvenance(ctx)
 	// The versions are read in the background, so no request waits on
@@ -128,6 +129,7 @@ func serve(environ []string, stderr io.Writer) int {
 	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor).WithStopsKeeper(kept.StopsRefreshAt, kept.StopsStaleFor, kept.StopsTimeout).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
 	go st.Keep(ctx, kept.Tick)
 	go st.KeepFeeding(ctx)
+	go st.KeepCovered(ctx)
 	// The per-statement plan statistics: switched off (feature-disabled)
 	// while ops.sample_interval is 0, so Run returns at once.
 	statements := opsstats.New(wire.OpsSettings(cfg), st, nil, log)
@@ -158,7 +160,7 @@ func serve(environ []string, stderr io.Writer) int {
 		log.Warn("locateSpot is switched off: the reader session may log bound values (log_parameter_max_length, log_parameter_max_length_on_error not both 0)")
 	}
 	bootCancel()
-	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged).WithPunctuality(st, log), cfg.Health.ReadyCacheTTL, time.Now))
+	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged).WithPunctuality(st, log).WithRegister(st, cfg.Health.AnswersWait, time.Now), cfg.Health.ReadyCacheTTL, time.Now))
 	deps := httpapi.Deps{
 		Config:          cfg,
 		Readiness:       ready,

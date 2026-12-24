@@ -26,7 +26,7 @@ import (
 func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 	st, pdb := private(t)
 	var logs syncBuffer
-	st.WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 	st.WithFeedingSnapshot(0, time.Hour) // read every time; holdings answer for an hour
 	read := func() []string {
 		t.Helper()
@@ -88,7 +88,7 @@ func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 		v, _ := plan[0]["Execution Time"].(float64)
 		return v
 	}
-	rowsMs, holdingsMs := ms(rowsSQL), ms(holdingsSQL, time.Now().Add(-time.Hour))
+	rowsMs, holdingsMs := ms(rowsSQL, "{}"), ms(holdingsSQL, time.Now().Add(-time.Hour), "{}")
 	t.Logf("the families' read: from the rows %.2f ms, from the holdings %.2f ms", rowsMs, holdingsMs)
 	if holdingsMs >= 10 {
 		t.Errorf("the holdings' read took %.2f ms, want < 10", holdingsMs)

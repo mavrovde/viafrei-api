@@ -50,11 +50,10 @@ func AuthSettings(cfg *config.Config) auth.Settings {
 // FeatureSettings reads the settings of the feature use cases.
 func FeatureSettings(cfg *config.Config) features.Settings {
 	return features.Settings{
-		Language:             Language,
-		PlacesLargest:        cfg.Pagination.PlacesLargest,
-		UntranslatedFamilies: cfg.Translation.UntranslatedFamilies,
-		StreetNearM:          float64(cfg.Translation.StreetNearM),
-		StreetReads:          cfg.Translation.StreetReads,
+		Language:      Language,
+		PlacesLargest: cfg.Pagination.PlacesLargest,
+		StreetNearM:   float64(cfg.Translation.StreetNearM),
+		StreetReads:   cfg.Translation.StreetReads,
 		Early: features.EarlySettings{Languages: cfg.Translation.EarlyLanguages, Every: cfg.Translation.EarlyEvery, Window: cfg.Translation.EarlyWindow,
 			Messages: cfg.Translation.EarlyMessages, Memory: cfg.Translation.EarlyLanguageMemory},
 		PartDeadline:         cfg.Compose.PartDeadline,
@@ -72,10 +71,8 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		},
 		Around: roads.AroundSettings{OnRoadM: float64(cfg.Roads.AroundOnRoadM), ReachM: float64(cfg.Roads.AroundReachM), IPAreaM: float64(cfg.Roads.AroundIPAreaM), ListMax: cfg.Roads.AroundListMax,
 			LineMarginKm: float64(cfg.Roads.AroundLineMarginKm), VG250BelowKm: float64(cfg.Roads.AroundVG250BelowKm), TownsMax: cfg.Roads.AroundTownsMax},
-		Spot:            SpotRules(cfg.Spot),
-		MotorwayFuelMax: cfg.Fuel.MotorwayMax,
-		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
-			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},
+		Spot:              SpotRules(cfg.Spot),
+		MotorwayFuelMax:   cfg.Fuel.MotorwayMax,
 		MaxWarnings:       cfg.Weather.MaxWarnings,
 		LookAhead:         cfg.Weather.LookAhead,
 		MotorwayLookAhead: cfg.Weather.MotorwayLookAhead,

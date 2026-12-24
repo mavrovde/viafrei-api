@@ -8,6 +8,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -89,6 +90,16 @@ type Conditions struct {
 	// number gives it; nil for an area or a key that may read none of its
 	// sources.
 	RoadStatus *roads.RoadStatusAnswer
+	// Missing are the roads sources the key may read that the answer may
+	// lack: how they are answered is lost from the database
+	// (answers.Set.Unplaced). The lamp's sight is then limited.
+	Missing []string
+}
+
+// missingOf are the sources of permitted that the answer read as answer says
+// may lack (answers.Set.Unplaced).
+func missingOf(answer string, permitted []string) []string {
+	return slices.DeleteFunc(answers.Current().Unplaced(answer), func(f string) bool { return !slices.Contains(permitted, f) })
 }
 
 // sights are the sight of every group the lamp reads (ampelOf's sight):
@@ -116,7 +127,7 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 		}
 		out = append(out, ampel.SightEntry{Group: roads.GroupRoads, State: s, Family: f})
 	}
-	if partial {
+	if partial || len(missingOf(answers.ReadRoadStatus, fams.Roads)) > 0 {
 		out = append(out, ampel.SightEntry{Group: roads.GroupRoads, State: ampel.SightMissing})
 	}
 	if ahead {
@@ -145,16 +156,16 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 // and warning in the scope with the sight of every group read.
 //
 // An answer over a window ahead (ahead) reads only the families of planned
-// works asked about (planned: Settings.PlannedWorks of the road's class or
+// works asked about (planned: PlannedWorksOf of the road's class or
 // of a place) and no weather warning, as the platform's roadworks-ahead
 // answer reads the planned works of the road's class, or of a place, alone;
 // its lamp sees those families alone.
-func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned []string, place string, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
+func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned func([]access.Terms) []string, place string, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Conditions{}, err
 	}
-	fams, partial, weatherRead, err := roadFamilies(reg, gate, ahead, planned)
+	fams, partial, weatherRead, err := roadFamilies(reg, gate, ahead, planned(reg))
 	if err != nil {
 		return Conditions{}, err
 	}
@@ -234,6 +245,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 			ChangesAt: p.ChangesAt(at)},
 		Lamp: acc.Lamp, Reason: acc.Reason, Reasons: acc.Reasons, Sight: acc.Sight, Read: fams, Covering: p.Covering,
 		Counts: p.Counts, Elsewhere: p.Elsewhere, Motorways: p.Motorways, Stamps: roads.Stamps(attributed, p.Confirmations), Police: roads.PoliceCountsOf(p.Messages),
+		Missing: missingOf(answers.ReadRoadStatus, permitted),
 	}, nil
 }
 
@@ -311,7 +323,8 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		return Conditions{}, err
 	}
 	q.Road = road.Ref
-	c, err := s.conditions(ctx, key, q.Ahead, s.set.PlannedWorks.OnRoad(road.Class), "", func(fams roads.Families, now time.Time) (roads.Page, error) {
+	onRoad := func([]access.Terms) []string { return PlannedWorksOf(answers.Current()).OnRoad(road.Class) }
+	c, err := s.conditions(ctx, key, q.Ahead, onRoad, "", func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsOnRoad(ctx, q, fams, now)
 	})
 	if err != nil {
@@ -397,7 +410,7 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 	if err != nil {
 		return nil, err
 	}
-	permitted := slices.DeleteFunc(append(slices.Clone(roads.RoadStatusFamilies), roads.StrategyFamilies...), func(f string) bool { return !gate.Permits(f) })
+	permitted := slices.DeleteFunc(append(slices.Clone(roads.RoadStatusFamilies()), roads.StrategyFamilies()...), func(f string) bool { return !gate.Permits(f) })
 	until := time.Time{}
 	if q.Ahead {
 		until = q.Until
@@ -430,13 +443,14 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 // (FR-ROAD-006), with the lamp over every situation in the scope and every
 // weather warning in force there, as a Land's answer (q.State) has it.
 func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (Conditions, error) {
-	planned := s.set.PlannedWorks.Place
+	works := PlannedWorksOf(answers.Current())
+	planned := works.Around
 	if q.State != "" {
-		planned = s.set.PlannedWorks.InLand(q.Classes)
+		planned = func([]access.Terms) []string { return works.InLand(q.Classes) }
 	}
 	return s.conditions(ctx, key, q.Ahead, planned, q.Place, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		if q.State != "" {
-			fams.MotorwayPlans = s.set.PlannedWorks.Motorway
+			fams.MotorwayPlans = works.Motorway
 		}
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)
 	})

@@ -251,7 +251,7 @@ var (
          coalesce(lower(w.x), e.overall_start) as window_from,
          case when w.x is null then e.overall_end else upper(w.x) end as window_to,
          (count(*) over (partition by e.road_number))::int as on_road,
-         `+wordsPhase("told", "coalesce(lower(w.x), e.overall_start)", "case when w.x is null then e.overall_end else upper(w.x) end", "$3::timestamptz")+` as words_phase
+         case when e.payload #> '{situationExtension,0,situationExtended,0,overallSituation,0}' is null then `+wordsPhase("told", "coalesce(lower(w.x), e.overall_start)", "case when w.x is null then e.overall_end else upper(w.x) end", "$3::timestamptz")+` end as words_phase
     from road_events e
     left join lateral (`+recordTold("e", "e.payload", "$3::timestamptz")+`) told on true
     cross join lateral (

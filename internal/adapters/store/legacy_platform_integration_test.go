@@ -1872,7 +1872,7 @@ cross join lateral (` + site + `) b`
          coalesce(lower(w.x), e.overall_start) as window_from,
          case when w.x is null then e.overall_end else upper(w.x) end as window_to,
          (count(*) over (partition by e.road_number))::int as on_road,
-         ` + legacyWordsPhase("coalesce(lower(w.x), e.overall_start)", "case when w.x is null then e.overall_end else upper(w.x) end", "$3::timestamptz") + ` as words_phase
+         case when not jsonb_path_exists(e.payload, '$.situationExtension[0].situationExtended[0].overallSituation[0]') then ` + legacyWordsPhase("coalesce(lower(w.x), e.overall_start)", "case when w.x is null then e.overall_end else upper(w.x) end", "$3::timestamptz") + ` end as words_phase
     from (SELECT id,
     feed_key,
     source_id,
@@ -3039,7 +3039,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
      limit 1) x
   ), '{}'::jsonb)) end as entry_facts,
          r.windows,
-         case when r.feed_key <> all($6::text[]) then ` + legacyWordsPhase("r.window_from", "r.window_to", "$3::timestamptz") + ` end as words_phase
+         case when r.feed_key <> all($6::text[]) and not jsonb_path_exists(dp.p, '$.situationExtension[0].situationExtended[0].overallSituation[0]') then ` + legacyWordsPhase("r.window_from", "r.window_to", "$3::timestamptz") + ` end as words_phase
     from (
       select e.feed_key, e.source_id, e.publication_id, e.road_number, e.event_type,
              e.referent_from, e.referent_to, e.payload, e.overall_start, e.entry_static, e.overall_end, e.valid_windows,

@@ -204,7 +204,9 @@ func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 // a road's status) tells it by the record the situation read tells it by, with
 // the times of that phase and whether it is in force, in whatever order the
 // publisher lists its phases; a work of one phase, and one whose phase is all
-// of it, has its own times alone.
+// of it, has its own times alone. Where the publisher states the works as a
+// whole beside its phases, the plans say the whole's words and no phase; the
+// words read from a phase keep its times.
 func TestEveryReadTellsAWorkByItsPhase(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	hour := func(h int) time.Time { return now.Add(time.Duration(h) * time.Hour) }
@@ -227,8 +229,9 @@ func TestEveryReadTellsAWorkByItsPhase(t *testing.T) {
 		"123": {[]string{ended, during, ahead}, inForce}, "132": {[]string{ended, ahead, during}, inForce}, "213": {[]string{during, ended, ahead}, inForce},
 		"231": {[]string{during, ahead, ended}, inForce}, "312": {[]string{ahead, ended, during}, inForce}, "321": {[]string{ahead, during, ended}, inForce},
 		"between": {[]string{ended, ahead}, next}, "between-resorted": {[]string{ahead, ended}, next},
-		"one":   {[]string{during}, told{name: "Bauphase zwei"}},
-		"whole": {[]string{record("Bauphase lang", -90, 90), record("", 60, 90)}, told{name: "Bauphase lang"}},
+		"overall": {[]string{ended, during, ahead}, inForce},
+		"one":     {[]string{during}, told{name: "Bauphase zwei"}},
+		"whole":   {[]string{record("Bauphase lang", -90, 90), record("", 60, 90)}, told{name: "Bauphase lang"}},
 	}
 	seed := slices.Clone(plansSeed)
 	seed = append(seed, `select vf_test.ensure_day('public.autobahn_events', now())`,
@@ -236,10 +239,14 @@ func TestEveryReadTellsAWorkByItsPhase(t *testing.T) {
 		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, geom, extent, raw, raw_hash, source)
 		 values (now() - interval '1 minute', 'A101', 'warning', 'w1', 'A101 | Hinweis', 'SRID=4326;POINT(12.273215 50.840925)'::geography, '50.84,12.27', '{}', '\x01', 'autobahn')`)
 	for key, w := range works {
+		whole := ""
+		if key == "overall" {
+			whole = `, "situationExtension": [{"situationExtended": [{"overallSituation": [` + record("Gesamte Strecke", -90, 90) + `]}]}]`
+		}
 		seed = append(seed, fmt.Sprintf(`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number,
     overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at, geom)
-  values ('roadworks_akd', 'a', 'phases-%s', 1, '{"situationRecord": [%s]}', 'MaintenanceWorks', 'A101', '%s', '%s', 'roadworks_akd', now(), now(), now(),
-    st_setsrid(st_makepoint(12.273215, 50.840925), 4326))`, key, strings.Join(w.recs, ", "), hour(-90).Format(time.RFC3339), hour(90).Format(time.RFC3339)))
+  values ('roadworks_akd', 'a', 'phases-%s', 1, '{"situationRecord": [%s]%s}', 'MaintenanceWorks', 'A101', '%s', '%s', 'roadworks_akd', now(), now(), now(),
+    st_setsrid(st_makepoint(12.273215, 50.840925), 4326))`, key, strings.Join(w.recs, ", "), whole, hour(-90).Format(time.RFC3339), hour(90).Format(time.RFC3339)))
 	}
 	st, _ := private(t, seed...)
 	fams := []string{"roadworks_akd"}
@@ -255,6 +262,9 @@ func TestEveryReadTellsAWorkByItsPhase(t *testing.T) {
 		}
 		seen[read][key] = true
 		w := works[key].want
+		if key == "overall" && prefix == "" {
+			w = told{name: "Gesamte Strecke"}
+		}
 		if words == nil || *words != prefix+w.name {
 			t.Errorf("%s: %s is told as %v, want %q", read, key, words, prefix+w.name)
 		}

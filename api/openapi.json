@@ -13895,7 +13895,7 @@
           },
           "wordsPhase": {
             "$ref": "#/components/schemas/WordsPhase",
-            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the record is of the whole from and to."
+            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the publisher states the works as a whole beside its phases (the name, place and cause are then the whole's), and when the record is of the whole from and to."
           }
         },
         "required": [
@@ -14214,7 +14214,7 @@
           },
           "wordsPhase": {
             "$ref": "#/components/schemas/WordsPhase",
-            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the record is of the whole window."
+            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the publisher states the works as a whole beside its phases (the name, place and cause are then the whole's), and when the record is of the whole window."
           }
         },
         "required": [

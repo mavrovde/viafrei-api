@@ -109,7 +109,7 @@ type MotorwayPlan struct {
 	Cause      *string     `json:"cause" nullable:"true"`
 	From       *time.Time  `json:"from" nullable:"true"`
 	To         *time.Time  `json:"to" nullable:"true"`
-	WordsPhase *WordsPhase `json:"wordsPhase,omitempty" doc:"The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the record is of the whole from and to."`
+	WordsPhase *WordsPhase `json:"wordsPhase,omitempty" doc:"The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the publisher states the works as a whole beside its phases (the name, place and cause are then the whole's), and when the record is of the whole from and to."`
 }
 
 // MotorwayEntryView is one entry.

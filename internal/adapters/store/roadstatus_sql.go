@@ -327,7 +327,7 @@ var (
      limit 1) x
   ), '{}'::jsonb) || `+worksKindTold+`) end as entry_facts,
          r.windows,
-         case when r.feed_key <> all($6::text[]) then `+wordsPhase("told", "r.window_from", "r.window_to", "$3::timestamptz")+` end as words_phase
+         case when r.feed_key <> all($6::text[]) and dp.p #> '{situationExtension,0,situationExtended,0,overallSituation,0}' is null then `+wordsPhase("told", "r.window_from", "r.window_to", "$3::timestamptz")+` end as words_phase
     from (
       select e.feed_key, e.source_id, e.publication_id, e.road_number, e.event_type,
              `+strategyPayloadColumn+`, e.entry_static, e.overall_end, e.valid_windows,

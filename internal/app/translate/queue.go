@@ -106,6 +106,11 @@ type Settings struct {
 	// OldestEvery is how often the oldest waiting sentence is taken whatever
 	// its rank: one in so many; 0: never.
 	OldestEvery int
+	// RunMost is the most sentences taken in a row in one language while any
+	// of it waits, before the rank chooses the next language: the translator
+	// holds two models and reads another in for longer than a sentence takes
+	// it. 0 or 1: the rank chooses each time.
+	RunMost int
 	// EarlyCalls is the most calls an hour for sentences no answer has
 	// shown yet (Early); 0: none.
 	EarlyCalls int
@@ -182,8 +187,11 @@ type Queue struct {
 	landed               map[string]uint64
 	landings, landedFrom uint64
 	lastModel            string
-	// picks counts the visitors' sentences taken (Settings.OldestEvery).
-	picks     int
+	// runLang is the language whose sentences are being taken, run how many
+	// were in a row (Settings.RunMost), and runs how often one was chosen
+	// (Settings.OldestEvery).
+	runLang   string
+	run, runs int
 	lastFlush time.Time
 	running   int
 	idle      chan struct{}
@@ -624,29 +632,23 @@ func (q *Queue) kick() {
 	}
 }
 
-// pick is, of the waiting jobs of the highest rank not in flight, the oldest
-// whose route ends in the model just used, else the oldest; when none waits nor is in flight, one no
+// pick is the visitors' sentence to take (choose); when none waits nor is in flight, one no
 // answer has shown is picked the same way, one at a time and within the
-// hour's calls; and else the one to renew most answers showed. One in
-// Settings.OldestEvery is the oldest waiting, whatever its rank: none waits
-// without end. Under q.mu.
+// hour's calls; and else the one to renew most answers showed. Under q.mu.
 func (q *Queue) pick() (string, translation.Job, bool) {
 	if q.ctx.Err() != nil {
 		// Shutting down: no new sentence is begun; those waiting are
 		// asked again by the next process's answers.
 		return "", translation.Job{}, false
 	}
-	if id := q.next(q.order, q.jobs); id != "" {
-		if q.picks++; q.set.OldestEvery > 0 && q.picks%q.set.OldestEvery == 0 {
-			id = q.order[slices.IndexFunc(q.order, func(id string) bool { return !q.busy[id] })]
-		}
+	if id := q.choose(); id != "" {
 		return id, q.jobs[id], true
 	}
 	if len(q.jobs) > 0 || q.earlyNow != "" {
 		return "", translation.Job{}, false
 	}
 	if len(q.early) > 0 && q.earlyLeft() > 0 {
-		id := q.next(q.early, q.earlyJobs)
+		id := q.next(q.early, q.earlyJobs, q.lastModel)
 		job := q.earlyJobs[id]
 		q.dropEarly(id)
 		q.earlyNow = id
@@ -661,15 +663,51 @@ func (q *Queue) pick() (string, translation.Job, bool) {
 	return id, q.renewing.job, true
 }
 
-// next is the id of order pick takes; empty when none waits. Under q.mu.
-func (q *Queue) next(order []string, jobs map[string]translation.Job) string {
+// choose is the waiting sentence to take, empty when none waits: the next of
+// the language being taken, for at most Settings.RunMost in a row, then the
+// oldest of the highest rank, whose language is taken from then on. One in
+// Settings.OldestEvery, of a language's sentences and of the choices of a
+// language, is the oldest waiting, whatever its rank: none waits without end.
+// Where a language has no such run, that of the model just used goes first
+// within the rank. Under q.mu.
+func (q *Queue) choose() string {
+	waiting := slices.DeleteFunc(slices.Clone(q.order), func(id string) bool { return q.busy[id] })
+	oldest := func(n int) bool { return q.set.OldestEvery > 0 && n%q.set.OldestEvery == 0 }
+	model := q.lastModel
+	if q.set.RunMost > 1 {
+		model = ""
+		if q.run < q.set.RunMost {
+			same := slices.DeleteFunc(slices.Clone(waiting), func(id string) bool { return q.jobs[id].Lang != q.runLang })
+			if len(same) > 0 {
+				if q.run++; oldest(q.run) {
+					return same[0]
+				}
+				return q.next(same, q.jobs, model)
+			}
+		}
+	}
+	if len(waiting) == 0 {
+		return ""
+	}
+	id := waiting[0]
+	if q.runs++; !oldest(q.runs) {
+		id = q.next(waiting, q.jobs, model)
+	}
+	q.runLang, q.run = q.jobs[id].Lang, 1
+	return id
+}
+
+// next is, of order's jobs of the highest rank not in flight, the oldest
+// whose route ends in model, else the oldest; empty when none waits. Under
+// q.mu.
+func (q *Queue) next(order []string, jobs map[string]translation.Job, model string) string {
 	first, same := "", false
 	for _, id := range order {
 		if q.busy[id] {
 			continue
 		}
 		r := translation.Routes[jobs[id].Lang]
-		fits := r[len(r)-1] == q.lastModel
+		fits := r[len(r)-1] == model
 		if first == "" || jobs[id].Rank > jobs[first].Rank || jobs[id].Rank == jobs[first].Rank && fits && !same {
 			first, same = id, fits
 		}

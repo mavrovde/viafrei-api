@@ -17,7 +17,7 @@ import (
 func TestTranslationSettingsAreThePlatformsByDefault(t *testing.T) {
 	cfg := config.Defaults()
 	want := translate.Settings{MaxPending: 200, CoolingMax: 20000, TouchedMax: 50000, WaitAsks: 20, Workers: 1, EarlyCalls: 300, AskTime: 5 * time.Second,
-		NameStreetM: 500, NamePlaceM: 10000, OldestEvery: 5, FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: 400 * time.Millisecond, TouchFlush: time.Minute,
+		NameStreetM: 500, NamePlaceM: 10000, OldestEvery: 5, RunMost: 100, FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: 400 * time.Millisecond, TouchFlush: time.Minute,
 		DrainTimeout: 5 * time.Second, StatsEvery: 15 * time.Minute}
 	if got := wire.TranslationSettings(cfg); got != want {
 		t.Fatalf("settings %+v", got)

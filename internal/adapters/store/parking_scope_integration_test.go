@@ -49,40 +49,35 @@ func TestARoadsParkingScopeCountsWhatTheListKeeps(t *testing.T) {
 				{Road: road, Limit: 1, FreeMin: 1},
 			} {
 				for _, occ := range [][]string{listed, nil} {
-					for _, gated := range [][]string{{}, listed[:1]} {
-						for _, w := range [][]string{nil, withheld} {
-							q := q
-							q.Withheld = w
-							got, err := st.ParkingRoadScope(bounded(t), q, listed, occ, gated, now)
-							if err != nil {
-								t.Fatalf("%s %+v: %v", road, q, err)
-							}
-							all := q
-							all.Limit = 10000
-							sites, more, _, err := st.ParkingNear(bounded(t), all, listed, occ, now)
-							if err != nil || more {
-								t.Fatalf("%s: the whole list: %v, more %v", road, err, more)
-							}
-							want := parking.Scope{Sites: len(sites)}
-							for _, s := range sites {
-								if s.Occupancy != nil && slices.Contains(w, s.Occupancy.Family) {
-									if q.FreeMin > 0 {
-										t.Errorf("%s %+v: a free-space filter kept a withheld report: %+v", road, q, s)
-									}
-									withheldSeen++
-									want.WithoutOccupancy++
-								} else if s.Occupancy == nil || s.Occupancy.Free == nil {
-									want.WithoutOccupancy++
-								} else {
-									withReport++
+					for _, w := range [][]string{nil, withheld} {
+						q := q
+						q.Withheld = w
+						got, err := st.ParkingRoadScope(bounded(t), q, listed, occ, now)
+						if err != nil {
+							t.Fatalf("%s %+v: %v", road, q, err)
+						}
+						all := q
+						all.Limit = 10000
+						sites, more, _, err := st.ParkingNear(bounded(t), all, listed, occ, now)
+						if err != nil || more {
+							t.Fatalf("%s: the whole list: %v, more %v", road, err, more)
+						}
+						want := parking.Scope{Sites: len(sites)}
+						for _, s := range sites {
+							if s.Occupancy != nil && slices.Contains(w, s.Occupancy.Family) {
+								if q.FreeMin > 0 {
+									t.Errorf("%s %+v: a free-space filter kept a withheld report: %+v", road, q, s)
 								}
-								if !slices.Contains(gated, s.Family) {
-									want.Ungated++
-								}
+								withheldSeen++
+								want.WithoutOccupancy++
+							} else if s.Occupancy == nil || s.Occupancy.Free == nil {
+								want.WithoutOccupancy++
+							} else {
+								withReport++
 							}
-							if got != want {
-								t.Errorf("%s %+v, occupancy %v, gated %v: scope %+v, the list over every page %+v", road, q, occ, gated, got, want)
-							}
+						}
+						if got != want {
+							t.Errorf("%s %+v, occupancy %v: scope %+v, the list over every page %+v", road, q, occ, got, want)
 						}
 					}
 				}

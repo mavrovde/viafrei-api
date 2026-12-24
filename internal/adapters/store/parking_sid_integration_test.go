@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -226,6 +227,91 @@ func TestASIDReportIsWithheldUntilItsTermsAreAccepted(t *testing.T) {
 	for _, f := range a.Families {
 		if f.Source.Family == sidFamily && len(provenance.Notes([]provenance.Family{f}, provenance.Condition))+len(provenance.Notes([]provenance.Family{f}, provenance.Purpose)) == 0 {
 			t.Errorf("the SID is credited without its terms' note: %+v", f)
+		}
+	}
+}
+
+// TestARoadOfTheSIDsSitesAloneIsAnsweredOnceAccepted is #562: a site only
+// the SID's static offer carries has a position and no road. Along a road
+// that has no other site it is listed with its report once the request
+// accepts the terms; before, the answer names no site and offers the terms.
+// Beside other sites it is added to them. A road that has none offers none.
+func TestARoadOfTheSIDsSitesAloneIsAnsweredOnceAccepted(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
+	st, cp, _ := sidPlanted(t)
+	road := func(ref string, lcd int, lat float64) []string {
+		return []string{
+			`insert into public.autobahn_roads (road) values ('` + ref + `') on conflict do nothing`,
+			fmt.Sprintf(`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
+	 (58, 1, %[1]d, '22.0', 'P', 1, 3, '%[3]s', '10', 'Nord', %[2]d, vf_test.point(st_setsrid(st_makepoint(10.00, %[4]g), 4326))),
+	 (58, 1, %[2]d, '22.0', 'P', 1, 3, '%[3]s', '11', 'Süd', null, vf_test.point(st_setsrid(st_makepoint(10.01369, %[4]g), 4326)))`, lcd, lcd+1, ref, lat),
+		}
+	}
+	site := func(id int, lat float64) string {
+		return fmt.Sprintf(`insert into public.parking_facilities_sid (id, source_feed, external_id, kind, name, geom, attribution_id, capacity_truck, first_seen_at, updated_at)
+	 overriding system value
+	 select %[1]d, 'truckpark_sid_static', 'only-%[1]d', 'truck', 'Nur SID %[1]d', st_setsrid(st_makepoint(10.0, %[2]g), 4326), 'toll_collect_sid', 50, now(), now()`, id, lat)
+	}
+	ownerExec(t, cp, append(append(road("A97", 970100, 49.5), road("A95", 950100, 49.8)...),
+		site(970010, 49.5), site(970011, 49.0),
+		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, occupancy_pct, status, raw) values
+	 (970010, '`+sidFamily+`', now() - interval '5 minutes', null, 50, 75, 'spacesAvailable', '{}'),
+	 (970011, '`+sidFamily+`', now() - interval '5 minutes', null, 50, 85, 'spacesAvailable', '{}')`,
+		`select control.family_holdings_refresh(null)`)...)
+	fams := append(families(t, st, "parking"), features.CorridorFamily)
+	k := access.Record{Audience: access.AudienceOwn, Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: fams, Scopes: []access.Scope{"parking"}}}
+	svc := features.New(features.Repositories{Register: st, Parking: st}, wire.FeatureSettings(readerConfig(t)), time.Now)
+	ask := func(q parking.Query, gates ...string) features.Answer[parking.Site] {
+		t.Helper()
+		a, err := svc.Parking(access.WithAccepted(bounded(t), gates), k, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	at := func(a features.Answer[parking.Site], id string) *parking.Site {
+		for i := range a.Items {
+			if a.Items[i].ID == id {
+				return &a.Items[i]
+			}
+		}
+		return nil
+	}
+	for _, nearest := range []bool{false, true} {
+		alone, both, none := parking.Query{Road: "A97", Nearest: nearest, Limit: 50}, parking.Query{Road: "A96", Nearest: nearest, Limit: 50}, parking.Query{Road: "A95", Nearest: nearest, Limit: 50}
+		a := ask(alone)
+		if len(a.Items) != 0 || *a.Scope != (parking.Scope{}) || len(a.Terms) == 0 || slices.Contains(credited(a.Families), sidFamily) {
+			t.Fatalf("before the acceptance, nearest %v: %+v, scope %+v, terms %+v, credited %v", nearest, a.Items, a.Scope, a.Terms, credited(a.Families))
+		}
+		var gates []string
+		for _, x := range a.Terms {
+			gates = append(gates, x.Gate)
+		}
+		free := alone
+		free.FreeMin = 1
+		if a = ask(free); len(a.Items) != 0 || len(a.Terms) != len(gates) {
+			t.Errorf("free spaces asked before the acceptance: %+v, terms %+v", a.Items, a.Terms)
+		}
+		a = ask(alone, gates...)
+		if s := at(a, "sid:970010"); len(a.Items) != 1 || s == nil || s.Occupancy == nil || s.Occupancy.Percent == nil || *s.Occupancy.Percent != 75 || *a.Scope != (parking.Scope{Sites: 1, WithoutOccupancy: 1}) {
+			t.Fatalf("after the acceptance, nearest %v: %+v, scope %+v", nearest, a.Items, a.Scope)
+		}
+		for _, f := range a.Families {
+			if f.Source.Family == sidFamily && len(provenance.Notes([]provenance.Family{f}, provenance.Condition)) == 0 {
+				t.Errorf("the figure has no condition note: %+v", f)
+			}
+		}
+		if !slices.Contains(credited(a.Families), sidFamily) || a.Terms != nil {
+			t.Errorf("after the acceptance: credited %v, terms %+v", credited(a.Families), a.Terms)
+		}
+		if a = ask(both); at(a, sidSite) == nil || at(a, "sid:970011") != nil {
+			t.Errorf("a road of both kinds before the acceptance: %+v", a.Items)
+		}
+		if a = ask(both, gates...); at(a, sidSite) == nil || at(a, "sid:970011") == nil {
+			t.Errorf("a road of both kinds after the acceptance: %+v", a.Items)
+		}
+		if a = ask(none); len(a.Items) != 0 || a.Terms != nil {
+			t.Errorf("a road without a site offers terms: %+v %+v", a.Items, a.Terms)
 		}
 	}
 }

@@ -270,7 +270,11 @@ func TestTheCoverageOfAWholeListIsNotReadAgain(t *testing.T) {
 		"filtered":                   {parking.Query{Limit: 3, FreeMin: 1}, parking.Near{}, []string{""}, []string{"p1"}},
 	} {
 		p := &circles{fake: &fake{}, near: func(parking.Query) parking.Near { return c.read }}
-		a, err := p.service().Parking(context.Background(), parkKey, c.q)
+		k := parkKey
+		if len(c.read.Sites) > 0 { // a gated family's site is read for one of our own keys alone
+			k = ownKey("commercial", allScopes, everything...)
+		}
+		a, err := p.service().Parking(context.Background(), k, c.q)
 		var kinds []string
 		for _, q := range p.families {
 			if q.Limit != 37 || q.FreeMin != 0 {

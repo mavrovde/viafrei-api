@@ -13676,7 +13676,7 @@
             "description": "What the list keeps over every page, whatever limit asks."
           },
           "terms": {
-            "description": "The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts.",
+            "description": "The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow.",
             "items": {
               "$ref": "#/components/schemas/TermsOffer"
             },
@@ -18620,7 +18620,7 @@
             "type": "string"
           },
           "terms": {
-            "description": "The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts.",
+            "description": "The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow.",
             "items": {
               "$ref": "#/components/schemas/TermsOffer"
             },

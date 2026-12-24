@@ -149,13 +149,11 @@ func (s Site) Withheld() Site {
 }
 
 // Scope counts the sites a road's list keeps over every page (#319): the
-// sites, those without a report of free spaces (none read, or one that
-// states none; a report held back until terms are accepted is none read),
-// and those of a family whose terms need no accepting.
+// sites, and those without a report of free spaces (none read, or one that
+// states none; a report held back until terms are accepted is none read).
 type Scope struct {
 	Sites            int
 	WithoutOccupancy int
-	Ungated          int
 }
 
 // Query asks for parking sites near a position, or along a motorway.
@@ -201,7 +199,8 @@ type Query struct {
 	Withheld []string
 	// Tables, for a read around a position, are the tables read: every
 	// one (the zero value), those of no share-alike licence, or the
-	// share-alike ones. A road read reads the platform's own table alone.
+	// share-alike ones. A road read reads the platform's own table and the
+	// sites only the SID's static offer carries.
 	Tables Tables
 	// ShareAlikeApart asks for the share-alike databases' sites apart from
 	// the list, each family a block of its own (Around.ShareAlike), never

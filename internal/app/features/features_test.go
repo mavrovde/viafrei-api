@@ -64,7 +64,7 @@ type fake struct {
 	gotSiteID  string
 	gotSlugs   bool
 	// scope is what ParkingRoadScope counts; scopeErr fails it; gotScope are
-	// its listed, occupancy and gated families.
+	// its listed and occupancy families.
 	scope      parking.Scope
 	scopeErr   error
 	scopeCalls int
@@ -286,9 +286,9 @@ func (f *fake) LandsAt(_ context.Context, at []geo.Point) ([]string, error) {
 	return out, f.landsErr
 }
 
-func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ, gated []string, at time.Time) (parking.Scope, error) {
+func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ []string, at time.Time) (parking.Scope, error) {
 	f.scopeCalls++
-	f.gotScope, f.gotScopeWithheld = [][]string{listed, occ, gated}, q.Withheld
+	f.gotScope, f.gotScopeWithheld = [][]string{listed, occ}, q.Withheld
 	return f.scope, f.scopeErr
 }
 
@@ -447,7 +447,7 @@ func TestAnEmptyChargingAnswerCountsTheSitesOfItsCircle(t *testing.T) {
 func TestTheAnswersCarryTheEarliestReportAfterNow(t *testing.T) {
 	req.Covers(t, "NFR-PERF-005")
 	next := now.Add(7 * time.Minute)
-	f := &fake{place: berlin, sites: []energy.Site{site("e1")}, parks: []parking.Site{{Family: "p2"}}, next: &next}
+	f := &fake{place: berlin, sites: []energy.Site{site("e1")}, parks: []parking.Site{{Family: "p1"}}, next: &next}
 	k := key("commercial", allScopes, everything...)
 	c, err := service(f, nil).Charging(context.Background(), k, energy.Query{})
 	if err != nil || c.NextReport != &next {
@@ -523,11 +523,15 @@ func TestParkingDoesNotListPendingFamilies(t *testing.T) {
 	if a, err := service(f, nil).Parking(accepted, ownKey("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Partial || a.Items[1].Occupancy == nil || !a.Items[1].Unranged || a.Items[0].Unranged || a.Terms != nil || f.gotTerms != nil {
 		t.Errorf("after acceptance: %+v, %v", a, err)
 	}
-	// With no other site, the platform's answer is empty: the gated site
-	// is not named alone.
+	// It is listed as well where no other site is (#562): the person has
+	// accepted its terms. Without the acceptance it is not named there
+	// either, and its terms are offered.
 	f = &fake{parks: []parking.Site{{ID: "b", Family: "p2", Occupancy: free(5, "p2")}}}
-	if a, err := service(f, nil).Parking(accepted, ownKey("commercial", allScopes, everything...), parking.Query{}); err != nil || len(a.Items) != 0 {
-		t.Errorf("a gated site alone: %+v, %v", a, err)
+	if a, err := service(f, nil).Parking(accepted, ownKey("commercial", allScopes, everything...), parking.Query{}); err != nil || len(a.Items) != 1 || a.Items[0].Occupancy == nil || !slices.Equal(names(a.Families), []string{"p2"}) {
+		t.Errorf("an accepted gated site alone: %+v, %v", a, err)
+	}
+	if a, err := service(f, nil).Parking(context.Background(), ownKey("commercial", allScopes, everything...), parking.Query{}); err != nil || len(a.Items) != 0 || len(a.Families) != 0 || len(a.Terms) != 1 {
+		t.Errorf("a pending gated site alone: %+v, %v", a, err)
 	}
 	f = &fake{}
 	if a, err := service(f, nil).Parking(context.Background(), ownKey("commercial", allScopes, "p1"), parking.Query{}); err != nil || len(a.Families) != 0 {
@@ -965,22 +969,15 @@ func TestStatusLimits(t *testing.T) {
 func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "SEC-030")
 	ctx := context.Background()
-	f := &fake{parks: []parking.Site{{ID: "a", Family: "p1"}}, scope: parking.Scope{Sites: 7, WithoutOccupancy: 3, Ungated: 5}}
+	f := &fake{parks: []parking.Site{{ID: "a", Family: "p1"}}, scope: parking.Scope{Sites: 7, WithoutOccupancy: 3}}
 	a, err := service(f, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{Road: "A7", Limit: 1})
 	if err != nil || a.Scope == nil || *a.Scope != f.scope {
 		t.Fatalf("scope %+v, %v", a.Scope, err)
 	}
 	// The pending family p2's sites are not counted; its reports are read
-	// as the list reads them, each counted as none (withheld); the gated
-	// families are the register's that need terms.
-	if want := [][]string{{"p1"}, {"p1", "p2"}, {"p2"}}; !reflect.DeepEqual(f.gotScope, want) || !slices.Equal(f.gotScopeWithheld, []string{"p2"}) {
+	// as the list reads them, each counted as none (withheld).
+	if want := [][]string{{"p1"}, {"p1", "p2"}}; !reflect.DeepEqual(f.gotScope, want) || !slices.Equal(f.gotScopeWithheld, []string{"p2"}) {
 		t.Errorf("scope read over %v, withheld %v", f.gotScope, f.gotScopeWithheld)
-	}
-	// With no site of a family that needs no terms, the list names none
-	// and so does its count.
-	f.scope = parking.Scope{Sites: 2, WithoutOccupancy: 2}
-	if a, err = service(f, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{Road: "A7"}); err != nil || *a.Scope != (parking.Scope{}) {
-		t.Errorf("only gated sites: %+v, %v", a.Scope, err)
 	}
 	// Around a position there is no scope, and none is read.
 	f.scopeCalls = 0

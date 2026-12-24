@@ -87,9 +87,8 @@ type Parking interface {
 	ParkingForecast(ctx context.Context, ids []string, dayType string, families []string, now time.Time) ([]parking.ForecastRow, error)
 	// ParkingRoadScope counts the sites q's road list keeps over every
 	// page: of the listed families, with occupancy read from the occupancy
-	// families only and never after now; Ungated counts those of a family
-	// not in gated.
-	ParkingRoadScope(ctx context.Context, q parking.Query, listed, occupancy, gated []string, now time.Time) (parking.Scope, error)
+	// families only and never after now.
+	ParkingRoadScope(ctx context.Context, q parking.Query, listed, occupancy []string, now time.Time) (parking.Scope, error)
 	// CarParksAlong reads the junctions of road and, at each, OpenStreetMap's
 	// car parks of the families given (roads.CarParksAlong).
 	CarParksAlong(ctx context.Context, road string, families []string) (roads.CarParksAlong, error)
@@ -836,6 +835,23 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
+	// The terms are offered where accepting them brings something: for the
+	// pending families of the sites just read.
+	offered := pendingOf(sites, pending)
+	if q.FreeMin > 0 && len(offered) < len(pending) {
+		// The free-space filter keeps no site whose report is withheld, so
+		// they are looked for without it.
+		nq := fq
+		nq.FreeMin = 0
+		unfiltered, _, _, err := s.repos.Parking.ParkingNear(ctx, nq, listed, listed, now)
+		if err == nil {
+			unfiltered, err = s.insideRegisterLand(ctx, unfiltered)
+		}
+		if err != nil {
+			return Answer[parking.Site]{}, err
+		}
+		offered = pendingOf(unfiltered, pending)
+	}
 	var contributed, occupancy []string
 	// A site whose terms are not accepted is not listed, as the platform's
 	// parking search lists no Toll Collect site before its terms are
@@ -845,12 +861,6 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	sites = parking.FoldSites(withholdPending(sites, pending), now)
 	if q.Limit > 0 && len(sites) > q.Limit {
 		sites, more = sites[:q.Limit], true
-	}
-	// A site of a gated family (a Toll Collect site) is named beside the
-	// list, as the platform names it: with no other site listed, the
-	// platform's answer is empty and names none.
-	if !slices.ContainsFunc(sites, func(site parking.Site) bool { return !gated[site.Family] }) {
-		sites = nil
 	}
 	for i, site := range sites {
 		contributed = append(append(contributed, site.Family), site.Also...)
@@ -940,11 +950,11 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
-	terms, err := s.termsOf(ctx, reg, pending)
+	terms, err := s.termsOf(ctx, reg, offered)
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
-	scope, err := s.parkingScope(ctx, q, permitted, listed, pending, gated, now)
+	scope, err := s.parkingScope(ctx, q, permitted, listed, pending, now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
@@ -1000,6 +1010,18 @@ func (s *Service) withholdUnnoted(ctx context.Context, sites []parking.Site, gat
 	return sites, unnoted, nil
 }
 
+// pendingOf are the families of pending that a site of sites is of, or that
+// its newest report is of.
+func pendingOf(sites []parking.Site, pending []string) []string {
+	var out []string
+	for _, f := range pending {
+		if slices.ContainsFunc(sites, func(v parking.Site) bool { return v.Family == f || v.Occupancy != nil && v.Occupancy.Family == f }) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // withholdPending marks a site whose newest report is of a family whose
 // terms are not accepted (a Toll Collect SID report of a site of the
 // national lorry-parking table) as needing the terms, without that report
@@ -1019,29 +1041,18 @@ func withholdPending(sites []parking.Site, pending []string) []parking.Site {
 // the list keeps it: the sites of the permitted families only (a site whose
 // terms are not accepted is not listed), each with its newest report read as
 // the list reads it, from every listed family, and a newest report of a
-// pending family counted as none, so a figure the terms hold back tells nothing;
-// and none at all when no site of a family that needs no terms is kept, as
-// the list then names none. Nil for a read around a position.
-func (s *Service) parkingScope(ctx context.Context, q parking.Query, permitted, listed, pending []string, gated map[string]bool, now time.Time) (*parking.Scope, error) {
+// pending family counted as none, so a figure the terms hold back tells
+// nothing. Nil for a read around a position.
+func (s *Service) parkingScope(ctx context.Context, q parking.Query, permitted, listed, pending []string, now time.Time) (*parking.Scope, error) {
 	if q.Road == "" {
 		return nil, nil
 	}
-	terms := []string{}
-	for f, required := range gated {
-		if required {
-			terms = append(terms, f)
-		}
-	}
-	slices.Sort(terms)
 	// Each site's newest report is read as the list reads it, a withheld
 	// one counted as none (parking.Query.Withheld).
 	q.Withheld = pending
-	v, err := s.repos.Parking.ParkingRoadScope(ctx, q, permitted, listed, terms, now)
+	v, err := s.repos.Parking.ParkingRoadScope(ctx, q, permitted, listed, now)
 	if err != nil {
 		return nil, err
-	}
-	if v.Ungated == 0 {
-		v = parking.Scope{}
 	}
 	return &v, nil
 }

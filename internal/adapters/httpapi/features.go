@@ -1189,7 +1189,7 @@ type ParkingMeta struct {
 	DataMeta
 	Page  Page         `json:"page"`
 	Query ParkingQuery `json:"query"`
-	Terms []TermsOffer `json:"terms,omitempty" doc:"The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts."`
+	Terms []TermsOffer `json:"terms,omitempty" doc:"The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow."`
 	// Around is what the platform's parking search shows beside its list.
 	Around *ParkingAround `json:"around"`
 }
@@ -1373,7 +1373,7 @@ type MotorwayParkingMeta struct {
 	Page  Page                 `json:"page"`
 	Query MotorwayParkingQuery `json:"query"`
 	Scope ParkingScope         `json:"scope" doc:"What the list keeps over every page, whatever limit asks."`
-	Terms []TermsOffer         `json:"terms,omitempty" doc:"The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts."`
+	Terms []TermsOffer         `json:"terms,omitempty" doc:"The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow."`
 }
 
 // ParkingScope counts the sites a motorway's parking list keeps over every

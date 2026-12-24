@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.25.1](https://github.com/mavrovde/viafrei-api/compare/v2.25.0...v2.25.1) (2026-12-24)
+
+
+### Fixed
+
+* lorry sites behind accepted terms, a source's statement, cheaper charging and register reads ([#567](https://github.com/mavrovde/viafrei-api/issues/567)) ([311e4a7](https://github.com/mavrovde/viafrei-api/commit/311e4a7e49c1918ea46ec81c5216dcd32821eb85))
+
 ## [2.25.0](https://github.com/mavrovde/viafrei-api/compare/v2.24.0...v2.25.0) (2026-12-24)
 
 

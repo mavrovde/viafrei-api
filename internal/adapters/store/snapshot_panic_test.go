@@ -76,6 +76,26 @@ func TestABackgroundStepThatPanicsIsLoggedAndTheLoopGoesOn(t *testing.T) {
 	}
 }
 
+// A background loop whose context ends during a step takes no other step,
+// also when the next tick is due by then.
+func TestABackgroundLoopThatIsEndedStepsNoMore(t *testing.T) {
+	const ttl = time.Millisecond
+	r := &snapshot[int]{ttl: ttl, staleFor: time.Second}
+	for range 20 {
+		ctx, cancel := context.WithCancel(context.Background())
+		steps := 0
+		r.keep(ctx, func(context.Context) error {
+			steps++
+			cancel()
+			time.Sleep(2 * ttl)
+			return nil
+		}, slog.New(slog.DiscardHandler), "the background read failed")
+		if steps != 1 {
+			t.Fatalf("%d steps, want the one the end came in", steps)
+		}
+	}
+}
+
 // A read's panic tells its value and the stack of the read's goroutine:
 // how the features' part reads log it and raise it again unchanged, as a
 // panic that carries its stack (features.partPanics).

@@ -930,6 +930,8 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 // index path (the ring's index, the site's key), each run only when $14
 // asks for it: $14 is read opaque, so its test is a one-time filter of its
 // branch in the one generic plan, and the branch not asked is never run.
+// The ring tests every site of a city, so its families (familiesOnce's fams)
+// are looked up in a hash, where an array was compared name by name (#566).
 // The ring is read once (ring), with only what its filters and its order
 // need, for both the kept sites and the total in the radius; only the kept
 // sites are then read whole, by their key (#337 AC2: on prod 20 ms for
@@ -959,7 +961,7 @@ pairs as materialized (
 ring as materialized (
   select c.source_feed, c.origin_key, c.access, c.operator_name, c.geom <-> here.g d
   from ` + chargingSiteRows + ` c, here
-  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+  where (c.source_feed in (select unnest(fm.f) from fams fm)) is true
     and st_dwithin(c.geom, here.g, $4) and $14::text = ''),
 near as (
 (
@@ -1018,11 +1020,7 @@ left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_si
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	types := []string{"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
 		"timestamptz", "text", "float8", "text", "bool", "text[]", "text", "bool"}
-	// The ring tests every site of a city: its families are looked up in a
-	// hash, where an array was compared name by name (#566).
-	once := strings.Replace(familiesOnce(q), "(c.source_feed = "+chargeFamiliesOnce+") is true\n    and st_dwithin",
-		"(c.source_feed in (select unnest(fm.f) from fams fm)) is true\n    and st_dwithin", 1)
-	return named("api_charging_near", opaqued(once, types...), types...)
+	return named("api_charging_near", opaqued(familiesOnce(q), types...), types...)
 }
 
 // chargingSiteRows are the charging sites a read may list: not deleted nor

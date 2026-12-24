@@ -260,6 +260,20 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	if probe() == before {
 		t.Error("a rule left the probe as it was")
 	}
+	// Two sources that swap a group are two others than before: a use class
+	// withdrawn from the one and given to the other is not left in the kept
+	// register (#566).
+	const second = "flix-trips"
+	stateFacts(t, cp, source, "{licence,use_classes}", `["consumer"]`)
+	stateFacts(t, cp, second, "{display,audience}", `"own"`)
+	for _, group := range []string{"licence", "display"} {
+		apart, apartProbe := register(), probe()
+		ownerExec(t, cp, `update public.source_facts a set facts = jsonb_set(a.facts, '{`+group+`}', b.facts -> '`+group+`')
+	   from public.source_facts b where a.source_id in ('`+source+`', '`+second+`') and b.source_id in ('`+source+`', '`+second+`') and a.source_id <> b.source_id`)
+		if register() == apart || probe() == apartProbe {
+			t.Errorf("two sources swapped their %s and left the register as it was", group)
+		}
+	}
 }
 
 // TestASourceIsReadByItsOwnFacts: a source known by its facts alone (no

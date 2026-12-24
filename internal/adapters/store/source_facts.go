@@ -112,18 +112,21 @@ var (
 // the ones read before: a hash of the groups factFields lies in. factsDigest
 // takes each fact out of each source, measured too dear for a probe
 // asked several times a second; this was measured far cheaper, and the sum
-// of the sources' hashes cheaper than their list (#566). As
+// of the sources' hashes cheaper than their list (#566). A source's hash is
+// its name's, seeded with that of its facts: PostgreSQL's hash of a row is
+// linear in its fields, so a sum of those stays as it was when two sources
+// swap a group, a licence say. As
 // there, what else the facts hold (the commit, the cadence) moves nothing, and
 // it does not rest on updated_at, which a writer may leave as it was.
 var factsVersions = func() string {
 	var groups []string
 	for _, f := range factFields {
 		group, _, _ := strings.Cut(f.path, ",")
-		if v := `o.facts -> '` + group + `'`; !slices.Contains(groups, v) {
+		if v := `coalesce(o.facts -> '` + group + `', '"-"')`; !slices.Contains(groups, v) {
 			groups = append(groups, v)
 		}
 	}
-	return `(select count(*)::text || ':' || coalesce(sum(hash_record_extended(row(o.source_id, ` + strings.Join(groups, ", ") + `), 0)), 0)::text from public.source_facts o)`
+	return `(select count(*)::text || ':' || coalesce(sum(hashtextextended(o.source_id, jsonb_hash_extended(jsonb_build_array(` + strings.Join(groups, ", ") + `), 0))), 0)::text from public.source_facts o)`
 }()
 
 // factsDigest is a digest of every fact of every source that sourceCTE and

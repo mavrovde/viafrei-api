@@ -14885,6 +14885,66 @@
             ],
             "type": "string"
           },
+          "counts": {
+            "additionalProperties": false,
+            "description": "What the town counted at this place, always with its period; null when nothing is published. It tells of that period alone and does not say that a camera stands there now.",
+            "properties": {
+              "cases": {
+                "description": "Cases opened in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "checks": {
+                "description": "Checks made in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "from": {
+                "description": "The first day of the period: the first check, else the first day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "to": {
+                "description": "The last day of the period: the last check, else the last day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "vehicles": {
+                "description": "Vehicles measured in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "violations": {
+                "description": "Violations found in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "cases",
+              "checks",
+              "vehicles",
+              "violations"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -15040,6 +15100,48 @@
               "null"
             ]
           },
+          "office": {
+            "additionalProperties": false,
+            "description": "The office of the town that answers questions about the location; null when not published. The locations of one list often name the same one: show it once.",
+            "properties": {
+              "email": {
+                "description": "Its e-mail address as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "description": "Its telephone number as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "phone",
+              "email"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "publisherUrl": {
+            "description": "The publisher's page about its checks; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why the town checks there, in its own words (a school, noise); null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -15075,6 +15177,10 @@
           "dataAsOf",
           "staleYear",
           "location",
+          "reason",
+          "counts",
+          "office",
+          "publisherUrl",
           "sourceFamily",
           "basis"
         ],
@@ -24180,6 +24286,66 @@
             ],
             "type": "string"
           },
+          "counts": {
+            "additionalProperties": false,
+            "description": "What the town counted at this place, always with its period; null when nothing is published. It tells of that period alone and does not say that a camera stands there now.",
+            "properties": {
+              "cases": {
+                "description": "Cases opened in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "checks": {
+                "description": "Checks made in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "from": {
+                "description": "The first day of the period: the first check, else the first day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "to": {
+                "description": "The last day of the period: the last check, else the last day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "vehicles": {
+                "description": "Vehicles measured in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "violations": {
+                "description": "Violations found in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "cases",
+              "checks",
+              "vehicles",
+              "violations"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -24280,6 +24446,48 @@
               "null"
             ]
           },
+          "office": {
+            "additionalProperties": false,
+            "description": "The office of the town that answers questions about the location; null when not published. The locations of one list often name the same one: show it once.",
+            "properties": {
+              "email": {
+                "description": "Its e-mail address as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "description": "Its telephone number as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "phone",
+              "email"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "publisherUrl": {
+            "description": "The publisher's page about its checks; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why the town checks there, in its own words (a school, noise); null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -24314,6 +24522,10 @@
           "dataAsOf",
           "staleYear",
           "location",
+          "reason",
+          "counts",
+          "office",
+          "publisherUrl",
           "sourceFamily",
           "basis"
         ],
@@ -24323,7 +24535,7 @@
         "additionalProperties": false,
         "properties": {
           "official": {
-            "description": "The towns' official lists, by kind (fixed, section control, announced, measuring site), then first day and street; an announced check only until its last day.",
+            "description": "The towns' official lists, by kind (fixed, section control, announced, measuring site), then first day, the cases counted (most first) and street; an announced check only until its last day.",
             "items": {
               "$ref": "#/components/schemas/SpeedCamera"
             },

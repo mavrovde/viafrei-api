@@ -1,6 +1,8 @@
 package roads
 
 import (
+	"math"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -27,6 +29,70 @@ type SpeedCamera struct {
 	StaleYear *int
 	Location  *geo.Point
 	Family    string
+	SpeedFacts
+}
+
+// SpeedFacts are what a source states about a location beside where it is,
+// each under one name for every source: the source's configuration writes the
+// publisher's words under these names, and a name it does not write is not
+// published.
+type SpeedFacts struct {
+	Reason *string // reason: why the town checks there
+	Link   *string // link: the publisher's page
+	// The responsible office's own contact, officePhone and officeEmail; a
+	// person's is never written there.
+	OfficePhone, OfficeEmail *string
+	Counts                   *SpeedCounts
+}
+
+// SpeedCounts are what a town counted at a location between From and To
+// (YYYY-MM-DD); a count is nil when it is not published.
+type SpeedCounts struct {
+	Cases, Checks, Vehicles, Violations *int
+	From, To                            string
+}
+
+// SpeedFactsOf reads the facts a source wrote with a location valid from
+// validFrom to validTo. A count is never told without its period: the days of
+// the first and the last check (firstChecked, lastChecked), else the days the
+// location is valid; without one, or in a form that is no count, it is left
+// out.
+func SpeedFactsOf(facts map[string]any, validFrom, validTo *time.Time) SpeedFacts {
+	text := func(k string) *string {
+		s, _ := facts[k].(string)
+		if s = strings.TrimSpace(s); s == "" {
+			return nil
+		}
+		return &s
+	}
+	count := func(k string) *int {
+		n, ok := facts[k].(float64)
+		if !ok || n < 0 || n > math.MaxInt32 || n != math.Trunc(n) {
+			return nil
+		}
+		i := int(n)
+		return &i
+	}
+	bound := func(k string, valid *time.Time) string {
+		s, _ := facts[k].(string)
+		if _, err := time.Parse(time.DateOnly, s); err == nil {
+			return s
+		}
+		if valid == nil {
+			return ""
+		}
+		return valid.Format(time.DateOnly)
+	}
+	out := SpeedFacts{Reason: text("reason"), Link: text("link"), OfficePhone: text("officePhone"), OfficeEmail: text("officeEmail")}
+	if out.Link != nil && !strings.HasPrefix(*out.Link, "https://") && !strings.HasPrefix(*out.Link, "http://") {
+		out.Link = nil
+	}
+	c := SpeedCounts{Cases: count("cases"), Checks: count("checks"), Vehicles: count("vehicles"), Violations: count("violations"),
+		From: bound("firstChecked", validFrom), To: bound("lastChecked", validTo)}
+	if (c.Cases != nil || c.Checks != nil || c.Vehicles != nil || c.Violations != nil) && c.From != "" && c.To != "" {
+		out.Counts = &c
+	}
+	return out
 }
 
 // SpeedQuery asks for the published locations within RadiusM of At on the

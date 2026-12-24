@@ -24,14 +24,19 @@ const speedNear = `st_dwithin(c.geom, st_setsrid(st_makepoint($1::float8, $2::fl
 const speedOfficialRows = `(
   select 'se:' || s.id camera_id, s.kind, s.enforces, s.geom, s.max_speed_kmh, s.max_speed_hgv_kmh, s.direction, s.municipality name,
          s.street, s.location_text, s.ags admin_code, s.data_as_of, s.valid_from, s.valid_to, s.source_feed source_ref,
-         s.external_id
+         s.external_id, s.extras
   from speed_enforcement s where s.closed_at is null)`
 
 const speedOSMRows = `(
   select 'osm:' || o.osm_type || o.osm_id camera_id, 'fixed' kind, o.enforces, o.geom, o.max_speed_kmh, null::smallint max_speed_hgv_kmh,
          o.direction, o.name, null::text street, null::text location_text, null::text admin_code, o.extract_date data_as_of,
-         null::date valid_from, null::date valid_to, o.source_id source_ref, o.osm_id
+         null::date valid_from, null::date valid_to, o.source_id source_ref, o.osm_id, null::jsonb extras
   from osm_speed_cameras o where o.closed_at is null)`
+
+// speedCases puts the site with the most cases first among those a town counted
+// in the same period (a statistic of measuring sites); a row without a count
+// keeps its place by street.
+const speedCases = `case when jsonb_typeof(c.extras -> 'cases') = 'number' then (c.extras ->> 'cases')::numeric end desc nulls last`
 
 // speedColumnsOf are a location's columns, today the parameter of the
 // Berlin day asked; the counts are every row the statement matched before its
@@ -41,7 +46,7 @@ func speedColumnsOf(today string) string {
        c.max_speed_kmh::int, c.max_speed_hgv_kmh::int, c.valid_from, c.valid_to, c.data_as_of,
        case when c.data_as_of < (` + today + `::date - interval '12 months') then extract(year from c.data_as_of)::int end,
        st_y(c.geom::geometry), st_x(c.geom::geometry), c.source_ref, count(*) over (),
-       count(*) filter (where c.geom is null) over ()`
+       count(*) filter (where c.geom is null) over (), c.extras`
 }
 
 // speedColumns are the columns of the circle's reads, $4 the day.
@@ -62,7 +67,7 @@ var speedFamilies = speedFamiliesOf("$5")
 // speedOfficial reads a town's official list as the platform's speed read
 // does: in the circle, an announced mobile check only while it is not over,
 // by kind (fixed, section control, announced, measuring site), then its
-// first day, street and id. $5 the families, $6 the limit. The point and
+// first day, the cases it counted, street and id. $5 the families, $6 the limit. The point and
 // the radius decide the plan, so the statement is sent as written.
 var speedOfficial = named("api_speed_official", `select `+speedColumns+`
 from `+speedOfficialRows+` c
@@ -70,7 +75,7 @@ where `+speedNear+`
   and (c.kind <> 'mobile_announced' or coalesce(c.valid_to, c.valid_from) >= $4::date)
   and c.source_ref = `+speedFamilies+`
 order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.kind),
-         c.valid_from nulls last, coalesce(c.street, c.location_text, ''), c.camera_id
+         c.valid_from nulls last, `+speedCases+`, coalesce(c.street, c.location_text, ''), c.camera_id
 limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int")
 
 // speedOfficialPlace is speedOfficial for a place page: the rows in the
@@ -86,7 +91,7 @@ where ((c.geom is null and c.admin_code = $7::text) or `+speedNear+`)
   and (c.kind <> 'mobile_announced' or coalesce(c.valid_to, c.valid_from) >= $4::date)
   and c.source_ref = `+speedFamilies+`
 order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.kind),
-         c.valid_from nulls last, coalesce(c.street, c.location_text, ''), c.external_id, c.camera_id
+         c.valid_from nulls last, `+speedCases+`, coalesce(c.street, c.location_text, ''), c.external_id, c.camera_id
 limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int", "text")
 
 // speedCellOf is the Gemeinde of a point (a geography expression) as the
@@ -133,7 +138,7 @@ where o.kind in ('fixed', 'section_control') and o.geom is null
 var speedOSM = named("api_speed_osm", `
 with cand as materialized (
   select c.camera_id, c.kind, c.enforces, c.geom, c.max_speed_kmh, c.max_speed_hgv_kmh, c.direction, c.name, c.street,
-         c.location_text, c.admin_code, c.data_as_of, c.valid_from, c.valid_to, c.source_ref, c.osm_id
+         c.location_text, c.admin_code, c.data_as_of, c.valid_from, c.valid_to, c.source_ref, c.osm_id, c.extras
   from `+speedOSMRows+` c
   where `+speedNear+`
     and c.source_ref = `+speedFamilies+`
@@ -172,12 +177,12 @@ with hit as materialized (
 select `+speedColumnsOf("$6")+`
 from (
   select 'se:' || s.id camera_id, s.kind, s.enforces, s.geom, s.max_speed_kmh, s.max_speed_hgv_kmh, s.direction, s.municipality name,
-         s.street, s.location_text, s.ags admin_code, s.data_as_of, s.valid_from, s.valid_to, s.source_feed source_ref
+         s.street, s.location_text, s.ags admin_code, s.data_as_of, s.valid_from, s.valid_to, s.source_feed source_ref, s.extras
   from speed_enforcement s where s.closed_at is null and s.id = any(array(select hit.id from hit))) c
 where (c.kind <> 'mobile_announced' or coalesce(c.valid_to, c.valid_from) >= $6::date)
   and c.source_ref = `+speedFamiliesOf("$7")+`
 order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.kind),
-         c.valid_from nulls last, coalesce(c.street, c.location_text, ''), c.camera_id
+         c.valid_from nulls last, `+speedCases+`, coalesce(c.street, c.location_text, ''), c.camera_id
 limit (select $8::int)`, "float8[]", "float8[]", "float8[]", "float8[]", "float8", "date", "text[]", "int")
 
 // speedOSMAlong reads OpenStreetMap's cameras along a motorway as
@@ -189,11 +194,11 @@ limit (select $8::int)`, "float8[]", "float8[]", "float8[]", "float8[]", "float8
 var speedOSMAlong = named("api_speed_osm_along", `
 with cand as materialized (
   select c.camera_id, c.kind, c.enforces, c.geom, c.max_speed_kmh, c.max_speed_hgv_kmh, c.direction, c.name, c.street,
-         c.location_text, c.admin_code, c.data_as_of, c.valid_from, c.valid_to, c.source_ref, c.osm_id
+         c.location_text, c.admin_code, c.data_as_of, c.valid_from, c.valid_to, c.source_ref, c.osm_id, c.extras
   from (
     select 'osm:' || o.osm_type || o.osm_id camera_id, 'fixed' kind, o.enforces, o.geom, o.max_speed_kmh, null::smallint max_speed_hgv_kmh,
            o.direction, o.name, null::text street, null::text location_text, null::text admin_code, o.extract_date data_as_of,
-           null::date valid_from, null::date valid_to, o.source_id source_ref, o.osm_id
+           null::date valid_from, null::date valid_to, o.source_id source_ref, o.osm_id, null::jsonb extras
     from osm_speed_cameras o
     where o.closed_at is null and o.id = any(array(
       select distinct h.id
@@ -294,9 +299,11 @@ func scanSpeed(osm bool) func(pgx.CollectableRow) (speedRow, error) {
 		var v speedRow
 		var name *string
 		var lat, lon *float64
+		var facts map[string]any
 		err := r.Scan(&v.c.ID, &v.c.Kind, &v.c.Enforces, &v.c.Street, &v.c.LocationText, &name, &v.c.Direction,
 			&v.c.MaxSpeedKmh, &v.c.MaxSpeedHGVKm, &v.c.ValidFrom, &v.c.ValidTo, &v.c.DataAsOf, &v.c.StaleYear,
-			&lat, &lon, &v.c.Family, &v.total, &v.noPoint)
+			&lat, &lon, &v.c.Family, &v.total, &v.noPoint, &facts)
+		v.c.SpeedFacts = roads.SpeedFactsOf(facts, v.c.ValidFrom, v.c.ValidTo)
 		if osm {
 			v.c.LocationText = name // OpenStreetMap's node name is its location text
 		} else {

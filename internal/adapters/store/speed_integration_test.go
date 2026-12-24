@@ -280,3 +280,30 @@ values ('se:990101', 'fixed', 'speed', st_setsrid(st_makepoint(-18.0, 77.0), 432
 		t.Errorf("limit 1: %v (%d)", got, n)
 	}
 }
+
+// A town's statistic of measuring sites is listed with the most cases first,
+// each with its period, and the facts a source writes under the common names
+// are read; rows without a count keep their order by street after them.
+func TestMeasuringSitesComeByTheirCases(t *testing.T) {
+	st := seeded(t)
+	plant(t, `insert into vf_seed.speed_camera (camera_id, camera_kind, enforces, location, max_speed_kmh, name, street, admin_code, data_as_of, valid_from, valid_to, source_ref, recorded_at)
+values ('se:990201', 'measuring_site', 'speed', null, null, 'Messdorf', 'Am Anger', '99000201', '2024-12-31', '2024-01-01', '2024-12-31', 'speed_alpha', '2026-03-28T00:00:00Z'),
+       ('se:990202', 'measuring_site', 'speed', null, null, 'Messdorf', 'Bergweg', '99000201', '2024-12-31', '2024-01-01', '2024-12-31', 'speed_alpha', '2026-03-28T00:00:00Z'),
+       ('se:990203', 'measuring_site', 'speed', null, null, 'Messdorf', 'Allee', '99000201', '2024-12-31', '2024-01-01', '2024-12-31', 'speed_alpha', '2026-03-28T00:00:00Z')`)
+	plant(t, `update public.speed_enforcement s set extras = v.x::jsonb
+  from (values (990201, '{"cases": 9}'), (990202, '{"cases": 13071, "reason": "Schulweg", "officePhone": "0123/4567"}')) v(id, x) where s.id = v.id`)
+	got, err := st.SpeedCameras(bounded(t), roads.SpeedQuery{At: geo.Point{Lat: 78.0, Lon: -17.0}, RadiusM: 5000, Today: time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC), Limit: 200, AGS: "99000201"}, families(t, st, "roads"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Official) != 3 || got.Official[0].ID != "se:990202" || got.Official[1].ID != "se:990201" || got.Official[2].ID != "se:990203" {
+		t.Fatalf("order %+v", got.Official)
+	}
+	first := got.Official[0]
+	if c := first.Counts; c == nil || c.Cases == nil || *c.Cases != 13071 || c.From != "2024-01-01" || c.To != "2024-12-31" || *first.Reason != "Schulweg" || *first.OfficePhone != "0123/4567" {
+		t.Errorf("facts %+v", first)
+	}
+	if last := got.Official[2]; last.Counts != nil || last.Reason != nil {
+		t.Errorf("a row that states nothing: %+v", last)
+	}
+}

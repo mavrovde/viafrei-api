@@ -10,7 +10,7 @@
 
 ![status](https://img.shields.io/badge/status-private%20preview-blue)
 ![openapi](https://img.shields.io/badge/OpenAPI-3.1-green)
-[![licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+![licence](https://img.shields.io/badge/licence-Apache--2.0-blue)
 
 </div>
 

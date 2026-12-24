@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.23.2](https://github.com/mavrovde/viafrei-api/compare/v2.23.1...v2.23.2) (2026-12-24)
+
+
+### Fixed
+
+* roadworks show the words of the phase in force, in our own order ([#105](https://github.com/mavrovde/viafrei-api/issues/105)) ([#554](https://github.com/mavrovde/viafrei-api/issues/554)) ([adecd63](https://github.com/mavrovde/viafrei-api/commit/adecd638b840dc8b90092ceccb7e5917b171ee53))
+
 ## [2.23.1](https://github.com/mavrovde/viafrei-api/compare/v2.23.0...v2.23.1) (2026-12-23)
 
 

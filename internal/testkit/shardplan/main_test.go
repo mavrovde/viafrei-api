@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	tree   = module + "a\n" + module + "b\n" + module + "c\n" + module + alone + "\n"
+	tree   = module + "a\n" + module + "b\n" + module + "c\n" + module + perf + "\n"
 	plan   = "# a comment\n1\t600\ta\n2\t9\tb\n2\t1\tc\n"
 	passA  = `{"Action":"start","Package":"` + module + `a"}` + "\n" + `{"Action":"pass","Package":"` + module + `a","Test":"TestX","Elapsed":1}` + "\n" + `{"Action":"pass","Package":"` + module + `a","Elapsed":600}` + "\n"
 	passBC = `{"Action":"pass","Package":"` + module + `b","Elapsed":8.6}` + "\n" + `{"Action":"skip","Package":"` + module + `c","Elapsed":0}` + "\n"
@@ -49,12 +49,13 @@ func TestAPartIsPrinted(t *testing.T) {
 
 const root = "../../.."
 
-// treePackages are the module's packages as an integration build sees them,
-// the way go list names them: every directory with a Go file it compiles,
-// leaving out testdata and names that begin with a dot or an underscore.
-func treePackages(t *testing.T) []string {
+// treePackages are the module's packages the way go list names them: every
+// directory with a Go file it compiles, leaving out testdata and names that
+// begin with a dot or an underscore; with tagged, only those with a file that
+// the integration tag alone compiles, as scripts/integration-packages.sh does.
+func treePackages(t *testing.T, tagged bool) []string {
 	t.Helper()
-	ctx := build.Default
+	plain, ctx := build.Default, build.Default
 	ctx.BuildTags = []string{"integration"}
 	var out []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -66,7 +67,9 @@ func treePackages(t *testing.T) []string {
 			if strings.HasSuffix(name, ".go") {
 				if ok, err := ctx.MatchFile(dir, name); err != nil {
 					return err
-				} else if ok {
+				} else if untagged, err := plain.MatchFile(dir, name); err != nil {
+					return err
+				} else if tagged && ok && !untagged || !tagged && untagged {
 					rel, _ := filepath.Rel(root, dir)
 					out = append(out, filepath.ToSlash(rel))
 				}
@@ -87,20 +90,43 @@ func treePackages(t *testing.T) []string {
 
 func TestEveryPackageIsInThePlan(t *testing.T) {
 	req.Covers(t, "TST-011", "TST-012")
-	tree := treePackages(t)
-	if len(tree) < 50 || !slices.Contains(tree, "internal/adapters/store") || !slices.Contains(tree, alone) {
-		t.Fatalf("%d packages read; the walk read the wrong tree", len(tree))
+	for _, c := range []struct {
+		file, alone string
+		tagged      bool
+		least       int
+	}{
+		{"unit-shards.tsv", "", false, 50},
+		{"integration-shards.tsv", perf, true, 8},
+	} {
+		tree := treePackages(t, c.tagged)
+		if len(tree) < c.least || !slices.Contains(tree, "internal/adapters/store") || !slices.Contains(tree, perf) {
+			t.Fatalf("%s: %d packages read; the walk read the wrong tree", c.file, len(tree))
+		}
+		src, err := os.ReadFile(filepath.Join(root, "test", c.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, found := read(string(src), tree, c.alone)
+		for _, f := range found {
+			t.Error("test/" + c.file + ": " + f)
+		}
+		if _, found := read(string(src), append(tree, "internal/new"), c.alone); len(found) != 1 || !strings.HasPrefix(found[0], "internal/new is in no part") {
+			t.Errorf("%s: a new package: %q", c.file, found)
+		}
 	}
-	src, err := os.ReadFile(filepath.Join(root, "test", "integration-shards.tsv"))
+}
+
+// The script behind the integration plan names the packages the walk
+// finds, so a package with a first integration test cannot stay out of CI.
+func TestTheScriptNamesTheIntegrationPackages(t *testing.T) {
+	req.Covers(t, "TST-011")
+	b, err := os.ReadFile(filepath.Join(root, "scripts", "integration-packages.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, found := read(string(src), tree)
-	for _, f := range found {
-		t.Error("test/integration-shards.tsv: " + f)
-	}
-	if _, found := read(string(src), append(tree, "internal/new")); len(found) != 1 || !strings.HasPrefix(found[0], "internal/new is in no part") {
-		t.Errorf("a new package: %q", found)
+	if !strings.Contains(string(b), `go list -f "$files" ./... | sort >"$work/plain"`) ||
+		!strings.Contains(string(b), `go list -tags integration -f "$files" ./... | sort >"$work/tagged"`) {
+		t.Error("scripts/integration-packages.sh does not compare the files with and without the integration tag")
 	}
 }
 
@@ -122,6 +148,15 @@ func TestASplitPackage(t *testing.T) {
 	}
 }
 
+// A package may be split over more than two parts: each -run= names its own
+// tests and the last part skips all of theirs.
+func TestAPackageSplitInThree(t *testing.T) {
+	p := file(t, "1\t1\ta\t-run=^TestA\n2\t1\ta\t-run=^TestB\n3\t1\ta\t-skip=^TestA|^TestB\n4\t9\tb\n4\t1\tc\n4\t1\t"+perf+"\n")
+	if code, out, errs := call(tree, "-alone", "", "-plan", p, "-part", "3"); code != 0 || out != "-skip=^TestA|^TestB\n"+module+"a\n" {
+		t.Errorf("exit %d, %q, %s", code, out, errs)
+	}
+}
+
 // Every way a plan and the tree can disagree stops the part before a test
 // runs, so no package is left out unseen.
 func TestAPlanThatIsNotTheTreeIsRefused(t *testing.T) {
@@ -133,16 +168,18 @@ func TestAPlanThatIsNotTheTreeIsRefused(t *testing.T) {
 		"three halves":   {"1\t1\ta\t-run=^TestA\n2\t1\ta\t-skip=^TestA\n3\t1\ta\t-skip=^TestA\n4\t1\tb\n4\t1\tc\n", tree, "a is in the plan as"},
 		"no regexp":      {"1\t1\ta\t-run=[\n2\t1\ta\t-skip=[\n3\t1\tb\n3\t1\tc\n", tree, "a is in the plan as"},
 		"subtests split": {"1\t1\ta\t-run=A/b\n2\t1\ta\t-skip=A/b\n3\t1\tb\n3\t1\tc\n", tree, "a is in the plan as"},
+		"three, not all": {"1\t1\ta\t-run=^TestA\n2\t1\ta\t-run=^TestB\n3\t1\ta\t-skip=^TestA\n4\t1\tb\n4\t1\tc\n", tree, "a is in the plan as"},
+		"no filter once": {"1\t1\ta\t-run=^TestA\n2\t1\ta\t-skip=^TestA\n3\t1\ta\n4\t1\tb\n4\t1\tc\n", tree, "a is in the plan as"},
 		"not alone":      {"1\t1\ta\t-run=^TestA\n2\t1\ta\t-skip=^TestA\n2\t1\tb\n2\t1\tc\n", tree, "a is split and is not alone in part 2"},
 		"gone":           {plan + "2\t1\told\n", tree, "old is in the plan and is no package"},
-		"perf in a part": {plan + "2\t1\t" + alone + "\n", tree, alone + " is in the plan and is no package"},
+		"perf in a part": {plan + "2\t1\t" + perf + "\n", tree, perf + " is in the plan and is no package"},
 		"two fields":     {plan + "2\tb\n", tree, "line 5 is not part, seconds, package"},
 		"no part number": {plan + "x\t1\tb\n", tree, `part "x"`},
 		"part zero":      {plan + "0\t1\tb\n", tree, `part "0"`},
 		"a part skipped": {plan + "4\t1\tb\n", tree, `part "4"`},
 		"no seconds":     {plan + "2\tlong\tb\n", tree, `seconds "long"`},
 		"negative time":  {plan + "2\t-1\tb\n", tree, `seconds "-1"`},
-		"an empty tree":  {plan, module + alone + "\n", "no package read from go list"},
+		"an empty tree":  {plan, module + perf + "\n", "no package read from go list"},
 	} {
 		if code, out, errs := call(c.tree, "-plan", file(t, c.plan), "-part", "1"); code != 1 || out != "" || !strings.Contains(errs, c.want) {
 			t.Errorf("%s: exit %d, %q, %s", name, code, out, errs)

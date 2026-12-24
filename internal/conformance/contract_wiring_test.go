@@ -25,7 +25,7 @@ func jobBlock(workflow, name string) (string, bool) {
 	return rest, true
 }
 
-// TestReleasedDocumentIsCompared holds TEST-004 to its wiring: the OpenAPI
+// TestReleasedDocumentIsCompared holds TEST-004 to its wiring: the lint
 // job compares the generated document with the last released one, with a
 // full history so the last release tag can be found, and the script exists
 // and is executable.
@@ -35,13 +35,13 @@ func TestReleasedDocumentIsCompared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	job, ok := jobBlock(string(ci), "openapi")
+	job, ok := jobBlock(string(ci), "lint")
 	if !ok {
-		t.Fatal("ci.yml has no openapi job")
+		t.Fatal("ci.yml has no lint job")
 	}
 	for _, want := range []string{"fetch-depth: 0", "run: scripts/openapi-released.sh api/openapi.json"} {
 		if !strings.Contains(job, want) {
-			t.Errorf("the openapi job lacks %q", want)
+			t.Errorf("the lint job lacks %q", want)
 		}
 	}
 	info, err := os.Stat(filepath.Join(root, "scripts", "openapi-released.sh"))

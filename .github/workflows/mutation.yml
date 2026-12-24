@@ -3,19 +3,25 @@
 # internal/testkit/mutgate.
 #
 # Once per release, never per pull request (owner 2026-11-18, as in
-# viafrei-database and viafrei-web): release.yml calls this workflow on the
-# tagged commit before anything is built, and a red run stops the publish.
-# It is the full run over every in-scope mutant, failing below 70 % and on a
-# stale equivalent entry; a manual run does the same on the chosen ref. The
-# report lists the counts and every mutant not detected.
+# viafrei-database and viafrei-web): release-checks.yml calls this workflow on
+# the release pull request, and neither a tag nor an image exists for a tree
+# whose run was red. X.Y.Z mutates the packages that changed since the last
+# release and those that depend on them, X.Y.0 the ones that changed
+# (scripts/mutation.sh select), so no changed line is released without its
+# mutants. Once X.Y.0 is published, release.yml starts this workflow on its tag
+# for every in-scope package, as a manual run does for the chosen ref. That
+# release does not wait for it; the next one is refused while it is red,
+# unfinished or missing (scripts/full-run-green.sh, the plan's first step). It
+# fails below 70 % and on a stale equivalent entry. The report lists the counts and
+# every mutant not detected.
 #
-# The full run is cut into twenty-five parallel shards of about the same
-# estimated cost: mutgate cuts the scope into units, a package under a scope
+# The run is cut into parallel shards of about the same estimated cost, at most
+# ten at a time (release-checks.yml): mutgate cuts the scope into units, a package under a scope
 # root or, for a costly package, a group of its files or of one file's
-# mutators, and deals them to the shards by their cost (mutgate -plan -shard
-# k/26, internal/testkit/mutgate/units.go and test/mutation/cost.tsv; the
-# units are disjoint, together every in-scope mutant, the shards none empty
-# and the heaviest within the budget, internal/testkit/mutgate/shard_test.go).
+# mutators, and deals them to the least number of shards that keeps each within
+# its budget (internal/testkit/mutgate/units.go and test/mutation/cost.tsv; the
+# units are disjoint, together every in-scope mutant, the shards none empty,
+# internal/testkit/mutgate/shard_test.go). Gremlins is built once, by the plan.
 # The Mutation testing job gathers their reports into one full-mode gate,
 # which refuses a unit with no report. Mutation testing is green only when
 # every shard finished green.
@@ -23,67 +29,93 @@ name: Mutation
 
 on:
   workflow_call:
-    inputs:
-      ref:
-        description: The commit to mutate (the release's tagged commit)
-        required: true
-        type: string
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mutation-${{ inputs.ref || github.ref }}
+  group: mutation-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   GOTOOLCHAIN: local
 
 jobs:
-  # The mode, read once: always the full run (the pr mode of
-  # scripts/mutation.sh stays for a local run only).
+  # What is mutated and in how many shards, decided once; the shards and the gate
+  # read the same list and run the same Gremlins binary (artifact mutation-plan).
   plan:
     name: Mutation plan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the full run of the last X.Y.0
     outputs:
-      mode: ${{ steps.mode.outputs.mode }}
+      count: ${{ steps.select.outputs.count }}
+      shards: ${{ steps.select.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - id: mode
-        name: full
+          fetch-depth: 0 # the last release's tag, to tell what changed since
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: The full run after the last X.Y.0 is green
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/full-run-green.sh
+      - id: select
+        name: What changed since the last release, or every package by hand and after X.Y.0
         run: |
-          echo "mutation: full run"
-          echo "mode=full" >> "$GITHUB_OUTPUT"
+          base=full own=()
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)
+            if [[ $(tr -d '[:space:]' < version.txt) == *.0 ]]; then own=(own); fi
+          fi
+          echo "mutation: since $base ${own[*]}"
+          scripts/mutation.sh select "$base" mutation-plan "${own[@]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-plan
+          path: mutation-plan/
+          if-no-files-found: error
+          retention-days: 7
 
-  # One shard of the full run each; fail-fast is off, so one run reports
+  # One shard of the run each; fail-fast is off, so one run reports
   # every failing shard. Exit 2 (red) on an empty shard or a bad K/N.
   shards:
     name: Mutation shard
     needs: plan
-    if: needs.plan.outputs.mode == 'full'
+    if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation-plan
+          path: mutation-plan
       - name: The units of the shard
         env:
-          SHARD: ${{ matrix.shard }}
-        run: scripts/mutation.sh shard "$SHARD/26" mutation-shard
+          SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
+        run: |
+          chmod +x mutation-plan/gremlins
+          if [[ -f mutation-plan/only.txt ]]; then export MUTATION_ONLY=mutation-plan/only.txt; fi
+          GREMLINS=$PWD/mutation-plan/gremlins scripts/mutation.sh shard "$SHARD" mutation-shard
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-shard-${{ matrix.shard }}
@@ -91,10 +123,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The gate: in pr mode the changed code, in full mode the fan-in of the
-  # shards. It runs unless the run was cancelled, so a shard that failed,
-  # timed out or never started (failure, cancelled or skipped, never
-  # success) fails a full run before any report is read.
+  # The gate: the fan-in of the shards. It runs unless the run was cancelled, so
+  # a shard that failed, timed out or never started (failure, cancelled or
+  # skipped, never success) fails the run before any report is read. Shards are
+  # skipped only for a plan of none, which the gate checks against the list.
   mutation:
     name: Mutation testing
     needs: [plan, shards]
@@ -104,37 +136,35 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
       - name: Every shard finished with its reports
-        if: needs.plan.outputs.mode == 'full'
         env:
+          PLAN: ${{ needs.plan.result }}
+          COUNT: ${{ needs.plan.outputs.count }}
           SHARDS: ${{ needs.shards.result }}
         run: |
-          [[ $SHARDS == success ]] || { echo "::error::the mutation shards ended '$SHARDS', not success: a shard that failed, refused or did not finish (see the Mutation shard jobs)"; exit 1; }
+          case "$PLAN $COUNT $SHARDS" in
+            "success 0 skipped") ;;
+            "success "[1-9]*" success") ;;
+            *) echo "::error::the mutation plan ended '$PLAN' with '$COUNT' shard(s), and they ended '$SHARDS', not success: a shard that failed, refused or did not finish (see the Mutation shard jobs)"; exit 1 ;;
+          esac
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.mode == 'full'
+        with:
+          name: mutation-plan
+          path: mutation-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.count != '0'
         with:
           pattern: mutation-shard-*
           path: mutation-shards
       - name: Mutation testing
-        env:
-          MODE: ${{ needs.plan.outputs.mode }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
-          echo "mutation: $MODE run"
-          if [[ $MODE == full ]]; then
-            scripts/mutation.sh gather mutation-shards mutation-report.md
-          elif [[ $MODE == pr ]]; then
-            scripts/mutation.sh pr "origin/$BASE_REF" mutation-report.md
-          else
-            echo "::error::the plan job gave no mode ('$MODE')"
-            exit 1
-          fi
+          mkdir -p mutation-shards
+          if [[ -f mutation-plan/only.txt ]]; then export MUTATION_ONLY=mutation-plan/only.txt; fi
+          scripts/mutation.sh gather mutation-shards mutation-report.md
       - name: Report in the job summary
         if: always()
         run: if [[ -f mutation-report.md ]]; then cat mutation-report.md >> "$GITHUB_STEP_SUMMARY"; fi

@@ -1,18 +1,18 @@
-# Security checks (SAST, secrets, dependencies, licences and DAST) on every pull
-# request and weekly, so a new advisory against an unchanged tree is still
-# found. No longer on every push to main (owner 2026-11-15, GitHub by minimum):
-# the pull request already ran it on the merged tree. One tool per kind of check
+# Security checks (SAST, secrets, dependencies, licences) on every pull request
+# and by hand. Not on a push to main: the pull request already ran it on the
+# merged tree. Not on a schedule: Dependabot alerts name a new advisory against
+# an unchanged tree. One tool per kind of check
 # (docs/security-checks.md); the Dockerfile, reachable Go vulnerabilities and
-# the image are checked in ci.yml. Snyk runs from snyk.yml: weekly on main and
-# once per release, never on a pull request. Nothing here reaches a live data
-# source or production (TST-010): DAST runs against the local compose stack
-# only.
+# the image are checked in ci.yml, and the running stack (DAST) once per release
+# in release-checks.yml. Nothing here reaches a live data source or production
+# (TST-010).
 name: Security
 
 on:
   pull_request:
-  schedule:
-    - cron: "23 4 * * 1"
+    # Not every base: a pull request keeps its green run when its base changes, so
+    # one tested against another branch would carry it to main.
+    branches: [main, "hotfix/**"]
   workflow_dispatch:
 
 permissions:
@@ -131,28 +131,3 @@ jobs:
           name: licenses
           path: licenses.csv
           retention-days: 30
-
-  zap:
-    name: DAST (OWASP ZAP against the compose stack)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write # uploads SARIF to code scanning
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: scripts/zap-scan.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: zap-report
-          path: zap-report/
-          retention-days: 30
-      - name: Upload SARIF to code scanning
-        if: always() && hashFiles('zap-report/zap.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: zap-report/zap.sarif
-          category: zap

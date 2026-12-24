@@ -316,6 +316,14 @@ func fuzzTargetFindings(files map[string]string) []string {
 	if !strings.Contains(files["ci.yml"], "run: scripts/fuzz.sh 20s fuzz-report.md") {
 		out = append(out, "ci.yml has no pull-request budget of the fuzz targets")
 	}
+	if !strings.Contains(files["release-checks.yml"], "run: scripts/fuzz.sh 60s fuzz-report.md") {
+		out = append(out, "release-checks.yml has no release budget of the fuzz targets")
+	}
+	for name, shards := range map[string]string{"ci.yml": "2", "release-checks.yml": "4"} {
+		if m := fuzzShards.FindStringSubmatch(files[name]); m == nil || m[1] != shards || m[2] != shards {
+			out = append(out, name+" does not run every shard of the fuzz targets")
+		}
+	}
 	if !strings.Contains(files["fuzz-nightly.yml"], `SMOKE_MAX_RESPONSE_TIME: "2.05"`) {
 		out = append(out, "fuzz-nightly.yml does not hold the schema-driven run to 2 s plus 50 ms")
 	}
@@ -323,16 +331,21 @@ func fuzzTargetFindings(files map[string]string) []string {
 	return out
 }
 
+// fuzzShards reads a workflow's fuzz job: the last shard of its matrix and the
+// count its script divides the targets by.
+var fuzzShards = regexp.MustCompile(`(?s)\n  fuzz:\n.*?\n        shard: \[1, (?:2, 3, )?([24])\].*?fuzz\.sh --shard "\$SHARD/([0-9])"`)
+
 const loopbackGuard = `[[ $API_URL =~ ^http://(localhost|127\.0\.0\.1|\[::1\]):[0-9]+$ ]] ||`
 
 func readFuzzJobFiles(t *testing.T) map[string]string {
 	t.Helper()
 	files := map[string]string{}
 	for name, path := range map[string]string{
-		"fuzz-nightly.yml": ".github/workflows/fuzz-nightly.yml",
-		"ci.yml":           ".github/workflows/ci.yml",
-		"fuzz.sh":          "scripts/fuzz.sh",
-		"compose-smoke.sh": "scripts/compose-smoke.sh",
+		"fuzz-nightly.yml":   ".github/workflows/fuzz-nightly.yml",
+		"ci.yml":             ".github/workflows/ci.yml",
+		"release-checks.yml": ".github/workflows/release-checks.yml",
+		"fuzz.sh":            "scripts/fuzz.sh",
+		"compose-smoke.sh":   "scripts/compose-smoke.sh",
 	} {
 		b, err := os.ReadFile(filepath.Join(root, path))
 		if err != nil {
@@ -355,6 +368,8 @@ func TestFuzzingTargetsOnlyTheCodeOrTheCIStack(t *testing.T) {
 		"neither the fuzz script":  {"fuzz-nightly.yml", "\n        run: ./bin/viafrei-api serve\n"},
 		"no longer refuses":        {"compose-smoke.sh", ""},
 		"no pull-request budget":   {"ci.yml", ""},
+		"no release budget":        {"release-checks.yml", ""},
+		"does not run every shard": {"ci.yml", "-shards"},
 		"does not hold the schema": {"fuzz-nightly.yml", ""},
 	}
 	for want, p := range plants {
@@ -362,9 +377,12 @@ func TestFuzzingTargetsOnlyTheCodeOrTheCIStack(t *testing.T) {
 		for k, v := range files {
 			planted[k] = v
 		}
-		if p[1] == "" {
-			planted[p[0]] = strings.NewReplacer(loopbackGuard, "", "run: scripts/fuzz.sh 20s fuzz-report.md", "", `SMOKE_MAX_RESPONSE_TIME: "2.05"`, "").Replace(planted[p[0]])
-		} else {
+		switch p[1] {
+		case "":
+			planted[p[0]] = strings.NewReplacer(loopbackGuard, "", "run: scripts/fuzz.sh 20s fuzz-report.md", "", "run: scripts/fuzz.sh 60s fuzz-report.md", "", `SMOKE_MAX_RESPONSE_TIME: "2.05"`, "").Replace(planted[p[0]])
+		case "-shards":
+			planted[p[0]] = strings.Replace(planted[p[0]], `--shard "$SHARD/2"`, `--shard "$SHARD/3"`, 1)
+		default:
 			planted[p[0]] += p[1]
 		}
 		got := fuzzTargetFindings(planted)

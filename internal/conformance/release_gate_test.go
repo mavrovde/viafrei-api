@@ -22,6 +22,7 @@ type gatedStep struct {
 
 type gatedJob struct {
 	Name        string            `yaml:"name"`
+	Uses        string            `yaml:"uses"`
 	If          string            `yaml:"if"`
 	Needs       any               `yaml:"needs"`
 	Permissions map[string]string `yaml:"permissions"`
@@ -33,21 +34,18 @@ type gatedWorkflow struct {
 	Jobs map[string]gatedJob `yaml:"jobs"`
 }
 
-var requireFlag = regexp.MustCompile(`-require "([^"]+)"`)
-
-// releaseRequired are the ci.yml jobs a commit must have passed before a tag
-// or an image exists for it (REL-015): the tests, the coverage gate, the image
-// checks, the vulnerability scan and the linters.
-var releaseRequired = []string{
-	"Unit and handler tests",
-	"Integration tests (PostGIS)",
-	"Coverage gate (100 % per package)",
-	"Image (build, lint, scan, healthz)",
-	"govulncheck",
-	"Lint",
+// lastJobs are the jobs a commit must have passed before a tag or an image
+// exists for it (REL-015), by the workflow each closes: the tests, the coverage
+// gate, the image checks, the vulnerability scan and the linters (ci.yml), and
+// mutation testing, the store's parity, fuzzing and DAST (release-checks.yml).
+// The gate script names each, and each needs every other job of its workflow.
+var lastJobs = map[string]string{
+	"ci.yml":             "CI passed",
+	"release-checks.yml": "Release checks passed",
 }
 
-// gateRule: in workflow file, job runs scripts/ci-gate.sh before the first
+// gateRule: in workflow file, job runs scripts/ci-gate.sh, for CI and for the
+// release checks, before the first
 // step that matches publishes (a tag push, an image push, a signature).
 type gateRule struct{ file, job, publishes string }
 
@@ -57,9 +55,10 @@ var gateRules = []gateRule{
 	{"release.yml", "publish", "cosign sign"},
 }
 
-// gateGrants: the jobs that run the gate can read check runs and workflow
-// runs.
+// gateGrants: the jobs that run the gate can read check runs, workflow runs
+// and pull requests.
 var gateGrants = [][2]string{
+	{"main.yml", "tree"},
 	{"release-please.yml", "tag"},
 	{"release.yml", "publish"},
 }
@@ -101,7 +100,8 @@ const (
 // releaseGateFindings (REL-015): nothing is tagged or pushed for a commit CI
 // has not passed, and nothing is built from code this repository's main did
 // not hold. Every publishing job runs scripts/ci-gate.sh before it
-// publishes, the gate requires checks that are real ci.yml job names, the
+// publishes, the gate requires the last job of ci.yml and of
+// release-checks.yml, each of which needs every other job of its workflow, the
 // release pull request follows a successful CI run of this repository
 // instead of a bare push and never checks out a ref the event names, a
 // release tag must lie on main or a ruleset-protected hotfix branch before it
@@ -125,8 +125,9 @@ func releaseGateFindings(files map[string][]byte, gateScript string) []string {
 		}
 		parsed[name] = w
 	}
-	out := gateScriptFindings(parsed["ci.yml"], gateScript)
-	out = append(out, ciPushFindings(parsed["ci.yml"])...)
+	out := gateScriptFindings(parsed, gateScript)
+	out = append(out, lastJobFindings(parsed)...)
+	out = append(out, ciPushFindings(parsed["main.yml"])...)
 	out = append(out, gateOrderFindings(parsed)...)
 	out = append(out, gateGrantFindings(parsed)...)
 	out = append(out, workflowRunFindings("release-please.yml", parsed["release-please.yml"])...)
@@ -137,48 +138,67 @@ func releaseGateFindings(files map[string][]byte, gateScript string) []string {
 	return out
 }
 
-// gateScriptFindings: the gate requires at least three checks, each a job
-// name in ci.yml.
-func gateScriptFindings(ci gatedWorkflow, gateScript string) []string {
+// gateScriptFindings: the gate requires the last job of each workflow, and for
+// a tree tested on main the same job under the name main.yml's call gives it.
+func gateScriptFindings(parsed map[string]gatedWorkflow, gateScript string) []string {
 	var out []string
-	jobNames := map[string]bool{}
-	for _, j := range ci.Jobs {
-		jobNames[j.Name] = true
-	}
 	if !strings.Contains(gateScript, gateRepo) {
 		out = append(out, "ci-gate.sh does not name the repository whose pushes may carry the checks")
 	}
-	required := requireFlag.FindAllStringSubmatch(gateScript, -1)
-	named := map[string]bool{}
-	for _, m := range required {
-		named[m[1]] = true
-	}
-	for _, name := range releaseRequired {
-		if !named[name] {
-			out = append(out, "ci-gate.sh does not require "+name)
+	for file, name := range lastJobs {
+		if !strings.Contains(gateScript, `workflow=.github/workflows/`+file+` require="`+name+`"`) {
+			out = append(out, "ci-gate.sh does not require "+name+" of "+file)
 		}
 	}
-	for _, m := range required {
-		if !jobNames[m[1]] {
-			out = append(out, "ci-gate.sh requires "+m[1]+", which is no job name in ci.yml")
+	call := parsed["main.yml"].Jobs["ci"]
+	if call.Uses != "./.github/workflows/ci.yml" || !strings.Contains(gateScript, `-require "`+call.Name+` / `+lastJobs["ci.yml"]+`"`) || !strings.Contains(gateScript, "-workflow .github/workflows/main.yml") {
+		out = append(out, "ci-gate.sh does not require the last job of ci.yml as main.yml calls it")
+	}
+	return out
+}
+
+// lastJobFindings: the last job of a workflow needs every other job of it, so
+// one that failed, was cancelled or was skipped fails it (the guard it starts
+// with, TestNoRequiredCheckCanBeSkipped), and a job added later cannot be
+// forgotten.
+func lastJobFindings(parsed map[string]gatedWorkflow) []string {
+	var out []string
+	for file, name := range lastJobs {
+		found := false
+		for id, j := range parsed[file].Jobs {
+			if j.Name != name {
+				continue
+			}
+			found = true
+			for other := range parsed[file].Jobs {
+				if other != id && !slices.Contains(needs(j.Needs), other) {
+					out = append(out, file+": "+name+" does not need the job "+other)
+				}
+			}
+			if j.If != "always()" || len(j.Steps) == 0 || j.Steps[0].Run != neededGuard {
+				out = append(out, file+": "+name+" can pass or be skipped although a job it needs did not pass")
+			}
+		}
+		if !found {
+			out = append(out, file+" has no job "+name)
 		}
 	}
 	return out
 }
 
-// ciPushFindings: ci.yml runs on pushes to named branches and never on a
+// ciPushFindings: main.yml runs on pushes to named branches and never on a
 // pushed tag. cigate trusts a push run whose head_branch is main or starts
 // with hotfix/, and a tag push reports the tag's name there, so a tag named
-// hotfix/x must never start a CI run.
+// hotfix/x must never start a run.
 func ciPushFindings(ci gatedWorkflow) []string {
 	push, ok := ci.On["push"].(map[string]any)
 	if !ok || push["branches"] == nil {
-		return []string{"ci.yml's push trigger does not name its branches, so a pushed tag runs CI"}
+		return []string{"main.yml's push trigger does not name its branches, so a pushed tag runs CI"}
 	}
 	var out []string
 	for _, k := range []string{"tags", "tags-ignore"} {
 		if _, has := push[k]; has {
-			out = append(out, "ci.yml's push trigger carries "+k+", so a tag named hotfix/x could pass as a hotfix branch run")
+			out = append(out, "main.yml's push trigger carries "+k+", so a tag named hotfix/x could pass as a hotfix branch run")
 		}
 	}
 	return out
@@ -189,25 +209,27 @@ func gateOrderFindings(parsed map[string]gatedWorkflow) []string {
 	var out []string
 	for _, r := range gateRules {
 		steps := parsed[r.file].Jobs[r.job].Steps
-		gate := slices.IndexFunc(steps, func(s gatedStep) bool { return strings.Contains(s.Run, "scripts/ci-gate.sh") })
+		gate := slices.IndexFunc(steps, func(s gatedStep) bool {
+			return strings.Contains(s.Run, `scripts/ci-gate.sh ci "$SHA"`+"\n"+`scripts/ci-gate.sh release "$SHA"`)
+		})
 		pub := slices.IndexFunc(steps, func(s gatedStep) bool { return strings.Contains(s.Uses+"\n"+s.Run, r.publishes) })
 		switch {
 		case pub < 0:
 			out = append(out, r.file+" job "+r.job+" no longer has a step with "+r.publishes)
 		case gate < 0 || gate > pub:
-			out = append(out, r.file+" job "+r.job+" reaches "+r.publishes+" without scripts/ci-gate.sh before it")
+			out = append(out, r.file+" job "+r.job+" reaches "+r.publishes+" without scripts/ci-gate.sh, for CI and the release checks, before it")
 		}
 	}
 	return out
 }
 
-// gateGrantFindings: the gate's token can read check runs and workflow runs
+// gateGrantFindings: the gate's token can read what the gate asks for
 // (a write grant reads too).
 func gateGrantFindings(parsed map[string]gatedWorkflow) []string {
 	var out []string
 	for _, g := range gateGrants {
 		perms := parsed[g[0]].Jobs[g[1]].Permissions
-		for _, scope := range []string{"checks", "actions"} {
+		for _, scope := range []string{"checks", "actions", "pull-requests"} {
 			if perms[scope] != "read" && perms[scope] != "write" {
 				out = append(out, fmt.Sprintf("%s job %s does not grant %s: read, which the gate needs", g[0], g[1], scope))
 			}
@@ -301,8 +323,8 @@ func shellRuleFindings(files map[string][]byte) []string {
 }
 
 // publishingGrants are the scopes only release.yml may hold: the image push,
-// the keyless signature and the attestations, the Pages deploy and the SARIF
-// upload of its Snyk job.
+// the keyless signature and the attestations, the Pages deploy and SARIF
+// uploads.
 var publishingGrants = []string{"packages", "id-token", "attestations", "pages", "security-events"}
 
 var secretRef = regexp.MustCompile(`secrets\.([A-Za-z0-9_]+)`)
@@ -469,11 +491,11 @@ func TestReleaseGateIsWired(t *testing.T) {
 		m[file] = []byte(bad)
 		return m
 	}
-	gateStep := "        run: scripts/ci-gate.sh \"$SHA\"\n"
+	gateStep := "          scripts/ci-gate.sh ci \"$SHA\"\n          scripts/ci-gate.sh release \"$SHA\"\n"
 	// The gate moved after the push: the release runs it once the image is
 	// already published.
-	late := plant("release.yml", gateStep, "        run: echo skipped\n")
-	late["release.yml"] = []byte(strings.Replace(string(late["release.yml"]), "        run: cosign sign --yes \"$IMAGE@$DIGEST\"\n", "        run: scripts/ci-gate.sh \"$SHA\" && cosign sign --yes \"$IMAGE@$DIGEST\"\n", 1))
+	late := plant("release.yml", gateStep, "          echo skipped\n")
+	late["release.yml"] = []byte(strings.Replace(string(late["release.yml"]), "        run: cosign sign --yes \"$IMAGE@$DIGEST\"\n", "        run: |\n"+gateStep+"          cosign sign --yes \"$IMAGE@$DIGEST\"\n", 1))
 	// A main-line image workflow comes back.
 	edge := map[string][]byte{}
 	for k, v := range files {
@@ -495,80 +517,85 @@ func TestReleaseGateIsWired(t *testing.T) {
 		files  map[string][]byte
 		script string
 	}{
-		"release-please.yml job tag reaches git push origin without":                                                                {plant("release-please.yml", gateStep, "        run: echo skipped\n"), s},
-		"release.yml job publish reaches docker/build-push-action without":                                                          {plant("release.yml", gateStep, "        run: echo skipped\n"), s},
-		"release-please.yml must follow a completed CI run":                                                                         {plant("release-please.yml", "  workflow_run:\n    workflows: [CI]\n    types: [completed]\n    branches: [main]\n", ""), s},
-		"release-please.yml job release does not require":                                                                           {plant("release-please.yml", "(github.event.workflow_run.conclusion == 'success' && ", "("), s},
-		"release-please.yml job release does not require a successful CI run of this":                                               {plant("release-please.yml", " && "+sameRepo, ""), s},
-		"release-please.yml job tag does not require":                                                                               {plant("release-please.yml", "    needs: release\n", "    needs: [other]\n"), s},
-		"release-please.yml job pull-request does not require":                                                                      {plant("release-please.yml", "always() && needs.release.result == 'success' && ", "always() && "), s},
-		"release-please.yml job tag does not grant checks: read":                                                                    {plant("release-please.yml", "      checks: read\n      actions: write # the gate", "      actions: write # the gate"), s},
-		"release-please.yml job tag does not grant actions: read":                                                                   {plant("release-please.yml", "      actions: write # the gate", "      actions: none # the gate"), s},
-		"release-please.yml publishes an image (packages: write)":                                                                   {plant("release-please.yml", "      pull-requests: write\n    outputs:\n      created:", "      pull-requests: write\n      packages: write\n    outputs:\n      created:"), s},
-		"release-please.yml job approve holds a publishing grant (id-token: write)":                                                 {plant("release-please.yml", "      contents: read\n      actions: write # approves", "      contents: read\n      id-token: write\n      actions: write # approves"), s},
-		"release-please.yml job tag holds a publishing grant (attestations: write)":                                                 {plant("release-please.yml", "      checks: read\n      actions: write # the gate", "      checks: read\n      attestations: write\n      actions: write # the gate"), s},
-		"release-please.yml calls a workflow":                                                                                       {plant("release-please.yml", "\n  approve:\n", "\n  release-yml:\n    needs: tag\n    uses: ./.github/workflows/release.yml\n\n  approve:\n"), s},
-		"does not run with the built-in GITHUB_TOKEN alone (other token)":                                                           {plant("release-please.yml", builtinToken, "token: ${{ secrets.RELEASE_PLEASE_TOKEN }}"), s},
-		"does not run with the built-in GITHUB_TOKEN alone (fallback)":                                                              {plant("release-please.yml", builtinToken, "token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}"), s},
-		"release-please.yml job pull-request does not run with the built-in GITHUB_TOKEN alone":                                     {plant("release-please.yml", builtinToken+"\n          config-file: release-please-config.json\n          manifest-file: .release-please-manifest.json\n          skip-github-release: true", "token: ${{ steps.app.outputs.token }}\n          skip-github-release: true"), s},
-		"does not run with the built-in GITHUB_TOKEN alone (app token)":                                                             {plant("release-please.yml", "    steps:\n      - id: rp\n", "    steps:\n      - uses: actions/create-github-app-token@x\n        with:\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n      - id: rp\n"), s},
-		"release-please.yml job release does not run release-please":                                                                {plant("release-please.yml", "      - id: rp\n        uses: "+rpAction, "      - id: rp\n        uses: other/action@"), s},
-		"release-please.yml job release does not set skip-github-pull-request":                                                      {plant("release-please.yml", "          skip-github-pull-request: true\n", ""), s},
-		"release-please.yml job pull-request does not set skip-github-release":                                                      {plant("release-please.yml", "          skip-github-release: true\n", ""), s},
-		"release-please.yml job tag does not dispatch release.yml for the tag after pushing it (no tag)":                            {plant("release-please.yml", dispatchRun, "gh workflow run release.yml --ref main"), s},
-		"release-please.yml job tag does not dispatch release.yml for the tag after pushing it (no step)":                           {plant("release-please.yml", "          "+dispatchRun, "          echo"), s},
-		"release-please.yml job tag does not dispatch release.yml for the tag after pushing it (before)":                            {plant("release-please.yml", "      - name: Create and push the annotated tag\n", "      - name: Too early\n        run: "+dispatchRun+"\n      - name: Create and push the annotated tag\n"), s},
-		"release-please.yml job tag does not grant actions: write, which the dispatch needs":                                        {plant("release-please.yml", "      actions: write # the gate", "      actions: read # the gate"), s},
-		"release-please.yml job pull-request does not run after the tag job (needs)":                                                {plant("release-please.yml", "    needs: [release, tag]\n", "    needs: [release]\n"), s},
-		"release-please.yml job pull-request does not run after the tag job (skipped tag refused)":                                  {plant("release-please.yml", pullRequestIf, "always() && needs.release.result == 'success' && needs.tag.result == 'success'"), s},
-		"release-please.yml job pull-request does not run after the tag job (after a failed tag)":                                   {plant("release-please.yml", "(needs.tag.result == 'success' || needs.tag.result == 'skipped')", "needs.tag.result != 'cancelled'"), s},
-		"runs the approval script without checking the repository out first":                                                        {plant("release-please.yml", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - name: Approve", "      - name: Approve"), s},
-		"release-please.yml job approve does not run after a skipped tag job":                                                       {plant("release-please.yml", approveIf, "needs.pull-request.outputs.pr != ''"), s},
-		"does not approve CI and Security on the release pull request (no grant)":                                                   {plant("release-please.yml", "      actions: write # approves", "      actions: read # approves"), s},
-		"does not approve CI and Security on the release pull request (no need)":                                                    {plant("release-please.yml", "    needs: pull-request\n", "    needs: [release]\n"), s},
-		"approve-release-runs.sh does not wait":                                                                                     {plant(approveScript, approveWait, "${APPROVE_WAIT_S:-180}"), s},
-		"release.yml runs on":                                                                                                       {plant("release.yml", "on:\n  push:", "on:\n  workflow_call:\n  push:"), s},
-		"release.yml's dispatch does not require the input tag":                                                                     {plant("release.yml", "(an rc or a published one is refused)\n        required: true\n", "(an rc or a published one is refused)\n        required: false\n"), s},
-		"signs without first checking that the tag lies on main":                                                                    {plant("release.yml", onMain, "true"), s},
-		"signs a hotfix tag without checking that the hotfix ruleset (rules API)":                                                   {plant("release.yml", hotfixRules, "echo"), s},
-		"signs a hotfix tag without checking that the hotfix ruleset (rule list)":                                                   {plant("release.yml", hotfixNeeds, "for rule in; do"), s},
-		"signs a hotfix tag without requiring at least one approving review (no count)":                                             {plant("release.yml", reviewCount, "length"), s},
-		"signs a hotfix tag without requiring at least one approving review (no test)":                                              {plant("release.yml", hotfixReviews, "true || {"), s},
-		"signs a hotfix tag without requiring at least one approving review (zero)":                                                 {plant("release.yml", hotfixReviews, "(( reviews >= 0 )) || {"), s},
-		"ci-gate.sh does not name the repository":                                                                                   {files, strings.Replace(s, gateRepo, "", 1)},
-		"moves :X.Y without the highest-in-minor guard":                                                                             {plant("release.yml", minorGuard, `if true; then echo "$IMAGE:$MINOR"; fi`), s},
-		"release.yml job publish reaches docker/build-push-action without scripts/ci-gate.sh before it (gate moved after the push)": {late, s},
-		"release.yml job publish does not grant actions: read":                                                                      {plant("release.yml", "      actions: read\n      packages: write\n", "      packages: write\n"), s},
-		"image.yml publishes an image (push: true)":                                                                                 {edge, s},
-		"ci.yml publishes an image (push: true)":                                                                                    {plant("ci.yml", "push: false", "push: true"), s},
-		"release-please.yml publishes an image (cosign sign)":                                                                       {plant("release-please.yml", "jobs:\n", "# cosign sign\njobs:\n"), s},
-		"release.yml starts on tags":                                                                                                {plant("release.yml", `tags: ["v[0-9]+.[0-9]+.[0-9]+"]`, `tags: ["v*"]`), s},
-		"release.yml builds without first refusing a tag with a suffix":                                                             {plant("release.yml", confirmedTag, `[[ $TAG =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.[0-9]+)?$ ]] || {`), s},
-		"release.yml builds without first refusing a tag that differs from version.txt":                                             {plant("release.yml", versionFile, `[[ true ]] || {`), s},
-		"release.yml builds without first refusing a tag that is not the release commit":                                            {plant("release.yml", releaseCommit, `[[ true ]] || {`), s},
-		"edge.yml publishes an image (--push)":                                                                                      {extra("edge.yml", "      - run: docker buildx build --platform linux/amd64 --push -t ghcr.io/x/y:edge .\n"), s},
-		"edge.yml publishes an image (type=registry)":                                                                               {extra("edge.yml", "      - uses: docker/build-push-action@x\n        with:\n          outputs: type=registry\n"), s},
-		"edge.yml publishes an image (docker/login-action)":                                                                         {extra("edge.yml", "      - uses: docker/login-action@x\n"), s},
-		"edge.yaml publishes an image (--push)":                                                                                     {extra("edge.yaml", "      - run: docker buildx build --push -t ghcr.io/x/y:edge .\n"), s},
-		"edge.yml publishes an image (docker login)":                                                                                {extra("edge.yml", "      - run: echo \"$T\" | docker login ghcr.io -u x --password-stdin\n"), s},
-		"edge.yml publishes an image (push=true)":                                                                                   {extra("edge.yml", "      - run: docker buildx build --output type=image,name=ghcr.io/x/y:edge,push=true .\n"), s},
-		"edge.yml publishes an image (packages: write)":                                                                             {extra("edge.yml", "    permissions:\n      packages: write\n"), s},
-		"does not approve CI and Security on the release pull request (no step)":                                                    {plant("release-please.yml", approveStep, "echo"), s},
-		"does not approve CI and Security on the release pull request (no approval)":                                                {plant(approveScript, approveRun, "echo"), s},
-		"does not approve CI and Security on the release pull request (no loop)":                                                    {plant(approveScript, "for wf in CI Security; do", "for wf in CI; do"), s},
-		"rebuilds a release without first checking that it is not published":                                                        {plant("release.yml", publishedRef, `echo "repos/$GH_REPO"`), s},
-		"rebuilds a release without first checking that :X.Y.Z does not exist":                                                      {plant("release.yml", imageExists, `echo "$IMAGE:$VERSION"`), s},
-		"appends the image section to notes that may already carry it":                                                              {plant("release.yml", notesOnce, "if false; then"), s},
-		"which is no job name in ci.yml":                                                                                            {files, strings.Replace(s, `"Coverage gate (100 % per package)"`, `"Coverage"`, 1)},
-		"does not require Unit and handler tests":                                                                                   {files, strings.Replace(s, `-require "Unit and handler tests"`, "", 1)},
-		"does not require Image (build, lint, scan, healthz)":                                                                       {files, strings.Replace(s, `-require "Image (build, lint, scan, healthz)"`, "", 1)},
-		"does not require govulncheck":                                                                                              {files, strings.Replace(s, `-require "govulncheck"`, "", 1)},
-		"does not require Lint":                                                                                                     {files, strings.Replace(s, `-require "Lint"`, "", 1)},
-		"push trigger carries tags,":                                                                                                {plant("ci.yml", pushBranches, pushBranches+"    tags: [\"hotfix/**\"]\n"), s},
-		"push trigger carries tags-ignore":                                                                                          {plant("ci.yml", pushBranches, pushBranches+"    tags-ignore: [\"v*\"]\n"), s},
-		"push trigger does not name its branches (bare)":                                                                            {plant("ci.yml", pushBranches, ""), s},
-		"push trigger does not name its branches (ignore list)":                                                                     {plant("ci.yml", pushBranches, "    branches-ignore: [docs]\n"), s},
-		"ci.yml does not parse":                                                                                                     {plant("ci.yml", "jobs:\n", "jobs: [\n"), s},
+		"release-please.yml job tag reaches git push origin without":                                      {plant("release-please.yml", gateStep, "          echo skipped\n"), s},
+		"release.yml job publish reaches docker/build-push-action without":                                {plant("release.yml", gateStep, "          echo skipped\n"), s},
+		"release-please.yml must follow a completed CI run":                                               {plant("release-please.yml", "  workflow_run:\n    workflows: [Main]\n    types: [completed]\n    branches: [main]\n", ""), s},
+		"release-please.yml job release does not require":                                                 {plant("release-please.yml", "(github.event.workflow_run.conclusion == 'success' && ", "("), s},
+		"release-please.yml job release does not require a successful CI run of this":                     {plant("release-please.yml", " && "+sameRepo, ""), s},
+		"release-please.yml job tag does not require":                                                     {plant("release-please.yml", "    needs: release\n", "    needs: [other]\n"), s},
+		"release-please.yml job pull-request does not require":                                            {plant("release-please.yml", "always() && needs.release.result == 'success' && ", "always() && "), s},
+		"release-please.yml job tag does not grant checks: read":                                          {plant("release-please.yml", "      checks: read\n      actions: write # the gate", "      actions: write # the gate"), s},
+		"release-please.yml job tag does not grant actions: read":                                         {plant("release-please.yml", "      actions: write # the gate", "      actions: none # the gate"), s},
+		"release-please.yml publishes an image (packages: write)":                                         {plant("release-please.yml", "      pull-requests: write\n    outputs:\n      created:", "      pull-requests: write\n      packages: write\n    outputs:\n      created:"), s},
+		"release-please.yml job approve holds a publishing grant (id-token: write)":                       {plant("release-please.yml", "      contents: read\n      actions: write # approves", "      contents: read\n      id-token: write\n      actions: write # approves"), s},
+		"release-please.yml job tag holds a publishing grant (attestations: write)":                       {plant("release-please.yml", "      checks: read\n      actions: write # the gate", "      checks: read\n      attestations: write\n      actions: write # the gate"), s},
+		"release-please.yml calls a workflow":                                                             {plant("release-please.yml", "\n  approve:\n", "\n  release-yml:\n    needs: tag\n    uses: ./.github/workflows/release.yml\n\n  approve:\n"), s},
+		"does not run with the built-in GITHUB_TOKEN alone (other token)":                                 {plant("release-please.yml", builtinToken, "token: ${{ secrets.RELEASE_PLEASE_TOKEN }}"), s},
+		"does not run with the built-in GITHUB_TOKEN alone (fallback)":                                    {plant("release-please.yml", builtinToken, "token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}"), s},
+		"release-please.yml job pull-request does not run with the built-in GITHUB_TOKEN alone":           {plant("release-please.yml", builtinToken+"\n          config-file: release-please-config.json\n          manifest-file: .release-please-manifest.json\n          skip-github-release: true", "token: ${{ steps.app.outputs.token }}\n          skip-github-release: true"), s},
+		"does not run with the built-in GITHUB_TOKEN alone (app token)":                                   {plant("release-please.yml", "    steps:\n      - id: rp\n", "    steps:\n      - uses: actions/create-github-app-token@x\n        with:\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n      - id: rp\n"), s},
+		"release-please.yml job release does not run release-please":                                      {plant("release-please.yml", "      - id: rp\n        uses: "+rpAction, "      - id: rp\n        uses: other/action@"), s},
+		"release-please.yml job release does not set skip-github-pull-request":                            {plant("release-please.yml", "          skip-github-pull-request: true\n", ""), s},
+		"release-please.yml job pull-request does not set skip-github-release":                            {plant("release-please.yml", "          skip-github-release: true\n", ""), s},
+		"release-please.yml job tag does not dispatch release.yml for the tag after pushing it (no tag)":  {plant("release-please.yml", dispatchRun, "gh workflow run release.yml --ref main"), s},
+		"release-please.yml job tag does not dispatch release.yml for the tag after pushing it (no step)": {plant("release-please.yml", "          "+dispatchRun, "          echo"), s},
+		"release-please.yml job tag does not dispatch release.yml for the tag after pushing it (before)":  {plant("release-please.yml", "      - name: Create and push the annotated tag\n", "      - name: Too early\n        run: "+dispatchRun+"\n      - name: Create and push the annotated tag\n"), s},
+		"release-please.yml job tag does not grant actions: write, which the dispatch needs":              {plant("release-please.yml", "      actions: write # the gate", "      actions: read # the gate"), s},
+		"release-please.yml job pull-request does not run after the tag job (needs)":                      {plant("release-please.yml", "    needs: [release, tag]\n", "    needs: [release]\n"), s},
+		"release-please.yml job pull-request does not run after the tag job (skipped tag refused)":        {plant("release-please.yml", pullRequestIf, "always() && needs.release.result == 'success' && needs.tag.result == 'success'"), s},
+		"release-please.yml job pull-request does not run after the tag job (after a failed tag)":         {plant("release-please.yml", "(needs.tag.result == 'success' || needs.tag.result == 'skipped')", "needs.tag.result != 'cancelled'"), s},
+		"runs the approval script without checking the repository out first":                              {plant("release-please.yml", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - name: Approve", "      - name: Approve"), s},
+		"release-please.yml job approve does not run after a skipped tag job":                             {plant("release-please.yml", approveIf, "needs.pull-request.outputs.pr != ''"), s},
+		"does not approve CI and Security on the release pull request (no grant)":                         {plant("release-please.yml", "      actions: write # approves", "      actions: read # approves"), s},
+		"does not approve CI and Security on the release pull request (no need)":                          {plant("release-please.yml", "    needs: pull-request\n", "    needs: [release]\n"), s},
+		"approve-release-runs.sh does not wait":                                                           {plant(approveScript, approveWait, "${APPROVE_WAIT_S:-180}"), s},
+		"release.yml runs on":                                                                             {plant("release.yml", "on:\n  push:", "on:\n  workflow_call:\n  push:"), s},
+		"release.yml's dispatch does not require the input tag":                                           {plant("release.yml", "(an rc or a published one is refused)\n        required: true\n", "(an rc or a published one is refused)\n        required: false\n"), s},
+		"signs without first checking that the tag lies on main":                                          {plant("release.yml", onMain, "true"), s},
+		"signs a hotfix tag without checking that the hotfix ruleset (rules API)":                         {plant("release.yml", hotfixRules, "echo"), s},
+		"signs a hotfix tag without checking that the hotfix ruleset (rule list)":                         {plant("release.yml", hotfixNeeds, "for rule in; do"), s},
+		"signs a hotfix tag without requiring at least one approving review (no count)":                   {plant("release.yml", reviewCount, "length"), s},
+		"signs a hotfix tag without requiring at least one approving review (no test)":                    {plant("release.yml", hotfixReviews, "true || {"), s},
+		"signs a hotfix tag without requiring at least one approving review (zero)":                       {plant("release.yml", hotfixReviews, "(( reviews >= 0 )) || {"), s},
+		"ci-gate.sh does not name the repository":                                                         {files, strings.ReplaceAll(s, gateRepo, "")},
+		"moves :X.Y without the highest-in-minor guard":                                                   {plant("release.yml", minorGuard, `if true; then echo "$IMAGE:$MINOR"; fi`), s},
+		"release.yml job publish reaches docker/build-push-action without scripts/ci-gate.sh, for CI and the release checks, before it (gate moved after the push)": {late, s},
+		"release.yml job publish does not grant actions: read":                           {plant("release.yml", "      actions: read\n      pull-requests: read\n      packages: write\n", "      pull-requests: read\n      packages: write\n"), s},
+		"image.yml publishes an image (push: true)":                                      {edge, s},
+		"ci.yml publishes an image (push: true)":                                         {plant("ci.yml", "push: false", "push: true"), s},
+		"release-please.yml publishes an image (cosign sign)":                            {plant("release-please.yml", "jobs:\n", "# cosign sign\njobs:\n"), s},
+		"release.yml starts on tags":                                                     {plant("release.yml", `tags: ["v[0-9]+.[0-9]+.[0-9]+"]`, `tags: ["v*"]`), s},
+		"release.yml builds without first refusing a tag with a suffix":                  {plant("release.yml", confirmedTag, `[[ $TAG =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.[0-9]+)?$ ]] || {`), s},
+		"release.yml builds without first refusing a tag that differs from version.txt":  {plant("release.yml", versionFile, `[[ true ]] || {`), s},
+		"release.yml builds without first refusing a tag that is not the release commit": {plant("release.yml", releaseCommit, `[[ true ]] || {`), s},
+		"edge.yml publishes an image (--push)":                                           {extra("edge.yml", "      - run: docker buildx build --platform linux/amd64 --push -t ghcr.io/x/y:edge .\n"), s},
+		"edge.yml publishes an image (type=registry)":                                    {extra("edge.yml", "      - uses: docker/build-push-action@x\n        with:\n          outputs: type=registry\n"), s},
+		"edge.yml publishes an image (docker/login-action)":                              {extra("edge.yml", "      - uses: docker/login-action@x\n"), s},
+		"edge.yaml publishes an image (--push)":                                          {extra("edge.yaml", "      - run: docker buildx build --push -t ghcr.io/x/y:edge .\n"), s},
+		"edge.yml publishes an image (docker login)":                                     {extra("edge.yml", "      - run: echo \"$T\" | docker login ghcr.io -u x --password-stdin\n"), s},
+		"edge.yml publishes an image (push=true)":                                        {extra("edge.yml", "      - run: docker buildx build --output type=image,name=ghcr.io/x/y:edge,push=true .\n"), s},
+		"edge.yml publishes an image (packages: write)":                                  {extra("edge.yml", "    permissions:\n      packages: write\n"), s},
+		"does not approve CI and Security on the release pull request (no step)":         {plant("release-please.yml", approveStep, "echo"), s},
+		"does not approve CI and Security on the release pull request (no approval)":     {plant(approveScript, approveRun, "echo"), s},
+		"does not approve CI and Security on the release pull request (no loop)":         {plant(approveScript, "for wf in CI Security; do", "for wf in CI; do"), s},
+		"rebuilds a release without first checking that it is not published":             {plant("release.yml", publishedRef, `echo "repos/$GH_REPO"`), s},
+		"rebuilds a release without first checking that :X.Y.Z does not exist":           {plant("release.yml", imageExists, `echo "$IMAGE:$VERSION"`), s},
+		"appends the image section to notes that may already carry it":                   {plant("release.yml", notesOnce, "if false; then"), s},
+		"ci-gate.sh does not require CI passed of ci.yml":                                {files, strings.Replace(s, `require="CI passed"`, `require="Lint"`, 1)},
+		"ci-gate.sh does not require Release checks passed":                              {files, strings.Replace(s, `require="Release checks passed"`, `require="Mutation"`, 1)},
+		"ci-gate.sh does not require the last job of ci.yml as main.yml calls it":        {plant("main.yml", "    name: CI\n", "    name: Tests\n"), s},
+		"ci.yml has no job CI passed":                                                    {plant("ci.yml", "    name: CI passed\n", "    name: CI ended\n"), s},
+		"ci.yml: CI passed does not need the job fuzz":                                   {plant("ci.yml", "image, fuzz, compose, load, sonar]\n", "image, compose, load, sonar]\n"), s},
+		"release-checks.yml: Release checks passed does not need the job mutation":       {plant("release-checks.yml", "needs: [mutation, ", "needs: ["), s},
+		"release-checks.yml: Release checks passed can pass or be skipped":               {plant("release-checks.yml", "          failed=0\n", "          exit 0\n"), s},
+		"reaches docker/build-push-action without (no release checks)":                   {plant("release.yml", "          scripts/ci-gate.sh release \"$SHA\"\n", ""), s},
+		"reaches git push origin without (no release checks)":                            {plant("release-please.yml", "          scripts/ci-gate.sh release \"$SHA\"\n", ""), s},
+		"main.yml job tree does not grant pull-requests: read":                           {plant("main.yml", "      pull-requests: read\n", ""), s},
+		"push trigger carries tags,":                                                     {plant("main.yml", pushBranches, pushBranches+"    tags: [\"hotfix/**\"]\n"), s},
+		"push trigger carries tags-ignore":                                               {plant("main.yml", pushBranches, pushBranches+"    tags-ignore: [\"v*\"]\n"), s},
+		"push trigger does not name its branches (bare)":                                 {plant("main.yml", pushBranches, ""), s},
+		"push trigger does not name its branches (ignore list)":                          {plant("main.yml", pushBranches, "    branches-ignore: [docs]\n"), s},
+		"ci.yml does not parse":                                                          {plant("ci.yml", "jobs:\n", "jobs: [\n"), s},
 	} {
 		// One subtest per planted fault, so each is bounded on its own
 		// (TST-012): as one leaf the forty plants crossed 2 s under -race.

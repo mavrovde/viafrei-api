@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -279,5 +281,39 @@ func TestAFailedUsageReadIsCountedAndDoesNotRefuse(t *testing.T) {
 	}
 	if l.SeedFailures() != 1 {
 		t.Fatalf("failures %d", l.SeedFailures())
+	}
+}
+
+// Requests come side by side: both limiters hold a client to its burst then
+// too, and under -race each lock is seen when it is missing.
+func TestTheLimitersHoldUnderConcurrentRequests(t *testing.T) {
+	req.Covers(t, "RATE-001", "RATE-002")
+	clk := &clock{t0}
+	rate := limits.Rate{Per: 1, Burst: 5}
+	addresses := ratelimit.NewIPLimiter(ratelimit.IPSettings{Rate: rate, TTL: time.Minute, Size: 4}, clk.now)
+	keys := ratelimit.NewKeyLimiter(berlin(t), nil, clk.now)
+	p := ratelimit.Plan{Rate: rate, Quota: limits.Quota{Day: 100, Month: 100}}
+	var byAddress, byKey atomic.Int64
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 50 {
+				if addresses.Take("192.0.2.1").Allowed {
+					byAddress.Add(1)
+				}
+				if keys.Admit(t.Context(), "k", p).Refused == "" {
+					byKey.Add(1)
+				}
+				addresses.Expire()
+				if n := addresses.Tracked(); n != 1 {
+					t.Errorf("%d addresses tracked, want 1", n)
+				}
+				_ = keys.SeedFailures()
+			}
+		})
+	}
+	wg.Wait()
+	if byAddress.Load() != 5 || byKey.Load() != 5 {
+		t.Errorf("a burst of 5 let %d requests of the address and %d of the key through", byAddress.Load(), byKey.Load())
 	}
 }

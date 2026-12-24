@@ -9,7 +9,7 @@ This page shows how to use the image.
 | Property | Value |
 |---|---|
 | Registry | `ghcr.io/mavrovde/viafrei-api` |
-| Platforms | `linux/amd64`, `linux/arm64` |
+| Platform | `linux/amd64` |
 | Base | `gcr.io/distroless/static-debian12:nonroot`, pinned by digest. There is no shell and no package manager. |
 | Build | multi-stage: a pinned Go builder, then `CGO_ENABLED=0`, `-trimpath`, and the version and commit stamped in with `-ldflags` |
 | User | `nonroot` (65532). The root filesystem can be mounted read-only, because the service writes no file. |
@@ -157,5 +157,4 @@ The upstream PostGIS image is published for `linux/amd64` only. On an arm64 mach
 
 ```sh
 make image                  # this machine's platform, loaded as viafrei-api:local
-make image-multiarch        # amd64 and arm64, not loaded and not pushed
 ```

@@ -49,6 +49,15 @@
 // which refuses a unit with no report. A -shard that is not K/N with
 // 1 <= K <= N, or a shard that selects no unit, is exit 2.
 //
+// With -plan -budget S (full mode) it prints the least number of shards whose
+// heaviest is estimated at S seconds or less, or, when one unit alone is over
+// S, at that unit; 0 when no unit is left.
+//
+// With -only FILE (full mode) it keeps the units of the package directories
+// FILE lists, one a line, and the equivalent entries of their files: a release
+// mutates what changed since the last one and what depends on it (mutation.sh
+// select). A directory that holds no unit is exit 2.
+//
 // Exit 0 when the score reaches -min, 1 below it, on zero scored mutants
 // for changed in-scope code, or on a bad equivalent entry, 2 on a usage
 // error or an unreadable input.
@@ -145,6 +154,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	tree := fs.String("tree", ".", "full mode: the module root whose sources the units are cut from")
 	costPath := fs.String("cost", "", "full mode: seconds per mutant of a package directory, a file or a file's mutator (optional)")
 	plan := fs.Bool("plan", false, "pr mode: print the scope roots the change list touches, one per line, and exit; full mode: with -shard, the units of that shard")
+	budget := fs.Float64("budget", 0, "full mode with -plan: print how many shards keep the heaviest within this many estimated seconds")
+	onlyPath := fs.String("only", "", "full mode: keep the units of the package directories this file lists (optional)")
 	shardArg, hasShard := "", false
 	fs.Func("shard", "full mode with -plan: shard K/N of the units", func(v string) error {
 		shardArg, hasShard = v, true
@@ -169,6 +180,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if (*mode == "pr") != (*changedPath != "") {
 		return usageErr(stderr, "-changed is required in pr mode and refused in full mode")
+	}
+	if (*onlyPath != "" || *budget != 0) && *mode != "full" || *budget < 0 || *budget > 0 && (!*plan || hasShard) {
+		return usageErr(stderr, "-only and -budget need full mode, and -budget -plan without -shard")
 	}
 	if len(baseline) > 0 && (*mode != "pr" || *plan) {
 		return usageErr(stderr, "-baseline needs pr mode and a report")
@@ -197,8 +211,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return usageErr(stderr, "%v", err)
 		}
 	}
-	if *plan && *mode == "full" && !hasShard {
-		return usageErr(stderr, "-plan needs pr mode, or full mode with -shard K/N")
+	if *plan && *mode == "full" && !hasShard && *budget == 0 {
+		return usageErr(stderr, "-plan needs pr mode, or full mode with -shard K/N or -budget S")
 	}
 	var units []unit
 	if *mode == "full" {
@@ -209,6 +223,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if units, err = planUnits(*tree, roots, cost); err != nil {
 			return usageErr(stderr, "%v", err)
 		}
+		if units, eqs, err = only(*onlyPath, units, eqs); err != nil {
+			return usageErr(stderr, "%v", err)
+		}
+	}
+	if *budget > 0 {
+		fmt.Fprintln(stdout, shardsWithin(units, *budget))
+		return 0
 	}
 	if *plan && *mode == "full" {
 		sel := spread(units, sh.count)[sh.index-1]

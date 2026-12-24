@@ -72,7 +72,7 @@ What is in place:
 - rate limits, quotas, priority tiers, deadlines and load shedding ([docs/rate-limits.md](docs/rate-limits.md));
 - a documented, bounded setting for every tunable ([docs/configuration.md](docs/configuration.md));
 - 100 % statement coverage per package ([docs/coverage.md](docs/coverage.md)) and generated fixtures that are synthetic ([docs/test-data.md](docs/test-data.md); other material in the tests is listed in [NOTICE](NOTICE));
-- signed multi-arch release images with SBOM and provenance ([docs/container.md](docs/container.md), [docs/RELEASING.md](docs/RELEASING.md)).
+- signed release images with SBOM and provenance ([docs/container.md](docs/container.md), [docs/RELEASING.md](docs/RELEASING.md)).
 
 The design (goals, specification, data model, test strategy, [ADR-0001: Go](https://github.com/mavrovde/viafrei-api/wiki/Spec-Architecture-Decisions)) is in the [wiki](https://github.com/mavrovde/viafrei-api/wiki).
 
@@ -110,7 +110,7 @@ The database the service reads is described by a versioned read contract. Its sc
 
 ## Run with Docker
 
-The image is distroless, runs as non-root and is built for `linux/amd64` and `linux/arm64`. Confirmed releases, and only those, are published to `ghcr.io/mavrovde/viafrei-api` as `:X.Y.Z`, `:X.Y` and `:latest`, signed with cosign, with an SBOM and build provenance.
+The image is distroless, runs as non-root and is built for `linux/amd64`. Confirmed releases, and only those, are published to `ghcr.io/mavrovde/viafrei-api` as `:X.Y.Z`, `:X.Y` and `:latest`, signed with cosign, with an SBOM and build provenance.
 
 ```sh
 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
@@ -169,7 +169,7 @@ The code in this repository is licensed under the [Apache License 2.0](LICENSE).
 
 ## Releases
 
-Releases are cut by [release-please](https://github.com/googleapis/release-please) from Conventional Commits: merging the release pull request tags `vX.Y.Z` (annotated) and publishes the release page with the signed multi-arch image `ghcr.io/mavrovde/viafrei-api:X.Y.Z`, its SBOM and provenance, `openapi.json` with its diff against the previous release, and checksums. Every 0.x release is a pre-release. The [CHANGELOG](CHANGELOG.md) lists the changes; [docs/RELEASING.md](docs/RELEASING.md) is the maintainer checklist, including rollback, hotfixes and yanking.
+Releases are cut by [release-please](https://github.com/googleapis/release-please) from Conventional Commits: merging the release pull request tags `vX.Y.Z` (annotated) and publishes the release page with the signed image `ghcr.io/mavrovde/viafrei-api:X.Y.Z`, its SBOM and provenance, `openapi.json` with its diff against the previous release, and checksums. Every 0.x release is a pre-release. The [CHANGELOG](CHANGELOG.md) lists the changes; [docs/RELEASING.md](docs/RELEASING.md) is the maintainer checklist, including rollback, hotfixes and yanking.
 
 ## Security
 

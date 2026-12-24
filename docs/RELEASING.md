@@ -15,7 +15,11 @@ merge release pull requests.
    (`feat:`, `fix:`, `docs:`, `ci:`, `deps:`, … and `!` or a
    `BREAKING CHANGE:` footer for a breaking change). The title becomes the
    squash commit and the changelog line.
-2. Once CI has passed on a push to `main`, [release-please](https://github.com/googleapis/release-please)
+2. A push to `main` starts `.github/workflows/main.yml`. A tree is tested
+   once: when the pull request the push merged has a green CI run of the very
+   same tree, that run stands (`scripts/ci-gate.sh`; how it is proven is in
+   `internal/release/cigate/tree.go`); any other tree is tested there in full.
+   Once it has passed, [release-please](https://github.com/googleapis/release-please)
    (`.github/workflows/release-please.yml`, started by `workflow_run`) runs
    four jobs, each one step, with the built-in `GITHUB_TOKEN` and no other
    credential: `release` ("Release (draft)", step 4), `tag` ("Annotated tag
@@ -29,22 +33,38 @@ merge release pull requests.
    pull-request runs (a `workflow_dispatch` run on the same commit is not
    associated with the pull request), so the `approve` job approves them
    (`scripts/approve-release-runs.sh`: it asks for the runs on the head
-   commit again every 10 seconds and fails when either workflow has no
-   pull-request run there after 600 seconds). The pull request bumps
+   commit again every 10 seconds and fails when one of the workflows has no
+   pull-request run there after 600 seconds). Release checks waits too, and the
+   script leaves it waiting: each push to `main` renews the pull request, and
+   only its last state is released (step 3). The pull request bumps
    `version.txt`, updates `.release-please-manifest.json` and adds the
    section to `CHANGELOG.md`
    ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) headings).
-3. A maintainer reviews and merges the release pull request (checklist below).
+   A pull request that changes `version.txt` also runs
+   `.github/workflows/release-checks.yml`, which no other pull request does:
+   mutation testing (the packages that changed since the last release, for a
+   patch also those that depend on them; every package is mutated after `X.Y.0`
+   is published, and the next release is refused until that run is green; see
+   [coverage](coverage.md#mutation-testing)), the store's parity with the
+   frozen views, a minute of fuzzing for every target, and DAST. They take
+   about twenty minutes, with at most nineteen jobs at once.
+3. A maintainer reviews the release pull request (checklist below), approves
+   its **newest** Release checks run just before the merge (the `approve` job
+   prints the command), and merges once `Release checks passed` is green: branch protection cannot ask
+   for it, because other pull requests do not run it, but nothing is tagged or
+   published without it.
 4. The `release` job (release-please) writes a **draft** release, which
-   creates no tag. The `tag` job runs `scripts/ci-gate.sh` on the release commit: the check runs
-   `Unit and handler tests`, `Integration tests (PostGIS)`,
-   `Coverage gate (100 % per package)`, `Image (build, lint, scan, healthz)`,
-   `govulncheck` and `Lint` must all have **completed with
-   success** on that commit, and a missing, queued, running or failed one is
-   a refusal (REL-015). Only a check run that GitHub Actions created inside a
-   run of `.github/workflows/ci.yml` on that commit counts: any app or
-   workflow holding `checks: write` can create a check run of any name, so a
-   same-named run from elsewhere is not evidence. Only then does it create
+   creates no tag. The `tag` job runs `scripts/ci-gate.sh` twice on the release
+   commit, `ci` and `release`: `CI passed`, the last job of `ci.yml`, and
+   `Release checks passed`, the last job of `release-checks.yml`, must each
+   have **completed with success** for that commit's tree. Each needs every
+   other job of its workflow and fails when one failed, was cancelled or was
+   skipped; a missing, queued, running or failed check is a refusal
+   (REL-015). Only a check run that GitHub Actions created inside a run of
+   that workflow counts, in the pull-request run whose head has the very tree
+   of the commit or, for CI, in the `main.yml` run of the commit itself: any
+   app or workflow holding `checks: write` can create a check run of any name,
+   so a same-named run from elsewhere is not evidence. Only then does it create
    the **annotated** tag `vX.Y.Z` on the release commit and push it.
 5. The `tag` job then starts `.github/workflows/release.yml` as a run of
    its own (`gh workflow run release.yml --ref main -f tag=vX.Y.Z`): a tag
@@ -57,22 +77,21 @@ merge release pull requests.
    tab. `release.yml` is the only workflow that pushes an image. Images exist for **confirmed releases only**: a push
    to `main` and a release candidate publish none. The workflow:
    - resolves the tag to its commit (an annotated tag is dereferenced; anything
-     that is not a commit is refused) and runs Snyk (`.github/workflows/snyk.yml`,
-     called) on that commit; a high or critical advisory stops the release
-     before anything is built, and the build refuses a tag that by then names
-     another commit than the one Snyk scanned. Snyk also runs weekly on `main`
-     and never on a pull request or a push
+     that is not a commit is refused), and refuses a tag that names another
+     commit by the time it builds
    - checks the tag is an annotated `vX.Y.Z` with no suffix, that it equals
      `version.txt` at the tagged commit, and that its commit lies on
      `main` or a `hotfix/*` branch (`git merge-base --is-ancestor`); for a
      hotfix branch, also that the hotfix ruleset protects it (see Hotfix)
-   - runs `scripts/ci-gate.sh` on the tagged commit again, before anything is
-     pushed or signed (this also covers a `vX.Y.Z` tag pushed by hand)
+   - runs both gates of `scripts/ci-gate.sh` on the tagged commit again, before
+     anything is pushed or signed (this also covers a `vX.Y.Z` tag pushed by
+     hand). It tests nothing a second time, so the image is there a few minutes
+     after the tag
    - refuses, before anything is built, when the release of that tag is
      already published or the image `:X.Y.Z` already exists: a re-run never
      builds a second digest, never moves `:X.Y.Z`, and never
      appends the notes twice
-   - builds `linux/amd64` and `linux/arm64`, pushes to
+   - builds `linux/amd64`, the one platform released, and pushes it to
      `ghcr.io/mavrovde/viafrei-api` as `:X.Y.Z`, plus `:X.Y` and `:latest`
      (`:X.Y` only when it is the highest patch of its minor, `:latest` only
      when it is the highest version, so a backported patch never moves
@@ -105,15 +124,17 @@ merge release pull requests.
    `index.html`, `reference.html` and `openapi.json` back and fails unless
    they serve that version. Only the newest release publishes; a backported
    patch never replaces the site. CI builds the same site on
-   every pull request (`OpenAPI lint and breaking changes` job) and checks
+   every pull request and checks
    its links, diagrams and accessibility (`Documentation portal` job,
    [accessibility](accessibility.md)).
 
-### When CI failed on the release commit
+### When CI or the release checks failed on the release commit
 
 The `tag` job refuses and nothing is tagged or published. If the failure was
-not in the code (a flaky runner, a registry outage), re-run the failed jobs
-of the CI run on the release commit (`gh run rerun <ci-run-id> --failed`);
+not in the code (a flaky runner, a registry outage), re-run the failed jobs of
+the run that carries the check (`gh run rerun <run-id> --failed`): the CI or
+Release checks run of the release pull request, also after its merge, or the
+Main run of the release commit when CI ran there;
 once it has succeeded, re-run the failed jobs of the Release Please run
 (`gh run rerun <release-please-run-id> --failed`), whose `tag` job runs the
 gate again; the `pull-request` and `approve` jobs, skipped after the failed
@@ -125,34 +146,6 @@ If the `tag` job pushed the tag but its last step failed, start the release
 by hand: `gh workflow run release.yml --ref main -f tag=vX.Y.Z`. If the code is at fault, fix it through a pull request and
 release the next patch; the draft release of the refused version is deleted
 by hand (it never had a tag).
-
-### When Snyk failed in the release run
-
-Nothing is built or published: `publish` needs the `snyk` job.
-
-- **A Snyk outage** (the CLI download, the API, a timeout): re-run the failed
-  jobs of the release run (`gh run rerun <release-run-id> --failed`).
-- **An advisory** (high or critical): fix it on `main` through a pull request
-  and release the next patch; the refused version is not released.
-- **The free plan's monthly test quota is exhausted**: the run fails like an
-  advisory. Wait for the quota to reset, or release the next patch once it
-  has; the refused version is not forced through.
-- **Snyk itself cannot run for that release** (an expired `SNYK_TOKEN`, an
-  outage that outlasts a re-run), and the owner decides to publish without
-  it: dispatch Release again with the tag and `skip_snyk`
-  (`gh workflow run release.yml -f tag=vX.Y.Z -f skip_snyk=true`). Only the
-  `snyk` job is skipped, and the run says so in a warning; the mutation run
-  and every other gate still hold. A tag push or release-please.yml's
-  dispatch never sets it. Renew the token before the next release.
-- **Snyk cannot run for longer than one release**: set the repository
-  variable `SNYK_DISABLED` to `true` (Settings > Secrets and variables >
-  Actions > Variables). Every release run then skips the `snyk` job,
-  release-please.yml's dispatch included, and publishes past that skip only
-  (a failed or cancelled Snyk still stops it); the run warns, and the release
-  page gains a Snyk section saying it was published without Snyk. The weekly
-  and dispatched `snyk.yml` runs skip the scan and say so in their
-  `Snyk switched off (SNYK_DISABLED)` job. Delete the variable once the token
-  is renewed; unset, nothing changes.
 
 ### When the release run failed part-way
 
@@ -227,9 +220,9 @@ viafrei-api meta-check -platform X.Y.Z -contract M.m   # 0 match, 1 mismatch (bo
 
 ## Checklist for the release pull request
 
-- [ ] CI is green on the release pull request, including the image and compose jobs.
+- [ ] `CI passed` is green, the newest Release checks run was approved just before the merge, and `Release checks passed` is green on the release pull request.
 - [ ] The Coverage gate job shows 100 % for every package, and every line of `test/coverage-exclusions.txt` carries its reason ([coverage](coverage.md)).
-- [ ] The `Requirement report` job is green on `main` at the release commit; its `requirement-report` artifact holds the requirement report and the draft test completion report, which the maintainers complete and attach to the release (TEST-002).
+- [ ] The `coverage` artifact of that CI run holds the requirement report and the draft test completion report, which the maintainers complete and attach to the release (TEST-002).
 - [ ] For a minor release (`X.Y.0`): the manual accessibility pass of the documentation portal is done on the portal built from the release commit, and its result is recorded in section 6 of the test completion report ([accessibility](accessibility.md#manual-pass-once-per-minor-release)). The automated check (`Documentation portal` job) is green on every release.
 - [ ] `make live-e2e` passed on a maintainer's machine at the release commit, with `LIVE_IMAGE` a live refresher image that reads the viafrei-database release `database.pin` names and `LIVE_SOURCES` its sources: a fuel refresh by Gemeinde and by motorway anchor and a train board refresh, each settled `refreshed` against the provider stub (the image is private, so CI does not run it). The API and the live refresher meet only in the database, so the API pins no live refresher release and waits for none.
 - [ ] The CHANGELOG section reads correctly; every user-visible change has a line.
@@ -252,7 +245,7 @@ A release candidate publishes nothing: no image, no release page.
 such a tag, and refuses any other tag,
 because an image exists for a confirmed release only. A candidate is the
 commit itself: CI's `Image (build, lint, scan, healthz)` job builds, lints,
-scans and smoke-tests the image of every commit on `main` without pushing
+scans and smoke-tests the image of every pull request without pushing
 it, and the documentation portal of every pull request is checked the same
 way. To try a candidate, build it locally from that commit
 (`docker build --target runtime .`) or run the Compose stack.
@@ -378,12 +371,15 @@ What this check cannot see, so the ruleset's owner keeps it true:
    workflow file of the tagged commit, and the file at `vX.Y.Z` may be an
    older, wider one.
 2. Land the fix there through a pull request (`fix:` title), with review.
-   CI runs on every push to `hotfix/**`, so the merged head has the check
-   runs the release gate requires.
+   Merge with **squash**, one commit for one pull request, and with the branch
+   up to date: that is what proves that the pull request's runs tested the
+   merged tree. A tree they did not test is tested by the push to `hotfix/**`.
 3. In a reviewed pull request on the same branch, bump `version.txt` to
    `X.Y.(Z+1)` and add the version's `CHANGELOG.md` entry. `release.yml`
    refuses a tag that differs from `version.txt` or does not sit on the
-   commit that set it, so this commit is the one that is tagged.
+   commit that set it, so this commit is the one that is tagged. The change of
+   `version.txt` starts the release checks on this pull request; they are
+   green before it is merged.
 4. A maintainer creates the annotated tag `vX.Y.(Z+1)` on that commit (the
    branch's head) and pushes it; `release.yml` publishes it from the tag
    push.
@@ -443,7 +439,6 @@ To withdraw one:
 |---|---|---|
 | `GITHUB_TOKEN` (built in) | every workflow | — |
 | `SONAR_TOKEN` | CI `sonar` job | the job fails and names the secret |
-| `SNYK_TOKEN` | the Snyk workflow (weekly on `main`, and called by Release, which hands it on by name) | the Snyk job fails and names the secret, and the release stops before anything is built |
 | `SONAR_TOKEN` again as a **Dependabot secret** (Settings > Secrets and variables > Dependabot; **the owner adds it**) | the `sonar` job on a Dependabot pull request, which reads Dependabot secrets and never Actions secrets | the job fails on every Dependabot pull request, saying that the Dependabot secret is missing |
 | Workflow permission "Allow GitHub Actions to create and approve pull requests" (on) | release-please opens the release pull request with `GITHUB_TOKEN` | no release pull request: the `pull-request` job fails with "GitHub Actions is not permitted to create or approve pull requests" |
 | GHCR package visibility public, linked to this repository | image pulls | anonymous pulls fail |

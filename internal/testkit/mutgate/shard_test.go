@@ -13,16 +13,13 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// The count the full run of .github/workflows/mutation.yml is cut into
-// (its matrix shard: [1, ..., 26] and -shard "$SHARD/26").
-const releaseShards = 26
-
 // shardBudget is the most estimated work a release shard may carry, in
 // seconds of a ubuntu-24.04 runner. The estimate is one run's times
-// (50991440097), and they vary: between two runs one unit took 0.58 to 1.59
+// (51657415204), and they vary: between two runs one unit took 0.58 to 1.59
 // times as long, a whole shard up to 1.55 times. So a shard at the budget
-// may take about 16 minutes, well inside its timeout-minutes: 30.
-const shardBudget = 630.0
+// may take about 12 minutes, well inside its timeout-minutes: 30.
+// scripts/mutation.sh cuts a run into the least number of shards within it.
+const shardBudget = 480.0
 
 // budgetFindings are the shards over their budget. A shard of one unit
 // whose mutants are all of one mutator of one file (len(want) == 1) cannot
@@ -40,7 +37,7 @@ func budgetFindings(shards [][]unit) []string {
 		case len(s) == 1 && len(s[0].want) == 1:
 			out = append(out, fmt.Sprintf("shard %d/%d is the one unit %s, one mutator of one file, estimated at %.0f s, above the budget of %.0f s: no shard count helps, its tests must get cheaper", k+1, len(shards), s[0].name, load, shardBudget))
 		default:
-			out = append(out, fmt.Sprintf("shard %d/%d is estimated at %.0f s, above the budget of %.0f s: raise the shard count of mutation.yml and releaseShards", k+1, len(shards), load, shardBudget))
+			out = append(out, fmt.Sprintf("shard %d/%d is estimated at %.0f s, above the budget of %.0f s: raise the shard count", k+1, len(shards), load, shardBudget))
 		}
 	}
 	return out
@@ -422,7 +419,11 @@ func TestTheReleaseShardsOfTheRealScope(t *testing.T) {
 	if f := partitionFindings(t, tree, roots, units); len(f) > 0 {
 		t.Errorf("the units of the real scope: %v", f)
 	}
-	shards := spread(units, releaseShards)
+	count := shardsWithin(units, shardBudget)
+	if count < 2 || heaviest(spread(units, count-1)) <= shardBudget {
+		t.Errorf("%d shards are not the least within the budget", count)
+	}
+	shards := spread(units, count)
 	if f := spreadFindings(units, shards); len(f) > 0 {
 		t.Errorf("the release shards: %v", f)
 	}
@@ -503,6 +504,54 @@ func TestPlanPrintsAShardOfTheUnitsInFullMode(t *testing.T) {
 		if code != 2 || out != "" || !strings.Contains(errs, c.want) {
 			t.Errorf("%s: exit %d %q %q", name, code, out, errs)
 		}
+	}
+}
+
+// A run is cut into the least number of shards within the budget, and may keep
+// the units of the changed packages only, with their equivalents.
+func TestAPartialRunKeepsTheListedPackages(t *testing.T) {
+	req.Covers(t, "TST-002")
+	us := []unit{{name: "a", dir: "a", cost: 50}, {name: "b", dir: "b", cost: 40}, {name: "c", dir: "b/c", cost: 30}}
+	for budget, want := range map[float64]int{200: 1, 119: 2, 70: 2, 69: 3, 10: 3} {
+		if got := shardsWithin(us, budget); got != want {
+			t.Errorf("within %v s: %d shards, want %d", budget, got, want)
+		}
+	}
+	if got := shardsWithin(nil, 10); got != 0 {
+		t.Errorf("no unit: %d shards", got)
+	}
+	dir := files(t, with(map[string]string{"only.txt": "h\n", "none.txt": "", "gone.txt": "h\nx\n", "two.txt": "a\tb\n"}))
+	plan := []string{"-mode", "full", "-min", "70", "-plan"}
+	for name, c := range map[string]struct {
+		args []string
+		code int
+		want string
+	}{
+		"the units":          {append(slices.Clone(plan), "-shard", "1/1", "-only", "only.txt"), 0, "h\th\t-E\t/\t-E\t^server\\.go$\n"},
+		"their shards":       {append(slices.Clone(plan), "-budget", "10", "-only", "only.txt"), 0, "1\n"},
+		"every unit":         {append(slices.Clone(plan), "-budget", "1"), 0, "2\n"},
+		"nothing changed":    {append(slices.Clone(plan), "-budget", "10", "-only", "none.txt"), 0, "0\n"},
+		"a gone directory":   {append(slices.Clone(plan), "-budget", "10", "-only", "gone.txt"), 2, "[x] hold no unit"},
+		"a bad list":         {append(slices.Clone(plan), "-budget", "10", "-only", "two.txt"), 2, "want 1 tab-separated fields"},
+		"budget and shard":   {append(slices.Clone(plan), "-budget", "10", "-shard", "1/1"), 2, "-budget -plan without -shard"},
+		"a negative budget":  {append(slices.Clone(plan), "-budget", "-1"), 2, "-budget -plan without -shard"},
+		"a gate's budget":    {[]string{"-mode", "full", "-min", "70", "-budget", "10", "h=h.json"}, 2, "-budget -plan without -shard"},
+		"only of a pr run":   {[]string{"-mode", "pr", "-min", "70", "-changed", "chg.tsv", "-plan", "-only", "only.txt"}, 2, "-only and -budget need full mode"},
+		"a gate of the rest": {[]string{"-mode", "full", "-min", "1", "-only", "only.txt", "h=h.json"}, 0, "score"},
+		"a unit left out":    {[]string{"-mode", "full", "-min", "1", "-only", "only.txt", "d=d.json", "h=h.json"}, 2, "d is not a unit"},
+	} {
+		for i, a := range c.args {
+			if strings.HasSuffix(a, ".txt") {
+				c.args[i] = filepath.Join(dir, a)
+			}
+		}
+		if code, out, errs := runGate(dir, c.args...); code != c.code || !strings.Contains(out+errs, c.want) {
+			t.Errorf("%s: exit %d %q %q", name, code, out, errs)
+		}
+	}
+	_, es, err := only(filepath.Join(dir, "only.txt"), []unit{{dir: "h"}}, []*equivalent{{location: "h/a.go:1:1"}, {location: "d/a.go:1:1"}})
+	if err != nil || len(es) != 1 || es[0].location != "h/a.go:1:1" {
+		t.Errorf("the equivalents kept: %v %v", es, err)
 	}
 }
 

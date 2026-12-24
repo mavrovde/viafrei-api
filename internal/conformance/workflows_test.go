@@ -1,6 +1,7 @@
 package conformance_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -228,20 +229,24 @@ func TestWorkflowsUseTheGoModToolchain(t *testing.T) {
 	}
 }
 
-// securityJobs are the checks of the Secure SDLC page run by security.yml, one
-// job each (SSC-003, SSC-014); Snyk runs from snyk.yml (TestSnykRunsWeeklyAndOncePerRelease).
-var securityJobs = []string{"codeql", "gitleaks", "dependency-review", "licenses", "zap"}
+// securityJobs are the checks of the Secure SDLC page run on every pull
+// request by security.yml, one job each (SSC-003, SSC-014); DAST, the job zap,
+// runs once per release, in release-checks.yml.
+var securityJobs = []string{"codeql", "gitleaks", "dependency-review", "licenses"}
 
-func securityFindings(src []byte, zap string) []string {
-	var w workflowFile
-	if err := yaml.Unmarshal(src, &w); err != nil {
-		return []string{"security.yml does not parse"}
+func securityFindings(src, release []byte, zap string) []string {
+	var w, r workflowFile
+	if err := errors.Join(yaml.Unmarshal(src, &w), yaml.Unmarshal(release, &r)); err != nil {
+		return []string{"security.yml or release-checks.yml does not parse"}
 	}
 	var out []string
 	for _, id := range securityJobs {
 		if _, ok := w.Jobs[id]; !ok {
 			out = append(out, "security.yml has no job "+id)
 		}
+	}
+	if _, ok := r.Jobs["zap"]; !ok {
+		out = append(out, "release-checks.yml has no job zap")
 	}
 	// DAST may only ever scan the compose container (TST-010).
 	if !strings.Contains(zap, "-t http://api:8080/v1/openapi.json") || !strings.Contains(zap, "-O http://api:8080") {
@@ -260,14 +265,16 @@ func TestSecurityWorkflowRunsEveryCheck(t *testing.T) {
 	if wf["scorecard.yml"] == nil {
 		t.Error("no scorecard.yml")
 	}
-	for _, f := range securityFindings(wf["security.yml"], string(zap)) {
+	for _, f := range securityFindings(wf["security.yml"], wf["release-checks.yml"], string(zap)) {
 		t.Error(f)
 	}
-	for want, bad := range map[string][2]string{
-		"no job gitleaks":         {strings.Replace(string(wf["security.yml"]), "\n  gitleaks:\n", "\n  leaks:\n", 1), string(zap)},
-		"does not pin its target": {string(wf["security.yml"]), strings.Replace(string(zap), "-O http://api:8080", "", 1)},
+	sec, rel := string(wf["security.yml"]), string(wf["release-checks.yml"])
+	for want, bad := range map[string][3]string{
+		"no job gitleaks":         {strings.Replace(sec, "\n  gitleaks:\n", "\n  leaks:\n", 1), rel, string(zap)},
+		"no job zap":              {sec, strings.Replace(rel, "\n  zap:\n", "\n  dast:\n", 1), string(zap)},
+		"does not pin its target": {sec, rel, strings.Replace(string(zap), "-O http://api:8080", "", 1)},
 	} {
-		if got := strings.Join(securityFindings([]byte(bad[0]), bad[1]), "; "); !strings.Contains(got, want) {
+		if got := strings.Join(securityFindings([]byte(bad[0]), []byte(bad[1]), bad[2]), "; "); !strings.Contains(got, want) {
 			t.Errorf("planted %q, the rules said %q", want, got)
 		}
 	}
@@ -281,13 +288,12 @@ func TestSecurityWorkflowRunsEveryCheck(t *testing.T) {
 // (docs/security-checks.md), so an upload under any other category is a
 // second tool doing a job one of these already does, and is reported.
 var sarifUploads = map[string]string{
-	"security.yml/gitleaks": "gitleaks",
-	"snyk.yml/snyk":         "snyk-open-source",
-	"security.yml/zap":      "zap",
-	"ci.yml/openapi":        "spectral",
-	"ci.yml/vulncheck":      "govulncheck",
-	"ci.yml/image":          "trivy-image",
-	"ci.yml/image#2":        "hadolint",
+	"security.yml/gitleaks":  "gitleaks",
+	"release-checks.yml/zap": "zap",
+	"ci.yml/lint":            "spectral",
+	"ci.yml/lint#2":          "govulncheck",
+	"ci.yml/image":           "trivy-image",
+	"ci.yml/image#2":         "hadolint",
 }
 
 const uploadSarif = "github/codeql-action/upload-sarif@"
@@ -347,10 +353,10 @@ func TestScannersUploadSARIF(t *testing.T) {
 	}
 	for want, plant := range map[string][3]string{
 		"security.yml/gitleaks does not upload SARIF with category gitleaks":           {"security.yml", "category: gitleaks", "category: other"},
-		"security.yml/zap does not upload SARIF with category zap":                     {"security.yml", "category: zap", "category: other"},
+		"release-checks.yml/zap does not upload SARIF with category zap":               {"release-checks.yml", "category: zap", "category: other"},
 		"ci.yml/image does not upload SARIF with category trivy-image":                 {"ci.yml", "category: trivy-image", "category: other"},
 		"ci.yml/image uploads SARIF with category other, which is not in the tool set": {"ci.yml", "category: hadolint", "category: other"},
-		"ci.yml/openapi does not upload SARIF with category spectral":                  {"ci.yml", uploadSarif, "github/other-action@"},
+		"ci.yml/lint does not upload SARIF with category spectral":                     {"ci.yml", uploadSarif, "github/other-action@"},
 	} {
 		t.Run(want, func(t *testing.T) {
 			m := map[string][]byte{}
@@ -383,21 +389,21 @@ func TestWorkflowsAreReadUnderBothExtensions(t *testing.T) {
 }
 
 // parityShardFindings lists where the parity shard counts disagree: the
-// ci.yml matrix must name exactly shards 1..n, every "$SHARD/n" and every
+// release-checks.yml matrix must name exactly shards 1..n, every "$SHARD/n" and every
 // {1,...,n} of the gather job must name the same n, and so must the local
 // script's default and the Makefile's argument (TST-012: a run too long is
 // split into more jobs, and each place that counts them counts alike).
 func parityShardFindings(ci, script, makefile string) []string {
 	var out []string
-	m := regexp.MustCompile(`(?m)^\s*shard: \[([0-9, ]+)\]$`).FindStringSubmatch(ci)
+	m := regexp.MustCompile(`(?ms)^  parity-shard:.*?^\s*shard: \[([0-9, ]+)\]$`).FindStringSubmatch(ci)
 	if m == nil {
-		return []string{"ci.yml: no parity shard matrix"}
+		return []string{"release-checks.yml: no parity shard matrix"}
 	}
 	shards := strings.Split(strings.ReplaceAll(m[1], " ", ""), ",")
 	n := len(shards)
 	for i, s := range shards {
 		if s != fmt.Sprint(i+1) {
-			out = append(out, fmt.Sprintf("ci.yml: the matrix %v is not 1..%d", shards, n))
+			out = append(out, fmt.Sprintf("release-checks.yml: the matrix %v is not 1..%d", shards, n))
 			break
 		}
 	}
@@ -408,12 +414,12 @@ func parityShardFindings(ci, script, makefile string) []string {
 	brace := "{" + strings.Join(seq, ",") + "}"
 	for _, x := range regexp.MustCompile(`\{[0-9,]+\}`).FindAllString(ci, -1) {
 		if x != brace {
-			out = append(out, "ci.yml: "+x+" is not "+brace)
+			out = append(out, "release-checks.yml: "+x+" is not "+brace)
 		}
 	}
-	for _, x := range regexp.MustCompile(`shard[^\n]*?/([0-9]+)[)"]`).FindAllStringSubmatch(ci, -1) {
+	for _, x := range regexp.MustCompile(`parity[^\n]*?/([0-9]+)[)"]`).FindAllStringSubmatch(ci, -1) {
 		if x[1] != fmt.Sprint(n) {
-			out = append(out, fmt.Sprintf("ci.yml: %q counts %s shards, the matrix %d", x[0], x[1], n))
+			out = append(out, fmt.Sprintf("release-checks.yml: %q counts %s shards, the matrix %d", x[0], x[1], n))
 		}
 	}
 	if d := regexp.MustCompile(`(?m)^n=\$\{2:-([0-9]+)\}$`).FindStringSubmatch(script); d == nil || d[1] != fmt.Sprint(n) {
@@ -434,7 +440,7 @@ func TestTheParityShardsAreCountedAlike(t *testing.T) {
 		}
 		return string(b)
 	}
-	ci, script, makefile := string(readWorkflows(t)["ci.yml"]), read("scripts/parity-shards.sh"), read("Makefile")
+	ci, script, makefile := string(readWorkflows(t)["release-checks.yml"]), read("scripts/parity-shards.sh"), read("Makefile")
 	for _, f := range parityShardFindings(ci, script, makefile) {
 		t.Error(f)
 	}
@@ -445,7 +451,7 @@ func TestTheParityShardsAreCountedAlike(t *testing.T) {
 		"arg":      {strings.Replace(ci, `"$SHARD/6"`, `"$SHARD/4"`, 1), script, makefile},
 		"script":   {ci, strings.Replace(script, "n=${2:-6}", "n=${2:-4}", 1), makefile},
 		"make":     {ci, script, strings.Replace(makefile, "coverage-parity.out 6", "coverage-parity.out 4", 1)},
-		"nomatrix": {strings.Replace(ci, "shard: [", "shards: [", 1), script, makefile},
+		"nomatrix": {strings.Replace(ci, "shard: [1, 2, 3, 4, 5, 6]", "shards: 6", 1), script, makefile},
 	} {
 		if len(parityShardFindings(bad[0], bad[1], bad[2])) == 0 {
 			t.Errorf("a planted %s disagreement was not reported", name)

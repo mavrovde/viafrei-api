@@ -6,223 +6,282 @@
 # mutgate refuses a key that names no package, in-scope file or mutant of
 # the scope (stale).
 #
-# The rows are the units of the release run 50991440097 (2026-12-22, 25 shards, every
-# unit finished on the runner): each unit's Gremlins elapsed time over its
+# The rows are the units of the release run 51657415204 (2026-12-24, 26 shards,
+# every unit finished on the runner): each unit's Gremlins elapsed time over its
 # mutants, every (file, mutator) of the unit at that rate; a package cut into
 # units has their mean for its new files. The cost varies by file and mutator:
 # a mutant that lives runs all of its package's tests, one killed stops at the
 # first failing test, and one that never ends costs Gremlins' timeout, the
 # coverage run times --timeout-coefficient. The rates grow with the tests:
 # re-measure after a release run whose shards drift from the estimate (before
-# this one, the rows of 2026-11-26 priced shard 9 at 9 minutes, it took 18.8).
-internal/adapters/httpapi	5.04	unit internal_adapters_httpapi of run 50991440097: 398 s of mutation for 79 mutants
-internal/app/admission	0.63	unit internal_app_admission of run 50991440097: 82 s of mutation for 130 mutants
-internal/app/auth	0.20	unit internal_app_auth of run 50991440097: 18 s of mutation for 91 mutants
-internal/app/metering	0.10	unit internal_app_metering of run 50991440097: 1 s of mutation for 12 mutants
-internal/app/ratelimit	0.12	unit internal_app_ratelimit of run 50991440097: 3 s of mutation for 27 mutants
-internal/domain/access	0.19	unit internal_domain_access of run 50991440097: 18 s of mutation for 92 mutants
-internal/domain/ampel	0.12	unit internal_domain_ampel of run 50991440097: 12 s of mutation for 99 mutants
-internal/domain/catalogue	0.13	unit internal_domain_catalogue of run 50991440097: 11 s of mutation for 86 mutants
-internal/domain/energy	0.41	the mean of the 2 energy units of run 50991440097: 312 s for 755 mutants
-internal/domain/energy/charging.go	0.53	unit internal_domain_energy.2 of run 50991440097: 47 s of mutation for 89 mutants
-internal/domain/energy/corridor_filter.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/filter.go	0.53	unit internal_domain_energy.2 of run 50991440097: 47 s of mutation for 89 mutants
-internal/domain/energy/fuel.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/fuel_board.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/fuel_national.go	0.53	unit internal_domain_energy.2 of run 50991440097: 47 s of mutation for 89 mutants
-internal/domain/energy/hours.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/keyed.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/motorway_fuel.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/page.go	0.53	unit internal_domain_energy.2 of run 50991440097: 47 s of mutation for 89 mutants
-internal/domain/energy/place.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/place_status.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/place_text.go	0.40	unit internal_domain_energy.1 of run 50991440097: 265 s of mutation for 666 mutants
-internal/domain/energy/site_context.go	0.53	unit internal_domain_energy.2 of run 50991440097: 47 s of mutation for 89 mutants
-internal/domain/geo	0.09	unit internal_domain_geo of run 50991440097: 3 s of mutation for 34 mutants
-internal/domain/limits	0.12	unit internal_domain_limits of run 50991440097: 3 s of mutation for 21 mutants
-internal/domain/mapframe	0.11	unit internal_domain_mapframe of run 50991440097: 5 s of mutation for 47 mutants
-internal/domain/now	0.21	the mean of the 2 now units of run 50991440097: 85 s for 400 mutants
-internal/domain/now/jams.go	0.21	unit internal_domain_now.1 of run 50991440097: 74 s of mutation for 355 mutants
-internal/domain/now/now.go	0.23	unit internal_domain_now.2 of run 50991440097: 10 s of mutation for 45 mutants
-internal/domain/now/reports.go	0.21	unit internal_domain_now.1 of run 50991440097: 74 s of mutation for 355 mutants
-internal/domain/number	0.16	unit internal_domain_number of run 50991440097: 0 s of mutation for 2 mutants
-internal/domain/parking	0.14	unit internal_domain_parking of run 50991440097: 27 s of mutation for 190 mutants
-internal/domain/places	2.84	the mean of the 40 places units of run 50991440097: 6646 s for 2342 mutants
-internal/domain/places/address.go	7.52	unit internal_domain_places.6 of run 50991440097: 383 s of mutation for 51 mutants
-internal/domain/places/address_text.go	3.56	unit internal_domain_places.4 of run 50991440097: 185 s of mutation for 52 mutants
-internal/domain/places/at_address.go	2.93	unit internal_domain_places.3 of run 50991440097: 208 s of mutation for 71 mutants
-internal/domain/places/border.go	2.93	unit internal_domain_places.3 of run 50991440097: 208 s of mutation for 71 mutants
-internal/domain/places/gemeinde.go	7.52	unit internal_domain_places.6 of run 50991440097: 383 s of mutation for 51 mutants
-internal/domain/places/gemeinde_ags.go	2.73	unit internal_domain_places.7 of run 50991440097: 172 s of mutation for 63 mutants
-internal/domain/places/junction.go	2.73	unit internal_domain_places.7 of run 50991440097: 172 s of mutation for 63 mutants
-internal/domain/places/junction_road.go	3.24	unit internal_domain_places.5 of run 50991440097: 204 s of mutation for 63 mutants
-internal/domain/places/kreis.go	3.56	unit internal_domain_places.4 of run 50991440097: 185 s of mutation for 52 mutants
-internal/domain/places/land_facts.go	2.73	unit internal_domain_places.7 of run 50991440097: 172 s of mutation for 63 mutants
-internal/domain/places/nearby.go	3.24	unit internal_domain_places.5 of run 50991440097: 204 s of mutation for 63 mutants
-internal/domain/places/places.go	7.52	unit internal_domain_places.6 of run 50991440097: 383 s of mutation for 51 mutants
-internal/domain/places/position.go	2.11	unit internal_domain_places.2 of run 50991440097: 217 s of mutation for 103 mutants
-internal/domain/places/postcode.go	2.73	unit internal_domain_places.7 of run 50991440097: 172 s of mutation for 63 mutants
-internal/domain/places/resolve.go:ARITHMETIC_BASE	2.71	unit internal_domain_places.8 of run 50991440097: 57 s of mutation for 21 mutants
-internal/domain/places/resolve.go:CONDITIONALS_BOUNDARY	2.71	unit internal_domain_places.8 of run 50991440097: 57 s of mutation for 21 mutants
-internal/domain/places/resolve.go:CONDITIONALS_NEGATION	1.57	unit internal_domain_places.9 of run 50991440097: 167 s of mutation for 106 mutants
-internal/domain/places/resolve.go:INVERT_LOGICAL	3.40	unit internal_domain_places.10 of run 50991440097: 133 s of mutation for 39 mutants
-internal/domain/places/resolve.go:INVERT_LOOPCTRL	3.40	unit internal_domain_places.10 of run 50991440097: 133 s of mutation for 39 mutants
-internal/domain/places/resolve.go:INVERT_NEGATIVES	3.40	unit internal_domain_places.10 of run 50991440097: 133 s of mutation for 39 mutants
-internal/domain/places/resolve_address.go:ARITHMETIC_BASE	1.15	unit internal_domain_places.11 of run 50991440097: 154 s of mutation for 134 mutants
-internal/domain/places/resolve_address.go:CONDITIONALS_BOUNDARY	1.15	unit internal_domain_places.11 of run 50991440097: 154 s of mutation for 134 mutants
-internal/domain/places/resolve_address.go:CONDITIONALS_NEGATION	1.15	unit internal_domain_places.11 of run 50991440097: 154 s of mutation for 134 mutants
-internal/domain/places/resolve_address.go:INCREMENT_DECREMENT	1.15	unit internal_domain_places.11 of run 50991440097: 154 s of mutation for 134 mutants
-internal/domain/places/resolve_address.go:INVERT_LOGICAL	2.50	unit internal_domain_places.12 of run 50991440097: 105 s of mutation for 42 mutants
-internal/domain/places/resolve_address.go:INVERT_LOOPCTRL	2.50	unit internal_domain_places.12 of run 50991440097: 105 s of mutation for 42 mutants
-internal/domain/places/resolve_address.go:INVERT_NEGATIVES	2.50	unit internal_domain_places.12 of run 50991440097: 105 s of mutation for 42 mutants
-internal/domain/places/resolve_candidates.go	2.73	unit internal_domain_places.7 of run 50991440097: 172 s of mutation for 63 mutants
-internal/domain/places/resolve_decide.go:ARITHMETIC_BASE	1.73	unit internal_domain_places.13 of run 50991440097: 66 s of mutation for 38 mutants
-internal/domain/places/resolve_decide.go:CONDITIONALS_BOUNDARY	2.24	unit internal_domain_places.14 of run 50991440097: 230 s of mutation for 103 mutants
-internal/domain/places/resolve_decide.go:CONDITIONALS_NEGATION	2.24	unit internal_domain_places.14 of run 50991440097: 230 s of mutation for 103 mutants
-internal/domain/places/resolve_decide.go:INVERT_LOGICAL	2.85	unit internal_domain_places.15 of run 50991440097: 128 s of mutation for 45 mutants
-internal/domain/places/resolve_decide.go:INVERT_LOOPCTRL	2.85	unit internal_domain_places.15 of run 50991440097: 128 s of mutation for 45 mutants
-internal/domain/places/resolve_decide.go:INVERT_NEGATIVES	2.85	unit internal_domain_places.15 of run 50991440097: 128 s of mutation for 45 mutants
-internal/domain/places/resolve_inside.go:ARITHMETIC_BASE	4.18	unit internal_domain_places.16 of run 50991440097: 142 s of mutation for 34 mutants
-internal/domain/places/resolve_inside.go:CONDITIONALS_BOUNDARY	4.18	unit internal_domain_places.16 of run 50991440097: 142 s of mutation for 34 mutants
-internal/domain/places/resolve_inside.go:CONDITIONALS_NEGATION	2.10	unit internal_domain_places.17 of run 50991440097: 170 s of mutation for 81 mutants
-internal/domain/places/resolve_inside.go:INCREMENT_DECREMENT	2.10	unit internal_domain_places.17 of run 50991440097: 170 s of mutation for 81 mutants
-internal/domain/places/resolve_inside.go:INVERT_LOGICAL	4.35	unit internal_domain_places.18 of run 50991440097: 213 s of mutation for 49 mutants
-internal/domain/places/resolve_inside.go:INVERT_LOOPCTRL	4.35	unit internal_domain_places.18 of run 50991440097: 213 s of mutation for 49 mutants
-internal/domain/places/resolve_inside.go:INVERT_NEGATIVES	4.35	unit internal_domain_places.18 of run 50991440097: 213 s of mutation for 49 mutants
-internal/domain/places/resolve_judge.go:ARITHMETIC_BASE	5.90	unit internal_domain_places.19 of run 50991440097: 324 s of mutation for 55 mutants
-internal/domain/places/resolve_judge.go:CONDITIONALS_BOUNDARY	5.90	unit internal_domain_places.19 of run 50991440097: 324 s of mutation for 55 mutants
-internal/domain/places/resolve_judge.go:CONDITIONALS_NEGATION	1.81	unit internal_domain_places.20 of run 50991440097: 129 s of mutation for 71 mutants
-internal/domain/places/resolve_judge.go:INCREMENT_DECREMENT	1.81	unit internal_domain_places.20 of run 50991440097: 129 s of mutation for 71 mutants
-internal/domain/places/resolve_judge.go:INVERT_LOGICAL	3.25	unit internal_domain_places.21 of run 50991440097: 146 s of mutation for 45 mutants
-internal/domain/places/resolve_judge.go:INVERT_LOOPCTRL	3.25	unit internal_domain_places.21 of run 50991440097: 146 s of mutation for 45 mutants
-internal/domain/places/resolve_judge.go:INVERT_NEGATIVES	3.07	unit internal_domain_places.22 of run 50991440097: 46 s of mutation for 15 mutants
-internal/domain/places/resolve_junction.go	1.79	unit internal_domain_places.1 of run 50991440097: 177 s of mutation for 99 mutants
-internal/domain/places/resolve_labels.go:ARITHMETIC_BASE	1.07	unit internal_domain_places.23 of run 50991440097: 138 s of mutation for 129 mutants
-internal/domain/places/resolve_labels.go:CONDITIONALS_BOUNDARY	1.07	unit internal_domain_places.23 of run 50991440097: 138 s of mutation for 129 mutants
-internal/domain/places/resolve_labels.go:CONDITIONALS_NEGATION	1.07	unit internal_domain_places.23 of run 50991440097: 138 s of mutation for 129 mutants
-internal/domain/places/resolve_labels.go:INCREMENT_DECREMENT	1.07	unit internal_domain_places.23 of run 50991440097: 138 s of mutation for 129 mutants
-internal/domain/places/resolve_labels.go:INVERT_LOGICAL	1.75	unit internal_domain_places.24 of run 50991440097: 105 s of mutation for 60 mutants
-internal/domain/places/resolve_labels.go:INVERT_LOOPCTRL	1.75	unit internal_domain_places.24 of run 50991440097: 105 s of mutation for 60 mutants
-internal/domain/places/resolve_labels.go:INVERT_NEGATIVES	1.75	unit internal_domain_places.24 of run 50991440097: 105 s of mutation for 60 mutants
-internal/domain/places/resolve_own.go:ARITHMETIC_BASE	2.27	unit internal_domain_places.25 of run 50991440097: 186 s of mutation for 82 mutants
-internal/domain/places/resolve_own.go:CONDITIONALS_BOUNDARY	2.27	unit internal_domain_places.25 of run 50991440097: 186 s of mutation for 82 mutants
-internal/domain/places/resolve_own.go:CONDITIONALS_NEGATION	2.27	unit internal_domain_places.25 of run 50991440097: 186 s of mutation for 82 mutants
-internal/domain/places/resolve_own.go:INVERT_LOGICAL	2.64	unit internal_domain_places.26 of run 50991440097: 58 s of mutation for 22 mutants
-internal/domain/places/resolve_own.go:INVERT_NEGATIVES	2.64	unit internal_domain_places.26 of run 50991440097: 58 s of mutation for 22 mutants
-internal/domain/places/resolve_poi.go:ARITHMETIC_BASE	5.75	unit internal_domain_places.27 of run 50991440097: 259 s of mutation for 45 mutants
-internal/domain/places/resolve_poi.go:CONDITIONALS_BOUNDARY	9.04	unit internal_domain_places.28 of run 50991440097: 190 s of mutation for 21 mutants
-internal/domain/places/resolve_poi.go:CONDITIONALS_NEGATION	2.46	unit internal_domain_places.29 of run 50991440097: 263 s of mutation for 107 mutants
-internal/domain/places/resolve_poi.go:INCREMENT_DECREMENT	6.02	unit internal_domain_places.30 of run 50991440097: 18 s of mutation for 3 mutants
-internal/domain/places/resolve_poi.go:INVERT_LOGICAL	5.25	unit internal_domain_places.31 of run 50991440097: 357 s of mutation for 68 mutants
-internal/domain/places/resolve_poi.go:INVERT_NEGATIVES	2.23	unit internal_domain_places.32 of run 50991440097: 31 s of mutation for 14 mutants
-internal/domain/places/resolve_poi_judge.go	2.11	unit internal_domain_places.2 of run 50991440097: 217 s of mutation for 103 mutants
-internal/domain/places/resolve_rows.go:ARITHMETIC_BASE	1.22	unit internal_domain_places.33 of run 50991440097: 20 s of mutation for 16 mutants
-internal/domain/places/resolve_rows.go:CONDITIONALS_BOUNDARY	7.55	unit internal_domain_places.34 of run 50991440097: 196 s of mutation for 26 mutants
-internal/domain/places/resolve_rows.go:CONDITIONALS_NEGATION	2.31	unit internal_domain_places.35 of run 50991440097: 215 s of mutation for 93 mutants
-internal/domain/places/resolve_rows.go:INVERT_LOGICAL	4.35	unit internal_domain_places.36 of run 50991440097: 261 s of mutation for 60 mutants
-internal/domain/places/resolve_rows.go:INVERT_LOOPCTRL	6.69	unit internal_domain_places.37 of run 50991440097: 94 s of mutation for 14 mutants
-internal/domain/places/resolve_rows.go:INVERT_NEGATIVES	6.69	unit internal_domain_places.37 of run 50991440097: 94 s of mutation for 14 mutants
-internal/domain/places/resolve_town.go:ARITHMETIC_BASE	1.62	unit internal_domain_places.38 of run 50991440097: 61 s of mutation for 38 mutants
-internal/domain/places/resolve_town.go:CONDITIONALS_BOUNDARY	2.08	unit internal_domain_places.39 of run 50991440097: 226 s of mutation for 109 mutants
-internal/domain/places/resolve_town.go:CONDITIONALS_NEGATION	2.08	unit internal_domain_places.39 of run 50991440097: 226 s of mutation for 109 mutants
-internal/domain/places/resolve_town.go:INCREMENT_DECREMENT	2.08	unit internal_domain_places.39 of run 50991440097: 226 s of mutation for 109 mutants
-internal/domain/places/resolve_town.go:INVERT_LOGICAL	3.84	unit internal_domain_places.40 of run 50991440097: 211 s of mutation for 55 mutants
-internal/domain/places/resolve_town.go:INVERT_LOOPCTRL	3.84	unit internal_domain_places.40 of run 50991440097: 211 s of mutation for 55 mutants
-internal/domain/places/resolve_town.go:INVERT_NEGATIVES	3.84	unit internal_domain_places.40 of run 50991440097: 211 s of mutation for 55 mutants
-internal/domain/provenance	0.14	unit internal_domain_provenance of run 50991440097: 6 s of mutation for 44 mutants
-internal/domain/refresh	0.05	unit internal_domain_refresh of run 50991440097: 0 s of mutation for 4 mutants
-internal/domain/roads	1.28	the mean of the 13 roads units of run 50991440097: 4059 s for 3181 mutants
-internal/domain/roads/along.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/along_context.go	1.16	unit internal_domain_roads.4 of run 50991440097: 295 s of mutation for 253 mutants
-internal/domain/roads/along_lorry.go	1.53	unit internal_domain_roads.7 of run 50991440097: 547 s of mutation for 358 mutants
-internal/domain/roads/along_messages.go	1.29	unit internal_domain_roads.2 of run 50991440097: 335 s of mutation for 260 mutants
-internal/domain/roads/along_parts.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/around.go:ARITHMETIC_BASE	1.07	unit internal_domain_roads.10 of run 50991440097: 211 s of mutation for 197 mutants
-internal/domain/roads/around.go:CONDITIONALS_BOUNDARY	1.07	unit internal_domain_roads.10 of run 50991440097: 211 s of mutation for 197 mutants
-internal/domain/roads/around.go:CONDITIONALS_NEGATION	1.62	unit internal_domain_roads.11 of run 50991440097: 358 s of mutation for 221 mutants
-internal/domain/roads/around.go:INCREMENT_DECREMENT	1.62	unit internal_domain_roads.11 of run 50991440097: 358 s of mutation for 221 mutants
-internal/domain/roads/around.go:INVERT_LOGICAL	1.62	unit internal_domain_roads.11 of run 50991440097: 358 s of mutation for 221 mutants
-internal/domain/roads/around.go:INVERT_LOOPCTRL	1.62	unit internal_domain_roads.11 of run 50991440097: 358 s of mutation for 221 mutants
-internal/domain/roads/around.go:INVERT_NEGATIVES	1.62	unit internal_domain_roads.11 of run 50991440097: 358 s of mutation for 221 mutants
-internal/domain/roads/around_map.go	1.12	unit internal_domain_roads.6 of run 50991440097: 287 s of mutation for 257 mutants
-internal/domain/roads/around_rows.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/byjunction.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/carparks.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/catalogue.go	1.09	unit internal_domain_roads.8 of run 50991440097: 279 s of mutation for 256 mutants
-internal/domain/roads/crossings.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/ends.go	1.09	unit internal_domain_roads.8 of run 50991440097: 279 s of mutation for 256 mutants
-internal/domain/roads/entry.go	1.26	unit internal_domain_roads.3 of run 50991440097: 319 s of mutation for 253 mutants
-internal/domain/roads/entrytext.go	0.99	unit internal_domain_roads.5 of run 50991440097: 250 s of mutation for 253 mutants
-internal/domain/roads/exit_seen.go	0.99	unit internal_domain_roads.5 of run 50991440097: 250 s of mutation for 253 mutants
-internal/domain/roads/exit_ways.go:ARITHMETIC_BASE	1.23	unit internal_domain_roads.12 of run 50991440097: 302 s of mutation for 246 mutants
-internal/domain/roads/exit_ways.go:CONDITIONALS_BOUNDARY	1.23	unit internal_domain_roads.12 of run 50991440097: 302 s of mutation for 246 mutants
-internal/domain/roads/exit_ways.go:CONDITIONALS_NEGATION	1.23	unit internal_domain_roads.12 of run 50991440097: 302 s of mutation for 246 mutants
-internal/domain/roads/exit_ways.go:INVERT_LOGICAL	1.23	unit internal_domain_roads.12 of run 50991440097: 302 s of mutation for 246 mutants
-internal/domain/roads/exit_ways.go:INVERT_LOOPCTRL	1.23	unit internal_domain_roads.12 of run 50991440097: 302 s of mutation for 246 mutants
-internal/domain/roads/exit_ways.go:INVERT_NEGATIVES	1.28	unit internal_domain_roads.13 of run 50991440097: 31 s of mutation for 24 mutants
-internal/domain/roads/interchange.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/land_timeline.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/maplayer.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/motorway.go	1.62	unit internal_domain_roads.1 of run 50991440097: 593 s of mutation for 366 mutants
-internal/domain/roads/motorway_fuel.go	1.09	unit internal_domain_roads.8 of run 50991440097: 279 s of mutation for 256 mutants
-internal/domain/roads/motorway_road_weather.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/motorway_weather.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/near.go	1.16	unit internal_domain_roads.4 of run 50991440097: 295 s of mutation for 253 mutants
-internal/domain/roads/neighbours.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/noterow.go	1.26	unit internal_domain_roads.3 of run 50991440097: 319 s of mutation for 253 mutants
-internal/domain/roads/permits.go	1.29	unit internal_domain_roads.2 of run 50991440097: 335 s of mutation for 260 mutants
-internal/domain/roads/place_lorry.go	0.99	unit internal_domain_roads.5 of run 50991440097: 250 s of mutation for 253 mutants
-internal/domain/roads/plans.go	1.53	unit internal_domain_roads.7 of run 50991440097: 547 s of mutation for 358 mutants
-internal/domain/roads/planwhat.go	1.09	unit internal_domain_roads.8 of run 50991440097: 279 s of mutation for 256 mutants
-internal/domain/roads/rawcodes.go	1.16	unit internal_domain_roads.4 of run 50991440097: 295 s of mutation for 253 mutants
-internal/domain/roads/related.go	1.12	unit internal_domain_roads.6 of run 50991440097: 287 s of mutation for 257 mutants
-internal/domain/roads/roads.go	1.62	unit internal_domain_roads.1 of run 50991440097: 593 s of mutation for 366 mutants
-internal/domain/roads/roadstatus.go	1.53	unit internal_domain_roads.7 of run 50991440097: 547 s of mutation for 358 mutants
-internal/domain/roads/search.go	1.09	unit internal_domain_roads.8 of run 50991440097: 279 s of mutation for 256 mutants
-internal/domain/roads/speed.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/stamps.go	1.29	unit internal_domain_roads.2 of run 50991440097: 335 s of mutation for 260 mutants
-internal/domain/roads/stretch.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/timeline.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/towards.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/roads/watchask.go	1.12	unit internal_domain_roads.6 of run 50991440097: 287 s of mutation for 257 mutants
-internal/domain/roads/window.go	1.07	unit internal_domain_roads.9 of run 50991440097: 253 s of mutation for 237 mutants
-internal/domain/rules	0.21	unit internal_domain_rules of run 50991440097: 34 s of mutation for 168 mutants
-internal/domain/service	0.13	unit internal_domain_service of run 50991440097: 2 s of mutation for 13 mutants
-internal/domain/spot	0.18	unit internal_domain_spot of run 50991440097: 8 s of mutation for 46 mutants
-internal/domain/streets	0.09	unit internal_domain_streets of run 50991440097: 2 s of mutation for 29 mutants
-internal/domain/transit	0.69	the mean of the 3 transit units of run 50991440097: 650 s for 942 mutants
-internal/domain/transit/boardfilter.go	0.60	unit internal_domain_transit.1 of run 50991440097: 252 s of mutation for 423 mutants
-internal/domain/transit/departure.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/disruption.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/facility.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/interchange.go	0.60	unit internal_domain_transit.1 of run 50991440097: 252 s of mutation for 423 mutants
-internal/domain/transit/interchange_live.go	0.60	unit internal_domain_transit.1 of run 50991440097: 252 s of mutation for 423 mutants
-internal/domain/transit/linecolour.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/maprail.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/osmstation.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/platforms.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/railampel.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/sharing.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/slug.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/state_alerts.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/station_name.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/stationboard_db.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/stationpage.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/stoppage.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/transit/stopsnear.go	0.60	unit internal_domain_transit.1 of run 50991440097: 252 s of mutation for 423 mutants
-internal/domain/transit/survey.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/town.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/trainboard.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/transit.go	0.80	unit internal_domain_transit.2 of run 50991440097: 349 s of mutation for 436 mutants
-internal/domain/transit/zhvcredit.go	0.60	unit internal_domain_transit.3 of run 50991440097: 50 s of mutation for 83 mutants
-internal/domain/translation	0.95	the mean of the 2 translation units of run 50991440097: 380 s for 399 mutants
-internal/domain/translation/forms.go	0.18	unit internal_domain_translation.2 of run 50991440097: 6 s of mutation for 35 mutants
-internal/domain/translation/glossary.go	1.03	unit internal_domain_translation.1 of run 50991440097: 374 s of mutation for 364 mutants
-internal/domain/translation/licences.go	0.18	unit internal_domain_translation.2 of run 50991440097: 6 s of mutation for 35 mutants
-internal/domain/translation/mask.go	1.03	unit internal_domain_translation.1 of run 50991440097: 374 s of mutation for 364 mutants
-internal/domain/translation/roadtext.go	1.03	unit internal_domain_translation.1 of run 50991440097: 374 s of mutation for 364 mutants
-internal/domain/translation/template.go	1.03	unit internal_domain_translation.1 of run 50991440097: 374 s of mutation for 364 mutants
-internal/domain/translation/translation.go	0.18	unit internal_domain_translation.2 of run 50991440097: 6 s of mutation for 35 mutants
-internal/domain/translation/values.go	1.03	unit internal_domain_translation.1 of run 50991440097: 374 s of mutation for 364 mutants
-internal/domain/vg250	0.41	unit internal_domain_vg250 of run 50991440097: 36 s of mutation for 88 mutants
-internal/domain/weather	0.10	unit internal_domain_weather of run 50991440097: 2 s of mutation for 20 mutants
+# this one, the rows of 2026-12-22 priced shard 24 at 10.5 minutes, it took 17.1).
+#
+# The rows of internal/domain/places are computed, not yet measured: in that run
+# a killed mutant cost 1.23 s and one that lived 8.80 s (least squares over its
+# 41 units); since then TestResolveTheWorldWithEachReadFailing runs each path of
+# reads once under mutation, which leaves 39 % of the package's test time (17.7
+# to 6.9 s of processor time on a laptop), so one that lives is priced at 4.18 s.
+internal/adapters/httpapi	4.78	the mean of the 3 httpapi units of run 51657415204: 377 s for 79 mutants
+internal/adapters/httpapi/auth.go	5.76	unit internal_adapters_httpapi.1 of run 51657415204: 184 s of mutation for 32 mutants
+internal/adapters/httpapi/key.go	5.76	unit internal_adapters_httpapi.1 of run 51657415204: 184 s of mutation for 32 mutants
+internal/adapters/httpapi/limits.go:ARITHMETIC_BASE	3.65	unit internal_adapters_httpapi.2 of run 51657415204: 150 s of mutation for 41 mutants
+internal/adapters/httpapi/limits.go:CONDITIONALS_BOUNDARY	3.65	unit internal_adapters_httpapi.2 of run 51657415204: 150 s of mutation for 41 mutants
+internal/adapters/httpapi/limits.go:CONDITIONALS_NEGATION	3.65	unit internal_adapters_httpapi.2 of run 51657415204: 150 s of mutation for 41 mutants
+internal/adapters/httpapi/limits.go:INCREMENT_DECREMENT	3.65	unit internal_adapters_httpapi.2 of run 51657415204: 150 s of mutation for 41 mutants
+internal/adapters/httpapi/limits.go:INVERT_LOGICAL	7.21	unit internal_adapters_httpapi.3 of run 51657415204: 43 s of mutation for 6 mutants
+internal/adapters/httpapi/limits.go:INVERT_LOOPCTRL	7.21	unit internal_adapters_httpapi.3 of run 51657415204: 43 s of mutation for 6 mutants
+internal/adapters/httpapi/limits.go:INVERT_NEGATIVES	7.21	unit internal_adapters_httpapi.3 of run 51657415204: 43 s of mutation for 6 mutants
+internal/app/admission	0.66	unit internal_app_admission of run 51657415204: 99 s of mutation for 150 mutants
+internal/app/auth	0.14	unit internal_app_auth of run 51657415204: 14 s of mutation for 94 mutants
+internal/app/metering	0.13	unit internal_app_metering of run 51657415204: 2 s of mutation for 12 mutants
+internal/app/ratelimit	0.10	unit internal_app_ratelimit of run 51657415204: 3 s of mutation for 27 mutants
+internal/domain/access	0.22	unit internal_domain_access of run 51657415204: 23 s of mutation for 106 mutants
+internal/domain/ampel	0.18	unit internal_domain_ampel of run 51657415204: 17 s of mutation for 99 mutants
+internal/domain/answers	0.29	unit internal_domain_answers of run 51657415204: 34 s of mutation for 117 mutants
+internal/domain/catalogue	0.13	unit internal_domain_catalogue of run 51657415204: 11 s of mutation for 86 mutants
+internal/domain/energy	0.34	the mean of the 2 energy units of run 51657415204: 259 s for 759 mutants
+internal/domain/energy/charging.go	0.33	unit internal_domain_energy.1 of run 51657415204: 179 s of mutation for 537 mutants
+internal/domain/energy/corridor_filter.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/filter.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/fuel.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/fuel_board.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/fuel_national.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/hours.go	0.33	unit internal_domain_energy.1 of run 51657415204: 179 s of mutation for 537 mutants
+internal/domain/energy/keyed.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/motorway_fuel.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/page.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/energy/place.go	0.33	unit internal_domain_energy.1 of run 51657415204: 179 s of mutation for 537 mutants
+internal/domain/energy/place_status.go	0.33	unit internal_domain_energy.1 of run 51657415204: 179 s of mutation for 537 mutants
+internal/domain/energy/place_text.go	0.33	unit internal_domain_energy.1 of run 51657415204: 179 s of mutation for 537 mutants
+internal/domain/energy/site_context.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
+internal/domain/geo	0.10	unit internal_domain_geo of run 51657415204: 3 s of mutation for 34 mutants
+internal/domain/limits	0.14	unit internal_domain_limits of run 51657415204: 3 s of mutation for 21 mutants
+internal/domain/mapframe	0.12	unit internal_domain_mapframe of run 51657415204: 6 s of mutation for 47 mutants
+internal/domain/now	0.24	unit internal_domain_now of run 51657415204: 97 s of mutation for 403 mutants
+internal/domain/number	0.22	unit internal_domain_number of run 51657415204: 0 s of mutation for 2 mutants
+internal/domain/parking	0.31	unit internal_domain_parking of run 51657415204: 71 s of mutation for 230 mutants
+internal/domain/places	1.95	the mean of the 41 places units of run 51657415204: 4568 s of mutation (computed) for 2342 mutants
+internal/domain/places/address.go:ARITHMETIC_BASE	6.79	unit internal_domain_places.8 of run 51657415204: 190 s of mutation (computed) for 28 mutants
+internal/domain/places/address.go:CONDITIONALS_BOUNDARY	6.79	unit internal_domain_places.8 of run 51657415204: 190 s of mutation (computed) for 28 mutants
+internal/domain/places/address.go:CONDITIONALS_NEGATION	6.79	unit internal_domain_places.8 of run 51657415204: 190 s of mutation (computed) for 28 mutants
+internal/domain/places/address.go:INCREMENT_DECREMENT	6.79	unit internal_domain_places.8 of run 51657415204: 190 s of mutation (computed) for 28 mutants
+internal/domain/places/address.go:INVERT_LOGICAL	7.64	unit internal_domain_places.9 of run 51657415204: 23 s of mutation (computed) for 3 mutants
+internal/domain/places/address_text.go	2.63	unit internal_domain_places.5 of run 51657415204: 168 s of mutation (computed) for 64 mutants
+internal/domain/places/at_address.go	2.36	unit internal_domain_places.3 of run 51657415204: 151 s of mutation (computed) for 64 mutants
+internal/domain/places/border.go	2.47	unit internal_domain_places.2 of run 51657415204: 279 s of mutation (computed) for 113 mutants
+internal/domain/places/gemeinde.go	1.42	unit internal_domain_places.6 of run 51657415204: 75 s of mutation (computed) for 53 mutants
+internal/domain/places/gemeinde_ags.go	2.63	unit internal_domain_places.5 of run 51657415204: 168 s of mutation (computed) for 64 mutants
+internal/domain/places/junction.go	1.45	unit internal_domain_places.7 of run 51657415204: 9 s of mutation (computed) for 6 mutants
+internal/domain/places/junction_road.go	3.36	unit internal_domain_places.4 of run 51657415204: 232 s of mutation (computed) for 69 mutants
+internal/domain/places/kreis.go	2.63	unit internal_domain_places.5 of run 51657415204: 168 s of mutation (computed) for 64 mutants
+internal/domain/places/land_facts.go	2.04	unit internal_domain_places.1 of run 51657415204: 208 s of mutation (computed) for 102 mutants
+internal/domain/places/nearby.go	3.36	unit internal_domain_places.4 of run 51657415204: 232 s of mutation (computed) for 69 mutants
+internal/domain/places/places.go	2.36	unit internal_domain_places.3 of run 51657415204: 151 s of mutation (computed) for 64 mutants
+internal/domain/places/position.go	3.36	unit internal_domain_places.4 of run 51657415204: 232 s of mutation (computed) for 69 mutants
+internal/domain/places/postcode.go	2.63	unit internal_domain_places.5 of run 51657415204: 168 s of mutation (computed) for 64 mutants
+internal/domain/places/resolve.go:ARITHMETIC_BASE	1.42	unit internal_domain_places.10 of run 51657415204: 30 s of mutation (computed) for 21 mutants
+internal/domain/places/resolve.go:CONDITIONALS_BOUNDARY	1.42	unit internal_domain_places.10 of run 51657415204: 30 s of mutation (computed) for 21 mutants
+internal/domain/places/resolve.go:CONDITIONALS_NEGATION	1.15	unit internal_domain_places.11 of run 51657415204: 122 s of mutation (computed) for 106 mutants
+internal/domain/places/resolve.go:INVERT_LOGICAL	1.87	unit internal_domain_places.12 of run 51657415204: 73 s of mutation (computed) for 39 mutants
+internal/domain/places/resolve.go:INVERT_LOOPCTRL	1.87	unit internal_domain_places.12 of run 51657415204: 73 s of mutation (computed) for 39 mutants
+internal/domain/places/resolve.go:INVERT_NEGATIVES	1.87	unit internal_domain_places.12 of run 51657415204: 73 s of mutation (computed) for 39 mutants
+internal/domain/places/resolve_address.go:ARITHMETIC_BASE	0.90	unit internal_domain_places.13 of run 51657415204: 121 s of mutation (computed) for 134 mutants
+internal/domain/places/resolve_address.go:CONDITIONALS_BOUNDARY	0.90	unit internal_domain_places.13 of run 51657415204: 121 s of mutation (computed) for 134 mutants
+internal/domain/places/resolve_address.go:CONDITIONALS_NEGATION	0.90	unit internal_domain_places.13 of run 51657415204: 121 s of mutation (computed) for 134 mutants
+internal/domain/places/resolve_address.go:INCREMENT_DECREMENT	0.90	unit internal_domain_places.13 of run 51657415204: 121 s of mutation (computed) for 134 mutants
+internal/domain/places/resolve_address.go:INVERT_LOGICAL	1.50	unit internal_domain_places.14 of run 51657415204: 63 s of mutation (computed) for 42 mutants
+internal/domain/places/resolve_address.go:INVERT_LOOPCTRL	1.50	unit internal_domain_places.14 of run 51657415204: 63 s of mutation (computed) for 42 mutants
+internal/domain/places/resolve_address.go:INVERT_NEGATIVES	1.50	unit internal_domain_places.14 of run 51657415204: 63 s of mutation (computed) for 42 mutants
+internal/domain/places/resolve_candidates.go	1.42	unit internal_domain_places.6 of run 51657415204: 75 s of mutation (computed) for 53 mutants
+internal/domain/places/resolve_decide.go:ARITHMETIC_BASE	1.79	unit internal_domain_places.15 of run 51657415204: 127 s of mutation (computed) for 71 mutants
+internal/domain/places/resolve_decide.go:CONDITIONALS_BOUNDARY	1.79	unit internal_domain_places.15 of run 51657415204: 127 s of mutation (computed) for 71 mutants
+internal/domain/places/resolve_decide.go:CONDITIONALS_NEGATION	1.49	unit internal_domain_places.16 of run 51657415204: 104 s of mutation (computed) for 70 mutants
+internal/domain/places/resolve_decide.go:INVERT_LOGICAL	1.81	unit internal_domain_places.17 of run 51657415204: 81 s of mutation (computed) for 45 mutants
+internal/domain/places/resolve_decide.go:INVERT_LOOPCTRL	1.81	unit internal_domain_places.17 of run 51657415204: 81 s of mutation (computed) for 45 mutants
+internal/domain/places/resolve_decide.go:INVERT_NEGATIVES	1.81	unit internal_domain_places.17 of run 51657415204: 81 s of mutation (computed) for 45 mutants
+internal/domain/places/resolve_inside.go:ARITHMETIC_BASE	3.14	unit internal_domain_places.18 of run 51657415204: 107 s of mutation (computed) for 34 mutants
+internal/domain/places/resolve_inside.go:CONDITIONALS_BOUNDARY	3.14	unit internal_domain_places.18 of run 51657415204: 107 s of mutation (computed) for 34 mutants
+internal/domain/places/resolve_inside.go:CONDITIONALS_NEGATION	1.26	unit internal_domain_places.19 of run 51657415204: 102 s of mutation (computed) for 81 mutants
+internal/domain/places/resolve_inside.go:INCREMENT_DECREMENT	1.26	unit internal_domain_places.19 of run 51657415204: 102 s of mutation (computed) for 81 mutants
+internal/domain/places/resolve_inside.go:INVERT_LOGICAL	2.64	unit internal_domain_places.20 of run 51657415204: 130 s of mutation (computed) for 49 mutants
+internal/domain/places/resolve_inside.go:INVERT_LOOPCTRL	2.64	unit internal_domain_places.20 of run 51657415204: 130 s of mutation (computed) for 49 mutants
+internal/domain/places/resolve_inside.go:INVERT_NEGATIVES	2.64	unit internal_domain_places.20 of run 51657415204: 130 s of mutation (computed) for 49 mutants
+internal/domain/places/resolve_judge.go:ARITHMETIC_BASE	1.72	unit internal_domain_places.21 of run 51657415204: 45 s of mutation (computed) for 26 mutants
+internal/domain/places/resolve_judge.go:CONDITIONALS_BOUNDARY	2.93	unit internal_domain_places.22 of run 51657415204: 85 s of mutation (computed) for 29 mutants
+internal/domain/places/resolve_judge.go:CONDITIONALS_NEGATION	1.36	unit internal_domain_places.23 of run 51657415204: 96 s of mutation (computed) for 71 mutants
+internal/domain/places/resolve_judge.go:INCREMENT_DECREMENT	1.36	unit internal_domain_places.23 of run 51657415204: 96 s of mutation (computed) for 71 mutants
+internal/domain/places/resolve_judge.go:INVERT_LOGICAL	1.87	unit internal_domain_places.24 of run 51657415204: 112 s of mutation (computed) for 60 mutants
+internal/domain/places/resolve_judge.go:INVERT_LOOPCTRL	1.87	unit internal_domain_places.24 of run 51657415204: 112 s of mutation (computed) for 60 mutants
+internal/domain/places/resolve_judge.go:INVERT_NEGATIVES	1.87	unit internal_domain_places.24 of run 51657415204: 112 s of mutation (computed) for 60 mutants
+internal/domain/places/resolve_junction.go	2.47	unit internal_domain_places.2 of run 51657415204: 279 s of mutation (computed) for 113 mutants
+internal/domain/places/resolve_labels.go:ARITHMETIC_BASE	0.84	unit internal_domain_places.25 of run 51657415204: 145 s of mutation (computed) for 173 mutants
+internal/domain/places/resolve_labels.go:CONDITIONALS_BOUNDARY	0.84	unit internal_domain_places.25 of run 51657415204: 145 s of mutation (computed) for 173 mutants
+internal/domain/places/resolve_labels.go:CONDITIONALS_NEGATION	0.84	unit internal_domain_places.25 of run 51657415204: 145 s of mutation (computed) for 173 mutants
+internal/domain/places/resolve_labels.go:INCREMENT_DECREMENT	0.84	unit internal_domain_places.25 of run 51657415204: 145 s of mutation (computed) for 173 mutants
+internal/domain/places/resolve_labels.go:INVERT_LOGICAL	0.84	unit internal_domain_places.25 of run 51657415204: 145 s of mutation (computed) for 173 mutants
+internal/domain/places/resolve_labels.go:INVERT_LOOPCTRL	1.89	unit internal_domain_places.26 of run 51657415204: 30 s of mutation (computed) for 16 mutants
+internal/domain/places/resolve_labels.go:INVERT_NEGATIVES	1.89	unit internal_domain_places.26 of run 51657415204: 30 s of mutation (computed) for 16 mutants
+internal/domain/places/resolve_own.go:ARITHMETIC_BASE	1.44	unit internal_domain_places.27 of run 51657415204: 118 s of mutation (computed) for 82 mutants
+internal/domain/places/resolve_own.go:CONDITIONALS_BOUNDARY	1.44	unit internal_domain_places.27 of run 51657415204: 118 s of mutation (computed) for 82 mutants
+internal/domain/places/resolve_own.go:CONDITIONALS_NEGATION	1.44	unit internal_domain_places.27 of run 51657415204: 118 s of mutation (computed) for 82 mutants
+internal/domain/places/resolve_own.go:INVERT_LOGICAL	2.57	unit internal_domain_places.28 of run 51657415204: 56 s of mutation (computed) for 22 mutants
+internal/domain/places/resolve_own.go:INVERT_NEGATIVES	2.57	unit internal_domain_places.28 of run 51657415204: 56 s of mutation (computed) for 22 mutants
+internal/domain/places/resolve_poi.go:ARITHMETIC_BASE	2.13	unit internal_domain_places.29 of run 51657415204: 96 s of mutation (computed) for 45 mutants
+internal/domain/places/resolve_poi.go:CONDITIONALS_BOUNDARY	3.66	unit internal_domain_places.30 of run 51657415204: 77 s of mutation (computed) for 21 mutants
+internal/domain/places/resolve_poi.go:CONDITIONALS_NEGATION	1.61	unit internal_domain_places.31 of run 51657415204: 173 s of mutation (computed) for 107 mutants
+internal/domain/places/resolve_poi.go:INCREMENT_DECREMENT	3.59	unit internal_domain_places.32 of run 51657415204: 11 s of mutation (computed) for 3 mutants
+internal/domain/places/resolve_poi.go:INVERT_LOGICAL	2.86	unit internal_domain_places.33 of run 51657415204: 194 s of mutation (computed) for 68 mutants
+internal/domain/places/resolve_poi.go:INVERT_NEGATIVES	2.26	unit internal_domain_places.34 of run 51657415204: 32 s of mutation (computed) for 14 mutants
+internal/domain/places/resolve_poi_judge.go	2.04	unit internal_domain_places.1 of run 51657415204: 208 s of mutation (computed) for 102 mutants
+internal/domain/places/resolve_rows.go:ARITHMETIC_BASE	3.43	unit internal_domain_places.35 of run 51657415204: 144 s of mutation (computed) for 42 mutants
+internal/domain/places/resolve_rows.go:CONDITIONALS_BOUNDARY	3.43	unit internal_domain_places.35 of run 51657415204: 144 s of mutation (computed) for 42 mutants
+internal/domain/places/resolve_rows.go:CONDITIONALS_NEGATION	2.17	unit internal_domain_places.36 of run 51657415204: 202 s of mutation (computed) for 93 mutants
+internal/domain/places/resolve_rows.go:INVERT_LOGICAL	1.77	unit internal_domain_places.37 of run 51657415204: 106 s of mutation (computed) for 60 mutants
+internal/domain/places/resolve_rows.go:INVERT_LOOPCTRL	2.45	unit internal_domain_places.38 of run 51657415204: 34 s of mutation (computed) for 14 mutants
+internal/domain/places/resolve_rows.go:INVERT_NEGATIVES	2.45	unit internal_domain_places.38 of run 51657415204: 34 s of mutation (computed) for 14 mutants
+internal/domain/places/resolve_town.go:ARITHMETIC_BASE	1.40	unit internal_domain_places.39 of run 51657415204: 88 s of mutation (computed) for 63 mutants
+internal/domain/places/resolve_town.go:CONDITIONALS_BOUNDARY	1.40	unit internal_domain_places.39 of run 51657415204: 88 s of mutation (computed) for 63 mutants
+internal/domain/places/resolve_town.go:CONDITIONALS_NEGATION	2.40	unit internal_domain_places.40 of run 51657415204: 201 s of mutation (computed) for 84 mutants
+internal/domain/places/resolve_town.go:INCREMENT_DECREMENT	2.40	unit internal_domain_places.40 of run 51657415204: 201 s of mutation (computed) for 84 mutants
+internal/domain/places/resolve_town.go:INVERT_LOGICAL	2.34	unit internal_domain_places.41 of run 51657415204: 129 s of mutation (computed) for 55 mutants
+internal/domain/places/resolve_town.go:INVERT_LOOPCTRL	2.34	unit internal_domain_places.41 of run 51657415204: 129 s of mutation (computed) for 55 mutants
+internal/domain/places/resolve_town.go:INVERT_NEGATIVES	2.34	unit internal_domain_places.41 of run 51657415204: 129 s of mutation (computed) for 55 mutants
+internal/domain/provenance	0.14	unit internal_domain_provenance of run 51657415204: 7 s of mutation for 49 mutants
+internal/domain/refresh	0.02	unit internal_domain_refresh of run 51657415204: 0 s of mutation for 4 mutants
+internal/domain/roads	1.35	the mean of the 25 roads units of run 51657415204: 4589 s for 3399 mutants
+internal/domain/roads/along.go	1.74	unit internal_domain_roads.9 of run 51657415204: 72 s of mutation for 41 mutants
+internal/domain/roads/along_context.go	1.24	unit internal_domain_roads.2 of run 51657415204: 265 s of mutation for 214 mutants
+internal/domain/roads/along_lorry.go	1.33	unit internal_domain_roads.4 of run 51657415204: 219 s of mutation for 165 mutants
+internal/domain/roads/along_messages.go:ARITHMETIC_BASE	1.30	unit internal_domain_roads.10 of run 51657415204: 216 s of mutation for 166 mutants
+internal/domain/roads/along_messages.go:CONDITIONALS_BOUNDARY	1.30	unit internal_domain_roads.10 of run 51657415204: 216 s of mutation for 166 mutants
+internal/domain/roads/along_messages.go:CONDITIONALS_NEGATION	1.30	unit internal_domain_roads.10 of run 51657415204: 216 s of mutation for 166 mutants
+internal/domain/roads/along_messages.go:INCREMENT_DECREMENT	1.30	unit internal_domain_roads.10 of run 51657415204: 216 s of mutation for 166 mutants
+internal/domain/roads/along_messages.go:INVERT_LOGICAL	1.56	unit internal_domain_roads.11 of run 51657415204: 139 s of mutation for 89 mutants
+internal/domain/roads/along_messages.go:INVERT_LOOPCTRL	1.56	unit internal_domain_roads.11 of run 51657415204: 139 s of mutation for 89 mutants
+internal/domain/roads/along_messages.go:INVERT_NEGATIVES	1.56	unit internal_domain_roads.11 of run 51657415204: 139 s of mutation for 89 mutants
+internal/domain/roads/along_parts.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/around.go:ARITHMETIC_BASE	1.16	unit internal_domain_roads.12 of run 51657415204: 231 s of mutation for 199 mutants
+internal/domain/roads/around.go:CONDITIONALS_BOUNDARY	1.16	unit internal_domain_roads.12 of run 51657415204: 231 s of mutation for 199 mutants
+internal/domain/roads/around.go:CONDITIONALS_NEGATION	1.18	unit internal_domain_roads.13 of run 51657415204: 146 s of mutation for 124 mutants
+internal/domain/roads/around.go:INCREMENT_DECREMENT	1.18	unit internal_domain_roads.13 of run 51657415204: 146 s of mutation for 124 mutants
+internal/domain/roads/around.go:INVERT_LOGICAL	1.93	unit internal_domain_roads.14 of run 51657415204: 207 s of mutation for 107 mutants
+internal/domain/roads/around.go:INVERT_LOOPCTRL	1.93	unit internal_domain_roads.14 of run 51657415204: 207 s of mutation for 107 mutants
+internal/domain/roads/around.go:INVERT_NEGATIVES	1.93	unit internal_domain_roads.14 of run 51657415204: 207 s of mutation for 107 mutants
+internal/domain/roads/around_map.go	1.39	unit internal_domain_roads.5 of run 51657415204: 256 s of mutation for 184 mutants
+internal/domain/roads/around_rows.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/byjunction.go	1.38	unit internal_domain_roads.1 of run 51657415204: 204 s of mutation for 148 mutants
+internal/domain/roads/carparks.go	1.39	unit internal_domain_roads.5 of run 51657415204: 256 s of mutation for 184 mutants
+internal/domain/roads/catalogue.go	1.74	unit internal_domain_roads.9 of run 51657415204: 72 s of mutation for 41 mutants
+internal/domain/roads/city_traffic.go	1.39	unit internal_domain_roads.5 of run 51657415204: 256 s of mutation for 184 mutants
+internal/domain/roads/context_near.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/crossings.go	1.74	unit internal_domain_roads.9 of run 51657415204: 72 s of mutation for 41 mutants
+internal/domain/roads/ends.go	1.33	unit internal_domain_roads.4 of run 51657415204: 219 s of mutation for 165 mutants
+internal/domain/roads/entry.go:ARITHMETIC_BASE	1.18	unit internal_domain_roads.15 of run 51657415204: 205 s of mutation for 174 mutants
+internal/domain/roads/entry.go:CONDITIONALS_BOUNDARY	1.18	unit internal_domain_roads.15 of run 51657415204: 205 s of mutation for 174 mutants
+internal/domain/roads/entry.go:CONDITIONALS_NEGATION	1.18	unit internal_domain_roads.15 of run 51657415204: 205 s of mutation for 174 mutants
+internal/domain/roads/entry.go:INCREMENT_DECREMENT	1.18	unit internal_domain_roads.15 of run 51657415204: 205 s of mutation for 174 mutants
+internal/domain/roads/entry.go:INVERT_LOGICAL	1.57	unit internal_domain_roads.16 of run 51657415204: 77 s of mutation for 49 mutants
+internal/domain/roads/entry.go:INVERT_LOOPCTRL	1.57	unit internal_domain_roads.16 of run 51657415204: 77 s of mutation for 49 mutants
+internal/domain/roads/entry.go:INVERT_NEGATIVES	1.57	unit internal_domain_roads.16 of run 51657415204: 77 s of mutation for 49 mutants
+internal/domain/roads/entrytext.go	1.24	unit internal_domain_roads.2 of run 51657415204: 265 s of mutation for 214 mutants
+internal/domain/roads/exit_seen.go	0.92	unit internal_domain_roads.7 of run 51657415204: 164 s of mutation for 179 mutants
+internal/domain/roads/exit_ways.go:ARITHMETIC_BASE	1.21	unit internal_domain_roads.17 of run 51657415204: 122 s of mutation for 101 mutants
+internal/domain/roads/exit_ways.go:CONDITIONALS_BOUNDARY	1.21	unit internal_domain_roads.17 of run 51657415204: 122 s of mutation for 101 mutants
+internal/domain/roads/exit_ways.go:CONDITIONALS_NEGATION	1.25	unit internal_domain_roads.18 of run 51657415204: 212 s of mutation for 169 mutants
+internal/domain/roads/exit_ways.go:INVERT_LOGICAL	1.25	unit internal_domain_roads.18 of run 51657415204: 212 s of mutation for 169 mutants
+internal/domain/roads/exit_ways.go:INVERT_LOOPCTRL	1.25	unit internal_domain_roads.18 of run 51657415204: 212 s of mutation for 169 mutants
+internal/domain/roads/exit_ways.go:INVERT_NEGATIVES	1.25	unit internal_domain_roads.18 of run 51657415204: 212 s of mutation for 169 mutants
+internal/domain/roads/headline.go	1.24	unit internal_domain_roads.2 of run 51657415204: 265 s of mutation for 214 mutants
+internal/domain/roads/interchange.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/land_timeline.go	1.74	unit internal_domain_roads.9 of run 51657415204: 72 s of mutation for 41 mutants
+internal/domain/roads/lorry.go	1.32	unit internal_domain_roads.3 of run 51657415204: 253 s of mutation for 191 mutants
+internal/domain/roads/maplayer.go	0.92	unit internal_domain_roads.7 of run 51657415204: 164 s of mutation for 179 mutants
+internal/domain/roads/motorway.go:ARITHMETIC_BASE	1.43	unit internal_domain_roads.19 of run 51657415204: 150 s of mutation for 105 mutants
+internal/domain/roads/motorway.go:CONDITIONALS_BOUNDARY	1.43	unit internal_domain_roads.19 of run 51657415204: 150 s of mutation for 105 mutants
+internal/domain/roads/motorway.go:CONDITIONALS_NEGATION	1.33	unit internal_domain_roads.20 of run 51657415204: 164 s of mutation for 123 mutants
+internal/domain/roads/motorway.go:INCREMENT_DECREMENT	1.33	unit internal_domain_roads.20 of run 51657415204: 164 s of mutation for 123 mutants
+internal/domain/roads/motorway.go:INVERT_LOGICAL	1.52	unit internal_domain_roads.21 of run 51657415204: 146 s of mutation for 96 mutants
+internal/domain/roads/motorway.go:INVERT_LOOPCTRL	1.52	unit internal_domain_roads.21 of run 51657415204: 146 s of mutation for 96 mutants
+internal/domain/roads/motorway.go:INVERT_NEGATIVES	1.52	unit internal_domain_roads.21 of run 51657415204: 146 s of mutation for 96 mutants
+internal/domain/roads/motorway_fuel.go	1.30	unit internal_domain_roads.6 of run 51657415204: 263 s of mutation for 202 mutants
+internal/domain/roads/motorway_road_weather.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/motorway_weather.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/near.go:ARITHMETIC_BASE	1.92	unit internal_domain_roads.22 of run 51657415204: 352 s of mutation for 183 mutants
+internal/domain/roads/near.go:CONDITIONALS_BOUNDARY	1.92	unit internal_domain_roads.22 of run 51657415204: 352 s of mutation for 183 mutants
+internal/domain/roads/near.go:CONDITIONALS_NEGATION	1.92	unit internal_domain_roads.22 of run 51657415204: 352 s of mutation for 183 mutants
+internal/domain/roads/near.go:INCREMENT_DECREMENT	1.92	unit internal_domain_roads.22 of run 51657415204: 352 s of mutation for 183 mutants
+internal/domain/roads/near.go:INVERT_LOGICAL	1.92	unit internal_domain_roads.22 of run 51657415204: 352 s of mutation for 183 mutants
+internal/domain/roads/near.go:INVERT_NEGATIVES	1.47	unit internal_domain_roads.23 of run 51657415204: 56 s of mutation for 38 mutants
+internal/domain/roads/neighbours.go	1.74	unit internal_domain_roads.9 of run 51657415204: 72 s of mutation for 41 mutants
+internal/domain/roads/noterow.go	1.32	unit internal_domain_roads.3 of run 51657415204: 253 s of mutation for 191 mutants
+internal/domain/roads/permits.go	1.38	unit internal_domain_roads.1 of run 51657415204: 204 s of mutation for 148 mutants
+internal/domain/roads/place_lorry.go	1.33	unit internal_domain_roads.4 of run 51657415204: 219 s of mutation for 165 mutants
+internal/domain/roads/plans.go	1.38	unit internal_domain_roads.1 of run 51657415204: 204 s of mutation for 148 mutants
+internal/domain/roads/planwhat.go	1.30	unit internal_domain_roads.6 of run 51657415204: 263 s of mutation for 202 mutants
+internal/domain/roads/rawcodes.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/related.go	1.32	unit internal_domain_roads.3 of run 51657415204: 253 s of mutation for 191 mutants
+internal/domain/roads/roads.go	0.92	unit internal_domain_roads.7 of run 51657415204: 164 s of mutation for 179 mutants
+internal/domain/roads/roadstatus.go:ARITHMETIC_BASE	1.39	unit internal_domain_roads.24 of run 51657415204: 199 s of mutation for 143 mutants
+internal/domain/roads/roadstatus.go:CONDITIONALS_BOUNDARY	1.39	unit internal_domain_roads.24 of run 51657415204: 199 s of mutation for 143 mutants
+internal/domain/roads/roadstatus.go:CONDITIONALS_NEGATION	1.39	unit internal_domain_roads.24 of run 51657415204: 199 s of mutation for 143 mutants
+internal/domain/roads/roadstatus.go:INCREMENT_DECREMENT	1.39	unit internal_domain_roads.24 of run 51657415204: 199 s of mutation for 143 mutants
+internal/domain/roads/roadstatus.go:INVERT_LOGICAL	1.39	unit internal_domain_roads.24 of run 51657415204: 199 s of mutation for 143 mutants
+internal/domain/roads/roadstatus.go:INVERT_LOOPCTRL	1.39	unit internal_domain_roads.24 of run 51657415204: 199 s of mutation for 143 mutants
+internal/domain/roads/roadstatus.go:INVERT_NEGATIVES	2.70	unit internal_domain_roads.25 of run 51657415204: 27 s of mutation for 10 mutants
+internal/domain/roads/search.go	1.30	unit internal_domain_roads.6 of run 51657415204: 263 s of mutation for 202 mutants
+internal/domain/roads/speed.go	1.30	unit internal_domain_roads.6 of run 51657415204: 263 s of mutation for 202 mutants
+internal/domain/roads/stamps.go	1.38	unit internal_domain_roads.1 of run 51657415204: 204 s of mutation for 148 mutants
+internal/domain/roads/stretch.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/timeline.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/towards.go	1.74	unit internal_domain_roads.9 of run 51657415204: 72 s of mutation for 41 mutants
+internal/domain/roads/watchask.go	1.74	unit internal_domain_roads.9 of run 51657415204: 72 s of mutation for 41 mutants
+internal/domain/roads/window.go	1.23	unit internal_domain_roads.8 of run 51657415204: 245 s of mutation for 199 mutants
+internal/domain/roads/works.go	0.92	unit internal_domain_roads.7 of run 51657415204: 164 s of mutation for 179 mutants
+internal/domain/rules	0.12	unit internal_domain_rules of run 51657415204: 21 s of mutation for 169 mutants
+internal/domain/service	0.10	unit internal_domain_service of run 51657415204: 1 s of mutation for 13 mutants
+internal/domain/spot	0.25	unit internal_domain_spot of run 51657415204: 12 s of mutation for 46 mutants
+internal/domain/streets	0.12	unit internal_domain_streets of run 51657415204: 3 s of mutation for 29 mutants
+internal/domain/transit	0.92	the mean of the 4 transit units of run 51657415204: 885 s for 960 mutants
+internal/domain/transit/boardfilter.go	0.69	unit internal_domain_transit.1 of run 51657415204: 222 s of mutation for 321 mutants
+internal/domain/transit/coach.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/departure.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/disruption.go	1.08	unit internal_domain_transit.4 of run 51657415204: 10 s of mutation for 9 mutants
+internal/domain/transit/facility.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/interchange.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/interchange_live.go	1.56	unit internal_domain_transit.2 of run 51657415204: 494 s of mutation for 316 mutants
+internal/domain/transit/linecolour.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/maprail.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/osmstation.go	1.08	unit internal_domain_transit.4 of run 51657415204: 10 s of mutation for 9 mutants
+internal/domain/transit/platforms.go	1.56	unit internal_domain_transit.2 of run 51657415204: 494 s of mutation for 316 mutants
+internal/domain/transit/railampel.go	0.69	unit internal_domain_transit.1 of run 51657415204: 222 s of mutation for 321 mutants
+internal/domain/transit/sharing.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/slug.go	1.56	unit internal_domain_transit.2 of run 51657415204: 494 s of mutation for 316 mutants
+internal/domain/transit/state_alerts.go	0.69	unit internal_domain_transit.1 of run 51657415204: 222 s of mutation for 321 mutants
+internal/domain/transit/station_name.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/stationboard_db.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/stationpage.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/stoppage.go	1.08	unit internal_domain_transit.4 of run 51657415204: 10 s of mutation for 9 mutants
+internal/domain/transit/stopsnear.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/survey.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/town.go	1.56	unit internal_domain_transit.2 of run 51657415204: 494 s of mutation for 316 mutants
+internal/domain/transit/trainboard.go	0.51	unit internal_domain_transit.3 of run 51657415204: 159 s of mutation for 314 mutants
+internal/domain/transit/transit.go	1.56	unit internal_domain_transit.2 of run 51657415204: 494 s of mutation for 316 mutants
+internal/domain/transit/zhvcredit.go	1.08	unit internal_domain_transit.4 of run 51657415204: 10 s of mutation for 9 mutants
+internal/domain/translation	1.04	the mean of the 4 translation units of run 51657415204: 937 s for 901 mutants
+internal/domain/translation/forms.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/translation/glossary.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/translation/grouped.go	0.58	unit internal_domain_translation.2 of run 51657415204: 126 s of mutation for 218 mutants
+internal/domain/translation/held.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/translation/hours.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/translation/mask.go	0.58	unit internal_domain_translation.2 of run 51657415204: 126 s of mutation for 218 mutants
+internal/domain/translation/message.go	0.80	unit internal_domain_translation.1 of run 51657415204: 183 s of mutation for 230 mutants
+internal/domain/translation/names_near.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/translation/phrases.go	0.80	unit internal_domain_translation.1 of run 51657415204: 183 s of mutation for 230 mutants
+internal/domain/translation/places.go	2.49	unit internal_domain_translation.3 of run 51657415204: 540 s of mutation for 217 mutants
+internal/domain/translation/plain.go	2.49	unit internal_domain_translation.3 of run 51657415204: 540 s of mutation for 217 mutants
+internal/domain/translation/roadtext.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/translation/template.go	2.49	unit internal_domain_translation.3 of run 51657415204: 540 s of mutation for 217 mutants
+internal/domain/translation/translation.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/translation/values.go	0.37	unit internal_domain_translation.4 of run 51657415204: 88 s of mutation for 236 mutants
+internal/domain/vg250	0.51	unit internal_domain_vg250 of run 51657415204: 45 s of mutation for 88 mutants
+internal/domain/weather	0.16	unit internal_domain_weather of run 51657415204: 3 s of mutation for 20 mutants

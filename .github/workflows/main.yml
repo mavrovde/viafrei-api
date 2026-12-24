@@ -1,0 +1,127 @@
+# A push to main or hotfix/*: the tree is tested once. A squash-merged pull
+# request leaves on main the very tree its own CI run tested, so the first job
+# asks whether that is so (scripts/ci-gate.sh: the same tree, the same parent, a
+# green run of this repository's ci.yml) and only a tree no pull request passed
+# is tested here, in full. Release Please follows this workflow.
+name: Main
+
+on:
+  push:
+    # hotfix/* too: a hotfix tag is released only from a commit CI passed (REL-015).
+    branches: [main, "hotfix/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  tree:
+    name: Was this tree tested on its pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.gate.outputs.tested }}
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - id: gate
+        name: The pull request's green run of the same tree, or a run here
+        # Any answer but a proof, an unreadable one too, tests the tree here.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if scripts/ci-gate.sh ci "$GITHUB_SHA"; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+            echo "The tree of $GITHUB_SHA passed CI on its pull request; it is not tested again." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "tested=false" >> "$GITHUB_OUTPUT"
+            echo "No pull request tested the tree of $GITHUB_SHA; CI runs here." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ci:
+    name: CI
+    needs: tree
+    if: needs.tree.outputs.tested != 'true'
+    permissions:
+      contents: read
+      security-events: write # SARIF of ci.yml's scanners
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  sonar:
+    # SonarCloud compares a pull request with its last analysis of main, so main
+    # is analysed too: from the coverage the pull request's run measured on this
+    # tree. (A tree tested here is analysed by ci.yml.)
+    name: SonarCloud analysis of main
+    needs: tree
+    if: needs.tree.outputs.tested == 'true' && needs.tree.outputs.run != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the artifacts of the pull request's run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          run-id: ${{ needs.tree.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-a11y-runner
+          run-id: ${{ needs.tree.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-offsite
+          run-id: ${{ needs.tree.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: The merged coverage report is there
+        run: test -s coverage.out && test -s test-unit.json && test -s coverage-a11y-runner.lcov && test -s coverage-offsite.lcov
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  passed:
+    name: Main passed
+    needs: [tree, ci]
+    # Exactly one of the two proofs holds: the pull request's run, or the one
+    # here. A skipped ci passes only with the proof that skipped it.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: The tree passed CI, on its pull request or here
+        env:
+          TREE: ${{ needs.tree.result }}
+          TESTED: ${{ needs.tree.outputs.tested }}
+          CI: ${{ needs.ci.result }}
+        run: |
+          case "$TREE $TESTED $CI" in
+            "success true skipped") echo "the tree passed on its pull request" ;;
+            "success false success") echo "the tree passed here" ;;
+            *) echo "::error::the tree is not proven: the question ended $TREE ($TESTED), CI ended $CI"; exit 1 ;;
+          esac

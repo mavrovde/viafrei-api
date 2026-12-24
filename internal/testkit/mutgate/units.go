@@ -394,6 +394,68 @@ func spread(units []unit, count int) [][]unit {
 	return out
 }
 
+// shardsWithin is the least number of shards whose heaviest costs at most
+// budget seconds, or as much as the costliest unit, which no count makes
+// lighter.
+func shardsWithin(units []unit, budget float64) int {
+	for _, u := range units {
+		budget = max(budget, u.cost)
+	}
+	for n := 1; n < len(units); n++ {
+		if heaviest(spread(units, n)) <= budget {
+			return n
+		}
+	}
+	return len(units)
+}
+
+// heaviest is the cost of the costliest shard.
+func heaviest(shards [][]unit) float64 {
+	top := 0.0
+	for _, s := range shards {
+		load := 0.0
+		for _, u := range s {
+			load += u.cost
+		}
+		top = max(top, load)
+	}
+	return top
+}
+
+// only keeps the units of the package directories the file name lists, and the
+// equivalent entries of files in them; all of both without a name.
+func only(name string, units []unit, eqs []*equivalent) ([]unit, []*equivalent, error) {
+	if name == "" {
+		return units, eqs, nil
+	}
+	rows, err := lines(name, 1)
+	if err != nil {
+		return nil, nil, err
+	}
+	left, dirs := map[string]bool{}, map[string]bool{}
+	for _, r := range rows {
+		left[r[0]], dirs[r[0]] = true, true
+	}
+	var us []unit
+	for _, u := range units {
+		if dirs[u.dir] {
+			us = append(us, u)
+			delete(left, u.dir)
+		}
+	}
+	if len(left) > 0 {
+		return nil, nil, fmt.Errorf("%s: %v hold no unit", name, slices.Sorted(maps.Keys(left)))
+	}
+	var es []*equivalent
+	for _, e := range eqs {
+		file, _, _ := strings.Cut(e.location, ":")
+		if dirs[path.Dir(file)] {
+			es = append(es, e)
+		}
+	}
+	return us, es, nil
+}
+
 // readUnitReports reads the UNIT=REPORT arguments of a full-mode gate.
 func readUnitReports(args []string, units []unit) ([]mutant, map[string]bool, error) {
 	seen := map[string]bool{}

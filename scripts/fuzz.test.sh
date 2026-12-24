@@ -61,6 +61,11 @@ expect 2 "an hour does not fit a 15-minute job" "does not fit a 15-minute job" "
 expect 2 "--matrix without a budget" "usage: fuzz.sh --matrix" "$fuzz" --matrix
 expect 2 "FUZZ_TARGETS naming no target" "FUZZ_TARGETS names nope/FuzzNope" env FUZZ_TARGETS=nope/FuzzNope "$fuzz" 1s "$tmp/r.md"
 expect 2 "a target name alone is not a target" "which is not a target" env FUZZ_TARGETS="${inventory##*/}" "$fuzz" 1s "$tmp/r.md"
+check "the shards of ci.yml hold every target once" diff -u <(sort "$tmp/list") <(for k in 1 2; do "$fuzz" --shard "$k/2"; done | tr , '\n' | sort)
+check "the shards of release-checks.yml hold every target once" diff -u <(sort "$tmp/list") <(for k in 1 2 3 4; do "$fuzz" --shard "$k/4"; done | tr , '\n' | sort)
+expect 2 "a shard above the count" "holds no fuzz target" "$fuzz" --shard 3/2
+expect 2 "a shard with no target" "holds no fuzz target" "$fuzz" --shard 999/999
+expect 2 "a shard that is not K/N" "usage: fuzz.sh --shard K/N" "$fuzz" --shard 2
 expect 2 "--gather without its arguments" "usage: fuzz.sh --gather" "$fuzz" --gather "$tmp"
 
 # One passing report per target, as each job of fuzz-nightly.yml writes it.

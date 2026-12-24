@@ -7,15 +7,19 @@ package, in the **Coverage gate** job.
 
 ## How it is measured
 
-Five profiles are merged. A block counts as covered when any of them ran it.
+Four kinds of profile are merged. A block counts as covered when any of them ran it.
 
 | Profile | Produced by | Reaches |
 |---|---|---|
-| `coverage-unit.out` | `go test -coverpkg=./...` (Unit and handler tests job) | everything a unit or handler test can reach |
-| `coverage-integration.out` | `go test -tags integration -coverpkg=./...` against a throwaway PostGIS container (testcontainers), in four parts side by side (`test/integration-shards.tsv` names each package in one part, and the store in two, split by test name), judged together by `internal/testkit/shardplan` and merged by the Integration tests job | the store, the generated queries and the container harness |
+| `coverage-unit.out` | `go test -coverpkg=./...` in three parts side by side (`test/unit-shards.tsv`) | everything a unit or handler test can reach |
+| `coverage-integration.out` | `go test -tags integration -coverpkg=./...` against a throwaway PostGIS container (testcontainers), in six parts side by side (`test/integration-shards.tsv` names each package that holds an integration test in one part, and the store in three, split by test name) | the store, the generated queries and the container harness |
 | `coverage-perf.out` | `go test -p 1 -tags integration -coverpkg=./... ./internal/perf`, alone, as its budgets time the queries | the query budgets |
-| `coverage-parity.out` | `go test -tags integration -coverpkg=./... ./internal/adapters/store -args -parity -parity.shard=k/6 -parity.ran=FILE` in six shards side by side (the Store parity shard jobs), judged together by `internal/testkit/paritygather` and merged by the Store parity job (`scripts/parity-shards.sh` locally) | the store's comparison of each named statement with the frozen view statement it replaced. It is a verification set of its own, like the benchmark: its replays would spend a test's 2 s bound (TST-012), and it lives until the views are dropped |
 | `coverage-boot.out` | `scripts/boot-coverage.sh`: every main package built with `-cover` and run once | `func main()` itself |
+
+`internal/testkit/shardplan` first judges the parts together: each package
+finished once in each of its parts. The store's parity (each named statement
+beside the frozen view statement it replaced) covers no statement these do not;
+it runs before a release (`release-checks.yml`, `make parity`).
 
 `internal/testkit/covergate` merges them, prints the table per package (also in
 the job summary) and writes the merged `coverage.out`, which is the profile
@@ -50,10 +54,16 @@ and a mutant the tests do not kill is reported.
 
 | Run | When | Mutants scored | Fails |
 |---|---|---|---|
-| full | once per release, in `release.yml` (its own run, dispatched by release-please's `tag` job) on the tagged commit before anything is built (a red run stops the publish), or a manual run of `mutation.yml` | every in-scope mutant | below 70 %, or a stale equivalent entry |
+| full | after every release `X.Y.0` is published, on its tag (`release.yml` starts it); the next release is refused while it is red, unfinished or missing; or a manual run of `mutation.yml` | every in-scope mutant | below 70 %, or a stale equivalent entry |
+| since the last release | before every release, on its pull request (`release-checks.yml`); without a green run nothing is tagged or published | every mutant of the packages that changed since the last tag and, for a patch, of those whose code or tests depend on one that did (`scripts/mutation.sh select`); for a patch a changed `go.mod`, scope or mutation tool makes it a full run | as the full run |
 | changed code | by hand only: `scripts/mutation.sh pr origin/main report.md` | the changed code lines of in-scope files; a changed test file puts its whole package under test | below 80 %, or zero mutants for changed in-scope code |
 
-No pull request runs mutation testing (owner 2026-11-18, as in viafrei-database and viafrei-web).
+No other pull request runs mutation testing (owner 2026-11-18, as in viafrei-database and viafrei-web).
+
+When the full run after `X.Y.0` is red, repair the tests on `main`, run
+`gh workflow run mutation.yml --ref main` until it is green, and approve the
+release checks again: `scripts/full-run-green.sh` reads the newest full run on
+a commit since that release.
 
 The scope is `test/mutation/scope.tsv`: the domain, the authenticator and
 key lifecycle, and the key check and gated answer at the HTTP edge; the
@@ -77,7 +87,8 @@ each survivor of the first run was either killed by a new test or removed
 by restructuring (a `switch`'s case expressions are reported as not covered,
 so the rules use `if` chains).
 
-The full run is cut into twenty-five parallel jobs of about the same cost.
+A run is cut into parallel jobs of about the same cost, at most ten at a
+time, so that a release's checks never hold more than nineteen runners.
 `mutgate` cuts the scope into units, one Gremlins run each: a package under a
 scope root, or, for a package too costly for one run, a group of its files,
 and for a file too costly alone, a group of its mutators. A unit's run
@@ -91,7 +102,7 @@ specific row), plus the start of the run. The rows are the unit times of a
 real release run: a mutant that lives runs all its package's tests, one that
 never ends costs Gremlins' timeout, so the cost differs by file and mutator
 far more than by package. Mutation
-shard k (k = 1 to 26) mutates the units `mutgate -plan -shard k/26` deals
+shard k of n mutates the units `mutgate -plan -shard k/n` deals
 it: the costliest first, each to the shard with the least so far. The
 Mutation testing job then gathers the shards' reports into one full-mode
 gate, so the score and the findings are those of one full run. A bad `K/N`
@@ -99,8 +110,8 @@ or a shard that selects no unit is exit 2. The gather is exit 2 when a unit
 has no report or has two, and the gate is exit 2 on a report that holds a
 mutant of another unit; it is red unless every shard ended green.
 `internal/testkit/mutgate/shard_test.go` proves the units of the real scope
-disjoint and complete, the twenty-six shards none empty and each within the
-budget of 10.5 minutes of work. One mutator of one file is a unit nothing cuts
+disjoint and complete, the shards none empty and each within the
+budget of 8 minutes of work; the plan takes the least number that keeps it. One mutator of one file is a unit nothing cuts
 further, so one above the budget is red with "its tests must get cheaper":
 a mutant that never ends costs Gremlins' timeout (30 times the coverage
 run), and the tests of a loop give it its own deadline instead
@@ -115,11 +126,11 @@ after 10 s (per `-count` pass; vg250 30 s under `-race`, which mutation
 never uses) with exit status 1, which Gremlins counts as
 killed, and leaves a fuzz run unbounded. A conformance test
 holds `mutation.yml` to the
-matrix and the fan-in.
+plan, the matrix and the fan-in.
 
 Run it locally with `scripts/mutation.sh pr origin/main` or
 `scripts/mutation.sh full`; or run the shards side by side with
-`scripts/mutation.sh shard K/26 DIR/shard-K` and gather them with
+`scripts/mutation.sh shard K/N DIR/shard-K` and gather them with
 `scripts/mutation.sh gather DIR`. The script runs Gremlins as
 `go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0`, as CI runs its
 other tools: the version is verified against the checksum database and never

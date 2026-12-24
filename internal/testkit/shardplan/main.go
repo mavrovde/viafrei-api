@@ -1,23 +1,26 @@
-// Command shardplan splits the integration tests into parts that run side by
-// side (ci.yml, job integration-shard) and judges the parts together. The
-// plan, test/integration-shards.tsv, names every package in one part, by its
-// measured time. The packages themselves come on stdin, from go list, so the
-// plan is always held against the tree and never against itself.
+// Command shardplan splits a set of tests into parts that run side by side and
+// judges the parts together. A plan names every package in one part, by its
+// measured time: test/unit-shards.tsv the unit and handler tests (ci.yml, job
+// test-shard), test/integration-shards.tsv the packages that hold integration
+// tests (job integration-shard). The packages themselves come on stdin, from
+// go list or scripts/integration-packages.sh, so the plan is always held
+// against the tree and never against itself.
 //
-// A package too long for one part is split over two: one runs it with
-// -run=REGEXP, the other with -skip= the same REGEXP, so each of its tests runs
-// in exactly one of them, a test added later too. The filter is an argument
-// of the whole go test, so a split package is alone in its parts.
+// A package too long for one part is split over several: each but one runs it
+// with a -run=REGEXP of its own, the last with -skip= those REGEXPs joined by
+// "|", so no test is left out, one added later neither. The filter is an
+// argument of the whole go test, so a split package is alone in its parts.
 //
-//	go list -tags integration ./... | shardplan -plan FILE -part K
-//	go list -tags integration ./... | shardplan -plan FILE -o OUT RESULT.json ...
+//	go list ./... | shardplan -alone "" -plan FILE -part K
+//	go list ./... | shardplan -alone "" -plan FILE -o OUT RESULT.json ...
 //
 // The first form prints the go test arguments of part K: its packages, a
 // split one behind its filter. The second reads each part's
 // `go test -json` output, part 1 first, prints what each took, and writes them
 // joined to OUT, the one file the requirement report reads.
 //
-// internal/perf is in no part: its budgets time the queries, so it runs alone.
+// The package -alone names is in no part and runs by itself: internal/perf in
+// the integration tests, whose budgets time the queries.
 //
 // Exit 0 when the plan holds every package once and, in the second form, each
 // one finished once in each of its parts; 1 when not; 2 on a usage error or an
@@ -47,8 +50,9 @@ const (
 	// prog prefixes every message this command prints.
 	prog   = "shardplan"
 	module = "github.com/mavrovde/viafrei-api/"
-	// alone is the package that runs by itself, outside every part.
-	alone = "internal/perf"
+	// perf is the package that runs by itself, outside every part, unless
+	// -alone names another or none.
+	perf = "internal/perf"
 )
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -56,6 +60,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	planPath := fs.String("plan", "", "the plan: part, seconds, package and any filter a line, tab-separated")
 	part := fs.Int("part", 0, "print the go test arguments of this part")
+	alone := fs.String("alone", perf, "the package that is in no part, empty for none")
 	joined := fs.String("o", "", "write the parts' results, joined, to this file")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -74,7 +79,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, prog+":", err)
 		return 2
 	}
-	plan, found := read(string(src), strings.Fields(string(tree)))
+	plan, found := read(string(src), strings.Fields(string(tree)), *alone)
 	if len(found) > 0 {
 		return report(stderr, found)
 	}
@@ -96,9 +101,9 @@ func report(stderr io.Writer, found []string) int {
 type line struct{ pkg, filter string }
 
 // read reads the plan and holds it against the tree's packages: every one but
-// internal/perf stands in one part, or split in two, and no line names a
+// alone stands in one part, or split over several, and no line names a
 // package that is gone. The parts are 1 to n, none empty.
-func read(src string, tree []string) (plan [][]line, found []string) {
+func read(src string, tree []string, alone string) (plan [][]line, found []string) {
 	want := map[string]bool{}
 	for _, p := range tree {
 		if p = strings.TrimPrefix(p, module); p != alone {
@@ -141,7 +146,7 @@ func read(src string, tree []string) (plan [][]line, found []string) {
 		if len(seen[p]) == 0 {
 			found = append(found, p+" is in no part: add it to the lighter one")
 		} else if !whole(seen[p]) {
-			found = append(found, fmt.Sprintf("%s is in the plan as %q: want one line, or one -run= and one -skip= of the same tests", p, seen[p]))
+			found = append(found, fmt.Sprintf("%s is in the plan as %q: want one line, or a -run= a part and one last -skip= of the same tests joined by |", p, seen[p]))
 		}
 	}
 	for i, part := range plan {
@@ -156,18 +161,30 @@ func read(src string, tree []string) (plan [][]line, found []string) {
 }
 
 // whole reports whether a package's filters, one a line of the plan, run each
-// of its tests once: one line without a filter, or -run= and -skip= of one
-// regexp. A regexp with a slash also filters subtests, which the two flags do
-// not split alike, so it is refused.
+// of its tests: one line without a filter, or one -run= a part and one -skip=
+// of all of them joined by "|". A test is so left out by none; one that two
+// -run= name would run twice, which costs time and hides nothing. A regexp with
+// a slash also filters subtests, which the two flags do not split alike, so it
+// is refused.
 func whole(filters []string) bool {
 	if len(filters) == 1 {
 		return filters[0] == ""
 	}
-	slices.Sort(filters)
-	run, isRun := strings.CutPrefix(filters[0], "-run=")
-	skip, isSkip := strings.CutPrefix(filters[1], "-skip=")
-	_, err := regexp.Compile(run)
-	return len(filters) == 2 && isRun && isSkip && run == skip && run != "" && err == nil && !strings.Contains(run, "/")
+	var runs []string
+	skip := ""
+	for _, f := range filters {
+		if run, ok := strings.CutPrefix(f, "-run="); ok && run != "" && !strings.Contains(run, "/") {
+			runs = append(runs, run)
+			continue
+		}
+		s, ok := strings.CutPrefix(f, "-skip=")
+		if !ok || skip != "" {
+			return false
+		}
+		skip = s
+	}
+	_, err := regexp.Compile(skip)
+	return len(runs) > 0 && skip == strings.Join(runs, "|") && err == nil
 }
 
 func printPart(plan [][]line, part int, stdout, stderr io.Writer) int {

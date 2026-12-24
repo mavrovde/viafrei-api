@@ -11,7 +11,7 @@ LDFLAGS   := -s -w \
 	-X github.com/mavrovde/viafrei-api/internal/buildinfo.commit=$(COMMIT)
 
 .PHONY: build test test-integration coverage lint openapi-lint local-round generate check-generated fixtures fixtures-verify catalogue report run clean \
-	image image-multiarch up down logs reset compose-test live-e2e docs docs-a11y docs-examples
+	image parity up down logs reset compose-test live-e2e docs docs-a11y docs-examples
 
 build: ## Build the binary into bin/
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/viafrei-api
@@ -29,14 +29,16 @@ test-integration: ## Integration tests against a throwaway PostGIS (testcontaine
 	$(GO) test -race -count=1 -tags integration $(NON_PERF)
 	$(GO) test -race -p 1 -count=1 -tags integration $(PERF_PKG)
 
-coverage: ## Unit + integration + perf + parity + boot profiles merged, gated at 100 % per package (TST-001)
+coverage: ## Unit + integration + perf + boot profiles merged, gated at 100 % per package (TST-001)
 	$(GO) test -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage-unit.out ./...
 	$(GO) test -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out $(NON_PERF)
 	$(GO) test -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out $(PERF_PKG)
-	scripts/parity-shards.sh coverage-parity.out 6
 	scripts/boot-coverage.sh coverage-boot.out
 	$(GO) run ./internal/testkit/covergate -min 100 -exclusions test/coverage-exclusions.txt -o coverage.out \
-		coverage-unit.out coverage-integration.out coverage-perf.out coverage-parity.out coverage-boot.out
+		coverage-unit.out coverage-integration.out coverage-perf.out coverage-boot.out
+
+parity: ## The store's named statements beside the frozen view statements they replaced, as release-checks.yml runs them
+	scripts/parity-shards.sh coverage-parity.out 6
 
 lint: ## golangci-lint with the repository configuration, over the integration tests too, as CI runs it
 	golangci-lint run --build-tags integration --timeout 5m ./...
@@ -92,13 +94,9 @@ run: build ## Run against VFAPI_DB_URL from the environment
 # ---- container image and the local compose stack (docs/container.md)
 
 IMAGE     ?= viafrei-api:local
-PLATFORMS ?= linux/amd64,linux/arm64
 
 image: ## Build the runtime image for this machine's platform
 	docker buildx build --load --target runtime --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(IMAGE) .
-
-image-multiarch: ## Build the runtime image for amd64 and arm64 (not loaded, not pushed)
-	docker buildx build --platform $(PLATFORMS) --target runtime --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) .
 
 up: ## Build and start the API and the development database; wait until both are healthy
 	scripts/compose-guard.sh

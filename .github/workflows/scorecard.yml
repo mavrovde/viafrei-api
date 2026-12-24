@@ -4,10 +4,7 @@
 name: Scorecard
 
 on:
-  # Weekly and on a branch-protection change, no longer on every push to main
-  # (owner 2026-11-15: GitHub by minimum, to save the free Actions runs).
-  schedule:
-    - cron: "41 5 * * 1"
+  # On a branch-protection change and by hand, on no push and no schedule.
   branch_protection_rule:
   workflow_dispatch:
 

@@ -2,8 +2,8 @@
 # approve-release-runs.sh BRANCH
 #
 # The release pull request is opened by github-actions[bot], and GitHub holds
-# the pull_request runs of CI and Security for it as "action_required" until
-# they are approved. Branch protection reads only the check runs of those
+# the pull_request runs of CI and Security for it as
+# "action_required" until they are approved. Branch protection reads only the check runs of those
 # pull_request runs (a workflow_dispatch run on the same commit is not
 # associated with the pull request), so this script approves them.
 #
@@ -15,6 +15,10 @@
 # that commit by the deadline, APPROVE_WAIT_S seconds (default 600) after the
 # start (TST-011: no run is no evidence). A failed read is reported and asked
 # again; the deadline still holds.
+#
+# It does not approve Release checks: every push to main renews the pull
+# request, and only its last state is released. It prints the command that
+# approves the newest run, for the maintainer to send just before the merge.
 set -euo pipefail
 
 branch=${1:?usage: approve-release-runs.sh BRANCH}
@@ -49,3 +53,5 @@ for wf in CI Security; do
   done
   jq -r --arg wf "$wf" '.[] | "\($wf) run \(.id): \(.status) \(.conclusion // "")"' <<<"$runs"
 done
+echo "Release checks waits. Just before the merge, approve its newest run, and merge once 'Release checks passed' is green:"
+echo "  gh api -X POST \"repos/$GH_REPO/actions/runs/\$(gh run list -R $GH_REPO -w release-checks.yml -b $branch -L 1 --json databaseId --jq '.[0].databaseId')/approve\""

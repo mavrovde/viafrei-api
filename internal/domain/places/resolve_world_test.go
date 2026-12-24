@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -44,16 +46,20 @@ func loadWorld(t *testing.T) world {
 }
 
 // replay answers each read from the world's record; failAt makes the
-// read of that number (from 1) fail, and calls counts them.
+// read of that number (from 1) fail, calls counts them, and sites are the
+// call stacks they came from.
 type replay struct {
 	got    map[string]json.RawMessage
 	failAt int
 	calls  int
 	failed string
+	sites  []string
 }
 
 func (r *replay) get(key string, args []any, v any) error {
 	r.calls++
+	pc := make([]uintptr, 64)
+	r.sites = append(r.sites, fmt.Sprint(pc[:runtime.Callers(2, pc)]))
 	if r.calls == r.failAt {
 		r.failed = key
 		return errRead
@@ -162,8 +168,16 @@ func TestResolveTheWorldAsThePlatformDoes(t *testing.T) {
 // LCL read: a junction's road then stays unknown, as the platform reads it.
 // One subtest a text, one leaf a failing read, each within the 2 s bound
 // (TST-012), one after the other for the reason above (#249).
+//
+// Under scripts/mutation.sh (MUTATION_RUN) each path of reads up to the
+// failing one runs once, not once a text; a read is told by its call stack, for
+// each place that reads returns the error by a line of its own: this test was four fifths of the
+// package's time, and every mutant that lives pays it. Fewer leaves can only
+// let a mutant live, never kill one, so the score is no kinder for it; every
+// other run has them all.
 func TestResolveTheWorldWithEachReadFailing(t *testing.T) {
 	w := loadWorld(t)
+	once, seen := os.Getenv("MUTATION_RUN") != "", map[string]bool{}
 	for i, e := range w.Expect {
 		t.Run(fmt.Sprintf("%04d-%s", i, e.Lang), func(t *testing.T) {
 			count := &replay{got: w.Reads}
@@ -173,6 +187,11 @@ func TestResolveTheWorldWithEachReadFailing(t *testing.T) {
 			// One leaf a failing read: a text makes up to 25 reads, and all
 			// of them in one leaf passed the bound on a loaded runner.
 			for k := 1; k <= count.calls; k++ {
+				path := strings.Join(count.sites[:k], "")
+				if once && seen[path] {
+					continue
+				}
+				seen[path] = true
 				t.Run(fmt.Sprintf("read%02d", k), func(t *testing.T) {
 					r := &replay{got: w.Reads, failAt: k}
 					if _, err := Resolve(context.Background(), r, e.Q, e.Lang); err == nil && r.failed != "LCLNear" {

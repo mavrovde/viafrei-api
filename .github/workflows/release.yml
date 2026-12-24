@@ -1,5 +1,5 @@
 # Publishes one CONFIRMED release from an annotated tag vX.Y.Z: build
-#   linux/amd64 + linux/arm64, push to GHCR, sign (cosign keyless), attest
+#   linux/amd64, push to GHCR, sign (cosign keyless), attest
 #   build provenance and the SBOM, attach openapi.json, its diff against the
 #   previous release, the SBOMs and SHA256SUMS to the release page, publish
 #   it (0.x is a pre-release), then verify what was published, close the
@@ -19,20 +19,10 @@
 # maintainer pushes, or by hand for a tag that exists. Tags are never moved
 # or deleted here, and a tag whose release is published, or
 # whose :X.Y.Z image exists, is refused before anything is built. Before
-# anything is built, Snyk (snyk.yml, called) tests the tagged commit's
-# dependencies, where a high or critical advisory stops the release, and the
-# full mutation run (mutation.yml, called) tests it, where a red run does. See
+# anything is built, scripts/ci-gate.sh asks for the green CI run and the green
+# release checks (release-checks.yml: mutation testing, parity, fuzzing, DAST)
+# of the very tree the tag names; nothing is tested a second time here. See
 # docs/RELEASING.md.
-# skip_snyk: only by a maintainer's dispatch, on the owner's word for that one
-# release, when Snyk itself cannot run (an expired token, an outage); off by
-# default, and a tag push or release-please.yml's dispatch never sets it. The
-# run then says so in a warning, and every other gate still holds.
-# SNYK_DISABLED: the repository variable, 'true' while Snyk itself cannot run
-# for longer than one release; it skips the Snyk job of every run, release-
-# please.yml's dispatch included, which can pass no input. Publish accepts that
-# skip and no other (a failed or cancelled Snyk still stops the release), the
-# run warns, and the release page says the release went out without Snyk.
-# Unset, nothing changes.
 name: Release
 
 on:
@@ -44,10 +34,6 @@ on:
         description: Existing annotated tag to publish, vX.Y.Z (an rc or a published one is refused)
         required: true
         type: string
-      skip_snyk:
-        description: "Publish without the Snyk job (owner's one-time decision; Snyk itself unavailable)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -85,50 +71,16 @@ jobs:
           [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::cannot resolve $TAG to a commit"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-  # Snyk once per release, on the commit about to be published (snyk.yml; it
-  # also runs weekly on main). A high or critical advisory stops the release
-  # before anything is built.
-  snyk:
-    name: Snyk (dependencies)
-    needs: commit
-    if: inputs.skip_snyk != true && vars.SNYK_DISABLED != 'true'
-    permissions:
-      contents: read
-      security-events: write
-    uses: ./.github/workflows/snyk.yml
-    with:
-      ref: ${{ needs.commit.outputs.sha }}
-    secrets:
-      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-
-  # The full mutation run once per release, on the commit about to be
-  # published (mutation.yml, twenty-six shards); a red run stops the release before
-  # anything is built.
-  mutation:
-    name: Mutation
-    needs: commit
-    permissions:
-      contents: read
-    uses: ./.github/workflows/mutation.yml
-    with:
-      ref: ${{ needs.commit.outputs.sha }}
-
   publish:
     name: Build, sign, attest, publish
-    needs: [commit, snyk, mutation]
-    # !cancelled(): a skipped Snyk job would otherwise skip this one (a skipped
-    # ancestor skips every default-if descendant). Snyk must have passed, or have
-    # been skipped by the skip_snyk dispatch input or the SNYK_DISABLED switch
-    # alone; the tagged commit and the mutation run must have passed either way.
-    if: >-
-      ${{ !cancelled() && needs.commit.result == 'success' && needs.mutation.result == 'success' &&
-      (needs.snyk.result == 'success' || ((inputs.skip_snyk == true || vars.SNYK_DISABLED == 'true') && needs.snyk.result == 'skipped')) }}
+    needs: commit
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
       checks: read
       actions: read
+      pull-requests: read
       packages: write
       id-token: write
       attestations: write
@@ -137,12 +89,6 @@ jobs:
       version: ${{ steps.tag.outputs.version }}
       highest: ${{ steps.tag.outputs.highest }}
     steps:
-      - name: Say when Snyk was skipped
-        if: inputs.skip_snyk == true
-        run: echo "::warning::$TAG is published without the Snyk job (skip_snyk, the owner's one-time decision); its dependencies were not scanned in this run"
-      - name: Say when the SNYK_DISABLED switch skipped Snyk
-        if: needs.snyk.result == 'skipped' && inputs.skip_snyk != true
-        run: echo "::warning::$TAG is published without the Snyk job (skipped by the repository variable SNYK_DISABLED); its dependencies were not scanned in this run"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
@@ -153,7 +99,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          SCANNED: ${{ needs.commit.outputs.sha }}
+          RESOLVED: ${{ needs.commit.outputs.sha }}
         run: |
           # A release candidate, or any other suffix, is not a confirmed
           # release, and no image is published for it (docs/RELEASING.md).
@@ -163,8 +109,8 @@ jobs:
           # Every later commit of main also holds version.txt = X.Y.Z, so the
           # tag must sit on the commit that set it: the release commit itself.
           [[ $(git rev-list -1 "$TAG" -- version.txt) == "$(git rev-parse "$TAG^{commit}")" ]] || { echo "::error::$TAG is not on the commit that set version.txt to ${TAG#v}; only the release commit is released"; exit 1; }
-          # The commit Snyk scanned is the commit built here: the tag cannot have moved between the two jobs.
-          [[ $(git rev-parse "$TAG^{commit}") == "$SCANNED" ]] || { echo "::error::$TAG names $(git rev-parse "$TAG^{commit}"), not $SCANNED, the commit Snyk scanned"; exit 1; }
+          # The commit the first job resolved is the commit built here: the tag cannot have moved between the two jobs.
+          [[ $(git rev-parse "$TAG^{commit}") == "$RESOLVED" ]] || { echo "::error::$TAG names $(git rev-parse "$TAG^{commit}"), not $RESOLVED, the commit it named a moment ago"; exit 1; }
           [[ $(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.type) == tag ]] || { echo "::error::$TAG is a lightweight tag; releases need an annotated tag (git tag -a)"; exit 1; }
           # A release comes from reviewed history: main, or a hotfix branch
           # cut from a release tag (docs/RELEASING.md). Checked before
@@ -237,12 +183,14 @@ jobs:
         run: |
           web=$(gh api repos/mavrovde/viafrei-web/releases/latest --jq .tag_name)
           go run ./internal/release/inventory age -dir test/inventory -web "${web#v}"
-      - name: CI passed on the tagged commit (REL-015)
+      - name: CI and the release checks passed on the tagged commit (REL-015)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ steps.tag.outputs.commit }}
-        run: scripts/ci-gate.sh "$SHA"
+        run: |
+          scripts/ci-gate.sh ci "$SHA"
+          scripts/ci-gate.sh release "$SHA"
       - name: Image tags
         id: tags
         env:
@@ -261,12 +209,9 @@ jobs:
             if [[ $HIGHEST == true ]]; then echo "$IMAGE:latest"; fi
             echo EOF
           } >> "$GITHUB_OUTPUT"
-      # binfmt and BuildKit by digest from mirror.gcr.io, not Docker Hub
-      # (anonymous Docker Hub pulls are rate-limited): the digests the
-      # Docker Hub tags latest and buildx-stable-1 named on 2026-12-16.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          image: mirror.gcr.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+      # BuildKit by digest from mirror.gcr.io, not Docker Hub (anonymous Docker
+      # Hub pulls are rate-limited): the digest the tag buildx-stable-1 named
+      # on 2026-12-16.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
@@ -305,7 +250,7 @@ jobs:
         with:
           context: .
           target: runtime
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           sbom: true
           provenance: mode=max
@@ -373,8 +318,6 @@ jobs:
           PREV: ${{ steps.tag.outputs.previous }}
           HIGHEST: ${{ steps.tag.outputs.highest }}
           TAGLIST: ${{ steps.tags.outputs.list }}
-          SNYK: ${{ needs.snyk.result }}
-          SKIP_SNYK: ${{ inputs.skip_snyk }}
         run: |
           base=${VERSION%%-*}
           milestone=$(gh api "repos/$GH_REPO/milestones?state=all&per_page=100" --jq "[.[] | select(.title | startswith(\"$base\"))][0].html_url // empty")
@@ -404,7 +347,7 @@ jobs:
             echo "Tags:"
             while read -r t; do [[ -n $t ]] && echo "- \`$t\`"; done <<<"$TAGLIST"
             echo
-            echo "Platforms: linux/amd64, linux/arm64. SBOM (SPDX, CycloneDX) and SLSA build provenance are attached to the image and to this page."
+            echo "Platform: linux/amd64. SBOM (SPDX, CycloneDX) and SLSA build provenance are attached to the image and to this page."
             echo
             echo "## Verify"
             echo
@@ -423,14 +366,6 @@ jobs:
             echo "- \`sbom.spdx.json\`, \`sbom.cdx.json\`: software bill of materials of the image"
             echo "- \`SHA256SUMS\`: checksums of the assets above"
             echo
-            # Publish runs past a Snyk job that did not pass only when the input or the switch skipped it.
-            if [[ $SNYK != success ]]; then
-              if [[ $SKIP_SNYK == true ]]; then why="the skip_snyk dispatch input (the owner's one-time decision)"; else why="the repository variable SNYK_DISABLED"; fi
-              echo "## Snyk"
-              echo
-              echo "Snyk was skipped by $why: this release was published without a Snyk dependency scan."
-              echo
-            fi
             [[ -n $milestone ]] && echo "Milestone: $milestone"
           } >> /tmp/notes.md
           gh release upload "$TAG" dist/* --clobber
@@ -446,7 +381,6 @@ jobs:
   verify:
     name: Verify the published release
     needs: publish
-    # (as publish: a Snyk job skipped by skip_snyk must not skip what follows it)
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -507,6 +441,23 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::milestone $title has $open open issue(s); see the job summary"
           fi
+
+  full-mutation:
+    # X.Y.0 judged the mutants of what changed before it was published; every
+    # other one is judged now, on its tag. This release does not wait; the next
+    # one is refused until that run is green (scripts/full-run-green.sh).
+    name: Start the full mutation run
+    needs: [publish, verify]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && endsWith(needs.publish.outputs.version, '.0') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: write # starts mutation.yml on the tag
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run mutation.yml --ref "$TAG"
 
   docs:
     name: Build the docs for GitHub Pages

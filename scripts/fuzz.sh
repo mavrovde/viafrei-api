@@ -2,6 +2,7 @@
 # fuzz.sh BUDGET [REPORT]
 # fuzz.sh --list
 # fuzz.sh --matrix BUDGET
+# fuzz.sh --shard K/N
 # fuzz.sh --gather DIR BUDGET REPORT
 #
 # Runs every native fuzz target of test/fuzz/targets.tsv for BUDGET each
@@ -28,6 +29,9 @@
 # output line, targets=[{"target": PACKAGE/TARGET, "name": PACKAGE-TARGET}],
 # and refuses a BUDGET above 12m (one target, its build and the job's setup
 # must end within 15 minutes; a target takes its budget plus about 20 s).
+# --shard prints every Nth target from the Kth on, comma-separated for
+# FUZZ_TARGETS: the N shards of ci.yml and release-checks.yml hold every target
+# once; a shard of none is a usage error.
 # --gather assembles the jobs' reports, DIR/fuzz-report-NAME.md, into one
 # REPORT: a target whose job left no report, or whose row is not a pass,
 # fails it.
@@ -51,6 +55,12 @@ fi
 case $budget in
   --list)
     tr '\t' / <<<"$targets"
+    exit 0 ;;
+  --shard)
+    [[ ${2:-} =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || { echo "usage: fuzz.sh --shard K/N" >&2; exit 2; }
+    picked=$(tr '\t' / <<<"$targets" | awk -v k="${BASH_REMATCH[1]}" -v n="${BASH_REMATCH[2]}" 'k <= n && NR % n == k % n' | paste -s -d , -)
+    [[ -n $picked ]] || { echo "FAIL: shard $2 holds no fuzz target" >&2; exit 2; }
+    echo "$picked"
     exit 0 ;;
   --matrix)
     b=${2:-}

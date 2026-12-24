@@ -2,7 +2,7 @@
 # parity-shards.sh OUT [N]
 #
 # The store's parity set as CI runs it (the parity-shard and parity jobs of
-# ci.yml), on this machine: N shards (default 6, as ci.yml's matrix) side by side, each into a
+# release-checks.yml), on this machine: N shards (default 6, as its matrix) side by side, each into a
 # profile and a -parity.ran file of its own, then judged together by
 # paritygather and merged into OUT. Shard 1 is the world shard: the test
 # named by world below, alone; shards 2 to N split the package's other

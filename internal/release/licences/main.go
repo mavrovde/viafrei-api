@@ -105,7 +105,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // goTool runs the go command in dir with env added.
 func goTool(dir string, env []string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(context.Background(), "go", args...) // #nosec G204 -- the go command, a package the caller names
+	// by its full path: LookPath refuses a go that only a relative PATH entry finds
+	bin, err := exec.LookPath("go")
+	if err != nil {
+		return nil, fmt.Errorf("the go command: %w", err)
+	}
+	cmd := exec.CommandContext(context.Background(), bin, args...) // #nosec G204 -- the go command, a package the caller names
 	cmd.Dir, cmd.Env = dir, append(os.Environ(), env...)
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs

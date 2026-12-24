@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -179,5 +181,23 @@ func TestUsageAndFailures(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	if _, err := linked(dir, nil, "."); err == nil {
 		t.Error("broken JSON read")
+	}
+}
+
+// The go command is taken by its full path: no go at all, and one that only a
+// relative entry of PATH finds, are refused.
+func TestTheGoCommandIsFoundByAFullPath(t *testing.T) {
+	dir := tree(t, map[string]string{"bin/go": "#!/bin/sh\necho planted\n"})
+	if err := os.Chmod(filepath.Join(dir, "bin", "go"), 0o700); err != nil { // #nosec G302 -- a script to run
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	t.Setenv("PATH", t.TempDir())
+	if _, err := goTool(dir, nil, "version"); !errors.Is(err, exec.ErrNotFound) {
+		t.Errorf("no go on PATH: %v", err)
+	}
+	t.Setenv("PATH", "bin")
+	if b, err := goTool(dir, nil, "version"); !errors.Is(err, exec.ErrDot) {
+		t.Errorf("a go of a relative directory: %q, %v", b, err)
 	}
 }

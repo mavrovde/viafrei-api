@@ -25,6 +25,7 @@ var leftOut = map[string][]string{
 	"shoulderBlocked": {"hu"}, "rightBlocked": {"hu"}, "leftBlocked": {"hu"}, "middleBlocked": {"hu"}, "laneBlocked": {"hu"},
 	"lanesBlocked": {"hu"}, "carriagewayBlocked": {"hu"}, "junctionBlocked": {"hu", "lt"},
 	"accidentDamage": {"ru", "uk"}, "trafficDiverted": {"tr"}, "roadCleared": {"el", "hu", "lt", "pl"},
+	"residentsOnly": {"lt", "tr"}, "junctionRebuild": {"lt"},
 }
 
 // TestTheFrequentPhrasesAreInEveryLanguage: each phrase, thing and lane has
@@ -90,7 +91,7 @@ func TestNoGermanIsLeftInAFrequentPhrase(t *testing.T) {
 	}
 	// Words the language shares with German, read one by one.
 	shared := map[string][]string{"nl": {"personen", "alle", "rechts"}, "da": {"alle", "hund", "situation", "person"},
-		"en": {"situation", "person"}, "fr": {"situation", "palette"}}
+		"en": {"situation", "person"}, "fr": {"situation", "palette"}, "it": {"alle"}}
 	for _, e := range all {
 		for lang, text := range e.Text {
 			plain := reference.ReplaceAllString(fillHoles(text), "")

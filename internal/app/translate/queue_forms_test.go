@@ -102,25 +102,26 @@ func TestTheStatsLineCountsTheRescues(t *testing.T) {
 	s := &stub{script: []translation.Outcome{
 		broken, {Model: en, Text: "{1} closed."},
 		broken, broken, {Model: en, Text: "X1 shut."},
+		broken, broken, broken, {Model: en, Text: "#1 done."},
 	}}
 	set := settings
 	set.StatsEvery = time.Hour
 	q, _, log := queue(t, newCache(), s, set)
-	for _, text := range []string{"[1] gesperrt.", "[1] zu."} {
+	for _, text := range []string{"[1] gesperrt.", "[1] zu.", "[1] fertig."} {
 		j := job("en", text)
 		j.Slots = 1
 		q.Enqueue(j)
 		q.Drain(context.Background())
 	}
 	q.LogStats()
-	for _, w := range []string{"stored=2", "rescued_curly=1", "rescued_x=1", "rescued_hash=0", "form_calls=3"} {
+	for _, w := range []string{"stored=3", "rescued_curly=1", "rescued_x=1", "rescued_hash=1", "form_calls=6"} {
 		if !strings.Contains(log.String(), w) {
 			t.Errorf("no %s in %s", w, log)
 		}
 	}
 	log.Reset()
 	q.LogStats()
-	for _, w := range []string{"rescued_curly=0", "rescued_x=0", "form_calls=0"} {
+	for _, w := range []string{"rescued_curly=0", "rescued_x=0", "rescued_hash=0", "form_calls=0"} {
 		if !strings.Contains(log.String(), w) {
 			t.Errorf("no %s in %s", w, log)
 		}

@@ -152,10 +152,15 @@ func anchored(body, notAfter string) *regexp.Regexp {
 	return regexp.MustCompile(`^(` + body + `)(?:[^` + notAfter + `]|$)`)
 }
 
+// shortYear is a date with a year of two digits ("16.01.26"), which reads no
+// clock time ("16.01.20:00") and no longer number for one.
+var shortYear = regexp.MustCompile(`^((?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,? )?\d{1,2}\.\d{1,2}\.\d{2}(?:,? (?:ca\. )?\d{1,2}[:.]\d{2}(?: Uhr)?)?)(?:[^\d:.]|[:.](?:\D|$)|$)`)
+
 var shapes = []shape{
 	// a span the publisher already bracketed: kept whole
 	{kind: SlotName, re: anchored(`\[[^\]]*\]`, ""), starts: isRune("[")},
 	// a date with its optional weekday and time; "ca." stays outside
+	{kind: SlotDateTime, re: shortYear, starts: func(r rune) bool { return isDigit(r) || isRune("MDFS")(r) }},
 	{kind: SlotDateTime, re: anchored(`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,? )?\d{1,2}\.\d{1,2}\.(?:\d{4})?(?:,? (?:ca\. )?\d{1,2}[:.]\d{2}(?: Uhr)?)?`, ""), starts: func(r rune) bool { return isDigit(r) || isRune("MDFS")(r) }},
 	{kind: SlotDateTime, re: anchored(`\d{1,2}:\d{2}(?: Uhr)?`, ""), starts: isDigit},
 	{kind: SlotMeasure, re: anchored(`\d+(?:,\d+)? ?(?:km/h|km|m|t|%)`, `\p{L}\d`), starts: isDigit},

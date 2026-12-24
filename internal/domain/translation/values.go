@@ -26,7 +26,7 @@ type dateTime struct {
 }
 
 var (
-	dateRe   = regexp.MustCompile(`(\d{1,2})\.(\d{1,2})\.(\d{4})?`)
+	dateRe   = regexp.MustCompile(`(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?`)
 	timeRe   = regexp.MustCompile(`(\d{1,2})[:.](\d{2})`)
 	approxRe = regexp.MustCompile(`\bca\.`)
 	decimal  = regexp.MustCompile(`(\d),(\d)`)
@@ -44,6 +44,9 @@ func parseDateTime(text string) (dateTime, bool) {
 		v.date = &calendarDate{d: d, m: mo}
 		if m[6] >= 0 {
 			y, _ := strconv.Atoi(text[m[6]:m[7]])
+			if y < 100 {
+				y += 2000 // "16.01.26"
+			}
 			v.date.y = &y
 		}
 		rest = text[m[1]:]

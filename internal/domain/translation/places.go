@@ -13,7 +13,9 @@ import (
 // same phrase was kept in several cuts ("between [2] and [3]" beside "between
 // [2] and Gesmold"), and the machine took a town for a word ("Bogen", an
 // arch). MaskPlaces masks the towns of the register too, the streets written
-// in two words, and the name after a word that a place always follows.
+// in two words, and the name after a word that a place always follows. What
+// stands between "zwischen" and "und" is not masked for that alone: it may be
+// two days, two feasts or women and men.
 
 // placesFile holds the names of the municipalities, one a line, the lines
 // that begin with # its source and terms.
@@ -28,10 +30,19 @@ var placesFile string
 //go:embed not_places.txt
 var notPlacesFile string
 
-// notPlaces and thePlaces are the two files read; a town's name without its
-// river or region is a name too ("Frankfurt").
+// notNamesFile holds the reviewed words that are no name wherever they stand:
+// days, months, feasts and the kinds of place ("zwischen Montag und Freitag",
+// "Richtung Klinikum").
+//
+//go:embed not_names.txt
+var notNamesFile string
+
+// notPlaces, notNames and thePlaces are the files read, the words of notNames
+// no places either; a town's name without its river or region is a name too
+// ("Frankfurt").
 var (
-	notPlaces = setOf(notPlacesFile)
+	notNames  = setOf(notNamesFile)
+	notPlaces = setOf(notPlacesFile + "\n" + notNamesFile)
 	thePlaces = placesOf(placesFile, notPlaces)
 )
 
@@ -75,11 +86,7 @@ var placeShapes = []shape{
 // abbreviations of a junction, a through road and a district, a direction.
 var afterPlaceWord = regexp.MustCompile(`(?:^|[^\p{L}])(?:AS|AK|AD|OD|OT|Ortsdurchfahrt|Anschlussstelle|Richtung|Abzweig nach) ((?:(?:Bad|Sankt|Groß|Klein|Alt|Neu) )?\p{Lu}[\p{L}]+(?:-[\p{L}]+)*(?: (?:am|an der|ob der|im|a\.) \p{Lu}\p{L}+)?)`)
 
-// betweenPlaces is a stretch between two names of one word each or one beside
-// a longer one: "zwischen Königsforst und", "und Weidenhof".
-var betweenPlaces = regexp.MustCompile(`(?:^|[^\p{L}])zwischen (?:(\p{Lu}[\p{L}]+(?:-[\p{L}]+)*)|[^,;:.()]{3,60}?) und (?:(\p{Lu}[\p{L}]+(?:-[\p{L}]+)*)|.)`)
-
-// aThing is a common noun a stretch may lie between, by its end.
+// aThing is a common noun a direction may be given by, by its end.
 var aThing = regexp.MustCompile(`(?:ung|verkehr|weg|tunnel|brücke|haus|platz|ampel|werk|bahn|zeit|gleis|gleise|haltestelle)$`)
 
 // placeSpans are the places in a text, the register's first.
@@ -89,18 +96,8 @@ func placeSpans(text string) []span {
 		out = append(out, s.matches(text)...)
 	}
 	for _, m := range afterPlaceWord.FindAllStringSubmatchIndex(text, -1) {
-		if name := text[m[2]:m[3]]; !notPlaces[name] && !roadWord.MatchString(name) {
+		if name := text[m[2]:m[3]]; !notPlaces[name] && !roadWord.MatchString(name) && !aThing.MatchString(strings.ToLower(name)) {
 			out = append(out, span{m[2], m[3], SlotName})
-		}
-	}
-	for _, m := range betweenPlaces.FindAllStringSubmatchIndex(text, -1) {
-		for _, i := range []int{2, 4} {
-			if m[i] < 0 {
-				continue
-			}
-			if name := text[m[i]:m[i+1]]; !notPlaces[name] && !roadWord.MatchString(name) && !aThing.MatchString(strings.ToLower(name)) {
-				out = append(out, span{m[i], m[i+1], SlotName})
-			}
 		}
 	}
 	slices.SortStableFunc(out, func(a, b span) int { return a.start - b.start })

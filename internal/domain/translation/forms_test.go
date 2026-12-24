@@ -55,6 +55,9 @@ func TestAPlaceholderFormNeverInventsOrRepairs(t *testing.T) {
 	if hash := translation.Forms[3]; hash.Fits("Gleis #2 statt [1].") || hash.Fits("[1]5 Minuten") || !hash.Fits("Linie X77 ab [1].") {
 		t.Error("the hash form fits a sentence it would misread, or not one it reads")
 	}
+	if got := translation.Forms[3].Decode("#1234"); got != "#1234" {
+		t.Errorf("a longer number read as %q", got)
+	}
 	for i, broken := range []string{"do 2] i [1]", "do 2} i {1}", "do X 2 i X1", "do 2 i #1"} {
 		if got := translation.Forms[i].Decode(broken); translation.PlaceholdersIntact(got, 2) {
 			t.Errorf("%q read as intact %q", broken, got)

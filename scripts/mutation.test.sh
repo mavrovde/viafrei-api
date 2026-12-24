@@ -63,7 +63,9 @@ g commit -qm base
 base=$(g rev-parse HEAD)
 
 # try WHAT CODE PICKED [BASE]: select since BASE (default the first commit)
-# exits CODE and picks PICKED ("*" is every package); the tree goes back.
+# exits CODE and picks PICKED ("*" is every package); the tree goes back. OWN is
+# the last argument of select.
+OWN=
 try() {
   local what=$1 code=$2 want=$3 since=${4:-$base} got=0 picked
   if [[ -n $(g status --porcelain) ]]; then
@@ -71,7 +73,7 @@ try() {
     g commit -qm change
   fi
   rm -rf "$tmp/plan"
-  PATH=$tmp/bin:$PATH bash scripts/mutation.sh select "$since" "$tmp/plan" >"$tmp/out" 2>"$tmp/err" || got=$?
+  PATH=$tmp/bin:$PATH bash scripts/mutation.sh select "$since" "$tmp/plan" ${OWN:+"$OWN"} >"$tmp/out" 2>"$tmp/err" || got=$?
   if [[ $got -ne 0 ]]; then
     picked=$(grep -c '^count=' "$tmp/out")
     if [[ $picked == 0 ]]; then picked=""; fi
@@ -102,6 +104,16 @@ printf 'internal/domain/c/c.go:1:1 X\tthe same\n' >>test/mutation/equivalent.tsv
 try "a changed equivalent row selects its package" 0 "c"
 echo '# more' >>test/mutation/scope.tsv
 try "a changed scope is a full run" 0 "*"
+
+# X.Y.0: what changed itself; the full run after it has the rest.
+OWN=own
+echo 'var X = 1' >>internal/domain/a/a.go
+echo '# more' >>test/mutation/scope.tsv
+try "own leaves the dependants and a changed tool to the full run" 0 "a"
+try "own with an unreadable base" 1 "" no-such-ref
+OWN=other
+try "an unknown last argument" 1 ""
+OWN=
 
 # A moved file changes the package it left.
 mkdir -p internal/domain/other

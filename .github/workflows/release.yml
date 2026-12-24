@@ -442,6 +442,23 @@ jobs:
             echo "::warning::milestone $title has $open open issue(s); see the job summary"
           fi
 
+  full-mutation:
+    # X.Y.0 judged the mutants of what changed before it was published; every
+    # other one is judged now, on its tag. This release does not wait; the next
+    # one is refused until that run is green (scripts/full-run-green.sh).
+    name: Start the full mutation run
+    needs: [publish, verify]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && endsWith(needs.publish.outputs.version, '.0') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: write # starts mutation.yml on the tag
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run mutation.yml --ref "$TAG"
+
   docs:
     name: Build the docs for GitHub Pages
     needs: [publish, verify]

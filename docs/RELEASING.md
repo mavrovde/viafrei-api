@@ -42,12 +42,12 @@ merge release pull requests.
    ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) headings).
    A pull request that changes `version.txt` also runs
    `.github/workflows/release-checks.yml`, which no other pull request does:
-   mutation testing (every package for `X.Y.0`, for a patch the packages that
-   changed since the last release and those that depend on them; see
+   mutation testing (the packages that changed since the last release, for a
+   patch also those that depend on them; every package is mutated after `X.Y.0`
+   is published, and the next release is refused until that run is green; see
    [coverage](coverage.md#mutation-testing)), the store's parity with the
    frozen views, a minute of fuzzing for every target, and DAST. They take
-   about twenty minutes, about thirty for `X.Y.0`, with at most fourteen
-   jobs at once.
+   about twenty minutes, with at most nineteen jobs at once.
 3. A maintainer reviews the release pull request (checklist below), approves
    its **newest** Release checks run just before the merge (the `approve` job
    prints the command), and merges once `Release checks passed` is green: branch protection cannot ask

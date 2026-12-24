@@ -12,7 +12,7 @@ import (
 )
 
 // releaseJobsAtOnce is the most runners the checks of one release hold.
-const releaseJobsAtOnce = 14
+const releaseJobsAtOnce = 19
 
 type parallelJob struct {
 	Needs    any    `yaml:"needs"`
@@ -64,17 +64,16 @@ func jobsAtOnce(files map[string][]byte, name string) (int, error) {
 	return total, nil
 }
 
-func TestTheReleaseChecksRunFourteenJobsAtOnce(t *testing.T) {
+func TestTheReleaseChecksRunNineteenJobsAtOnce(t *testing.T) {
 	req.Covers(t, "TST-002")
 	files := readWorkflows(t)
 	if n, err := jobsAtOnce(files, "release-checks.yml"); err != nil || n != releaseJobsAtOnce {
 		t.Fatalf("the release checks run %d jobs at once, not %d: %v", n, releaseJobsAtOnce, err)
 	}
 	for planted, p := range map[string][3]string{
-		"more mutation shards":    {"mutation.yml", "max-parallel: 10", "max-parallel: 11"},
-		"a matrix without one":    {"release-checks.yml", "      max-parallel: 2\n", ""},
-		"DAST beside the fuzzing": {"release-checks.yml", "    needs: fuzz #", "    #"},
-		"another job":             {"release-checks.yml", "\njobs:\n", "\njobs:\n  extra:\n    runs-on: ubuntu-24.04\n"},
+		"more mutation shards": {"mutation.yml", "max-parallel: 10", "max-parallel: 11"},
+		"a matrix without one": {"release-checks.yml", "      max-parallel: 4\n", ""},
+		"another job":          {"release-checks.yml", "\njobs:\n", "\njobs:\n  extra:\n    runs-on: ubuntu-24.04\n"},
 	} {
 		bad := map[string][]byte{}
 		for k, v := range files {

@@ -4,11 +4,11 @@
 # merge, so a tag is published within minutes; the tag and the image each wait
 # for "Release checks passed" on the same tree (scripts/ci-gate.sh release),
 # and nothing is published without it. Too long for every pull request: about
-# twenty minutes, about thirty for X.Y.0.
+# twenty minutes.
 #
-# At most fourteen jobs run at once, so that other work still finds a runner:
-# ten mutation shards (mutation.yml), two parity shards and two fuzz parts, then
-# DAST in the place of the fuzz parts (TestTheReleaseChecksRunFourteenJobsAtOnce).
+# At most nineteen jobs run at once: ten mutation shards (mutation.yml) and, for
+# the first eleven minutes, four parity shards, four fuzz parts and DAST
+# (TestTheReleaseChecksRunNineteenJobsAtOnce).
 #
 # The runs of a release-please pull request wait for approval. Approve the
 # newest one just before the merge: every push to main renews the pull request,
@@ -36,6 +36,7 @@ jobs:
     name: Mutation
     permissions:
       contents: read
+      actions: read # its plan asks for the last full run
     uses: ./.github/workflows/mutation.yml
 
   parity-shard:
@@ -56,7 +57,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
@@ -129,7 +130,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
         shard: [1, 2, 3, 4]
     steps:
@@ -160,7 +161,6 @@ jobs:
 
   zap:
     name: DAST (OWASP ZAP against the compose stack)
-    needs: fuzz # takes its runners, see the head of this file
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

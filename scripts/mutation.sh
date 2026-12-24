@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mutation.sh pr BASE [REPORT] | full [REPORT] | select BASE|full DIR | shard K/N OUTDIR | gather OUTDIR [REPORT]
+# mutation.sh pr BASE [REPORT] | full [REPORT] | select BASE|full DIR [own] | shard K/N OUTDIR | gather OUTDIR [REPORT]
 #
 # Mutation testing of the domain, access and admission code (TST-002,
 # issue #17) with Gremlins, scored by internal/testkit/mutgate against the
@@ -17,8 +17,8 @@
 #   full     every in-scope mutant (per minor release). Fails below 70 %,
 #            and on a stale equivalent entry. It runs the units of the full
 #            run one after another (mutgate -plan -shard 1/1).
-#   select BASE|full DIR
-#            what a release mutates: every unit (full, for X.Y.0), or the
+#   select BASE|full DIR [own]
+#            what a release mutates: every unit (full), or the
 #            in-scope packages that changed since BASE and those whose code or
 #            tests depend on one that did. It writes the packages to
 #            DIR/only.txt (no file: every one), builds Gremlins once into DIR
@@ -33,6 +33,8 @@
 #            changed go.mod, go.sum, scope or mutation tool is a full run.
 #            What cannot be read (the base, a package's dependencies) is an
 #            error, never a shorter list (scripts/mutation.test.sh).
+#            own: only the packages with a changed file of their own. X.Y.0 asks
+#            for it, because the full run follows it (mutation.yml).
 #   shard K/N OUTDIR
 #            the Gremlins runs of shard K of N of the full run's units, one
 #            JSON report per unit (NAME.json) into OUTDIR, and no score:
@@ -113,16 +115,17 @@ mutate() {
   unleash ${ex[@]+"${ex[@]}"} --output "$1" "$2"
 }
 gate() { go run ./internal/testkit/mutgate -scope "$scope" -equivalent "$equivalent" -cost "$cost" ${MUTATION_ONLY:+-only "$MUTATION_ONLY"} "$@"; }
-usage="usage: mutation.sh pr BASE [REPORT] | full [REPORT] | select BASE|full DIR | shard K/N OUTDIR | gather OUTDIR [REPORT]"
-# affected BASE: the in-scope package directories a release since BASE mutates,
-# "*" for all of them. A file that moved is a change of both its packages
-# (--no-renames). It runs in $(...), so every read that can fail returns.
+usage="usage: mutation.sh pr BASE [REPORT] | full [REPORT] | select BASE|full DIR [own] | shard K/N OUTDIR | gather OUTDIR [REPORT]"
+# affected BASE [own]: the in-scope package directories a release since BASE
+# mutates, "*" for all of them; own leaves the rest to the full run. A file that
+# moved is a change of both its packages (--no-renames). It runs in $(...), so
+# every read that can fail returns.
 affected() {
-  local base=$1 module dirs changed rows code outside f d deps
+  local base=$1 own=${2:-} module dirs changed rows code outside f d deps
   module=$(go list -m) || return
   dirs=$(gate -mode full -min 70 -plan -shard 1/1 | cut -f2 | sort -u) || return
   changed=$(git diff --no-renames --name-only "$base" HEAD) || return
-  if grep -qE '^(go\.(mod|sum)|scripts/mutation\.sh|test/mutation/scope\.tsv|internal/testkit/mutgate/.*)$' <<<"$changed"; then
+  if [[ -z $own ]] && grep -qE '^(go\.(mod|sum)|scripts/mutation\.sh|test/mutation/scope\.tsv|internal/testkit/mutgate/.*)$' <<<"$changed"; then
     echo '*'
     return
   fi
@@ -143,8 +146,12 @@ affected() {
   done <<<"$changed"
   sort -u -o "$code" "$code" || return
   for d in $dirs; do
-    if grep -qE "^$d/([^/]+|testdata/.*)\$" <<<"$changed" ||
-      { [[ $outside -eq 1 ]] && grep -qsE '"\.\./|"\.\."' "$d"/*_test.go; }; then
+    if grep -qE "^$d/([^/]+|testdata/.*)\$" <<<"$changed"; then
+      echo "$d"
+      continue
+    fi
+    if [[ -n $own ]]; then continue; fi
+    if [[ $outside -eq 1 ]] && grep -qsE '"\.\./|"\.\."' "$d"/*_test.go; then
       echo "$d"
       continue
     fi
@@ -246,7 +253,8 @@ case "$mode" in
   select)
     base=${2:-}
     dir=${3:-}
-    if [[ -z $base || -z $dir ]]; then
+    own=${4:-}
+    if [[ -z $base || -z $dir || ( -n $own && $own != own ) ]]; then
       echo "$usage" >&2
       exit 2
     fi
@@ -254,7 +262,7 @@ case "$mode" in
     rm -f "$dir/only.txt"
     unset MUTATION_ONLY
     if [[ $base != full ]]; then
-      picked=$(affected "$base")
+      picked=$(affected "$base" "$own")
       if [[ $picked != '*' ]]; then
         printf '%s' "${picked:+$picked$'\n'}" >"$dir/only.txt"
         export MUTATION_ONLY=$dir/only.txt

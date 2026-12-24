@@ -5,11 +5,14 @@
 # Once per release, never per pull request (owner 2026-11-18, as in
 # viafrei-database and viafrei-web): release-checks.yml calls this workflow on
 # the release pull request, and neither a tag nor an image exists for a tree
-# whose run was red. X.Y.0 mutates every in-scope package; X.Y.Z the ones that
-# changed since the last release and those that depend on them
+# whose run was red. X.Y.Z mutates the packages that changed since the last
+# release and those that depend on them, X.Y.0 the ones that changed
 # (scripts/mutation.sh select), so no changed line is released without its
-# mutants. It fails below 70 % and on a stale equivalent entry. A manual run
-# mutates every package of the chosen ref. The report lists the counts and
+# mutants. Once X.Y.0 is published, release.yml starts this workflow on its tag
+# for every in-scope package, as a manual run does for the chosen ref. That
+# release does not wait for it; the next one is refused while it is red,
+# unfinished or missing (scripts/full-run-green.sh, the plan's first step). It
+# fails below 70 % and on a stale equivalent entry. The report lists the counts and
 # every mutant not detected.
 #
 # The run is cut into parallel shards of about the same estimated cost, at most
@@ -45,6 +48,9 @@ jobs:
     name: Mutation plan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the full run of the last X.Y.0
     outputs:
       count: ${{ steps.select.outputs.count }}
       shards: ${{ steps.select.outputs.shards }}
@@ -56,15 +62,22 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: The full run after the last X.Y.0 is green
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/full-run-green.sh
       - id: select
-        name: Every package for X.Y.0 and by hand, else what changed since the last release
+        name: What changed since the last release, or every package by hand and after X.Y.0
         run: |
-          base=full
-          if [[ $GITHUB_EVENT_NAME == pull_request && $(tr -d '[:space:]' < version.txt) != *.0 ]]; then
+          base=full own=()
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
             base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)
+            if [[ $(tr -d '[:space:]' < version.txt) == *.0 ]]; then own=(own); fi
           fi
-          echo "mutation: since $base"
-          scripts/mutation.sh select "$base" mutation-plan >> "$GITHUB_OUTPUT"
+          echo "mutation: since $base ${own[*]}"
+          scripts/mutation.sh select "$base" mutation-plan "${own[@]}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-plan

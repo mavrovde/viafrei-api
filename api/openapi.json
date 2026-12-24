@@ -3963,6 +3963,10 @@
               "null"
             ]
           },
+          "furtherFee": {
+            "description": "The operator publishes a fee above zero beside the price per kWh: a minute, a charging session, or for the time the point is taken (a blocking fee). false: none is published, which does not say that there is none.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -3985,7 +3989,8 @@
           "maxPowerKw",
           "availability",
           "connectors",
-          "terms"
+          "terms",
+          "furtherFee"
         ],
         "type": "object"
       },
@@ -4000,7 +4005,7 @@
             ]
           },
           "free": {
-            "description": "Free of charge: as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days.",
+            "description": "Free of charge: false where a further fee is published (furtherFee), else as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days.",
             "type": [
               "boolean",
               "null"
@@ -4367,6 +4372,10 @@
             "description": "A Bundesnetzagentur register row is among the records.",
             "type": "boolean"
           },
+          "furtherFee": {
+            "description": "At least one point has a published fee beside the price per kWh (its furtherFee says which): say so beside the price. false: none is published, which does not say that there is none.",
+            "type": "boolean"
+          },
           "locatedNear": {
             "description": "With reportedAddress: the town the place lies in, when one is known.",
             "type": "string"
@@ -4493,6 +4502,7 @@
           "sourceEnded",
           "status",
           "price",
+          "furtherFee",
           "connectors"
         ],
         "type": "object"

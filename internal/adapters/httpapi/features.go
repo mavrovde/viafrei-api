@@ -776,6 +776,7 @@ type ChargePoint struct {
 	Availability *Availability       `json:"availability" doc:"The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code)."`
 	Connectors   []ChargingConnector `json:"connectors" doc:"The point's plugs as its source publishes them, each named in the answer's language, with the point's power and a count of 1; empty when none is published (never inferred from the power)."`
 	Terms        ChargeTerms         `json:"terms" doc:"The point's terms of use as its register states them (the terms the conditions filter keeps by): true or false as stated, null when not stated."`
+	FurtherFee   bool                `json:"furtherFee" doc:"The operator publishes a fee above zero beside the price per kWh: a minute, a charging session, or for the time the point is taken (a blocking fee). false: none is published, which does not say that there is none."`
 }
 
 // ChargeTerms are a charge point's terms of use, each true, false, or null
@@ -783,7 +784,7 @@ type ChargePoint struct {
 type ChargeTerms struct {
 	Open247 *bool `json:"open247" nullable:"true" doc:"Open around the clock (the register's opening hours: always, or restricted)."`
 	Card    *bool `json:"card" nullable:"true" doc:"Payment by card at the point."`
-	Free    *bool `json:"free" nullable:"true" doc:"Free of charge: as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days."`
+	Free    *bool `json:"free" nullable:"true" doc:"Free of charge: false where a further fee is published (furtherFee), else as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days."`
 	Public  *bool `json:"public" nullable:"true" doc:"Parking open to the public (false: for customers only)."`
 }
 
@@ -951,7 +952,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 		}
 		lang := answerLanguage(ctx)
 		for _, p := range v.Points {
-			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang), Terms: chargeTermsOf(p.Terms, p.TermsSaid)}
+			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang), Terms: chargeTermsOf(p.Terms, p.TermsSaid), FurtherFee: p.FurtherFee}
 			if p.Current != nil {
 				c := string(*p.Current)
 				cp.Current = &c

@@ -162,7 +162,7 @@ func termsArray(cond string) string {
 	return `array_remove(array[
       case when (case p.opening_hours_kind when 'always' then true when 'restricted' then false end) ` + cond + ` 'open247' end,
       case when (p.payment_card) ` + cond + ` 'card' end,
-      case when (case when p.free_of_charge is not null then p.free_of_charge when p.price_per_kwh > 0 then false
+      case when (case when p.further_fee then false when p.free_of_charge is not null then p.free_of_charge when p.price_per_kwh > 0 then false
                       when p.price_adhoc_zero = false then false
                       when p.price_adhoc_zero and p.price_updated_at >= $8::timestamptz - interval '` + strconv.Itoa(energy.FreePriceMaxAgeDays) + ` days' then true end) ` + cond + ` 'free' end,
       case when (case p.parking_access when 'public' then true when 'customers' then false end) ` + cond + ` 'public' end]::text[], null)`
@@ -214,15 +214,16 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 				observed, stated        *time.Time
 				family                  *string
 				plugs, held, said       []string
+				fee                     bool
 			)
 			a := &v.site.Address
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
 				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total,
-				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated)
+				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated, &fee)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
-				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs, Terms: held, TermsSaid: said}
+				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs, Terms: held, TermsSaid: said, FurtherFee: fee}
 				if state != nil {
 					v.point.Availability = &energy.Availability{State: energy.MapState(*state), ObservedAt: observed.UTC(), StatedAt: stated, Family: *family}
 				}
@@ -1012,7 +1013,7 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types,
-       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at
+       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at, coalesce(p.further_fee, false)
 from sites s
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
@@ -1035,6 +1036,11 @@ const chargingSiteRows = `(
   where s.deleted_at is null and s.closed_at is null and s.geom is not null
     and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)`
 
+// furtherFee is whether a charge point's source publishes a fee above zero beside
+// its price per kWh: one a minute, one a charging session, or one for the time
+// it is taken (a blocking fee, windowed_fees).
+const furtherFee = `(coalesce(price_per_minute > 0, false) or coalesce(price_per_session > 0, false) or coalesce(jsonb_path_exists(extras, '$.windowed_fees[*] ? (@.value > 0)'), false))`
+
 // chargePointRows are the charge points a read may list, with the
 // register's terms: not deleted, of a site, not confidential. The point's id
 // is its EVSE id, else its family and key. Its family is its site's, so its
@@ -1050,7 +1056,8 @@ const chargePointRows = `(
            case when p.connector_types && array['mcs'] then 'mcs' end], null) connectors,
          p.price_per_kwh, p.price_adhoc_zero, p.price_last_updated price_updated_at,
          charging_register_opening_hours(p.extras) opening_hours_kind, charging_register_payment_card(p.extras) payment_card,
-         charging_register_free_of_charge(p.extras) free_of_charge, charging_register_parking(p.extras) parking_access
+         charging_register_free_of_charge(p.extras) free_of_charge, charging_register_parking(p.extras) parking_access,
+         ` + furtherFee + ` further_fee
   from charging_points p
   where p.deleted_at is null and p.site_id is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction')`
 

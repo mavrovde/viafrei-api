@@ -303,3 +303,59 @@ func TestChargingAddressesOfSeveralRecordsInOneRead(t *testing.T) {
 		t.Errorf("no record: %v %v", none, err)
 	}
 }
+
+// A point with a fee above zero beside its price per kWh (a minute, a session
+// or for the time it is taken) says so in both charging reads and is never free
+// of charge, whatever its ad-hoc price says; a fee of zero is none.
+func TestAPointWithAFurtherFeeIsNeverFree(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	free := `update public.charging_points set price_adhoc_zero = true, price_last_updated = now()`
+	st, _ := private(t, append(slices.Clone(placesSeed),
+		placeSite("charge_alpha", "fee", "Gebührenplatz", "", "", "", "", "", "", "70.05"),
+		placePoint("charge_alpha", "fee", "f0", "XX*FEE*E0", "iec62196T2", "11", "0", "", ""),
+		placePoint("charge_alpha", "fee", "f1", "XX*FEE*E1", "iec62196T2", "11", "0", "", ""),
+		placePoint("charge_alpha", "fee", "f2", "XX*FEE*E2", "iec62196T2", "11", "0", "", ""),
+		placePoint("charge_alpha", "fee", "f3", "XX*FEE*E3", "iec62196T2", "11", "0", "", ""),
+		free+`, price_per_session = 0, extras = '{"windowed_fees": [{"value": 0}]}' where point_key = 'f0'`,
+		free+`, price_per_minute = 0.1 where point_key = 'f1'`,
+		free+`, price_per_session = 1.99 where point_key = 'f2'`,
+		free+`, extras = '{"windowed_fees": [{"value": 0}, {"value": 0.1}]}' where point_key = 'f3'`)...)
+	at := geo.Point{Lat: 70.05, Lon: -30}
+	q := energy.Query{At: at, RadiusM: 500, Access: energy.FilterAll, Limit: 5}
+	near := func() map[string]bool {
+		t.Helper()
+		sites, _, _, _, err := st.ChargingNear(bounded(t), q, families(t, st, "energy"), time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, s := range sites {
+			for _, p := range s.Points {
+				if out[p.ID] = p.FurtherFee; slices.Contains(p.Terms, "free") == p.FurtherFee || !slices.Contains(p.TermsSaid, "free") {
+					t.Errorf("%s: fee %v, terms %v of %v", p.ID, p.FurtherFee, p.Terms, p.TermsSaid)
+				}
+			}
+		}
+		return out
+	}
+	if got := near(); len(got) != 4 || got["XX*FEE*E0"] || !got["XX*FEE*E1"] || !got["XX*FEE*E2"] || !got["XX*FEE*E3"] {
+		t.Errorf("fees %v", got)
+	}
+	q.Filter.Terms = []string{"free"}
+	if got := near(); len(got) != 1 || got["XX*FEE*E0"] {
+		t.Errorf("free of charge: %v", got)
+	}
+	a, err := placesService(st).ChargingPlaces(bounded(t), placesKey, features.PlaceQuery{At: at, RadiusM: 500, Limit: 5})
+	if err != nil || len(a.Items) != 1 {
+		t.Fatalf("%+v %v", a.Items, err)
+	}
+	points := a.Items[0].Members[0].Record.Points
+	for _, p := range points {
+		if fee := p.PointKey != "f0"; p.FurtherFee != fee || slices.Contains(p.Terms, "free") == fee {
+			t.Errorf("%s: fee %v, terms %v", p.PointKey, p.FurtherFee, p.Terms)
+		}
+	}
+	if len(points) != 4 {
+		t.Errorf("%d points", len(points))
+	}
+}

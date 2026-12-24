@@ -165,6 +165,9 @@ type ChargePoint struct {
 	// TermsSaid those it states either way (a term in neither is not
 	// stated).
 	Terms, TermsSaid []string
+	// FurtherFee is set when the source publishes a fee above zero beside the
+	// price per kWh: a minute, a session, or for the time the point is taken.
+	FurtherFee bool
 }
 
 // Site is a charging site near the asked position.

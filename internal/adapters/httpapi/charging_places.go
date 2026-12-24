@@ -61,6 +61,7 @@ type ChargingPlace struct {
 	SourceEnded        bool                 `json:"sourceEnded" doc:"The first record's source was ended by its publisher and answers until its window ends; its points carry no status."`
 	Status             *ChargingPlaceStatus `json:"status" doc:"null: no point has a status (unknown, never 0)."`
 	Price              *ChargingPrice       `json:"price" doc:"null: no record publishes a price per kWh (never 0)."`
+	FurtherFee         bool                 `json:"furtherFee" doc:"At least one point has a published fee beside the price per kWh (its furtherFee says which): say so beside the price. false: none is published, which does not say that there is none."`
 	Connectors         []ChargingConnector  `json:"connectors"`
 }
 
@@ -255,7 +256,8 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			for k, pt := range m.Record.Points {
 				cp := ChargePoint{ID: m.Record.Source + ":" + pt.PointKey, MaxPowerKw: pt.MaxPowerKw,
 					Connectors: pointConnectors(energy.ChargePoint{MaxPowerKw: pt.MaxPowerKw, ConnectorTypes: pt.ConnectorTypes}, a.Lang),
-					Terms:      chargeTermsOf(pt.Terms, pt.TermsSaid)}
+					Terms:      chargeTermsOf(pt.Terms, pt.TermsSaid), FurtherFee: pt.FurtherFee}
+				place.FurtherFee = place.FurtherFee || pt.FurtherFee
 				if pt.EvseID != nil {
 					cp.ID = *pt.EvseID
 				}

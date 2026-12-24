@@ -170,6 +170,9 @@ type PlacePoint struct {
 	// Terms are the terms (Terms) the register states the point meets;
 	// TermsSaid those it states either way.
 	Terms, TermsSaid []string
+	// FurtherFee is set when a fee above zero is published beside the price per
+	// kWh (ChargePoint.FurtherFee).
+	FurtherFee bool
 }
 
 // statusRow is the point's newest status, or nil.

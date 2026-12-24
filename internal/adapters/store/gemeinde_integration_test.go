@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
@@ -19,7 +20,7 @@ import (
 // by key; another family's is never read.
 func TestAPositionLiesInAGemeindeThatNamesItsKreisAndBezirk(t *testing.T) {
 	at := geo.Point{Lat: 51.0004, Lon: 10.0004}
-	st, _ := private(t,
+	st, cp := private(t,
 		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom, closed_at)
 		 values ('city', 'Lindental', 'lindental', 'bkg_gvisys', 'p-09999001', '09999001', st_setsrid(st_makepoint(10.0004, 51.0004), 4326)::geography, null),
 		        ('city', 'Alttal', 'alttal', 'bkg_gvisys', 'p-09999002', '09999002', st_setsrid(st_makepoint(10.0004, 51.0004), 4326)::geography, now()),
@@ -47,6 +48,13 @@ func TestAPositionLiesInAGemeindeThatNamesItsKreisAndBezirk(t *testing.T) {
 	if key, err := st.GemeindeKeyAt(gone, at, every(t)); err == nil || key != "" {
 		t.Errorf("an unanswered read: %q %v", key, err)
 	}
+	// Either of its two reads fails it, the address's and the Gemeinde's.
+	fams := every(t)
+	fst, f := faultyOn(t, cp.ReaderURL)
+	failEach(t, fst, f, "GemeindeKeyAt", func(ctx context.Context, s *store.Store) error {
+		_, err := s.GemeindeKeyAt(ctx, at, fams)
+		return err
+	})
 	// The address's town named no Gemeinde within reach: the nearest, not
 	// inside.
 	far := geo.Point{Lat: 51.0004, Lon: 10.0006}

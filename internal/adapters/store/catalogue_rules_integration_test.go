@@ -748,3 +748,51 @@ func TestAConsumerSourceIsNoFamilyOfAnotherUse(t *testing.T) {
 		t.Errorf("a family the gate left out is named for the answer: %v %v", fams, err)
 	}
 }
+
+// TestARoadsPlansAskTheirSourcesRule: a motorway's plans in force, its status
+// and its strategies give a source kept to own keys to an own key alone. The
+// sources are the platform's, so the parity replays both keys' reads beside
+// the frozen statements.
+func TestARoadsPlansAskTheirSourcesRule(t *testing.T) {
+	const kept = "routing_bab"
+	plans := []string{kept, "roadworks_akd"}
+	st, cp := private(t, append(slices.Clone(plansSeed),
+		`select vf_test.ensure_day('public.autobahn_events', now())`,
+		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, source)
+		 values (now() - interval '1 minute', 'A101', 'roadworks', 'swept', 'A101 | Baustelle', 'Nord -> Süd', 'autobahn')`)...)
+	plantRule(t, cp, 3, "^"+kept+"$", "own", "open")
+	at := time.Now()
+	given := func(aud access.Audience) map[string][]string {
+		t.Helper()
+		ctx := access.WithAudience(bounded(t), aud)
+		m, err := st.Motorway(ctx, roads.MotorwayQuery{Road: "A101", Limit: 10, Now: at, Plans: plans})
+		s, serr := st.RoadStatus(ctx, roads.RoadStatusQuery{Road: "A101", Now: at, WindowEnd: at.Add(72 * time.Hour), Open: plans, Strategies: plans, Limit: 10})
+		p, perr := st.MotorwayPlans(ctx, "A101", plans, at, false)
+		if err != nil || serr != nil || perr != nil {
+			t.Fatalf("%s: %v %v %v", aud, err, serr, perr)
+		}
+		out := map[string][]string{}
+		for _, v := range m.Plans {
+			out["in force"] = append(out["in force"], v.Family)
+		}
+		for _, v := range s.Planned {
+			out["status"] = append(out["status"], v.Family)
+		}
+		for _, v := range s.Strategies {
+			out["strategies"] = append(out["strategies"], v.Family)
+		}
+		for _, v := range p.Rows {
+			out["plans"] = append(out["plans"], v.Family)
+		}
+		return out
+	}
+	public, own := given(access.AudiencePublic), given(access.AudienceOwn)
+	for _, read := range []string{"in force", "status", "strategies", "plans"} {
+		if slices.Contains(public[read], kept) || !slices.Contains(public[read], "roadworks_akd") {
+			t.Errorf("%s: a public key is given %v", read, public[read])
+		}
+		if !slices.Contains(own[read], kept) || !slices.Contains(own[read], "roadworks_akd") {
+			t.Errorf("%s: an own key is given %v", read, own[read])
+		}
+	}
+}

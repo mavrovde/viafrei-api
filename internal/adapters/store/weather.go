@@ -298,13 +298,16 @@ func (s *Store) Topic(ctx context.Context, code, lang string) (rules.Topic, erro
 	return out[0], nil
 }
 
+// ruleGives is whether the source rule k gives its families' rows to the key.
+const ruleGives = `not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold'
+      and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `)`
+
 // sourceRuled is whether the source rule of the family expr (the first of
 // contract_source_rules by priority whose pattern it matches) gives its rows
 // to the key: not excluded, not withheld, and public or the key one of
 // ViaFrei's own; a family no rule matches is open and public.
 func sourceRuled(expr string) string {
-	return `coalesce((select not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold'
-      and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `)
+	return `coalesce((select ` + ruleGives + `
     from contract_source_rules k where ` + expr + ` ~ k.pattern order by k.priority limit 1), true)`
 }
 
@@ -314,6 +317,35 @@ func sourceRuled(expr string) string {
 // once a row.
 func ruledFamilies(expr string) string {
 	return `select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f) where ` + sourceRuled("x.f")
+}
+
+// ruledFamiliesOnce is ruledFamilies for an array of many families: the
+// same families, the rules that are a plain list of names read as the list
+// (listedNames) and joined by name, so a family is matched against the
+// pattern of a rule only where one stands before its list. Matching each
+// family against each pattern took 5 to 10 ms of every charging read on prod
+// (118 families, 11 rules, #566).
+//
+//nolint:misspell // materialized is the SQL keyword
+func ruledFamiliesOnce(expr string) string {
+	return `with fam_rules as materialized (
+    select k.priority, k.pattern, ` + ruleGives + ` gives, ` + listedNames("k.pattern") + ` names
+    from contract_source_rules k),
+  fam_named as (select distinct on (n.f) n.f, r.priority, r.gives from fam_rules r, unnest(r.names) n(f) order by n.f, r.priority)
+  select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f) left join fam_named n on n.f = x.f
+  where coalesce((select r.gives from fam_rules r
+                  where r.names is null and (n.priority is null or r.priority < n.priority) and x.f ~ r.pattern
+                  order by r.priority limit 1), n.gives, true)`
+}
+
+// listedNames are the names a rule's pattern lists when it is nothing but a
+// list of whole names, ^(a|b)$ of lower-case letters, digits and _, which
+// matches exactly those; null for any other pattern. It is told without a
+// pattern of its own, whose compilation cost what the list saves.
+func listedNames(pattern string) string {
+	list := `substr(` + pattern + `, 3, length(` + pattern + `) - 4)`
+	return `case when ` + pattern + ` like '^(_%)$' and translate(` + list + `, 'abcdefghijklmnopqrstuvwxyz0123456789_|', '') = ''
+                then string_to_array(` + list + `, '|') end`
 }
 
 // openFamilies is ruledFamilies without the families whose own facts

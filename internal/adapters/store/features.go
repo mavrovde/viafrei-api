@@ -1018,7 +1018,11 @@ left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_si
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	types := []string{"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
 		"timestamptz", "text", "float8", "text", "bool", "text[]", "text", "bool"}
-	return named("api_charging_near", opaqued(familiesOnce(q), types...), types...)
+	// The ring tests every site of a city: its families are looked up in a
+	// hash, where an array was compared name by name (#566).
+	once := strings.Replace(familiesOnce(q), "(c.source_feed = "+chargeFamiliesOnce+") is true\n    and st_dwithin",
+		"(c.source_feed in (select unnest(fm.f) from fams fm)) is true\n    and st_dwithin", 1)
+	return named("api_charging_near", opaqued(once, types...), types...)
 }
 
 // chargingSiteRows are the charging sites a read may list: not deleted nor
@@ -1126,7 +1130,7 @@ func fromFams(q string) string {
 //nolint:misspell // materialized is the SQL keyword
 func familiesOnce(q string) string {
 	return strings.Replace(fromFams(q), "with here as (",
-		"with fams as materialized (select ("+ruledFamilies("$3")+")::text[] f),\nhere as (", 1)
+		"with fams as materialized (select ("+ruledFamiliesOnce("$3")+")::text[] f),\nhere as (", 1)
 }
 
 // chargeStatusKeys are the keys a point p's status reports are filed under,

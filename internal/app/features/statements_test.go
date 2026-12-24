@@ -131,6 +131,57 @@ func TestALandOrARoadIsToldWhatASourceSaysBesideItsRow(t *testing.T) {
 	}
 }
 
+// TestARoadStatusRowsAuthorSaysItsStatement: a road status row that a relay
+// passes on is its author's, and so is one of a strategy; a source the road
+// status only asked says nothing.
+func TestARoadStatusRowsAuthorSaysItsStatement(t *testing.T) {
+	const relay = "roadworks_bayern"
+	facts := func(own, more string) []byte {
+		return []byte(`{` + more + `, "relayed": [{"id_pattern": "^r1", "credit": "r1"}], "statement": {"text": "` + own + `"}}`)
+	}
+	set, wrong := answers.NewSet([]answers.Registered{{Source: "r1", Answers: []byte(`{"statement": {"text": "` + said + `"}}`)},
+		{Source: relay, Answers: facts("Das Land sagt es.", `"reads": ["road_status"]`)}, {Source: "routing_bayern", Answers: facts("Die Strategie sagt es.", `"strategy": true`)}})
+	if len(wrong) > 0 {
+		t.Fatal(wrong)
+	}
+	before := answers.Use(set)
+	defer answers.Use(before)
+	reg := []access.Terms{{Family: "r1", Domain: "roads", UseClasses: all, Version: "v1"}, {Family: relay, Domain: "roads", UseClasses: all, Version: "v1"},
+		{Family: "routing_bayern", Domain: "roads", UseClasses: all, Version: "v1"}}
+	planned := roads.RoadStatusPlannedRow{Family: relay, PublicationID: ptr("r1-7"), Road: ptr("A8"), LastSeenAt: now, Total: 1}
+	for name, c := range map[string]struct {
+		read roads.RoadStatusRead
+		want []string
+	}{
+		"a situation's":  {roads.RoadStatusRead{Tick: now}, []string{said}},
+		"a relayed row":  {roads.RoadStatusRead{Tick: now, Planned: []roads.RoadStatusPlannedRow{planned}}, []string{"Das Land sagt es.", said}},
+		"nothing listed": {roads.RoadStatusRead{Tick: now}, nil},
+		"a strategy's":   {roads.RoadStatusRead{Tick: now, Strategies: []roads.StrategyRow{{Family: "routing_bayern", PublicationID: "r1-8", Road: "A8", EventType: ptr("reroutingManagement"), NowInForce: true}}}, []string{said, "Die Strategie sagt es."}},
+	} {
+		f := &roadFake{fake: &fake{reg: reg}, road: roads.Road{Ref: "A8", Class: roads.ClassMotorway}, roadStatus: c.read}
+		if name == "a situation's" {
+			f.sits = []roads.Situation{{Family: "r1"}}
+		}
+		s := features.New(features.Repositories{Register: f, Roads: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+		a, err := s.MotorwayConditions(context.Background(), key("consumer", roadsScope, "r1", relay, "routing_bayern"), roads.CorridorQuery{Road: "A8", Limit: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := statementsOf(a.Families)
+		slices.Sort(got)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: said %q of %v, status %+v", name, got, names(a.Families), a.RoadStatus)
+		}
+	}
+}
+
+// halfCache holds the first text it is asked for alone.
+type halfCache struct{ echoCache }
+
+func (halfCache) Translations(_ context.Context, _, _ string, keys []string) (map[string]string, error) {
+	return map[string]string{keys[0]: "Only half."}, nil
+}
+
 // TestAStatementIsToldInTheLanguageAsked is #563 C: by the translation of
 // every other text, in German while there is none.
 func TestAStatementIsToldInTheLanguageAsked(t *testing.T) {
@@ -154,6 +205,13 @@ func TestAStatementIsToldInTheLanguageAsked(t *testing.T) {
 	if got := ask(held, "de"); got != german {
 		t.Errorf("in German: %q", got)
 	}
+	// Half of it is translated: the German words, never the unfinished text.
+	const two = "Die Angaben sind nicht vollständig. Viele Straßen fehlen in dieser Liste."
+	sayingText(t, two, "09162000")
+	if got := ask(features.Repositories{Translations: halfCache{}, TranslationFill: noFill{}}, "tr"); got != two {
+		t.Errorf("half held: %q", got)
+	}
+	sayingText(t, german, "09162000")
 	if got := ask(features.Repositories{}, "tr"); got != german {
 		t.Errorf("not held: %q", got)
 	}

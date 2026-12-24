@@ -377,16 +377,23 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 	return unregistered(c, q), nil
 }
 
-// listedOn are the families of the rows a road's answer lists; the road
-// status names the sources it asked beside them.
+// listedOn are the families of the rows a road's answer gives, the authors a
+// relay names among them: those its situations were attributed as using
+// (they carry their statement) and those of the road status's rows, which
+// names the sources it asked beside them.
 func listedOn(c Conditions) []string {
 	var out []string
-	for _, v := range c.Items {
-		out = append(append(out, v.Family), v.AlsoFrom...)
+	for i := range c.Families {
+		if len(provenance.Notes(c.Families[i:i+1], provenance.Statement)) > 0 {
+			out = append(out, c.Families[i].Source.Family)
+		}
 	}
 	if c.RoadStatus != nil {
 		for _, v := range c.RoadStatus.Items {
-			out = append(out, v.Family)
+			out = append(append(out, v.Family), publishers(v.Origins)...)
+		}
+		for _, v := range c.RoadStatus.Strategies {
+			out = append(append(out, v.Family), publishers(v.Origins)...)
 		}
 	}
 	return out

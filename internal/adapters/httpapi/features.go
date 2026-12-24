@@ -432,6 +432,29 @@ func conditionNotes(fams []provenance.Family) []string {
 	return append(provenance.Notes(fams, provenance.Condition), provenance.Notes(fams, provenance.Statement)...)
 }
 
+// SourceStatement is one entry of meta.statements: what a source says of its
+// own data.
+type SourceStatement struct {
+	Family       string  `json:"family" doc:"The source family whose data the text is about, as in meta.attribution."`
+	Text         string  `json:"text" doc:"What the source says of its data; the same text as in the family's notes.condition."`
+	TextLanguage string  `json:"textLanguage" doc:"The language of text (BCP 47): the one asked, or de where no translation is held."`
+	Area         *string `json:"area" nullable:"true" doc:"The official key of the Land, the Kreis or the Gemeinde the text speaks of (2, 5 or 8 digits); null when it is of none."`
+}
+
+// statementsOf are what the sources of fams say of their data, in their
+// order; nil when none says anything.
+func statementsOf(fams []provenance.Family) []SourceStatement {
+	var out []SourceStatement
+	for _, f := range fams {
+		for _, n := range f.Notes {
+			if n.Kind == provenance.Statement {
+				out = append(out, SourceStatement{Family: f.Source.Family, Text: n.Text, TextLanguage: n.Lang, Area: optional(n.Area)})
+			}
+		}
+	}
+	return out
+}
+
 // DataWarning is one entry of meta.warnings of a data answer.
 type DataWarning struct {
 	Code   string `json:"code" enum:"partial,withheld,data_stale,served_stale,unknown_kind,kinds_left_out" doc:"Stable warning code; clients tolerate codes they do not know. partial: a source or a part that could answer did not, or its data is unavailable on this instance, so rows may be missing. withheld: a source family that could answer was left out, or its gated values were, under the key's licence terms."`
@@ -449,7 +472,10 @@ type DataMeta struct {
 	LampFamilies []string `json:"lampFamilies,omitempty" doc:"The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none."`
 	// NotesByFamily is additive: notes as before, split by family.
 	NotesByFamily map[string]Notes `json:"notesByFamily" doc:"The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only."`
-	Warnings      []DataWarning    `json:"warnings" doc:"Warnings about this answer; empty when there is none."`
+	// Statements is additive: which of the notes are what a source says of its
+	// data, and no condition of its licence.
+	Statements []SourceStatement `json:"statements,omitempty" doc:"What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything."`
+	Warnings   []DataWarning     `json:"warnings" doc:"Warnings about this answer; empty when there is none."`
 }
 
 // Page is the paging member of a list answer.
@@ -490,7 +516,7 @@ const (
 // What did not answer is warned of by unanswered.
 func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, withheld bool, withheldText string) DataMeta {
 	m := DataMeta{ResponseMeta: s.envelopeMeta(ctx), Freshness: []FreshnessEntry{}, Attribution: []Attribution{}, Warnings: []DataWarning{},
-		NotesByFamily: notesByFamily(fams)}
+		NotesByFamily: notesByFamily(fams), Statements: statementsOf(fams)}
 	noteFamilies(ctx, fams)
 	var fs []provenance.Freshness
 	for _, f := range fams {

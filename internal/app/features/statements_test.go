@@ -196,6 +196,15 @@ func TestAStatementIsToldInTheLanguageAsked(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		for _, n := range a.Families[0].Notes {
+			want := lang
+			if strings.HasPrefix(n.Text, "Die Angaben") {
+				want = "de"
+			}
+			if n.Kind == provenance.Statement && (n.Lang != want || n.Area != "09162000") {
+				t.Errorf("asked in %s: %+v, want the language %s and the area", lang, n, want)
+			}
+		}
 		return strings.Join(statementsOf(a.Families), "|")
 	}
 	held := features.Repositories{Translations: echoCache{}, TranslationFill: noFill{}}

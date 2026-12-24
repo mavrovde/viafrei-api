@@ -32,11 +32,11 @@ func (s *Service) withStatements(ctx context.Context, fams []provenance.Family, 
 	out := slices.Clone(fams)
 	s.translateTexts(ctx, out, texts)
 	for n, i := range which {
-		said := texts[n].Text
+		note := provenance.Note{Kind: provenance.Statement, Text: texts[n].Text, Lang: "de", Area: answers.Of(out[i].Source.Family).Statement.Area}
 		if r := *texts[n].into; r != nil && r.State == translation.Done {
-			said = r.Text
+			note.Text, note.Lang = r.Text, r.Lang
 		}
-		out[i].Notes = append(slices.Clone(out[i].Notes), provenance.Note{Kind: provenance.Statement, Text: said})
+		out[i].Notes = append(slices.Clone(out[i].Notes), note)
 	}
 	return out
 }

@@ -13,7 +13,7 @@
 # every mutant not detected.
 #
 # The run is cut into parallel shards of about the same estimated cost, at most
-# fourteen at a time: mutgate cuts the scope into units, a package under a scope
+# ten at a time (release-checks.yml): mutgate cuts the scope into units, a package under a scope
 # root or, for a costly package, a group of its files or of one file's
 # mutators, and deals them to the least number of shards that keeps each within
 # its budget (internal/testkit/mutgate/units.go and test/mutation/cost.tsv; the
@@ -82,7 +82,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 14
+      max-parallel: 10
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:

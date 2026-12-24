@@ -15,8 +15,9 @@
 #                 request. It runs after tag, so the version it proposes is
 #                 computed from the tag just pushed; after a failed tag job it
 #                 does not run.
-#   approve       approves the runs of CI, Security and Release checks on that
-#                 pull request (scripts/approve-release-runs.sh).
+#   approve       approves the runs of CI and Security on that pull request
+#                 (scripts/approve-release-runs.sh). A maintainer approves the
+#                 newest Release checks run just before the merge.
 # Every job uses the built-in GITHUB_TOKEN and nothing else, and none holds a
 # publishing grant: only release.yml publishes. A tag pushed with GITHUB_TOKEN
 # starts no workflow, but a workflow_dispatch sent with it does, so the tag job
@@ -155,7 +156,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      actions: write # approves CI, Security and Release checks on the release pull request
+      actions: write # approves CI and Security on the release pull request
     steps:
       # The approval script is read from main's checkout, not the release branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

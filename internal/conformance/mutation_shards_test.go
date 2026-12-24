@@ -10,7 +10,7 @@ import (
 )
 
 // mutationShardFindings holds mutation.yml to the sharded run: as many shards
-// as the plan counts, at most fourteen at a time, each mutating its shard of
+// as the plan counts, at most ten at a time, each mutating its shard of
 // that count, fail-fast off, and a gate that runs unless cancelled, needs the
 // plan and the shards, passes only a plan that succeeded with every shard
 // green (or a plan of none, whose shards are skipped), and gathers every report
@@ -20,7 +20,7 @@ import (
 func mutationShardFindings(wf string) []string {
 	var out []string
 	for _, want := range []struct{ text, finding string }{
-		{"\n    strategy:\n      fail-fast: false\n      max-parallel: 14\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "the matrix is not the plan's shards, fourteen at a time, with fail-fast off"},
+		{"\n    strategy:\n      fail-fast: false\n      max-parallel: 10\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "the matrix is not the plan's shards, ten at a time, with fail-fast off"},
 		{"          SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.count }}\n", "a shard does not mutate its shard of the plan's count"},
 		{"scripts/mutation.sh shard \"$SHARD\" mutation-shard\n", "a shard does not mutate its units"},
 		{"\n    needs: [plan, shards]\n    if: ${{ !cancelled() }}\n", "the gate does not wait for the shards, or does not run when one failed"},
@@ -56,7 +56,7 @@ func TestTheMutationRunIsShardsAndAGate(t *testing.T) {
 	}
 	for planted, want := range map[string][2]string{
 		"four shards":        {"${{ fromJSON(needs.plan.outputs.shards) }}", "[1, 2, 3, 4]"},
-		"all at once":        {"      max-parallel: 14\n", ""},
+		"all at once":        {"      max-parallel: 10\n", ""},
 		"a patch in full":    {"!= *.0 ]]", "== *.0 ]]"},
 		"a gate of its own":  {"export MUTATION_ONLY=mutation-plan/only.txt", "true"},
 		"fail-fast":          {"      fail-fast: false\n", "      fail-fast: true\n"},

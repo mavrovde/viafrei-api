@@ -82,8 +82,8 @@ each survivor of the first run was either killed by a new test or removed
 by restructuring (a `switch`'s case expressions are reported as not covered,
 so the rules use `if` chains).
 
-A run is cut into parallel jobs of about the same cost, at most fourteen at a
-time.
+A run is cut into parallel jobs of about the same cost, at most ten at a
+time, so that a release's checks never hold more than fourteen runners.
 `mutgate` cuts the scope into units, one Gremlins run each: a package under a
 scope root, or, for a package too costly for one run, a group of its files,
 and for a file too costly alone, a group of its mutators. A unit's run
@@ -106,7 +106,7 @@ has no report or has two, and the gate is exit 2 on a report that holds a
 mutant of another unit; it is red unless every shard ended green.
 `internal/testkit/mutgate/shard_test.go` proves the units of the real scope
 disjoint and complete, the shards none empty and each within the
-budget of 10.5 minutes of work; the plan takes the least number that keeps it. One mutator of one file is a unit nothing cuts
+budget of 8 minutes of work; the plan takes the least number that keeps it. One mutator of one file is a unit nothing cuts
 further, so one above the budget is red with "its tests must get cheaper":
 a mutant that never ends costs Gremlins' timeout (30 times the coverage
 run), and the tests of a loop give it its own deadline instead

@@ -3,6 +3,8 @@ package conformance_test
 import (
 	"context"
 	"os/exec"
+	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -61,15 +63,21 @@ func requiredChecks(src string) []string {
 	return out
 }
 
+// protectedBases are the branches whose pull requests need the required checks.
+// The filter names them: without it a pull request to another branch is tested
+// against that one, and keeps the green check when its base becomes main.
+var protectedBases = map[string]any{"branches": []any{"main", "hotfix/**"}}
+
 // runsOnPullRequests reports whether on starts the workflow for every pull
-// request: a paths or branches filter would leave some without the check.
+// request to a protected base and for no other: a paths filter, or another
+// branches filter, would leave some without the check.
 func runsOnPullRequests(on any) bool {
 	m, ok := on.(map[string]any)
 	if !ok {
 		return false
 	}
 	v, ok := m["pull_request"]
-	return ok && v == nil
+	return ok && reflect.DeepEqual(v, protectedBases)
 }
 
 // skippableFindings lists each required check a pull request could see
@@ -142,7 +150,9 @@ func TestNoRequiredCheckCanBeSkipped(t *testing.T) {
 		"CodeQL (Go): is skipped unless github.actor":                            {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL (Go)\n    if: github.actor == 'x'\n"},
 		"CodeQL (Go): sets continue-on-error":                                    {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL (Go)\n    continue-on-error: true\n"},
 		"CodeQL (Go): not the name of one job every pull request runs (renamed)": {"security.yml", "    name: CodeQL (Go)\n", "    name: CodeQL\n"},
-		"CodeQL (Go): not the name of one job every pull request runs":           {"security.yml", "  pull_request:\n", "  pull_request:\n    paths: [internal/**]\n"},
+		"CodeQL (Go): not the name of one job every pull request runs":           {"security.yml", "    branches: [main, \"hotfix/**\"]\n", "    branches: [main, \"hotfix/**\"]\n    paths: [internal/**]\n"},
+		"CI passed: not the name of one job every pull request runs (any base)":  {"ci.yml", "    branches: [main, \"hotfix/**\"]\n", ""},
+		"CI passed: not the name of one job every pull request runs (main only)": {"ci.yml", "[main, \"hotfix/**\"]", "[main]"},
 		"Dependency licences: not the name of one job every pull request runs":   {"security.yml", "on:\n  pull_request:\n", "on: push\nwas:\n  pull_request:\n"},
 		"ci.yml does not parse":                                                  {"ci.yml", "jobs:\n", "jobs: ["},
 	} {
@@ -156,7 +166,7 @@ func TestNoRequiredCheckCanBeSkipped(t *testing.T) {
 			planted[k] = v
 		}
 		planted[plant[0]] = []byte(bad)
-		if got := strings.Join(skippableFindings(planted, required), "; "); !strings.Contains(got, strings.TrimSuffix(want, " (renamed)")) {
+		if got := strings.Join(skippableFindings(planted, required), "; "); !strings.Contains(got, regexp.MustCompile(` \((renamed|any base|main only)\)$`).ReplaceAllString(want, "")) {
 			t.Errorf("planted %q, the rule said %q", want, got)
 		}
 	}

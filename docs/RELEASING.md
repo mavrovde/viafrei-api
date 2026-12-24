@@ -28,13 +28,15 @@ merge release pull requests.
    **release pull request** `chore: release X.Y.Z`. It runs after `tag` (or
    when no release was cut), so the next version is computed from the tag
    just pushed, and it does not run after a failed `tag` job. GitHub holds
-   the pull request's CI, Security and Release checks runs as "action_required" because
+   the pull request's CI and Security runs as "action_required" because
    github-actions[bot] opened it, and branch protection reads only
    pull-request runs (a `workflow_dispatch` run on the same commit is not
    associated with the pull request), so the `approve` job approves them
    (`scripts/approve-release-runs.sh`: it asks for the runs on the head
    commit again every 10 seconds and fails when one of the workflows has no
-   pull-request run there after 600 seconds). The pull request bumps
+   pull-request run there after 600 seconds). Release checks waits too, and the
+   script leaves it waiting: each push to `main` renews the pull request, and
+   only its last state is released (step 3). The pull request bumps
    `version.txt`, updates `.release-please-manifest.json` and adds the
    section to `CHANGELOG.md`
    ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) headings).
@@ -44,9 +46,11 @@ merge release pull requests.
    changed since the last release and those that depend on them; see
    [coverage](coverage.md#mutation-testing)), the store's parity with the
    frozen views, a minute of fuzzing for every target, and DAST. They take
-   about twenty minutes, half an hour for `X.Y.0`.
-3. A maintainer reviews and merges the release pull request (checklist
-   below), once `Release checks passed` is green: branch protection cannot ask
+   about twenty minutes, about thirty for `X.Y.0`, with at most fourteen
+   jobs at once.
+3. A maintainer reviews the release pull request (checklist below), approves
+   its **newest** Release checks run just before the merge (the `approve` job
+   prints the command), and merges once `Release checks passed` is green: branch protection cannot ask
    for it, because other pull requests do not run it, but nothing is tagged or
    published without it.
 4. The `release` job (release-please) writes a **draft** release, which
@@ -216,7 +220,7 @@ viafrei-api meta-check -platform X.Y.Z -contract M.m   # 0 match, 1 mismatch (bo
 
 ## Checklist for the release pull request
 
-- [ ] `CI passed` and `Release checks passed` are green on the release pull request.
+- [ ] `CI passed` is green, the newest Release checks run was approved just before the merge, and `Release checks passed` is green on the release pull request.
 - [ ] The Coverage gate job shows 100 % for every package, and every line of `test/coverage-exclusions.txt` carries its reason ([coverage](coverage.md)).
 - [ ] The `coverage` artifact of that CI run holds the requirement report and the draft test completion report, which the maintainers complete and attach to the release (TEST-002).
 - [ ] For a minor release (`X.Y.0`): the manual accessibility pass of the documentation portal is done on the portal built from the release commit, and its result is recorded in section 6 of the test completion report ([accessibility](accessibility.md#manual-pass-once-per-minor-release)). The automated check (`Documentation portal` job) is green on every release.

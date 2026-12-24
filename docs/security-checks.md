@@ -1,8 +1,8 @@
 # Security checks
 
-Every check below runs on each pull request, and those of
-`.github/workflows/security.yml` also weekly on Monday, except where noted. All
-of them run in CI only. None reaches a live data source or production: the
+Every check below runs on each pull request to `main` or a `hotfix/**` branch,
+except where noted; none runs on a schedule, and Dependabot alerts name a new
+advisory against an unchanged tree. All of them run in CI only. None reaches a live data source or production: the
 DAST scan targets the local compose stack.
 
 Every scanner that can write SARIF uploads it to GitHub code scanning (the
@@ -30,7 +30,7 @@ SARIF, each result located on `api/openapi.json`.
 | Parser fuzzing | Go native fuzzing, one target per parser (`test/fuzz/targets.tsv`): 20 s per target on every pull request (CI workflow, `Fuzz smoke`), 60 s per target before every release (`release-checks.yml`), 10 min by hand (`fuzz-nightly.yml`, one job per target, each within 15 minutes) | a crash, a broken invariant, or a target with zero executions | — (report and reproducers as artifacts) | TEST-006, TST-016 |
 | DAST | OWASP ZAP API scan (`zap-stable` 20261016, from `mirror.gcr.io`) with the service's OpenAPI document, against the compose stack (`scripts/zap-scan.sh`), before every release (`release-checks.yml`) | a rule at FAIL level in `scripts/zap-rules.tsv`; WARN-level alerts are in the report artifact | `zap` | TST-010 |
 | Quality and coverage | SonarCloud, CI-based analysis with the Go coverage report (CI workflow) | the quality gate; fails naming `SONAR_TOKEN` when the secret is absent | — (the `SonarCloud Code Analysis` check) | — |
-| Repository posture | OpenSSF Scorecard (`scorecard.yml`, weekly and on a branch-protection change) | published to code scanning; target score 7.0 | Scorecard's own | SSC-012 |
+| Repository posture | OpenSSF Scorecard (`scorecard.yml`, on a branch-protection change and by hand) | published to code scanning; target score 7.0 | Scorecard's own | SSC-012 |
 
 ## One tool per kind of check
 

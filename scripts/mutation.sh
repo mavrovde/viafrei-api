@@ -24,13 +24,15 @@
 #            DIR/only.txt (no file: every one), builds Gremlins once into DIR
 #            for the shards, and prints the matrix of the shards as GitHub
 #            output lines (count, shards), the least number that keeps each
-#            within 630 s (shard_test.go, shardBudget). MUTATION_ONLY names
+#            within 480 s (shard_test.go, shardBudget). MUTATION_ONLY names
 #            that file to shard and gather.
 #            A package counts as changed with any file of it, one under its
 #            testdata too; a package that imports it only with a file that is
 #            no test. A file outside every package (test/, api/) counts for
 #            the packages whose tests read outside their own directory. A
 #            changed go.mod, go.sum, scope or mutation tool is a full run.
+#            What cannot be read (the base, a package's dependencies) is an
+#            error, never a shorter list (scripts/mutation.test.sh).
 #   shard K/N OUTDIR
 #            the Gremlins runs of shard K of N of the full run's units, one
 #            JSON report per unit (NAME.json) into OUTDIR, and no score:
@@ -57,6 +59,10 @@
 # Exit 0 at or above the target, 1 below it or on a gate finding, 2 on a
 # usage error or an input that cannot be read.
 set -euo pipefail
+# bash drops -e inside $(...): a command that fails there would only shorten
+# its output. Bash 4.4 and newer keep it with this option; macOS's 3.2 has
+# none, so what runs in one also says || return itself.
+shopt -s inherit_errexit 2>/dev/null || true
 
 cd "$(dirname "$0")/.."
 
@@ -96,8 +102,10 @@ excludes() {
 # run answered from the test cache (a package run twice, as the units of one
 # package are, or tests run just before) takes milliseconds and times every
 # mutant out.
+# MUTATION_RUN: a test that repeats one path thousands of times takes it once
+# (TestResolveTheWorldWithEachReadFailing).
 unleash() {
-  GOFLAGS="${GOFLAGS:+$GOFLAGS }-count=1" "${gremlins[@]}" unleash --silent --invert-logical --invert-loopctrl --timeout-coefficient 30 "$@"
+  MUTATION_RUN=1 GOFLAGS="${GOFLAGS:+$GOFLAGS }-count=1" "${gremlins[@]}" unleash --silent --invert-logical --invert-loopctrl --timeout-coefficient 30 "$@"
 }
 mutate() {
   local ex=() a
@@ -107,18 +115,20 @@ mutate() {
 gate() { go run ./internal/testkit/mutgate -scope "$scope" -equivalent "$equivalent" -cost "$cost" ${MUTATION_ONLY:+-only "$MUTATION_ONLY"} "$@"; }
 usage="usage: mutation.sh pr BASE [REPORT] | full [REPORT] | select BASE|full DIR | shard K/N OUTDIR | gather OUTDIR [REPORT]"
 # affected BASE: the in-scope package directories a release since BASE mutates,
-# "*" for all of them.
+# "*" for all of them. A file that moved is a change of both its packages
+# (--no-renames). It runs in $(...), so every read that can fail returns.
 affected() {
-  local base=$1 module dirs changed code outside f d deps
-  module=$(go list -m)
-  dirs=$(gate -mode full -min 70 -plan -shard 1/1 | cut -f2 | sort -u)
-  changed=$(git diff --name-only "$base" HEAD)
+  local base=$1 module dirs changed rows code outside f d deps
+  module=$(go list -m) || return
+  dirs=$(gate -mode full -min 70 -plan -shard 1/1 | cut -f2 | sort -u) || return
+  changed=$(git diff --no-renames --name-only "$base" HEAD) || return
   if grep -qE '^(go\.(mod|sum)|scripts/mutation\.sh|test/mutation/scope\.tsv|internal/testkit/mutgate/.*)$' <<<"$changed"; then
     echo '*'
     return
   fi
   # The equivalent entries that changed count as their package's files.
-  changed+=$'\n'$(git diff -U0 "$base" HEAD -- "$equivalent" | sed -nE 's/^[+-]([^:+ -][^:]*\.go):.*/\1/p')
+  rows=$(git diff --no-renames -U0 "$base" HEAD -- "$equivalent" | sed -nE 's/^[+-]([^:+ -][^:]*\.go):.*/\1/p') || return
+  changed+=$'\n'$rows
   # The package directories whose code changed (no test, no testdata), and
   # whether a file outside every package did.
   code=$work/code outside=0
@@ -131,15 +141,15 @@ affected() {
       test/* | api/*) outside=1 ;;
     esac
   done <<<"$changed"
-  sort -u -o "$code" "$code"
+  sort -u -o "$code" "$code" || return
   for d in $dirs; do
     if grep -qE "^$d/([^/]+|testdata/.*)\$" <<<"$changed" ||
       { [[ $outside -eq 1 ]] && grep -qsE '"\.\./|"\.\."' "$d"/*_test.go; }; then
       echo "$d"
       continue
     fi
-    deps=$(go list -deps -test -f '{{.ImportPath}}' "./$d")
-    deps=$(sed -E 's/ .*//; s/(_test|\.test)$//' <<<"$deps" | sed -n "s#^$module/##p" | sort -u | comm -12 - "$code")
+    deps=$(go list -deps -test -f '{{.ImportPath}}' "./$d") || return
+    deps=$(sed -E 's/ .*//; s/(_test|\.test)$//' <<<"$deps" | sed -n "s#^$module/##p" | sort -u | comm -12 - "$code") || return
     if [[ -n $deps ]]; then
       echo "$d"
     fi
@@ -175,7 +185,7 @@ case "$mode" in
     changed=$work/changed.tsv
     # Added or changed code lines; a comment or blank line is not code, and
     # a deletion marks the lines around it.
-    git diff -U0 --no-color --no-ext-diff "$from" HEAD -- '*.go' ':!*_test.go' | awk '
+    git diff -U0 --no-renames --no-color --no-ext-diff "$from" HEAD -- '*.go' ':!*_test.go' | awk '
       /^\+\+\+ / { f = ($2 == "/dev/null") ? "" : substr($2, 3); next }
       /^@@ / {
         split($3, a, ","); ln = substr(a[1], 2) + 0; n = (a[2] == "") ? 1 : a[2] + 0
@@ -184,18 +194,21 @@ case "$mode" in
       }
       /^\+/ { if (f != "" && substr($0, 2) !~ /^[ \t]*(\/\/.*)?$/) print f "\t" ln "\t" ln; ln++ }
     ' >"$changed"
-    # A changed test file puts its whole package under test.
+    # A changed test file puts its whole package under test, one that moved
+    # or went too.
     tests=0
+    git diff --no-renames --name-only "$from" HEAD -- '*_test.go' >"$work/tests"
     while IFS= read -r t; do
       tests=$((tests + 1))
       [[ -n $t ]] || continue
       for f in "$(dirname "$t")"/*.go; do
         [[ -e $f && $f != *_test.go ]] && printf '%s\t*\n' "$f" >>"$changed"
       done
-    done < <(git diff --name-only --diff-filter=AMR "$from" HEAD -- '*_test.go')
+    done <"$work/tests"
     roots=()
     if [[ -s $changed ]]; then
-      while IFS= read -r r; do roots+=("$r"); done < <(gate -mode pr -min "$min" -changed "$changed" -plan)
+      gate -mode pr -min "$min" -changed "$changed" -plan >"$work/roots"
+      while IFS= read -r r; do roots+=("$r"); done <"$work/roots"
     fi
     if [[ ${#roots[@]} -eq 0 ]]; then
       echo "mutation: the change touches no in-scope code ($scope); nothing to mutate"
@@ -247,10 +260,11 @@ case "$mode" in
         export MUTATION_ONLY=$dir/only.txt
       fi
     fi
-    count=$(gate -mode full -min 70 -plan -budget 630)
+    count=$(gate -mode full -min 70 -plan -budget 480)
+    shards=$(jq -nc --argjson n "$count" '[range(1; $n + 1)]')
     GOBIN=$(cd "$dir" && pwd) go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
     echo "count=$count"
-    echo "shards=$(jq -nc --argjson n "$count" '[range(1; $n + 1)]')"
+    echo "shards=$shards"
     if [[ -n ${MUTATION_ONLY:-} ]]; then
       echo "mutation: since $base: $(wc -l <"$MUTATION_ONLY" | tr -d ' ') package(s), $count shard(s): $(tr '\n' ' ' <"$MUTATION_ONLY")" >&2
     else

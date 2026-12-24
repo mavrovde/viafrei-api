@@ -392,7 +392,7 @@ func releasePleaseFindings(files map[string][]byte, w gatedWorkflow) []string {
 	if ap.If != approveIf {
 		out = append(out, "release-please.yml job approve does not run after a skipped tag job")
 	}
-	if step < 0 || !slices.Contains(needs(ap.Needs), "pull-request") || ap.Permissions["actions"] != "write" || !strings.Contains(approve, approveRun) || !strings.Contains(approve, "for wf in CI Security \"Release checks\"; do") {
+	if step < 0 || !slices.Contains(needs(ap.Needs), "pull-request") || ap.Permissions["actions"] != "write" || !strings.Contains(approve, approveRun) || !strings.Contains(approve, "for wf in CI Security; do") {
 		out = append(out, "release-please.yml does not approve CI and Security on the release pull request")
 	}
 	// The approval script is in the repository, so the job checks it out first.
@@ -577,7 +577,7 @@ func TestReleaseGateIsWired(t *testing.T) {
 		"edge.yml publishes an image (packages: write)":                                  {extra("edge.yml", "    permissions:\n      packages: write\n"), s},
 		"does not approve CI and Security on the release pull request (no step)":         {plant("release-please.yml", approveStep, "echo"), s},
 		"does not approve CI and Security on the release pull request (no approval)":     {plant(approveScript, approveRun, "echo"), s},
-		"does not approve CI and Security on the release pull request (no loop)":         {plant(approveScript, "for wf in CI Security \"Release checks\"; do", "for wf in CI Security; do"), s},
+		"does not approve CI and Security on the release pull request (no loop)":         {plant(approveScript, "for wf in CI Security; do", "for wf in CI; do"), s},
 		"rebuilds a release without first checking that it is not published":             {plant("release.yml", publishedRef, `echo "repos/$GH_REPO"`), s},
 		"rebuilds a release without first checking that :X.Y.Z does not exist":           {plant("release.yml", imageExists, `echo "$IMAGE:$VERSION"`), s},
 		"appends the image section to notes that may already carry it":                   {plant("release.yml", notesOnce, "if false; then"), s},

@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.25.2](https://github.com/mavrovde/viafrei-api/compare/v2.25.1...v2.25.2) (2026-12-24)
+
+
+### Fixed
+
+* **attribution:** the credit line a source's own configuration states is the one shown ([#571](https://github.com/mavrovde/viafrei-api/issues/571)) ([59a7167](https://github.com/mavrovde/viafrei-api/commit/59a71677e0383913008f805cd45d21a5a9e0ed33))
+
+
+### Build and CI
+
+* release checks before the tag, an image minutes after it ([#569](https://github.com/mavrovde/viafrei-api/issues/569)) ([e5f7b26](https://github.com/mavrovde/viafrei-api/commit/e5f7b26737c42f6796d10e3c23ff0cb9d8fb2787))
+
 ## [2.25.1](https://github.com/mavrovde/viafrei-api/compare/v2.25.0...v2.25.1) (2026-12-24)
 
 

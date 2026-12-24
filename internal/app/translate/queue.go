@@ -164,7 +164,12 @@ type Queue struct {
 	// renew are the sentences of messages shown in a translation held from
 	// before, by id, with how many answers showed each; at most
 	// Settings.CoolingMax.
-	renew      map[string]renewal
+	renew map[string]renewal
+	// renewNow is the one in flight that no reader waits for, renewing what
+	// it was handed over as; renewAfter when the next may begin.
+	renewNow   string
+	renewing   renewal
+	renewAfter time.Time
 	earlyJobs  map[string]translation.Job
 	earlyNow   string
 	earlyCalls []time.Time
@@ -230,6 +235,9 @@ func (q *Queue) Enqueue(j translation.Job) Result {
 		q.kick()
 	}
 	if _, ok := q.jobs[id]; ok {
+		if q.renewNow == id {
+			q.renewNow = "" // from now on for this visitor
+		}
 		q.n.Joined++
 		return InFlight
 	}
@@ -261,7 +269,9 @@ func (q *Queue) wait(id string, j translation.Job) {
 // Renew hands over a sentence an answer showed in a translation held from
 // before. It waits until no sentence a reader waits for does, and none no
 // answer has shown may be asked; then the one most answers showed is asked, one
-// at a time, and counts as any other from then on.
+// at a time, and counts as any other from then on. One the translator could
+// not take is put back, and after any that failed none begins for
+// Settings.RetryCool: an outage costs one attempt a pause, not one a sentence.
 func (q *Queue) Renew(j translation.Job) {
 	if _, ok := translation.Routes[j.Lang]; !ok || j.Slots > translation.MaxSlots {
 		return
@@ -275,6 +285,26 @@ func (q *Queue) Renew(j translation.Job) {
 	}
 	q.renew[id] = renewal{job: j, shown: r.shown + 1}
 	q.kick()
+}
+
+// mayRenew is whether a sentence to renew may begin now. Under q.mu.
+func (q *Queue) mayRenew() bool { return len(q.renew) > 0 && !q.now().Before(q.renewAfter) }
+
+// renewed ends the renewal in flight that no reader came to wait for: after
+// one that failed none begins for Settings.RetryCool, and one the translator
+// could not take waits again; true for that one. A refused sentence and one
+// another process holds say nothing about the next. Under q.mu.
+func (q *Queue) renewed(got outcome) bool {
+	id := q.renewNow
+	q.renewNow = ""
+	if got.ok || got.refused || got.stopped || got.retry && !got.down {
+		return false
+	}
+	q.renewAfter = q.now().Add(q.set.RetryCool)
+	if got.down {
+		q.renew[id] = q.renewing
+	}
+	return got.down
 }
 
 // mostShown is the sentence to renew most answers showed, of those shown as
@@ -484,7 +514,7 @@ func (q *Queue) LogStats() {
 // for the sentences no answer has shown and those to renew. Under q.mu.
 func (q *Queue) kick() {
 	early := 0
-	if q.earlyNow != "" || len(q.jobs) == 0 && (len(q.renew) > 0 || len(q.early) > 0 && q.earlyLeft() > 0) {
+	if q.earlyNow != "" || len(q.jobs) == 0 && (q.mayRenew() || len(q.early) > 0 && q.earlyLeft() > 0) {
 		early = 1
 	}
 	for q.running < min(q.set.Workers, len(q.jobs)+early) {
@@ -519,12 +549,13 @@ func (q *Queue) pick() (string, translation.Job, bool) {
 		q.earlyNow = id
 		return id, job, true
 	}
-	id := q.mostShown()
-	job := q.renew[id].job
-	if id != "" {
-		q.wait(id, job)
+	if !q.mayRenew() {
+		return "", translation.Job{}, false
 	}
-	return id, job, id != ""
+	id := q.mostShown()
+	q.renewNow, q.renewing = id, q.renew[id]
+	q.wait(id, q.renewing.job)
+	return id, q.renewing.job, true
 }
 
 // next is the id of order pick takes; empty when none waits. Under q.mu.
@@ -579,7 +610,7 @@ func (q *Queue) work() {
 		if got.wait != "" {
 			q.tally(a, &q.n.Failed, &q.n.EarlyFailed)
 			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", got.wait, "model", got.model, "asks", q.set.WaitAsks)
-			got = outcome{retry: true}
+			got = outcome{retry: true, down: true}
 		}
 
 		q.mu.Lock()
@@ -594,8 +625,9 @@ func (q *Queue) work() {
 				break
 			}
 		}
+		again := q.renewNow == id && q.renewed(got)
 		switch {
-		case got.stopped, got.left:
+		case got.stopped, got.left, again:
 		case got.retry:
 			q.cool(id, q.now().Add(q.set.RetryCool))
 		case got.refused:
@@ -649,9 +681,11 @@ func (q *Queue) cool(id string, until time.Time) {
 type outcome struct {
 	text               string
 	ok, retry, stopped bool
-	left               bool
-	refused            bool
-	wait, model        string
+	// down is a retry because the translator could not take the sentence.
+	down        bool
+	left        bool
+	refused     bool
+	wait, model string
 }
 
 // ensure is the cached translation of the job in lang under its route's
@@ -695,7 +729,8 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 		case !out.OK():
 			q.tally(a, &q.n.Failed, &q.n.EarlyFailed)
 			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", string(out.Reason), "model", step)
-			got = outcome{retry: out.Reason == translation.Busy || out.Reason == translation.Timeout || out.Reason == translation.Unavailable}
+			down := out.Reason == translation.Busy || out.Reason == translation.Timeout || out.Reason == translation.Unavailable
+			got = outcome{retry: down, down: down}
 		case out.Model != translation.ModelVersion(step) || !intact:
 			q.tally(a, &q.n.Refused, &q.n.EarlyRefused)
 			why := "placeholders"

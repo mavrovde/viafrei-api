@@ -3,8 +3,10 @@ package translate_test
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -127,5 +129,93 @@ func TestASentenceInFlightForNobodyIsNotRenewedToo(t *testing.T) {
 	q.Drain(context.Background())
 	if n := q.Counts(); n.EarlyStored != 1 || n.Queued != 0 {
 		t.Errorf("counts %+v", n)
+	}
+}
+
+// TestAnOutageCostsARenewalOneAttemptAPause: while the translator is down one
+// sentence is tried, then none until the pause has passed, and it waits again
+// with the others; a reader's sentence is asked meanwhile. All are renewed once
+// the translator is back.
+func TestAnOutageCostsARenewalOneAttemptAPause(t *testing.T) {
+	for _, reason := range []translation.Reason{translation.Unavailable, translation.Busy, translation.Timeout, translation.Loading} {
+		down, perTry := true, 1
+		s := &stub{answer: func(model, text string) translation.Outcome {
+			if down {
+				return translation.Outcome{Reason: reason}
+			}
+			return echo(model, text)
+		}}
+		set := settings
+		set.CoolingMax = 1000
+		if reason == translation.Loading {
+			perTry = set.WaitAsks
+		}
+		q, clk, log := queue(t, newCache(), s, set)
+		ctx := context.Background()
+		for pause := range 3 {
+			for i := range 500 {
+				q.Renew(job("en", "Satz "+strconv.Itoa(i)))
+			}
+			q.Drain(ctx)
+			if got := len(s.asked()); got != (pause+1)*perTry {
+				t.Fatalf("%s: %d calls after %d pauses", reason, got, pause)
+			}
+			if w := strings.Count(log.String(), "translation_failed"); w != pause+1 {
+				t.Errorf("%s: %d warnings after %d pauses", reason, w, pause)
+			}
+			clk.add(set.RetryCool)
+		}
+		// back, but the pause is not over: only a reader's is asked
+		clk.add(-time.Second)
+		down = false
+		n := len(s.asked())
+		q.Enqueue(job("en", "Gefragt"))
+		q.Drain(ctx)
+		if got := s.asked()[n:]; !slices.Equal(got, []string{"opus-mt-de-en:Gefragt"}) {
+			t.Errorf("%s: asked in the pause: %q", reason, got)
+		}
+		clk.add(time.Second)
+		q.Drain(ctx)
+		if got := len(s.asked()) - n - 1; got != 500 {
+			t.Errorf("%s: %d of 500 renewed once it is back", reason, got)
+		}
+	}
+}
+
+// TestAFailedRenewalPausesTheOthers: an answer that is none pauses the
+// renewals too, its own sentence cooling; a refused one says nothing about the
+// next; and one a reader came to wait for is his: it cools and pauses none.
+func TestAFailedRenewalPausesTheOthers(t *testing.T) {
+	begun, hold := make(chan struct{}, 1), make(chan struct{})
+	for name, c := range map[string]struct {
+		out           translation.Outcome
+		joined        bool
+		calls, cooled int
+	}{
+		"malformed":  {out: translation.Outcome{Reason: translation.Malformed}, calls: 1, cooled: 1},
+		"refused":    {out: translation.Outcome{Model: translation.ModelVersion("opus-mt-de-en"), Text: "[7]"}, calls: 2, cooled: 2},
+		"a reader's": {out: translation.Outcome{Reason: translation.Unavailable}, joined: true, calls: 2, cooled: 1},
+	} {
+		s := &stub{answer: func(string, string) translation.Outcome {
+			if c.joined {
+				begun <- struct{}{}
+				<-hold
+			}
+			return c.out
+		}}
+		q, _, _ := queue(t, newCache(), s, settings)
+		q.Renew(job("en", "Eins"))
+		if c.joined {
+			<-begun
+			q.Renew(job("en", "Zwei"))
+			q.Enqueue(job("en", "Eins"))
+			close(hold)
+		} else {
+			q.Renew(job("en", "Zwei"))
+		}
+		q.Drain(context.Background())
+		if cooled, _ := q.Held(); len(s.asked()) != c.calls || cooled != c.cooled {
+			t.Errorf("%s: asked %q, %d cooling", name, s.asked(), cooled)
+		}
 	}
 }

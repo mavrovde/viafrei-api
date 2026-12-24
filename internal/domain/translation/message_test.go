@@ -304,10 +304,11 @@ func TestTheRowsNamesAreStillMasked(t *testing.T) {
 // is found to be none in work that grows with its length (#105: a scan that
 // joins the rest anew at every word is quadratic). The work is the bytes it
 // allocates, which no load on the machine changes, against those of the same
-// text planned as one: about the same, and 1.9 to 3.5 times as many with a
+// text planned as one: 1.2 to 1.45 times as many (the race detector drops
+// pooled buffers at random), and 1.9 to 3.5 times with a
 // scan that reads the rest as phrases at every word.
 func TestALongLineIsPlannedInTime(t *testing.T) {
-	const words, most = 300, 1.4
+	const words, most = 300, 1.6
 	text := "A3 " + strings.Repeat("Wort ", words) + ", gesperrt, frei"
 	allocated := func(plan func() translation.Plan) float64 {
 		var before, after runtime.MemStats

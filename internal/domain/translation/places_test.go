@@ -61,6 +61,8 @@ func TestATwoDigitYearIsPartOfItsDate(t *testing.T) {
 		"Hang rutscht bis 16.01.26.":                  "Hang rutscht bis [1].",
 		"Hang rutscht ab Fr, 16.01.26, 8:30 Uhr früh": "Hang rutscht ab [1] früh",
 		"Hang rutscht bis 16.01.2026":                 "Hang rutscht bis [1]",
+		"Hang rutscht im Abschnitt 1.2.10":            "Hang rutscht im Abschnitt [1]",
+		"Hang rutscht im Abschnitt 1.2.10.3.":         "Hang rutscht im Abschnitt [1].",
 		"Hang rutscht am 16.01. 26 Mal":               "Hang rutscht am [1] [2] Mal",
 		"Hang rutscht 16.01.20:00 Uhr":                "Hang rutscht [1][2]",
 	} {
@@ -77,6 +79,10 @@ func TestATwoDigitYearIsPartOfItsDate(t *testing.T) {
 	got, _, ok := short.Assemble(map[string]string{short.Sentences[0].Key: "Slope slipping until [1]"})
 	if !ok || got != "Slope slipping until 16/01/2026" {
 		t.Errorf("shown %q %v", got, ok)
+	}
+	section := translation.TextPlanOf("Hang rutscht im Abschnitt 1.2.10", "en", nil)
+	if got, _, ok := section.Assemble(map[string]string{section.Sentences[0].Key: "Slope slipping in section [1]"}); !ok || got != "Slope slipping in section 1.2.10" {
+		t.Errorf("a section shown %q %v", got, ok)
 	}
 	if got, ok := translation.TemplateOf("gesperrt, bis 16.01.26, 08:00 Uhr", "en"); !ok || got != "Closed, until 16/01/2026, 08:00" {
 		t.Errorf("by the table %q %v", got, ok)

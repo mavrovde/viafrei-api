@@ -146,15 +146,14 @@ var (
            case when e.feed_key = any($10::text[]) and e.closure_starts_at >= $3::timestamptz and e.closure_ends_at is not null and (regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(coalesce((select string_agg(v #>> '{}', ' ') from jsonb_path_query(e.payload, '$.situationRecord[*].generalPublicComment[*].comment.values.value."#text"') v), ''), '(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*sperrung', ' ', 'gi'), '(?<![A-Za-zÄÖÜäöüß])(?<!(?:und|oder|sowie)\s+(?:(?:der|die|das|den)\s+)?)(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*(?:\s*(?:und|oder|sowie)\s*(?:(?:der|die|das|den)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*)*(?:\s+(?:ist|sind|wird|werden|teilweise|zeitweise|jeweils|abschnittsweise|einseitig|kurzzeitig))*\s+gesperrt', ' ', 'gi'), '(?:voll)?sperrung(?:\s*/\s*[A-Za-zÄÖÜäöüß]+)?\s+(?:nur\s+)?(?:(?:des|der|von|einer|eines|zweier|für\s+den|für\s+die)\s+)?(?:(?:link|recht|mittler|äußer|inner|erst|zweit|dritt)(?:en|er|es|e)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*', ' ', 'gi'), '(?:^|(?<=[.;:!?\n]))\s*?(?:(?:der|die|das)\s+)?(?:(?:link|recht|mittler|äußer|inner|erst|zweit|dritt)(?:en|er|es|e)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*(?:\s*(?:,|und|oder|sowie)\s*(?:(?:der|die|das)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*)*(?:\s+(?:der|des)(?:\s+[A-Za-zÄÖÜäöüß]+){1,3})?\s+(?:ist|sind|wird|werden|bleibt|bleiben)\s(?:(?!(?<![A-Za-zÄÖÜäöüß])(?:ist|sind|wird|werden|bleibt|bleiben|(?:und|oder|sowie)\s+(?:der|die|das))(?![A-Za-zÄÖÜäöüß]))(?:[^.;,\n]|[0-9]\.|,(?!\s*(?:der|die|das)\s)))*?gesperrt', ' ', 'gi'), '(?:halb|ein)seitig[A-Za-zÄÖÜäöüß]*\s+(?:gesperrt|sperrung)', ' ', 'gi'), 'sperrung\s+(?:ist\s+|wurde\s+|wird\s+)?(?:aufgehoben|beendet)', ' ', 'gi'), '(?:nicht|kein[A-Za-zÄÖÜäöüß]*)\s+(?:mehr\s+)?(?:gesperrt|sperrung)', ' ', 'gi'), 'für\s+(?:(?:kraft)?fahrzeuge|lkw|lastkraftwagen|lastwagen)\s+(?:mit\s+(?:einem\s+)?(?:zul[äa]ssigen\s+)?gesamtgewicht\s+)?(?:über|ab|von)\s+[0-9]+(?:[,.][0-9]+)?\s*t(?![A-Za-zÄÖÜäöüß])\s+gesperrt', ' ', 'gi'), '(?:gesperrt|sperrung)\s+für\s+(?:(?:kraft)?fahrzeuge|lkw|lastkraftwagen|lastwagen)\s+(?:mit\s+(?:einem\s+)?(?:zul[äa]ssigen\s+)?gesamtgewicht\s+)?(?:über|ab|von)\s+[0-9]+(?:[,.][0-9]+)?\s*t(?![A-Za-zÄÖÜäöüß])', ' ', 'gi') ~* 'gesperrt|sperrung'
            or (jsonb_path_exists(e.payload, '$.situationRecord[*].roadOrCarriagewayOrLaneManagementType."#text" ? (@ == "roadClosed" || @ == "carriagewayClosures")')
                and not coalesce((select string_agg(v #>> '{}', ' ') from jsonb_path_query(e.payload, '$.situationRecord[*].generalPublicComment[*].comment.values.value."#text"') v), '') ~* 'gesperrt|sperrung')) then e.closure_ends_at end as closure_ahead_to,
-           `+twinOf("e.payload", "$14", "$15")+` as twin_of,
+           `+twinOf("e.payload", "$14", "$15", "$4::text[]")+` as twin_of,
            case when $6::float8 is null then null
                 else ST_Distance(e.geom::geography, ST_SetSRID(ST_MakePoint($6::float8, $7::float8), 4326)::geography)::int end as distance_m
     
     from road_events e
     where e.deleted_at is null and e.closed_at is null
       and e.road_number = any($1::text[])
-      and e.feed_key = any($4::text[])
-      and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+      and `+messagesGiven("e", "$4::text[]")+`
       and (e.overall_start is null or e.overall_start <= $3::timestamptz)
       and (e.overall_end is null or e.overall_end >= $2::timestamptz)
       and (e.valid_windows is null or e.valid_windows && tstzrange($2::timestamptz, $3::timestamptz, '[]'))
@@ -236,9 +235,12 @@ var (
                from jsonb_path_query(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)
               group by 1
            ) v) as detour_via,
-         jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') as detour_vehicles
+         jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') as detour_vehicles,
+         (select array_agg(distinct m0.feed_key order by m0.feed_key) from m0
+            join unnest($16::text[], $17::text[], $18::text[]) c(f, o, b) on c.f = m0.feed_key and c.o = p.feed_key
+           where c.b <> 'place' and m0.publication_id = p.publication_id or c.b <> 'id' and m0.twin_of = p.publication_id) as copied_by
   from page p
-  join road_events x on x.id = p.id and x.deleted_at is null and coalesce(x.confidentiality, 'noRestriction') = 'noRestriction'
+  join road_events x on x.id = p.id and x.deleted_at is null and `+messageFree("x")+`
   cross join lateral (select x.payload #> '{}' as p offset 0) dp
   left join lateral (`+recordTold("x", "dp.p", "$2::timestamptz")+`) told on true
   cross join lateral (
@@ -339,8 +341,7 @@ var (
              ) as rn
         from road_events e
         cross join lateral (select (select x from unnest(e.valid_windows) x where (upper_inf(x) or upper(x) > $3::timestamptz) and lower(x) <= $4::timestamptz order by (upper_inf(x) or upper(x) > $3::timestamptz) desc, lower(x) limit 1) as x) w
-       where e.deleted_at is null and e.feed_key = any($1::text[]) and e.closed_at is null and e.road_number = any($2::text[])
-         and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+       where e.deleted_at is null and `+messagesGiven("e", "$1::text[]")+` and e.closed_at is null and e.road_number = any($2::text[])
          and case
                when e.feed_key = any($6::text[]) then
                  e.event_type = any(array['generalNetworkManagement', 'reroutingManagement', 'reroutingManagementEnhanced']::text[])

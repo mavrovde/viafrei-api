@@ -377,12 +377,12 @@ func SafetyWordOf(texts []*string) SafetyWord {
 	return WordNone
 }
 
-// rampLine is a location line naming a ramp: "Auffahrt auf die A9: …",
-// "Abfahrt von der A92: …", "Von Auffahrt auf …".
+// rampLine is a location line naming a ramp: "Auffahrt auf die A97: …",
+// "Abfahrt von der A97: …", "Von Auffahrt auf …".
 var rampLine = regexp.MustCompile(`^(von )?(auffahrt|abfahrt|ausfahrt|zufahrt|anschlussstelle gesperrt)\b`)
 
-// carriagewayLine is a location line naming the carriageway: "A45: Hagen ->
-// Gießen, zwischen …", "Von A9: …".
+// carriagewayLine is a location line naming the carriageway: "A97: Musterau ->
+// Testheim, zwischen …", "Von A97: …".
 var carriagewayLine = regexp.MustCompile(`^(von )?a ?\d{1,3}[a-z]?: `)
 
 var ausRichtung = regexp.MustCompile(`\(aus richtung `)

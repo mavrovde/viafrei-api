@@ -14,7 +14,7 @@ import (
 const unavailableSentence = "its data is unavailable, which is not the same as no data"
 
 // TestAParkingAnswerSaysASwitchedOffFamilyIsUnavailable: the partial
-// warning of the parking list, the motorway's parking and the place
+// warning, which no licence case has, of the parking list, the motorway's parking and the place
 // overview says that a switched-off family's data is unavailable, and says
 // no such thing when none is switched off.
 func TestAParkingAnswerSaysASwitchedOffFamilyIsUnavailable(t *testing.T) {
@@ -23,7 +23,7 @@ func TestAParkingAnswerSaysASwitchedOffFamilyIsUnavailable(t *testing.T) {
 	partial := func(off bool) map[string]string {
 		t.Helper()
 		f := everyAnswer()
-		f.parking.Partial, f.overview.Partial = true, true
+		f.parking.Partial, f.overview.Partial = true, true // withheld beside it
 		if off {
 			f.parking.Unavailable = []string{"src-delta-parking"}
 			f.overview.Parking.Unavailable = []string{"src-delta-parking"}
@@ -46,10 +46,10 @@ func TestAParkingAnswerSaysASwitchedOffFamilyIsUnavailable(t *testing.T) {
 	}
 	on, off := partial(false), partial(true)
 	for _, target := range targets {
-		if on[target] == "" || strings.Contains(on[target], unavailableSentence) {
+		if on[target] != "" {
 			t.Errorf("%s with nothing switched off: %q", target, on[target])
 		}
-		if !strings.HasPrefix(off[target], on[target]) || !strings.HasSuffix(off[target], unavailableSentence+".") {
+		if !strings.HasSuffix(off[target], unavailableSentence+".") || strings.Contains(off[target], "licence terms") {
 			t.Errorf("%s with a family switched off: %q", target, off[target])
 		}
 	}

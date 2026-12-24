@@ -194,8 +194,7 @@ select road_ref_key(e.road_number), e.feed_key,
 from road_events e
 left join fresh r on r.feed_key = e.feed_key
 where e.deleted_at is null and e.road_number is not null
-  and e.feed_key = any((`+ruledFamilies("$1::text[]")+`)::text[])
-  and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+  and `+messagesGiven("e", "$1::text[]")+`
   and (e.closed_at is null or e.closed_at >= $2::timestamptz - make_interval(days => $3::int4))
   and (e.overall_end is null or e.overall_end >= $2::timestamptz - make_interval(days => $3::int4))
 group by 1, 2`, "text[]", "timestamptz", "int4", "float8")

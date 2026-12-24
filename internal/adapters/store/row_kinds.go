@@ -37,7 +37,7 @@ var rowTables = []rowTable{
 	rowsOfTable("lorry_ivm", access.RowsLorry+"ivm", openRowOf("lorry_ivm")),
 	rowsOfTable("lorry_hb", access.RowsLorry+"hb", openRowOf("lorry_hb")),
 	rowsOfTable("lorry_city", access.RowsLorry+"city", openRowOf("lorry_city")),
-	rowsOfTable("lorry_long_network", access.RowsLongLorry, `s.source_ref in (select r.source_feed from lorry_long_network r where r.closed_at is null)`),
+	rowsOfTable("lorry_long_network", access.RowsLongLorry, openRowOf("lorry_long_network")),
 	newRowTable("road_context_features", []string{access.RowsBorderCrossing, access.RowsMotorwayDetour}, `select c.kind from (select distinct c.source_feed, c.kind from road_context_features c
                  where c.closed_at is null and c.kind in ('`+access.RowsBorderCrossing+`', '`+access.RowsMotorwayDetour+`')) c where c.source_feed = s.source_ref`),
 	rowsOfTable("bw_detours", access.RowsMotorwayDetour, sourceIn("bw_detours")),

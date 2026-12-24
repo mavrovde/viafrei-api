@@ -5,12 +5,14 @@ package store_test
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // streetsSeed plants open addresses around (-25, 72): Lindenufer 40 m and
@@ -47,6 +49,25 @@ func TestTheNearestStreetOfEachPointIsRead(t *testing.T) {
 	got, err = st.StreetsNear(bounded(t), nil, nil, 150)
 	if err != nil || len(got) != 0 {
 		t.Errorf("nothing asked %v %v", got, err)
+	}
+}
+
+// TestTheNamesNearAPointAreRead: of the words asked, an open address's street
+// within the metres of a street, and a quarter within those of a place, by
+// their published spelling; none farther, closed, of another kind or not asked.
+func TestTheNamesNearAPointAreRead(t *testing.T) {
+	st, _ := private(t, streetsSeed, `insert into public.gazetteer_places (kind, name, name_norm, geom, source_id, external_id, closed_at) values
+   ('city', 'Süderkoog', 'suderkoog', st_setsrid(st_makepoint(-25, 72.05), 4326)::geography, 'geonames', 'names-near-1', null),
+   ('city', 'Fernkoog', 'fernkoog', st_setsrid(st_makepoint(-25, 73), 4326)::geography, 'geonames', 'names-near-2', null),
+   ('city', 'Altkoog', 'altkoog', st_setsrid(st_makepoint(-25, 72.05), 4326)::geography, 'geonames', 'names-near-3', now()),
+   ('stop', 'Haltkoog', 'haltkoog', st_setsrid(st_makepoint(-25, 72.05), 4326)::geography, 'geonames', 'names-near-4', null)`)
+	got, err := st.NamesNear(bounded(t), translation.Point{Lat: 72, Lon: -25}, []string{"Lindenufer", "Altweg", "Fernweg", "Süderkoog", "Fernkoog", "Altkoog", "Haltkoog"}, 150, 10000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"Lindenufer", "Süderkoog"}) {
+		t.Errorf("near %q", got)
 	}
 }
 

@@ -31554,13 +31554,13 @@
      "origin": "road_event",
      "kind": "roadworks",
      "eventType": null,
-     "what": "A5 | Frankfurt-Westkreuz - Frankfurt-Niederrad",
+     "what": "A5 | Frankfurt-Testkreuz - Frankfurt-Musterrad",
      "road": "A5",
      "subtitle": "Kassel -> Basel",
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "Fahrbahn zwischen Frankfurt-Westkreuz und Frankfurt-Niederrad gesperrt.",
+     "detail": "Fahrbahn zwischen Frankfurt-Testkreuz und Frankfurt-Musterrad gesperrt.",
      "origins": [],
      "lat": 50.1,
      "lon": 8.600999999999999
@@ -31573,11 +31573,11 @@
    "bothDirections": false,
    "item": {
     "road": "A5",
-    "section": "Frankfurt-Westkreuz - Frankfurt-Niederrad",
+    "section": "Frankfurt-Testkreuz - Frankfurt-Musterrad",
     "direction": "Kassel → Basel",
     "nearStreet": null,
     "junction": null,
-    "note": "Fahrbahn zwischen Frankfurt-Westkreuz und Frankfurt-Niederrad gesperrt.",
+    "note": "Fahrbahn zwischen Frankfurt-Testkreuz und Frankfurt-Musterrad gesperrt.",
     "noteAuthors": [
      "mobilithek_nms_events"
     ]
@@ -31586,8 +31586,8 @@
     "A5",
     "Basel",
     "Frankfurt am Main",
-    "Frankfurt-Niederrad",
-    "Frankfurt-Westkreuz",
+    "Frankfurt-Musterrad",
+    "Frankfurt-Testkreuz",
     "Kassel"
    ]
   },
@@ -32080,7 +32080,7 @@
   },
   {
    "name": "both directions folded",
-   "place": "Eschborn",
+   "place": "Beispieldorf",
    "events": [
     {
      "key": "nms_events:s13#p13",
@@ -32088,13 +32088,13 @@
      "origin": "road_event",
      "kind": "roadworks",
      "eventType": null,
-     "what": "A66 | Eschborn - Frankfurt-Höchst",
+     "what": "A66 | Beispieldorf - Frankfurt-Muster",
      "road": "A66",
      "subtitle": "Wiesbaden -> Frankfurt",
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
+     "detail": "Fahrbahn gesperrt zwischen Beispieldorf und Frankfurt-Muster.",
      "origins": [],
      "lat": 50.1,
      "lon": 8.6001
@@ -32105,13 +32105,13 @@
      "origin": "road_event",
      "kind": "roadworks",
      "eventType": null,
-     "what": "A66 | Eschborn - Frankfurt-Höchst",
+     "what": "A66 | Beispieldorf - Frankfurt-Muster",
      "road": "A66",
      "subtitle": "Frankfurt -> Wiesbaden",
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
+     "detail": "Fahrbahn gesperrt zwischen Beispieldorf und Frankfurt-Muster.",
      "origins": [],
      "lat": 50.1,
      "lon": 8.6002
@@ -32124,19 +32124,19 @@
    "bothDirections": true,
    "item": {
     "road": "A66",
-    "section": "Eschborn - Frankfurt-Höchst",
+    "section": "Beispieldorf - Frankfurt-Muster",
     "direction": null,
     "nearStreet": null,
     "junction": null,
-    "note": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
+    "note": "Fahrbahn gesperrt zwischen Beispieldorf und Frankfurt-Muster.",
     "noteAuthors": [
      "mobilithek_nms_events"
     ]
    },
    "names": [
     "A66",
-    "Eschborn",
-    "Frankfurt-Höchst"
+    "Beispieldorf",
+    "Frankfurt-Muster"
    ]
   },
   {
@@ -32149,7 +32149,7 @@
      "origin": "autobahn",
      "kind": "closure",
      "eventType": null,
-     "what": "A7 Kassel-Nord",
+     "what": "A7 Kassel-Muster",
      "road": "A7",
      "subtitle": "Hannover -> Würzburg",
      "placeText": null,
@@ -32165,7 +32165,7 @@
    "streetAsks": [],
    "streets": {},
    "junctions": {
-    "autobahn:s15#p15": "Kassel-Nord"
+    "autobahn:s15#p15": "Kassel-Muster"
    },
    "bothDirections": false,
    "item": {
@@ -32173,7 +32173,7 @@
     "section": null,
     "direction": "Hannover → Würzburg",
     "nearStreet": null,
-    "junction": "Kassel-Nord",
+    "junction": "Kassel-Muster",
     "note": null,
     "noteAuthors": []
    },
@@ -32181,7 +32181,7 @@
     "A7",
     "Hannover",
     "Kassel",
-    "Kassel-Nord",
+    "Kassel-Muster",
     "Würzburg"
    ]
   },
@@ -32336,7 +32336,7 @@
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "Sanierung über 9,916 km - AK Aachen - __TB 001 FR D - FR D",
+     "detail": "Sanierung über 8,916 km - AK Musterau - __TB 001 FR D - FR D",
      "origins": [],
      "lat": 50.1,
      "lon": 8.619
@@ -32353,7 +32353,7 @@
     "direction": null,
     "nearStreet": null,
     "junction": null,
-    "note": "Sanierung über 9,9 km - AK Aachen",
+    "note": "Sanierung über 8,9 km - AK Musterau",
     "noteAuthors": [
      "mobilithek_nms_events"
     ]
@@ -32378,7 +32378,7 @@
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "Fahrbahnerneuerung in der IngelheimerStraße. Auftraggeber: Stadt Mainz, Tel.: 06131 12345, info@example.org",
+     "detail": "Fahrbahnerneuerung in der TestheimerStraße. Auftraggeber: Stadt Musterstadt, Tel.: 0000 12345, info@example.org",
      "origins": [],
      "lat": 50.1,
      "lon": 8.62
@@ -32395,7 +32395,7 @@
     "direction": null,
     "nearStreet": null,
     "junction": null,
-    "note": "Fahrbahnerneuerung in der Ingelheimer Straße.",
+    "note": "Fahrbahnerneuerung in der Testheimer Straße.",
     "noteAuthors": [
      "mobilithek_nms_events"
     ]
@@ -32420,7 +32420,7 @@
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "Lerchenstra?e gesperrt. Gro?e Umleitung.",
+     "detail": "Musterstra?e gesperrt. Gro?e Umleitung.",
      "origins": [],
      "lat": 50.1,
      "lon": 8.621
@@ -32437,7 +32437,7 @@
     "direction": null,
     "nearStreet": null,
     "junction": null,
-    "note": "Lerchenstraße gesperrt. Große Umleitung.",
+    "note": "Musterstraße gesperrt. Große Umleitung.",
     "noteAuthors": [
      "mobilithek_nms_events"
     ]
@@ -32542,7 +32542,7 @@
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten - A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten",
+     "detail": "A52 von Mustern nach Testheim-Süd Beschilderungsarbeiten - A52 von Mustern nach Testheim-Süd Beschilderungsarbeiten",
      "origins": [],
      "lat": 50.1,
      "lon": 8.623999999999999
@@ -32559,7 +32559,7 @@
     "direction": null,
     "nearStreet": null,
     "junction": null,
-    "note": "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten",
+    "note": "A52 von Mustern nach Testheim-Süd Beschilderungsarbeiten",
     "noteAuthors": [
      "mobilithek_nms_events"
     ]
@@ -32584,7 +32584,7 @@
      "placeText": null,
      "referentFrom": null,
      "referentTo": null,
-     "detail": "STR_Einbahnstraße_Bischofsweg_Richtung_Osten - 5103027A - xx_BP 4.0 beide FR",
+     "detail": "STR_Einbahnstraße_Musterweg_Richtung_Osten - 9900001A - xx_BP 4.0 beide FR",
      "origins": [],
      "lat": 50.1,
      "lon": 8.625
@@ -32601,7 +32601,7 @@
     "direction": null,
     "nearStreet": null,
     "junction": null,
-    "note": "Einbahnstraße Bischofsweg Richtung Osten - beide FR",
+    "note": "Einbahnstraße Musterweg Richtung Osten - beide FR",
     "noteAuthors": [
      "mobilithek_nms_events"
     ]

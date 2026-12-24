@@ -130,7 +130,7 @@ func IsRoadEntryRecordNumber(segment string) bool {
 }
 
 // internalID reads the words out of an internal id ("STR_Einbahnstraße_
-// Bischofsweg" is "Einbahnstraße Bischofsweg"); ok false when the token is
+// Musterweg" is "Einbahnstraße Musterweg"); ok false when the token is
 // no id, words "" when the id has none.
 func internalID(token string) (words string, ok bool) {
 	if !internalIDToken.MatchString(token) {
@@ -162,7 +162,7 @@ func repairReplacement(text string) (string, bool) {
 var streetWords = []string{"Straße", "Strasse", "Str.", "Weg", "Platz", "Allee", "Gasse", "Ring", "Damm", "Ufer", "Chaussee", "Brücke", "Markt", "Steig", "Pfad", "Graben", "Wall"}
 
 // splitGlued splits a street word glued to the name before it: an
-// adjective form stands apart ("Ingelheimer Straße"), a noun joins in lower
+// adjective form stands apart ("Testheimer Straße"), a noun joins in lower
 // case ("Bismarckstraße"). The platform's pattern
 // (\p{L}*?)(\p{Ll})(word)(?=$|[^\p{L}]) is read left to right: a match
 // starts where the letters before the word begin (not before the last

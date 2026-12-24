@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // What the motorway operator plans or recommends on a motorway, as the
@@ -41,6 +42,8 @@ type EntryFacts struct {
 	Management                               []string
 	WorksType                                *string
 	Ends                                     []LatLon
+	// WorksTypeTranslation is WorksType as Plan's texts are translated.
+	WorksTypeTranslation *translation.Result
 }
 
 // factNumber is a fact's number: a JSON number, or a string that is one.
@@ -360,6 +363,8 @@ func (r Register) pointOf(code int) (ll, bool) {
 // name verbatim; MoreWindows how many windows follow the one given.
 type Plan struct {
 	Road, Family, ID string
+	// Origins are the authors a relay names by the publication (RelayedFrom).
+	Origins          []string
 	Where            *string
 	From, To         *time.Time
 	Now              bool
@@ -371,6 +376,9 @@ type Plan struct {
 	Place            Placement
 	What             What
 	Direction        PlanDirection
+	// Where and Title in the message language asked; nil when none is asked
+	// or the source may not be translated.
+	WhereTranslation, TitleTranslation *translation.Result
 }
 
 // MotorwayPlans is one motorway's switched strategies and plans: More the
@@ -406,7 +414,7 @@ func MotorwayPlansOf(rows []StrategyRow, stale []SourceCheck, reg *Register) Mot
 		if answers.Of(r.Family).Strategy || !plansOnly(answers.Of(r.Family)) {
 			continue
 		}
-		p := Plan{Road: r.Road, Family: r.Family, ID: r.SourceID + "#" + r.PublicationID, Where: PlanWhereOf(r.Section, r.Name, r.Road),
+		p := Plan{Road: r.Road, Family: r.Family, Origins: RelayedFrom(r.Family, r.PublicationID), ID: r.SourceID + "#" + r.PublicationID, Where: PlanWhereOf(r.Section, r.Name, r.Road),
 			From: r.WindowFrom, To: r.WindowTo, Now: r.NowInForce, EventType: r.EventType, Title: r.Name, Facts: EntryFactsOf(r.Facts)}
 		if r.Lat != nil && r.Lon != nil {
 			p.At = &LatLon{Lat: *r.Lat, Lon: *r.Lon}

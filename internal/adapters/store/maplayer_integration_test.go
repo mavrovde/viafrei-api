@@ -25,7 +25,7 @@ var mapSeed = []string{
 	 values (now() - interval '1 minute', 'A99', 'closure', 'f1', 'A99 / A8 | Vollsperrung', 'München -> Salzburg', null, null, 'SRID=4326;POINT(11.8 48.2)'::geography, '48.2,11.8,48.21,11.8',
 	         jsonb_build_object('description', jsonb_build_array('Vollsperrung'), 'isBlocked', 'true', 'startTimestamp', to_char((now() - interval '1 day') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
 	         decode(md5('f1'), 'hex'), 'autobahn'),
-	        (now() - interval '1 minute', 'A99', 'warning', 'j1', 'A99 | AS Haar - AS Ottobrunn', 'München -> Salzburg', 'STATIONARY_TRAFFIC', 1200, 'SRID=4326;POINT(11.6 48.1)'::geography, '48.1,11.6,48.2,11.6',
+	        (now() - interval '1 minute', 'A99', 'warning', 'j1', 'A99 | AS Musterau - AS Testheim', 'München -> Salzburg', 'STATIONARY_TRAFFIC', 1200, 'SRID=4326;POINT(11.6 48.1)'::geography, '48.1,11.6,48.2,11.6',
 	         jsonb_build_object('description', jsonb_build_array('Stau')), decode(md5('j1'), 'hex'), 'autobahn'),
 	        (now() - interval '1 minute', 'A8', 'roadworks', 'r8', 'A8 | Baustelle', 'München -> Stuttgart', null, null, 'SRID=4326;POINT(11.4 48.2)'::geography, '48.2,11.4,48.21,11.4',
 	         jsonb_build_object('description', jsonb_build_array('Baustelle'), 'isBlocked', 'false', 'startTimestamp', to_char((now() - interval '1 day') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),

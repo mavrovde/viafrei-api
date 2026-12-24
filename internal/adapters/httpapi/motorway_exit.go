@@ -31,7 +31,7 @@ type ExitWaySituation struct {
 	ID        string   `json:"id" doc:"The situation's id (the first of its copies)."`
 	Copies    []string `json:"copies" doc:"Every id the row stands for: a closure or roadworks message the publisher sends once per direction or point is one row, as the platform's page folds it (same kind, blocking, stretch, words and scope)."`
 	Kind      string   `json:"kind" enum:"closure,roadworks,jam,warning" doc:"Roadworks the publisher marks as blocking the road are roadworks with blocked true, listed with the closures."`
-	Title     *string  `json:"title" nullable:"true" doc:"The publisher's title, as sent."`
+	Title     *string  `json:"title" nullable:"true" doc:"The publisher's title, as sent, in German: the road operator permits no translation, so kind says in the page language what it is."`
 	Blocked   bool     `json:"blocked" doc:"Roadworks the publisher marks as blocking the road."`
 	AheadM    int      `json:"aheadM" doc:"Where it lies along the road from the junction in this carriageway's direction of travel, in metres: positive ahead of the junction, negative before it."`
 	DistanceM int      `json:"distanceM" minimum:"0" doc:"The same distance without its sign."`
@@ -150,11 +150,15 @@ func registerMotorwayExit(api huma.API, s *server, op huma.Operation) {
 			s.log.WarnContext(ctx, "the road operator's lists of a motorway exit did not answer; they read as unread", "requestId", RequestIDFrom(ctx), "road", a.Road, "error", a.LiveFailed)
 			noteDegraded(ctx)
 		}
-		w := s.whereaboutsRead(ctx, pageWhereabouts{fams: a.Meta.Families, partial: a.Meta.Partial}, a.Whereabouts, a.WhereaboutsFailed)
+		page := pageWhereabouts{fams: a.Meta.Families, partial: a.Meta.Partial}
+		if a.Meta.Unanswered {
+			page.silent = []string{unansweredDetail}
+		}
+		w := s.whereaboutsRead(ctx, page, a.Whereabouts, a.WhereaboutsFailed)
 		return &MotorwayExitOutput{CacheControl: noStore, Body: MotorwayExitEnvelope{
 			Data: MotorwayExitData{Road: a.Road, Exit: *exitRef(a.Register, a.Exit), Live: string(a.Ways.Live), AroundM: roads.ExitAroundM, NextWithinM: roads.ExitNextM,
 				Ways: []ExitWay{exitWay(a.Register, a.Ways.Pos), exitWay(a.Register, a.Ways.Neg)}, Whereabouts: w.data, Interchange: exitInterchange(a.Interchange)},
-			Meta: s.dataMeta(ctx, w.fams, a.Meta.At, w.partial || w.unread, w.detail()), Links: s.selfLink(ctx)}}, nil
+			Meta: w.meta(ctx, s, a.Meta.At), Links: s.selfLink(ctx)}}, nil
 	})
 }
 

@@ -271,14 +271,14 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 		data.Needs = &needs
 	}
 	var details []string
-	if a.Meta.Partial {
-		details = append(details, partialDetail)
+	if a.Meta.Unanswered {
+		details = append(details, unansweredDetail)
 	}
 	if missingPart(a.Parts) {
 		details = append(details, partDetail)
 		noteDegraded(ctx)
 	}
-	meta := NearbyMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, len(details) > 0, strings.Join(details, " ")), Parts: []NearbyPartStatus{}}
+	meta := NearbyMeta{DataMeta: unanswered(s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), details...), Parts: []NearbyPartStatus{}}
 	for _, r := range a.Parts {
 		meta.Parts = append(meta.Parts, NearbyPartStatus{Part: string(r.Part), Status: string(r.Status), ProblemType: s.partProblem(ctx, r)})
 	}

@@ -21,6 +21,7 @@ func (f *fakeFeatures) Facilities(ctx context.Context, key access.Record, q tran
 		f.gotKey, f.gotFacil = key, q
 		f.facilCalls++
 		f.gotLang, _ = features.LanguageOf(ctx)
+		f.gotMsgLang, _ = features.MessageLanguageOf(ctx)
 	})
 	time.Sleep(f.facilDelay[q.StationID])
 	if err, ok := f.facilErr[q.StationID]; ok {
@@ -111,6 +112,10 @@ func TestFacilitiesAnswer(t *testing.T) {
 	if do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities?lang=en", bearer); f.gotLang != "en" {
 		t.Errorf("lang not asked: %q", f.gotLang)
 	}
+	// Where a unit is, is its publisher's text: any of the site's languages.
+	if do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities?lang=tr", bearer); f.gotLang != "en" || f.gotMsgLang != "tr" {
+		t.Errorf("tr: answered %q, messages %q", f.gotLang, f.gotMsgLang)
+	}
 	// meta.language is the language the texts were asked in, the
 	// default's when none is asked.
 	for q, want := range map[string]string{"?lang=de": "de", "?lang=en": "en", "": "en"} {
@@ -118,7 +123,7 @@ func TestFacilitiesAnswer(t *testing.T) {
 			t.Errorf("%q: meta.language %v, want %s", q, meta["language"], want)
 		}
 	}
-	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities?lang=fr", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities?lang=xx", bearer), 400, "invalid-parameter")
 	if do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities", bearer); f.gotFacil.Limit != 20 || f.gotLang != "" {
 		t.Errorf("default %+v", f.gotFacil)
 	}

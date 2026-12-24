@@ -24,7 +24,7 @@ import (
 // from has a changed row (referenceProbe) or the last read is
 // db.reference_versions_ttl old.
 var referenceVersions = named("api_reference_versions", `
-with `+sourceCTE(true)+`,
+with `+sourceCTE(srcFreshness)+`,
 lic as (`+licenceRows+`)
 select 'r', '', md5(concat_ws('|',
   (select string_agg(t::text, ',' order by t::text) from (
@@ -63,7 +63,7 @@ func rowVersions(t string) string {
 // registerProbe is a digest of the row versions of every table the source
 // families of the register are read from (sourceCTE: the feed catalogue, the
 // registered sources, the register and the source rules), of the sources'
-// own facts (factsDigest) and of the definitions of the views
+// own facts (factsVersions) and of the definitions of the views
 // in between (their rewrite rows: a view replaced has a new one), so a
 // register read that would read the same rows is not run again.
 var registerProbe = `md5(concat_ws('|',
@@ -71,7 +71,7 @@ var registerProbe = `md5(concat_ws('|',
   ` + rowVersions("ingestor.sources") + `,
   ` + rowVersions("source_register") + `,
   ` + rowVersions("source_rules") + `,
-  ` + factsDigest + `,
+  ` + factsVersions + `,
   (select string_agg(c.relname || ':' || r.xmin::text, ',' order by c.relname, r.oid)
      from pg_rewrite r join pg_class c on c.oid = r.ev_class join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname = any(array['contract_sources', 'registered_sources', 'contract_source_rules', 'contract_source_domains']))))`

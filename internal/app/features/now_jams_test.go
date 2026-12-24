@@ -53,7 +53,7 @@ func TestJamsTileCountsTheCities(t *testing.T) {
 	j := a.Tiles[0]
 	if j.Outcome != live.OutcomeOK || !j.Jams.Current || j.Jams.Cities[0].Count != 1 || j.Jams.Cities[1].Count != 1 || !j.Jams.RVWD ||
 		!slices.Equal(f.policeFamilies, []string{"nms_events", "traffic_bw"}) || !slices.Equal(f.placeFamilies, []string{"bkg_gvisys"}) || !f.motorwayAsked ||
-		!slices.Equal(j.Sources, []string{"nms_events", "traffic_bw", "autobahn", "bkg_gvisys"}) || !slices.Equal(j.Missing, []string{"traffic_sh"}) ||
+		!slices.Equal(j.Sources, []string{"nms_events", "traffic_bw", "autobahn", "bkg_gvisys"}) || len(j.Missing) != 0 || !a.Meta.Partial || a.Meta.Unanswered ||
 		!j.Seen.At.Equal(checked) || j.Seen.StaleAfter != 30*time.Minute {
 		t.Fatalf("%+v", j)
 	}

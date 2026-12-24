@@ -53,18 +53,22 @@ type LorryRule struct {
 	Value         *float64 `json:"value" nullable:"true" doc:"The figure, as published; null where the publisher's words state none (then the signs on site bind)."`
 	Unit          *string  `json:"unit" nullable:"true"`
 	PublishedText *string  `json:"publishedText" nullable:"true" doc:"The publisher's own words, never rewritten as a number."`
-	Road          *string  `json:"road" nullable:"true"`
-	Street        *string  `json:"street" nullable:"true"`
-	Municipality  *string  `json:"municipality" nullable:"true"`
-	Direction     *string  `json:"direction" nullable:"true" doc:"The direction a restriction or a priority route applies in, the publisher's words; null for the long-lorry network."`
-	Exceptions    []string `json:"exceptions"`
-	Times         *string  `json:"times" nullable:"true"`
-	Days          *string  `json:"days" nullable:"true"`
-	Category      *string  `json:"category" nullable:"true"`
-	NetworkState  *string  `json:"networkState" nullable:"true"`
-	VersionDate   *string  `json:"versionDate" nullable:"true" doc:"The date of the publisher's file (YYYY-MM-DD), for a priority route and the long-lorry network; null for a restriction or a zone."`
-	DistanceM     *int     `json:"distanceM" nullable:"true" doc:"From the position; null without one."`
-	SourceFamily  string   `json:"sourceFamily"`
+	// The translations are additive.
+	PublishedTextTranslation *MessageTranslation `json:"publishedTextTranslation,omitempty" doc:"publishedText in the language asked (lang), names as published: done, pending or none; absent when it is names and figures alone, when lang is German or not asked, and when the source may not be translated."`
+	DaysTranslation          *MessageTranslation `json:"daysTranslation,omitempty" doc:"days in the language asked (lang), from ViaFrei's own table, no machine's (machine false); absent when lang is German or not asked, when days says anything but days and hours, and when the source may not be translated."`
+	SignTranslations         []TranslatedText    `json:"signTranslations,omitempty" doc:"The additional signs that are words, not a sign's number, in the language asked (lang): original as it stands in exceptions. Absent when there is none, when lang is German or not asked, and when the source may not be translated."`
+	Road                     *string             `json:"road" nullable:"true"`
+	Street                   *string             `json:"street" nullable:"true"`
+	Municipality             *string             `json:"municipality" nullable:"true"`
+	Direction                *string             `json:"direction" nullable:"true" doc:"The direction a restriction or a priority route applies in, the publisher's words; null for the long-lorry network."`
+	Exceptions               []string            `json:"exceptions"`
+	Times                    *string             `json:"times" nullable:"true"`
+	Days                     *string             `json:"days" nullable:"true"`
+	Category                 *string             `json:"category" nullable:"true"`
+	NetworkState             *string             `json:"networkState" nullable:"true"`
+	VersionDate              *string             `json:"versionDate" nullable:"true" doc:"The date of the publisher's file (YYYY-MM-DD), for a priority route and the long-lorry network; null for a restriction or a zone."`
+	DistanceM                *int                `json:"distanceM" nullable:"true" doc:"From the position; null without one."`
+	SourceFamily             string              `json:"sourceFamily"`
 }
 
 // LorryEnvelope is the enveloped answer of listLorryRules.
@@ -111,7 +115,8 @@ func registerLorry(api huma.API, s *server, op huma.Operation) {
 			out[i] = LorryRule{Layer: r.Layer, Kind: r.Kind, Sign: r.Sign, Value: r.Value, Unit: r.Unit, PublishedText: r.PublishedText,
 				Road: r.Road, Street: r.Street, Municipality: r.Municipality, Direction: r.Direction, Exceptions: append([]string{}, r.Exceptions...),
 				Times: r.Times, Days: r.Days, Category: r.Category, NetworkState: r.NetworkState, VersionDate: day(r.VersionDate),
-				DistanceM: r.DistanceM, SourceFamily: r.Family}
+				DistanceM: r.DistanceM, SourceFamily: r.Family, PublishedTextTranslation: messageTranslation(r.PublishedTextTranslation),
+				DaysTranslation: messageTranslation(r.DaysTranslation), SignTranslations: signTranslations(r.Signs)}
 			if r.Layer != "priority_route" && r.Layer != "long_lorry" {
 				out[i].VersionDate = nil
 			}
@@ -123,4 +128,16 @@ func registerLorry(api huma.API, s *server, op huma.Operation) {
 			Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: more}},
 			Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// signTranslations are the additional signs in words and their translations;
+// none for one that may not be translated.
+func signTranslations(signs []roads.LorrySign) []TranslatedText {
+	var out []TranslatedText
+	for _, x := range signs {
+		if x.Translation != nil {
+			out = append(out, TranslatedText{Original: x.As, Translation: messageTranslation(x.Translation)})
+		}
+	}
+	return out
 }

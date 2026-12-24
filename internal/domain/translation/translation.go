@@ -305,12 +305,20 @@ type Result struct {
 	LeftOut bool
 }
 
+// Point is where a text's place lies, in degrees.
+type Point struct{ Lat, Lon float64 }
+
 // Message is one message's German text as published, the family that
 // wrote it and the publishers a relay names (their licence ids), and the
 // fields of the row it is shown on that name places: it is translated only
 // when MayTranslate permits it. Lines is Text as the publisher breaks its
-// lines, when Text has lost them. Under is the last line of Text when it is a
-// text of its own under the others (the kind of works under their name).
+// lines, when Text has lost them. Beside is a text beside the messages, no
+// message itself: it waits for theirs (Rank). Place is a text that says only
+// where: names, which no machine is asked for (PlacePlanOf). Plain is a text
+// that is no road message (PlainPlanOf); Streets one that is no road message
+// and tells no journey (StreetPlanOf); Hours one of days and hours alone
+// (HoursPlanOf). Under is the last line of Text when it is a text of its own
+// under the others (the kind of works under their name).
 type Message struct {
 	Text    string
 	Lines   string
@@ -318,6 +326,14 @@ type Message struct {
 	Family  string
 	Credits []string
 	Row     Row
+	Beside  bool
+	Place   bool
+	Plain   bool
+	Streets bool
+	Hours   bool
+	// At is the text's own point: the names of the streets and quarters near
+	// it are kept as published (Job.At). Nil when it has none.
+	At *Point
 }
 
 // MaxSlots is the most placeholders a sentence's translation can carry: a
@@ -326,12 +342,56 @@ type Message struct {
 const MaxSlots = 999
 
 // Job is one sentence for the background fill: its key, its language, its
-// masked German (Text), how many placeholders it carries, and what each
-// of them stands for (Masked.Kinds).
+// masked German (Text), how many placeholders it carries, what each of them
+// stands for (Masked.Kinds), how soon it is wanted, and the point near which
+// the streets and quarters it names lie (nil: none is looked up).
 type Job struct {
 	Key, Lang, Text string
 	Slots           int
 	Kinds           []SlotKind
+	Rank            Rank
+	At              *Point
+}
+
+// Rank is how soon a sentence is wanted: the fill translates one of a higher
+// rank before every waiting one of a lower.
+type Rank int
+
+// The ranks: a text beside the messages (a title, a cause, an alert), one
+// that says a closure or a danger, a message, and one that says so. A road
+// message is never behind a text beside it.
+const (
+	RankBeside Rank = iota
+	RankBesideSafety
+	RankMessage
+	RankSafety
+)
+
+// saysClosed is a closure in a verb's words ("ist voll gesperrt") or a
+// compound's ("Straßensperrung"), which the glossary, of nouns alone, lacks.
+var saysClosed = regexp.MustCompile(`(?i)gesperrt|sperrung`)
+
+// saysDanger reports whether a text says a closure, or holds a word of the
+// safety glossary that names more than works (Term.Works), its row's names
+// apart ("Am Stau" is a street).
+func saysDanger(text string, names NameSet) bool {
+	return saysClosed.MatchString(text) || slices.ContainsFunc(MaskTerms(text, names).Slots, func(s Slot) bool {
+		return s.Kind == SlotTerm && !theGlossary.byDe[fold(s.De)].Works
+	})
+}
+
+// RankOf is the rank of a message's sentences.
+func RankOf(m Message) Rank {
+	danger := saysDanger(m.Text, NamesOf(m.Row))
+	switch {
+	case m.Beside && danger:
+		return RankBesideSafety
+	case m.Beside:
+		return RankBeside
+	case danger:
+		return RankSafety
+	}
+	return RankMessage
 }
 
 // Reason is why the translator did not answer a sentence.

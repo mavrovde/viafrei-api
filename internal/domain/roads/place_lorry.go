@@ -49,6 +49,19 @@ func LorryFamilies() []string {
 	return answers.Current().Having(kinds...)
 }
 
+// LorryFamiliesOf are those of families with rows in the lorry network, in
+// their order.
+func LorryFamiliesOf(network string, families []string) []string {
+	within := answers.Current().Having(access.RowsLorry + network)
+	out := []string{}
+	for _, f := range families {
+		if slices.Contains(within, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // PlaceLorryKind is how many restrictions of a kind are within the radius
 // and the nearest one's distance.
 type PlaceLorryKind struct {
@@ -89,6 +102,7 @@ type PlaceLorryRestriction struct {
 	Lat           float64  `json:"lat"`
 	Lon           float64  `json:"lon"`
 	DistanceM     float64  `json:"distance_m"`
+	LorryTexts    `json:"-"`
 }
 
 // PlaceLorryPriority is a family's priority sections of one category

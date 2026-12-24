@@ -59,23 +59,27 @@ type RoadLorryGroup struct {
 
 // RoadLorryRestriction is one named restriction.
 type RoadLorryRestriction struct {
-	ID              string   `json:"id"`
-	SourceFamily    string   `json:"sourceFamily"`
-	SourceFamilies  []string `json:"sourceFamilies" doc:"Every family carrying the restriction."`
-	Kind            string   `json:"kind" doc:"Open enumeration."`
-	Group           string   `json:"group" doc:"Open enumeration."`
-	Sign            *string  `json:"sign" nullable:"true" doc:"The sign's number in the road traffic regulations' catalogue; null when not published."`
-	Value           *float64 `json:"value" nullable:"true"`
-	Unit            *string  `json:"unit" nullable:"true"`
-	PublishedText   *string  `json:"publishedText" nullable:"true" doc:"The publisher's own words, where it publishes them."`
-	AdditionalSigns []string `json:"additionalSigns" doc:"The additional signs' texts (exceptions); empty when none."`
-	Times           *string  `json:"times" nullable:"true"`
-	Days            *string  `json:"days" nullable:"true"`
-	Street          *string  `json:"street" nullable:"true"`
-	Municipality    *string  `json:"municipality" nullable:"true"`
-	Direction       *string  `json:"direction" nullable:"true"`
-	Location        Position `json:"location" doc:"Its point nearest the position."`
-	DistanceM       float64  `json:"distanceM"`
+	ID             string   `json:"id"`
+	SourceFamily   string   `json:"sourceFamily"`
+	SourceFamilies []string `json:"sourceFamilies" doc:"Every family carrying the restriction."`
+	Kind           string   `json:"kind" doc:"Open enumeration."`
+	Group          string   `json:"group" doc:"Open enumeration."`
+	Sign           *string  `json:"sign" nullable:"true" doc:"The sign's number in the road traffic regulations' catalogue; null when not published."`
+	Value          *float64 `json:"value" nullable:"true"`
+	Unit           *string  `json:"unit" nullable:"true"`
+	PublishedText  *string  `json:"publishedText" nullable:"true" doc:"The publisher's own words, where it publishes them."`
+	// The translations are additive.
+	PublishedTextTranslation *MessageTranslation `json:"publishedTextTranslation,omitempty" doc:"publishedText in the language asked (lang), names as published: done, pending or none; absent when it is names and figures alone, when lang is German or not asked, and when the source may not be translated."`
+	DaysTranslation          *MessageTranslation `json:"daysTranslation,omitempty" doc:"days in the language asked (lang), from ViaFrei's own table, no machine's (machine false); absent when lang is German or not asked, when days says anything but days and hours, and when the source may not be translated."`
+	SignTranslations         []TranslatedText    `json:"signTranslations,omitempty" doc:"The additional signs that are words, not a sign's number, in the language asked (lang): original as it stands in additionalSigns. Absent when there is none, when lang is German or not asked, and when the source may not be translated."`
+	AdditionalSigns          []string            `json:"additionalSigns" doc:"The additional signs' texts (exceptions); empty when none."`
+	Times                    *string             `json:"times" nullable:"true"`
+	Days                     *string             `json:"days" nullable:"true"`
+	Street                   *string             `json:"street" nullable:"true"`
+	Municipality             *string             `json:"municipality" nullable:"true"`
+	Direction                *string             `json:"direction" nullable:"true"`
+	Location                 Position            `json:"location" doc:"Its point nearest the position."`
+	DistanceM                float64             `json:"distanceM"`
 }
 
 // RoadLorryPriority is a family's priority sections of one category.
@@ -124,7 +128,8 @@ func roadLorry(a features.PlaceLorryAnswer, language string) *RoadLorry {
 		for k, x := range n.Restrictions {
 			b.Restrictions[k] = RoadLorryRestriction{ID: strconv.FormatInt(x.ID, 10), SourceFamily: x.Family, SourceFamilies: nonNil(x.Families), Kind: x.Kind, Group: x.Group,
 				Sign: x.Sign, Value: x.Value, Unit: x.Unit, PublishedText: x.PublishedText, AdditionalSigns: nonNil(x.Exceptions), Times: x.Times, Days: x.Days,
-				Street: x.Street, Municipality: x.Municipality, Direction: x.Direction, Location: Position{Lat: x.Lat, Lon: x.Lon}, DistanceM: x.DistanceM}
+				Street: x.Street, Municipality: x.Municipality, Direction: x.Direction, Location: Position{Lat: x.Lat, Lon: x.Lon}, DistanceM: x.DistanceM,
+				PublishedTextTranslation: messageTranslation(x.PublishedTextTranslation), DaysTranslation: messageTranslation(x.DaysTranslation), SignTranslations: signTranslations(x.Signs)}
 		}
 		for k, x := range n.Priority {
 			b.Priority[k] = RoadLorryPriority{SourceFamily: x.Family, Category: x.Category, Segments: x.Segments, Routes: x.Routes, NearestM: x.NearestM,

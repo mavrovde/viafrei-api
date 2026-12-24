@@ -157,6 +157,14 @@ func (s *Service) RoadContext(ctx context.Context, key access.Record, q roads.Co
 		g.RadiusM = int(asked[g.Kind])
 		nameGroup(g, stated, lang)
 	}
+	var texts []freeText
+	for i := range out.Groups {
+		for j := range out.Groups[i].Items {
+			e := &out.Groups[i].Items[j]
+			texts = append(texts, contextText(e.Kind, []string{e.Family}, e.Detail, &e.At, &e.DetailTranslation))
+		}
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	for _, k := range q.Kinds {
 		if _, known := asked[k]; !known && !slices.Contains(left, k) {
 			out.Unknown = append(out.Unknown, k)

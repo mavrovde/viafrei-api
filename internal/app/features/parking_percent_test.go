@@ -129,7 +129,7 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 		if a.Items[1].Occupancy != nil || a.Items[1].TermsRequired {
 			t.Errorf("%s: the report is given: %+v", name, a.Items[1])
 		}
-		if !slices.Equal(a.Unnoted, []string{"p2"}) || len(a.Unavailable) != 0 || !a.Partial || !slices.Equal(names(a.Families), []string{"p1"}) || a.Terms != nil {
+		if !slices.Equal(a.Unnoted, []string{"p2"}) || len(a.Unavailable) != 0 || a.Partial || !a.Unanswered || !slices.Equal(names(a.Families), []string{"p1"}) || a.Terms != nil {
 			t.Errorf("%s: unnoted %v, unavailable %v, partial %v, credited %v, terms %+v", name, a.Unnoted, a.Unavailable, a.Partial, names(a.Families), a.Terms)
 		}
 	}

@@ -22,16 +22,16 @@ var lampInForceSeed = []string{
 	 select now() - interval '1 minute', 'A98', 'closure', x, t, s, null, null, 'SRID=4326;POINT(7.7 47.6)'::geography, '47.6,7.7,47.61,7.7',
 	        jsonb_build_object('description', d, 'isBlocked', 'false', 'future', f), decode(md5(x), 'hex'), 'autobahn'
 	   from (values
-	     ('f1', 'A98 | angekündigt', 'Lörrach -> Weil', 'true',
-	      jsonb_build_array('A98: Lörrach -> Weil am Rhein, zwischen AS Lörrach-Mitte und AS Haltingen', 'Vollsperrung')),
-	     ('w1', 'A98 | nachts', 'Lörrach -> Weil', 'false',
+	     ('f1', 'A98 | angekündigt', 'Musterau -> Testheim', 'true',
+	      jsonb_build_array('A98: Musterau -> Testheim am See, zwischen AS Musterau-Mitte und AS Testingen', 'Vollsperrung')),
+	     ('w1', 'A98 | nachts', 'Musterau -> Testheim', 'false',
 	      jsonb_build_array('Die Baustelle ist zu folgenden Zeiträumen gültig:',
 	        to_char((now() + interval '7 days') at time zone 'Europe/Berlin', 'DD.MM.YY') || ' 18:00 bis zum ' || to_char((now() + interval '8 days') at time zone 'Europe/Berlin', 'DD.MM.YY') || ' 06:00 Uhr.',
-	        '', 'A98: Lörrach -> Weil am Rhein, zwischen AS Lörrach-Mitte und AS Haltingen')),
+	        '', 'A98: Musterau -> Testheim am See, zwischen AS Musterau-Mitte und AS Testingen')),
 	     ('r1', 'A98 | Auffahrt', null, 'false',
-	      jsonb_build_array('Auffahrt auf die A98: AS Lörrach-Mitte (aus Richtung Lörrach)')),
-	     ('c1', 'A98 | Vollsperrung', 'Lörrach -> Weil', 'false',
-	      jsonb_build_array('A98: Lörrach -> Weil am Rhein, zwischen AS Lörrach-Mitte und AS Haltingen', 'Vollsperrung'))
+	      jsonb_build_array('Auffahrt auf die A98: AS Musterau-Mitte (aus Richtung Musterau)')),
+	     ('c1', 'A98 | Vollsperrung', 'Musterau -> Testheim', 'false',
+	      jsonb_build_array('A98: Musterau -> Testheim am See, zwischen AS Musterau-Mitte und AS Testingen', 'Vollsperrung'))
 	   ) v(x, t, s, f, d)`,
 }
 

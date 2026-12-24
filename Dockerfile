@@ -24,6 +24,10 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags "-s -w -X github.com/mavrovde/viafrei-api/internal/buildinfo.version=${VERSION} -X github.com/mavrovde/viafrei-api/internal/buildinfo.commit=${COMMIT} -X github.com/mavrovde/viafrei-api/internal/buildinfo.date=${BUILD_DATE}" \
     -o /out/app ./cmd/viafrei-api
+# The licence texts of Go and of every module the binary links, from the
+# module cache; a module without one fails the build.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go run ./internal/release/licences -goos "$TARGETOS" -goarch "$TARGETARCH" -out /out/licenses ./cmd/viafrei-api
 
 FROM build AS fixtures
 ARG FIXTURE_PROFILE=tiny
@@ -39,9 +43,12 @@ LABEL org.opencontainers.image.title="viafrei-api" \
       org.opencontainers.image.source="https://github.com/mavrovde/viafrei-api" \
       org.opencontainers.image.url="https://github.com/mavrovde/viafrei-api" \
       org.opencontainers.image.documentation="https://github.com/mavrovde/viafrei-api/blob/main/docs/container.md" \
+      org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}"
 COPY --from=build /out/app /app
+COPY LICENSE NOTICE /licenses/
+COPY --from=build /out/licenses /licenses/third_party/
 USER nonroot:nonroot
 # The public listener, behind the caller allow-list (callers.allow_cidr,
 # empty by default: every caller is refused until it is set), and the health

@@ -53,9 +53,19 @@ func lorryLongCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	return out
 }
 
+// lorryCityCases are lorryPlaceCases with the families of the city network.
+func lorryCityCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	out := lorryPlaceCases(t, ctx, c)
+	for i, args := range out {
+		out[i] = append(args, roads.LorryFamiliesOf(roads.LorryCityNetwork, args[5].([]string)))
+	}
+	return out
+}
+
 func init() {
 	for _, n := range roads.LorryPlaceNetworks {
 		namedCases["api_lorry_place_"+n] = lorryPlaceCases
 	}
+	namedCases["api_lorry_place_"+roads.LorryCityNetwork] = lorryCityCases
 	namedCases["api_lorry_long_near"] = lorryLongCases
 }

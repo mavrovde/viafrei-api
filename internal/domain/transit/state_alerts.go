@@ -6,6 +6,8 @@ import (
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // StateAlertRow is one service alert in force that names a stop, with the
@@ -31,6 +33,9 @@ type StateAlert struct {
 	Lines     []string
 	Until     *time.Time
 	CarriedBy []string
+	// Translation is Header in the message language asked; nil when none is
+	// asked or a family that carries it may not be translated.
+	Translation *translation.Result
 }
 
 // StateAlertsOf folds rows to one alert per message whose stops lie in land,

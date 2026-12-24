@@ -164,7 +164,11 @@ type Facts struct {
 	Police            string
 	CurrentOnly       bool
 	Relayed           []Relayed
-	Parties           map[string]string
+	// LicenceCoversRelayed is a relay whose licence covers every message it
+	// passes on: one whose author Relayed does not know is the relay's own to
+	// permit. Silent, such an author permits nothing.
+	LicenceCoversRelayed bool
+	Parties              map[string]string
 
 	ParkingTwins   []Twin
 	YieldsWithinM  float64
@@ -330,6 +334,7 @@ func Read(source string, object []byte) (Facts, []string) {
 	for i := range f.Relayed {
 		f.Relayed[i].ID = regexp.MustCompile(f.Relayed[i].IDPattern)
 	}
+	take(r, "licence_covers_relayed", &f.LicenceCoversRelayed, false, nil)
 	take(r, "parties", &f.Parties, nil, func(v map[string]string) bool {
 		for role, property := range v {
 			if !slices.Contains(roles, role) || property == "" {

@@ -96,7 +96,7 @@ func placeSpans(text string) []span {
 		out = append(out, s.matches(text)...)
 	}
 	for _, m := range afterPlaceWord.FindAllStringSubmatchIndex(text, -1) {
-		if name := text[m[2]:m[3]]; !notPlaces[name] && !roadWord.MatchString(name) && !aThing.MatchString(strings.ToLower(name)) {
+		if name := text[m[2]:m[3]]; mayBePlace(name) {
 			out = append(out, span{m[2], m[3], SlotName})
 		}
 	}
@@ -104,8 +104,14 @@ func placeSpans(text string) []span {
 	return out
 }
 
+// mayBePlace tells whether a word that stands where a place's name does may be
+// one: none of the reviewed words, no part of a road and no common noun.
+func mayBePlace(name string) bool {
+	return !notPlaces[name] && !roadWord.MatchString(name) && !aThing.MatchString(strings.ToLower(name))
+}
+
 // MaskPlaces is MaskTerms with every place masked, the glossary's words
 // before them (a town is called "Nebel").
 func MaskPlaces(text string, names NameSet) Masked {
-	return mask(text, names, slices.Concat(theGlossary.termSpans(text), placeSpans(text)))
+	return mask(text, names, slices.Concat(workdaySpans(text), theGlossary.termSpans(text), placeSpans(text)))
 }

@@ -8,6 +8,8 @@ import (
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Facility is a lift or escalator of a station and its reported state.
@@ -16,6 +18,9 @@ type Facility struct {
 	// Kind is elevator, escalator or other.
 	Kind     string
 	Position *string
+	// PositionTranslation is Position in the message language asked; nil when
+	// none is asked, or its source may not be translated or shown.
+	PositionTranslation *translation.Result
 	// State is active, inactive or unknown: a state reported longer ago
 	// than its family's freshness threshold is unknown, never the last
 	// known word.
@@ -36,6 +41,9 @@ type Facility struct {
 	// and position with, so an answer names its number.
 	NameShared bool
 }
+
+// ListedBy is the family Position comes from.
+func (f *Facility) ListedBy() string { return cmp.Or(f.Listing, f.Family) }
 
 // OnePerUnit keeps one row per DB equipment number, as today's check keeps
 // them (dedupeByEquipment): the first, unless it is unknown and a later copy

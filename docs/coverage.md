@@ -12,7 +12,7 @@ Five profiles are merged. A block counts as covered when any of them ran it.
 | Profile | Produced by | Reaches |
 |---|---|---|
 | `coverage-unit.out` | `go test -coverpkg=./...` (Unit and handler tests job) | everything a unit or handler test can reach |
-| `coverage-integration.out` | `go test -tags integration -coverpkg=./...` against a throwaway PostGIS container (testcontainers) | the store, the generated queries and the container harness |
+| `coverage-integration.out` | `go test -tags integration -coverpkg=./...` against a throwaway PostGIS container (testcontainers), in four parts side by side (`test/integration-shards.tsv` names each package in one part, and the store in two, split by test name), judged together by `internal/testkit/shardplan` and merged by the Integration tests job | the store, the generated queries and the container harness |
 | `coverage-perf.out` | `go test -p 1 -tags integration -coverpkg=./... ./internal/perf`, alone, as its budgets time the queries | the query budgets |
 | `coverage-parity.out` | `go test -tags integration -coverpkg=./... ./internal/adapters/store -args -parity -parity.shard=k/6 -parity.ran=FILE` in six shards side by side (the Store parity shard jobs), judged together by `internal/testkit/paritygather` and merged by the Store parity job (`scripts/parity-shards.sh` locally) | the store's comparison of each named statement with the frozen view statement it replaced. It is a verification set of its own, like the benchmark: its replays would spend a test's 2 s bound (TST-012), and it lives until the views are dropped |
 | `coverage-boot.out` | `scripts/boot-coverage.sh`: every main package built with `-cover` and run once | `func main()` itself |
@@ -91,7 +91,7 @@ specific row), plus the start of the run. The rows are the unit times of a
 real release run: a mutant that lives runs all its package's tests, one that
 never ends costs Gremlins' timeout, so the cost differs by file and mutator
 far more than by package. Mutation
-shard k (k = 1 to 25) mutates the units `mutgate -plan -shard k/25` deals
+shard k (k = 1 to 26) mutates the units `mutgate -plan -shard k/26` deals
 it: the costliest first, each to the shard with the least so far. The
 Mutation testing job then gathers the shards' reports into one full-mode
 gate, so the score and the findings are those of one full run. A bad `K/N`
@@ -99,7 +99,7 @@ or a shard that selects no unit is exit 2. The gather is exit 2 when a unit
 has no report or has two, and the gate is exit 2 on a report that holds a
 mutant of another unit; it is red unless every shard ended green.
 `internal/testkit/mutgate/shard_test.go` proves the units of the real scope
-disjoint and complete, the twenty-five shards none empty and each within the
+disjoint and complete, the twenty-six shards none empty and each within the
 budget of 10.5 minutes of work. One mutator of one file is a unit nothing cuts
 further, so one above the budget is red with "its tests must get cheaper":
 a mutant that never ends costs Gremlins' timeout (30 times the coverage
@@ -119,7 +119,7 @@ matrix and the fan-in.
 
 Run it locally with `scripts/mutation.sh pr origin/main` or
 `scripts/mutation.sh full`; or run the shards side by side with
-`scripts/mutation.sh shard K/25 DIR/shard-K` and gather them with
+`scripts/mutation.sh shard K/26 DIR/shard-K` and gather them with
 `scripts/mutation.sh gather DIR`. The script runs Gremlins as
 `go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0`, as CI runs its
 other tools: the version is verified against the checksum database and never

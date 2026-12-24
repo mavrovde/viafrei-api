@@ -101,6 +101,7 @@ type LorryAlongItem struct {
 	K1           int      `json:"k1"`
 	Lat          *float64 `json:"lat"`
 	Lon          *float64 `json:"lon"`
+	LorryTexts   `json:"-"`
 }
 
 // LorryAlongSection is one priority section as the first and last line

@@ -60,7 +60,7 @@ func TestTheMotorwayAlongAnswersEachPart(t *testing.T) {
 	body = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A1/along", bearer))
 	wc = body["data"].(map[string]any)["webcams"].(map[string]any)
 	warn := body["meta"].(map[string]any)["warnings"].([]any)
-	if wc["outcome"] != "withheld" || wc["lastChecked"] != nil || len(wc["items"].([]any)) != 0 || len(warn) != 1 || warn[0].(map[string]any)["code"] != "partial" {
+	if wc["outcome"] != "withheld" || wc["lastChecked"] != nil || len(wc["items"].([]any)) != 0 || len(warn) != 1 || warn[0].(map[string]any)["code"] != "withheld" {
 		t.Errorf("withheld %v %v", wc, warn)
 	}
 	unknown := featureHandler(t, config.Defaults(), &fakeFeatures{err: roads.ErrUnknownRoad}, nil)

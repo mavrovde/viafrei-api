@@ -55,6 +55,17 @@ func TestTheCardsValidatorIsTheirsTogether(t *testing.T) {
 	}
 	answers[1] = ok(`W/"b"`, "private, max-age=30", "")
 	whole, _ := cardsValidator(answers, 15)
+	// The texts beside a card are part of the validator, and a
+	// card whose texts did not come in time is asked again soon.
+	answers[1].texts = []CardText{{TranslatedText: TranslatedText{Original: "Aufzug defekt"}}}
+	if told, _ := cardsValidator(answers, 15); told == whole {
+		t.Error("the texts kept the answer's ETag")
+	}
+	answers[1].texts, answers[1].awaited = nil, true
+	if same, cc := cardsValidator(answers, 15); same != whole || cc != "private, max-age=15" {
+		t.Errorf("texts awaited: %q %q", same, cc)
+	}
+	answers[1].awaited = false
 	// A card that failed for a passing cause is asked again soon; one
 	// refused for good keeps the others' max-age; the ETag carries each
 	// failed card's status.

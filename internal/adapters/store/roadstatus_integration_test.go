@@ -4,11 +4,14 @@ package store_test
 
 import (
 	"context"
+	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -78,5 +81,40 @@ func TestRoadStatusReadsTheToolsStatements(t *testing.T) {
 	q.Strategies, q.Open = nil, []string{"roadworks_bast"}
 	if r, err = st.RoadStatus(bounded(t), q); err != nil || r.StrategiesStale != nil {
 		t.Errorf("no strategies: %+v %v", r, err)
+	}
+}
+
+// TestARoadStatusRowNamesWhoseCopyItStandsFor: a source folded into the
+// relay's or the national plan's row, by the same id or by the location
+// register's node, is named by that row alone,
+// which shows its own words and none of the copy's; a row nobody copies names none.
+func TestARoadStatusRowNamesWhoseCopyItStandsFor(t *testing.T) {
+	message := func(source, id string) string {
+		return "('" + source + "', '" + source + "', '" + id + `', 1, '{"situationRecord": [{"generalPublicComment": [{"comment": [{"values": [{"value": [{"#text": "Wortlaut ` + id + `"}]}]}]}]}]}', 'roadClosed', 'A97', now() - interval '1 hour', now() + interval '1 hour', '` + source + `', now(), now(), now())`
+	}
+	st, _ := private(t, append(slices.Clone(roadStatusSeed),
+		`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at) values `+
+			strings.Join([]string{message("nms_events", "both"), message("traffic_hamburg", "both"), message("nms_events", "node"), message("traffic_hamburg", "node-own"), message("nms_events", "alone"), message("traffic_hamburg", "own"),
+				message("roadworks_bast", "plan-14"), message("ald_14d", "ald-own"), message("roadworks_bast", "plan-akd"), message("roadworks_akd", "akd-own")}, ", "),
+		`insert into public.road_event_twins (twin_id, origin_id, rule, score)
+		 select (select id from public.road_events where publication_id = t), (select id from public.road_events where publication_id = o), 'asb_node', 3
+		   from (values ('node-own', 'node'), ('ald-own', 'plan-14'), ('akd-own', 'plan-akd')) l(t, o)`)...)
+	q, _ := roads.RoadStatusQueryOf("A97", roads.ClassMotorway, 10, time.Now(), time.Time{}, []string{"nms_events", "traffic_hamburg", "roadworks_bast", "ald_14d", "roadworks_akd"})
+	// The source rules keep one of these sources to ViaFrei's own keys, and
+	// the statement gives another key none of its rows (#560).
+	r, err := st.RoadStatus(access.WithAudience(bounded(t), access.AudienceOwn), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, v := range r.Planned {
+		got[*v.PublicationID] = v.CopiedBy
+		if v.DetailText == nil || *v.DetailText != "Wortlaut "+*v.PublicationID {
+			t.Errorf("%s shows the words %v", *v.PublicationID, v.DetailText)
+		}
+	}
+	want := map[string][]string{"both": {"traffic_hamburg"}, "node": {"traffic_hamburg"}, "alone": nil, "own": nil, "plan-14": {"ald_14d"}, "plan-akd": {"roadworks_akd"}}
+	if !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("%v, want %v", got, want)
 	}
 }

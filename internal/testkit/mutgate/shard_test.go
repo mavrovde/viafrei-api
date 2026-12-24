@@ -14,8 +14,8 @@ import (
 )
 
 // The count the full run of .github/workflows/mutation.yml is cut into
-// (its matrix shard: [1, ..., 25] and -shard "$SHARD/25").
-const releaseShards = 25
+// (its matrix shard: [1, ..., 26] and -shard "$SHARD/26").
+const releaseShards = 26
 
 // shardBudget is the most estimated work a release shard may carry, in
 // seconds of a ubuntu-24.04 runner. The estimate is one run's times

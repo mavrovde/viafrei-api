@@ -182,13 +182,13 @@ func TestTheLampRule(t *testing.T) {
 		"seconds before minutes": {[]roads.Message{func() roads.Message { m := jam(delay(30)); m.DelayS = delay(1799); return m }()},
 			nil, allFresh, roads.LampAmber, why(roads.ReasonJam)},
 		"operator ramp by the location line": {[]roads.Message{op(roads.KindClosure, func(m *roads.Message) {
-			m.Description = text("Zeitraum dieser Bauphase:\nAuffahrt auf die A9: AS Weißenfels")
+			m.Description = text("Zeitraum dieser Bauphase:\nAuffahrt auf die A97: AS Musterfels")
 		})}, nil, allFresh, roads.LampAmber, why(roads.ReasonRampClosed)},
 		"operator road by the location line": {[]roads.Message{op(roads.KindClosure, func(m *roads.Message) {
-			m.Description = text("A45: Hagen -> Gießen, zwischen AS A und AS B")
+			m.Description = text("A97: Musterau -> Testheim, zwischen AS A und AS B")
 		})}, nil, allFresh, roads.LampRed, why(roads.ReasonRoadClosed)},
 		"operator ramp by the subtitle": {[]roads.Message{op(roads.KindRoadworks, func(m *roads.Message) {
-			m.Blocked, m.Subtitle = true, text("AS Kassel-Nord (aus Richtung Hannover)")
+			m.Blocked, m.Subtitle = true, text("AS Musterau-Nord (aus Richtung Testheim)")
 		})}, nil, allFresh, roads.LampAmber, why(roads.ReasonRampClosed)},
 		"operator works marked blocked": {[]roads.Message{op(roads.KindRoadworks, func(m *roads.Message) { m.Blocked = true })},
 			nil, allFresh, roads.LampRed, why(roads.ReasonRoadClosed)},

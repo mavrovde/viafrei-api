@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Reports is the topic of the ranked road reports.
@@ -64,6 +66,9 @@ type ReportRow struct {
 // Event is one report as the ranking reads it.
 type Event struct {
 	Key, Source, Kind, What string
+	// SourceKey is the publisher's own key of the record: a relay names its
+	// message's author by it.
+	SourceKey string
 	// Untitled is true when the publisher gives no title: What is then its
 	// record type or kind, a key and never words to show.
 	Untitled                 bool
@@ -174,7 +179,7 @@ func EventOf(r ReportRow) Event {
 		what = *r.EventType
 	}
 	return Event{
-		Key: r.Source + ":" + r.SourceID + "#" + r.SourceKey, Source: r.Source, Kind: kind, What: what, Untitled: r.Title == nil, EventType: r.EventType,
+		Key: r.Source + ":" + r.SourceID + "#" + r.SourceKey, Source: r.Source, SourceKey: r.SourceKey, Kind: kind, What: what, Untitled: r.Title == nil, EventType: r.EventType,
 		Road: normalRoad(r.Road), Lon: r.Lon, Lat: r.Lat, Subtitle: r.Subtitle, Extent: r.Extent,
 		ReferentFrom: r.ReferentFrom, ReferentTo: r.ReferentTo, Since: r.Since, Until: r.Until, DelayS: r.DelayS,
 		LastSeen: r.LastSeen, Band: bandOf(kind, r.DelayS),
@@ -374,8 +379,8 @@ type TitleParts struct {
 	Section, What *string
 }
 
-// titlePartsOf splits a report's title: "A565 | Bonn-Tannenbusch -
-// Bonn-Endenich" names a stretch; "A33 - Fahrbahnverbreiterung - AlD 4601"
+// titlePartsOf splits a report's title: "A97 | Musterau-Nord -
+// Musterau-Süd" names a stretch; "A97 - Fahrbahnverbreiterung - AlD 9004"
 // is Fahrbahnverbreiterung.
 func titlePartsOf(road *string, title string) TitleParts {
 	original := jsTrim(title)
@@ -474,12 +479,14 @@ const (
 // publisher's second line, the nearest named junction of its road, or
 // none and why; with the exit page segment of each junction it names.
 type Place struct {
-	Kind      string
-	Text      *string
-	Name      *string
-	Metres    *int
-	Why       *string
-	ExitSlugs []*string
+	Kind string
+	Text *string
+	// TextTranslation is Text in the message language asked.
+	TextTranslation *translation.Result
+	Name            *string
+	Metres          *int
+	Why             *string
+	ExitSlugs       []*string
 }
 
 // Near is what the junction lookup answered for one report: found (a name
@@ -673,16 +680,20 @@ type Report struct {
 	Kind         string
 	What         *string
 	WhatVerbatim string
-	Road         *string
-	Place        Place
-	Direction    *Direction
-	WhereRaw     *string
-	Since, Until *time.Time
-	DelayS       *int
-	Seen         Seen
-	Family       string
-	Also         []string
-	Lat, Lon     *float64
+	// WhatTranslation and WhereTranslation are What and WhereRaw in the
+	// message language asked; SourceKey as Event's.
+	WhatTranslation, WhereTranslation *translation.Result
+	SourceKey                         string
+	Road                              *string
+	Place                             Place
+	Direction                         *Direction
+	WhereRaw                          *string
+	Since, Until                      *time.Time
+	DelayS                            *int
+	Seen                              Seen
+	Family                            string
+	Also                              []string
+	Lat, Lon                          *float64
 }
 
 // ReportsFigures are the reports tile's figures.
@@ -714,7 +725,7 @@ func BuildReports(top []Event, near PlacesNear, exits *ExitIndex, staleAfter tim
 		r := Report{
 			Rank: i + 1, Kind: e.Kind, What: parts.What, WhatVerbatim: verbatim, Road: e.Road, Place: p,
 			Direction: directionOf(e.Subtitle), WhereRaw: whereText(e), Since: e.Since, Until: e.Until, DelayS: e.DelayS,
-			Seen: Seen{At: e.LastSeen, StaleAfter: staleAfter}, Family: e.Source, Also: also,
+			Seen: Seen{At: e.LastSeen, StaleAfter: staleAfter}, Family: e.Source, SourceKey: e.SourceKey, Also: also,
 		}
 		if e.Lat != nil && e.Lon != nil {
 			r.Lat, r.Lon = e.Lat, e.Lon
@@ -784,7 +795,7 @@ func NearOf(asked []Event, rows []NearRow) PlacesNear {
 func TitlePartsOf(road *string, title string) TitleParts { return titlePartsOf(road, title) }
 
 // TitleSection is the stretch a road operator's title names after its pipe
-// ("A565 | Bonn-Tannenbusch - Bonn-Endenich"), as titlePartsOf reads it;
+// ("A97 | Musterau-Nord - Musterau-Süd"), as titlePartsOf reads it;
 // nil when it names none.
 func TitleSection(road *string, title string) *string {
 	return titlePartsOf(road, title).Section

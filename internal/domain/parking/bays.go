@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // The on-street bays a municipality publishes as open data: a bay reserved
@@ -52,7 +53,9 @@ type Bay struct {
 	// count of reserved spaces and its words for when they are reserved.
 	Spaces       *int
 	ReservedWhen *string
-	Family       string
+	// ReservedWhenTranslation is ReservedWhen in the message language asked.
+	ReservedWhenTranslation *translation.Result
+	Family                  string
 }
 
 // Sensor is whether a sensor reports the bay: false exactly at a

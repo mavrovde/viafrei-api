@@ -10,6 +10,7 @@
 
 ![status](https://img.shields.io/badge/status-private%20preview-blue)
 ![openapi](https://img.shields.io/badge/OpenAPI-3.1-green)
+[![licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 
 </div>
 
@@ -70,7 +71,7 @@ What is in place:
 - hashed, scoped, rotatable keys and the licence gate ([docs/access-keys.md](docs/access-keys.md));
 - rate limits, quotas, priority tiers, deadlines and load shedding ([docs/rate-limits.md](docs/rate-limits.md));
 - a documented, bounded setting for every tunable ([docs/configuration.md](docs/configuration.md));
-- 100 % statement coverage per package ([docs/coverage.md](docs/coverage.md)) and synthetic fixtures only ([docs/test-data.md](docs/test-data.md));
+- 100 % statement coverage per package ([docs/coverage.md](docs/coverage.md)) and generated fixtures that are synthetic ([docs/test-data.md](docs/test-data.md); other material in the tests is listed in [NOTICE](NOTICE));
 - signed multi-arch release images with SBOM and provenance ([docs/container.md](docs/container.md), [docs/RELEASING.md](docs/RELEASING.md)).
 
 The design (goals, specification, data model, test strategy, [ADR-0001: Go](https://github.com/mavrovde/viafrei-api/wiki/Spec-Architecture-Decisions)) is in the [wiki](https://github.com/mavrovde/viafrei-api/wiki).
@@ -161,6 +162,10 @@ The [wiki](https://github.com/mavrovde/viafrei-api/wiki) holds the full design:
 ## Data and attribution
 
 The data comes from many publishers, each under its own licence. Every answer names the publisher, the licence and the attribution text of each source family in `meta.attribution`, and the licences' conditions in `meta.notes`; showing them with the data is a condition of use. The rules are in [docs/attribution.md](docs/attribution.md).
+
+## Licence
+
+The code in this repository is licensed under the [Apache License 2.0](LICENSE). That licence covers the code only: the data the API answers with keeps its publishers' licences, and the code gives no right to it. [NOTICE](NOTICE) lists the material of other publishers in this repository.
 
 ## Releases
 

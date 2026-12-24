@@ -12,6 +12,8 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Jams is the topic of the jams reported now in the ten largest cities.
@@ -129,20 +131,22 @@ type MotorwayJamRow struct {
 // JamLine is one jam: a police message, or a road operator warning no
 // police message tells.
 type JamLine struct {
-	Police    bool
-	Family    string
-	ID        string
-	Roads     []string
-	Where     string
-	Text      *string
-	Since     *time.Time
-	Lat, Lon  float64
-	DistanceM int
-	Direction *string
-	QueueKm   *float64
-	DelayS    *int
-	JamType   *string
-	Also      []string
+	Police bool
+	Family string
+	ID     string
+	Roads  []string
+	Where  string
+	Text   *string
+	// TextTranslation is Text in the message language asked.
+	TextTranslation *translation.Result
+	Since           *time.Time
+	Lat, Lon        float64
+	DistanceM       int
+	Direction       *string
+	QueueKm         *float64
+	DelayS          *int
+	JamType         *string
+	Also            []string
 }
 
 var (

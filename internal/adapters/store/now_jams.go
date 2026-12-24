@@ -52,11 +52,10 @@ with cur as (
       offset 0
     ) v
     where e.closed_at is null and e.deleted_at is null
-      and e.feed_key = any(cur.keys)
+      and `+keptMessages("e", "cur.keys")+`
       and e.geom is not null
       and e.geom && ST_Expand(ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326), $5::float8 / 60000.0)
       and ST_DWithin(e.geom::geography, ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326)::geography, $5::float8)
-      and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
       and (e.overall_start is null or e.overall_start <= $4::timestamptz)
       and (e.overall_end is null or e.overall_end >= $4::timestamptz)
       and jsonb_path_exists(e.payload, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$" && @.validity[*].validityStatus[*]."#text" == "active")')
@@ -72,7 +71,7 @@ with cur as (
            jsonb_path_query_first(x.payload, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$").groupOfLocations.**.lengthAffected."#text"') #>> '{}' as length_affected,
            `+wordsTold("x", "x.payload", "$4::timestamptz")+` as detail_text
       from road_events x
-    where x.deleted_at is null and x.source_id = m.source_id and x.publication_id = m.publication_id and coalesce(x.confidentiality, 'noRestriction') = 'noRestriction'
+    where x.deleted_at is null and x.source_id = m.source_id and x.publication_id = m.publication_id and `+messageFree("x")+`
   ) t on true
   order by m.distance_m, m.version_at desc, m.publication_id
   limit $6::int

@@ -74,10 +74,11 @@ type StateAlertsInput struct {
 
 // StateAlert is one message of a Land's networks.
 type StateAlert struct {
-	Header         string     `json:"header" doc:"The publisher's headline, verbatim (usually German); the primary source's wording where it carries the message."`
-	Lines          []string   `json:"lines" doc:"Every line the message names, in natural order."`
-	Until          *time.Time `json:"until" nullable:"true" doc:"When the message ends (UTC); null when it states no end."`
-	SourceFamilies []string   `json:"sourceFamilies" doc:"Every family that carries the message, sorted; each is credited in meta.attribution."`
+	Header         string              `json:"header" doc:"The publisher's headline, verbatim (usually German); the primary source's wording where it carries the message."`
+	Lines          []string            `json:"lines" doc:"Every line the message names, in natural order."`
+	Until          *time.Time          `json:"until" nullable:"true" doc:"When the message ends (UTC); null when it states no end."`
+	SourceFamilies []string            `json:"sourceFamilies" doc:"Every family that carries the message, sorted; each is credited in meta.attribution."`
+	Translation    *MessageTranslation `json:"headerTranslation,omitempty" doc:"The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."`
 }
 
 // StateAlertsData is the answer of listStateServiceAlerts.
@@ -122,7 +123,7 @@ func registerStateAlerts(api huma.API, s *server, op huma.Operation) {
 		}
 		alerts := make([]StateAlert, len(a.Alerts))
 		for i, x := range a.Alerts {
-			alerts[i] = StateAlert{Header: x.Header, Lines: x.Lines, Until: utc(x.Until), SourceFamilies: x.CarriedBy}
+			alerts[i] = StateAlert{Header: x.Header, Lines: x.Lines, Until: utc(x.Until), SourceFamilies: x.CarriedBy, Translation: messageTranslation(x.Translation)}
 		}
 		return &StateAlertsOutput{CacheControl: noStore, Body: StateAlertsEnvelope{
 			Data: StateAlertsData{State: in.State, Alerts: alerts, Total: a.Total},

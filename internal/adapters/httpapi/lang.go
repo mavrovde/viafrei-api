@@ -72,15 +72,19 @@ func askLanguage(api huma.API) func(huma.Context, func(huma.Context)) {
 // languages it likes (nameLanguage says which one is given).
 var SiteLanguageOperations = []string{
 	"listPlaceCards", "listRoadConditions", "getMotorwayConditions", "listMotorwayAlong", "listStateRoadConditions", "listRoadSituations",
-	"getMotorwayAround", "listParkingOptions", "listMotorwayParking", "listRoadContext",
+	"getMotorwayAround", "listParkingOptions", "listMotorwayParking", "listRoadContext", "listMotorwayPlans",
+	"listTransitDisruptions", "listStateServiceAlerts", "getStationPage", "listStopBoards", "listStationFacilities", "getGermanyNow", "listParkingBays", "listLorryRules",
 }
 
 // ownPageLanguage reports whether the operation's answer to the page language
 // l is another one than to l's answer language (features.AnswerLanguageOf), so
 // that a card asks it in l. The road context's differs only where a source
-// names a kind of places in l: one stored card serves every other page.
+// names a kind of places in l: one stored card serves every other page. So
+// does the stops' card, whose departures are its cost and are the same in
+// every language: the cards give its texts in the page's own language
+// beside it (PlaceCardsData.CardTexts).
 func ownPageLanguage(op, l string) bool {
-	return slices.Contains(SiteLanguageOperations, op) && (op != "listRoadContext" || answers.Current().NamesKindsIn(l))
+	return slices.Contains(SiteLanguageOperations, op) && op != "listStopBoards" && (op != "listRoadContext" || answers.Current().NamesKindsIn(l))
 }
 
 func siteLanguageParam() *huma.Param {

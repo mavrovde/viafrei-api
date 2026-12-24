@@ -28,6 +28,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/spot"
 	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
 
@@ -58,6 +59,7 @@ type Features interface {
 	Stations(ctx context.Context, key access.Record, q transit.Query) (features.Answer[transit.Station], error)
 	Departures(ctx context.Context, key access.Record, q transit.DepartureQuery) (features.Board, error)
 	StopBoards(ctx context.Context, key access.Record, q transit.StopBoardsQuery) (features.StopBoards, error)
+	CardTexts(ctx context.Context, asks []features.CardText) ([]*translation.Result, []provenance.Family, error)
 	StationPage(ctx context.Context, key access.Record, q features.StationPageQuery) (features.StationPage, error)
 	Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (features.StationFacilities, error)
 	StopFacilities(ctx context.Context, key access.Record, ids []string, limit int) ([]*features.StationFacilities, error)
@@ -426,7 +428,7 @@ func notesByFamily(fams []provenance.Family) map[string]Notes {
 
 // DataWarning is one entry of meta.warnings of a data answer.
 type DataWarning struct {
-	Code   string `json:"code" enum:"partial,data_stale,served_stale,unknown_kind,kinds_left_out" doc:"Stable warning code; clients tolerate codes they do not know."`
+	Code   string `json:"code" enum:"partial,withheld,data_stale,served_stale,unknown_kind,kinds_left_out" doc:"Stable warning code; clients tolerate codes they do not know. partial: a source or a part that could answer did not, or its data is unavailable on this instance, so rows may be missing. withheld: a source family that could answer was left out, or its gated values were, under the key's licence terms."`
 	Detail string `json:"detail" doc:"What the warning means for this answer."`
 }
 
@@ -459,6 +461,7 @@ func attribution(r access.Source) Attribution {
 }
 
 const (
+	// partialDetail is the text of the withheld warning.
 	partialDetail = "A source family that could answer was withheld under the key's licence terms."
 	termsDetail   = "Sites marked termsRequired are listed without their occupancy until their terms are accepted."
 	// unavailableDetail says that a family is switched off (sources.disabled
@@ -469,11 +472,17 @@ const (
 	// register lacks a note they may only be given beside (api#111 K5, B5):
 	// unavailable as well, for a cause of its own, and not "no data".
 	unnotedDetail = "A source family that answers this question may only be given beside its register notes, and one of them is missing: its data is unavailable, which is not the same as no data."
-	partDetail    = "At least one asked part is not ok; meta.parts says why."
-	staleDetail   = "The data of at least one family is older than its design threshold; see meta.freshness."
+	// unansweredDetail is the text of the partial warning of an answer that
+	// names no cause of its own.
+	unansweredDetail = "A source that could answer did not answer: its data is unavailable, which is not the same as no data."
+	partDetail       = "At least one asked part is not ok; meta.parts says why."
+	staleDetail      = "The data of at least one family is older than its design threshold; see meta.freshness."
 )
 
-func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, partial bool, partialText string) DataMeta {
+// dataMeta is the meta of an answer that credits fams; withheld warns, with
+// withheldText, that something was left out under the key's licence terms.
+// What did not answer is warned of by unanswered.
+func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, withheld bool, withheldText string) DataMeta {
 	m := DataMeta{ResponseMeta: s.envelopeMeta(ctx), Freshness: []FreshnessEntry{}, Attribution: []Attribution{}, Warnings: []DataWarning{},
 		NotesByFamily: notesByFamily(fams)}
 	noteFamilies(ctx, fams)
@@ -497,11 +506,30 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 	}
 	m.AsOf = utc(provenance.AsOf(fs))
 	m.Notes = Notes{Condition: provenance.Notes(fams, provenance.Condition), Purpose: provenance.Notes(fams, provenance.Purpose)}
-	if partial {
-		m.Warnings = append(m.Warnings, DataWarning{Code: "partial", Detail: partialText})
+	if withheld {
+		m.Warnings = append(m.Warnings, DataWarning{Code: "withheld", Detail: withheldText})
 	}
 	if provenance.AnyStale(fs) {
 		m.Warnings = append(m.Warnings, DataWarning{Code: "data_stale", Detail: staleDetail})
+	}
+	return m
+}
+
+// answerMeta is the meta of the answer a, with what was withheld from the key
+// and what did not answer.
+func (s *server) answerMeta(ctx context.Context, a features.Answer[struct{}]) DataMeta {
+	m := s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail)
+	if a.Unanswered {
+		return unanswered(m, unansweredDetail)
+	}
+	return m
+}
+
+// unanswered is m with the warning that something did not answer, for the
+// causes details; m itself when there are none.
+func unanswered(m DataMeta, details ...string) DataMeta {
+	if len(details) > 0 {
+		m.Warnings = append(m.Warnings, DataWarning{Code: "partial", Detail: strings.Join(details, " ")})
 	}
 	return m
 }
@@ -514,8 +542,7 @@ func withoutSources(ctx context.Context, m DataMeta, missing []string) DataMeta 
 	}
 	names := strings.Join(missing, ", ")
 	noteShown(ctx, "without "+names)
-	m.Warnings = append(m.Warnings, DataWarning{Code: "partial", Detail: "The entries of these sources may be missing, because how they are answered cannot be read at the moment: " + names + "."})
-	return m
+	return unanswered(m, "The entries of these sources may be missing, because how they are answered cannot be read at the moment: "+names+".")
 }
 
 // roleOf is the role the source states, else what its interval says.
@@ -1280,6 +1307,19 @@ const (
 	parkingDisabledBaysLimit   = 3
 )
 
+// parkingUnanswered are the causes a parking answer lacks a family's data
+// for that are not the key's.
+func parkingUnanswered(a features.Answer[parking.Site]) []string {
+	var out []string
+	if len(a.Unavailable) > 0 {
+		out = append(out, unavailableDetail)
+	}
+	if len(a.Unnoted) > 0 {
+		out = append(out, unnotedDetail)
+	}
+	return out
+}
+
 // parkingAnswer asks the parking search and builds its data and meta, but
 // for meta.query; bays, when read beside it, credit the families of the
 // bays they list and their own partial answer.
@@ -1295,18 +1335,12 @@ func (s *server) parkingAnswer(ctx context.Context, q parking.Query, bays *featu
 	if withheld {
 		detail += " " + termsDetail
 	}
-	if len(a.Unavailable) > 0 {
-		detail += " " + unavailableDetail
-	}
-	if len(a.Unnoted) > 0 {
-		detail += " " + unnotedDetail
-	}
 	fams, partial := a.Families, a.Partial
 	if bays != nil {
 		fams, partial = withBayFamilies(fams, *bays), partial || bays.Meta.Partial
 	}
 	return a, ParkingMeta{
-		DataMeta: s.dataMeta(ctx, fams, a.At, partial, detail),
+		DataMeta: unanswered(s.dataMeta(ctx, fams, a.At, partial, detail), parkingUnanswered(a)...),
 		Page:     Page{Limit: q.Limit, HasMore: a.HasMore},
 		Terms:    termsOffers(a.Terms),
 	}, nil
@@ -1594,27 +1628,24 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 		}
 		// A part asked for and not ok makes the answer partial as well
 		// (FR-BRIEF-005, NFR-RES-003): it is 200 and says so in meta.warnings.
-		var details []string
+		var details, silent []string
 		if o.Partial {
 			details = append(details, partialDetail)
 		}
 		if withheld {
 			details = append(details, termsDetail)
 		}
-		if o.Parking != nil && len(o.Parking.Unavailable) > 0 {
-			details = append(details, unavailableDetail)
-		}
-		if o.Parking != nil && len(o.Parking.Unnoted) > 0 {
-			details = append(details, unnotedDetail)
+		if o.Parking != nil {
+			silent = parkingUnanswered(*o.Parking)
 		}
 		if missingPart(o.Parts) {
-			details = append(details, partDetail)
+			silent = append(silent, partDetail)
 			// A part that timed out or was unavailable may answer on the
 			// next request: this answer is neither stored nor validated.
 			noteDegraded(ctx)
 		}
 		meta := OverviewMeta{
-			DataMeta: s.dataMeta(ctx, o.Families, s.at(), len(details) > 0, strings.Join(details, " ")),
+			DataMeta: unanswered(s.dataMeta(ctx, o.Families, s.at(), len(details) > 0, strings.Join(details, " ")), silent...),
 			Parts:    []PartStatus{},
 			Query:    OverviewQuery{PlaceID: q.PlaceID, RadiusM: q.RadiusM, PerPartLimit: q.PerPartLimit},
 			Terms:    terms,

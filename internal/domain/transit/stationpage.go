@@ -10,6 +10,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // The station page, as today's describe_station builds it from the page's
@@ -115,6 +116,9 @@ type StationAlert struct {
 	AtStation bool
 	Until     *time.Time
 	CarriedBy []string
+	// Translation is Header in the message language asked; nil when none is
+	// asked or a family that carries it may not be translated.
+	Translation *translation.Result
 }
 
 // StationAlerts folds the rows into messages: a row naming neither a stop

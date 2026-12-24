@@ -79,10 +79,22 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-  integration:
-    name: Integration tests (PostGIS)
+  integration-shard:
+    # The integration tests in four parts side by side, so that a slow
+    # runner stays under 15 minutes: in one job the same content took 1,126 s
+    # on one runner and 1,550 s on another and met the job's 30 minutes
+    # (2026-12-24). test/integration-shards.tsv names each package in one
+    # part, by its measured time, and the store package in two, split by test
+    # name; a package in no part fails every part here and
+    # TestEveryPackageIsInThePlan before that. The integration job below
+    # judges the parts together.
+    name: Integration tests (PostGIS, part ${{ matrix.part }} of 4)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,12 +126,16 @@ jobs:
         # (2026-11-26, six runs), so the bound judged the neighbours, not
         # the test. Alone, each test competes only with its own package.
         # -timeout 25m, under the job's 30: go's default 10m is per package,
-        # and the store package alone takes about 8 min unloaded.
+        # and the store package alone takes 7 to 10 min.
+        env:
+          PART: ${{ matrix.part }}
         run: |
           set -o pipefail
-          mapfile -t pkgs < <(go list -tags integration ./... | grep -v '/internal/perf$')
+          part=$(go list -tags integration ./... | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -part "$PART")
+          mapfile -t pkgs <<<"$part"
           go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
       - name: go test -tags integration (the recorded examples, in a zone that is not UTC)
+        if: matrix.part == 4
         # The store reads instants in the process's zone; every instant an
         # answer states is in UTC (TestEveryInstantAnAnswerStatesIsInUTC), so
         # the examples recorded in one zone replay in any other. The runner
@@ -129,9 +145,70 @@ jobs:
           set -o pipefail
           TZ=Pacific/Kiritimati go test -race -count=1 -tags integration -json ./internal/testkit/examplerun | tee test-examples-tz.json | go run ./internal/testkit/gotestsum-lite
       - name: go test -tags integration (internal/perf alone, its budgets time the queries)
+        if: matrix.part == 3
         run: |
           set -o pipefail
           go test -race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out -json ./internal/perf | tee test-perf.json | go run ./internal/testkit/gotestsum-lite
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-integration-part-${{ matrix.part }}
+          path: |
+            test-integration.json
+            coverage-integration.out
+            test-perf.json
+            test-examples-tz.json
+            coverage-perf.out
+          retention-days: 30
+          if-no-files-found: error
+
+  integration:
+    # The parts judged together, under the name branch protection and the
+    # release gate require. Every package finished once in each of its parts;
+    # the results are joined into the one file the requirement report reads
+    # and the profiles into the one the coverage gate reads. A part without
+    # its perf or time-zone results fails the move.
+    name: Integration tests (PostGIS)
+    needs: [integration-shard]
+    # A required check always runs and fails when a job it needs did not
+    # pass: GitHub counts a skipped required check as passed
+    # (TestNoRequiredCheckCanBeSkipped).
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: integration-shard=${{ needs.integration-shard.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-integration-part-*
+          path: integration-parts
+      - name: Every package finished once, over the parts
+        run: |
+          set -o pipefail
+          go list -tags integration ./... | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -o test-integration.json integration-parts/test-integration-part-*/test-integration.json
+      - name: The parts' profiles, merged
+        run: |
+          set -o pipefail
+          go run ./internal/testkit/covergate -min 0 -exclusions test/coverage-exclusions.txt -o coverage-integration.out integration-parts/test-integration-part-*/coverage-integration.out
+          mv integration-parts/test-integration-part-3/test-perf.json integration-parts/test-integration-part-3/coverage-perf.out .
+          mv integration-parts/test-integration-part-4/test-examples-tz.json .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -280,9 +357,25 @@ jobs:
     # be left out only through test/coverage-exclusions.txt, one reason per
     # entry. The merged profile is the one SonarCloud reads.
     needs: [test, integration, parity]
+    # A required check always runs and fails when a job it needs did not
+    # pass: GitHub counts a skipped required check as passed
+    # (TestNoRequiredCheckCanBeSkipped).
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: test=${{ needs.test.result }} integration=${{ needs.integration.result }} parity=${{ needs.parity.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -596,9 +689,25 @@ jobs:
   sonar:
     name: SonarCloud analysis
     needs: [test, coverage, docs-portal]
+    # A required check always runs and fails when a job it needs did not
+    # pass: GitHub counts a skipped required check as passed
+    # (TestNoRequiredCheckCanBeSkipped).
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: test=${{ needs.test.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: SONAR_TOKEN must be set
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -637,9 +746,25 @@ jobs:
   requirements:
     name: Requirement report
     needs: [test, integration]
+    # A required check always runs and fails when a job it needs did not
+    # pass: GitHub counts a skipped required check as passed
+    # (TestNoRequiredCheckCanBeSkipped).
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: test=${{ needs.test.result }} integration=${{ needs.integration.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

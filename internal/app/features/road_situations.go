@@ -7,6 +7,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // RoadSituation is one reading on a road page with the platform's kind of
@@ -15,6 +17,9 @@ import (
 type RoadSituation struct {
 	catalogue.RoadSituationRow
 	Kind, Group string
+	// The place and the detail in the message language asked; nil when none
+	// is asked, or the source may not be translated.
+	PlaceTranslation, DetailTranslation *translation.Result
 }
 
 // RoadSituationsAnswer is one road's readings, newest first, whether the
@@ -39,7 +44,13 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 	answering := func(reg []access.Terms) []string {
 		return append(p.Families(access.Answering(reg, "roads")), gazetteerFamily)
 	}
-	a, meta, err := listedFrom(ctx, s, key, answering, "", true, func(permitted []string) (RoadSituationsAnswer, []string, error) {
+	var authors []string
+	credit := func(contributed []string) []string {
+		out := slices.Concat(contributed, authors)
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	a, meta, err := listedCredited(ctx, s, key, answering, "", true, credit, func(permitted []string) (RoadSituationsAnswer, []string, error) {
 		named := slices.Contains(permitted, gazetteerFamily)
 		fams := p.Families(permitted)
 		out := RoadSituationsAnswer{Road: p, Items: []RoadSituation{}}
@@ -61,11 +72,12 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 			if r.GemAGS != nil {
 				contributed = append(contributed, gazetteerFamily)
 			}
-			s.eachWithoutCodes(r.Family, nil, &r.PlaceText, &r.DetailText)
+			s.eachWithoutCodes(r.Family, roads.RelayedFrom(r.Family, r.PublicationID), &r.PlaceText, &r.DetailText)
 			kind := now.EventTypeKind(r.EventType)
 			r.Closes = r.Closes || kind == "closure"
 			out.Items = append(out.Items, RoadSituation{RoadSituationRow: r, Kind: kind, Group: r.Group(at)})
 			contributed = append(contributed, r.Family)
+			authors = append(authors, publishers(roads.RelayedFrom(r.Family, r.PublicationID))...)
 		}
 		slices.Sort(contributed)
 		return out, slices.Compact(contributed), nil
@@ -73,6 +85,13 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 	if err != nil {
 		return RoadSituationsAnswer{}, err
 	}
+	texts := make([]freeText, 0, 2*len(a.Items))
+	for i := range a.Items {
+		v := &a.Items[i]
+		o := origin{family: v.Family, credits: roads.RelayedFrom(v.Family, v.PublicationID), row: roads.NoteRowOf(now.Event{Road: &p.Key}, v.PlaceText, "", "", false), at: pointAt(v.Lat, v.Lon)}
+		texts = append(texts, o.message(v.DetailText, &v.DetailTranslation), o.place(v.PlaceText, &v.PlaceTranslation))
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	meta.At = at
 	a.Meta = meta
 	return a, nil

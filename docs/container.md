@@ -16,7 +16,8 @@ This page shows how to use the image.
 | Ports | 8080, the public listener (`VFAPI_SERVER_LISTEN_ADDR=:8080`), behind the caller allow-list; 8082, the health listener (`VFAPI_HEALTH_LISTEN_ADDR=:8082`): `/healthz`, `/readyz` and `/v1/meta`, never routed by the edge. See [Private preview](#private-preview). |
 | Entry point | `/app serve`. `/app healthcheck` exits 0 when `/healthz` on the health listener answers `ok` within `health.probe_timeout`. |
 | Secrets | none in the image. The database URL is given at run time as `VFAPI_DB_URL` or `VFAPI_DB_URL_FILE`. |
-| Labels | `org.opencontainers.image.source`, `.revision`, `.version`, `.title`, `.description`, `.url`, `.documentation` |
+| Labels | `org.opencontainers.image.source`, `.revision`, `.version`, `.title`, `.description`, `.url`, `.documentation`, `.licenses` |
+| Licence | Apache-2.0 for the code; `/licenses/LICENSE` and `/licenses/NOTICE` in the image, and the licence texts of Go and of every linked Go module in `/licenses/third_party/` (collected at build time; a module without one fails the build). The data the service answers with keeps its publishers' licences. |
 
 ### Tags
 

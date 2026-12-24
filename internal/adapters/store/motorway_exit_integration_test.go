@@ -21,7 +21,7 @@ import (
 func exitSeed() []string {
 	return append(slices.Clone(motorwaySeed),
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, name, road_number, geom)
-		 values (58, 1, 990005, '1.0', 'P', 3, 3, 'Rasthof Haar', 'A99', 'SRID=4326;POINT(11.66 48.15)')`,
+		 values (58, 1, 990005, '1.0', 'P', 3, 3, 'Rasthof Musterau', 'A99', 'SRID=4326;POINT(11.66 48.15)')`,
 		// A sweep of another road inside the half hour the read 29 minutes on looks back.
 		`select vf_test.ensure_day('public.autobahn_events', now() + interval '5 minutes')`,
 		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, extent, raw, raw_hash, source)
@@ -42,7 +42,7 @@ func TestMotorwayExitReadsTheRegisterAndTheLiveHalf(t *testing.T) {
 	st, pdb := private(t, exitSeed()...)
 	now, fresh := time.Now(), 30*time.Minute
 	r, err := st.MotorwayExit(bounded(t), "A99", now, fresh, true)
-	if err != nil || len(r.Register.Junctions) != 2 || !slices.Equal(r.Register.Services, []roads.ServicePoint{{Code: 990005, Name: "Rasthof Haar", Lat: 48.15, Lon: 11.66}}) {
+	if err != nil || len(r.Register.Junctions) != 2 || !slices.Equal(r.Register.Services, []roads.ServicePoint{{Code: 990005, Name: "Rasthof Musterau", Lat: 48.15, Lon: 11.66}}) {
 		t.Fatalf("register %+v %v", r.Register, err)
 	}
 	if s := r.Live.Summary; s == nil || s.Tick == nil || s.Closures != 1 || s.Jams != 1 || r.Live.Counts != nil {

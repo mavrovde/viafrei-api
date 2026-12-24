@@ -1,0 +1,23 @@
+# The checks branch protection requires on main: name, and who reports it. A
+# "workflow" check is a job of .github/workflows and may never be skipped, as
+# GitHub counts a skipped required check as passed
+# (TestNoRequiredCheckCanBeSkipped); an "app" check is another app's own.
+# This is a copy: change it with the branch protection. Read there with
+#   gh api repos/mavrovde/viafrei-api/branches/main/protection/required_status_checks --jq .contexts
+Compose smoke (Schemathesis)	workflow
+Coverage gate (100 % per package)	workflow
+Generated files are current	workflow
+govulncheck	workflow
+Image (build, lint, scan, healthz)	workflow
+Integration tests (PostGIS)	workflow
+Lint	workflow
+OpenAPI lint and breaking changes	workflow
+Requirement report	workflow
+SonarCloud analysis	workflow
+Unit and handler tests	workflow
+CodeQL (Go)	workflow
+DAST (OWASP ZAP against the compose stack)	workflow
+Dependency licences	workflow
+Dependency review	workflow
+Secrets in history (gitleaks)	workflow
+SonarCloud Code Analysis	app

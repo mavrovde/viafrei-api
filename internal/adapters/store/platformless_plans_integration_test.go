@@ -250,6 +250,14 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
   (array['0', '1'], array[(select st_x(a.geom::geometry) from public.osm_addresses a where a.closed_at is null order by a.id limit 1), 9.5]::float8[],
    array[(select st_y(a.geom::geometry) from public.osm_addresses a where a.closed_at is null order by a.id limit 1), 51.3]::float8[], 150.0::float8),
   ('{}'::text[], '{}'::float8[], '{}'::float8[], 150.0::float8)) v(k, x, y, m)`),
+	"api_names_near": casesOf(`select v.w, v.f, v.x, v.y, v.s, v.p from (values
+  ('{}'::text[], '{}'::text[], 9.5::float8, 51.3::float8, 500.0::float8, 10000.0::float8)) v(w, f, x, y, s, p)
+  union all
+  select array[a.street], array[lower(a.street)], st_x(a.geom::geometry), st_y(a.geom::geometry), 500.0, 10000.0
+    from (select * from public.osm_addresses where closed_at is null order by id limit 1) a
+  union all
+  select array[g.name], array[g.name_norm], st_x(g.geom::geometry), st_y(g.geom::geometry), 500.0, 10000.0
+    from (select * from public.gazetteer_places where closed_at is null and kind = 'city' and geom is not null order by id limit 1) g`),
 	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (50, 0, 10000, 3000), (5, 0, 100000, 3000), (5, 100000, 0, 2147483647), (50, 0, 0, 2147483647)) v(l, o, p, c)`),
 	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,

@@ -76,5 +76,11 @@ func (s *Service) ParkingBays(ctx context.Context, key access.Record, q parking.
 		slices.Sort(fams)
 		return b, slices.Compact(fams), nil
 	})
+	texts := make([]freeText, len(v.Items))
+	for i := range v.Items {
+		b := &v.Items[i]
+		texts[i] = origin{family: b.Family}.hours(b.ReservedWhen, &b.ReservedWhenTranslation)
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	return BaysAnswer{Bays: v, Meta: meta}, err
 }

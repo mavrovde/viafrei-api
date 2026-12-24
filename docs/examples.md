@@ -13,9 +13,11 @@ again on every change (DX-003).
   (plan, scopes and source families, or none for an open operation), the
   attribution rule, the expected status and the answer.
 - The answers are made from the generated fixture set (profile `tiny`, seed
-  `1`). Every publisher, licence, place and value in them is **fictional**;
-  source families are named `src-alpha-…` to `src-eta-…` and every URL ends
-  in `.example`. No example shows a real station, price or count.
+  `1`). Its publishers, stations, prices and values are **fictional**: source
+  families are named `src-alpha-…` to `src-eta-…` and every URL ends in
+  `.example`. Some names in the answers are real: Länder, large cities, main
+  stations, motorway numbers and a few junctions. What an example says about
+  them (a jam, a delay, a price, a count) is invented.
 - Two kinds of row are planted on top of the set before the examples run,
   and only there: charge-point reports made minutes before the examples'
   clock, so a documented charging site shows a live point; and the road

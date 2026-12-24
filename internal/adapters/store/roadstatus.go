@@ -171,7 +171,7 @@ func scanRoadStatusPlanned(r pgx.CollectableRow) (roads.RoadStatusPlannedRow, er
 		&v.Start, &v.End, &v.LastSeenAt, &v.DistanceM, &v.ClosesText, &v.TypeCloses, &v.ClosureFrom, &v.ClosureTo, &v.WindowStarts, &v.WindowEnds,
 		&v.WindowCount, &v.Windowed, &v.WindowNow, &v.PublishedAt, &v.SiteName, &v.SectionName, &v.Cause, &v.Total, &v.Planned, &v.Current,
 		&v.Closed, &v.Programme, &v.Near, &v.NC, &v.Families, &v.CurrentFamilies, &v.AlsoFamilies, &v.PlaceText, &v.DetailText, &v.DetourVia,
-		&v.DetourVehicles)
+		&v.DetourVehicles, &v.CopiedBy)
 }
 
 // readChecked reads the last good run of every source a listed row is of.

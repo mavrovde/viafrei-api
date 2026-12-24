@@ -147,7 +147,7 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 		in.Rows = roads.AroundEventRows(read.Register, read.Listing, read.Warnings)
 		credited = append(credited, roads.MotorwayFamily)
 	}
-	partial = !liveRead
+	partial = !live
 	chargers, chPartial, err := s.exitChargers(ctx, key, r.Ref)
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
@@ -244,7 +244,7 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 	if len(out.VG250) > 0 {
 		fams = append(fams, provenance.Family{Source: vg250Source, NeverStale: true})
 	}
-	out.Meta = Answer[struct{}]{Families: fams, Partial: partial, At: now}
+	out.Meta = Answer[struct{}]{Families: fams, Partial: partial, Unanswered: live && !liveRead, At: now}
 	return out, nil
 }
 
@@ -357,7 +357,7 @@ func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate
 	credited := placedFor(gate, sits)
 	for _, v := range sits {
 		out[v.ID] = v
-		credited = append(credited, v.Family)
+		credited = append(append(credited, v.Family), publishers(v.Origins())...)
 	}
 	return out, credited, nil
 }

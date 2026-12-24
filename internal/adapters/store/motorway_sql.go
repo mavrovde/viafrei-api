@@ -257,8 +257,7 @@ var (
                       (select t.rec from (`+recordTold("e", "e.payload", "$3::timestamptz")+`) t), e.payload -> 'situationRecord' -> 0) as n
     ) o
     left join lateral (select x from unnest(e.valid_windows) x where x @> $3::timestamptz limit 1) w on true
-   where e.deleted_at is null and e.feed_key = any($1::text[]) and e.closed_at is null and e.road_number = any($2::text[])
-     and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+   where e.deleted_at is null and `+messagesGiven("e", "$1::text[]")+` and e.closed_at is null and e.road_number = any($2::text[])
      and `+planInForce+`
    order by array_position($2::text[], e.road_number), coalesce(lower(w.x), e.overall_start) nulls last, e.publication_id
    limit $4::int`, "text[]", "text[]", "timestamptz", "int")

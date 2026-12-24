@@ -99,5 +99,10 @@ func (s *Service) StateAlerts(ctx context.Context, key access.Record, land strin
 	})
 	// Rows or provenance read from a kept read (#402) are as of their read.
 	meta.At = oldestRead(meta.At, readAt, provenance.KeptReadAt(pctx))
+	texts := make([]freeText, len(v))
+	for i := range v {
+		texts[i] = alertText(&v[i].Header, v[i].CarriedBy, "", nil, &v[i].Translation)
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	return StateAlertsAnswer{Alerts: v, Total: total, Meta: meta}, err
 }

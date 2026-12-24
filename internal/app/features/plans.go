@@ -63,13 +63,13 @@ func (s *Service) MotorwayPlans(ctx context.Context, key access.Record, road str
 	s.plansWithoutCodes(&p)
 	var credited []string
 	for _, st := range p.Strategies {
-		credited = append(credited, st.Family)
+		credited = append(append(credited, st.Family), publishers(st.Origins)...)
 		if roads.LocatedByCode(st.Family) {
 			credited = append(credited, CorridorFamily)
 		}
 	}
 	for _, pl := range p.Plans {
-		credited = append(credited, pl.Family)
+		credited = append(append(credited, pl.Family), publishers(pl.Origins)...)
 	}
 	if p.Placed {
 		credited = append(credited, CorridorFamily)
@@ -80,6 +80,7 @@ func (s *Service) MotorwayPlans(ctx context.Context, key access.Record, road str
 	if err != nil {
 		return PlansAnswer{}, err
 	}
+	s.translateTexts(ctx, attributed, planTexts(ctx, &p))
 	keptAt := provenance.KeptReadAt(kctx)
 	return PlansAnswer{Road: r.Ref, MotorwayPlans: p, KeptAt: keptAt, Meta: Answer[struct{}]{Families: attributed, At: oldestRead(now, keptAt)}}, nil
 }

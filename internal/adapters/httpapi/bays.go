@@ -47,7 +47,9 @@ type ParkingBay struct {
 	MessageAt     *time.Time `json:"messageAt" nullable:"true" doc:"When the sensor last reported its state, fresh or not; null at a sensor-less site."`
 	Spaces        *int       `json:"spaces" nullable:"true" doc:"A sensor-less site's count of reserved spaces; null on a sensor bay."`
 	ReservedWhen  *string    `json:"reservedWhen" nullable:"true" doc:"A sensor-less site's words for when the spaces are reserved, verbatim in German."`
-	SourceFamily  string     `json:"sourceFamily"`
+	// ReservedWhenTranslation is additive.
+	ReservedWhenTranslation *MessageTranslation `json:"reservedWhenTranslation,omitempty" doc:"reservedWhen in the language asked (lang), its days and hours from ViaFrei's own table, no machine's (machine false); absent when lang is German or not asked, when it says anything but days and hours, and when the source may not be translated."`
+	SourceFamily            string              `json:"sourceFamily"`
 }
 
 // ParkingBayCounts counts every bay of the kind within the radius.
@@ -136,7 +138,7 @@ func baysData(a features.BaysAnswer, q parking.BayQuery) ParkingBaysData {
 	for i, b := range a.Items {
 		data.Bays[i] = ParkingBay{ID: b.ID, Kind: b.Kind, PublisherKind: b.PublisherKind, Street: b.Street, HouseNumber: b.HouseNumber,
 			Postcode: b.Postcode, City: b.City, Lat: b.Location.Lat, Lon: b.Location.Lon, DistanceM: b.DistanceM, Sensor: b.Sensor(),
-			State: b.State, MessageAt: utc(b.MessageAt), Spaces: b.Spaces, ReservedWhen: b.ReservedWhen, SourceFamily: b.Family}
+			State: b.State, MessageAt: utc(b.MessageAt), Spaces: b.Spaces, ReservedWhen: b.ReservedWhen, ReservedWhenTranslation: messageTranslation(b.ReservedWhenTranslation), SourceFamily: b.Family}
 	}
 	return data
 }

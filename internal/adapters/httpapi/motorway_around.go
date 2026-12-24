@@ -294,7 +294,7 @@ func registerMotorwayAround(api huma.API, s *server, op huma.Operation) {
 			noteDegraded(ctx)
 		}
 		return &MotorwayAroundOutput{CacheControl: noStore, Body: MotorwayAroundEnvelope{Data: aroundData(a),
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: s.answerMeta(ctx, a.Meta), Links: s.selfLink(ctx)}}, nil
 	})
 }
 

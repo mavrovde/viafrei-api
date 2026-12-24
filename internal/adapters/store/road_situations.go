@@ -40,8 +40,7 @@ with e as (
     from road_events e
    where e.deleted_at is null and e.road_number is not null
      and road_ref_key(e.road_number) = $1::text
-     and e.feed_key = any((`+ruledFamilies("$2::text[]")+`)::text[])
-     and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+     and `+messagesGiven("e", "$2::text[]")+`
      and (e.closed_at is null or e.closed_at >= $3::timestamptz - make_interval(days => $4::int))
      and (e.overall_end is null or e.overall_end >= $3::timestamptz - make_interval(days => $4::int))
    order by (e.closed_at is null) desc, e.overall_start desc nulls last, e.publication_id

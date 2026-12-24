@@ -238,8 +238,8 @@ func WithNames(name string, args []any) []any {
 
 // frozenParams are how many parameters the frozen statement of a named one
 // has, where the named one takes, behind them, the sources the frozen one
-// names in its text.
-var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13}
+// names in its text or looks for in its table.
+var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13, "api_lorry_place_city": 6}
 
 // unknownToPlatform are the tests, by name, that answer from sources the
 // platform never knew.
@@ -272,6 +272,10 @@ func withoutNames(name string, args []any) []any {
 	}
 	return args
 }
+
+// FrozenArgs are the arguments of a case of the named statement as the frozen
+// one it replaced takes them.
+func FrozenArgs(name string, args []any) []any { return withoutNames(name, args) }
 
 // RunNamed runs sql as a named statement of the store called name, on tx.
 func RunNamed(ctx context.Context, tx pgx.Tx, name, sql string) error {
@@ -460,6 +464,7 @@ var noPlatformRead = map[string]string{
 	"api_translation_read":            "a read the site's languages added in this API (the platform translates in its page builder and reads the cache there); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheTranslationReadAnswersTheCache)",
 	"api_new_messages":                "a read the site's languages added in this API (the new messages to translate before an answer shows them, #105); it answers no question and replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheNewMessagesAreThoseAnAnswerWouldList)",
 	"api_street_near_each":            "the platform's road card reads a message's nearest street (STREET_NEAR_EACH_SQL) through its live view of the open addresses, which this statement spells over the base table; its rows are asserted on their own (TestTheNearestStreetOfEachPointIsRead)",
+	"api_names_near":                  "a read the background translation added in this API (the streets and quarters a text names near its point, #551); it answers no question and replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheNamesNearAPointAreRead)",
 	"api_catalogue_places":            "a read the site's pages added in this API (the place pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestPlacesComeLargestFirstAboveTheirFloor, TestPlacesKeepTheirRuleAndTheSourceRules)",
 	"api_catalogue_roads":             "a read the site's pages added in this API (the road pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestRoadsKeepTheirRuleAndTheSourceRules, TestTheRoadListChangesWithTheClockAlone)",
 	"api_catalogue_states_tick":       "a read the site's pages added in this API (the Land pages' tick of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCatalogueStatesRoadsPlacesChargingRead)",

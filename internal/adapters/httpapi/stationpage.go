@@ -95,19 +95,22 @@ type PageStepFreePlatform struct {
 
 // PageLift is one lift or escalator.
 type PageLift struct {
-	ID          string  `json:"id"`
-	Kind        string  `json:"kind"`
-	Position    *string `json:"position" nullable:"true"`
-	State       string  `json:"state" enum:"active,inactive,unknown"`
-	EquipmentNo *string `json:"equipmentNo" nullable:"true"`
+	ID       string  `json:"id"`
+	Kind     string  `json:"kind"`
+	Position *string `json:"position" nullable:"true"`
+	// PositionTranslation is additive.
+	PositionTranslation *MessageTranslation `json:"positionTranslation,omitempty" doc:"position in the language asked (lang), as a service alert's headerTranslation: done, pending or none; absent when lang is German or not asked, when the source may not be translated, or asks that its description is not shown."`
+	State               string              `json:"state" enum:"active,inactive,unknown"`
+	EquipmentNo         *string             `json:"equipmentNo" nullable:"true"`
 }
 
 // PageAlert is one service alert as the station is told it.
 type PageAlert struct {
-	Header    string     `json:"header" doc:"The publisher's headline, verbatim."`
-	Lines     []string   `json:"lines" doc:"The station's lines the alert names."`
-	AtStation bool       `json:"atStation" doc:"It names one of the station's stops, not only one of its lines."`
-	Until     *time.Time `json:"until" nullable:"true"`
+	Header      string              `json:"header" doc:"The publisher's headline, verbatim."`
+	Lines       []string            `json:"lines" doc:"The station's lines the alert names."`
+	AtStation   bool                `json:"atStation" doc:"It names one of the station's stops, not only one of its lines."`
+	Until       *time.Time          `json:"until" nullable:"true"`
+	Translation *MessageTranslation `json:"headerTranslation,omitempty" doc:"The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."`
 }
 
 // PageFacilities are DB's facility flags and the station's point.
@@ -170,7 +173,7 @@ func registerStationPage(api huma.API, s *server, op huma.Operation) {
 		data := stationPageData(p, lang)
 		data.Whereabouts = w.data
 		return &StationPageOutput{CacheControl: noStore, Body: StationPageEnvelope{Data: data,
-			Meta: s.dataMeta(ctx, w.fams, p.Meta.At, w.partial || w.unread, w.detail()), Links: s.selfLink(ctx)}}, nil
+			Meta: w.meta(ctx, s, p.Meta.At), Links: s.selfLink(ctx)}}, nil
 	})
 }
 
@@ -231,7 +234,7 @@ func stationPageData(p features.StationPage, lang string) *StationPageData {
 			lifts := make([]PageLift, len(p.Lifts))
 			ps.Lifts = &lifts
 			for i, f := range p.Lifts {
-				lifts[i] = PageLift{ID: f.ID, Kind: f.Kind, Position: f.Position, State: f.State, EquipmentNo: f.EquipmentNo}
+				lifts[i] = PageLift{ID: f.ID, Kind: f.Kind, Position: f.Position, PositionTranslation: messageTranslation(f.PositionTranslation), State: f.State, EquipmentNo: f.EquipmentNo}
 			}
 		case "platforms":
 			ps.Platforms = platformsOf(p.Platforms, sec.At)
@@ -245,7 +248,7 @@ func stationPageData(p features.StationPage, lang string) *StationPageData {
 			alerts := make([]PageAlert, len(p.Alerts))
 			ps.Alerts = &alerts
 			for i, a := range p.Alerts {
-				alerts[i] = PageAlert{Header: a.Header, Lines: nonNil(a.Lines), AtStation: a.AtStation, Until: utc(a.Until)}
+				alerts[i] = PageAlert{Header: a.Header, Lines: nonNil(a.Lines), AtStation: a.AtStation, Until: utc(a.Until), Translation: messageTranslation(a.Translation)}
 			}
 		default:
 			f := &PageFacilities{Flags: nonNil(r.Flags)}

@@ -344,8 +344,13 @@ type Answer[T any] struct {
 	// Families are the families that contributed, or the families that were
 	// consulted when nothing was found (ENV-003).
 	Families []provenance.Family
-	// Partial is set when a family that could answer was withheld.
+	// Partial is set when a family that could answer was withheld from the
+	// key.
 	Partial bool
+	// Unanswered is set when a source the key may read did not answer, or
+	// its data is unavailable on this instance: the answer may lack its rows,
+	// for a cause that is not the key's.
+	Unanswered bool
 	// Withheld are the families listed with their gated data withheld (a
 	// parking family whose terms are not accepted). Their conditions are
 	// withheld with that data: Families carries none of them, and a composed
@@ -787,6 +792,9 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 		// without their occupancy.
 		permitted, partial = nil, true
 	}
+	// A family switched off on the instance is not withheld from the key.
+	off := gate.SwitchedOff(answering)
+	partial = partial && len(permitted)+len(off) < len(answering)
 	listed := slices.Sorted(slices.Values(append(slices.Clone(permitted), pending...)))
 	now := s.now()
 	// Twins are folded within the rows read, so twice the limit is read and
@@ -828,7 +836,6 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
-	partial = partial || len(unnoted) > 0
 	var contributed, occupancy []string
 	// A site whose terms are not accepted is not listed, as the platform's
 	// parking search lists no Toll Collect site before its terms are
@@ -945,7 +952,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// its: without one, its condition is not shown.
 	unshown := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !parking.HasOccupancyCaveat(f) || slices.Contains(occupancy, f) })
 	fams = withholdConditions(withholdConditions(fams, pending), unshown)
-	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: gate.SwitchedOff(answering), Unnoted: unnoted, At: now, NextReport: next, Around: around, Scope: scope}, nil
+	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: off, Unnoted: unnoted, Unanswered: len(off)+len(unnoted) > 0, At: now, NextReport: next, Around: around, Scope: scope}, nil
 }
 
 // termsNotes are the kinds of register note a figure of a family whose

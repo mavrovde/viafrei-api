@@ -32,7 +32,7 @@ func cancelling(c *cacheFake, f TranslationFill, logs *bytes.Buffer) *Service {
 func TestATranslationReadIsClassifiedByItsCause(t *testing.T) {
 	fr := WithMessageLanguage(context.Background(), "fr")
 	situation := func() []roads.Situation {
-		return []roads.Situation{{Family: "nms_events", Description: text("Achtung, Tiere am Rastplatz.")}}
+		return []roads.Situation{{Family: "traffic_kassel", Description: text("Achtung, Tiere am Rastplatz.")}}
 	}
 
 	// cancelled: no job, a pending answer, the line translation_read_cancelled
@@ -87,20 +87,20 @@ func TestATranslationReadIsClassifiedByItsCause(t *testing.T) {
 func TestAStreetReadIsClassifiedByItsCause(t *testing.T) {
 	at := &geo.Point{Lon: 9.1, Lat: 48.7}
 	msgs := func() *roads.Messages {
-		return &roads.Messages{Items: []roads.AlongMessage{{Family: "nms_events", Author: "nms_events", StreetAt: at, Detail: text("Gesperrt am Rosenhang.")}}}
+		return &roads.Messages{Items: []roads.AlongMessage{{Family: "traffic_kassel", Author: "traffic_kassel", StreetAt: at, Detail: text("Gesperrt am Rosenhang.")}}}
 	}
 	en := WithMessageLanguage(context.Background(), "en")
 	gone, leave := context.WithCancel(en)
 	leave()
 	var logs bytes.Buffer
-	cancelling(&cacheFake{streetErr: context.Canceled}, &fillFake{}, &logs).translateAlong(gone, msgs())
+	cancelling(&cacheFake{streetErr: context.Canceled}, &fillFake{}, &logs).translateAlong(gone, msgs(), nil)
 	line := logs.String()
 	if !strings.Contains(line, `"kind":"translation_street_read_cancelled"`) || !strings.Contains(line, `"requestId":"req-105"`) ||
 		!strings.Contains(line, `"level":"WARN"`) || strings.Contains(line, "translation_street_read_failed") {
 		t.Errorf("cancelled street read: %s", line)
 	}
 	logs.Reset()
-	cancelling(&cacheFake{streetErr: errors.New("down")}, &fillFake{}, &logs).translateAlong(en, msgs())
+	cancelling(&cacheFake{streetErr: errors.New("down")}, &fillFake{}, &logs).translateAlong(en, msgs(), nil)
 	line = logs.String()
 	if !strings.Contains(line, `"kind":"translation_street_read_failed"`) || !strings.Contains(line, `"requestId":"req-105"`) ||
 		strings.Contains(line, "cancelled") {

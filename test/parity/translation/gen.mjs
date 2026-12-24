@@ -56,8 +56,9 @@ const tables = {
 };
 writeFileSync(join(here, "../../../internal/domain/translation/roadtext.json"), JSON.stringify(tables, null, 1) + "\n");
 
-// The messages: police, Land and city words as the sources publish them, each
-// with the fields of the row it is shown on (itemNames reads its road,
+// The messages: sentences written for this test in the manner of police, Land
+// and city messages (one is a published place line, see NOTICE), each with
+// the fields of the row it is shown on (itemNames reads its road,
 // place, junction, street, stretch and direction as names).
 const MESSAGES = [
   { text: "A 7 Hamburg Richtung Hannover zwischen Hamburg-Stellingen und Hamburg-Volkspark Unfall, 2 Fahrstreifen gesperrt. Dauer bis ca. 12.10.2026 05:00 Uhr.", item: { road: "A7", section: "Hamburg-Stellingen - Hamburg-Volkspark", direction: "Hamburg → Hannover" }, place: "Hamburg" },
@@ -225,7 +226,7 @@ const ev = (o) => {
   };
 };
 const CARD_CASES = [
-  { name: "stretch from the title", place: "Frankfurt am Main", events: [ev({ what: "A5 | Frankfurt-Westkreuz - Frankfurt-Niederrad", where: { road: "A5", subtitle: "Kassel -> Basel" }, detail: "Fahrbahn zwischen Frankfurt-Westkreuz und Frankfurt-Niederrad gesperrt." })] },
+  { name: "stretch from the title", place: "Frankfurt am Main", events: [ev({ what: "A5 | Frankfurt-Testkreuz - Frankfurt-Musterrad", where: { road: "A5", subtitle: "Kassel -> Basel" }, detail: "Fahrbahn zwischen Frankfurt-Testkreuz und Frankfurt-Musterrad gesperrt." })] },
   { name: "stretch from the place words", place: "Frankfurt am Main", events: [ev({ eventType: "roadworks", where: { road: "B44", placeText: "Mörfelder Landstraße - Isenburger Schneise", subtitle: "Mörfelden --> Frankfurt" }, detail: "Bauarbeiten an der Mörfelder Landstraße, Richtung Mörfelden frei." })] },
   { name: "stretch from the referents", place: "Offenbach am Main", events: [ev({ eventType: "accident", kind: "accident", where: { road: "A661", referentFrom: "Offenbach-Taunusring", referentTo: "6407080D" }, detail: "Unfall bei Offenbach-Taunusring. Rettungsgasse bilden!" })] },
   { name: "both referents named", place: null, events: [ev({ where: { road: "A3", referentFrom: " Kreuz Offenbach ", referentTo: "Obertshausen" }, detail: "Zwischen Kreuz Offenbach und Obertshausen Fahrbahnverengung." })] },
@@ -237,22 +238,22 @@ const CARD_CASES = [
   { name: "a direction without an arrow", place: null, events: [ev({ where: { road: "A66", subtitle: "Richtung Wiesbaden" }, detail: "Richtung Wiesbaden Stau." })] },
   { name: "a long direction", place: null, events: [ev({ where: { road: "A66", subtitle: `${"Wiesbaden ".repeat(9)}-> Frankfurt` }, detail: "Stau." })] },
   { name: "a slash direction", place: null, events: [ev({ where: { road: "A66", subtitle: "  Wiesbaden / Mainz  ->   Frankfurt / Hanau " }, detail: "Wiesbaden und Mainz Richtung Frankfurt gesperrt." })] },
-  { name: "both directions folded", place: "Eschborn", events: [
-    ev({ what: "A66 | Eschborn - Frankfurt-Höchst", where: { road: "A66", subtitle: "Wiesbaden -> Frankfurt" }, detail: "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.", dx: 0.0001 }),
-    ev({ what: "A66 | Eschborn - Frankfurt-Höchst", where: { road: "A66", subtitle: "Frankfurt -> Wiesbaden" }, detail: "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.", dx: 0.0002 }),
+  { name: "both directions folded", place: "Beispieldorf", events: [
+    ev({ what: "A66 | Beispieldorf - Frankfurt-Muster", where: { road: "A66", subtitle: "Wiesbaden -> Frankfurt" }, detail: "Fahrbahn gesperrt zwischen Beispieldorf und Frankfurt-Muster.", dx: 0.0001 }),
+    ev({ what: "A66 | Beispieldorf - Frankfurt-Muster", where: { road: "A66", subtitle: "Frankfurt -> Wiesbaden" }, detail: "Fahrbahn gesperrt zwischen Beispieldorf und Frankfurt-Muster.", dx: 0.0002 }),
   ] },
-  { name: "the road operator's row, a junction read", place: "Kassel", junctions: ["Kassel-Nord"], events: [ev({ source: "autobahn", kind: "closure", what: "A7 Kassel-Nord", where: { road: "A7", subtitle: "Hannover -> Würzburg" } })] },
+  { name: "the road operator's row, a junction read", place: "Kassel", junctions: ["Kassel-Muster"], events: [ev({ source: "autobahn", kind: "closure", what: "A7 Kassel-Muster", where: { road: "A7", subtitle: "Hannover -> Würzburg" } })] },
   { name: "a road event, a junction read", place: "Kassel", junctions: ["Kassel-Mitte"], events: [ev({ where: { road: "A49", subtitle: "Kassel -> Marburg" }, detail: "Kassel-Mitte Auffahrt gesperrt." })] },
   { name: "a relayed message", place: "Hamburg", events: [ev({ where: { road: "A7", placeText: "Hamburg-Othmarschen" }, origins: ["polizei_hamburg"], detail: "Unfall bei Hamburg-Othmarschen, der linke Fahrstreifen ist gesperrt." })] },
   { name: "a Verkehrswarndienst source", place: "Stuttgart", events: [ev({ source: "traffic_bw", where: { road: "A8", placeText: "Stuttgart-Degerloch" }, detail: "Stau bei Stuttgart-Degerloch." })] },
   // the entry rule on the description (#877, #878, #902)
-  { name: "note: markers and lengths", place: null, events: [ev({ where: { road: "A4" }, detail: "Sanierung über 9,916 km - AK Aachen - __TB 001 FR D - FR D" })] },
-  { name: "note: a contact clause", place: null, events: [ev({ where: { road: "B9" }, detail: "Fahrbahnerneuerung in der IngelheimerStraße. Auftraggeber: Stadt Mainz, Tel.: 06131 12345, info@example.org" })] },
-  { name: "note: a lost character", place: null, events: [ev({ where: { road: "B9" }, detail: "Lerchenstra?e gesperrt. Gro?e Umleitung." })] },
+  { name: "note: markers and lengths", place: null, events: [ev({ where: { road: "A4" }, detail: "Sanierung über 8,916 km - AK Musterau - __TB 001 FR D - FR D" })] },
+  { name: "note: a contact clause", place: null, events: [ev({ where: { road: "B9" }, detail: "Fahrbahnerneuerung in der TestheimerStraße. Auftraggeber: Stadt Musterstadt, Tel.: 0000 12345, info@example.org" })] },
+  { name: "note: a lost character", place: null, events: [ev({ where: { road: "B9" }, detail: "Musterstra?e gesperrt. Gro?e Umleitung." })] },
   { name: "note: one that cannot be repaired", place: null, events: [ev({ where: { road: "B9" }, detail: "Bauarbeiten in der Ha?ptgasse." })] },
   { name: "note: a placeholder only", place: null, events: [ev({ where: { road: "B9" }, detail: "null - null" })] },
-  { name: "note: said twice", place: null, events: [ev({ where: { road: "A52" }, detail: "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten - A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten" })] },
-  { name: "note: an internal id and a record", place: null, events: [ev({ where: { road: "A544" }, detail: "STR_Einbahnstraße_Bischofsweg_Richtung_Osten - 5103027A - xx_BP 4.0 beide FR" })] },
+  { name: "note: said twice", place: null, events: [ev({ where: { road: "A52" }, detail: "A52 von Mustern nach Testheim-Süd Beschilderungsarbeiten - A52 von Mustern nach Testheim-Süd Beschilderungsarbeiten" })] },
+  { name: "note: an internal id and a record", place: null, events: [ev({ where: { road: "A544" }, detail: "STR_Einbahnstraße_Musterweg_Richtung_Osten - 9900001A - xx_BP 4.0 beide FR" })] },
   // a queue record the core re-classes (policeMessageKind)
   { name: "a cleared queue read as works, folded", place: "Darmstadt", events: [
     ev({ eventType: "abnormalTraffic", jamRecord: false, worksText: true, where: { road: "A5", referentFrom: "Darmstadt", referentTo: "Weiterstadt", subtitle: "Frankfurt -> Basel" }, detail: "Baustelle zwischen Darmstadt und Weiterstadt, Fahrstreifen verengt.", dx: 0.0001 }),

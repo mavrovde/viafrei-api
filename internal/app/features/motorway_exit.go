@@ -193,7 +193,7 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	}
 	return MotorwayExitAnswer{Road: r.Ref, Register: read.Register, Exit: exit, Ways: ways, Interchange: ix, LiveFailed: read.LiveFailed,
 		Whereabouts: where, WhereaboutsFailed: whereErr,
-		Meta: Answer[struct{}]{Families: fams, Partial: partial || parkingPartial || !live, At: now}}, nil
+		Meta: Answer[struct{}]{Families: fams, Partial: partial || parkingPartial || !live, Unanswered: live && in.Live == roads.ExitLiveUnread, At: now}}, nil
 }
 
 // exitChargers are the chargers along the road the map may draw, as the

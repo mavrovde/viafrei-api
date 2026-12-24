@@ -99,26 +99,29 @@ func TestGermanyNowTilesAnswerOnTheirOwn(t *testing.T) {
 	if !slices.Equal(names(a.Meta.Families), []string{"bkg_gvisys", "db_stada", "delfi_static", "tripupdates"}) {
 		t.Errorf("credits %v", names(a.Meta.Families))
 	}
-	// Without the gazetteer no city is named, and the tile says what it missed.
+	// Without the gazetteer no city is named; the answer says that something
+	// was withheld, and names no source the key may not read.
 	a, _ = s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static"), []live.Topic{live.Punctuality})
-	if p := a.Tiles[0]; len(p.Punctuality.Cities) != 0 || !slices.Equal(p.Missing, []string{"bkg_gvisys"}) || !a.Meta.Partial ||
+	if p := a.Tiles[0]; len(p.Punctuality.Cities) != 0 || len(p.Missing) != 0 || !a.Meta.Partial || a.Meta.Unanswered ||
 		!slices.Equal(p.Sources, []string{"tripupdates", "delfi_static"}) {
 		t.Errorf("without the gazetteer %+v", p)
 	}
 	// Each failure is its tile's.
 	f.areaErr, f.stations = context.DeadlineExceeded, []live.StationRow{{Ord: 1, Dhid: "a"}}
 	a, err = s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static"), transitTopics)
-	if err != nil || a.Tiles[0].Outcome != live.OutcomeTimeout || a.Tiles[1].Outcome != live.OutcomeEmpty || len(a.Tiles[1].Sources) != 0 {
+	if err != nil || a.Tiles[0].Outcome != live.OutcomeTimeout || a.Tiles[1].Outcome != live.OutcomeEmpty || len(a.Tiles[1].Sources) != 0 ||
+		!slices.Equal(a.Tiles[0].Missing, []string{"tripupdates", "delfi_static"}) || len(a.Tiles[1].Missing) != 0 || !a.Meta.Unanswered {
 		t.Errorf("timeout and empty %+v %v", a.Tiles, err)
 	}
 	f.areaErr, f.areas = nil, nil
 	f.stErr = errors.New("boom")
 	a, _ = s.Now(ctx, key("commercial", site, "tripupdates"), transitTopics)
-	if a.Tiles[0].Outcome != live.OutcomeEmpty || a.Tiles[1].Outcome != live.OutcomeUnavailable || len(a.Meta.Families) != 0 {
+	if a.Tiles[0].Outcome != live.OutcomeEmpty || a.Tiles[1].Outcome != live.OutcomeUnavailable || len(a.Meta.Families) != 0 ||
+		!slices.Equal(a.Tiles[1].Missing, []string{"tripupdates"}) {
 		t.Errorf("empty and unavailable %+v", a.Tiles)
 	}
 	a, err = s.Now(ctx, key("commercial", site, "delfi_static"), transitTopics)
-	if err != nil || a.Tiles[0].Outcome != live.OutcomeWithheld || a.Tiles[1].Outcome != live.OutcomeWithheld || !a.Meta.Partial ||
+	if err != nil || a.Tiles[0].Outcome != live.OutcomeWithheld || a.Tiles[1].Outcome != live.OutcomeWithheld || !a.Meta.Partial || a.Meta.Unanswered || len(a.Tiles[0].Missing)+len(a.Tiles[1].Missing) != 0 ||
 		!a.Tiles[0].Seen.Stale(now) || a.Tiles[0].Seen.StaleAfter != 15*time.Minute {
 		t.Errorf("withheld %+v %v", a.Tiles, err)
 	}

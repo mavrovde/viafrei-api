@@ -369,6 +369,10 @@
           "text": {
             "description": "The publisher's state text, its internal references taken out.",
             "type": "string"
+          },
+          "textTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The state text in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
           }
         },
         "required": [
@@ -605,6 +609,10 @@
               "null"
             ]
           },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -614,6 +622,10 @@
               "string",
               "null"
             ]
+          },
+          "titleTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
           },
           "vehiclesOnly": {
             "description": "Whether it is signed for some vehicles only.",
@@ -771,6 +783,10 @@
               "string",
               "null"
             ]
+          },
+          "daysTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "days in the language asked (lang), from ViaFrei's own table, no machine's (machine false); absent when lang is German or not asked, when days says anything but days and hours, and when the source may not be translated."
           },
           "id": {
             "description": "The row's id in the network's database.",
@@ -931,6 +947,13 @@
               "string",
               "null"
             ]
+          },
+          "signTranslations": {
+            "description": "The additional signs that are words, not a sign's number, in the language asked (lang): original as it stands in additionalSigns. Absent when there is none, when lang is German or not asked, and when the source may not be translated.",
+            "items": {
+              "$ref": "#/components/schemas/TranslatedText"
+            },
+            "type": "array"
           },
           "sourceFamily": {
             "type": "string"
@@ -1255,6 +1278,10 @@
               "null"
             ]
           },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
           "since": {
             "format": "date-time",
             "type": [
@@ -1272,6 +1299,10 @@
               "string",
               "null"
             ]
+          },
+          "titleTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
           },
           "until": {
             "format": "date-time",
@@ -2667,6 +2698,10 @@
                 "description": "The language of headline and description (BCP 47).",
                 "type": "string"
               },
+              "titleTranslation": {
+                "$ref": "#/components/schemas/MessageTranslation",
+                "description": "A city roadwork's headline, its publisher's title, in the language asked, as descriptionTranslation: done, pending or none. Absent for any other situation (a traffic message's headline is ViaFrei's own word, given in the language by headlineTranslation), when lang is German or not asked, and when the source may not be translated."
+              },
               "town": {
                 "additionalProperties": false,
                 "description": "The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities.",
@@ -3585,6 +3620,33 @@
           "hasMore",
           "nextCursor",
           "total"
+        ],
+        "type": "object"
+      },
+      "CardText": {
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "description": "The card that gives the text: a field of data.",
+            "enum": [
+              "stops",
+              "roadContext"
+            ],
+            "type": "string"
+          },
+          "original": {
+            "description": "The text as published, as the answer gives it.",
+            "type": "string"
+          },
+          "translation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "It in the language asked, names as published: done, pending or none. A machine translation is marked as one, with the German text at hand; under a share-alike licence it is passed on under the same licence, with the same credit."
+          }
+        },
+        "required": [
+          "card",
+          "original",
+          "translation"
         ],
         "type": "object"
       },
@@ -5931,9 +5993,10 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "description": "Stable warning code; clients tolerate codes they do not know.",
+            "description": "Stable warning code; clients tolerate codes they do not know. partial: a source or a part that could answer did not, or its data is unavailable on this instance, so rows may be missing. withheld: a source family that could answer was left out, or its gated values were, under the key's licence terms.",
             "enum": [
               "partial",
+              "withheld",
               "data_stale",
               "served_stale",
               "unknown_kind",
@@ -6283,6 +6346,10 @@
               "string",
               "null"
             ]
+          },
+          "headerTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."
           },
           "id": {
             "type": "string"
@@ -7087,7 +7154,7 @@
             ]
           },
           "title": {
-            "description": "The publisher's title, as sent.",
+            "description": "The publisher's title, as sent, in German: the road operator permits no translation, so kind says in the page language what it is.",
             "type": [
               "string",
               "null"
@@ -9070,7 +9137,7 @@
             "description": "Present when the outcome is ok."
           },
           "missingSources": {
-            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "description": "The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld.",
             "items": {
               "type": "string"
             },
@@ -10274,6 +10341,10 @@
               "null"
             ]
           },
+          "daysTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "days in the language asked (lang), from ViaFrei's own table, no machine's (machine false); absent when lang is German or not asked, when days says anything but days and hours, and when the source may not be translated."
+          },
           "direction": {
             "description": "The direction a restriction or a priority route applies in, the publisher's words; null for the long-lorry network.",
             "type": [
@@ -10325,6 +10396,10 @@
               "null"
             ]
           },
+          "publishedTextTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "publishedText in the language asked (lang), names as published: done, pending or none; absent when it is names and figures alone, when lang is German or not asked, and when the source may not be translated."
+          },
           "road": {
             "type": [
               "string",
@@ -10336,6 +10411,13 @@
               "string",
               "null"
             ]
+          },
+          "signTranslations": {
+            "description": "The additional signs that are words, not a sign's number, in the language asked (lang): original as it stands in exceptions. Absent when there is none, when lang is German or not asked, and when the source may not be translated.",
+            "items": {
+              "$ref": "#/components/schemas/TranslatedText"
+            },
+            "type": "array"
           },
           "sourceFamily": {
             "type": "string"
@@ -13844,6 +13926,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "worksTypeTranslation": {
+                "$ref": "#/components/schemas/MessageTranslation",
+                "description": "The works type in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
               }
             },
             "required": [
@@ -14018,6 +14104,10 @@
               "null"
             ]
           },
+          "titleTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
+          },
           "what": {
             "$ref": "#/components/schemas/MotorwayPlanWhat",
             "description": "What the plan is: its record type, its measure and the measure's terms."
@@ -14028,6 +14118,10 @@
               "string",
               "null"
             ]
+          },
+          "whereTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "Where it is, in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
           },
           "window": {
             "$ref": "#/components/schemas/PlanWindow",
@@ -14147,6 +14241,10 @@
               "string",
               "null"
             ]
+          },
+          "measureTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The measure in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
           },
           "terms": {
             "description": "The road-works terms the measure is made of, in order and each once (surfaceRepair, surfaceRenewal, vergeCare, structureWorks, bridgeWorks, …, works): what a page in another language says term by term. Open enumeration.",
@@ -16324,6 +16422,10 @@
               "null"
             ]
           },
+          "textTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "text in the language asked (lang), names as published: done, pending or none; absent when lang is German or not asked, or when a source that wrote or carries it may not be translated. where is the message's own lines joined, so this is its translation too."
+          },
           "where": {
             "description": "Where, in the publisher's own words: the message's lines joined, or the warning's title and second line.",
             "type": "string"
@@ -16529,6 +16631,10 @@
               "null"
             ]
           },
+          "textTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "text in the language asked (lang), names as published: done, pending or none; absent when lang is German or not asked, or when a source that wrote or carries it may not be translated."
+          },
           "why": {
             "description": "For kind none: the publisher sent no point; no named junction is near; the lookup failed; no gazetteer is loaded; the publisher's licence does not let a junction name stand beside its report.",
             "enum": [
@@ -16719,6 +16825,10 @@
               "null"
             ]
           },
+          "whatTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "what in the language asked (lang), names as published: done, pending or none; absent when lang is German or not asked, or when a source that wrote or carries it may not be translated. whatVerbatim has none: it is the publisher's own title."
+          },
           "whatVerbatim": {
             "description": "The publisher's title exactly as it arrived; empty when it gives none, or when left out (a text that carries a raw exchange-format code and may not be changed is left out as a whole): kind says what the report is.",
             "type": "string"
@@ -16729,6 +16839,10 @@
               "string",
               "null"
             ]
+          },
+          "whereRawTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "whereRaw in the language asked (lang), names as published: done, pending or none; absent when it is names alone, when lang is German or not asked, or when a source that wrote or carries it may not be translated."
           }
         },
         "required": [
@@ -17186,6 +17300,10 @@
             "description": "The publisher's headline, verbatim.",
             "type": "string"
           },
+          "headerTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."
+          },
           "lines": {
             "description": "The station's lines the alert names.",
             "items": {
@@ -17371,6 +17489,10 @@
               "string",
               "null"
             ]
+          },
+          "positionTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "position in the language asked (lang), as a service alert's headerTranslation: done, pending or none; absent when lang is German or not asked, when the source may not be translated, or asks that its description is not shown."
           },
           "state": {
             "enum": [
@@ -17851,6 +17973,10 @@
               "string",
               "null"
             ]
+          },
+          "reservedWhenTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "reservedWhen in the language asked (lang), its days and hours from ViaFrei's own table, no machine's (machine false); absent when lang is German or not asked, when it says anything but days and hours, and when the source may not be translated."
           },
           "sensor": {
             "description": "Whether a sensor reports the bay; false at a sensor-less site, which states spaces instead.",
@@ -18825,6 +18951,13 @@
           "bays": {
             "$ref": "#/components/schemas/PlaceCard",
             "description": "listParkingBays at the position, kind disabled, radius_m 1000, limit 3."
+          },
+          "cardTexts": {
+            "description": "The German texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), and the road context's detail. A client shows translation where the card named by card (data.stops, data.roadContext) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published; absent when lang is German or not asked, or when none may be.",
+            "items": {
+              "$ref": "#/components/schemas/CardText"
+            },
+            "type": "array"
           },
           "charging": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -20241,7 +20374,7 @@
             "description": "Present when the outcome is ok."
           },
           "missingSources": {
-            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "description": "The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld.",
             "items": {
               "type": "string"
             },
@@ -20539,7 +20672,7 @@
             "description": "Present when the outcome is ok."
           },
           "missingSources": {
-            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "description": "The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld.",
             "items": {
               "type": "string"
             },
@@ -21053,6 +21186,10 @@
               "string",
               "null"
             ]
+          },
+          "detailTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "detail in the language asked (lang), names as published: done, pending or none; absent when it is a name (a border crossing's, the street of a motorway's detour), when lang is German or not asked, and when the source may not be translated."
           },
           "detourState": {
             "description": "What a detour is. standby (motorway_detour): a route signed for the case that the motorway is closed. dated (detour): a route published for works, between validFrom and validTo. Neither says that traffic is sent along it now: whether a road is closed is listRoadConditions' answer. null for a kind that is no detour. Open enumeration.",
@@ -21662,6 +21799,10 @@
               "null"
             ]
           },
+          "daysTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "days in the language asked (lang), from ViaFrei's own table, no machine's (machine false); absent when lang is German or not asked, when days says anything but days and hours, and when the source may not be translated."
+          },
           "direction": {
             "type": [
               "string",
@@ -21700,12 +21841,23 @@
               "null"
             ]
           },
+          "publishedTextTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "publishedText in the language asked (lang), names as published: done, pending or none; absent when it is names and figures alone, when lang is German or not asked, and when the source may not be translated."
+          },
           "sign": {
             "description": "The sign's number in the road traffic regulations' catalogue; null when not published.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "signTranslations": {
+            "description": "The additional signs that are words, not a sign's number, in the language asked (lang): original as it stands in additionalSigns. Absent when there is none, when lang is German or not asked, and when the source may not be translated.",
+            "items": {
+              "$ref": "#/components/schemas/TranslatedText"
+            },
+            "type": "array"
           },
           "sourceFamilies": {
             "description": "Every family carrying the restriction.",
@@ -22173,6 +22325,10 @@
             "description": "The language of headline and description (BCP 47).",
             "type": "string"
           },
+          "titleTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "A city roadwork's headline, its publisher's title, in the language asked, as descriptionTranslation: done, pending or none. Absent for any other situation (a traffic message's headline is ViaFrei's own word, given in the language by headlineTranslation), when lang is German or not asked, and when the source may not be translated."
+          },
           "town": {
             "additionalProperties": false,
             "description": "The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities.",
@@ -22281,6 +22437,10 @@
               "string",
               "null"
             ]
+          },
+          "detailTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The detail in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
           },
           "detourVia": {
             "description": "A signed detour's roads as the publisher numbers them, comma-separated; null when none.",
@@ -22401,6 +22561,10 @@
               "string",
               "null"
             ]
+          },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
           },
           "publicationId": {
             "description": "The publisher's id of the situation: one publication read by two sources is two readings, which a client folds by it.",
@@ -22610,6 +22774,10 @@
               "null"
             ]
           },
+          "titleTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated. In English, where the publisher gives its own words, those stand and this is absent."
+          },
           "to": {
             "type": [
               "string",
@@ -22643,6 +22811,10 @@
               "string",
               "null"
             ]
+          },
+          "wordsTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The words in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated. In English, where the publisher gives its own words, those stand and this is absent."
           }
         },
         "required": [
@@ -22673,6 +22845,10 @@
               "null"
             ]
           },
+          "causeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The cause in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
+          },
           "closureFrom": {
             "description": "A closure ahead within a restriction's validity: its start.",
             "format": "date-time",
@@ -22700,6 +22876,10 @@
               "string",
               "null"
             ]
+          },
+          "detailTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The detail in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
           },
           "detour": {
             "description": "A rerouting record.",
@@ -22774,6 +22954,10 @@
               "null"
             ]
           },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
           "publicationId": {
             "type": [
               "string",
@@ -22808,6 +22992,10 @@
               "null"
             ]
           },
+          "sectionNameTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The section in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
           "segments": {
             "description": "The sections the road operator publishes the site as; 0 for another source's entry.",
             "format": "int64",
@@ -22818,6 +23006,10 @@
               "string",
               "null"
             ]
+          },
+          "siteNameTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The site in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
           },
           "sourceFamily": {
             "type": "string"
@@ -22852,6 +23044,10 @@
               "string",
               "null"
             ]
+          },
+          "titleTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."
           },
           "to": {
             "format": "date-time",
@@ -24187,6 +24383,10 @@
             "description": "The publisher's headline, verbatim (usually German); the primary source's wording where it carries the message.",
             "type": "string"
           },
+          "headerTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."
+          },
           "lines": {
             "description": "Every line the message names, in natural order.",
             "items": {
@@ -25274,6 +25474,14 @@
               "null"
             ]
           },
+          "positionSourceFamily": {
+            "description": "The source family of position, where it is another than sourceFamily, whose state it is.",
+            "type": "string"
+          },
+          "positionTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "position in the language asked (lang), as a service alert's headerTranslation: done, pending or none; absent when lang is German or not asked, when the source may not be translated, or asks that its description is not shown."
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -25380,7 +25588,7 @@
             "description": "Present when the outcome is ok."
           },
           "missingSources": {
-            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "description": "The source families the key may read that the tile asked and that did not answer; the figures leave them out. One the key may not read is never named: meta.warnings says withheld.",
             "items": {
               "type": "string"
             },
@@ -25637,6 +25845,10 @@
           "header": {
             "description": "The publisher's headline, verbatim (German).",
             "type": "string"
+          },
+          "headerTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."
           },
           "lines": {
             "description": "The stop's lines the alert names; empty when it names none of them.",
@@ -26466,6 +26678,24 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "TranslatedText": {
+        "additionalProperties": false,
+        "properties": {
+          "original": {
+            "description": "The text as published, as the answer gives it.",
+            "type": "string"
+          },
+          "translation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "It in the language asked, names as published: done, pending or none. A machine translation is marked as one, with the German text at hand; under a share-alike licence it is passed on under the same licence, with the same credit."
+          }
+        },
+        "required": [
+          "original",
+          "translation"
         ],
         "type": "object"
       },
@@ -27838,7 +28068,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -28208,7 +28438,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -28573,7 +28803,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -29189,7 +29419,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -30047,7 +30277,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -30558,7 +30788,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -33596,7 +33826,7 @@
                         },
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -33794,14 +34024,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -33956,12 +34206,7 @@
                               "autobahn",
                               "bast_lcl"
                             ],
-                            "missingSources": [
-                              "roadworks_bast",
-                              "ald_14d",
-                              "bab_messages",
-                              "roads_alpha"
-                            ],
+                            "missingSources": [],
                             "figures": {
                               "items": [
                                 {
@@ -34057,10 +34302,7 @@
                               "autobahn",
                               "bkg_gvisys"
                             ],
-                            "missingSources": [
-                              "traffic_bw",
-                              "traffic_sh"
-                            ],
+                            "missingSources": [],
                             "figures": {
                               "current": true,
                               "radiusKm": 25,
@@ -34306,7 +34548,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -34669,7 +34911,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -35249,7 +35491,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -35530,14 +35772,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -35619,7 +35881,7 @@
                         },
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -36550,7 +36812,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -37952,7 +38214,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -38257,7 +38519,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -38812,7 +39074,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -38930,7 +39192,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -38997,7 +39259,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -39081,7 +39343,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -40940,7 +41202,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -41729,7 +41991,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -42411,7 +42673,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -42637,7 +42899,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -43026,7 +43288,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -43440,7 +43702,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -44208,7 +44470,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -44730,7 +44992,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -44976,14 +45238,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -46114,7 +46396,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -46520,7 +46802,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -47005,7 +47287,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -47509,7 +47791,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -47885,7 +48167,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -48247,7 +48529,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -48867,14 +49149,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -49014,7 +49316,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -49486,7 +49788,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -50081,7 +50383,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50175,7 +50477,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50211,7 +50513,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50257,7 +50559,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50299,7 +50601,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50341,7 +50643,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50664,7 +50966,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50755,7 +51057,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ]
@@ -50791,7 +51093,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50835,7 +51137,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -50876,7 +51178,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ]
@@ -50915,7 +51217,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ]
@@ -50954,7 +51256,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ]
@@ -51177,7 +51479,7 @@
                               "notesByFamily": {},
                               "warnings": [
                                 {
-                                  "code": "partial",
+                                  "code": "withheld",
                                   "detail": "A source family that could answer was withheld under the key's licence terms."
                                 }
                               ],
@@ -51699,7 +52001,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -51999,7 +52301,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -52441,7 +52743,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -52733,7 +53035,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -53202,7 +53504,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -53597,7 +53899,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -54047,7 +54349,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -54354,7 +54656,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -55726,7 +56028,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -56221,7 +56523,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -56973,7 +57275,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -57306,7 +57608,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -57771,7 +58073,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -58112,7 +58414,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -58398,7 +58700,7 @@
                         },
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -59462,7 +59764,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -59709,14 +60011,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -59783,7 +60105,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -60284,7 +60606,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -60582,7 +60904,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -60996,7 +61318,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -61117,7 +61439,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -61602,7 +61924,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -61860,14 +62182,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -61976,7 +62318,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -62216,14 +62558,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -62389,7 +62751,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -62708,14 +63070,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -62780,7 +63162,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -63131,7 +63513,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -63391,14 +63773,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -63482,7 +63884,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -63550,7 +63952,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
@@ -63981,7 +64383,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
@@ -64343,7 +64745,7 @@
                         "notesByFamily": {},
                         "warnings": [
                           {
-                            "code": "partial",
+                            "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],

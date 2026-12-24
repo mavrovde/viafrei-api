@@ -42,14 +42,15 @@ func (in *DisruptionInput) Resolve(huma.Context) []error {
 // disruption check states of it: no text beyond the headline, no cause or
 // effect, no change time.
 type DisruptionAlert struct {
-	ID           string     `json:"id"`
-	Header       *string    `json:"header" nullable:"true" doc:"The headline as published; null when none."`
-	URL          *string    `json:"url" nullable:"true" doc:"The network's page on it; null when none."`
-	ActiveFrom   *time.Time `json:"inForceFrom" nullable:"true" doc:"Since when it applies; null when open."`
-	ActiveTo     *time.Time `json:"inForceUntil" nullable:"true" doc:"Until when it applies; null when open."`
-	Lines        []string   `json:"lines" doc:"The lines it names."`
-	PlacedBy     string     `json:"attachedTo" doc:"What it is attached to: stop, route or network."`
-	SourceFamily string     `json:"sourceFamily"`
+	ID           string              `json:"id"`
+	Header       *string             `json:"header" nullable:"true" doc:"The headline as published; null when none."`
+	URL          *string             `json:"url" nullable:"true" doc:"The network's page on it; null when none."`
+	ActiveFrom   *time.Time          `json:"inForceFrom" nullable:"true" doc:"Since when it applies; null when open."`
+	ActiveTo     *time.Time          `json:"inForceUntil" nullable:"true" doc:"Until when it applies; null when open."`
+	Lines        []string            `json:"lines" doc:"The lines it names."`
+	PlacedBy     string              `json:"attachedTo" doc:"What it is attached to: stop, route or network."`
+	SourceFamily string              `json:"sourceFamily"`
+	Translation  *MessageTranslation `json:"headerTranslation,omitempty" doc:"The headline in the language asked (lang), stops and lines as published: done, pending or none, as a road situation's descriptionTranslation; absent when lang is German or not asked, or the source may not be translated. A machine translation is marked as one, with the German headline at hand; under a share-alike licence it is passed on under the same licence, with the same credit."`
 }
 
 // DisruptionPunctuality is the area's punctuality.
@@ -162,7 +163,7 @@ func disruptionEnvelope(s *server, ctx context.Context, a features.DisruptionAns
 			lines = []string{}
 		}
 		data.Alerts[i] = DisruptionAlert{ID: v.ID, Header: v.Header, URL: v.URL,
-			ActiveFrom: utc(v.ActiveFrom), ActiveTo: utc(v.ActiveTo), Lines: lines, PlacedBy: v.PlacedBy, SourceFamily: v.Family}
+			ActiveFrom: utc(v.ActiveFrom), ActiveTo: utc(v.ActiveTo), Lines: lines, PlacedBy: v.PlacedBy, SourceFamily: v.Family, Translation: messageTranslation(v.Translation)}
 	}
 	if l := a.Line; l != nil {
 		data.Line = &DisruptionLine{Key: q.Line, Checked: l.Checked, InTimetable: l.InTimetable}

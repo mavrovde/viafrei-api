@@ -275,7 +275,17 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 		return AlongAnswer{}, err
 	}
 	out.Meta = Answer[struct{}]{Families: attributed, Partial: partial, At: now}
-	s.translateAlong(ctx, out.Messages)
+	s.translateAlong(ctx, out.Messages, attributed)
 	s.bridgesWithoutCodes(out.Bridges)
+	texts := bridgeTexts(out.Bridges)
+	if out.Lorry != nil {
+		for _, b := range out.Lorry.Blocks {
+			for i := range b.Items {
+				x := &b.Items[i]
+				texts = append(texts, lorryTexts(x.Family, nil, x.Street, nil, x.Days, x.Exceptions, pointAt(x.Lat, x.Lon), &x.LorryTexts)...)
+			}
+		}
+	}
+	s.translateTexts(ctx, attributed, texts)
 	return out, nil
 }

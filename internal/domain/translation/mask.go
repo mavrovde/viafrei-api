@@ -31,6 +31,10 @@ const (
 	// SlotTerm is a word of the safety glossary (#105 B), filled back
 	// with its pinned term in the language.
 	SlotTerm SlotKind = "term"
+	// SlotWorkdays is a sign's word for Monday to Saturday but public
+	// holidays, and SlotNoHolidays the same word beside the days it is for.
+	SlotWorkdays   SlotKind = "workdays"
+	SlotNoHolidays SlotKind = "no_holidays"
 )
 
 // Slot is one masked span: its kind and its German.
@@ -220,26 +224,104 @@ func (s shape) matches(text string) []span {
 
 var word = regexp.MustCompile(`[\p{L}\d][\p{L}\d'.-]*`)
 
+// joining is a word that says how two places lie to each other, with the
+// space around it. "Testheimer Höhe Ost" is a name, no place near "Ost".
+var joining = regexp.MustCompile(`(?:^| (?:(?:in|auf) )?)(?:Richtung|Fahrtrichtung|Ri\.|zwischen|zw\.|bei|nach|Höhe) `)
+
+var compass = regexp.MustCompile(`^(?:Nord|Süd|Ost|West)(?:[^\p{L}]|$)`)
+
+// apart are the names in text[start:end], a name of a set: a row's place may
+// be written with a joining word in it ("Musterau Richtung Testheim"), which
+// is no part of a name and stays in the sentence to be translated. One inside
+// an official name (officialSpans) is part of it.
+func apart(text string, start, end int, official []span) []span {
+	var out []span
+	at := start
+	for _, m := range joining.FindAllStringIndex(text[start:end], -1) {
+		from, to := start+m[0], start+m[1]
+		if strings.HasSuffix(text[:to], "Höhe ") && compass.MatchString(text[to:end]) {
+			continue
+		}
+		if slices.ContainsFunc(official, func(o span) bool { return o.start < to && from < o.end }) {
+			continue
+		}
+		if from > at {
+			out = append(out, span{at, from, SlotName})
+		}
+		at = to
+	}
+	return append(out, span{at, end, SlotName})
+}
+
+// joinedPlaces are the towns whose official name has a joining word in it
+// ("Bernau bei Berlin").
+var joinedPlaces = func() []string {
+	var out []string
+	for name := range thePlaces {
+		if joining.MatchString(name) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}()
+
+// officialSpans are the names of joinedPlaces in a text, each whole.
+func officialSpans(text string) []span {
+	if !joining.MatchString(text) {
+		return nil
+	}
+	var out []span
+	for _, name := range joinedPlaces {
+		for from := 0; ; {
+			i := strings.Index(text[from:], name)
+			if i < 0 {
+				break
+			}
+			start, end := from+i, from+i+len(name)
+			before, _ := utf8.DecodeLastRuneInString(text[:start])
+			after, _ := utf8.DecodeRuneInString(text[end:])
+			if !isLetterOrDigit(before) && !isLetterOrDigit(after) {
+				out = append(out, span{start, end, SlotName})
+			}
+			from = end
+		}
+	}
+	return out
+}
+
 // registerSpans are the row's names in a sentence: the longest window of up
-// to four words, capitalised, that the set holds.
+// to four words, capitalised, that the set holds, or the official name of a
+// town that begins there and goes on longer (officialSpans).
 func registerSpans(text string, names NameSet) []span {
 	type w struct{ start, end int }
 	var words []w
 	for _, m := range word.FindAllStringIndex(text, -1) {
 		words = append(words, w{m[0], m[0] + len(strings.TrimRight(text[m[0]:m[1]], "."))})
 	}
+	official := officialSpans(text)
 	var out []span
 	for i := 0; i < len(words); i++ {
 		first := words[i]
 		if r, _ := utf8.DecodeRuneInString(text[first.start:]); !unicode.IsUpper(r) {
 			continue
 		}
-		for n := min(4, len(words)-i); n >= 1; n-- {
+		end, held := first.start, 0
+		for n := min(4, len(words)-i); n >= 1 && held == 0; n-- {
 			if names[text[first.start:words[i+n-1].end]] {
-				out = append(out, span{first.start, words[i+n-1].end, SlotName})
-				i += n - 1
-				break
+				end, held = words[i+n-1].end, n
 			}
+		}
+		o := slices.IndexFunc(official, func(o span) bool { return o.start == first.start && o.end > end })
+		switch {
+		case o >= 0:
+			out = append(out, official[o])
+			for i+1 < len(words) && words[i+1].start < official[o].end {
+				i++
+			}
+		case held > 0:
+			out = append(out, apart(text, first.start, end, official)...)
+			i += held - 1
 		}
 	}
 	return out
@@ -253,9 +335,10 @@ func Mask(text string, names NameSet) Masked { return mask(text, names, nil) }
 
 // MaskTerms is Mask with the safety glossary's words masked too, after the
 // names and values (a name that holds one stays a name): each a term slot
-// filled back with its pinned term (#105 B2).
+// filled back with its pinned term (#105 B2). So is a word for workdays,
+// which a machine makes the days most people work (SlotWorkdays).
 func MaskTerms(text string, names NameSet) Masked {
-	return mask(text, names, theGlossary.termSpans(text))
+	return mask(text, names, append(workdaySpans(text), theGlossary.termSpans(text)...))
 }
 
 func mask(text string, names NameSet, terms []span) Masked {
@@ -325,6 +408,12 @@ func renderSlot(s Slot, lang string, p Pack) string {
 		return s.De
 	case SlotMeasure, SlotNumber:
 		return formatMeasure(lang, s.De)
+	case SlotWorkdays:
+		all, _ := workdaysIn(lang)
+		return all
+	case SlotNoHolidays:
+		_, but := workdaysIn(lang)
+		return but
 	case SlotTerm:
 		if t, ok := termIn(s.De, lang); ok {
 			return t

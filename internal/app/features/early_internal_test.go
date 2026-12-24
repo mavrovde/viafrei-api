@@ -36,7 +36,7 @@ type earlyRegister struct {
 func (r *earlyRegister) Register(context.Context) ([]access.Terms, error) {
 	all := []access.UseClass{"consumer"}
 	return []access.Terms{
-		{Family: "nms_events", Domain: "roads", UseClasses: all, Version: "v1"},
+		{Family: "traffic_kassel", Domain: "roads", UseClasses: all, Version: "v1"},
 		{Family: "left_untranslated", Domain: "roads", UseClasses: all, Version: "v1"},
 		{Family: "norderstedt-baustellen", Domain: "roads", UseClasses: all, Version: "v1"},
 		{Family: "traffic_sh", Domain: "roads", UseClasses: all, Version: "v1", HoldReason: "no_api_terms"},
@@ -48,7 +48,7 @@ func (r *earlyRegister) Provenance(context.Context, []string, string) ([]provena
 }
 
 var earlySite = access.Record{Audience: access.AudienceOwn, Plan: access.Plan{UseClass: "consumer", Scopes: []access.Scope{"roads:read"},
-	Sources: []string{"nms_events", "left_untranslated", "norderstedt-baustellen", "traffic_sh"}}}
+	Sources: []string{"traffic_kassel", "left_untranslated", "norderstedt-baustellen", "traffic_sh"}}}
 
 var earlySet = EarlySettings{Languages: 2, Every: time.Millisecond, Window: 30 * time.Minute, Messages: 50, Memory: 6 * time.Hour}
 
@@ -61,7 +61,7 @@ func earlyService(c *cacheFake, f *fillFake, r *earlyRegister, set EarlySettings
 		Settings{StreetNearM: 150, StreetReads: 2, Early: set}, func() time.Time { return at }).
 		WithLogger(slog.New(slog.NewTextHandler(&log, nil)))
 	for _, l := range langs {
-		s.translateSituations(WithMessageLanguage(context.Background(), l), []roads.Situation{{Family: "nms_events", Description: text("Achtung, Tiere am Rastplatz.")}}, "")
+		s.translateSituations(WithMessageLanguage(context.Background(), l), []roads.Situation{{Family: "traffic_kassel", Description: text("Achtung, Tiere am Rastplatz.")}}, "")
 	}
 	f.jobs, f.touched, c.reads = nil, nil, 0
 	return s, &log
@@ -87,10 +87,10 @@ func asks(jobs []translation.Job) []string {
 // translated never handed over, and nothing is counted as shown or touched.
 func TestNewMessagesAreHandedOverBeforeTheyAreShown(t *testing.T) {
 	news := []roads.Situation{
-		message("m:1:1", "nms_events", "Achtung, Tiere am Rastplatz."),
-		message("m:1:2", "nms_events", "Die A1 ist gesperrt."),
+		message("m:1:1", "traffic_kassel", "Achtung, Tiere am Rastplatz."),
+		message("m:1:2", "traffic_kassel", "Die A1 ist gesperrt."),
 		message("m:1:3", "left_untranslated", "Die A1 ruht."),
-		{ID: "m:1:4", Family: "nms_events"},
+		{ID: "m:1:4", Family: "traffic_kassel"},
 	}
 	c := &cacheFake{news: news, rows: map[string]string{translation.Key("Die [1] ist gesperrt."): "La [1] est fermée."}}
 	f := &fillFake{}
@@ -101,7 +101,7 @@ func TestNewMessagesAreHandedOverBeforeTheyAreShown(t *testing.T) {
 	if !slices.Equal(f.langs, []string{"fr", "en"}) || len(f.jobs) != 0 || len(f.touched) != 0 {
 		t.Errorf("languages %v, shown %v, touched %v", f.langs, f.jobs, f.touched)
 	}
-	if !slices.Equal(c.newOf, []string{"left_untranslated", "nms_events", "norderstedt-baustellen"}) || c.newSince != 30*time.Minute || c.newLimit != 50 {
+	if !slices.Equal(c.newOf, []string{"left_untranslated", "norderstedt-baustellen", "traffic_kassel"}) || c.newSince != 30*time.Minute || c.newLimit != 50 {
 		t.Errorf("read %v since %s, at most %d", c.newOf, c.newSince, c.newLimit)
 	}
 	// what an answer that shows the same messages asks for
@@ -117,7 +117,7 @@ func TestNewMessagesAreHandedOverBeforeTheyAreShown(t *testing.T) {
 // message in every language it is not looked up again until it changes; one
 // with a sentence no translation could carry is not handed over.
 func TestAMessageTranslatedIsNotPlannedAgain(t *testing.T) {
-	c := &cacheFake{news: []roads.Situation{message("m:1:2", "nms_events", "Die A1 ist gesperrt.")},
+	c := &cacheFake{news: []roads.Situation{message("m:1:2", "traffic_kassel", "Die A1 ist gesperrt.")},
 		rows: map[string]string{translation.Key("Die [1] ist gesperrt."): "La [1] est fermée."}}
 	f := &fillFake{}
 	s, _ := earlyService(c, f, &earlyRegister{}, earlySet, "fr")
@@ -129,7 +129,7 @@ func TestAMessageTranslatedIsNotPlannedAgain(t *testing.T) {
 			t.Errorf("pass %d: %d reads, handed over %v, %v", pass, c.reads, f.early, err)
 		}
 	}
-	c.news = []roads.Situation{message("m:1:5", "nms_events", "Tiere. Sperrung auf "+strings.Repeat("A7,", translation.MaxSlots+1)+"dort.")}
+	c.news = []roads.Situation{message("m:1:5", "traffic_kassel", "Tiere. Sperrung auf "+strings.Repeat("A7,", translation.MaxSlots+1)+"dort.")}
 	if err := s.EarlyPass(context.Background(), earlySite); err != nil || len(f.early) != 0 {
 		t.Errorf("over the limit: handed over %v, %v", f.early, err)
 	}
@@ -141,7 +141,7 @@ func TestAMessageTranslatedIsNotPlannedAgain(t *testing.T) {
 func TestTheStreetsOfAllNewMessagesAreRead(t *testing.T) {
 	c := &cacheFake{streets: map[string]string{"0": "Lindenufer", "1": "Lindenufer"}}
 	for _, id := range []string{"a", "b", "c"} {
-		v := message("m:1:"+id, "nms_events", "Am Lindenufer liegt Laub.")
+		v := message("m:1:"+id, "traffic_kassel", "Am Lindenufer liegt Laub.")
 		v.Note.At = &geo.Point{Lat: 54, Lon: 10}
 		c.news = append(c.news, v)
 	}
@@ -197,7 +197,7 @@ func TestAPassThatCannotReadHandsNothingOver(t *testing.T) {
 		"the messages":     {c: cacheFake{newsErr: failed}, key: earlySite},
 		"a held source's":  {c: cacheFake{news: []roads.Situation{message("m:1:1", "traffic_sh", "Laub.")}}, key: earlySite},
 		"the credits":      {c: cacheFake{news: stated}, r: earlyRegister{credErr: failed}, key: earlySite},
-		"the cached lines": {c: cacheFake{news: []roads.Situation{message("m:1:1", "nms_events", "Achtung, Tiere am Rastplatz.")}}, key: earlySite},
+		"the cached lines": {c: cacheFake{news: []roads.Situation{message("m:1:1", "traffic_kassel", "Achtung, Tiere am Rastplatz.")}}, key: earlySite},
 	} {
 		f := &fillFake{}
 		s, _ := earlyService(&k.c, f, &k.r, earlySet, "fr")
@@ -236,7 +236,7 @@ func TestAKeyThatCannotBeReadTakesTheHandOverBack(t *testing.T) {
 func TestAFullReadIsSaid(t *testing.T) {
 	set := earlySet
 	set.Messages = 1
-	s, log := earlyService(&cacheFake{news: []roads.Situation{message("m:1:1", "nms_events", "Laub.")}}, &fillFake{}, &earlyRegister{}, set, "fr")
+	s, log := earlyService(&cacheFake{news: []roads.Situation{message("m:1:1", "traffic_kassel", "Laub.")}}, &fillFake{}, &earlyRegister{}, set, "fr")
 	if err := s.EarlyPass(context.Background(), earlySite); err != nil || !strings.Contains(log.String(), "kind=translation_early_full messages=1") {
 		t.Errorf("%v, log %s", err, log)
 	}
@@ -247,7 +247,7 @@ func TestAFullReadIsSaid(t *testing.T) {
 // EarlySettings.Languages; an asking counts half after EarlySettings.Memory
 // and is forgotten in the end; with 0 nothing is counted.
 func TestTheLanguagesAreThoseReadersAsk(t *testing.T) {
-	c, f := &cacheFake{news: []roads.Situation{message("m:1:1", "nms_events", "Laub.")}}, &fillFake{}
+	c, f := &cacheFake{news: []roads.Situation{message("m:1:1", "traffic_kassel", "Laub.")}}, &fillFake{}
 	s, _ := earlyService(c, f, &earlyRegister{}, earlySet)
 	if err := s.EarlyPass(context.Background(), earlySite); err != nil || f.handOvers != 1 || len(f.langs) != 0 || c.newOf != nil {
 		t.Errorf("a new process: %v, languages %v, read %v", err, f.langs, c.newOf)
@@ -323,7 +323,7 @@ func TestThePassRunsWhileTheProcessDoes(t *testing.T) {
 		{"no cache", "site", "", earlyKeys{}, func(s *Service) { s.repos.Translations = nil }, false},
 	} {
 		f := &fillFake{}
-		s, log := earlyService(&cacheFake{news: []roads.Situation{message("m:1:1", "nms_events", "Laub.")}}, f, &earlyRegister{}, earlySet, "fr")
+		s, log := earlyService(&cacheFake{news: []roads.Situation{message("m:1:1", "traffic_kassel", "Laub.")}}, f, &earlyRegister{}, earlySet, "fr")
 		k.change(s)
 		ctx, cancel := context.WithCancel(context.Background())
 		passes := 0

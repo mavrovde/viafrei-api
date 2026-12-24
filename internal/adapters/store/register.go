@@ -277,6 +277,15 @@ func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func
 	return f
 }
 
+// srcColumns is how much of a source sourceCTE reads.
+type srcColumns int
+
+const (
+	srcTerms srcColumns = iota
+	srcAttribution
+	srcFreshness
+)
+
 // sourceCTE is the source families the read contract publishes, as its
 // source register held them: each registered source (contract_sources) with
 // its register row, its domain (contract_source_domains) and its source rule
@@ -290,19 +299,24 @@ func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func
 // A family's terms page is its own terms link, else its register row's
 // source page, as today's credit line links it (the FlixBus and FlixTrain
 // parts link the dataset's page, the register row they share).
-// full adds what the register's own read does not need: the changes
-// statement, the freshness target (the register's cadence, else the
-// feed status's) and the stale bound (three of it), the review date, the
-// display class, the origin restriction, the publisher's website and the
+// cols adds what the register's own read does not need: srcAttribution the
+// changes statement, the review date, the display class, the origin
+// restriction, the publisher's website, the register row's id and the
 // register's own cadence (the stale bound's first choice, before the data
-// status's).
-func sourceCTE(full bool) string {
+// status's); srcFreshness these and the freshness target (the register's cadence, else the
+// feed status's) and the stale bound (three of it), which read the status of
+// every family (measured as a good part of the read).
+func sourceCTE(with srcColumns) string {
 	cols, joins := "", ""
-	if full {
+	if with >= srcAttribution {
 		cols = `,
-         coalesce(g.changes_statement, case when g.source_id is null then ` + factTextOf("licence,changes") + ` end) changes_statement, coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s,
+         coalesce(g.changes_statement, case when g.source_id is null then ` + factTextOf("licence,changes") + ` end) changes_statement,
          g.verified_on review_signed_on, coalesce(k.display_class, 'open') display_class, k.origin_restriction,
-         coalesce(g.source_url, s.terms_url) website, s.cadence_s register_cadence_s`
+         coalesce(g.source_url, s.terms_url) website, s.cadence_s register_cadence_s, s.register_id`
+	}
+	if with >= srcFreshness {
+		cols += `,
+         coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s`
 		joins = `
   left join lateral (select max(x.cadence_s) cadence_s from control.data_status x where x.key = s.source_ref) f on true`
 	}
@@ -341,7 +355,7 @@ func shareAlike(k, g string) string {
 }
 
 // sourceRows is sourceCTE without the freshness and review columns.
-var sourceRows = sourceCTE(false)
+var sourceRows = sourceCTE(srcTerms)
 
 // licenceURL is the link of the licence code (an expression), as the
 // platform links it: the licence text's, the known licence's, the one terms

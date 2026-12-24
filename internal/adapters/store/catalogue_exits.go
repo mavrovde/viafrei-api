@@ -108,8 +108,8 @@ func lclSpur(x string) string {
 
 // exitFiledRoads are the motorways a road operator's row e is about, by its
 // title, as the site files it (autobahnRowsAtTicks): a title that opens with
-// motorway numbers ("A1, AS Bad Schwartau bis AS Ratekau", listed under the
-// A226) is about each motorway it names, whatever list carries it; a title
+// motorway numbers ("A97, AS Bad Musterau bis AS Testsee", listed under the
+// A976) is about each motorway it names, whatever list carries it; a title
 // that names none is about the list's road (the site's autobahnFiledUnderSql
 // and autobahnTitleNamesSql). The motorways a title names, null when none;
 // w0 keeps it null too when the title names only the list's own road.

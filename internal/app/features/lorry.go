@@ -35,6 +35,12 @@ func (s *Service) LorryRules(ctx context.Context, key access.Record, q roads.Lor
 		}
 		return rs, fams, err
 	})
+	var texts []freeText
+	for i := range v {
+		x := &v[i]
+		texts = append(texts, lorryTexts(x.Family, nil, x.Street, x.PublishedText, x.Days, x.Exceptions, q.At, &x.LorryTexts)...)
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	return LorryAnswer{Rules: v, Meta: meta}, err
 }
 
@@ -72,6 +78,14 @@ func (s *Service) PlaceLorry(ctx context.Context, key access.Record, at geo.Poin
 		}
 		return f, append(fams, out.LongCredited...), err
 	})
+	var texts []freeText
+	for _, n := range v.Networks {
+		for i := range n.Restrictions {
+			x := &n.Restrictions[i]
+			texts = append(texts, lorryTexts(x.Family, x.Families, x.Street, x.PublishedText, x.Days, x.Exceptions, &geo.Point{Lat: x.Lat, Lon: x.Lon}, &x.LorryTexts)...)
+		}
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	out.Facts, out.Meta = v, meta
 	return out, err
 }

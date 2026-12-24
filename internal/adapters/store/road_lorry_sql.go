@@ -3,7 +3,12 @@ package store
 // Code generated from the platform's lorry place statements (scratch generator); the texts are the platform's,
 // each column projection written out, as the store reads no row whole. The city networks' covered sources are asked
 // one by one, each ending at its first row within reach: as a semi-join the planner measured every row within
-// $5 (7,800 in Dresden, half of the statement) and compared each with every source.
+// $5 (7,800 in Dresden, half of the statement) and compared each with every source. Only the sources with rows in the
+// city network are asked ($7): to find that out here scanned the table once for each source that has none. The files'
+// read instants are asked source by source too, each the newest of its key's index: over the whole array the generic
+// plan was estimated seven times a custom one, so every call was planned. The arrays are unnested through a one-row
+// select, so that their length is hidden from a custom plan as it is from the generic one (opaque): with the five sources
+// counted, a custom plan was estimated for five reads and the generic one for ten, and every call was planned.
 
 // lorryPlaceSQL is each lorry network's place statement, by network.
 //
@@ -32,7 +37,7 @@ var lorryPlaceSQL = map[string]string{
          ), '[]'::jsonb) as priority,
          '[]'::jsonb as zones,
          null::text[] as covered_feeds,
-         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select r.feed_key source_feed, max(r.finished_at) read_at from feed_runs r where r.feed_key = any($6::text[]) and r.status in ('ok', 'unchanged') and r.finished_at is not null group by r.feed_key) h), '[]'::jsonb) as reads
+         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select u.f source_feed, (select r.finished_at from feed_runs r where r.feed_key = u.f and r.status in ('ok', 'unchanged') and r.finished_at is not null order by r.finished_at desc limit 1) read_at from unnest((select $6::text[])::text[]) u(f)) h where h.read_at is not null), '[]'::jsonb) as reads
     from (select (
            with y as materialized (
              select coalesce('g:' || r.group_id, r.id::text) as feature, r.id, r.source_feed,
@@ -109,7 +114,7 @@ var lorryPlaceSQL = map[string]string{
          ), '[]'::jsonb) as priority,
          '[]'::jsonb as zones,
          null::text[] as covered_feeds,
-         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select r.feed_key source_feed, max(r.finished_at) read_at from feed_runs r where r.feed_key = any($6::text[]) and r.status in ('ok', 'unchanged') and r.finished_at is not null group by r.feed_key) h), '[]'::jsonb) as reads
+         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select u.f source_feed, (select r.finished_at from feed_runs r where r.feed_key = u.f and r.status in ('ok', 'unchanged') and r.finished_at is not null order by r.finished_at desc limit 1) read_at from unnest((select $6::text[])::text[]) u(f)) h where h.read_at is not null), '[]'::jsonb) as reads
     from (select (
            with y as materialized (
              select r.id::text as feature, r.id, r.source_feed,
@@ -185,7 +190,7 @@ var lorryPlaceSQL = map[string]string{
          ), '[]'::jsonb) as priority,
          '[]'::jsonb as zones,
          null::text[] as covered_feeds,
-         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select r.feed_key source_feed, max(r.finished_at) read_at from feed_runs r where r.feed_key = any($6::text[]) and r.status in ('ok', 'unchanged') and r.finished_at is not null group by r.feed_key) h), '[]'::jsonb) as reads
+         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select u.f source_feed, (select r.finished_at from feed_runs r where r.feed_key = u.f and r.status in ('ok', 'unchanged') and r.finished_at is not null order by r.finished_at desc limit 1) read_at from unnest((select $6::text[])::text[]) u(f)) h where h.read_at is not null), '[]'::jsonb) as reads
     from (select (
            with y as materialized (
              select coalesce(r.publisher_id, r.id::text) as feature, r.id, r.source_feed,
@@ -261,9 +266,9 @@ var lorryPlaceSQL = map[string]string{
              ) p
          ), '[]'::jsonb) as priority,
          '[]'::jsonb as zones,
-         array(select u.f from unnest($6::text[]) with ordinality u(f, o)
-              where case when exists (select from lorry_city k where k.source_feed = u.f and k.closed_at is null) then (select true from lorry_city_live r where r.source_feed = u.f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8) limit 1) end order by u.o) as covered_feeds,
-         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select r.feed_key source_feed, max(r.finished_at) read_at from feed_runs r where r.feed_key = any($6::text[]) and r.status in ('ok', 'unchanged') and r.finished_at is not null group by r.feed_key) h), '[]'::jsonb) as reads
+         array(select u.f from unnest((select $7::text[])::text[]) with ordinality u(f, o)
+              where (select true from lorry_city_live r where r.source_feed = u.f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8) limit 1) order by u.o) as covered_feeds,
+         coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select u.f source_feed, (select r.finished_at from feed_runs r where r.feed_key = u.f and r.status in ('ok', 'unchanged') and r.finished_at is not null order by r.finished_at desc limit 1) read_at from unnest((select $6::text[])::text[]) u(f)) h where h.read_at is not null), '[]'::jsonb) as reads
     from (select (
            with y as materialized (
              select coalesce('g:' || r.source_feed || ':' || r.group_id, r.id::text) as feature, r.id, r.source_feed,

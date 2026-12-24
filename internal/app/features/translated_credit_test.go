@@ -2,6 +2,7 @@ package features_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -97,5 +98,30 @@ func TestARoadsStatusKeepsTheCreditOfATranslatedText(t *testing.T) {
 		return v.Source.Family == family && v.Source.AttributionText == changed
 	}) {
 		t.Errorf("credited %+v", c.Families)
+	}
+}
+
+func (noFill) Mark() uint64 { return 0 }
+
+func (noFill) Landed(uint64, string, []string) bool { return false }
+
+// The cards' texts come with the credits a translation changed, and with none
+// where every text stays German for want of one; credits that cannot be read
+// fail the answer.
+func TestTheCardsTextsStateWhichCreditsChanged(t *testing.T) {
+	const family, own, changed = "norderstedt-baustellen", "own line", "own line, data changed: text machine-translated"
+	ctx := features.WithMessageLanguage(context.Background(), "en")
+	asks := []features.CardText{{Text: "Aufbau einer Behelfsampel.", By: []string{family}}, {Text: "Aufbau einer Baustelle.", By: []string{family}}}
+	for _, notes := range [][]provenance.Note{{{Kind: provenance.TranslatedCredit, Text: changed}}, nil} {
+		f := &fake{reg: roadRegister, texts: map[string]string{family: own}, notes: map[string][]provenance.Note{family: notes}}
+		s := features.New(features.Repositories{Register: f, Translations: echoCache{}, TranslationFill: noFill{}}, features.Settings{Language: "en"}, func() time.Time { return now })
+		got, credits, err := s.CardTexts(ctx, asks)
+		if err != nil || len(got) != 2 || (got[0] != nil) != (notes != nil) || (got[1] != nil) != (notes != nil) || len(credits) != len(notes) || notes != nil && credits[0].Source.AttributionText != changed {
+			t.Errorf("%+v %+v %v", got, credits, err)
+		}
+		f.provErr = errStore
+		if _, _, err := s.CardTexts(ctx, asks); !errors.Is(err, errStore) {
+			t.Errorf("the credits failed: %v", err)
+		}
 	}
 }

@@ -115,12 +115,17 @@ func record(t *TestResult, e event) {
 }
 
 // markLeaves flags the tests without subtests; a parent's elapsed time is
-// the sum of its children's, so only leaves are held to TestBound.
+// the sum of its children's, so only leaves are held to TestBound. A
+// subtest's own name may hold a slash (TestP runs "open/roads"), and then
+// TestP/open is no test: every part of a name that ends before a slash is a
+// parent, not the longest one alone.
 func markLeaves(ts []TestResult) {
 	parents := map[string]bool{}
 	for _, t := range ts {
-		if i := strings.LastIndex(t.Name, "/"); i >= 0 {
-			parents[t.Package+"\x00"+t.Name[:i]] = true
+		for i, c := range t.Name {
+			if c == '/' {
+				parents[t.Package+"\x00"+t.Name[:i]] = true
+			}
 		}
 	}
 	for i := range ts {

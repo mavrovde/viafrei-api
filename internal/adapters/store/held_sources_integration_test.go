@@ -274,6 +274,9 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 			t.Errorf("two sources swapped their %s and left the register as it was", group)
 		}
 	}
+	// The parity replay reads the rows this test leaves, and the frozen
+	// statement knows no facts of a source: none are left.
+	ownerExec(t, cp, `delete from public.source_facts where source_id in ('`+source+`', '`+second+`')`)
 }
 
 // TestASourceIsReadByItsOwnFacts: a source known by its facts alone (no

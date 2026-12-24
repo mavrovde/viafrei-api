@@ -82,6 +82,7 @@ type fillFake struct {
 	touched   []string
 	langs     []string
 	early     []translation.Job
+	renewed   []translation.Job
 	handOvers int
 }
 
@@ -94,6 +95,8 @@ func (f *fillFake) Enqueue(j translation.Job) translate.Result {
 	f.jobs = append(f.jobs, j)
 	return translate.Queued
 }
+
+func (f *fillFake) Renew(j translation.Job) { f.renewed = append(f.renewed, j) }
 
 func (f *fillFake) Touch(_, _ string, keys []string) { f.touched = append(f.touched, keys...) }
 
@@ -365,15 +368,15 @@ func TestAPhraseIsPendingOnceForEveryPlace(t *testing.T) {
 }
 
 // A message translated as one text before its phrases were read one by one
-// keeps that translation while a phrase is not held, and hands the fill
-// nothing: the first hours after a release ask no more than those before
-// it (#105 E1). Once all its phrases are held, they are its answer.
+// keeps that translation while a phrase is not held, and the phrase waits
+// behind what readers wait for (#105 E1). Once all its phrases are held, they
+// are its answer.
 func TestATranslationHeldFromBeforeIsAnsweredUntilThePhrasesAre(t *testing.T) {
 	const note = "A70 Schweinfurt/Werneck Richtung Bamberg\nzwischen Haßfurt und Knetzgau\nHang abgerutscht"
 	ctx := WithMessageLanguage(context.Background(), "en")
 	before := map[string]string{}
 	rows, _ := roads.SituationNotes([]roads.Situation{{Family: "nms_events", Description: text(note)}}, "")
-	for _, k := range planWhole(*roads.NoteOf(text(note)), "en", translation.NamesOf(rows[0])).Sentences {
+	for _, k := range translation.TextPlanOf(*roads.NoteOf(text(note)), "en", translation.NamesOf(rows[0])).Sentences {
 		before[k.Key] = "held from before: " + k.Masked.Text
 	}
 	if len(before) != 1 {
@@ -385,12 +388,64 @@ func TestATranslationHeldFromBeforeIsAnsweredUntilThePhrasesAre(t *testing.T) {
 		translating(&cacheFake{rows: before}, f).translateSituations(ctx, items, "")
 		return items[0].Translation, f
 	}
-	if r, f := ask(); r.State != translation.Done || !strings.HasPrefix(r.Text, "held from before: A70 ") || !r.Machine || len(f.jobs) != 0 {
+	if r, f := ask(); r.State != translation.Done || !strings.HasPrefix(r.Text, "held from before: A70 ") || !r.Machine || len(f.jobs) != 0 || len(f.renewed) != 1 || f.renewed[0].Text != "Hang abgerutscht" {
 		t.Errorf("held as one text: %+v, %d asked", r, len(f.jobs))
 	}
 	before[translation.Key("Hang abgerutscht")] = "slope slipped"
-	if r, _ := ask(); r.State != translation.Done || !strings.HasSuffix(r.Text, ": slope slipped") {
-		t.Errorf("held by phrases too: %+v", r)
+	if r, f := ask(); r.State != translation.Done || !strings.HasSuffix(r.Text, ": slope slipped") || len(f.renewed) != 0 {
+		t.Errorf("held by phrases too: %+v, %d asked anew", r, len(f.renewed))
+	}
+}
+
+// TestATranslationHeldUnderTheOldMaskingIsShown: a sentence whose key is new,
+// because its town is a placeholder now, shows the translation held with the
+// town as a word, and is handed over to be renewed; not when nobody sees the
+// answer, nor when a sentence of it can never be translated, nor when one of
+// its sentences is held in no way.
+func TestATranslationHeldUnderTheOldMaskingIsShown(t *testing.T) {
+	const old, now = "Bauzaun bei Melle.", "Bauzaun bei [1]."
+	// more towns than a translation can carry placeholders for, held as words
+	over := "Hang bei" + strings.Repeat(" Melle", translation.MaxSlots+1) + "."
+	rows := map[string]string{translation.Key(old): "Fence near Melle.", translation.Key(over): "Slope."}
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, c := range map[string]struct {
+		ctx            context.Context
+		note           string
+		state          translation.State
+		shown          string
+		renewed, asked []string
+	}{
+		"held":                {context.Background(), old, translation.Done, "Fence near Melle.", []string{now}, nil},
+		"half":                {context.Background(), old + " Hang rutscht.", translation.Pending, "", nil, []string{now, "Hang rutscht."}},
+		"gone":                {ended, old, translation.Pending, "", nil, nil},
+		"gone after the read": {ended, old, translation.Done, "Fence near Melle.", nil, nil},
+		"too many":            {context.Background(), old + " " + over, translation.Done, "Fence near Melle. Slope.", nil, nil},
+	} {
+		f := &fillFake{}
+		cache := &cacheFake{rows: rows}
+		if name == "gone" {
+			cache.err = context.Canceled
+		}
+		items := []roads.Situation{{Family: "nms_events", Description: &c.note}}
+		translating(cache, f).translateSituations(WithMessageLanguage(c.ctx, "en"), items, "")
+		texts := func(jobs []translation.Job) (out []string) {
+			for _, j := range jobs {
+				out = append(out, j.Text)
+			}
+			return out
+		}
+		if r := items[0].Translation; r == nil || r.State != c.state || r.Text != c.shown || !slices.Equal(texts(f.renewed), c.renewed) || !slices.Equal(texts(f.jobs), c.asked) {
+			t.Errorf("%s: %+v, renewed %q, asked %q", name, r, texts(f.renewed), texts(f.jobs))
+		}
+	}
+	// two texts, each held
+	f := &fillFake{}
+	m := translation.Message{Text: old + "\n" + "Hang bei Melle", Under: "Hang bei Melle", Family: "nms_events"}
+	rows[translation.Key("Hang bei Melle")] = "Slope near Melle"
+	got := translating(&cacheFake{rows: rows}, f).translate(WithMessageLanguage(context.Background(), "en"), []translation.Message{m})[0]
+	if got.State != translation.Done || got.Text != "Fence near Melle.\nSlope near Melle" || len(f.renewed) != 2 {
+		t.Errorf("two texts: %+v, %d renewed", got, len(f.renewed))
 	}
 }
 

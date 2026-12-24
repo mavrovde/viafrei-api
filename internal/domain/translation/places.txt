@@ -1,7 +1,7 @@
-# Names of the German municipalities, from the BKG product GN250 (https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html).
 # Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)
-# Licence: Datenlizenz Deutschland - Namensnennung - Version 2.0, https://www.govdata.de/dl-de/by-2-0
-# Changed: only the names are kept, each once and sorted; one is left out, a word the scope lint reserves.
+# Licence: https://www.govdata.de/dl-de/by-2-0
+# Dataset: https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html
+# Changed: names only (municipalities, districts, regions, Länder), sorted, duplicates removed, one name left out.
 Aach
 Aachen
 Aalen

@@ -160,7 +160,11 @@ type Queue struct {
 	// earlyJobs these by id; earlyNow the one in flight, empty for none;
 	// earlyCalls when the calls of the last hour were made; earlyLangs the
 	// languages they were chosen for.
-	early      []string
+	early []string
+	// renew are the sentences of messages shown in a translation held from
+	// before, by id, with how many answers showed each; at most
+	// Settings.CoolingMax.
+	renew      map[string]renewal
 	earlyJobs  map[string]translation.Job
 	earlyNow   string
 	earlyCalls []time.Time
@@ -171,6 +175,12 @@ type Queue struct {
 	ctx      context.Context
 	inflight context.Context
 	abort    context.CancelFunc
+}
+
+// renewal is a sentence to renew and how many answers showed it.
+type renewal struct {
+	job   translation.Job
+	shown int
 }
 
 // New is a queue writing through w and asking tr; it works on ctx, whose
@@ -186,7 +196,7 @@ func New(ctx context.Context, w Writer, tr Translator, set Settings, now func() 
 			case <-t.C:
 			}
 		},
-		jobs: map[string]translation.Job{}, busy: map[string]bool{}, cooling: map[string]time.Time{},
+		renew: map[string]renewal{}, jobs: map[string]translation.Job{}, busy: map[string]bool{}, cooling: map[string]time.Time{},
 		touches: map[string]map[string]bool{}, touched: map[string]string{}, shown: map[string]bool{}, lastFlush: now()}
 }
 
@@ -234,12 +244,53 @@ func (q *Queue) Enqueue(j translation.Job) Result {
 		q.n.Full++
 		return Full
 	}
-	q.n.Queued++
-	q.dropEarly(id)
-	q.jobs[id] = j
-	q.order = append(q.order, id)
+	q.wait(id, j)
 	q.kick()
 	return Queued
+}
+
+// wait puts a sentence among those that wait. Under q.mu.
+func (q *Queue) wait(id string, j translation.Job) {
+	q.n.Queued++
+	q.dropEarly(id)
+	delete(q.renew, id)
+	q.jobs[id] = j
+	q.order = append(q.order, id)
+}
+
+// Renew hands over a sentence an answer showed in a translation held from
+// before. It waits until no sentence a reader waits for does, and none no
+// answer has shown may be asked; then the one most answers showed is asked, one
+// at a time, and counts as any other from then on.
+func (q *Queue) Renew(j translation.Job) {
+	if _, ok := translation.Routes[j.Lang]; !ok || j.Slots > translation.MaxSlots {
+		return
+	}
+	id := idOf(j.Lang, j.Key)
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	r, held := q.renew[id]
+	if _, waits := q.jobs[id]; waits || q.earlyNow == id || q.cooling[id].After(q.now()) || !held && len(q.renew) >= q.set.CoolingMax {
+		return
+	}
+	q.renew[id] = renewal{job: j, shown: r.shown + 1}
+	q.kick()
+}
+
+// mostShown is the sentence to renew most answers showed, of those shown as
+// often one whose route ends in the model just used. Under q.mu.
+func (q *Queue) mostShown() string {
+	best, rank := "", 0
+	for id, r := range q.renew {
+		n := 2 * r.shown
+		if route := translation.Routes[r.job.Lang]; route[len(route)-1] == q.lastModel {
+			n++
+		}
+		if n > rank || n == rank && id < best {
+			best, rank = id, n
+		}
+	}
+	return best
 }
 
 // Early hands over the sentences no answer has shown yet, the most wanted
@@ -413,7 +464,7 @@ func (q *Queue) LogStats() {
 	q.mu.Lock()
 	n, was := q.n, q.reported
 	q.reported = n
-	pending, cooling := len(q.jobs), len(q.cooling)
+	pending, cooling, renew := len(q.jobs), len(q.cooling), len(q.renew)
 	shown, early, langs := len(q.shown), len(q.early), strings.Join(q.earlyLangs, ",")
 	clear(q.shown)
 	q.mu.Unlock()
@@ -426,14 +477,14 @@ func (q *Queue) LogStats() {
 		"early_queued", n.EarlyQueued-was.EarlyQueued, "early_stored", n.EarlyStored-was.EarlyStored, "early_refused", n.EarlyRefused-was.EarlyRefused,
 		"early_failed", n.EarlyFailed-was.EarlyFailed, "early_left", n.EarlyLeft-was.EarlyLeft, "early_calls", n.EarlyCalls-was.EarlyCalls,
 		"early_languages", langs, "early_now", early,
-		"pending_now", pending, "cooling_now", cooling)
+		"pending_now", pending, "cooling_now", cooling, "renew_now", renew)
 }
 
 // kick starts workers up to Settings.Workers while jobs wait, one of them
-// for the sentences no answer has shown. Under q.mu.
+// for the sentences no answer has shown and those to renew. Under q.mu.
 func (q *Queue) kick() {
 	early := 0
-	if q.earlyNow != "" || len(q.early) > 0 && len(q.jobs) == 0 && q.earlyLeft() > 0 {
+	if q.earlyNow != "" || len(q.jobs) == 0 && (len(q.renew) > 0 || len(q.early) > 0 && q.earlyLeft() > 0) {
 		early = 1
 	}
 	for q.running < min(q.set.Workers, len(q.jobs)+early) {
@@ -448,7 +499,7 @@ func (q *Queue) kick() {
 // pick is the oldest waiting job not in flight whose route ends in the
 // model just used, else the oldest; when none waits nor is in flight, one no
 // answer has shown is picked the same way, one at a time and within the
-// hour's calls. Under q.mu.
+// hour's calls; and else the one to renew most answers showed. Under q.mu.
 func (q *Queue) pick() (string, translation.Job, bool) {
 	if q.ctx.Err() != nil {
 		// Shutting down: no new sentence is begun; those waiting are
@@ -458,13 +509,21 @@ func (q *Queue) pick() (string, translation.Job, bool) {
 	if id := q.next(q.order, q.jobs); id != "" {
 		return id, q.jobs[id], true
 	}
-	if len(q.jobs) > 0 || q.earlyNow != "" || q.earlyLeft() <= 0 {
+	if len(q.jobs) > 0 || q.earlyNow != "" {
 		return "", translation.Job{}, false
 	}
-	id := q.next(q.early, q.earlyJobs)
-	job := q.earlyJobs[id]
-	q.dropEarly(id)
-	q.earlyNow = id
+	if len(q.early) > 0 && q.earlyLeft() > 0 {
+		id := q.next(q.early, q.earlyJobs)
+		job := q.earlyJobs[id]
+		q.dropEarly(id)
+		q.earlyNow = id
+		return id, job, true
+	}
+	id := q.mostShown()
+	job := q.renew[id].job
+	if id != "" {
+		q.wait(id, job)
+	}
 	return id, job, id != ""
 }
 

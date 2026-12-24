@@ -43,6 +43,7 @@ func (noFill) Enqueue(translation.Job) (r translate.Result) { return r }
 func (noFill) Touch(string, string, []string) {}
 
 func (noFill) Early([]string, []translation.Job) {}
+func (noFill) Renew(translation.Job)             {}
 
 // A road answer that shows a translated text of a source under DL-DE BY 2.0
 // credits it with the line that says so; the German answer keeps the

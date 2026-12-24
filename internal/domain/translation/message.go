@@ -64,18 +64,7 @@ func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 		}
 	}
 	if n := placeLines(lines); n > 0 {
-		head, list := alsoPlace(Normalise(strings.Join(lines[:n], " ")), Normalise(lines[n]))
-		q := planPlace(head, lang, pack)
-		q.add(": ", planList(splitClauses(list), lang, names, pack))
-		// lines after the list that are phrases too ("(streckenweise
-		// stockender Verkehr)"), then the publisher's sentences
-		for n++; n < len(lines); n++ {
-			s, _ := phraseAt([]string{Normalise(lines[n])}, 0, lang, pack)
-			if s == nil {
-				break
-			}
-			q.add(" ", Plan{Sentences: s})
-		}
+		q, n := planLines(lines, n, lang, names, pack, MaskPlaces)
 		q.add(" ", textsPlan(textsOf(lines[n:]), lang, names))
 		return q
 	}
@@ -84,12 +73,34 @@ func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 		return inTexts()
 	}
 	q := planPlace(head, lang, pack)
-	q.add(": ", planList(phrases, lang, names, pack))
+	q.add(": ", planList(phrases, lang, names, pack, MaskPlaces))
 	q.add(", ", placesPlan(rest, lang, names))
 	q.add(" ", placesPlan(strings.Join(wholeSentences(texts[0])[1:], " "), lang, names))
 	q.add(" ", textsPlan(texts[1:], lang, names))
 	return q
 }
+
+// planLines plans the place in a message's first n lines and the list of
+// phrases after it, a phrase the table does not hold masked by mask; and
+// tells the line its publisher's sentences begin at.
+func planLines(lines []string, n int, lang string, names NameSet, pack Pack, mask masking) (Plan, int) {
+	head, list := alsoPlace(Normalise(strings.Join(lines[:n], " ")), Normalise(lines[n]))
+	q := planPlace(head, lang, pack)
+	q.add(": ", planList(splitClauses(list), lang, names, pack, mask))
+	// lines after the list that are phrases too ("(streckenweise stockender
+	// Verkehr)")
+	for n++; n < len(lines); n++ {
+		s, _ := phraseAt([]string{Normalise(lines[n])}, 0, lang, pack)
+		if s == nil {
+			break
+		}
+		q.add(" ", Plan{Sentences: s})
+	}
+	return q, n
+}
+
+// masking is how a sentence's names and values become placeholders.
+type masking func(string, NameSet) Masked
 
 // roadWordNamed tells whether the table read a sentence with a road's word
 // taken for a name.
@@ -337,7 +348,7 @@ func readPlaced(s Sentence, lang string, names NameSet, pack Pack) *Plan {
 	}
 	t, _ := placeIn(head, pack)
 	q := read(head, t)
-	q.add(": ", planList(splitClauses(back(rest)), lang, names, pack))
+	q.add(": ", planList(splitClauses(back(rest)), lang, names, pack, MaskPlaces))
 	return q
 }
 
@@ -586,7 +597,7 @@ var remark = regexp.MustCompile(`^(.*[^ (]) (\([^()]*\p{L}{2}[^()]*\))$`)
 // holds from it (translatePhrase: up to three clauses, its own commas), any
 // other clause as a sentence of its own, the clauses that go on with it
 // too, a remark in brackets apart from its phrase.
-func planList(clauses []string, lang string, names NameSet, p Pack) Plan {
+func planList(clauses []string, lang string, names NameSet, p Pack, mask masking) Plan {
 	var out Plan
 	for i := 0; i < len(clauses); {
 		s, next := phraseAt(clauses, i, lang, p)
@@ -595,7 +606,7 @@ func planList(clauses []string, lang string, names NameSet, p Pack) Plan {
 			for next < len(clauses) && goesOn.MatchString(clauses[next]) {
 				next++
 			}
-			s = planPhrase(strings.Join(clauses[i:next], ", "), lang, names, p)
+			s = planPhrase(strings.Join(clauses[i:next], ", "), lang, names, p, mask)
 		}
 		out.add(", ", Plan{Sentences: s})
 		i = next
@@ -633,19 +644,19 @@ func longestPhrase(clauses []string, i int, read func(string) (string, bool)) (d
 
 // planPhrase is a phrase the table does not hold: masked and keyed, its own
 // translation when no word is left (wordless).
-func planPhrase(de, lang string, names NameSet, p Pack) []Sentence {
+func planPhrase(de, lang string, names NameSet, p Pack, mask masking) []Sentence {
 	if m := remark.FindStringSubmatch(de); m != nil {
 		var q Plan
 		for _, part := range m[1:] {
 			s, _ := phraseAt([]string{part}, 0, lang, p)
 			if s == nil {
-				s = planPhrase(part, lang, names, p)
+				s = planPhrase(part, lang, names, p, mask)
 			}
 			q.add(" ", Plan{Sentences: s})
 		}
 		return q.Sentences
 	}
-	m := MaskPlaces(de, names)
+	m := mask(de, names)
 	s := Sentence{De: de, Masked: m, Key: Key(Normalise(m.Text))}
 	if wordless(m.Text) {
 		s.Template, s.Templated = Unmask(m.Text, m.Slots, lang)

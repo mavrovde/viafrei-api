@@ -1186,6 +1186,27 @@
       "now": "2026-03-30T00:00:00Z"
     },
     {
+      "id": "parking-kind-truck-pending",
+      "operation": "listParkingOptions",
+      "counterpart": "parking search",
+      "request": "/v1/parking-options?at=50.25,10.43&radius_m=25000&kind=truck&limit=5",
+      "key": {
+        "useClass": "consumer",
+        "scopes": [
+          "parking"
+        ],
+        "sources": [
+          "park_alpha",
+          "park_beta",
+          "truckpark_sid_static",
+          "truckpark_sid_dyn"
+        ],
+        "accepted": null
+      },
+      "now": "2026-03-30T00:00:00Z",
+      "apiOnly": "Asked since #562 beside parking-kind-truck, whose request it is without the acceptance: the lock states that it names no Toll Collect site and no figure. The pinned MCP bundles were recorded before and hold no answer to it."
+    },
+    {
       "id": "parking-facilities-toilet",
       "operation": "listParkingOptions",
       "counterpart": "parking search",

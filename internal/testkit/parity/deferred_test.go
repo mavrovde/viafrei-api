@@ -25,12 +25,18 @@ func TestDeferredDifferences(t *testing.T) {
 		`changed data.url: want "a", got "b"`:  1,
 		`changed data.urls: want "a", got "b"`: -1,
 	} {
-		if got := parity.Defers(ds, "op", line); got != want {
+		if got := parity.Defers(ds, "op", "a-case", line); got != want {
 			t.Errorf("%s: %d, want %d", line, got, want)
 		}
 	}
-	if parity.Defers(ds, "other", `changed data.url: want "a", got "b"`) != -1 {
+	if parity.Defers(ds, "other", "a-case", `changed data.url: want "a", got "b"`) != -1 {
 		t.Error("another operation")
+	}
+	one := []parity.Deferral{{Class: "C", Operation: "op/a-case", Kind: "extra", Pattern: "data[x]"}}
+	for id, want := range map[string]int{"a-case": 0, "another-case": -1, "": -1} {
+		if got := parity.Defers(one, "op", id, `extra   data[x].id: got "x"`); got != want {
+			t.Errorf("a deferral of one case in %q: %d, want %d", id, got, want)
+		}
 	}
 	if ds, err := parity.LoadDeferred(fstest.MapFS{}); ds != nil || err != nil {
 		t.Errorf("absent: %v %v", ds, err)

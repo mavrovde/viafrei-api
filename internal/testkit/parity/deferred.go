@@ -20,7 +20,8 @@ const DeferredFile = "deferred.tsv"
 // DeferClasses are the classes a difference may be deferred under.
 var DeferClasses = []string{"B", "C", "D"}
 
-// Deferral is one line of DeferredFile: in a case of Operation, a
+// Deferral is one line of DeferredFile: in a case of Operation, or in the
+// one case Operation names behind a slash (operation/case id), a
 // difference of Kind (missing, changed, extra, or * for any) on a fact
 // Pattern names (a [*] stands for any key, and a pattern names the facts
 // under it too) is deferred as Class, for Reason.
@@ -72,12 +73,12 @@ func LoadDeferred(fsys fs.FS) ([]Deferral, error) {
 }
 
 // Defers returns the index of the first deferral that covers the
-// difference line Diff wrote in a case of operation, or -1.
-func Defers(ds []Deferral, operation, line string) int {
+// difference line Diff wrote in the case id of operation, or -1.
+func Defers(ds []Deferral, operation, id, line string) int {
 	kind, rest, _ := strings.Cut(line, " ")
 	name, _, _ := strings.Cut(strings.TrimLeft(rest, " "), ": ")
 	for i, d := range ds {
-		if d.Operation == operation && (d.Kind == "*" || d.Kind == kind) && exclusionPattern(d.Pattern).MatchString(name) {
+		if (d.Operation == operation || d.Operation == operation+"/"+id) && (d.Kind == "*" || d.Kind == kind) && exclusionPattern(d.Pattern).MatchString(name) {
 			return i
 		}
 	}

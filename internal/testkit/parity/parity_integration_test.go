@@ -524,7 +524,7 @@ func compare(t *testing.T, name string, deferred []parity.Deferral) (parity.Bund
 			}
 			var d []string
 			for _, line := range parity.Diff(c.Facts, got) {
-				i := parity.Defers(deferred, c.Operation, line)
+				i := parity.Defers(deferred, c.Operation, c.ID, line)
 				if i < 0 {
 					d = append(d, line)
 					continue

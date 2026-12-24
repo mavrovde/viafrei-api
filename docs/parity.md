@@ -180,6 +180,9 @@ API. A question's `ruling` keeps the lead's ruling on how it is compared.
 tram slot (`/internal/tiles/transit`) is pending on the platform, rendered
 as arriving with no figure and no source data, and the golden holds that the
 national answer for that tile's family states no stop board.
+`parking-kind-truck-pending` is api-only since #562: it is the request of
+`parking-kind-truck` without the acceptance of the terms, and the golden
+holds that it names no Toll Collect site and no figure.
 
 `charging-reserved` is asked at the same place 7 minutes after a point
 reported `reserved`. Both sides must answer it `occupied`: a reserved point
@@ -436,6 +439,13 @@ cannot hold (a row that defers nothing fails the run): class B,
 `data.webcams.viewOn` is `https://geoportal-hamburg.de/verkehrsportal/`
 where the platform links `http://`. It is the same portal page over
 https; the record's http link answers 301 to it.
+
+One case differs by design since #562, and `deferred.tsv` names the case
+beside its operation (`listParkingOptions/parking-kind-truck`), so no other
+question is excused: every lorry park of the circle is of the source whose
+terms the request accepts. The platform hid a list that held nothing else;
+the API lists the site, with the facts the same bundle states for it in
+`parking-terms-accepted`.
 
 The 2.5.23 bundle differed in 9 facts. All 9 are closed:
 

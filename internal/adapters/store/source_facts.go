@@ -46,6 +46,7 @@ var factFields = []factField{
 	{"name", ""},
 	{"publisher", ""},
 	{"licence,label", ""},
+	{"licence,credit", ""},
 }
 
 // factOf is the fact at path of the source_facts row alias, as jsonb.
@@ -98,6 +99,10 @@ var (
 	factOwnOnly      = `(` + factIs("display,audience", `"own"`) + ` or ` + factIs("display,class", `"no_redistribution"`) + ` or ` + factIs("licence,no_redistribution", "true") + `)`
 	factOrigin       = `(` + factTextOf("display,origin_restriction") + ` is not null)`
 	factShareAlike   = `(` + factIs("licence,share_alike", "true") + ` or ` + factIs("licence,share_alike_database", "true") + `)`
+
+	// factCredit is the credit line of the source s: its facts', else its
+	// register row's.
+	factCredit = `coalesce(nullif(btrim(` + factTextOf("licence,credit") + `), ''), s.attribution_text)`
 
 	factHold = `case when x.source_id is null then null
               when ` + factUnclear() + ` then 'facts_unclear'

@@ -21427,7 +21427,7 @@
           },
           "facts": {
             "additionalProperties": {},
-            "description": "The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request.",
+            "description": "The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request; for a loading zone always length_m, its length in metres, and emission_free_only, whether it is only for vehicles without emissions, each null when not published.",
             "type": [
               "object",
               "null"
@@ -21480,7 +21480,7 @@
             ]
           },
           "variant": {
-            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; any other kind: the source's own word. Open; null when none.",
+            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; loading_zone: load_deliver (loading and delivering alone), load_deliver_work (also for tradesmen at work), alternating (the two by the hour) or other (the publisher names no use); any other kind: the source's own word. Open; null when none.",
             "type": [
               "string",
               "null"
@@ -56622,7 +56622,7 @@
     },
     "/v1/road-context": {
       "get": {
-        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. A source may bring further kinds with it (taxi ranks, bicycle stands), each answered with the name the source gives it. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
+        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading zones (load_deliver, load_deliver_work, alternating or other), the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. A source may bring further kinds with it (taxi ranks, bicycle stands), each answered with the name the source gives it. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
         "operationId": "listRoadContext",
         "parameters": [
           {

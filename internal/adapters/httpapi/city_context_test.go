@@ -297,3 +297,24 @@ func TestParkingForecastStandsAtItsSite(t *testing.T) {
 		t.Errorf("not asked: %+v %v", f.gotPark.Forecast, w.Header())
 	}
 }
+
+// A loading zone states its length and whether it is for vehicles without
+// emissions alone, null when its publisher does not; no other kind does.
+func TestALoadingZoneStatesItsCommonFacts(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	f := everyAnswer()
+	f.city = cityFixture()
+	f.city.context.Groups = []roads.ContextGroup{
+		{Kind: "loading_zone", RadiusM: 300, Total: 2, Items: []roads.ContextEntry{
+			{Kind: "loading_zone", Family: "src-a", ID: "1", Facts: map[string]any{"length_m": 15.0, "emission_free_only": false, "remark": "x"}},
+			{Kind: "loading_zone", Family: "src-b", ID: "2"}}},
+		{Kind: "winter_service", RadiusM: 300, Total: 1, Items: []roads.ContextEntry{{Kind: "winter_service", Family: "src-a", ID: "3"}}},
+	}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/road-context?at=1,2", bearer)
+	for _, want := range []string{`"facts":{"emission_free_only":false,"length_m":15,"remark":"x"}`, `"facts":{"emission_free_only":null,"length_m":null}`, `"facts":null`} {
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%d, no %s in %s", w.Code, want, w.Body)
+		}
+	}
+}

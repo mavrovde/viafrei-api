@@ -148,16 +148,17 @@ func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
 	store.UnknownToThePlatform(t)
 	req.Covers(t, "FR-ROAD-002", "SEC-030")
 	st, cp := private(t, inventedKindSeed...)
+	exec := owned(t, cp)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	var set *answers.Set
 	st.WithAnswers(func(s *answers.Set) { set = s })
 	const source = "invented-ranks"
 	// ask states one fact of the source, and gives the kinds of the open
 	// source and the rows read.
-	ask := func(path, value string) (kinds, rows []string) {
+	ask := func(t *testing.T, path, value string) (kinds, rows []string) {
 		t.Helper()
-		stateFacts(t, cp, source, path, value)
-		ownerExec(t, cp, `update public.source_facts set facts = facts || '{"kinds": [{"kind": "invented_rank", "names": {"de": "Stand"}, "radius_m": 300}, {"kind": "invented_pump", "names": {"de": "Pumpe"}}]}' where source_id = '`+source+`'`)
+		exec(t, factsOf(source, path, value)...)
+		exec(t, `update public.source_facts set facts = facts || '{"kinds": [{"kind": "invented_rank", "names": {"de": "Stand"}, "radius_m": 300}, {"kind": "invented_pump", "names": {"de": "Pumpe"}}]}' where source_id = '`+source+`'`)
 		reg, err := st.Register(bounded(t))
 		if err != nil {
 			t.Fatal(err)
@@ -183,14 +184,16 @@ func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
 		return kinds, rows
 	}
 	// The nearest stands first: no variant leads.
-	if kinds, rows := ask("{display,shown}", "true"); !slices.Equal(kinds, []string{"invented_rank Stand", "invented_pump Pumpe"}) || !slices.Equal(rows, []string{"r1", "p1"}) {
+	if kinds, rows := ask(t, "{display,shown}", "true"); !slices.Equal(kinds, []string{"invented_rank Stand", "invented_pump Pumpe"}) || !slices.Equal(rows, []string{"r1", "p1"}) {
 		t.Errorf("open: %q %q", kinds, rows)
 	}
 	for _, held := range [][2]string{{"{display,shown}", "false"}, {"{display,hold_reason}", `"some_reason"`}, {"{display,terms_gate}", `"some-terms-1"`}, {"{display,audience}", `"own"`},
 		{"{display,origin_restriction}", `"some_police"`}, {"{licence,use_classes}", `["consumer"]`}} {
-		if kinds, rows := ask(held[0], held[1]); len(kinds)+len(rows) > 0 {
-			t.Errorf("%s: %q %q", held[0], kinds, rows)
-		}
+		t.Run(held[0], func(t *testing.T) {
+			if kinds, rows := ask(t, held[0], held[1]); len(kinds)+len(rows) > 0 {
+				t.Errorf("%q %q", kinds, rows)
+			}
+		})
 	}
 }
 

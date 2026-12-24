@@ -284,9 +284,11 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 	if reg, err := st.Register(ctx); err != nil || len(reg) == 0 {
 		t.Fatalf("register %d rows, %v", len(reg), err)
 	}
-	count := newStatementCounter(t, ctx, cp, "api_register_probe", "api_register")
-	free := holdPermits(t, ctx, st, c)
-	refresh := func(rounds int) map[string]stat {
+	// The requests held and the counter last for every part of the test, each
+	// with its own time.
+	count := newStatementCounter(t, lapped(t), cp, "api_register_probe", "api_register")
+	free := holdPermits(t, lapped(t), st, c)
+	refresh := func(t *testing.T, rounds int) map[string]stat {
 		t.Helper()
 		before := count.read()
 		for range rounds {
@@ -297,14 +299,18 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 		return since(before, count.read())
 	}
 	const n = 3
-	if d := refresh(n); d["api_register_probe"] != (stat{1, n}) || d["api_register"].calls != 0 {
-		t.Errorf("%d refreshes, rows unchanged: %+v, want the probe run %d times with 1 plan and no read", n, d, n)
-	}
-	// Every refresh reads the register again.
-	st.WithReferenceVersions(time.Nanosecond)
-	if d := refresh(n); d["api_register"] != (stat{1, n}) {
-		t.Errorf("%d refreshes reading the register: %+v, want %d reads with 1 plan", n, d["api_register"], n)
-	}
+	t.Run("rows unchanged", func(t *testing.T) {
+		if d := refresh(t, n); d["api_register_probe"] != (stat{1, n}) || d["api_register"].calls != 0 {
+			t.Errorf("%d refreshes, rows unchanged: %+v, want the probe run %d times with 1 plan and no read", n, d, n)
+		}
+	})
+	t.Run("read again", func(t *testing.T) {
+		// Every refresh reads the register again.
+		st.WithReferenceVersions(time.Nanosecond)
+		if d := refresh(t, n); d["api_register"] != (stat{1, n}) {
+			t.Errorf("%d refreshes reading the register: %+v, want %d reads with 1 plan", n, d["api_register"], n)
+		}
+	})
 	free()
 }
 
@@ -329,9 +335,11 @@ func TestTheAttributionKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 			t.Fatalf("a provenance read in %s: %v", lang, err)
 		}
 	}
-	count := newStatementCounter(t, ctx, cp, "api_provenance_static_probe", "api_provenance_static")
-	free := holdPermits(t, ctx, st, c)
-	renew := func(rounds int) map[string]stat {
+	// The requests held and the counter last for every part of the test, each
+	// with its own time.
+	count := newStatementCounter(t, lapped(t), cp, "api_provenance_static_probe", "api_provenance_static")
+	free := holdPermits(t, lapped(t), st, c)
+	renew := func(t *testing.T, rounds int) map[string]stat {
 		t.Helper()
 		before := count.read()
 		for range rounds {
@@ -345,17 +353,21 @@ func TestTheAttributionKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 		return since(before, count.read())
 	}
 	const n = 3
-	if d := renew(n); d["api_provenance_static_probe"] != (stat{1, n}) || d["api_provenance_static"].calls != 0 {
-		t.Errorf("%d renewals of two languages, rows unchanged: %+v, want %d probes with 1 plan and no read", n, d, n)
-	}
-	// Every renewal reads the attribution of both languages again: six
-	// runs past PostgreSQL's five custom plans, then six with none.
-	st.WithReferenceVersions(time.Nanosecond)
-	warm := renew(n)["api_provenance_static"]
-	settled := renew(n)["api_provenance_static"]
-	if warm.calls != 2*n || warm.plans > 6 || settled != (stat{0, 2 * n}) {
-		t.Errorf("the attribution's read: %+v in its first runs, then %+v, want at most 6 plans in %d runs and none in the next %d", warm, settled, 2*n, 2*n)
-	}
+	t.Run("rows unchanged", func(t *testing.T) {
+		if d := renew(t, n); d["api_provenance_static_probe"] != (stat{1, n}) || d["api_provenance_static"].calls != 0 {
+			t.Errorf("%d renewals of two languages, rows unchanged: %+v, want %d probes with 1 plan and no read", n, d, n)
+		}
+	})
+	t.Run("read again", func(t *testing.T) {
+		// Every renewal reads the attribution of both languages again: six
+		// runs past PostgreSQL's five custom plans, then six with none.
+		st.WithReferenceVersions(time.Nanosecond)
+		warm := renew(t, n)["api_provenance_static"]
+		settled := renew(t, n)["api_provenance_static"]
+		if warm.calls != 2*n || warm.plans > 6 || settled != (stat{0, 2 * n}) {
+			t.Errorf("the attribution's read: %+v in its first runs, then %+v, want at most 6 plans in %d runs and none in the next %d", warm, settled, 2*n, 2*n)
+		}
+	})
 	free()
 }
 

@@ -211,13 +211,21 @@ func NamedReads() []NamedRead {
 // names the sources are answered by (Store.sourceNames), the only jsonb
 // parameter, and how many parameters it has.
 func takesNames(name string) (bool, int) {
+	n := namesTakers()[name]
+	return n > 0, n
+}
+
+// namesTakers are the statements that take the names, each by the count of
+// its parameters: listed once, for a test asks for every case it runs.
+var namesTakers = sync.OnceValue(func() map[string]int {
+	out := map[string]int{}
 	for _, s := range namedList() {
-		if n := len(s.Types); s.Name == name && n > 0 && s.Types[n-1] == "jsonb" {
-			return true, n
+		if n := len(s.Types); n > 0 && s.Types[n-1] == "jsonb" {
+			out[s.Name] = n
 		}
 	}
-	return false, 0
-}
+	return out
+})
 
 // WithNames are the arguments of a case of the named statement, with the
 // sources' names behind them where it takes them and the case has none.

@@ -129,7 +129,7 @@ func TestAMessageTranslatedIsNotPlannedAgain(t *testing.T) {
 			t.Errorf("pass %d: %d reads, handed over %v, %v", pass, c.reads, f.early, err)
 		}
 	}
-	c.news = []roads.Situation{message("m:1:5", "nms_events", "Tiere. Sperrung auf "+strings.Repeat("A7 ", translation.MaxSlots+1)+"dort.")}
+	c.news = []roads.Situation{message("m:1:5", "nms_events", "Tiere. Sperrung auf "+strings.Repeat("A7,", translation.MaxSlots+1)+"dort.")}
 	if err := s.EarlyPass(context.Background(), earlySite); err != nil || len(f.early) != 0 {
 		t.Errorf("over the limit: handed over %v, %v", f.early, err)
 	}

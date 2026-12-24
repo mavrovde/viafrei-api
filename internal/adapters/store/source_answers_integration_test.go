@@ -122,13 +122,14 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
+	exec := owned(t, cp)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	var (
 		got    *answers.Set
 		logged bytes.Buffer
 	)
 	st.WithLogger(slog.New(slog.NewTextHandler(&logged, nil))).WithAnswers(func(s *answers.Set) { got = s })
-	read := func(st *store.Store) {
+	read := func(t *testing.T, st *store.Store) {
 		t.Helper()
 		if _, err := st.Register(bounded(t)); err != nil {
 			t.Fatal(err)
@@ -138,46 +139,52 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 	// its rows; one with tables of its own (the motorways') is known by its
 	// values alone.
 	const plans, messages = "roadworks_akd", "traffic_nrw"
-	ownerExec(t, cp, answerseed.SourcesSQL(), eventOf(messages))
-	read(st)
+	exec(t, answerseed.SourcesSQL(), eventOf(messages))
+	read(t, st)
 	// The warnings' source, and the name a plan has for it.
 	const warns, warnsAs = "dwd-warnungen-gemeinden", "dwd_warnings"
-	ownerExec(t, cp, warningOf(warns))
-	warned := func(what string) {
+	exec(t, warningOf(warns))
+	warned := func(t *testing.T, what string) {
 		t.Helper()
 		if got := warningsAsked(t, st, warnsAs); !slices.Equal(got, []string{warnsAs}) {
 			t.Errorf("%s: a plan that names %s alone gets the warnings of %q", what, warnsAs, got)
 		}
 	}
-	warned("the values whole")
+	warned(t, "the values whole")
 	whole := got
 	if !st.AnswersStated() || whole.Of(plans).Plan != answers.PlansOnly {
 		t.Fatal("the values are not whole")
 	}
-	for _, lose := range []string{`update public.source_register set answers = null, may_translate = false`,
-		`update public.source_register set answers = '{"rank": 5}' where source_id = (select min(source_id) from public.source_register)`} {
-		ownerExec(t, cp, lose)
-		read(st)
-		if st.AnswersStated() || got.Of(plans).Plan != answers.PlansOnly || got.MayTranslate(plans) || !slices.Equal(got.Reading(answers.ReadRoadStatus)[1:3], whole.Reading(answers.ReadRoadStatus)[1:3]) {
-			t.Errorf("lost while running: stated %t, %+v", st.AnswersStated(), got.Of(plans))
+	t.Run("lost while running", func(t *testing.T) {
+		for _, lose := range []string{`update public.source_register set answers = null, may_translate = false`,
+			`update public.source_register set answers = '{"rank": 5}' where source_id = (select min(source_id) from public.source_register)`} {
+			exec(t, lose)
+			read(t, st)
+			if st.AnswersStated() || got.Of(plans).Plan != answers.PlansOnly || got.MayTranslate(plans) || !slices.Equal(got.Reading(answers.ReadRoadStatus)[1:3], whole.Reading(answers.ReadRoadStatus)[1:3]) {
+				t.Errorf("lost while running: stated %t, %+v", st.AnswersStated(), got.Of(plans))
+			}
+			warned(t, "lost while running")
 		}
-		warned("lost while running")
-	}
-	if !strings.Contains(logged.String(), "lost") {
-		t.Errorf("the loss is not logged: %s", logged.String())
-	}
-	started := storeWith(t, cp.ReaderURL).WithAnswers(func(s *answers.Set) { got = s })
-	read(started)
-	if started.AnswersStated() || !started.RegisterRead() || !got.Of(messages).ClosureInText || !got.Of(messages).NeverTranslate || !slices.Contains(got.Reading(answers.ReadRoadStatus), messages) ||
-		!slices.Contains(got.Unplaced(answers.ReadRoadStatus), "autobahn") || slices.Contains(got.Unplaced(answers.ReadRoadStatus), messages) {
-		t.Errorf("lost before the start: stated %t, read %t, %+v", started.AnswersStated(), started.RegisterRead(), got.Of(messages))
-	}
-	ownerExec(t, cp, answerseed.SQL())
-	read(st)
-	if !st.AnswersStated() || got.Of(messages).ClosureInText != whole.Of(messages).ClosureInText {
-		t.Error("the values written again are not taken")
-	}
-	warned("the values written again")
+		if !strings.Contains(logged.String(), "lost") {
+			t.Errorf("the loss is not logged: %s", logged.String())
+		}
+	})
+	t.Run("lost before the start", func(t *testing.T) {
+		started := storeWith(t, cp.ReaderURL).WithAnswers(func(s *answers.Set) { got = s })
+		read(t, started)
+		if started.AnswersStated() || !started.RegisterRead() || !got.Of(messages).ClosureInText || !got.Of(messages).NeverTranslate || !slices.Contains(got.Reading(answers.ReadRoadStatus), messages) ||
+			!slices.Contains(got.Unplaced(answers.ReadRoadStatus), "autobahn") || slices.Contains(got.Unplaced(answers.ReadRoadStatus), messages) {
+			t.Errorf("lost before the start: stated %t, read %t, %+v", started.AnswersStated(), started.RegisterRead(), got.Of(messages))
+		}
+	})
+	t.Run("written again", func(t *testing.T) {
+		exec(t, answerseed.SQL())
+		read(t, st)
+		if !st.AnswersStated() || got.Of(messages).ClosureInText != whole.Of(messages).ClosureInText {
+			t.Error("the values written again are not taken")
+		}
+		warned(t, "the values written again")
+	})
 }
 
 // TestATableThatCannotBeReadCostsItsOwnRowsAlone: the service's role loses a
@@ -188,10 +195,12 @@ func TestATableThatCannotBeReadCostsItsOwnRowsAlone(t *testing.T) {
 	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
+	exec := owned(t, cp)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	openFor(t, cp, invented, "", false)
-	ownerExec(t, cp, lorryRowOf("lorry_city", "restriction", ", kind", ", 'ban'"))
-	rows := func(st *store.Store) []string {
+	exec(t, lorryRowOf("lorry_city", "restriction", ", kind", ", 'ban'"))
+	city := access.RowsLorry + "city"
+	rows := func(t *testing.T, st *store.Store) []string {
 		t.Helper()
 		reg, err := st.Register(bounded(t))
 		if err != nil {
@@ -199,22 +208,29 @@ func TestATableThatCannotBeReadCostsItsOwnRowsAlone(t *testing.T) {
 		}
 		return reg[slices.IndexFunc(reg, func(v access.Terms) bool { return v.Family == invented })].Rows
 	}
-	city := access.RowsLorry + "city"
-	if got := rows(st); !slices.Equal(got, []string{city}) || !st.RegisterRefreshed() {
-		t.Fatalf("rows %v, refreshed %t", got, st.RegisterRefreshed())
-	}
-	ownerExec(t, cp, `revoke select on public.lorry_city from api_reader`, eventOf(invented))
-	if got := rows(st); !slices.Equal(got, []string{city, access.RowsRoadEvents}) || st.RegisterRefreshed() {
-		t.Errorf("without the table: rows %v, refreshed %t", got, st.RegisterRefreshed())
-	}
-	started := storeWith(t, cp.ReaderURL)
-	if got := rows(started); !slices.Equal(got, []string{access.RowsRoadEvents}) || started.RegisterRefreshed() {
-		t.Errorf("a new service without the table: rows %v, refreshed %t", got, started.RegisterRefreshed())
-	}
-	ownerExec(t, cp, `grant select on public.lorry_city to api_reader`)
-	if got := rows(st); !slices.Equal(got, []string{city, access.RowsRoadEvents}) || !st.RegisterRefreshed() {
-		t.Errorf("the table again: rows %v, refreshed %t", got, st.RegisterRefreshed())
-	}
+	t.Run("with the table", func(t *testing.T) {
+		if got := rows(t, st); !slices.Equal(got, []string{city}) || !st.RegisterRefreshed() {
+			t.Fatalf("rows %v, refreshed %t", got, st.RegisterRefreshed())
+		}
+	})
+	t.Run("without the table", func(t *testing.T) {
+		exec(t, `revoke select on public.lorry_city from api_reader`, eventOf(invented))
+		if got := rows(t, st); !slices.Equal(got, []string{city, access.RowsRoadEvents}) || st.RegisterRefreshed() {
+			t.Errorf("without the table: rows %v, refreshed %t", got, st.RegisterRefreshed())
+		}
+	})
+	t.Run("a new service without the table", func(t *testing.T) {
+		started := storeWith(t, cp.ReaderURL)
+		if got := rows(t, started); !slices.Equal(got, []string{access.RowsRoadEvents}) || started.RegisterRefreshed() {
+			t.Errorf("a new service without the table: rows %v, refreshed %t", got, started.RegisterRefreshed())
+		}
+	})
+	t.Run("the table again", func(t *testing.T) {
+		exec(t, `grant select on public.lorry_city to api_reader`)
+		if got := rows(t, st); !slices.Equal(got, []string{city, access.RowsRoadEvents}) || !st.RegisterRefreshed() {
+			t.Errorf("the table again: rows %v, refreshed %t", got, st.RegisterRefreshed())
+		}
+	})
 }
 
 // TestARegisterReadCutShortFails: a read whose time ends at the tables of the
@@ -228,7 +244,12 @@ func TestARegisterReadCutShortFails(t *testing.T) {
 	// The read is not the caller's to cancel, so its time itself runs out.
 	cut := func(at string, fails bool) {
 		t.Run(at, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(bounded(t), time.Second)
+			// A read that is to be cut ends as soon as its time does.
+			within := testBound
+			if fails {
+				within = 300 * time.Millisecond
+			}
+			ctx, cancel := context.WithTimeout(bounded(t), within)
 			defer cancel()
 			defer store.OutlastAt(at)()
 			if _, err := st.Register(ctx); (err != nil) != fails {
@@ -267,9 +288,11 @@ func TestTheReaderMayRunEveryStatement(t *testing.T) {
 		t.Fatalf("only %d statements", len(reads))
 	}
 	for _, r := range reads {
-		// The simple protocol: the text's parameters stay unbound.
-		if _, err := conn.PgConn().Exec(ctx, "explain (generic_plan, costs off) "+r.SQL).ReadAll(); err != nil {
-			t.Errorf("%s: %v", r.Name, err)
-		}
+		t.Run(r.Name, func(t *testing.T) {
+			// The simple protocol: the text's parameters stay unbound.
+			if _, err := conn.PgConn().Exec(ctx, "explain (generic_plan, costs off) "+r.SQL).ReadAll(); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }

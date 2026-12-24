@@ -132,7 +132,7 @@ func TestNoProductCodeNamesASource(t *testing.T) {
 		names[n] = true
 	}
 	files := 0
-	for _, dir := range []string{"internal", "cmd"} {
+	walk := func(t *testing.T, dir string) {
 		if err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -160,6 +160,22 @@ func TestNoProductCodeNamesASource(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// Each part of the code its own test; a part added is found here.
+	parts := []string{"cmd"}
+	for _, up := range []string{"internal", "internal/adapters"} {
+		entries, err := os.ReadDir(filepath.Join(root, up))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if part := up + "/" + e.Name(); part != "internal/adapters" {
+				parts = append(parts, part)
+			}
+		}
+	}
+	for _, part := range parts {
+		t.Run(part, func(t *testing.T) { walk(t, part) })
 	}
 	if files < 200 || len(names) < 200 {
 		t.Fatalf("only %d files read for %d names", files, len(names))

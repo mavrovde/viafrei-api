@@ -30,10 +30,34 @@ const openFacts = `{"topic": "roads", "notes": [], "display": {"shown": true, "a
 // stateFacts registers source with openFacts, the one at path set to value.
 func stateFacts(t *testing.T, cp *pgtest.DB, source, path, value string) {
 	t.Helper()
-	ownerExec(t, cp, `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
- values ('`+source+`', 's', 'd', 'p', repeat('0', 64), 'enabled', 'p', 'DE', '0.2.0', 'l', 'a', '{}', 'test') on conflict (id) do nothing`,
+	ownerExec(t, cp, factsOf(source, path, value)...)
+}
+
+// owned is ownerExec on one connection of its own to cp, held until t ends,
+// for a test that writes many times.
+func owned(t *testing.T, cp *pgtest.DB) func(t *testing.T, sqls ...string) {
+	t.Helper()
+	conn, err := cp.Owner(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	return func(t *testing.T, sqls ...string) {
+		t.Helper()
+		for _, q := range sqls {
+			if _, err := conn.Exec(bounded(t), q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+	}
+}
+
+// factsOf are the statements of stateFacts.
+func factsOf(source, path, value string) []string {
+	return []string{`insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
+ values ('` + source + `', 's', 'd', 'p', repeat('0', 64), 'enabled', 'p', 'DE', '0.2.0', 'l', 'a', '{}', 'test') on conflict (id) do nothing`,
 		`insert into public.source_facts (source_id, facts, ruling, config_sha256)
- values ('`+source+`', jsonb_set('`+openFacts+`', '`+path+`', '`+value+`'), '{}', 'x') on conflict (source_id) do update set facts = excluded.facts`)
+ values ('` + source + `', jsonb_set('` + openFacts + `', '` + path + `', '` + value + `'), '{}', 'x') on conflict (source_id) do update set facts = excluded.facts`}
 }
 
 // openFor states source open to everybody and of the licence of the sources a
@@ -247,9 +271,10 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
+	exec := owned(t, cp)
 	var logs bytes.Buffer
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
-	register := func() []access.Terms {
+	register := func(t *testing.T) []access.Terms {
 		t.Helper()
 		v, err := st.Register(bounded(t))
 		if err != nil {
@@ -261,69 +286,77 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 		return access.NewGate(reg, access.Plan{Name: "site", UseClass: "consumer", Sources: []string{access.EverySource}}, audience, nil, nil).Refused(source)
 	}
 	const invented = "invented-town-works"
-	stateFacts(t, cp, invented, "{topic}", `"parking"`)
-	reg := register()
-	i := slices.IndexFunc(reg, func(v access.Terms) bool { return v.Family == invented })
-	if i < 0 {
-		t.Fatal("a source with facts alone is not in the register")
-	}
-	if v := reg[i]; v.Domain != "parking" || !slices.Equal(v.UseClasses, []access.UseClass{"consumer", "non_commercial", "commercial"}) {
-		t.Errorf("terms %+v", v)
-	}
-	if got := refusal(reg, invented, access.AudienceOwn); got != access.Allowed {
-		t.Errorf("refused as %q", got)
-	}
-	if got := refusal(reg, invented, access.AudiencePublic); got != access.NotInPlan {
-		t.Errorf("a public key: %q", got)
-	}
-	for _, c := range []struct{ path, value string }{{"{display,audience}", `"own"`}, {"{licence,no_redistribution}", "true"}, {"{display,class}", `"no_redistribution"`}} {
-		stateFacts(t, cp, invented, c.path, c.value)
-		if got := refusal(register(), invented, access.AudienceOwn); got != access.Allowed {
-			t.Errorf("%s = %s, an own key: %q", c.path, c.value, got)
+	t.Run("its facts alone", func(t *testing.T) {
+		exec(t, factsOf(invented, "{topic}", `"parking"`)...)
+		reg := register(t)
+		i := slices.IndexFunc(reg, func(v access.Terms) bool { return v.Family == invented })
+		if i < 0 {
+			t.Fatal("a source with facts alone is not in the register")
 		}
-		// A public key whose plan names it is refused.
-		named := access.Plan{Name: "partner", UseClass: "consumer", Sources: []string{invented}}
-		if got := access.NewGate(register(), named, access.AudiencePublic, nil, nil).Refused(invented); got == access.Allowed {
-			t.Errorf("%s = %s: open to a public key", c.path, c.value)
+		if v := reg[i]; v.Domain != "parking" || !slices.Equal(v.UseClasses, []access.UseClass{"consumer", "non_commercial", "commercial"}) {
+			t.Errorf("terms %+v", v)
 		}
-	}
-	ownerExec(t, cp, `delete from public.source_facts where source_id = '`+invented+`'`)
-	if got := refusal(register(), invented, access.AudienceOwn); got != access.Unreviewed {
-		t.Errorf("without facts or register row: %q", got)
-	}
+		if got := refusal(reg, invented, access.AudienceOwn); got != access.Allowed {
+			t.Errorf("refused as %q", got)
+		}
+		if got := refusal(reg, invented, access.AudiencePublic); got != access.NotInPlan {
+			t.Errorf("a public key: %q", got)
+		}
+	})
+	t.Run("open to own keys alone", func(t *testing.T) {
+		for _, c := range []struct{ path, value string }{{"{display,audience}", `"own"`}, {"{licence,no_redistribution}", "true"}, {"{display,class}", `"no_redistribution"`}} {
+			exec(t, factsOf(invented, c.path, c.value)...)
+			if got := refusal(register(t), invented, access.AudienceOwn); got != access.Allowed {
+				t.Errorf("%s = %s, an own key: %q", c.path, c.value, got)
+			}
+			// A public key whose plan names it is refused.
+			named := access.Plan{Name: "partner", UseClass: "consumer", Sources: []string{invented}}
+			if got := access.NewGate(register(t), named, access.AudiencePublic, nil, nil).Refused(invented); got == access.Allowed {
+				t.Errorf("%s = %s: open to a public key", c.path, c.value)
+			}
+		}
+	})
+	t.Run("without facts", func(t *testing.T) {
+		exec(t, `delete from public.source_facts where source_id = '`+invented+`'`)
+		if got := refusal(register(t), invented, access.AudienceOwn); got != access.Unreviewed {
+			t.Errorf("without facts or register row: %q", got)
+		}
+	})
 
 	// With a register row the stricter of the two holds, and the log names it.
 	const both = "tankerkoenig"
-	terms := func() access.Terms {
+	terms := func(t *testing.T) access.Terms {
 		t.Helper()
-		reg := register()
+		reg := register(t)
 		i := slices.IndexFunc(reg, func(v access.Terms) bool { return v.Family == both })
 		if i < 0 {
 			t.Fatalf("%s is not in the register", both)
 		}
 		return reg[i]
 	}
-	before := terms()
-	stateFacts(t, cp, both, "{licence,use_classes}", "[]")
-	logs.Reset()
-	if got := terms(); len(before.UseClasses) == 0 || len(got.UseClasses) != 0 {
-		t.Errorf("uses before %v, with facts that permit none %v", before.UseClasses, got.UseClasses)
-	}
-	if got := logs.String(); !strings.Contains(got, "family="+both) || !strings.Contains(got, "use_classes") {
-		t.Errorf("the difference is not logged: %s", got)
-	}
-	stateFacts(t, cp, both, "{display,audience}", `"own"`)
-	if got := terms(); got.Audience != access.AudienceOwn {
-		t.Errorf("audience %q", got.Audience)
-	}
-	logs.Reset()
-	stateFacts(t, cp, both, "{display,origin_restriction}", `"some_police"`)
-	if got := terms(); got.HoldReason != "origin_restricted" {
-		t.Errorf("a restricted origin: %q", got.HoldReason)
-	}
-	if got := logs.String(); !strings.Contains(got, "origin_restriction") {
-		t.Errorf("the restricted origin is not logged as a difference: %s", got)
-	}
+	t.Run("beside a register row", func(t *testing.T) {
+		before := terms(t)
+		exec(t, factsOf(both, "{licence,use_classes}", "[]")...)
+		logs.Reset()
+		if got := terms(t); len(before.UseClasses) == 0 || len(got.UseClasses) != 0 {
+			t.Errorf("uses before %v, with facts that permit none %v", before.UseClasses, got.UseClasses)
+		}
+		if got := logs.String(); !strings.Contains(got, "family="+both) || !strings.Contains(got, "use_classes") {
+			t.Errorf("the difference is not logged: %s", got)
+		}
+		exec(t, factsOf(both, "{display,audience}", `"own"`)...)
+		if got := terms(t); got.Audience != access.AudienceOwn {
+			t.Errorf("audience %q", got.Audience)
+		}
+		logs.Reset()
+		exec(t, factsOf(both, "{display,origin_restriction}", `"some_police"`)...)
+		if got := terms(t); got.HoldReason != "origin_restricted" {
+			t.Errorf("a restricted origin: %q", got.HoldReason)
+		}
+		if got := logs.String(); !strings.Contains(got, "origin_restriction") {
+			t.Errorf("the restricted origin is not logged as a difference: %s", got)
+		}
+	})
 }
 
 // TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen walks every fact
@@ -336,6 +369,7 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
+	exec := owned(t, cp)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	// More values that restrict, beside those the facts never have.
 	also := map[string][]string{
@@ -377,17 +411,20 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 	}
 
 	const invented, both = "invented-town-works", "tankerkoenig"
-	state := func(source string) (refused access.Refusal, probe, version string) {
+	// The reads are the whole test's: they are compared with the platform's
+	// (-args -parity) at its end, when the sources state nothing any more.
+	read := func() context.Context { return bounded(t) }
+	state := func(t *testing.T, source string) (refused access.Refusal, probe, version string) {
 		t.Helper()
-		reg, err := st.Register(bounded(t))
+		reg, err := st.Register(read())
 		if err != nil {
 			t.Fatal(err)
 		}
-		probe, err = store.RegisterProbe(bounded(t), st)
+		probe, err = store.RegisterProbe(read(), st)
 		if err != nil {
 			t.Fatal(err)
 		}
-		v, err := st.FreshnessVersions(bounded(t))
+		v, err := st.FreshnessVersions(read())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -395,14 +432,14 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 		return access.NewGate(reg, plan, access.AudienceOwn, nil, nil).Refused(source), probe, v.Register
 	}
 	for _, source := range []string{invented, both} {
-		stateFacts(t, cp, source, "{display,shown}", "true")
-		open, openProbe, openVersion := state(source)
+		exec(t, factsOf(source, "{display,shown}", "true")...)
+		open, openProbe, openVersion := state(t, source)
 		if open != access.Allowed {
 			t.Fatalf("%s with open facts: %q", source, open)
 		}
-		check := func(field, what string, holds bool) {
+		check := func(t *testing.T, field, what string, holds bool) {
 			t.Helper()
-			refused, probe, version := state(source)
+			refused, probe, version := state(t, source)
 			if holds && refused == access.Allowed {
 				t.Errorf("%s, %s %s: not refused", source, field, what)
 			}
@@ -414,13 +451,17 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 			t.Helper()
 			for field, values := range fields {
 				for _, v := range values {
-					stateFacts(t, cp, source, "{"+field+"}", v)
-					check(field, "= "+v, holds)
+					t.Run(source+" "+field+" = "+v, func(t *testing.T) {
+						exec(t, factsOf(source, "{"+field+"}", v)...)
+						check(t, field, "= "+v, holds)
+					})
 				}
 				if holds {
-					stateFacts(t, cp, source, "{display,shown}", "true")
-					ownerExec(t, cp, `update public.source_facts set facts = facts #- '{`+field+`}' where source_id = '`+source+`'`)
-					check(field, "missing", true)
+					t.Run(source+" without "+field, func(t *testing.T) {
+						exec(t, factsOf(source, "{display,shown}", "true")...)
+						exec(t, `update public.source_facts set facts = facts #- '{`+field+`}' where source_id = '`+source+`'`)
+						check(t, field, "missing", true)
+					})
 				}
 			}
 		}
@@ -429,11 +470,11 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 		if source == invented {
 			walk(alone, true)
 		}
-		stateFacts(t, cp, source, "{display,shown}", "true")
-		if refused, probe, version := state(source); refused != access.Allowed || probe != openProbe || version != openVersion {
+		exec(t, factsOf(source, "{display,shown}", "true")...)
+		if refused, probe, version := state(t, source); refused != access.Allowed || probe != openProbe || version != openVersion {
 			t.Errorf("%s: the open facts again are not the open state", source)
 		}
-		ownerExec(t, cp, `delete from public.source_facts where source_id = '`+source+`'`)
+		exec(t, `delete from public.source_facts where source_id = '`+source+`'`)
 	}
 }
 
@@ -447,14 +488,15 @@ func TestAnInventedCityIsAnsweredByItsFactsAndOneRow(t *testing.T) {
 	req.Covers(t, "SEC-030", "FR-ROAD-006")
 	const invented = "invented-town-works"
 	st, cp := private(t)
+	exec := owned(t, cp)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
-	stateFacts(t, cp, invented, "{display,shown}", "true")
-	ownerExec(t, cp, `insert into opendata_roadworks (source_feed, source_publisher, site_id, kind, title, closure, props, geom, anchor, content_hash,
+	exec(t, factsOf(invented, "{display,shown}", "true")...)
+	exec(t, `insert into opendata_roadworks (source_feed, source_publisher, site_id, kind, title, closure, props, geom, anchor, content_hash,
     first_seen_at, last_seen_at, starts_at, ends_at, place_text)
   select '`+invented+`', 'Synthetic city', 'one', 'roadworks', 'Leitungsarbeiten', false, '{}', p, p, 'h', now() - interval '2 days', now(),
     now() + interval '1 day', now() + interval '3 days', 'Marktplatz' from (select st_setsrid(st_makepoint(7.2200, 51.5400), 4326) p) x`)
 	now := time.Now()
-	read := func(audience access.Audience, plan access.Plan, ahead bool) int {
+	read := func(t *testing.T, audience access.Audience, plan access.Plan, ahead bool) int {
 		t.Helper()
 		reg, err := st.Register(bounded(t))
 		if err != nil {
@@ -484,24 +526,30 @@ func TestAnInventedCityIsAnsweredByItsFactsAndOneRow(t *testing.T) {
 	}
 	site := access.Plan{Name: "site", UseClass: "consumer", Sources: []string{access.EverySource}}
 	partner := access.Plan{Name: "partner", UseClass: "consumer", Sources: []string{invented}}
-	for _, ahead := range []bool{true, false} {
-		if n := read(access.AudienceOwn, site, ahead); n != 1 {
-			t.Errorf("ahead %t: %d rows of the invented city, want 1", ahead, n)
+	t.Run("open", func(t *testing.T) {
+		for _, ahead := range []bool{true, false} {
+			if n := read(t, access.AudienceOwn, site, ahead); n != 1 {
+				t.Errorf("ahead %t: %d rows of the invented city, want 1", ahead, n)
+			}
 		}
-	}
-	if n := read(access.AudiencePublic, partner, true); n != 1 {
-		t.Errorf("a public key whose plan names it: %d rows, want 1", n)
-	}
-	stateFacts(t, cp, invented, "{display,audience}", `"own"`)
-	if own, public := read(access.AudienceOwn, site, true), read(access.AudiencePublic, partner, true); own != 1 || public != 0 {
-		t.Errorf("for own keys only: %d rows to an own key, %d to a public one", own, public)
-	}
-	stateFacts(t, cp, invented, "{display,shown}", "false")
-	for _, ahead := range []bool{true, false} {
-		if n := read(access.AudienceOwn, site, ahead); n != 0 {
-			t.Errorf("ahead %t: %d rows of a source not shown", ahead, n)
+		if n := read(t, access.AudiencePublic, partner, true); n != 1 {
+			t.Errorf("a public key whose plan names it: %d rows, want 1", n)
 		}
-	}
+	})
+	t.Run("for own keys only", func(t *testing.T) {
+		exec(t, factsOf(invented, "{display,audience}", `"own"`)...)
+		if own, public := read(t, access.AudienceOwn, site, true), read(t, access.AudiencePublic, partner, true); own != 1 || public != 0 {
+			t.Errorf("for own keys only: %d rows to an own key, %d to a public one", own, public)
+		}
+	})
+	t.Run("not shown", func(t *testing.T) {
+		exec(t, factsOf(invented, "{display,shown}", "false")...)
+		for _, ahead := range []bool{true, false} {
+			if n := read(t, access.AudienceOwn, site, ahead); n != 0 {
+				t.Errorf("ahead %t: %d rows of a source not shown", ahead, n)
+			}
+		}
+	})
 }
 
 // TestARowInEitherStoreOfCityRoadworksIsKnown: a source with one row in the
@@ -539,16 +587,17 @@ func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	const source, name = "invented-warnings", "dwd_warnings"
 	st, cp := private(t)
+	exec := owned(t, cp)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
-	named := func(path, value string) {
+	named := func(t *testing.T, path, value string) {
 		t.Helper()
-		stateFacts(t, cp, source, path, value)
-		ownerExec(t, cp, `update public.source_facts set facts = jsonb_set(jsonb_set(jsonb_set(facts || '{"topic": "weather", "answers": {"public_name": "`+name+`"}}',
+		exec(t, factsOf(source, path, value)...)
+		exec(t, `update public.source_facts set facts = jsonb_set(jsonb_set(jsonb_set(facts || '{"topic": "weather", "answers": {"public_name": "`+name+`"}}',
      '{licence,share_alike}', 'false'), '{licence,share_alike_database}', 'false'), '`+path+`', '`+value+`') where source_id = '`+source+`'`)
 	}
-	named("{display,shown}", "true")
-	ownerExec(t, cp, warningOf(source))
-	rows := func(what string, want int) {
+	named(t, "{display,shown}", "true")
+	exec(t, warningOf(source))
+	rows := func(t *testing.T, what string, want int) {
 		t.Helper()
 		if _, err := st.Register(bounded(t)); err != nil {
 			t.Fatal(err)
@@ -557,37 +606,43 @@ func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
 			t.Errorf("%s: warnings of %q, want %d", what, got, want)
 		}
 	}
-	rows("open", 1)
+	rows(t, "open", 1)
 	for _, c := range [][2]string{{"{display,shown}", "false"}, {"{display,audience}", `"own"`}, {"{display,hold_reason}", `"some_reason"`}, {"{display,terms_gate}", `"some-terms-1"`},
 		{"{licence,use_classes}", `["consumer"]`}, {"{notes}", `[{"text": "to be said"}]`}, {"{topic}", `"no such domain"`}} {
-		named(c[0], c[1])
-		rows(c[0]+" "+c[1], 0)
+		t.Run(c[0], func(t *testing.T) {
+			named(t, c[0], c[1])
+			rows(t, c[1], 0)
+		})
 	}
 	// A share-alike source is answered by its own name alone, to a key that
 	// may read it: its rows carry their own credit.
 	for _, path := range []string{"{licence,share_alike}", "{licence,share_alike_database}"} {
-		named(path, "true")
-		rows(path, 0)
-		if got := warningsAsked(t, st, source); !slices.Equal(got, []string{source}) {
-			t.Errorf("%s: asked by its own name: %q", path, got)
-		}
-	}
-	named("{display,shown}", "true")
-	rows("open again", 1)
-	for _, set := range []string{"display_class = 'withhold'", "audience = 'own'", "terms_gate = 'some-terms-1'", "hold_reason = 'some_reason'", "origin_restriction = 'some_police'"} {
-		ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+source+`$', false, 'public', 'open')`,
-			`update public.contract_source_rules set `+set+` where pattern = '^`+source+`$'`)
-		rows("its rule: "+set, 0)
-		// A restricted origin holds nothing back: like a share-alike source's,
-		// its rows carry their own credit and are answered by their own name.
-		if strings.HasPrefix(set, "origin_restriction") {
+		t.Run(path, func(t *testing.T) {
+			named(t, path, "true")
+			rows(t, path, 0)
 			if got := warningsAsked(t, st, source); !slices.Equal(got, []string{source}) {
-				t.Errorf("%s: asked by its own name: %q", set, got)
+				t.Errorf("asked by its own name: %q", got)
 			}
-		}
-		ownerExec(t, cp, `delete from public.contract_source_rules where pattern = '^`+source+`$'`)
+		})
 	}
-	rows("without the rule", 1)
+	named(t, "{display,shown}", "true")
+	rows(t, "open again", 1)
+	for _, set := range []string{"display_class = 'withhold'", "audience = 'own'", "terms_gate = 'some-terms-1'", "hold_reason = 'some_reason'", "origin_restriction = 'some_police'"} {
+		t.Run("its rule: "+set, func(t *testing.T) {
+			exec(t, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+source+`$', false, 'public', 'open')`,
+				`update public.contract_source_rules set `+set+` where pattern = '^`+source+`$'`)
+			rows(t, set, 0)
+			// A restricted origin holds nothing back: like a share-alike source's,
+			// its rows carry their own credit and are answered by their own name.
+			if strings.HasPrefix(set, "origin_restriction") {
+				if got := warningsAsked(t, st, source); !slices.Equal(got, []string{source}) {
+					t.Errorf("asked by its own name: %q", got)
+				}
+			}
+			exec(t, `delete from public.contract_source_rules where pattern = '^`+source+`$'`)
+		})
+	}
+	rows(t, "without the rule", 1)
 }
 
 // warningOf is a weather warning of source in force at the point

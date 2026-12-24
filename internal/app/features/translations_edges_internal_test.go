@@ -104,7 +104,7 @@ func TestASentenceOverThePlaceholderLimitIsAnsweredGerman(t *testing.T) {
 	for i := range words {
 		words[i] = "A7"
 	}
-	items := []roads.Situation{{Family: "nms_events", Description: text("Sperrung auf " + strings.Join(words, " ") + ".")}}
+	items := []roads.Situation{{Family: "nms_events", Description: text("Sperrung auf " + strings.Join(words, ",") + ".")}}
 	s.translateSituations(WithMessageLanguage(context.Background(), "fr"), items, "")
 	if r := items[0].Translation; r == nil || r.State != translation.None || len(f.jobs) != 0 {
 		t.Fatalf("%+v jobs %d", r, len(f.jobs))

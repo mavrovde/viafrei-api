@@ -818,31 +818,35 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 			if _, err := tx.Conn().Prepare(ctx, name, byName[name].SQL); err != nil {
 				t.Fatal(err)
 			}
-			if err := settlesGeneric(ctx, tx, name, argSets[0]); err != nil {
-				t.Error(err)
-			}
+			t.Run("settles", func(t *testing.T) {
+				if err := settlesGeneric(ctx, tx, name, argSets[0]); err != nil {
+					t.Error(err)
+				}
+			})
 			rows := 0
 			// Under the public audience and under the key's own, as the
 			// parity replays each run under its own (rowRule).
 			for _, own := range []string{"off", "on"} {
-				if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
-					t.Fatal(err)
-				}
-				for _, args := range argSets {
-					var want []string
-					for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
+				t.Run("own key "+own, func(t *testing.T) {
+					if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
+						t.Fatal(err)
+					}
+					var answered [2][][]string
+					for p, plan := range []string{"force_custom_plan", "force_generic_plan"} {
 						if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
 							t.Fatal(err)
 						}
-						got := collect(t, ctx, tx, name, store.WithNames(name, args))
-						if plan == "force_custom_plan" {
-							want = got
-						} else if !reflect.DeepEqual(got, want) {
-							t.Errorf("own key %s, %v: the generic plan's rows\n %q\nthe custom plan's\n %q", own, args, got, want)
+						for _, args := range argSets {
+							answered[p] = append(answered[p], collect(t, ctx, tx, name, store.WithNames(name, args)))
 						}
 					}
-					rows += len(want)
-				}
+					for i, want := range answered[0] {
+						if got := answered[1][i]; !reflect.DeepEqual(got, want) {
+							t.Errorf("%v: the generic plan's rows\n %q\nthe custom plan's\n %q", argSets[i], got, want)
+						}
+						rows += len(want)
+					}
+				})
 			}
 			if rows == 0 && platformlessNoRows[name] == "" {
 				t.Error("no case answered a row: the check proves nothing")

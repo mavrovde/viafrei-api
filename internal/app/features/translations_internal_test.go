@@ -405,7 +405,7 @@ func TestATranslationHeldFromBeforeIsAnsweredUntilThePhrasesAre(t *testing.T) {
 func TestATranslationHeldUnderTheOldMaskingIsShown(t *testing.T) {
 	const old, now = "Bauzaun bei Melle.", "Bauzaun bei [1]."
 	// more towns than a translation can carry placeholders for, held as words
-	over := "Hang bei" + strings.Repeat(" Ulm", translation.MaxSlots+1) + "."
+	over := "Hang bei " + strings.Repeat("Ulm,", translation.MaxSlots) + "Ulm."
 	rows := map[string]string{translation.Key(old): "Fence near Melle.", translation.Key(over): "Slope."}
 	ended, cancel := context.WithCancel(context.Background())
 	cancel()

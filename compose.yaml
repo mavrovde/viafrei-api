@@ -155,6 +155,11 @@ services:
       # The per-address limit of keyless requests (RATE-001); the fuzzing
       # scripts switch it off with 0, see docs/rate-limits.md.
       VFAPI_RATELIMIT_ANON_RPS: ${VFAPI_RATELIMIT_ANON_RPS:-1}
+      # No loader runs beside this stack, so nothing states how the sources
+      # are answered and waiting for it (health.answers_wait, 30 minutes)
+      # would keep the API not ready: it serves at once, on the restricting
+      # side, and /readyz still reports source_answers as failed.
+      VFAPI_HEALTH_ANSWERS_WAIT: 0s
     ports:
       # Loopback only. Override API_PUBLISH in .env on a host without IPv6 loopback.
       - "${API_PUBLISH:-[::1]:8080}:8080"

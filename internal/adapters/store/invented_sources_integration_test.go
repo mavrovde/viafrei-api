@@ -150,12 +150,13 @@ func TestASourceNobodyKnowsAnswersByItsRowAlone(t *testing.T) {
 			st, cp := private(t)
 			st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 			seen := func(when string, want bool) {
-				t.Helper()
-				families := inventedFamilies(t, st, c.kind)
-				got, err := c.rows(bounded(t), st, families)
-				if err != nil || slices.Contains(got, invented) != want {
-					t.Errorf("%s: rows of %v, %v, want the invented source's %t", when, got, err, want)
-				}
+				t.Run(when, func(t *testing.T) {
+					families := inventedFamilies(t, st, c.kind)
+					got, err := c.rows(bounded(t), st, families)
+					if err != nil || slices.Contains(got, invented) != want {
+						t.Errorf("rows of %v, %v, want the invented source's %t", got, err, want)
+					}
+				})
 			}
 			seen("not registered", false)
 			// The networks that are share-alike take a source of their licence alone.

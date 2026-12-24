@@ -297,6 +297,8 @@ const (
 // both: it gives the terms of a source without a register row, and where the
 // two differ the stricter one is taken (factUses and the terms after it). A
 // source with neither permits no use, so the gate refuses it.
+// The credit line is the configuration's, which its licence ruling changes
+// first; a register row's stands only where the facts state none.
 // A family's terms page is its own terms link, else its register row's
 // source page, as today's credit line links it (the FlixBus and FlixTrain
 // parts link the dataset's page, the register row they share).
@@ -322,7 +324,7 @@ func sourceCTE(with srcColumns) string {
   left join lateral (select max(x.cadence_s) cadence_s from control.data_status x where x.key = s.source_ref) f on true`
 	}
 	return `src as (
-  select s.source_ref, d.domain, s.licence_code, s.attribution_text, s.terms_url, s.publisher_name,
+  select s.source_ref, d.domain, s.licence_code, ` + factCredit + ` attribution_text, s.terms_url, s.publisher_name,
          coalesce(nullif(s.terms_url, ''), g.source_url) terms_page,
          case when ` + shareAlike("s", "g") + ` or ` + factShareAlike + ` then 'https://viafrei.de/impressum' end share_alike_offer_url,
          s.acceptance_required or coalesce(k.terms_gate, ` + factTextOf("display,terms_gate") + `) is not null acceptance_required,

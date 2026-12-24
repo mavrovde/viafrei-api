@@ -374,6 +374,39 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 			t.Errorf("the restricted origin is not logged as a difference: %s", got)
 		}
 	})
+	// The credit line is the one its facts state; without one the register's.
+	// An answer's credit comes from the provenance, which an instance keeps and
+	// renews in the background (KeepProvenance), reading its rows again only when
+	// their probe moved: as set by default, the next renewal gives the new line.
+	// The one statement reads it at once.
+	t.Run("the credit line beside a register row", func(t *testing.T) {
+		kept, one := storeWith(t, cp.ReaderURL), storeWith(t, cp.ReaderURL, oneStatement)
+		credit := func(t *testing.T) string {
+			t.Helper()
+			v, err := st.Sources(bounded(t), []string{both})
+			if err != nil || len(v) != 1 {
+				t.Fatalf("%d sources, %v", len(v), err)
+			}
+			if err := store.RenewProvenance(bounded(t), kept); err != nil {
+				t.Fatal(err)
+			}
+			for name, s := range map[string]*store.Store{"kept": kept, "one statement": one} {
+				p, err := s.Provenance(bounded(t), []string{both}, "de")
+				if err != nil || len(p) != 1 || p[0].Source.AttributionText != v[0].AttributionText {
+					t.Fatalf("%s: the provenance %+v beside %q, %v", name, p, v[0].AttributionText, err)
+				}
+			}
+			return v[0].AttributionText
+		}
+		exec(t, `delete from public.source_facts where source_id = '`+both+`'`)
+		registered := credit(t)
+		for _, c := range []struct{ value, want string }{{`"Invented Town, CC BY 4.0"`, "Invented Town, CC BY 4.0"}, {`" "`, registered}, {"null", registered}} {
+			exec(t, factsOf(both, "{licence,credit}", c.value)...)
+			if got := credit(t); got != c.want || registered == "" {
+				t.Errorf("with the credit %s: %q, want %q", c.value, got, c.want)
+			}
+		}
+	})
 }
 
 // TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen walks every fact

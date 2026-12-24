@@ -52,6 +52,7 @@ type AlongMessage struct {
 	Title             *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
 	Place             *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words, its internal references taken out; null when none."`
 	Detail            *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
+	WordsPhase        *WordsPhase         `json:"wordsPhase,omitempty" doc:"The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then since and until are its times."`
 	DelaySeconds      *int                `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
 	Since             *time.Time          `json:"since" nullable:"true"`
 	Until             *time.Time          `json:"until" nullable:"true"`
@@ -316,7 +317,7 @@ func alongMessages(m *roads.Messages) *AlongMessages {
 	for i, x := range m.Items {
 		loc, j := alongPlace(x.At, x.Junction)
 		out.Items[i] = AlongMessage{Kind: x.Kind, SourceFamily: x.Family, AuthorFamily: x.Author, CreditedFamilies: x.Credits, Title: titleOf(x.Title),
-			Place: x.Place, Detail: x.Detail, DelaySeconds: x.DelayS, Since: utcOf(x.Since), Until: utcOf(x.Until), BothDirections: x.BothDirections,
+			Place: x.Place, Detail: x.Detail, WordsPhase: wordsPhase(x.WordsPhase), DelaySeconds: x.DelayS, Since: utcOf(x.Since), Until: utcOf(x.Until), BothDirections: x.BothDirections,
 			Copies: x.Copies, Location: loc, Junction: j, DetailTranslation: messageTranslation(x.Translation),
 			TitleTranslation: messageTranslation(x.TitleTranslation), PlaceTranslation: messageTranslation(x.PlaceTranslation)}
 	}

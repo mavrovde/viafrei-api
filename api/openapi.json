@@ -1310,6 +1310,10 @@
               "string",
               "null"
             ]
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then since and until are its times."
           }
         },
         "required": [
@@ -2744,6 +2748,10 @@
               },
               "validity": {
                 "$ref": "#/components/schemas/TimeWindow"
+              },
+              "wordsPhase": {
+                "$ref": "#/components/schemas/WordsPhase",
+                "description": "The phase of the works description is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when description is of the whole works: then validity's from and until are its times."
               },
               "works": {
                 "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
@@ -13884,6 +13892,10 @@
               "string",
               "null"
             ]
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the record is of the whole from and to."
           }
         },
         "required": [
@@ -14199,6 +14211,10 @@
           "window": {
             "$ref": "#/components/schemas/PlanWindow",
             "description": "The plan's first window that has not ended and begins within 7 days, else its overall span."
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the record is of the whole window."
           }
         },
         "required": [
@@ -22600,6 +22616,10 @@
           "validity": {
             "$ref": "#/components/schemas/TimeWindow"
           },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works description is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when description is of the whole works: then validity's from and until are its times."
+          },
           "works": {
             "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
             "items": {
@@ -22812,6 +22832,10 @@
               "string",
               "null"
             ]
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then start and end are its times."
           }
         },
         "required": [
@@ -23308,6 +23332,10 @@
               ]
             },
             "type": "array"
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then from and to are its times."
           }
         },
         "required": [
@@ -27826,6 +27854,42 @@
           "certainty",
           "levelSource",
           "english"
+        ],
+        "type": "object"
+      },
+      "WordsPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "The start of the phase; null when the publisher states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "The phase at the time of the answer. not_begun: the works are between two phases, or all of them are ahead, and the words tell the next one; ended: the last phase is over. Words of a phase not in force say nothing about the road now.",
+            "enum": [
+              "in_force",
+              "not_begun",
+              "ended"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "description": "The end of the phase; null when the publisher states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "state"
         ],
         "type": "object"
       },

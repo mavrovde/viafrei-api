@@ -371,11 +371,13 @@ type Plan struct {
 	EventType, Title *string
 	At               *LatLon
 	Facts            *EntryFacts
-	MoreWindows      int
-	Impact           []Impact
-	Place            Placement
-	What             What
-	Direction        PlanDirection
+	// WordsPhase is the phase of the works its record is of (WordsPhase).
+	WordsPhase  *WordsPhase
+	MoreWindows int
+	Impact      []Impact
+	Place       Placement
+	What        What
+	Direction   PlanDirection
 	// Where and Title in the message language asked; nil when none is asked
 	// or the source may not be translated.
 	WhereTranslation, TitleTranslation *translation.Result
@@ -415,7 +417,7 @@ func MotorwayPlansOf(rows []StrategyRow, stale []SourceCheck, reg *Register) Mot
 			continue
 		}
 		p := Plan{Road: r.Road, Family: r.Family, Origins: RelayedFrom(r.Family, r.PublicationID), ID: r.SourceID + "#" + r.PublicationID, Where: PlanWhereOf(r.Section, r.Name, r.Road),
-			From: r.WindowFrom, To: r.WindowTo, Now: r.NowInForce, EventType: r.EventType, Title: r.Name, Facts: EntryFactsOf(r.Facts)}
+			From: r.WindowFrom, To: r.WindowTo, Now: r.NowInForce, EventType: r.EventType, Title: r.Name, Facts: EntryFactsOf(r.Facts), WordsPhase: r.WordsPhase}
 		if r.Lat != nil && r.Lon != nil {
 			p.At = &LatLon{Lat: *r.Lat, Lon: *r.Lon}
 		}

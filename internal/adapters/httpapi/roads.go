@@ -104,6 +104,7 @@ type RoadSituation struct {
 	HeadlineBy             *string             `json:"headlineBy" nullable:"true" enum:"publisher,viafrei" doc:"Who worded headline: publisher, or viafrei for a word of ViaFrei's own fixed table; null when headline is empty. Open enumeration."`
 	HeadlineTranslation    *HeadlineWord       `json:"headlineTranslation,omitempty" doc:"A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."`
 	Description            *string             `json:"description" nullable:"true" doc:"Plain text, in textLanguage; null when not published, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
+	WordsPhase             *WordsPhase         `json:"wordsPhase,omitempty" doc:"The phase of the works description is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when description is of the whole works: then validity's from and until are its times."`
 	TextLanguage           string              `json:"textLanguage" doc:"The language of headline and description (BCP 47)."`
 	Subtitle               *string             `json:"subtitle" nullable:"true" doc:"The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published."`
 	Blocked                bool                `json:"blocked" doc:"Whether the publisher states the carriageway is blocked; false when it does not say."`
@@ -145,11 +146,25 @@ func worksParties(parties []roads.WorksParty) []WorksParty {
 	return out
 }
 
+// WordsPhase is the phase of the works a message's words are of.
+type WordsPhase struct {
+	From  *time.Time `json:"from" nullable:"true" doc:"The start of the phase; null when the publisher states none."`
+	Until *time.Time `json:"until" nullable:"true" doc:"The end of the phase; null when the publisher states none."`
+	State string     `json:"state" enum:"in_force,not_begun,ended" doc:"The phase at the time of the answer. not_begun: the works are between two phases, or all of them are ahead, and the words tell the next one; ended: the last phase is over. Words of a phase not in force say nothing about the road now."`
+}
+
+func wordsPhase(p *roads.WordsPhase) *WordsPhase {
+	if p == nil {
+		return nil
+	}
+	return &WordsPhase{From: utc(p.From), Until: utc(p.Until), State: p.State}
+}
+
 func roadSituation(v roads.Situation) RoadSituation {
 	out := RoadSituation{
 		ID: v.ID, Kind: string(v.Kind), Severity: string(v.Severity), Road: v.Road, RoadType: string(v.Class),
 		Direction: string(v.Direction), DirectionText: v.Towards, Validity: timeWindow(v.From, v.Until),
-		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
+		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description, WordsPhase: wordsPhase(v.WordsPhase),
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
 		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),

@@ -79,6 +79,7 @@ type MotorwayPlanEntry struct {
 	Where            *string               `json:"where" nullable:"true" doc:"Where it is in the publisher's words (German): its section, else its works name, cleaned by the platform's entry rule; never the bare road number; null when neither says more."`
 	Title            *string               `json:"title" nullable:"true" doc:"The planning title (its works name), verbatim (German)."`
 	EventType        *string               `json:"eventType" nullable:"true" doc:"The publisher's record type (roadworks, maintenanceWorks, …)."`
+	WordsPhase       *WordsPhase           `json:"wordsPhase,omitempty" doc:"The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the record is of the whole window."`
 	Location         *Position             `json:"location" doc:"The plan's point; null when none is stored."`
 	Facts            *MotorwayPlanFacts    `json:"facts" doc:"What its record valid at its moment states; null when not read."`
 	Impact           []MotorwayPlanImpact  `json:"impact" doc:"Its impact, from the publisher's fields only."`
@@ -118,7 +119,7 @@ func planJunction(j roads.RegisterJunction) MotorwayPlanJunction {
 
 func motorwayPlan(p roads.Plan) MotorwayPlanEntry {
 	out := MotorwayPlanEntry{ID: p.ID, SourceFamily: p.Family, Now: p.Now, Window: planWindow(p.From, p.To), MoreWindows: p.MoreWindows,
-		Where: p.Where, Title: p.Title, EventType: p.EventType, Impact: make([]MotorwayPlanImpact, len(p.Impact)),
+		Where: p.Where, Title: p.Title, EventType: p.EventType, WordsPhase: wordsPhase(p.WordsPhase), Impact: make([]MotorwayPlanImpact, len(p.Impact)),
 		WhereTranslation: messageTranslation(p.WhereTranslation), TitleTranslation: messageTranslation(p.TitleTranslation)}
 	if p.At != nil {
 		at := position(geo.Point{Lat: p.At.Lat, Lon: p.At.Lon})

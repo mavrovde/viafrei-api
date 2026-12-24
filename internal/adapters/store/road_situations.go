@@ -48,7 +48,7 @@ with e as (
 )
 select k.feed_key, k.source_id, k.publication_id, k.event_type, k.road_number,
        k.overall_start, k.overall_end, k.closed_at, k.first_seen_at, k.last_seen_at,
-       d.lat, d.lon, d.in_force, k.fresh, k.ended_at, d.closes, d.place_text, d.detail_text, d.detour_via,
+       d.lat, d.lon, d.in_force, k.fresh, k.ended_at, d.closes, d.place_text, coalesce(d.told ->> 'words', d.first_words) as detail_text, d.detour_via, nullif(d.told -> 'phase', 'null') as words_phase,
        g.admin_code as gem_ags, g.name as gem_name,
        (select s.slug from place_slugs s where s.ags = g.admin_code) as gem_slug
   from e k
@@ -66,7 +66,9 @@ select k.feed_key, k.source_id, k.publication_id, k.event_type, k.road_number,
            jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
            jsonb_path_query_first(e.payload, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}'
          ) as place_text,
-         `+wordsTold("e", "e.payload", "$3::timestamptz")+` as detail_text,
+         (select jsonb_build_object('words', t.words, 'phase', case when t.words is not null then `+wordsPhase("t", "e.overall_start", "e.overall_end", "$3::timestamptz")+` end)
+            from (`+recordTold("e", "e.payload", "$3::timestamptz")+`) t) as told,
+         jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as first_words,
          case when e.event_type = 'reroutingManagement' then (select string_agg(v.n, ', ' order by v.o) from (
              select r.j #>> '{}' as n, min(r.o) as o
                from jsonb_path_query(e.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)
@@ -98,7 +100,7 @@ func (s *Store) RoadSituations(ctx context.Context, p catalogue.RoadPage, famili
 			)
 			err := r.Scan(&v.Family, &v.SourceID, &v.PublicationID, &v.EventType, &road,
 				&v.Start, &v.End, &v.ClosedAt, &v.FirstSeen, &v.LastSeen, &v.Lat, &v.Lon, &inForce, &fresh, &v.EndedAt, &closes,
-				&v.PlaceText, &v.DetailText, &v.DetourVia, &v.GemAGS, &v.GemName, &v.GemSlug)
+				&v.PlaceText, &v.DetailText, &v.DetourVia, &v.WordsPhase, &v.GemAGS, &v.GemName, &v.GemSlug)
 			v.InForce, v.Fresh, v.Closes = isSet(inForce), isSet(fresh), isSet(closes)
 			return v, err
 		})

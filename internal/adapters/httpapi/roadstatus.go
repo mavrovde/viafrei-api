@@ -52,6 +52,7 @@ type RoadStatusItem struct {
 	PublicationID      *string             `json:"publicationId" nullable:"true"`
 	PlaceText          *string             `json:"place" nullable:"true" doc:"The place a message's words name."`
 	DetailText         *string             `json:"detail" nullable:"true"`
+	WordsPhase         *WordsPhase         `json:"wordsPhase,omitempty" doc:"The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then from and to are its times."`
 	SiteName           *string             `json:"siteName" nullable:"true"`
 	SectionName        *string             `json:"sectionName" nullable:"true"`
 	Cause              *string             `json:"cause" nullable:"true"`
@@ -126,7 +127,7 @@ func roadStatusBlock(a *roads.RoadStatusAnswer, missing []string) *RoadStatusBlo
 	for i, v := range a.Items {
 		out.Items[i] = RoadStatusItem{Status: v.Status, Term: v.Term, Family: v.Family, Road: v.Road, ID: v.ID, Kind: v.Kind, Title: v.Title, Subtitle: v.Subtitle,
 			Extent: v.Extent, Description: append([]string{}, v.Description...), Segments: v.Segments, EventType: v.EventType, Publisher: v.Publisher,
-			PublicationID: v.PublicationID, PlaceText: v.PlaceText, DetailText: v.DetailText, SiteName: v.SiteName, SectionName: v.SectionName, Cause: v.Cause,
+			PublicationID: v.PublicationID, PlaceText: v.PlaceText, DetailText: v.DetailText, WordsPhase: wordsPhase(v.WordsPhase), SiteName: v.SiteName, SectionName: v.SectionName, Cause: v.Cause,
 			ReferentFrom: v.RefFrom, ReferentTo: v.RefTo, Detour: v.Detour, DetourVia: v.DetourVia, DetourVehicles: v.DetourVehicles,
 			WindowStarts: utcEach(v.WindowStarts), WindowEnds: utcEach(v.WindowEnds), WindowCount: v.WindowCount,
 			ClosureFrom: utc(v.ClosureFrom), ClosureTo: utc(v.ClosureTo), From: utc(v.From), To: utc(v.To), MeasureTo: utc(v.MeasureTo), Lat: v.Lat, Lon: v.Lon,

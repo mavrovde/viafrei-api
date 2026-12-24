@@ -238,7 +238,8 @@ var (
          jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') as detour_vehicles,
          (select array_agg(distinct m0.feed_key order by m0.feed_key) from m0
             join unnest($16::text[], $17::text[], $18::text[]) c(f, o, b) on c.f = m0.feed_key and c.o = p.feed_key
-           where c.b <> 'place' and m0.publication_id = p.publication_id or c.b <> 'id' and m0.twin_of = p.publication_id) as copied_by
+           where c.b <> 'place' and m0.publication_id = p.publication_id or c.b <> 'id' and m0.twin_of = p.publication_id) as copied_by,
+         case when told.words is not null then `+wordsPhase("told", "x.overall_start", "x.overall_end", "$2::timestamptz")+` end as words_phase
   from page p
   join road_events x on x.id = p.id and x.deleted_at is null and `+messageFree("x")+`
   cross join lateral (select x.payload #> '{}' as p offset 0) dp
@@ -325,7 +326,8 @@ var (
               f.n
      limit 1) x
   ), '{}'::jsonb) || `+worksKindTold+`) end as entry_facts,
-         r.windows
+         r.windows,
+         case when r.feed_key <> all($6::text[]) then `+wordsPhase("told", "r.window_from", "r.window_to", "$3::timestamptz")+` end as words_phase
     from (
       select e.feed_key, e.source_id, e.publication_id, e.road_number, e.event_type,
              `+strategyPayloadColumn+`, e.entry_static, e.overall_end, e.valid_windows,

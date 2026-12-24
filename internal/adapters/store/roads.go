@@ -106,11 +106,12 @@ const situationInner = `e.event_id c1, e.source_ref c2, e.event_kind c3, e.sever
 const situationColumns = `s.c1, s.c2, s.c3, s.c4, s.c5, s.c6, s.c7, s.c8, s.c9, s.c10, s.c11, s.c12,
        s.c13, s.c14, s.c15, s.c16, s.c17, coalesce(s.c18, n.note_text),
        s.c19, s.c20, s.c21, s.c22, s.c23, s.c24, s.c25,
-       s.c26, n.note_place, s.c27, s.c28, s.c29, s.c30, n.note_jam, n.note_works, n.note_kind`
+       s.c26, n.note_place, s.c27, s.c28, s.c29, s.c30, n.note_jam, n.note_works, n.note_kind, n.note_phase`
 
 // noteWords are a traffic message's own words (its description, its place
 // words, its kind rule's jam and works reading at at, and the kind of works
-// that stands under the description's name), read from the
+// that stands under the description's name, and the phase of the works the
+// description is of), read from the
 // message of the row s (s.c31) alone: a read derives them for the rows it
 // lists, after its order and limit, not for every row it keeps (on prod
 // a Land's list kept thousands, each one's stored payload decompressed
@@ -120,7 +121,8 @@ func noteWords(at string) string {
 	return `select ` + noteText + ` note_text, ` + notePlace + ` note_place,
          case when e.event_type = 'abnormalTraffic' then ` + jamNow("d.p", at) + ` end note_jam,
          case when e.event_type = 'abnormalTraffic' then ` + worksText("d.p") + ` end note_works,
-         case when w.name <> w.kind then w.kind end note_kind
+         case when w.name <> w.kind then w.kind end note_kind,
+         case when coalesce(w.name, w.words) is not null then ` + wordsPhase("w", "e.overall_start", "e.overall_end", at) + ` end note_phase
   from road_events e
   cross join lateral (select e.payload #> '{}' as p offset 0) d
   left join lateral (` + recordTold("e", "d.p", at) + `) w on true
@@ -193,15 +195,18 @@ var (
 // translate. The times are those the store keeps of each record
 // (entry_records); a row without them is told by the first record that says
 // something. Its columns are the works' name (null when it holds no word) and
-// kind, the record's own description (words) and the record (rec). payload is
-// the row's payload; its records are taken out of it once.
+// kind, the record's own description (words), the record (rec), its times (f,
+// u) and whether the records differ in theirs (phased). payload is the row's
+// payload; its records are taken out of it once.
 func recordTold(e, payload, at string) string {
 	stamp := func(c string) string {
 		return `case when pg_input_is_valid(` + c + `, 'timestamptz') then ` + c + `::timestamptz end`
 	}
-	return `select case when r.named then r.name end as name, case when r.named then r.kind end as kind, r.words, c.rec
+	return `select case when r.named then r.name end as name, case when r.named then r.kind end as kind, r.words, c.rec, c.f, c.u, c.phased
     from (
-      select x.rec, x.n, t.f, t.u, coalesce(t.turn, 3) as turn, min(coalesce(t.turn, 3)) over () as first_turn
+      select x.rec, x.n, t.f, t.u, coalesce(t.turn, 3) as turn, min(coalesce(t.turn, 3)) over () as first_turn,
+             min(t.f) over () <> max(t.f) over () or min(t.u) over () <> max(t.u) over ()
+               or count(t.f) over () not in (0, count(*) over ()) or count(t.u) over () not in (0, count(*) over ()) as phased
         from (select ` + payload + ` #> '{situationRecord}' as l offset 0) d
        cross join lateral jsonb_array_elements(case when jsonb_typeof(d.l) = 'array' then d.l end) with ordinality as x(rec, n)
         left join (
@@ -219,6 +224,19 @@ func recordTold(e, payload, at string) string {
             c.f desc nulls last, c.u nulls last,
             r.named desc, r.name collate "C", r.kind collate "C", r.words collate "C"
    limit 1`
+}
+
+// wordsPhase is the phase of the works the words of told (a recordTold) are of,
+// at the instant at: its start, its end and its state (roads.WordsPhase). Null
+// when the records share their times, when this one has none, and when the phase is the whole works from
+// start to end: the row's own times then say it. A time no calendar states
+// (infinity) is none.
+func wordsPhase(told, start, end, at string) string {
+	finite := func(c string) string { return `case when isfinite(` + c + `) then ` + c + ` end` }
+	f, u := told+".f", told+".u"
+	return `case when ` + told + `.phased and coalesce(` + f + `, ` + u + `) is not null and (` + f + ` is distinct from ` + start + ` or ` + u + ` is distinct from ` + end + `) then jsonb_build_object(
+           'from', ` + finite(f) + `, 'until', ` + finite(u) + `,
+           'state', case when ` + f + ` > ` + at + ` then '` + roads.PhaseNotBegun + `' when ` + u + ` <= ` + at + ` then '` + roads.PhaseEnded + `' else '` + roads.PhaseInForce + `' end) end`
 }
 
 // worksKindTold is the kind of works of the record that tells the message
@@ -1025,7 +1043,7 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		&direction, &v.Towards, &lat, &lon, &from, &until,
 		&lanesClosed, &lanesTotal, &delay, &length, &headline, &v.Description,
 		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.OriginKey, &v.State,
-		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.Note.JamRecord, &v.Note.WorksText, &v.Note.WorksKind, &v.AtKm, &v.DistanceM}, extra...)...)
+		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.Note.JamRecord, &v.Note.WorksText, &v.Note.WorksKind, &v.WordsPhase, &v.AtKm, &v.DistanceM}, extra...)...)
 	if noteLat != nil && noteLon != nil {
 		v.Note.Road, v.Note.At = road, &geo.Point{Lat: *noteLat, Lon: *noteLon}
 	}

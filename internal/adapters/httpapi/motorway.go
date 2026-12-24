@@ -101,14 +101,15 @@ type MotorwayMeasured struct {
 
 // MotorwayPlan is one short-duration works of the plan.
 type MotorwayPlan struct {
-	Family  string     `json:"family"`
-	ID      string     `json:"id"`
-	Kind    string     `json:"kind"`
-	Name    *string    `json:"name" nullable:"true"`
-	Section *string    `json:"section" nullable:"true"`
-	Cause   *string    `json:"cause" nullable:"true"`
-	From    *time.Time `json:"from" nullable:"true"`
-	To      *time.Time `json:"to" nullable:"true"`
+	Family     string      `json:"family"`
+	ID         string      `json:"id"`
+	Kind       string      `json:"kind"`
+	Name       *string     `json:"name" nullable:"true"`
+	Section    *string     `json:"section" nullable:"true"`
+	Cause      *string     `json:"cause" nullable:"true"`
+	From       *time.Time  `json:"from" nullable:"true"`
+	To         *time.Time  `json:"to" nullable:"true"`
+	WordsPhase *WordsPhase `json:"wordsPhase,omitempty" doc:"The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the record is of the whole from and to."`
 }
 
 // MotorwayEntryView is one entry.
@@ -197,7 +198,7 @@ func motorwayBlock(m *roads.MotorwayAnswer) *MotorwayBlock {
 			MeasuredAt: utc(v.MeasuredAt), SlowNear: append([]string{}, v.SlowNear...)}
 	}
 	for i, p := range m.Plans {
-		out.PlannedNow[i] = MotorwayPlan{Family: p.Family, ID: p.ID, Kind: p.Kind, Name: p.Name, Section: p.Section, Cause: p.Cause, From: utc(p.From), To: utc(p.To)}
+		out.PlannedNow[i] = MotorwayPlan{Family: p.Family, ID: p.ID, Kind: p.Kind, Name: p.Name, Section: p.Section, Cause: p.Cause, From: utc(p.From), To: utc(p.To), WordsPhase: wordsPhase(p.WordsPhase)}
 	}
 	for i, e := range m.Entries {
 		out.Events[i] = motorwayEntry(e)

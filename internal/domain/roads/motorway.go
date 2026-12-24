@@ -187,6 +187,8 @@ type PlanNow struct {
 	Name, Section, Cause   *string
 	From, To               *time.Time
 	OnRoad                 int
+	// WordsPhase is the phase of the works Name, Section and Cause are of.
+	WordsPhase *WordsPhase
 }
 
 // JamTickRow is one sweep of a jam asked for its trend.

@@ -4,6 +4,24 @@ package store
 
 import "strconv"
 
+// legacyRecordInForce is a deliberate rule change carried into the frozen
+// read of a road's plans: a work of several records is told (its name and
+// its section) by the one in force at the instant its row is read for, where
+// the platform took the first the publisher sent; of several in force by the
+// one that began last. It is null for a work of one record, or of several
+// with none in force, which the frozen read tells by the first as ever. It is
+// spelt here from the records' own times, not with the store's rule
+// (recordTold), so the replay compares two readings of it; every other
+// column stays the platform's.
+const legacyRecordInForce = `case when jsonb_path_exists(dp.p, '$.situationRecord[1]') then (
+                        select v.rec
+                          from (select x.rec, x.rec #>> '{validity,0,validityTimeSpecification,0,overallStartTime,0,#text}' as f,
+                                       x.rec #>> '{validity,0,validityTimeSpecification,0,overallEndTime,0,#text}' as u
+                                  from jsonb_array_elements(dp.p -> 'situationRecord') as x(rec)) v
+                         where v.f::timestamptz <= greatest(least($3::timestamptz, r.window_to - interval '1 second'), r.window_from)
+                           and (v.u is null or v.u::timestamptz > greatest(least($3::timestamptz, r.window_to - interval '1 second'), r.window_from))
+                         order by v.f::timestamptz desc limit 1) end`
+
 // The reads below had no view: each answers as the platform's own read
 // of the same answer (the pattern of #222), its statement text as the
 // platform states it, with the key's families where the named statement
@@ -3026,7 +3044,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
       offset 0) dp
     cross join lateral (
       select coalesce(dp.p -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                      dp.p -> 'situationRecord' -> 0) as n
+                      ` + legacyRecordInForce + `, dp.p -> 'situationRecord' -> 0) as n
     ) o
    where r.rn <= $5
    order by array_position($2::text[], r.road_number), r.rn`

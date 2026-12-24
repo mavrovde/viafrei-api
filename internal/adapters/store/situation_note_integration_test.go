@@ -108,7 +108,8 @@ func TestWorksAreDescribedByTheirName(t *testing.T) {
 // TestAWorkIsToldByItsRecordInForce: a work of many records is told by the one
 // in force, else by the next to begin, else by the last that ended; of several
 // in force by the one that began last, and of several that share their times by
-// the first of their words. The order the publisher sends them in changes
+// the first of their words. A record that says nothing tells no work while
+// another beside it does. The order the publisher sends them in changes
 // nothing, so a publication that only sorts them anew asks no translation. The
 // kind of works is given apart from the name it stands under.
 func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
@@ -128,6 +129,9 @@ func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 		{"next", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase drei", "Asphalt", 70, 90}, {"Bauphase zwei", "Asphalt", 50, 60}}, "Bauphase zwei\nAsphalt"},
 		{"last", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase zwei", "Asphalt", -40, -10}}, "Bauphase zwei\nAsphalt"},
 		{"same-times", []rec{{"Rampe B", "Asphalt", -5, 5}, {"Rampe A", "Sperrung", -5, 5}, {"Rampe A", "Asphalt", -5, 5}}, "Rampe A\nAsphalt"},
+		{"wordless-began-last", []rec{{"Bauphase eins", "Asphalt", -90, 90}, {"", "", -20, 90}}, "Bauphase eins\nAsphalt"},
+		{"wordless-next", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"", "", 20, 90}, {"Bauphase zwei", "Asphalt", 40, 90}}, "Bauphase zwei\nAsphalt"},
+		{"wordless-last", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"", "", -40, -10}}, "Bauphase eins\nAsphalt"},
 		{"own-words", []rec{{"", "Vollsperrung bis morgen.", -90, -50}, {"", "Einspurig befahrbar.", -5, 5}}, "Einspurig befahrbar."},
 	}
 	comment := func(kind, text string) string {
@@ -140,7 +144,10 @@ func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 	row := func(key string, recs []rec) string {
 		var full []string
 		for _, v := range recs {
-			words := comment("", v.kind)
+			words := ""
+			if v.kind != "" {
+				words = comment("", v.kind)
+			}
 			if v.name != "" {
 				words = comment("roadworksName", v.name) + ", " + comment("roadworksType", v.kind)
 			}

@@ -180,36 +180,43 @@ var (
            jsonb_path_query_first(d.p, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}')`
 )
 
-// recordTold is the record that tells the message of the row e (of road_events) at
-// the instant at: the one in force, else the next to begin, else the last that ended. Of
-// several in force it is the one that began last, and of several that share
-// their times the first by its words, so no order of the publisher's is asked
-// for: some publications bring the records of a work sorted anew, and the
-// words of whichever came first told a phase that is over and were new
-// sentences to translate. The times are those the store keeps of each record
-// (entry_records); a row without them is told by its first record. Its columns
-// are the works' name (null when it holds no word) and kind, the record's own
-// description (words) and the record (rec). payload is the row's payload, as
-// the statement holds it decompressed.
+// recordTold is the record that tells the message of the row e (of
+// road_events) at the instant at: the one in force, else the next to begin,
+// else the last that ended. Among these one that says something (a name of the
+// works or a description) comes before one that does not: a detour or a speed
+// limit begun inside named works does not leave them unnamed. Of several in
+// force it is the one that began last, and of several that share their times
+// the first by its words, so no order of the publisher's is asked for: some
+// publications bring the records of a work sorted anew, and the words of
+// whichever came first told a phase that is over and were new sentences to
+// translate. The times are those the store keeps of each record
+// (entry_records); a row without them is told by the first record that says
+// something. Its columns are the works' name (null when it holds no word) and
+// kind, the record's own description (words) and the record (rec). payload is
+// the row's payload; its records are taken out of it once.
 func recordTold(e, payload, at string) string {
 	stamp := func(c string) string {
 		return `case when pg_input_is_valid(` + c + `, 'timestamptz') then ` + c + `::timestamptz end`
 	}
-	return `select case when r.name ~ '[[:alpha:]]{4}' then r.name end as name, case when r.name ~ '[[:alpha:]]{4}' then r.kind end as kind, r.words, r.rec
+	return `select case when r.named then r.name end as name, case when r.named then r.kind end as kind, r.words, c.rec
     from (
-      select t.n, rank() over (order by t.turn, case when t.turn = 1 then t.f end, case when t.turn = 2 then t.u end desc, t.f desc nulls last, t.u nulls last) as place
-        from (select s.n, s.f, s.u, case when s.f > ` + at + ` then 1 when s.u <= ` + at + ` then 2 else 0 end as turn
-                from (select v.n, ` + stamp("v.ps") + ` as f, ` + stamp("v.pe") + ` as u
-                        from jsonb_to_recordset(case when jsonb_typeof(` + e + `.entry_records) = 'array' then ` + e + `.entry_records end) as v(n int, ps text, pe text)) s
-               union all
-              select 1, null, null, 3) t) c
+      select x.rec, x.n, t.f, t.u, coalesce(t.turn, 3) as turn, min(coalesce(t.turn, 3)) over () as first_turn
+        from (select ` + payload + ` #> '{situationRecord}' as l offset 0) d
+       cross join lateral jsonb_array_elements(case when jsonb_typeof(d.l) = 'array' then d.l end) with ordinality as x(rec, n)
+        left join (
+          select s.n, s.f, s.u, case when s.f > ` + at + ` then 1 when s.u <= ` + at + ` then 2 else 0 end as turn
+            from (select v.n, ` + stamp("v.ps") + ` as f, ` + stamp("v.pe") + ` as u
+                    from jsonb_to_recordset(case when jsonb_typeof(` + e + `.entry_records) = 'array' then ` + e + `.entry_records end) as v(n int, ps text, pe text)) s) t on t.n = x.n) c
     cross join lateral (
-      select ` + worksName("o.n") + ` as name,
-             jsonb_path_query_first(o.n, '$.generalPublicComment ? (@.commentExtension.commentExtended.commentType2."#text" == "roadworksType").comment.values.value."#text"') #>> '{}' as kind,
-             jsonb_path_query_first(o.n, '$.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as words, o.n as rec
-        from (select ` + payload + ` #> '{situationRecord}' -> (c.n - 1) as n offset 0) o offset 0) r
-   where c.place = 1
-   order by (r.name ~ '[[:alpha:]]{4}') desc nulls last, r.name collate "C", r.kind collate "C", r.words collate "C"
+      select w.name, w.kind, w.words, coalesce(w.name ~ '[[:alpha:]]{4}', false) as named
+        from (select ` + worksName("c.rec") + ` as name,
+                     jsonb_path_query_first(c.rec, '$.generalPublicComment ? (@.commentExtension.commentExtended.commentType2."#text" == "roadworksType").comment.values.value."#text"') #>> '{}' as kind,
+                     jsonb_path_query_first(c.rec, '$.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as words offset 0) w) r
+   where c.turn = c.first_turn
+   order by (r.named or r.words is not null) desc,
+            case when c.turn = 1 then c.f end, case when c.turn = 2 then c.u end desc, case when c.turn = 3 then c.n end,
+            c.f desc nulls last, c.u nulls last,
+            r.named desc, r.name collate "C", r.kind collate "C", r.words collate "C"
    limit 1`
 }
 

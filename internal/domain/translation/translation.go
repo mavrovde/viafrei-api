@@ -307,10 +307,12 @@ type Result struct {
 // wrote it and the publishers a relay names (their licence ids), and the
 // fields of the row it is shown on that name places: it is translated only
 // when MayTranslate permits it. Lines is Text as the publisher breaks its
-// lines, when Text has lost them.
+// lines, when Text has lost them. Under is the last line of Text when it is a
+// text of its own under the others (the kind of works under their name).
 type Message struct {
 	Text    string
 	Lines   string
+	Under   string
 	Family  string
 	Credits []string
 	Row     Row

@@ -320,9 +320,11 @@ type Situation struct {
 // located stretch; and, for a message of the type abnormalTraffic, whether
 // it is a queue in force (JamRecord) and whether its words speak of works
 // (WorksText), by which the platform reads it as a jam, works or a
-// restriction (now.EventOf).
+// restriction (now.EventOf); and WorksKind, the kind of works that stands
+// under the name in the situation's description, when it holds both.
 type SituationNote struct {
 	EventType, Road, PlaceWords, ReferentFrom, ReferentTo *string
+	WorksKind                                             *string
 	At                                                    *geo.Point
 	JamRecord, WorksText                                  *bool
 }

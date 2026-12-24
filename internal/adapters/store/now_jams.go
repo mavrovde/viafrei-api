@@ -70,7 +70,7 @@ with cur as (
   left join lateral (
     select jsonb_path_query_first(x.payload, '$.situationRecord[*].abnormalTrafficType[*] ? (@."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$")."#text"') #>> '{}' as jam_type,
            jsonb_path_query_first(x.payload, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$").groupOfLocations.**.lengthAffected."#text"') #>> '{}' as length_affected,
-           jsonb_path_query_first(x.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as detail_text
+           `+wordsTold("x", "x.payload", "$4::timestamptz")+` as detail_text
       from road_events x
     where x.deleted_at is null and x.source_id = m.source_id and x.publication_id = m.publication_id and coalesce(x.confidentiality, 'noRestriction') = 'noRestriction'
   ) t on true

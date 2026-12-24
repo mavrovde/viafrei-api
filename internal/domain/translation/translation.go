@@ -186,7 +186,9 @@ type Plan struct {
 
 // PlanOf plans a message's text for lang, the names of its row masked as
 // names: the template table first, every other sentence masked and keyed.
-func PlanOf(text, lang string, names NameSet) Plan { return planOf(text, lang, names, Mask, false) }
+func PlanOf(text, lang string, names NameSet) Plan {
+	return planOf(Sentences(text), lang, names, Mask, false)
+}
 
 // GlossaryPlanOf is PlanOf with the safety glossary's words masked as
 // term slots (MaskTerms): a sentence the template table does not read
@@ -197,7 +199,7 @@ func PlanOf(text, lang string, names NameSet) Plan { return planOf(text, lang, n
 // back here, never asked of the machine (#105 D1). Its keys differ from
 // PlanOf's only for a sentence that holds a glossary word or no word.
 func GlossaryPlanOf(text, lang string, names NameSet) Plan {
-	return planOf(text, lang, names, MaskTerms, true)
+	return planOf(Sentences(text), lang, names, MaskTerms, true)
 }
 
 // wordless is a masked text with no letter outside its placeholders.
@@ -207,9 +209,9 @@ func wordless(masked string) bool {
 
 var anyLetter = regexp.MustCompile(`\pL`)
 
-func planOf(text, lang string, names NameSet, mask func(string, NameSet) Masked, local bool) Plan {
+func planOf(sentences []string, lang string, names NameSet, mask func(string, NameSet) Masked, local bool) Plan {
 	p := Plan{Lang: lang}
-	for _, de := range Sentences(text) {
+	for _, de := range sentences {
 		t, ok := TemplateOf(de, lang)
 		m := mask(de, names)
 		if !ok && local && wordless(m.Text) {

@@ -40,7 +40,7 @@ func TestTheFillAsksAgainWithFewerPlaceholders(t *testing.T) {
 			translate.Counts{Stored: 1, RescuedTogether: 1, FormCalls: 2, TogetherCalls: 2}},
 		{"broken again", dated, []translation.SlotKind{n, d, d},
 			[]translation.Outcome{broken, broken, broken, broken, broken, broken},
-			[]string{"Die [1] wird [2] gesperrt.", "Die {1} wird {2} gesperrt.", "Die X1 wird X2 gesperrt."}, "", "why=placeholders placeholders=3 together=2",
+			[]string{"Die [1] wird [2] gesperrt.", "Die {1} wird {2} gesperrt.", "Die X1 wird X2 gesperrt."}, "", "kind=translation_refused key=" + translation.Key(dated) + " lang=en model=opus-mt-de-en served=" + en + " why=placeholders placeholders=3 together=2",
 			translate.Counts{Refused: 1, FormCalls: 2, TogetherCalls: 3}},
 		{"nothing belongs together, and no clause is asked alone", "Die [1] an [2] ruht; Ende der [3]", []translation.SlotKind{n, n, n},
 			[]translation.Outcome{broken, broken, broken}, nil, "", "why=placeholders placeholders=3 together=3",

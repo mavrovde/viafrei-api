@@ -242,7 +242,7 @@ func TestTheRowsNamesAreMasked(t *testing.T) {
 	for _, j := range f.jobs {
 		got = append(got, j.Text)
 	}
-	if !slices.Equal(got, []string{"[1] bei [2] und [3] Richtung [4] in Niederaula.", "Achtung bei Wildeck am [1]."}) {
+	if !slices.Equal(got, []string{"[1] bei [2] und [3] Richtung [4] in [5].", "Achtung bei [1] am [2]."}) {
 		t.Errorf("masked %q", got)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // A traffic message is no prose (#105 E1): it says where it is
@@ -31,21 +33,34 @@ import (
 // table reads whole is planned as TextPlanOf plans it, unless it took a
 // road's word for a name ("... und Saalhaupt Fahrbahn auf 1: lane
 // narrowing"): then only if the message cannot be read better.
+//
+// The lines are the publisher's: a line that begins a text of its own
+// (textsOf) is never joined to the one before it into one sentence, and every
+// place in what is left for the machine is a placeholder (MaskPlaces), so one
+// phrase is one sentence of the cache wherever it stands.
 func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 	note := strings.Join(lines, " ")
 	names = withDetourSigns(names, note)
-	p := TextPlanOf(note, lang, names)
+	p := asWritten(note, lang, names)
 	pack, ok := PackOf(lang)
-	if !ok || len(p.Sentences) == 0 {
+	if !ok || len(p.Sentences) == 0 || len(p.Keys()) == 0 && !roadWordNamed(p.Sentences[0]) {
 		return p
 	}
+	texts := textsOf(lines)
+	inTexts := func() Plan {
+		if len(texts) == 1 {
+			return placed(p, lang, names, pack)
+		}
+		return textsPlan(texts, lang, names)
+	}
 	if first := &p.Sentences[0]; first.Templated {
-		en, _ := TemplateOf(first.De, "en")
-		if !roadWord.MatchString(en) {
-			return p
+		if !roadWordNamed(*first) {
+			return inTexts()
 		}
 		if s := closureFirst(first.De, lang, pack); s != nil {
-			return Plan{Lang: lang, Sentences: append(s, p.Sentences[1:]...)}
+			q := Plan{Lang: lang, Sentences: s}
+			q.add(" ", placesPlan(strings.Join(sentencesDe(p.Sentences[1:]), " "), lang, names))
+			return q
 		}
 	}
 	if n := placeLines(lines); n > 0 {
@@ -61,19 +76,296 @@ func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 			}
 			q.add(" ", Plan{Sentences: s})
 		}
-		q.add(" ", TextPlanOf(strings.Join(lines[n:], " "), lang, names))
+		q.add(" ", textsPlan(textsOf(lines[n:]), lang, names))
 		return q
 	}
-	head, phrases, rest, ok := placeBefore(p.Sentences[0].De, lang, pack)
+	head, phrases, rest, ok := placeBefore(wholeSentences(texts[0])[0], lang, pack)
 	if !ok {
-		return p
+		return inTexts()
 	}
 	q := planPlace(head, lang, pack)
 	q.add(": ", planList(phrases, lang, names, pack))
-	q.add(", ", TextPlanOf(rest, lang, names))
-	q.add(" ", Plan{Sentences: p.Sentences[1:]})
+	q.add(", ", placesPlan(rest, lang, names))
+	q.add(" ", placesPlan(strings.Join(wholeSentences(texts[0])[1:], " "), lang, names))
+	q.add(" ", textsPlan(texts[1:], lang, names))
 	return q
 }
+
+// roadWordNamed tells whether the table read a sentence with a road's word
+// taken for a name.
+func roadWordNamed(s Sentence) bool {
+	if !s.Templated {
+		return false
+	}
+	en, _ := TemplateOf(s.De, "en")
+	return roadWord.MatchString(en)
+}
+
+func sentencesDe(s []Sentence) []string {
+	out := make([]string, len(s))
+	for i, v := range s {
+		out[i] = v.De
+	}
+	return out
+}
+
+// unfinished ends a line whose text goes on in the next, whatever that begins
+// with: a sign that joins, or a word that asks for another.
+var unfinished = regexp.MustCompile(`(?:[-,/&+(]|(?:^|[^\p{L}])(?:und|oder|sowie|bzw\.|der|die|das|des|dem|den|ein|eine|einen|einem|einer|von|vom|bis|zu|zum|zur|in|im|an|am|auf|für|mit|bei|nach|über|unter|durch|aus|zwischen|ab|um|ca\.|Nr\.|Richtung|Höhe))$`)
+
+// textsOf are a message's lines as its texts, each the lines that belong
+// together, by a space: a line begins a text of its own when it begins with a
+// capital letter or a digit and the line before it is finished, or when the
+// line before it says where the road is and no more ("zwischen A und B") and it
+// does not go on with that; a line that names a part of the road ("... auf der
+// Gegenfahrbahn") keeps what follows, for that says what is closed there. A
+// line that begins with a small letter goes on otherwise.
+func textsOf(lines []string) []string {
+	var out []string
+	before := ""
+	for _, l := range lines {
+		l = Normalise(l)
+		if l == "" {
+			continue
+		}
+		first, _ := utf8.DecodeRuneInString(l)
+		begins := unicode.IsUpper(first) || isDigit(first) || isWhere(before) && isPlace(before) && !isWhere(l)
+		if len(out) == 0 || begins && !unfinished.MatchString(before) {
+			out = append(out, l)
+		} else {
+			out[len(out)-1] += " " + l
+		}
+		before = l
+	}
+	var texts []string
+	for _, t := range out {
+		last := 0
+		for _, m := range validity.FindAllStringSubmatchIndex(t, -1) {
+			if !strings.HasPrefix(t[m[4]:], "Uhr") {
+				texts = append(texts, t[last:m[3]])
+				last = m[4]
+			}
+		}
+		texts = append(texts, t[last:])
+	}
+	return texts
+}
+
+// validity is the span of dates a publisher's own form ends with; what it
+// writes behind it with a capital letter is a text of its own (", bis
+// 12.02.2027 Einrichtung Halteverbot").
+var validity = regexp.MustCompile(`(, (?:(?:von|vom) ` + dateWords + ` )?bis (?:voraussichtlich )?` + dateWords + `) (\p{Lu}\p{Ll})`)
+
+const dateWords = `\d{1,2}\.\d{1,2}\.\d{4}(?:,? \d{1,2}:\d{2}(?: Uhr)?)?`
+
+// abbreviated ends a sentence cut at the full stop of an abbreviation
+// ("Sperrung zw. Aachen und Düren"): it is none.
+var abbreviated = regexp.MustCompile(`(?:^|[^\p{L}])(?:\p{L}|zw|bzw|ca|inkl|exkl|einschl|ggf|evtl|gem|lt|max|min|prov|tlw|halbs|ehem|Nr|Hnr|Abs|Stat|Str|Inst|Einm|Krzg|Kreuzg|Einf|Ausf|Auff|Abf|Geh|Fahrtr|Ri|Bf|Hst|St|[NnSsOoWw](?:ö|ü|e|o)rdl|[Ss]üdl|[Ww]estl|[Öö]stl|\p{Lu}\p{Ll}+br)\.$`)
+
+// wholeSentences are a text's sentences with those cut at an abbreviation
+// put together again.
+func wholeSentences(text string) []string {
+	var out []string
+	for _, s := range Sentences(text) {
+		if n := len(out) - 1; n >= 0 && abbreviated.MatchString(out[n]) {
+			out[n] += " " + s
+		} else {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// isWhere tells whether a line begins with a connector ("zwischen", "in
+// Höhe"): it says where.
+func isWhere(line string) bool { return line != "" && isConnectorAt(strings.Split(line, " "), 0) }
+
+// textsPlan plans each text by itself, one after the other. A place cut off
+// from what follows it is read whole by the table with a road's word in it
+// taken for a name ("zwischen A und B auf der Gegenfahrbahn"): it goes to the
+// machine, which says which carriageway it is.
+func textsPlan(texts []string, lang string, names NameSet) Plan {
+	q := Plan{Lang: lang}
+	for i, t := range texts {
+		join := " "
+		if first, _ := utf8.DecodeRuneInString(t); i == 0 {
+			join = ""
+		} else if unicode.IsLower(first) {
+			join = ": " // what happens, after where
+		}
+		p := placesPlan(t, lang, names)
+		for j := range p.Sentences {
+			if s := &p.Sentences[j]; roadWordNamed(*s) {
+				s.Template, s.Templated = "", false
+			}
+		}
+		q.add(join, p)
+	}
+	return q
+}
+
+// placesPlan is TextPlanOf with every place a placeholder (MaskPlaces) and no
+// sentence cut at an abbreviation. A sentence the table does not read as it is
+// written is read once more with its places standing for themselves
+// (readPlaced): the table then knows for certain what is a name.
+func placesPlan(text, lang string, names NameSet) Plan {
+	pack, _ := PackOf(lang) // MessagePlanOf serves no language without one
+	return placed(asWritten(text, lang, names), lang, names, pack)
+}
+
+// asWritten is placesPlan before the sentences the table did not read are read
+// once more. A sentence the table read with a word for works or for a kind of
+// place taken for a name's ("Lohmar Hangpflege: closed", "between Abzweig nach
+// Lohmar and ...") is not read by it: the reader would be left with the German
+// word.
+func asWritten(text, lang string, names NameSet) Plan {
+	p := readRight(planOf(wholeSentences(text), lang, names, MaskPlaces, true))
+	for i := range p.Sentences {
+		if s := &p.Sentences[i]; s.Templated && worksNamed(s.De) {
+			s.Template, s.Templated = "", false
+		}
+	}
+	return p
+}
+
+// worksNamed tells whether the table's reading of a sentence leaves a word for
+// works or a kind of place in it: the English one holds no other German than its names.
+func worksNamed(de string) bool {
+	en, _ := TemplateOf(de, "en")
+	for w := range strings.FieldsSeq(en) {
+		if w = strings.Trim(w, ",.:;()"); isWorks(w) || placeKind[w] {
+			return true
+		}
+	}
+	return false
+}
+
+// placed is the plan p with each sentence the table did not read read once
+// more (readPlaced).
+func placed(p Plan, lang string, names NameSet, pack Pack) Plan {
+	out := Plan{Lang: lang}
+	for i, s := range p.Sentences {
+		join := s.Join
+		if join == "" && i > 0 {
+			join = " "
+		}
+		if q := readPlaced(s, lang, names, pack); q != nil {
+			out.add(join, *q)
+		} else {
+			out.add(join, Plan{Sentences: []Sentence{s}})
+		}
+	}
+	return out
+}
+
+// standIn is a capital word no text holds, standing for the n-th name of a
+// sentence while the table reads it.
+func standIn(n int) string { return "Qx" + string(rune('a'+n/26%26)) + string(rune('a'+n%26)) + "q" }
+
+var standsIn = regexp.MustCompile(`Qx([a-z])([a-z])q`)
+
+// readPlaced reads a sentence the table did not, each of its names written as
+// one word (standIn): a sentence of the table, a place alone among them, or a
+// place before what happens, which is then planned phrase by phrase as after a
+// line that ends the place. Nil when it is none of these.
+func readPlaced(s Sentence, lang string, names NameSet, pack Pack) *Plan {
+	if s.Templated || len(s.Masked.Slots) == 0 || standsIn.MatchString(s.De) {
+		return nil
+	}
+	text := placeholder.ReplaceAllStringFunc(s.Masked.Text, func(m string) string {
+		n := number(placeholder, m) - 1
+		if v := s.Masked.Slots[n]; v.Kind != SlotName {
+			return v.De
+		}
+		return standIn(n)
+	})
+	back := func(t string) string {
+		return standsIn.ReplaceAllStringFunc(t, func(m string) string {
+			return s.Masked.Slots[int(m[2]-'a')*26+int(m[3]-'a')].De
+		})
+	}
+	read := func(de, t string) *Plan {
+		return &Plan{Lang: lang, Sentences: []Sentence{{De: back(de), Template: back(t), Templated: true}}}
+	}
+	if !hasConnector(text) || opposite.MatchString(text) {
+		return nil // no place the table could not see, or one on the other side
+	}
+	if t, ok := TemplateOf(text, lang); ok && namesAlone(text) {
+		return read(text, t)
+	}
+	head, rest := placedHead(text, lang, pack)
+	if head == "" {
+		return nil
+	}
+	t, _ := placeIn(head, pack)
+	q := read(head, t)
+	q.add(": ", planList(splitClauses(back(rest)), lang, names, pack))
+	return q
+}
+
+// namesAlone tells whether the table's reading of a text whose names are
+// stand-ins leaves no other German word in it: "zwischen Abzweig nach A und B"
+// read as a place would show the reader "Abzweig nach". The English reading
+// holds no German but what it took for a name; what an interchange or a rest
+// area is called by belongs to its name.
+func namesAlone(text string) bool {
+	en, _ := TemplateOf(text, "en")
+	if en == "" {
+		en, _ = placeIn(text, roadText.packs["en"])
+	}
+	for w := range strings.FieldsFuncSeq(en, func(r rune) bool { return !unicode.IsLetter(r) && (r < '0' || r > '9') }) {
+		first, _ := utf8.DecodeRuneInString(w)
+		if unicode.IsUpper(first) && !strings.ContainsAny(w, "0123456789") && !standsIn.MatchString(w) && !ofAName[w] && strings.Contains(text, w) {
+			return false
+		}
+	}
+	return true
+}
+
+// placeKind are the words for a kind of place that are no part of its name.
+var placeKind = map[string]bool{"Abzweig": true, "Kreisverkehr": true, "Ortseingang": true, "Ortsausgang": true, "Ortsdurchfahrt": true, "Grenzübergang": true, "Ende": true}
+
+// ofAName are those that are.
+var ofAName = map[string]bool{"Kreuz": true, "Dreieck": true, "Raststätte": true, "Rastplatz": true}
+
+// placedHead cuts a sentence whose names are stand-ins after its place: the
+// names and connectors it begins with, up to its last name, with a connector
+// among them. What follows begins with a phrase of the table or
+// with a word for works; any other word may be the rest of a name
+// ("zwischen A und B Süd").
+func placedHead(text, lang string, p Pack) (head, rest string) {
+	at := standsIn.FindAllStringIndex(text, -1)
+	for i := len(at) - 1; i >= 0; i-- {
+		head, rest = text[:at[i][1]], text[at[i][1]:]
+		if !hasConnector(head) || !isPlace(head) {
+			continue
+		}
+		after, spaced := strings.CutPrefix(strings.TrimPrefix(rest, ","), " ")
+		first, _, _ := strings.Cut(strings.TrimRight(after, ","), " ")
+		first = strings.TrimRight(first, ",.:")
+		if !spaced || goesOn.MatchString(after) {
+			return "", ""
+		}
+		if !namesAlone(head) {
+			return "", ""
+		}
+		if _, held := phraseAt(splitClauses(after), 0, lang, p); held > 0 || isWorks(first) {
+			return head, after
+		}
+		return "", ""
+	}
+	return "", ""
+}
+
+// works and noWorks tell a word for works or an order by its end
+// ("Hangpflege", "Beschränkungen"), but not one a place is called by or that
+// closes a road, which the table reads itself (closureFirst).
+var (
+	works   = regexp.MustCompile(`^\p{Lu}[\p{L}/-]*(?:arbeiten|arbeit|ung|ungen|bau|pflege|abriss)$`)
+	noWorks = regexp.MustCompile(`(?i)(?:sperrung|leitung|anbindung|kreuzung|mündung|siedlung|zweigung|steigung)$`)
+)
+
+func isWorks(word string) bool { return works.MatchString(word) && !noWorks.MatchString(word) }
 
 // opposite is a German word for the other direction or carriageway
 // ("Gegenrichtung", "Gegenfahrbahn") left in what the table read.
@@ -84,7 +376,11 @@ var opposite = regexp.MustCompile(`(?i)(?:^|[^\p{L}])gegen\p{L}`)
 // Gegenrichtung: closed") goes to the machine whole: its answer would put
 // the closure on the wrong side of the road.
 func TextPlanOf(text, lang string, names NameSet) Plan {
-	p := GlossaryPlanOf(text, lang, names)
+	return readRight(planOf(Sentences(text), lang, names, MaskTerms, true))
+}
+
+// readRight is the plan with no opposite direction taken for a name.
+func readRight(p Plan) Plan {
 	for i := range p.Sentences {
 		s := &p.Sentences[i]
 		if !s.Templated {
@@ -297,7 +593,7 @@ func planPhrase(de, lang string, names NameSet, p Pack) []Sentence {
 		}
 		return q.Sentences
 	}
-	m := MaskTerms(de, names)
+	m := MaskPlaces(de, names)
 	s := Sentence{De: de, Masked: m, Key: Key(Normalise(m.Text))}
 	if wordless(m.Text) {
 		s.Template, s.Templated = Unmask(m.Text, m.Slots, lang)

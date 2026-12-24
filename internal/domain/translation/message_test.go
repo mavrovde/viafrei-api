@@ -77,33 +77,92 @@ func TestAPlaceIsNeverAskedOfTheMachine(t *testing.T) {
 	}
 }
 
-// TestAMessageWithNoCertainPlaceIsPlannedAsOneText: where the lines and the
-// table do not say where the place ends, nothing is guessed: the message is
-// planned as GlossaryPlanOf plans it. A word of the publisher's for what
-// happens is never taken for a name, which would leave it German.
-func TestAMessageWithNoCertainPlaceIsPlannedAsOneText(t *testing.T) {
-	for _, text := range []string{
-		"Deckenerneuerung\nFahrtrichtung Nord halbseitig frei",
-		"Pflanzungen\nzwischen Heckelberg und Grüntal halbseitige Verkehrsführung",
-		"Tiere auf der Fahrbahn, bitte langsam fahren",
-		"A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar",
-		"A3 Köln Richtung Frankfurt\nHang abgerutscht\nbitte langsam fahren",
-		"stadtauswärts halbseitig\nzwischen Königsforst und Lohmar\nHang abgerutscht",
-		"A3 zwischen Königsforst und Lohmar Hang abgerutscht",
-		"B9 Köln Richtung Bad Stein, Umfahrung ist frei",
-		"A3 Köln Richtung Frankfurt gesperrt, die Umfahrung ist frei",
-		"Ober-Olm, Obergasse zwischen Essenheimer Straße und Pfarrgasse Böschungsarbeiten, gesperrt, Umfahrung ist frei",
-		"Halbseitige Sperrung, Umfahrung ist frei",
-		"A8 München Richtung Stuttgart\nKreuz Ulm Überleitung zur A7 Richtung Füssen\nHang abgerutscht",
-		"",
+// TestAMessageWithNoCertainPlaceIsPlannedInItsTexts: where the lines and the
+// table do not say where the place ends, nothing is guessed: each of the
+// publisher's texts is planned by itself, never two in one sentence, and a
+// word of the publisher's for what happens is never taken for a name, which
+// would leave it German. What says which carriageway stays with what happens
+// on it, and every place is a placeholder.
+func TestAMessageWithNoCertainPlaceIsPlannedInItsTexts(t *testing.T) {
+	for _, c := range []struct {
+		text  string
+		asked []string
+	}{
+		{"Deckenerneuerung\nFahrtrichtung Nord halbseitig frei", []string{"Fahrtrichtung Nord halbseitig frei"}},
+		{"Pflanzungen\nzwischen Heckelberg und Grüntal halbseitige Verkehrsführung", []string{"Pflanzungen zwischen [1] und [2] halbseitige Verkehrsführung"}},
+		{"Tiere auf der Fahrbahn, bitte langsam fahren", []string{"Tiere auf der Fahrbahn, bitte langsam fahren"}},
+		{"A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar", nil},
+		{"A3 Köln Richtung Frankfurt\nHang abgerutscht\nbitte langsam fahren", []string{"Hang abgerutscht bitte langsam fahren"}},
+		{"stadtauswärts halbseitig\nzwischen Königsforst und Lohmar\nHang abgerutscht", []string{"stadtauswärts halbseitig zwischen [1] und [2]", "Hang abgerutscht"}},
+		{"stadtauswärts frei\nzwischen Königsforst und Lohmar\nnur nachts befahrbar", []string{"stadtauswärts frei zwischen [1] und [2]", "nur nachts befahrbar"}},
+		{"stadtauswärts frei\nzwischen Königsforst und Lohmar auf der Gegenfahrbahn\nnur nachts befahrbar", []string{"stadtauswärts frei zwischen [1] und [2] auf der Gegenfahrbahn nur nachts befahrbar"}},
+		{"Bauphase von\n12.10.2026 an frei", []string{"Bauphase von [1] an frei"}},
+		{"A3 zwischen Königsforst und Lohmar Hang abgerutscht", []string{"[1] zwischen [2] und [3] Hang abgerutscht"}},
+		{"Hang abgerutscht, bis 12.02.2027 Einrichtung Lagerfläche", []string{"Hang abgerutscht, bis [1]", "Einrichtung Lagerfläche"}},
+		{"Hang abgerutscht, von 12.02.2027 08:00 Uhr bis 13.02.2027 16:30 Uhr Bauzaun steht. Bitte warten.", []string{"Hang abgerutscht, von [1] bis [2]", "Bauzaun steht.", "Bitte warten."}},
+		{"Bauzaun zw. Aachen und Düren, Inst. Rheinbr. Süd. Bitte warten.", []string{"Bauzaun zw. [1] und [2], Inst. Rheinbr. Süd.", "Bitte warten."}},
+		{"B9 Köln Richtung Bad Stein, Umfahrung ist frei", []string{"Umfahrung ist frei"}},
+		{"A3 Köln Richtung Innenstadt gesperrt, die Umfahrung ist frei", []string{"[1] [2] Richtung Innenstadt gesperrt, die Umfahrung ist frei"}},
+		{"Ober-Olm, Obergasse zwischen Essenheimer Straße und Pfarrgasse Böschungsarbeiten, gesperrt, Umfahrung ist frei",
+			[]string{"Böschungsarbeiten", "Umfahrung ist frei"}},
+		{"Halbseitige Sperrung, Umfahrung ist frei", nil},
+		{"Beschränkungen, von 12.02.2027 08:00 Uhr bis 13.02.2027 16:30 Uhr", []string{"Beschränkungen, von [1] bis [2]"}},
+		{"A3 zwischen Königsforst und Lohmar Hangpflege, gesperrt", []string{"Hangpflege"}},
+		{"K68 zwischen Abzweig nach Lohmar und Königsforst", []string{"[1] zwischen Abzweig nach [2] und [3]"}},
+		{"K68 zwischen Kreisverkehr Zum kühlen Grund und Königsforst Hangpflege", []string{"[1] zwischen Kreisverkehr Zum kühlen Grund und [2] Hangpflege"}},
+		{"A3 Köln Richtung Frankfurt\n\nzwischen Königsforst und Überleitung B8, Siedlung", nil},
+		{"A8 München Richtung Stuttgart\nKreuz Ulm Überleitung zur A7 Richtung Füssen\nHang abgerutscht", []string{"Kreuz [1] Überleitung zur [2] Richtung [3]", "Hang abgerutscht"}},
+		{"", nil},
 	} {
-		got, want := translation.MessagePlanOf(lines(text), "en", nil), translation.GlossaryPlanOf(strings.Join(lines(text), " "), "en", nil)
-		if !slices.Equal(asked(got), asked(want)) || len(got.Sentences) != len(want.Sentences) {
-			t.Errorf("%q: %q, want %q", text, asked(got), asked(want))
+		got := asked(translation.MessagePlanOf(lines(c.text), "en", nil))
+		if c.text == "Halbseitige Sperrung, Umfahrung ist frei" {
+			c.asked = asked(translation.TextPlanOf(c.text, "en", nil))
+		}
+		if !slices.Equal(got, c.asked) {
+			t.Errorf("%q: %q, want %q", c.text, got, c.asked)
 		}
 	}
 	if p := translation.MessagePlanOf(lines("A3 Köln Richtung Frankfurt\nzwischen A und B\nHang abgerutscht"), "xx", nil); len(p.Sentences) != 1 || p.Sentences[0].Templated {
 		t.Errorf("a language no pack serves: %+v", p)
+	}
+}
+
+// TestAPlaceWithANameTheTableCannotReadIsReadOnceMore: a name the table takes
+// for words ("Zur alten Mühle") is known from the row, so the place is
+// read with it standing for itself: a place alone is never asked, and what
+// happens behind it is asked by itself. A word that may belong to the name,
+// or goes on, is never cut off.
+func TestAPlaceWithANameTheTableCannotReadIsReadOnceMore(t *testing.T) {
+	names := translation.NameSet{"Zur alten Mühle": true, "Zum kühlen Grund": true}
+	for _, c := range []struct {
+		text  string
+		asked []string
+		shown string
+	}{
+		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle", nil, "B8 between Zum kühlen Grund and Zur alten Mühle"},
+		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle.", nil, "B8 between Zum kühlen Grund and Zur alten Mühle."},
+		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle gesperrt", nil, "B8 between Zum kühlen Grund and Zur alten Mühle: closed"},
+		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle Hangpflege, gesperrt", []string{"Hangpflege"}, "B8 between Zum kühlen Grund and Zur alten Mühle: Hangpflege, closed"},
+		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle, gesperrt, Hang rutscht", []string{"Hang rutscht"}, "B8 between Zum kühlen Grund and Zur alten Mühle: closed, Hang rutscht"},
+		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle Süd ist frei", []string{"[1] zwischen [2] und [3] Süd ist frei"}, ""},
+		{"B8 zwischen Zum kühlen Grund und Zur alten Mühle/Nord ist frei", []string{"[1] zwischen [2] und [3]/Nord ist frei"}, ""},
+		{"B8 zwischen Abzweig nach Lohmar und Zum kühlen Grund Hangpflege, Hang rutscht", []string{"[1] zwischen Abzweig nach [2] und [3] Hangpflege, Hang rutscht"}, ""},
+		{"Am Zum kühlen Grund ist frei", []string{"Am [1] ist frei"}, ""},
+	} {
+		p := translation.MessagePlanOf(lines(c.text), "en", names)
+		if got := asked(p); !slices.Equal(got, c.asked) {
+			t.Errorf("%q: asked %q, want %q", c.text, got, c.asked)
+			continue
+		}
+		rows := map[string]string{}
+		for _, s := range p.Sentences {
+			if !s.Templated {
+				rows[s.Key] = s.Masked.Text
+			}
+		}
+		if got, _, ok := p.Assemble(rows); c.shown != "" && (!ok || got != c.shown) {
+			t.Errorf("%q: shown %q %v, want %q", c.text, got, ok, c.shown)
+		}
 	}
 }
 
@@ -116,9 +175,9 @@ func TestAMessageIsPutTogetherInItsOwnOrder(t *testing.T) {
 	text := "A3 Nürnberg Richtung Passau\nzwischen Straubing und Bogen\nHang abgerutscht (eine Schaufel), 1 km Stau, bis 22.12.2026 16:30 Uhr\nUmfahrung über die B8 bei Aach."
 	p := translation.MessagePlanOf(lines(text), "en", nil)
 	cached := map[string]string{
-		translation.Key("Hang abgerutscht"):                 "slope slipped.",
-		translation.Key("(eine Schaufel)"):                  "(a shovel)",
-		translation.Key("Umfahrung über die [1] bei Aach."): "Bypass via the [1] near Aach.",
+		translation.Key("Hang abgerutscht"):                "slope slipped.",
+		translation.Key("(eine Schaufel)"):                 "(a shovel)",
+		translation.Key("Umfahrung über die [1] bei [2]."): "Bypass via the [1] near [2].",
 	}
 	got, missing, ok := p.Assemble(cached)
 	want := "A3 Nürnberg towards Passau between Straubing and Bogen: slope slipped (a shovel), traffic jam: 1 km, until 22/12/2026, 16:30 Bypass via the B8 near Aach."

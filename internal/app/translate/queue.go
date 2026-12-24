@@ -643,7 +643,7 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 				why = "model"
 			}
 			got = outcome{refused: why == "placeholders"}
-			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "model", step, "served", out.Model, "why", why,
+			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "key", job.Key, "lang", lang, "model", step, "served", out.Model, "why", why,
 				"placeholders", job.Slots, "together", translation.Group(input, job.Kinds, translation.Models[step]).Slots)
 		default:
 			got, inserted, form = outcome{text: strings.TrimSpace(out.Text), ok: true}, true, used

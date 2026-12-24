@@ -214,3 +214,7 @@ func TestAPageLocationIsTheLocationOfItsPoint(t *testing.T) {
 		}
 	}
 }
+
+func (f *locationFake) GemeindeKeyAt(context.Context, geo.Point, []string) (string, error) {
+	return "", nil
+}

@@ -16,6 +16,9 @@ import (
 type Locations interface {
 	// Location returns what of the families lies at q.At.
 	Location(ctx context.Context, q places.LocationQuery, families []string) (places.Location, error)
+	// GemeindeKeyAt returns the official key of the Gemeinde at lies in, as
+	// Location names it, of the given families; empty when none is near.
+	GemeindeKeyAt(ctx context.Context, at geo.Point, families []string) (string, error)
 }
 
 // LocationAnswer is the answer to "where is this position".

@@ -38,11 +38,14 @@ type NoteKind string
 // The kinds of licence note: a condition the data may only be used under,
 // the purpose it may only be used for, and the credit line that replaces the
 // family's own where an answer shows a translated text of it (Translated),
-// which is never shown as a note.
+// which is never shown as a note. A statement is no term of the licence but
+// what the source says of its own data (answers.Statement); answers show it
+// with the conditions.
 const (
 	Condition        NoteKind = "condition"
 	Purpose          NoteKind = "purpose"
 	TranslatedCredit NoteKind = "translated_credit"
+	Statement        NoteKind = "statement"
 )
 
 // MapNoteKind maps a stored note kind. A kind the service does not know is

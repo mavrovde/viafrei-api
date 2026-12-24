@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"testing"
@@ -32,6 +33,19 @@ func TestAPositionLiesInAGemeindeThatNamesItsKreisAndBezirk(t *testing.T) {
 	if err != nil || g == nil || g.Name != "Obertal" || g.Code != "09999003" || !g.Inside || g.Family != "bkg_gvisys" ||
 		g.Kreis == nil || *g.Kreis != "Kreis Lindental" || g.Bezirk == nil || *g.Bezirk != "Bezirk Lindental" {
 		t.Fatalf("gemeinde %+v (address %+v) %v", g, l.Address, err)
+	}
+	// The key alone is the same Gemeinde's; none of another family's, and an
+	// unanswered read is an error, not a place without one.
+	if key, err := st.GemeindeKeyAt(bounded(t), at, every(t)); err != nil || key != g.Code {
+		t.Errorf("the key alone: %q %v, want %s", key, err, g.Code)
+	}
+	if key, err := st.GemeindeKeyAt(bounded(t), at, []string{"osm"}); err != nil || key != "" {
+		t.Errorf("the key of another family: %q %v", key, err)
+	}
+	gone, cancel := context.WithCancel(bounded(t))
+	cancel()
+	if key, err := st.GemeindeKeyAt(gone, at, every(t)); err == nil || key != "" {
+		t.Errorf("an unanswered read: %q %v", key, err)
 	}
 	// The address's town named no Gemeinde within reach: the nearest, not
 	// inside.

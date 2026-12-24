@@ -130,6 +130,7 @@ func (s *Service) neighboursOf(ctx context.Context, reg []access.Terms, gate acc
 	if listed {
 		credited = append(credited, CorridorFamily)
 	}
+	using := slices.Clone(credited)
 	if judged {
 		consulted, err := s.consultedIn(ctx, provenance.DatasetRoadEvents, fams.Roads)
 		if err != nil {
@@ -143,7 +144,7 @@ func (s *Service) neighboursOf(ctx context.Context, reg []access.Terms, gate acc
 	}
 	slices.Sort(credited)
 	credited = slices.Compact(credited)
-	attributed, err := s.attributed(ctx, credited)
+	attributed, err := s.attributedUsing(ctx, credited, using)
 	if err != nil {
 		return NeighboursAnswer{}, err
 	}

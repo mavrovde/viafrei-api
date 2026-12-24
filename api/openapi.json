@@ -16194,7 +16194,7 @@
         "additionalProperties": false,
         "properties": {
           "condition": {
-            "description": "Conditions the data may only be used under; show them with the data. A dated condition names the Europe/Berlin day its data was read.",
+            "description": "Conditions the data may only be used under, and what a publisher says of its data (where it records little, so that no entry is no all-clear); show them with the data. A dated condition names the Europe/Berlin day its data was read.",
             "items": {
               "type": "string"
             },

@@ -172,7 +172,7 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 		"parties":       {`{"owner": "x"}`, `{"client": ""}`, `[]`},
 		"parking_twins": {`[{"source": "x"}]`, `[{"within_m": 5}]`, `[{"source": "x", "within_m": 5, "same_name_within_m": -1}]`}, "yields_within_m": {`-1`, `"3"`}, "reading_max_age_s": {`0`, `"3"`},
 		"live_caveat": {`"x"`}, "database_name": {`""`, `4`}, "list_kind": {`"weekly"`},
-		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "licence_covers_relayed": {`1`, `"yes"`}, "name_is_key": {`1`}, "no_such_field": {`1`},
+		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "licence_covers_relayed": {`1`, `"yes"`}, "name_is_key": {`1`}, "statement": {`"x"`, `{"text": " "}`, `{"area": "09"}`, `{"text": "x", "area": "17"}`, `{"text": "x", "area": "0916"}`}, "no_such_field": {`1`},
 	} {
 		for _, v := range values {
 			f, wrong := answers.Read("s", []byte(`{"`+field+`": `+v+`}`))

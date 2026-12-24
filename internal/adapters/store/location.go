@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
@@ -238,20 +239,43 @@ func (s *Store) Location(ctx context.Context, q places.LocationQuery, families [
 	})
 }
 
-// locationFacts reads the address, the places, the Land and the judgement
-// that the position may lie abroad.
-func locationFacts(ctx context.Context, tx pgx.Tx, q places.LocationQuery, families []string) (places.Location, error) {
-	var out places.Location
-	rows, _ := run(ctx, tx, nearestAddress, q.At.Lon, q.At.Lat, places.AddressReachM, families)
+// GemeindeKeyAt reads the official key of the Gemeinde at lies in, by the two
+// reads Location names it by (features.Locations).
+func (s *Store) GemeindeKeyAt(ctx context.Context, at geo.Point, families []string) (string, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (string, error) {
+		addr, err := addressAt(ctx, tx, at, families)
+		if err != nil {
+			return "", err
+		}
+		g, err := gemeinde(ctx, tx, places.LocationQuery{At: at}, addr, families)
+		if g == nil {
+			return "", err
+		}
+		return g.Code, err
+	})
+}
+
+// addressAt reads the nearest address within places.AddressReachM; nil when
+// there is none.
+func addressAt(ctx context.Context, tx pgx.Tx, at geo.Point, families []string) (*places.Address, error) {
+	rows, _ := run(ctx, tx, nearestAddress, at.Lon, at.Lat, places.AddressReachM, families)
 	addr, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Address, error) {
 		var v places.Address
 		err := r.Scan(&v.ID, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.Land, &v.Location.Lat, &v.Location.Lon, &v.DataAsOf, &v.Family, &v.DistanceM)
 		return v, err
 	})
-	if err != nil {
+	return first(addr), err
+}
+
+// locationFacts reads the address, the places, the Land and the judgement
+// that the position may lie abroad.
+func locationFacts(ctx context.Context, tx pgx.Tx, q places.LocationQuery, families []string) (places.Location, error) {
+	var out places.Location
+	var err error
+	if out.Address, err = addressAt(ctx, tx, q.At, families); err != nil {
 		return out, err
 	}
-	out.Address = first(addr)
+	var rows pgx.Rows
 	for _, k := range []struct {
 		kind  string
 		reach int

@@ -424,7 +424,7 @@ func (s *Service) provenanceOf(ctx context.Context, contributed, consulted []str
 	}
 	fams = slices.Clone(fams)
 	slices.Sort(fams)
-	return s.attributed(ctx, slices.Compact(fams))
+	return s.attributedUsing(ctx, slices.Compact(fams), contributed)
 }
 
 // consultedIn narrows the families an answer was permitted to those that
@@ -453,7 +453,7 @@ func (s *Service) sight(ctx context.Context, permitted, contributed []string, no
 	consulted := slices.Clone(permitted)
 	slices.Sort(consulted)
 	consulted = slices.Compact(consulted)
-	all, err := s.attributed(ctx, consulted)
+	all, err := s.attributedUsing(ctx, consulted, contributed)
 	if err != nil {
 		return nil, false, nil, err
 	}

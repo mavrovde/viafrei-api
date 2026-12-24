@@ -85,6 +85,7 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 	if len(read.Crossings) > 0 || len(read.Related) > 0 {
 		credited = append(credited, CorridorFamily)
 	}
+	using := slices.Clone(credited)
 	if judged {
 		consulted, err := s.consultedIn(ctx, provenance.DatasetRoadEvents, fams.Roads)
 		if err != nil {
@@ -100,7 +101,7 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 	// asked for, and the roads and weather families it was read with.
 	slices.Sort(credited)
 	credited = slices.Compact(credited)
-	attributed, err := s.attributed(ctx, credited)
+	attributed, err := s.attributedUsing(ctx, credited, using)
 	if err != nil {
 		return CrossingsAnswer{}, err
 	}

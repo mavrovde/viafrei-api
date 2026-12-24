@@ -408,7 +408,7 @@ func staleAfterS(fr provenance.Freshness) int64 {
 
 // Notes are the verbatim licence notes of the contributing families.
 type Notes struct {
-	Condition []string `json:"condition" doc:"Conditions the data may only be used under; show them with the data. A dated condition names the Europe/Berlin day its data was read."`
+	Condition []string `json:"condition" doc:"Conditions the data may only be used under, and what a publisher says of its data (where it records little, so that no entry is no all-clear); show them with the data. A dated condition names the Europe/Berlin day its data was read."`
 	Purpose   []string `json:"purpose" doc:"Purposes the data may only be used for; show them with the data."`
 }
 
@@ -418,12 +418,18 @@ func notesByFamily(fams []provenance.Family) map[string]Notes {
 	out := map[string]Notes{}
 	for _, f := range fams {
 		one := []provenance.Family{f}
-		n := Notes{Condition: provenance.Notes(one, provenance.Condition), Purpose: provenance.Notes(one, provenance.Purpose)}
+		n := Notes{Condition: conditionNotes(one), Purpose: provenance.Notes(one, provenance.Purpose)}
 		if len(n.Condition)+len(n.Purpose) > 0 {
 			out[f.Source.Family] = n
 		}
 	}
 	return out
+}
+
+// conditionNotes are the conditions of fams, then what their sources say of
+// their data.
+func conditionNotes(fams []provenance.Family) []string {
+	return append(provenance.Notes(fams, provenance.Condition), provenance.Notes(fams, provenance.Statement)...)
 }
 
 // DataWarning is one entry of meta.warnings of a data answer.
@@ -505,7 +511,7 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 		}
 	}
 	m.AsOf = utc(provenance.AsOf(fs))
-	m.Notes = Notes{Condition: provenance.Notes(fams, provenance.Condition), Purpose: provenance.Notes(fams, provenance.Purpose)}
+	m.Notes = Notes{Condition: conditionNotes(fams), Purpose: provenance.Notes(fams, provenance.Purpose)}
 	if withheld {
 		m.Warnings = append(m.Warnings, DataWarning{Code: "withheld", Detail: withheldText})
 	}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -156,6 +157,40 @@ func TestTheStopsLiftsAreAmongTheTexts(t *testing.T) {
 	}
 	if len(f.gotCardTexts) != 1 || len(f.gotCardTexts[0]) != 3 || !f.gotCardTexts[0][0].Lift || *f.gotCardTexts[0][0].At != textPoint || f.gotCardTexts[0][2].By[0] != "forbids" {
 		t.Errorf("asked %+v", f.gotCardTexts)
+	}
+}
+
+// TestAStopWithoutFacilitiesStillHasItsAlertsAmongTheTexts: a stop the key may
+// read no lifts of has its alert asked and given, and the lifts of the stop
+// after it are asked too.
+func TestAStopWithoutFacilitiesStillHasItsAlertsAmongTheTexts(t *testing.T) {
+	f := everyAnswer()
+	const bare, lifted = "1:de:05315:1", "1:de:05315:2"
+	stop := func(root, name, alert string) transit.StopBoard {
+		return transit.StopBoard{Stop: transit.NearStop{StopNear: transit.StopNear{Root: root, Name: name, Family: "src-alpha-transit", At: textPoint}},
+			Alerts: []transit.StationAlert{{Header: alert, CarriedBy: []string{"permits"}}}}
+	}
+	f.stops.Items = []transit.StopBoard{stop(bare, "Dom", "Aufzug defekt"), stop(lifted, "Zoo", "Umleitung")}
+	where := "zu Gleis 2"
+	f.facilErr = map[string]error{bare: access.ErrNonePermitted}
+	f.facilities.Items = []transit.Facility{{ID: "a", Kind: "elevator", State: "active", Position: &where, Family: "permits"}}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/place-cards?at=52.52,13.405&lang=tr", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	for _, text := range []string{"Aufzug defekt", "Umleitung", where} {
+		if !strings.Contains(w.Body.String(), `"text":"tr: `+text+`"`) {
+			t.Errorf("%q is not given in the page's language: %s", text, w.Body)
+		}
+	}
+	var asked []string
+	for _, asks := range f.gotCardTexts {
+		for _, q := range asks {
+			asked = append(asked, q.Stop+"|"+q.Text)
+		}
+	}
+	if !slices.Equal(asked, []string{"Dom|Aufzug defekt", "Zoo|Umleitung", "|" + where}) {
+		t.Errorf("asked %q", asked)
 	}
 }
 

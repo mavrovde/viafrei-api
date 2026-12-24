@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -137,5 +138,112 @@ func TestAFinishedTranslationIsInTheNextAnswer(t *testing.T) {
 		if code, _, _ := ask(now); code != http.StatusNotModified || f.reads.Load() != 2 {
 			t.Errorf("%s, done: %d after %d reads", target, code, f.reads.Load())
 		}
+	}
+}
+
+// scriptedConditions answers each motorway conditions read as read says.
+type scriptedConditions struct {
+	*fakeFeatures
+	read func(ctx context.Context) (features.Conditions, error)
+}
+
+func (f *scriptedConditions) MotorwayConditions(ctx context.Context, _ access.Record, _ roads.CorridorQuery) (features.Conditions, error) {
+	return f.read(ctx)
+}
+
+// TestAFollowerIsAnsweredFromTheCopyWhenAnotherRequestTookTheRead: a request
+// that finds a text of its answer translated since looks whether one is read
+// anew already. The one reading fails just then and another takes its place
+// before this one does: it follows that one, and is answered from the copy
+// at once, not when that read ends. Nothing here waits for time to pass: the
+// clock the cache asks between its two looks is where the reads change.
+func TestAFollowerIsAnsweredFromTheCopyWhenAnotherRequestTookTheRead(t *testing.T) {
+	const target = "/v1/motorways/A8/conditions?lang=fr"
+	var (
+		h                  http.Handler
+		clk                = &clock{t: fixedNow}
+		versions           = &fakeVersions{vs: map[string]string{roadFamily.Source.Family: "1"}, register: "reg-1"}
+		reads, step        atomic.Int32
+		translated, looks  atomic.Bool
+		failing, reading   = make(chan struct{}), make(chan struct{})
+		firstHere, newHere = make(chan struct{}), make(chan struct{})
+		first, second      = make(chan string, 1), make(chan string, 1)
+	)
+	answer := func(ctx context.Context, state translation.State, version string) features.Conditions {
+		r := &translation.Result{State: state, Lang: "fr", Terms: []string{}}
+		if state == translation.Done {
+			r.Text, r.Machine = "glissement de terrain", true
+		} else {
+			features.NotePending(ctx, features.PendingText{Tag: "fr one", Landed: func() bool {
+				if looks.CompareAndSwap(true, false) {
+					step.Store(1) // the request in question: the clock is asked next in its replay
+				}
+				return translated.Load()
+			}})
+		}
+		words, c := "Hang abgerutscht", conditionsAnswer()
+		c.Items[1].Description, c.Items[1].Translation = &words, r
+		c.Families = slices.Clone(c.Families)
+		c.Families[0].Version = version
+		return c
+	}
+	f := &scriptedConditions{fakeFeatures: &fakeFeatures{}, read: func(ctx context.Context) (features.Conditions, error) {
+		switch reads.Add(1) {
+		case 1:
+			return answer(ctx, translation.Pending, "1"), nil
+		case 2:
+			close(firstHere)
+			<-failing
+			return features.Conditions{}, errors.New("down")
+		default:
+			close(newHere)
+			<-reading
+			return answer(ctx, translation.Done, "2"), nil
+		}
+	}}
+	now := func() time.Time {
+		switch {
+		case step.CompareAndSwap(1, 0): // it saw the first read running: that one fails
+			close(failing)
+			if body := <-first; !strings.Contains(body, "served_stale") {
+				t.Errorf("the failed read is not answered stale: %s", body)
+			}
+			step.Store(2)
+		case step.CompareAndSwap(2, 0): // it saw none running: another request reads
+			go func() { second <- do(t, h, http.MethodGet, target, bearer).Body.String() }()
+			<-newHere
+		}
+		return clk.now()
+	}
+	h, waiting, err := httpapi.NewHandlerWatched(httpapi.Deps{Config: config.Defaults(), Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1", Now: now,
+		Auth: &lockedAuth{p: featureScopes()}, Sources: &fakeSources{register: fixtureRegister}, Features: f, Versions: versions})
+	if err != nil {
+		t.Fatal(err)
+	}
+	do(t, h, http.MethodGet, target, bearer)
+	translated.Store(true)
+	versions.change(func(v *fakeVersions) { v.vs[roadFamily.Source.Family] = "2" })
+	clk.add(40 * time.Second)
+	go func() { first <- do(t, h, http.MethodGet, target, bearer).Body.String() }()
+	<-firstHere
+	looks.Store(true)
+	copied := make(chan string, 1)
+	go func() { copied <- do(t, h, http.MethodGet, target, bearer).Body.String() }()
+	select {
+	case body := <-copied:
+		// A request that waited until its own end is given the copy too, but
+		// as one served stale.
+		if !strings.Contains(body, `"state":"pending"`) || strings.Contains(body, "served_stale") {
+			t.Errorf("not the copy at once: %s", body)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the request waits for another's read")
+	}
+	if n := waiting(); n != 1 || reads.Load() != 3 || len(second) != 0 {
+		t.Errorf("%d requests follow, %d reads, the read ended: %t", n, reads.Load(), len(second) != 0)
+	}
+	close(reading)
+	if body := <-second; !strings.Contains(body, "glissement de terrain") {
+		t.Errorf("the read itself: %s", body)
 	}
 }

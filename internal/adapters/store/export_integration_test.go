@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -567,6 +568,9 @@ func ParityOn() bool { return *parity }
 // its budget.
 func EnableParity() {
 	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
+		if outlast(ctx, s) {
+			return
+		}
 		t, inTest := ctx.Value(testKey{}).(testing.TB)
 		if inTest && isUnknownToPlatform(t) {
 			return
@@ -979,18 +983,31 @@ func (s *Store) ReadCovered(ctx context.Context) error {
 	return s.covers.refresh(ctx, s.nowFn, s.readCovered)
 }
 
+// outlasted is the statement OutlastAt holds; nil for none.
+var outlasted atomic.Pointer[string]
+
+// The hook stands before any test runs and is never exchanged under one: a
+// read that outlives its caller may still be running statements.
+func init() {
+	beside = func(ctx context.Context, _ pgx.Tx, s stmt, _ []any) { outlast(ctx, s) }
+}
+
+// outlast waits for the end of ctx when s is the statement held, and says
+// whether it was.
+func outlast(ctx context.Context, s stmt) bool {
+	name := outlasted.Load()
+	if name == nil || *name != s.Name {
+		return false
+	}
+	<-ctx.Done()
+	return true
+}
+
 // OutlastAt holds every run of the named statement until its read's time is
 // up, until the function it returns is called.
 func OutlastAt(name string) func() {
-	before := beside
-	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
-		if s.Name == name {
-			<-ctx.Done()
-		} else if before != nil {
-			before(ctx, tx, s, args)
-		}
-	}
-	return func() { beside = before }
+	outlasted.Store(&name)
+	return func() { outlasted.Store(nil) }
 }
 
 // RowKindsAfterTheEnd reads the kinds of rows in a transaction that has

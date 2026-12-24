@@ -125,6 +125,18 @@ func (p *Plan) add(join string, q Plan) {
 	p.Sentences = append(p.Sentences, q.Sentences...)
 }
 
+// Under is p with q, planned as a text of its own, on the line under it: q
+// alone when p says nothing.
+func (p Plan) Under(q Plan) Plan {
+	p.Sentences = slices.Clone(p.Sentences)
+	join := "\n"
+	if len(p.Sentences) == 0 {
+		join = ""
+	}
+	p.add(join, q)
+	return p
+}
+
 // placeLines is how many of a message's lines say where it is, 0 when that
 // is not certain or no line follows them: the road, town or street, then at
 // least one line that begins with a connector ("zwischen", "in Höhe",

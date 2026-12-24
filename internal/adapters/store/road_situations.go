@@ -67,7 +67,7 @@ select k.feed_key, k.source_id, k.publication_id, k.event_type, k.road_number,
            jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
            jsonb_path_query_first(e.payload, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}'
          ) as place_text,
-         jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as detail_text,
+         `+wordsTold("e", "e.payload", "$3::timestamptz")+` as detail_text,
          case when e.event_type = 'reroutingManagement' then (select string_agg(v.n, ', ' order by v.o) from (
              select r.j #>> '{}' as n, min(r.o) as o
                from jsonb_path_query(e.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)

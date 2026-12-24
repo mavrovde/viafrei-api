@@ -464,3 +464,47 @@ func TestATranslatedTextStatesTheChangeInItsCredit(t *testing.T) {
 		t.Error("the translated credit is shown as a note")
 	}
 }
+
+// TestTheKindOfWorksIsASentenceOfItsOwn: the kind that stands under a work's
+// name is no part of the name's sentence. The name is asked as it is without a
+// kind, so a translation held of it is found again and a marker at its end is
+// left out as always; the kind is asked once for all works.
+func TestTheKindOfWorksIsASentenceOfItsOwn(t *testing.T) {
+	const name, kind = "Hang abgerutscht an der Stadtbrücke - Lage-1", "Erneuerung an der Tragschicht"
+	work := func(id, words string, kind *string) roads.Situation {
+		return roads.Situation{ID: "s:" + id, Family: "roadworks_bast", Description: &words, Note: roads.SituationNote{WorksKind: kind}}
+	}
+	ask := func(held map[string]string, items ...roads.Situation) []string {
+		f := &fillFake{}
+		translating(&cacheFake{rows: held}, f).translateSituations(WithMessageLanguage(context.Background(), "en"), items, "")
+		var out []string
+		for _, j := range f.jobs {
+			if !slices.Contains(out, j.Text) {
+				out = append(out, j.Text)
+			}
+		}
+		return out
+	}
+	alone := ask(nil, work("1", name, nil))
+	if len(alone) != 1 || strings.Contains(alone[0], "Lage") {
+		t.Fatalf("the name alone asks %q", alone)
+	}
+	if got, want := ask(nil, work("1", name+"\n"+kind, text(kind)), work("2", "Fahrbahn wird erneuert\n"+kind, text(kind))), []string{alone[0], kind, "Fahrbahn wird erneuert"}; !slices.Equal(got, want) {
+		t.Errorf("asked %q, want %q", got, want)
+	}
+	items := []roads.Situation{work("1", name+"\n"+kind, text(kind))}
+	translating(&cacheFake{rows: map[string]string{translation.Key(alone[0]): "slope slipped at the town bridge", translation.Key(kind): "renewal of the base course"}}, &fillFake{}).translateSituations(WithMessageLanguage(context.Background(), "en"), items, "")
+	if r := items[0].Translation; r == nil || r.State != translation.Done || r.Text != "slope slipped at the town bridge\nrenewal of the base course" {
+		t.Errorf("translated: %+v", r)
+	}
+	// a kind that says nothing, or a name that does, leaves the other
+	for _, c := range [][2]string{{"Hang abgerutscht", "-"}, {"-", "Hang abgerutscht"}} {
+		if got := ask(nil, work("1", c[0]+"\n"+c[1], &c[1])); !slices.Equal(got, []string{"Hang abgerutscht"}) {
+			t.Errorf("%q asks %q", c, got)
+		}
+	}
+	// words that do not end in the kind stated are one note, as published
+	if got := ask(nil, work("1", "Hang abgerutscht", text(kind))); !slices.Equal(got, []string{"Hang abgerutscht"}) {
+		t.Errorf("no kind under it: %q", got)
+	}
+}

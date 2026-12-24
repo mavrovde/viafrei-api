@@ -254,7 +254,7 @@ var (
     from road_events e
     cross join lateral (
       select coalesce(e.payload -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                      e.payload -> 'situationRecord' -> 0) as n
+                      (select t.rec from (`+recordTold("e", "e.payload", "$3::timestamptz")+`) t), e.payload -> 'situationRecord' -> 0) as n
     ) o
     left join lateral (select x from unnest(e.valid_windows) x where x @> $3::timestamptz limit 1) w on true
    where e.deleted_at is null and e.feed_key = any($1::text[]) and e.closed_at is null and e.road_number = any($2::text[])

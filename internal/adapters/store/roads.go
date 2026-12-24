@@ -106,10 +106,11 @@ const situationInner = `e.event_id c1, e.source_ref c2, e.event_kind c3, e.sever
 const situationColumns = `s.c1, s.c2, s.c3, s.c4, s.c5, s.c6, s.c7, s.c8, s.c9, s.c10, s.c11, s.c12,
        s.c13, s.c14, s.c15, s.c16, s.c17, coalesce(s.c18, n.note_text),
        s.c19, s.c20, s.c21, s.c22, s.c23, s.c24, s.c25,
-       s.c26, n.note_place, s.c27, s.c28, s.c29, s.c30, n.note_jam, n.note_works`
+       s.c26, n.note_place, s.c27, s.c28, s.c29, s.c30, n.note_jam, n.note_works, n.note_kind`
 
 // noteWords are a traffic message's own words (its description, its place
-// words, and its kind rule's jam and works reading at at), read from the
+// words, its kind rule's jam and works reading at at, and the kind of works
+// that stands under the description's name), read from the
 // message of the row s (s.c31) alone: a read derives them for the rows it
 // lists, after its order and limit, not for every row it keeps (on prod
 // a Land's list kept thousands, each one's stored payload decompressed
@@ -117,9 +118,12 @@ const situationColumns = `s.c1, s.c2, s.c3, s.c4, s.c5, s.c6, s.c7, s.c8, s.c9, 
 // are null, as the relation states them.
 func noteWords(at string) string {
 	return `select ` + noteText + ` note_text, ` + notePlace + ` note_place,
-         case when e.event_type = 'abnormalTraffic' then ` + jamNow("e.payload", at) + ` end note_jam,
-         case when e.event_type = 'abnormalTraffic' then ` + worksText("e.payload") + ` end note_works
+         case when e.event_type = 'abnormalTraffic' then ` + jamNow("d.p", at) + ` end note_jam,
+         case when e.event_type = 'abnormalTraffic' then ` + worksText("d.p") + ` end note_works,
+         case when w.name <> w.kind then w.kind end note_kind
   from road_events e
+  cross join lateral (select e.payload #> '{}' as p offset 0) d
+  left join lateral (` + recordTold("e", "d.p", at) + `) w on true
   where e.id = s.c31`
 }
 
@@ -157,27 +161,77 @@ order by s.rn`
 // noteText is a traffic message's own words, its publisher's description
 // (the first general public comment of no type or of the type
 // description), as the platform's road read reads a road event's
-// detailText and its road card shows it as the row's note; for works whose
-// first record names them (worksName), that name, and under it the kind of
-// works: the first comment of such a message is its kind alone, or a bare
-// "Bauphase", and the street stands in the name. notePlace is
+// detailText and its road card shows it as the row's note, of the record that
+// tells the message (recordTold, w); for works that record names (worksName),
+// that name, and under it the kind of works: the first comment of such a
+// message is its kind alone, or a bare "Bauphase", and the street stands in
+// the name. notePlace is
 // the publisher's words for where it is (its event name, else its
 // location descriptor, else the first road name of its locations), the
-// road read's placeText. Both are over road_events e; the motorway page's
+// road read's placeText. Both are over road_events e and its payload d.p,
+// decompressed once for all of them (noteWords); the motorway page's
 // read (api_motorway_messages) reads the same, and its kind rule (jamNow,
 // worksText) is read beside them.
 var (
-	noteText = `coalesce((select nullif(w.name, w.kind) || coalesce(e'\n' || w.kind, '')
-              from (select ` + worksName("r.n") + ` as name,
-                           jsonb_path_query_first(r.n, '$.generalPublicComment ? (@.commentExtension.commentExtended.commentType2."#text" == "roadworksType").comment.values.value."#text"') #>> '{}' as kind
-                      from (select e.payload #> '{situationRecord,0}' as n offset 0) r offset 0) w
-             where w.name ~ '[[:alpha:]]{4}'),
-           jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}')`
+	noteText = `coalesce(nullif(w.name, w.kind) || coalesce(e'\n' || w.kind, ''), w.words,
+           jsonb_path_query_first(d.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}')`
 	notePlace = `coalesce(
-           jsonb_path_query_first(e.payload, '$.headerInformation.headerInformationExtension.EventName."#text"') #>> '{}',
-           jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
-           jsonb_path_query_first(e.payload, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}')`
+           jsonb_path_query_first(d.p, '$.headerInformation.headerInformationExtension.EventName."#text"') #>> '{}',
+           jsonb_path_query_first(d.p, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
+           jsonb_path_query_first(d.p, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}')`
 )
+
+// recordTold is the record that tells the message of the row e (of
+// road_events) at the instant at: the one in force, else the next to begin,
+// else the last that ended. Among these one that says something (a name of the
+// works or a description) comes before one that does not: a detour or a speed
+// limit begun inside named works does not leave them unnamed. Of several in
+// force it is the one that began last, and of several that share their times
+// the first by its words, so no order of the publisher's is asked for: some
+// publications bring the records of a work sorted anew, and the words of
+// whichever came first told a phase that is over and were new sentences to
+// translate. The times are those the store keeps of each record
+// (entry_records); a row without them is told by the first record that says
+// something. Its columns are the works' name (null when it holds no word) and
+// kind, the record's own description (words) and the record (rec). payload is
+// the row's payload; its records are taken out of it once.
+func recordTold(e, payload, at string) string {
+	stamp := func(c string) string {
+		return `case when pg_input_is_valid(` + c + `, 'timestamptz') then ` + c + `::timestamptz end`
+	}
+	return `select case when r.named then r.name end as name, case when r.named then r.kind end as kind, r.words, c.rec
+    from (
+      select x.rec, x.n, t.f, t.u, coalesce(t.turn, 3) as turn, min(coalesce(t.turn, 3)) over () as first_turn
+        from (select ` + payload + ` #> '{situationRecord}' as l offset 0) d
+       cross join lateral jsonb_array_elements(case when jsonb_typeof(d.l) = 'array' then d.l end) with ordinality as x(rec, n)
+        left join (
+          select s.n, s.f, s.u, case when s.f > ` + at + ` then 1 when s.u <= ` + at + ` then 2 else 0 end as turn
+            from (select v.n, ` + stamp("v.ps") + ` as f, ` + stamp("v.pe") + ` as u
+                    from jsonb_to_recordset(case when jsonb_typeof(` + e + `.entry_records) = 'array' then ` + e + `.entry_records end) as v(n int, ps text, pe text)) s) t on t.n = x.n) c
+    cross join lateral (
+      select w.name, w.kind, w.words, coalesce(w.name ~ '[[:alpha:]]{4}', false) as named
+        from (select ` + worksName("c.rec") + ` as name,
+                     jsonb_path_query_first(c.rec, '$.generalPublicComment ? (@.commentExtension.commentExtended.commentType2."#text" == "roadworksType").comment.values.value."#text"') #>> '{}' as kind,
+                     jsonb_path_query_first(c.rec, '$.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as words offset 0) w) r
+   where c.turn = c.first_turn
+   order by (r.named or r.words is not null) desc,
+            case when c.turn = 1 then c.f end, case when c.turn = 2 then c.u end desc, case when c.turn = 3 then c.n end,
+            c.f desc nulls last, c.u nulls last,
+            r.named desc, r.name collate "C", r.kind collate "C", r.words collate "C"
+   limit 1`
+}
+
+// worksKindTold is the kind of works of the record that tells the message
+// (recordTold, told) as the entry fact it is read by (works); nothing when the
+// record states none, so the fact stored with the row stands.
+const worksKindTold = `jsonb_strip_nulls(jsonb_build_object('works', jsonb_path_query_first(told.rec, '$.generalPublicComment ? (@.commentExtension.commentExtended.commentType2."#text" == "roadworksType").comment.values.value."#text"')))`
+
+// wordsTold are the words of the record that tells the message (recordTold),
+// else the first of all its records' descriptions.
+func wordsTold(e, payload, at string) string {
+	return `coalesce((select t.words from (` + recordTold(e, payload, at) + `) t),
+           jsonb_path_query_first(` + payload + `, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}')`
+}
 
 // worksName is the name of the works a DATEX record rec (jsonb) gives in its
 // comment of the type roadworksName: where they are, and often what they
@@ -971,7 +1025,7 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		&direction, &v.Towards, &lat, &lon, &from, &until,
 		&lanesClosed, &lanesTotal, &delay, &length, &headline, &v.Description,
 		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.OriginKey, &v.State,
-		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.Note.JamRecord, &v.Note.WorksText, &v.AtKm, &v.DistanceM}, extra...)...)
+		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.Note.JamRecord, &v.Note.WorksText, &v.Note.WorksKind, &v.AtKm, &v.DistanceM}, extra...)...)
 	if noteLat != nil && noteLon != nil {
 		v.Note.Road, v.Note.At = road, &geo.Point{Lat: *noteLat, Lon: *noteLon}
 	}

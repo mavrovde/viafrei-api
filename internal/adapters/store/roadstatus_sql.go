@@ -17,7 +17,7 @@ const planSuspended = `road_event_suspended(e.payload)`
 // to the fields the statement derives from it, once per entry; the payload
 // is never answered.
 const (
-	strategyPayloadColumn = `e.referent_from, e.referent_to, e.payload, e.overall_start`
+	strategyPayloadColumn = `e.referent_from, e.referent_to, e.payload, e.entry_records, e.overall_start`
 	strategyPayloadOnce   = `select case when jsonb_typeof(r.payload) = 'object' then r.payload || '{}'::jsonb else r.payload end as p`
 )
 
@@ -230,7 +230,7 @@ var (
            jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
            jsonb_path_query_first(dp.p, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}'
          ) as place_text,
-         jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as detail_text,
+         coalesce(told.words, jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}') as detail_text,
          (select string_agg(v.n, ', ' order by v.o) from (
              select r.j #>> '{}' as n, min(r.o) as o
                from jsonb_path_query(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)
@@ -240,9 +240,10 @@ var (
   from page p
   join road_events x on x.id = p.id and x.deleted_at is null and coalesce(x.confidentiality, 'noRestriction') = 'noRestriction'
   cross join lateral (select x.payload #> '{}' as p offset 0) dp
+  left join lateral (`+recordTold("x", "dp.p", "$2::timestamptz")+`) told on true
   cross join lateral (
     select coalesce(dp.p -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                    dp.p -> 'situationRecord' -> 0) as n
+                    told.rec, dp.p -> 'situationRecord' -> 0) as n
   ) o
   order by case when $6::float8 is null then array_position($1::text[], p.road_number) end,
            p.distance_m nulls last,
@@ -321,7 +322,7 @@ var (
               case when f.lanes_restricted ~ '^[0-9]+([.][0-9]+)?$' then (f.lanes_restricted)::numeric end desc nulls last,
               f.n
      limit 1) x
-  ), '{}'::jsonb)) end as entry_facts,
+  ), '{}'::jsonb) || `+worksKindTold+`) end as entry_facts,
          r.windows
     from (
       select e.feed_key, e.source_id, e.publication_id, e.road_number, e.event_type,
@@ -353,9 +354,10 @@ var (
     cross join lateral (
       `+strategyPayloadOnce+`
       offset 0) dp
+    left join lateral (`+recordTold("r", "dp.p", "greatest(least($3::timestamptz, r.window_to - interval '1 second'), r.window_from)")+`) told on true
     cross join lateral (
       select coalesce(dp.p -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                      dp.p -> 'situationRecord' -> 0) as n
+                      told.rec, dp.p -> 'situationRecord' -> 0) as n
     ) o
    where r.rn <= $5::int
    order by array_position($2::text[], r.road_number), r.rn`, "text[]", "text[]", "timestamptz", "timestamptz", "int", "text[]")

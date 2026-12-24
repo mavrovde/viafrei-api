@@ -107,7 +107,7 @@ const (
 // Counts are the queue's counters since it started. Shown is every
 // sentence an answer showed pending and handed over: Queued, Joined to one
 // in flight, Held while cooling, or Full. Stopped is a sentence whose
-// asking the shutdown ended. RescuedCurly and RescuedX are the stored
+// asking the shutdown ended. RescuedCurly, RescuedX and RescuedHash are the stored
 // sentences a later placeholder form carried after the brackets broke
 // (translation.Forms, #105 E1), and FormCalls the translator calls made in
 // a form after the brackets. RescuedTogether are those no form carried
@@ -123,7 +123,8 @@ const (
 type Counts struct {
 	Stored, Refused, Failed, Full, Skipped int
 	Shown, Queued, Joined, Held, Stopped   int
-	RescuedCurly, RescuedX, FormCalls      int
+	RescuedCurly, RescuedX, RescuedHash    int
+	FormCalls                              int
 	RescuedTogether, TogetherCalls         int
 	EarlyQueued, EarlyStored, EarlyRefused int
 	EarlyFailed, EarlyLeft, EarlyCalls     int
@@ -420,7 +421,7 @@ func (q *Queue) LogStats() {
 		"shown_pending", n.Shown-was.Shown, "shown_sentences", shown, "queued", n.Queued-was.Queued, "joined", n.Joined-was.Joined, "cooling_hit", n.Held-was.Held,
 		"full", n.Full-was.Full, "stored", n.Stored-was.Stored, "refused", n.Refused-was.Refused, "failed", n.Failed-was.Failed,
 		"skipped", n.Skipped-was.Skipped, "stopped", n.Stopped-was.Stopped,
-		"rescued_curly", n.RescuedCurly-was.RescuedCurly, "rescued_x", n.RescuedX-was.RescuedX, "form_calls", n.FormCalls-was.FormCalls,
+		"rescued_curly", n.RescuedCurly-was.RescuedCurly, "rescued_x", n.RescuedX-was.RescuedX, "rescued_hash", n.RescuedHash-was.RescuedHash, "form_calls", n.FormCalls-was.FormCalls,
 		"rescued_together", n.RescuedTogether-was.RescuedTogether, "together_calls", n.TogetherCalls-was.TogetherCalls,
 		"early_queued", n.EarlyQueued-was.EarlyQueued, "early_stored", n.EarlyStored-was.EarlyStored, "early_refused", n.EarlyRefused-was.EarlyRefused,
 		"early_failed", n.EarlyFailed-was.EarlyFailed, "early_left", n.EarlyLeft-was.EarlyLeft, "early_calls", n.EarlyCalls-was.EarlyCalls,
@@ -668,6 +669,8 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 				n.RescuedCurly++
 			case "x":
 				n.RescuedX++
+			case "hash":
+				n.RescuedHash++
 			case together:
 				n.RescuedTogether++
 			}

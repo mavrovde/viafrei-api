@@ -19,9 +19,11 @@ import (
 // sentence. Measured on 215 masked transit-alert sentences (2026-12-21, the
 // pinned int8 models): brackets alone were refused 63 times by de-hr, 47 by
 // de-lt and 32 by de-fr; asking again in the curly form, then the X form,
-// only for the refused ones, left 12, 9 and 9.
+// only for the refused ones, left 12, 9 and 9. The hash form came later: of 74
+// message sentences the three before it left (2026-12-24, all pairs) it
+// carried 39, the most of thirteen forms tried.
 type Form struct {
-	// Name is the form's name in the fill's counts: brackets, curly, x.
+	// Name is the form's name in the fill's counts: brackets, curly, x, hash.
 	Name  string
 	write func(n int) string
 	read  *regexp.Regexp
@@ -34,6 +36,7 @@ var Forms = []Form{
 	{Name: "brackets", write: func(n int) string { return "[" + strconv.Itoa(n) + "]" }, read: placeholder},
 	{Name: "curly", write: func(n int) string { return "{" + strconv.Itoa(n) + "}" }, read: regexp.MustCompile(`\{[` + jsSpaceClass + `]*(\d{1,3})[` + jsSpaceClass + `]*\}`)},
 	{Name: "x", write: func(n int) string { return "X" + strconv.Itoa(n) }, read: regexp.MustCompile(`\bX(\d{1,3})\b`)},
+	{Name: "hash", write: func(n int) string { return "#" + strconv.Itoa(n) }, read: regexp.MustCompile(`#[` + jsSpaceClass + `]*(\d{1,3})\b`)},
 }
 
 // Fits tells whether masked can be sent in the form: the brackets always;

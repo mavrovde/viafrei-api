@@ -31,35 +31,35 @@ func TestTheFillAsksAgainWithFewerPlaceholders(t *testing.T) {
 		counts     translate.Counts
 	}{
 		{"a span as one", dated, []translation.SlotKind{n, d, d},
-			[]translation.Outcome{broken, broken, broken, said(" The [1] will be closed [2]. ")},
+			[]translation.Outcome{broken, broken, broken, broken, said(" The [1] will be closed [2]. ")},
 			[]string{"Die [1] wird [2] gesperrt."}, "The [1] will be closed from [2] to [3].", "kind=translation_rescued key=" + translation.Key(dated) + " lang=en model=" + en + " way=together",
-			translate.Counts{Stored: 1, RescuedTogether: 1, FormCalls: 2, TogetherCalls: 1}},
+			translate.Counts{Stored: 1, RescuedTogether: 1, FormCalls: 3, TogetherCalls: 1}},
 		{"in another form", dated, []translation.SlotKind{n, d, d},
-			[]translation.Outcome{broken, broken, broken, broken, said("The {1} will be closed {2}.")},
+			[]translation.Outcome{broken, broken, broken, broken, broken, said("The {1} will be closed {2}.")},
 			[]string{"Die [1] wird [2] gesperrt.", "Die {1} wird {2} gesperrt."}, "The [1] will be closed from [2] to [3].", "way=together",
-			translate.Counts{Stored: 1, RescuedTogether: 1, FormCalls: 2, TogetherCalls: 2}},
+			translate.Counts{Stored: 1, RescuedTogether: 1, FormCalls: 3, TogetherCalls: 2}},
 		{"broken again", dated, []translation.SlotKind{n, d, d},
-			[]translation.Outcome{broken, broken, broken, broken, broken, broken},
-			[]string{"Die [1] wird [2] gesperrt.", "Die {1} wird {2} gesperrt.", "Die X1 wird X2 gesperrt."}, "", "kind=translation_refused key=" + translation.Key(dated) + " lang=en model=opus-mt-de-en served=" + en + " why=placeholders placeholders=3 together=2",
-			translate.Counts{Refused: 1, FormCalls: 2, TogetherCalls: 3}},
+			[]translation.Outcome{broken, broken, broken, broken, broken, broken, broken, broken},
+			[]string{"Die [1] wird [2] gesperrt.", "Die {1} wird {2} gesperrt.", "Die X1 wird X2 gesperrt.", "Die #1 wird #2 gesperrt."}, "", "kind=translation_refused key=" + translation.Key(dated) + " lang=en model=opus-mt-de-en served=" + en + " why=placeholders placeholders=3 together=2",
+			translate.Counts{Refused: 1, FormCalls: 3, TogetherCalls: 4}},
 		{"nothing belongs together, and no clause is asked alone", "Die [1] an [2] ruht; Ende der [3]", []translation.SlotKind{n, n, n},
-			[]translation.Outcome{broken, broken, broken}, nil, "", "why=placeholders placeholders=3 together=3",
-			translate.Counts{Refused: 1, FormCalls: 2}},
+			[]translation.Outcome{broken, broken, broken, broken}, nil, "", "why=placeholders placeholders=3 together=3",
+			translate.Counts{Refused: 1, FormCalls: 3}},
 		{"an answer without a word is none", dated, []translation.SlotKind{n, d, d},
-			[]translation.Outcome{broken, broken, broken, said("[1] [2]."), said("{1} {2}"), said("X1 - X2")},
-			[]string{"Die [1] wird [2] gesperrt.", "Die {1} wird {2} gesperrt.", "Die X1 wird X2 gesperrt."}, "", "why=placeholders",
-			translate.Counts{Refused: 1, FormCalls: 2, TogetherCalls: 3}},
+			[]translation.Outcome{broken, broken, broken, broken, said("[1] [2]."), said("{1} {2}"), said("X1 - X2"), said("#1, #2")},
+			[]string{"Die [1] wird [2] gesperrt.", "Die {1} wird {2} gesperrt.", "Die X1 wird X2 gesperrt.", "Die #1 wird #2 gesperrt."}, "", "why=placeholders",
+			translate.Counts{Refused: 1, FormCalls: 3, TogetherCalls: 4}},
 		{"nothing left for the machine", "Vom [1] bis [2]", []translation.SlotKind{d, d},
-			[]translation.Outcome{broken, broken, broken}, nil, "From [1] to [2]", "way=together",
-			translate.Counts{Stored: 1, RescuedTogether: 1, FormCalls: 2}},
+			[]translation.Outcome{broken, broken, broken, broken}, nil, "From [1] to [2]", "way=together",
+			translate.Counts{Stored: 1, RescuedTogether: 1, FormCalls: 3}},
 		{"no answer is no refusal", dated, []translation.SlotKind{n, d, d},
-			[]translation.Outcome{broken, broken, broken, {Reason: translation.Busy}},
+			[]translation.Outcome{broken, broken, broken, broken, {Reason: translation.Busy}},
 			[]string{"Die [1] wird [2] gesperrt."}, "", "reason=busy",
-			translate.Counts{Failed: 1, FormCalls: 2, TogetherCalls: 1}},
+			translate.Counts{Failed: 1, FormCalls: 3, TogetherCalls: 1}},
 		{"another model ends it", dated, []translation.SlotKind{n, d, d},
-			[]translation.Outcome{broken, broken, broken, {Model: "opus-mt-de-en@000000000000", Text: "The [1] will be closed [2]."}},
+			[]translation.Outcome{broken, broken, broken, broken, {Model: "opus-mt-de-en@000000000000", Text: "The [1] will be closed [2]."}},
 			[]string{"Die [1] wird [2] gesperrt."}, "", "why=model",
-			translate.Counts{Refused: 1, FormCalls: 2, TogetherCalls: 1}},
+			translate.Counts{Refused: 1, FormCalls: 3, TogetherCalls: 1}},
 	} {
 		c, s := newCache(), &stub{script: k.script}
 		q, _, log := queue(t, c, s, settings)
@@ -68,7 +68,7 @@ func TestTheFillAsksAgainWithFewerPlaceholders(t *testing.T) {
 		q.Enqueue(j)
 		q.Drain(context.Background())
 		var asked []string
-		for _, a := range s.asked()[3:] {
+		for _, a := range s.asked()[len(translation.Forms):] {
 			asked = append(asked, strings.TrimPrefix(a, "opus-mt-de-en:"))
 		}
 		if !slices.Equal(asked, k.asked) {
@@ -111,7 +111,7 @@ func TestAPivotThatLostAPlaceholderIsNotMended(t *testing.T) {
 func TestTheStatsLineCountsTheGrouped(t *testing.T) {
 	en := translation.ModelVersion("opus-mt-de-en")
 	broken := translation.Outcome{Model: en, Text: "closed."}
-	s := &stub{script: []translation.Outcome{broken, broken, broken, {Model: en, Text: "[1] rests"}}}
+	s := &stub{script: []translation.Outcome{broken, broken, broken, broken, {Model: en, Text: "[1] rests"}}}
 	set := settings
 	set.StatsEvery = time.Hour
 	q, _, log := queue(t, newCache(), s, set)
@@ -137,8 +137,8 @@ func TestASentenceOfManyCallsLetsGoOfItsRow(t *testing.T) {
 		locks   []int
 		stored  int
 	}{
-		{5 * time.Second, []int{3, 1}, 1},
-		{2 * time.Second, []int{2, 2}, 1},
+		{5 * time.Second, []int{3, 2}, 1},
+		{2 * time.Second, []int{2, 2, 1}, 1},
 		// one call each time, and Settings.WaitAsks are 3
 		{time.Second, []int{1, 1, 1}, 0},
 	} {
@@ -188,14 +188,14 @@ func (l *locks) Locked(ctx context.Context, key, lang, model string, fill func(s
 func TestASlowAnswerNeverStartsTheSentenceAnew(t *testing.T) {
 	en := translation.ModelVersion("opus-mt-de-en")
 	broken := translation.Outcome{Model: en, Text: "closed."}
-	s := &stub{script: []translation.Outcome{broken, broken, broken, {Reason: translation.Taken}, {Reason: translation.Loading}, {Model: en, Text: "The [1] rests."}}}
+	s := &stub{script: []translation.Outcome{broken, broken, broken, broken, {Reason: translation.Taken}, {Reason: translation.Loading}, {Model: en, Text: "The [1] rests."}}}
 	q, _, _ := queue(t, newCache(), s, settings)
 	j := job("en", "Die [1] [2] [3] ruht")
 	j.Slots = 3
 	q.Enqueue(j)
 	q.Drain(context.Background())
-	want := translate.Counts{Shown: 1, Queued: 1, Stored: 1, RescuedTogether: 1, FormCalls: 2, TogetherCalls: 3}
-	if got := q.Counts(); got != want || len(s.asked()) != 6 {
-		t.Errorf("%d calls, counts %+v, want 6 and %+v", len(s.asked()), got, want)
+	want := translate.Counts{Shown: 1, Queued: 1, Stored: 1, RescuedTogether: 1, FormCalls: 3, TogetherCalls: 3}
+	if got := q.Counts(); got != want || len(s.asked()) != 7 {
+		t.Errorf("%d calls, counts %+v, want 7 and %+v", len(s.asked()), got, want)
 	}
 }

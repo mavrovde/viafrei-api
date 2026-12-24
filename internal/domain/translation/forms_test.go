@@ -16,6 +16,7 @@ func TestPlaceholderFormsRoundTrip(t *testing.T) {
 		{masked, "Linija [ 1 ] ide do [2], ne do [12].", "Linija [1] ide do [2], ne do [12]."},
 		{"Die Linie {1} endet an {2}, nicht an {12}.", "Linija { 1 } ide do {2}, ne do {12}.", "Linija [1] ide do [2], ne do [12]."},
 		{"Die Linie X1 endet an X2, nicht an X12.", "Linija X1 ide do X2, ne do X12.", "Linija [1] ide do [2], ne do [12]."},
+		{"Die Linie #1 endet an #2, nicht an #12.", "Linija #1 ide do # 2, ne do #12.", "Linija [1] ide do [2], ne do [12]."},
 	} {
 		f := translation.Forms[i]
 		if got := f.Encode(masked); got != k.written {
@@ -26,7 +27,7 @@ func TestPlaceholderFormsRoundTrip(t *testing.T) {
 			t.Errorf("form %d: read %q, want %q", i, got, k.read)
 		}
 	}
-	if len(translation.Forms) != 3 {
+	if len(translation.Forms) != 4 {
 		t.Errorf("%d forms", len(translation.Forms))
 	}
 }
@@ -51,7 +52,10 @@ func TestAPlaceholderFormNeverInventsOrRepairs(t *testing.T) {
 			t.Errorf("%q: fits %v %v %v", k.masked, brackets.Fits(k.masked), curly.Fits(k.masked), x.Fits(k.masked))
 		}
 	}
-	for i, broken := range []string{"do 2] i [1]", "do 2} i {1}", "do X 2 i X1"} {
+	if hash := translation.Forms[3]; hash.Fits("Gleis #2 statt [1].") || hash.Fits("[1]5 Minuten") || !hash.Fits("Linie X77 ab [1].") {
+		t.Error("the hash form fits a sentence it would misread, or not one it reads")
+	}
+	for i, broken := range []string{"do 2] i [1]", "do 2} i {1}", "do X 2 i X1", "do 2 i #1"} {
 		if got := translation.Forms[i].Decode(broken); translation.PlaceholdersIntact(got, 2) {
 			t.Errorf("%q read as intact %q", broken, got)
 		}

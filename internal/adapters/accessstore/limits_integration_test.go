@@ -35,15 +35,20 @@ import (
 )
 
 // slowSources holds a storage permit for a fixed time before each register
-// read: the synthetic storage load of the overload test.
+// read: the synthetic storage load of the overload test. A bulk caller's
+// read holds it for bulkHold when that is set.
 type slowSources struct {
 	*store.Store
-	hold time.Duration
+	hold, bulkHold time.Duration
 }
 
 func (s slowSources) Register(ctx context.Context) ([]access.Terms, error) {
+	hold := s.hold
+	if s.bulkHold > 0 && admission.TierOf(ctx) == admission.Bulk {
+		hold = s.bulkHold
+	}
 	err := s.Read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `select pg_sleep($1)`, s.hold.Seconds())
+		_, err := tx.Exec(ctx, `select pg_sleep($1)`, hold.Seconds())
 		return err
 	})
 	if err != nil {
@@ -143,7 +148,7 @@ func newLimitedStackOf(t *testing.T, sources func(slowSources) httpapi.SourceRea
 	meter := metering.New(wire.MeteringSettings(c), as, nil)
 	var log bytes.Buffer
 	h, err := httpapi.NewHandler(httpapi.Deps{
-		Config: c, Sources: sources(slowSources{st, hold}), Auth: auth.New(wire.AuthSettings(c), as, nil),
+		Config: c, Sources: sources(slowSources{Store: st, hold: hold}), Auth: auth.New(wire.AuthSettings(c), as, nil),
 		Logger: logging.New(c.Log, &log), ContractVersion: dbcontract.ContractVersion,
 		Keys: ratelimit.NewKeyLimiter(wire.QuotaZone(c), as, nil), Meter: meter,
 	})
@@ -361,22 +366,47 @@ func (s limitedStack) keyOn(t *testing.T, tier string, rate, burst int, day int6
 }
 
 // TestAHigherTierKeepsItsLatencyUnderOverload is acceptance criterion 1 of
-// issue 8 (RATE-017), on a test stack: two permits, each storage read
-// holding one for 40 ms. Sixteen bulk callers flood the service far above
-// its capacity while one critical caller asks in sequence. Every critical
-// answer is a 200 inside the latency target; bulk is shed with 429, the
-// overloaded problem and Retry-After; no request runs past the 2 s ceiling.
+// issue 8 (RATE-017), on a test stack: two permits, a critical read holding
+// one for 40 ms, a bulk read for longer than the latency target. Sixteen
+// bulk callers flood the service far above its capacity while one critical
+// caller asks in sequence. Every critical answer is a 200 inside the latency
+// target; bulk is shed with 429, the overloaded problem and Retry-After; no
+// request runs past the 2 s ceiling.
+//
+// Bulk may hold both permits, so the one kept for the critical tier is all
+// that keeps a critical request from waiting out a bulk read, which alone
+// takes longer than the target.
+//
+// The stack is started as the service is before it reports ready: the
+// pool's connections open and the register read. Without that the first
+// critical request opened the kept permit's connection, prepared the warm
+// statements on it and read the register, all in the middle of the flood,
+// and the test timed an instance no caller reaches.
 func TestAHigherTierKeepsItsLatencyUnderOverload(t *testing.T) {
 	req.Covers(t, "RATE-008", "RATE-009", "RATE-011", "RATE-012", "RATE-017")
 	const (
 		hold     = 40 * time.Millisecond
+		bulkHold = 500 * time.Millisecond
 		target   = 400 * time.Millisecond
 		flooders = 16
 		asks     = 8
+		// roundTrip is the pause a caller's network puts between an answer
+		// and its next request.
+		roundTrip = 10 * time.Millisecond
 	)
-	s := newLimitedStack(t, hold, "VFAPI_DB_POOL_MAX=3", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=1",
-		"VFAPI_TIERS_BULK_MAX_INFLIGHT=1", "VFAPI_TIERS_BULK_QUEUE_LEN=2", "VFAPI_TIERS_BULK_QUEUE_MAX_WAIT=100ms",
-		"VFAPI_TIERS_PER_KEY_INFLIGHT=2")
+	started := func(s slowSources) httpapi.SourceReader {
+		if _, err := s.WarmPool(bounded(t)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Store.Register(bounded(t)); err != nil {
+			t.Fatal(err)
+		}
+		s.bulkHold = bulkHold
+		return s
+	}
+	s := newLimitedStackOf(t, started, hold, "VFAPI_DB_POOL_MAX=3", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=1",
+		"VFAPI_TIERS_BULK_MAX_INFLIGHT=2", "VFAPI_TIERS_BULK_QUEUE_LEN=2", "VFAPI_TIERS_BULK_QUEUE_MAX_WAIT=100ms",
+		"VFAPI_TIERS_PER_KEY_INFLIGHT=2", "VFAPI_DB_WARM_STATEMENTS=api_register_probe")
 	critical := s.keyOn(t, "critical", 1000, 1000, 0)
 	// The largest bucket a plan may have, so the flood is shed by the
 	// admission and not by the key's own bucket alone.
@@ -409,13 +439,11 @@ func TestAHigherTierKeepsItsLatencyUnderOverload(t *testing.T) {
 					shed = append(shed, w)
 				}
 				mu.Unlock()
-				// Paced, so the flood is load on the service and not a
-				// busy loop starving the test's own scheduler.
-				time.Sleep(time.Millisecond)
+				time.Sleep(roundTrip)
 			}
 		})
 	}
-	// Let the flood fill the bulk queue first.
+	// Let the flood take what it can get and fill the bulk queue first.
 	time.Sleep(2 * hold)
 	var (
 		worst  time.Duration

@@ -132,13 +132,21 @@ func TestOnlyLeafTestsAreBounded(t *testing.T) {
 	ts := results(t, line("pass", "TestP/a", "", 1.5)+
 		line("pass", "TestP/b", "", 1.5)+
 		line("pass", "TestP", "", 3.0)+
+		// A slash inside the subtests' own names: TestQ/open never ran.
+		line("pass", "TestQ/open/a", "", 1.5)+
+		line("pass", "TestQ/open/b", "", 2.25)+
+		line("pass", "TestQ", "", 3.75)+
 		line("pass", "TestSlow", "", 2.5))
 	r := Check(catalogue(t), []string{"AAA-001"}, 1, ts)
-	if !hasFinding(r, "unit internal/p.TestSlow took 2.5s") {
-		t.Errorf("a 2.5 s leaf passed: %v", r.Findings)
+	for _, leaf := range []string{"unit internal/p.TestSlow took 2.5s", "unit internal/p.TestQ/open/b took 2.25s"} {
+		if !hasFinding(r, leaf) {
+			t.Errorf("a leaf over the bound passed, no %q in %v", leaf, r.Findings)
+		}
 	}
-	if hasFinding(r, "TestP took") {
-		t.Errorf("a parent was held to the leaf bound: %v", r.Findings)
+	for _, parent := range []string{"TestP took", "TestQ took"} {
+		if hasFinding(r, parent) {
+			t.Errorf("a parent was held to the leaf bound: %v", r.Findings)
+		}
 	}
 }
 

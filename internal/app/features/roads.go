@@ -9,6 +9,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -160,7 +161,11 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 // of a place) and no weather warning, as the platform's roadworks-ahead
 // answer reads the planned works of the road's class, or of a place, alone;
 // its lamp sees those families alone.
-func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned func([]access.Terms) []string, place string, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
+//
+// place and point are the place asked about, "" and nil for a road or a Land: a
+// source that says something of its data there is credited with it whether or
+// not a row of it is listed (statedAt).
+func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned func([]access.Terms) []string, place string, point *geo.Point, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Conditions{}, err
@@ -199,16 +204,22 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	// the lamp read, whose warnings (or their absence) the lamp states, as
 	// the platform credits the DWD on every road status.
 	consulted := slices.Clone(contributed[:len(p.Items)])
+	using := slices.Clone(contributed)
 	if len(consulted) == 0 {
 		if consulted, err = s.consultedIn(ctx, provenance.DatasetRoadEvents, permitted); err != nil {
 			return Conditions{}, err
 		}
 	}
 	consulted = append(consulted, contributed[len(p.Items):]...)
-	consulted = append(consulted, also...)
 	for i := range p.Items {
-		consulted = append(consulted, publishers(p.Items[i].Origins())...)
+		also = append(also, publishers(p.Items[i].Origins())...)
 	}
+	stated, err := s.statedAt(ctx, reg, point, p.States, permitted)
+	if err != nil {
+		return Conditions{}, err
+	}
+	also = append(also, stated...)
+	consulted, using = append(consulted, also...), append(using, also...)
 	// The weather families whose warnings the lamp reads, not those of road
 	// weather (a road-weather station's note and credit belong to an
 	// answer that states its readings).
@@ -229,7 +240,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	if !p.ReadAt.IsZero() {
 		pctx = provenance.WithKept(ctx)
 	}
-	attributed, err := s.attributed(pctx, consulted)
+	attributed, err := s.attributedUsing(pctx, consulted, using)
 	if err != nil {
 		return Conditions{}, err
 	}
@@ -327,7 +338,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 	}
 	q.Road = road.Ref
 	onRoad := func([]access.Terms) []string { return PlannedWorksOf(answers.Current()).OnRoad(road.Class) }
-	c, err := s.conditions(ctx, key, q.Ahead, onRoad, "", func(fams roads.Families, now time.Time) (roads.Page, error) {
+	c, err := s.conditions(ctx, key, q.Ahead, onRoad, "", nil, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsOnRoad(ctx, q, fams, now)
 	})
 	if err != nil {
@@ -355,7 +366,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		}
 		names = append(append(names, more...), answered...)
 		slices.Sort(names)
-		if c.Families, err = s.attributed(ctx, slices.Compact(names)); err != nil {
+		if c.Families, err = s.attributedUsing(ctx, slices.Compact(names), append(more, listedOn(c)...)); err != nil {
 			return Conditions{}, err
 		}
 		creditChanges(c.Families, c.Items)
@@ -364,6 +375,28 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		s.translateTexts(ctx, c.Families, roadStatusTexts(ctx, c.RoadStatus))
 	}
 	return unregistered(c, q), nil
+}
+
+// listedOn are the families of the rows a road's answer gives, the authors a
+// relay names among them: those its situations were attributed as using
+// (they carry their statement) and those of the road status's rows, which
+// names the sources it asked beside them.
+func listedOn(c Conditions) []string {
+	var out []string
+	for i := range c.Families {
+		if len(provenance.Notes(c.Families[i:i+1], provenance.Statement)) > 0 {
+			out = append(out, c.Families[i].Source.Family)
+		}
+	}
+	if c.RoadStatus != nil {
+		for _, v := range c.RoadStatus.Items {
+			out = append(append(out, v.Family), publishers(v.Origins)...)
+		}
+		for _, v := range c.RoadStatus.Strategies {
+			out = append(append(out, v.Family), publishers(v.Origins)...)
+		}
+	}
+	return out
 }
 
 // unregistered completes the answer of a road the register does not hold:
@@ -457,10 +490,11 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (Conditions, error) {
 	works := PlannedWorksOf(answers.Current())
 	planned := works.Around
+	at := &q.At
 	if q.State != "" {
-		planned = func([]access.Terms) []string { return works.InLand(q.Classes) }
+		planned, at = func([]access.Terms) []string { return works.InLand(q.Classes) }, nil
 	}
-	return s.conditions(ctx, key, q.Ahead, planned, q.Place, func(fams roads.Families, now time.Time) (roads.Page, error) {
+	return s.conditions(ctx, key, q.Ahead, planned, q.Place, at, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		if q.State != "" {
 			fams.MotorwayPlans = works.Motorway
 		}

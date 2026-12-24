@@ -55,9 +55,11 @@ select 'u', '', md5(concat_ws('|',
      from driving_rule_facts f) t)))`)
 
 // rowVersions is a digest of the row versions (ctid and xmin: a row written
-// anew has another, the columns are never read) of the table t.
+// anew has another, the columns are never read) of the table t: how many
+// there are and the sum of their hashes, which needs neither their text nor
+// their order (#566: the probe is asked several times a second).
 func rowVersions(t string) string {
-	return `(select string_agg(t.ctid::text || ':' || t.xmin::text, ',' order by t.ctid) from ` + t + ` t)`
+	return `(select count(*)::text || ':' || coalesce(sum(hash_record_extended(row(t.ctid, t.xmin), 0)), 0)::text from ` + t + ` t)`
 }
 
 // registerProbe is a digest of the row versions of every table the source

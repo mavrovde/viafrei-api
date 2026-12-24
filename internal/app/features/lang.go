@@ -40,13 +40,22 @@ func (s *Service) lang(ctx context.Context) string {
 // attributed is the provenance of families as the answer made now in its
 // language states it: the register's texts with their placeholders filled
 // (provenance.Filled), the year of retrieval and the day a dated condition's
-// data was read.
+// data was read; each with what it says of its data (withStatements).
 func (s *Service) attributed(ctx context.Context, families []string) ([]provenance.Family, error) {
+	return s.attributedUsing(ctx, families, families)
+}
+
+// attributedUsing is attributed for an answer that gives the rows of using
+// alone; the other families it only consulted.
+func (s *Service) attributedUsing(ctx context.Context, families, using []string) ([]provenance.Family, error) {
 	fams, err := s.repos.Register.Provenance(ctx, families, s.lang(ctx))
 	if err != nil {
 		return nil, err
 	}
-	return provenance.Filled(fams, s.now(), s.lang(ctx))
+	if fams, err = provenance.Filled(fams, s.now(), s.lang(ctx)); err != nil {
+		return nil, err
+	}
+	return s.withStatements(ctx, fams, using), nil
 }
 
 // SiteLanguages are the site's page languages, in the site's order: a

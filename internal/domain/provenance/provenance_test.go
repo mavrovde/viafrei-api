@@ -281,8 +281,8 @@ func TestAsOfOfTheRoundsAnswers(t *testing.T) {
 func TestNotesAreDistinctAndOrdered(t *testing.T) {
 	req.Covers(t, "ENV-003")
 	fams := []provenance.Family{
-		{Notes: []provenance.Note{{provenance.Purpose, "p1"}, {provenance.Condition, "c1"}, {provenance.Purpose, "p1"}}},
-		{Notes: []provenance.Note{{provenance.Condition, "c2"}, {provenance.Condition, "c1"}, {provenance.Purpose, "p2"}}},
+		{Notes: []provenance.Note{{Kind: provenance.Purpose, Text: "p1"}, {Kind: provenance.Condition, Text: "c1"}, {Kind: provenance.Purpose, Text: "p1"}}},
+		{Notes: []provenance.Note{{Kind: provenance.Condition, Text: "c2"}, {Kind: provenance.Condition, Text: "c1"}, {Kind: provenance.Purpose, Text: "p2"}}},
 	}
 	if got := provenance.Notes(fams, provenance.Purpose); !reflect.DeepEqual(got, []string{"p1", "p2"}) {
 		t.Errorf("purpose %v", got)

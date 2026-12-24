@@ -833,6 +833,9 @@ func FactFields() []FactField {
 	return out
 }
 
+// RuledFamiliesOnce asks what RuledFamilies asks, the listed names joined.
+func RuledFamiliesOnce(expr string) string { return ruledFamiliesOnce(expr) }
+
 // RegisterProbe is the register's probe (api_register_probe) as the service's
 // role reads it.
 func RegisterProbe(ctx context.Context, s *Store) (string, error) {

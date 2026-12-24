@@ -23,7 +23,7 @@ type parkSeq struct {
 	limits []int
 }
 
-func (p *parkSeq) ParkingRoadScope(context.Context, parking.Query, []string, []string, []string, time.Time) (parking.Scope, error) {
+func (p *parkSeq) ParkingRoadScope(context.Context, parking.Query, []string, []string, time.Time) (parking.Scope, error) {
 	return parking.Scope{}, nil
 }
 

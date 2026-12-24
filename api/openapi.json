@@ -3568,6 +3568,13 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
             "items": {
@@ -3867,6 +3874,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -4228,6 +4242,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -5968,6 +5989,13 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
             "items": {
@@ -6267,6 +6295,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -7829,6 +7864,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -12207,6 +12249,13 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
             "items": {
@@ -13564,6 +13613,13 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
             "items": {
@@ -13675,8 +13731,15 @@
             "$ref": "#/components/schemas/ParkingScope",
             "description": "What the list keeps over every page, whatever limit asks."
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "terms": {
-            "description": "The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts.",
+            "description": "The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow.",
             "items": {
               "$ref": "#/components/schemas/TermsOffer"
             },
@@ -15765,6 +15828,13 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
             "items": {
@@ -16194,7 +16264,7 @@
         "additionalProperties": false,
         "properties": {
           "condition": {
-            "description": "Conditions the data may only be used under; show them with the data. A dated condition names the Europe/Berlin day its data was read.",
+            "description": "Conditions the data may only be used under, and what a publisher says of its data (where it records little, so that no entry is no all-clear); show them with the data. A dated condition names the Europe/Berlin day its data was read.",
             "items": {
               "type": "string"
             },
@@ -17218,6 +17288,13 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "terms": {
             "description": "The terms of the parking sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts.",
             "items": {
@@ -17843,6 +17920,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -18619,8 +18703,15 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "terms": {
-            "description": "The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts.",
+            "description": "The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow.",
             "items": {
               "$ref": "#/components/schemas/TermsOffer"
             },
@@ -19433,6 +19524,13 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
             "items": {
@@ -20010,6 +20108,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -21060,6 +21165,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -23902,6 +24014,37 @@
         ],
         "type": "object"
       },
+      "SourceStatement": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "description": "The official key of the Land, the Kreis or the Gemeinde the text speaks of (2, 5 or 8 digits); null when it is of none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family": {
+            "description": "The source family whose data the text is about, as in meta.attribution.",
+            "type": "string"
+          },
+          "text": {
+            "description": "What the source says of its data; the same text as in the family's notes.condition.",
+            "type": "string"
+          },
+          "textLanguage": {
+            "description": "The language of text (BCP 47): the one asked, or de where no translation is held.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "text",
+          "textLanguage",
+          "area"
+        ],
+        "type": "object"
+      },
       "SourceUsage": {
         "additionalProperties": false,
         "properties": {
@@ -24666,6 +24809,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -25709,6 +25859,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -27188,6 +27345,13 @@
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
           },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
@@ -50046,7 +50210,7 @@
     },
     "/v1/place-cards": {
       "get": {
-        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once (cityTraffic, roadContext and coaches as many apart from the others, behind every other waiting read), and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. With time_budget_ms the answer goes out within that time: a card not ready then is a 503 deadline-exhausted, as one the request's own deadline cuts is. An answer cut so that misses only cityTraffic, roadContext or coaches keeps its ETag, with a max-age of at most cache.cards_failed_max_age; one that misses any other card is no-store without an ETag. The parameter changes no card's answer and no kept one. Needs the scope site.",
+        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once (cityTraffic, roadContext and coaches as many apart from the others, behind every other waiting read), and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families; what a source says of its own data (meta.statements) stands in the answer of each card that uses the source, not here. With time_budget_ms the answer goes out within that time: a card not ready then is a 503 deadline-exhausted, as one the request's own deadline cuts is. An answer cut so that misses only cityTraffic, roadContext or coaches keeps its ETag, with a max-age of at most cache.cards_failed_max_age; one that misses any other card is no-store without an ETag. The parameter changes no card's answer and no kept one. Needs the scope site.",
         "operationId": "listPlaceCards",
         "parameters": [
           {

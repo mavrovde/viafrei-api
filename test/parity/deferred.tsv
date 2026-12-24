@@ -1,7 +1,8 @@
 # The differences of the MCP side's bundle that are judged and deferred
 # (owner order 2026-11-25: the release blocks on class A only; B and C are
 # deferred and listed). Columns: class, operation, kind, fact pattern, reason.
-# [*] stands for any key; a pattern names the facts under it too.
+# [*] stands for any key; a pattern names the facts under it too. An operation
+# followed by a slash and a case id defers in that one case alone.
 #
 # D: the producer's recording, to be fixed on the MCP side.
 D	getStationPage	*	data.sections[departures]	the question's key reads no DB Timetables, so the API withholds DB's board; the API-only question station-page-db asks with the key, and the regression lock records ICE 571, RE 1 and S 3 as the platform lists them
@@ -167,3 +168,10 @@ C	listSources	extra	data[truckpark_sid_dyn]	a source whose terms a person must a
 C	listSources	extra	meta.attribution[truckpark_sid_dyn]	a source whose terms a person must accept is listed with them (conditions) before they are accepted; its data stays behind the acceptance
 C	listSources	extra	data[truckpark_sid_static]	a source whose terms a person must accept is listed with them (conditions) before they are accepted; its data stays behind the acceptance
 C	listSources	extra	meta.attribution[truckpark_sid_static]	a source whose terms a person must accept is listed with them (conditions) before they are accepted; its data stays behind the acceptance
+C	listParkingOptions/parking-kind-truck	extra	data[sid:7]	(#562) every lorry park of the circle is of the source whose terms the request accepts; the platform hid a list that held nothing else, the API lists the site as 2.6.54 itself lists it in parking-terms-accepted
+C	listParkingOptions/parking-kind-truck	missing	data	(#562) every lorry park of the circle is of the source whose terms the request accepts; the platform hid a list that held nothing else, so it answered an empty list, and the API one site
+C	listParkingOptions/parking-kind-truck	extra	meta.attribution[truckpark_sid_static]	(#562) every lorry park of the circle is of the source whose terms the request accepts; the platform hid a list that held nothing else, and the API credits the source of the site it lists
+C	listParkingOptions/parking-kind-truck	extra	meta.attribution[truckpark_sid_dyn]	(#562) every lorry park of the circle is of the source whose terms the request accepts; the platform hid a list that held nothing else, and the API credits the source of the figure it states
+C	listParkingOptions/parking-kind-truck	missing	meta.attribution[park_alpha]	(#562) every lorry park of the circle is of the source whose terms the request accepts; the platform hid a list that held nothing else, and an empty list credits the source that was looked in; a list credits the sources it names, and no site of park_alpha is in it
+C	listParkingOptions/parking-kind-truck	extra	meta.notes.condition	(#562) every lorry park of the circle is of the source whose terms the request accepts; the platform hid a list that held nothing else, and the listed site and figure bring the conditions of their sources
+C	listParkingOptions/parking-kind-truck	missing	meta.notes.condition	(#562) every lorry park of the circle is of the source whose terms the request accepts; the platform hid a list that held nothing else, and an empty list had no condition to state

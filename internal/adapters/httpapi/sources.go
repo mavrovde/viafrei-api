@@ -103,6 +103,9 @@ func conditionsOf(v features.ListedSource) []SourceCondition {
 	for _, n := range v.Legal.Notes {
 		out = append(out, SourceCondition{Kind: "verbatim_note", Text: optional(n.Body), TextLanguage: optional(n.Lang)})
 	}
+	if said := answers.Of(v.Source.Family).Statement.Text; said != "" {
+		out = append(out, SourceCondition{Kind: "verbatim_note", Text: &said, TextLanguage: optional("de")})
+	}
 	if v.Source.ShareAlike {
 		for _, t := range shareAlikeTexts {
 			out = append(out, SourceCondition{Kind: "share_alike", Text: optional(t.before + v.Source.Licence + t.after), TextLanguage: optional(t.lang), URL: optional(v.Source.LicenceURL)})

@@ -39,10 +39,12 @@ func TestTheChargingCorridorRefusesATextItNoLongerMatches(t *testing.T) {
 
 // The parking corridor reads its sites' ids and distances once
 // (parkingCorridorNear): its where keeps the near ids, not the line's
-// points matched once more, and its order reads their distance.
-func TestTheParkingCorridorDumpsTheLineOnce(t *testing.T) {
-	if n := strings.Count(parkingCorridor.SQL, "st_dumppoints"); n != 1 {
-		t.Errorf("the corridor dumps the line %d times", n)
+// points matched once more, and its order reads their distance. The line is
+// dumped once for each of the two tables the sites stand in: the platform's
+// own and the offer's.
+func TestTheParkingCorridorDumpsTheLineOnceATable(t *testing.T) {
+	if n := strings.Count(parkingCorridor.SQL, "st_dumppoints"); n != 2 {
+		t.Errorf("the corridor dumps the line %d times, want once a table", n)
 	}
 	for _, s := range []string{"f.raw_id = any(array(select n.id from near n))", "(select n.dist from near n where n.id = f.raw_id) nulls first, f.raw_id"} {
 		if !strings.Contains(parkingCorridor.SQL, s) {
@@ -82,11 +84,11 @@ func TestRenumberedNumbersTheKeptParametersByTheirPlace(t *testing.T) {
 }
 
 // TestTheCorridorSitesReadLooksForNoReport: the sites-alone read of the
-// corridor reads no report table, dumps the line once and names nine
+// corridor reads no report table, dumps the line once a table and names nine
 // parameters, each one of its own.
 func TestTheCorridorSitesReadLooksForNoReport(t *testing.T) {
 	q := parkingCorridorSites
-	if strings.Contains(q.SQL, "occupancy") || strings.Count(q.SQL, "st_dumppoints") != 1 || len(q.Types) != 9 {
+	if strings.Contains(q.SQL, "occupancy") || strings.Count(q.SQL, "st_dumppoints") != 2 || len(q.Types) != 9 {
 		t.Errorf("the sites read: %d types, %d dumps", len(q.Types), strings.Count(q.SQL, "st_dumppoints"))
 	}
 	for n := 1; n <= 10; n++ {

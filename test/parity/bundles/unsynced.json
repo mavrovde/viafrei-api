@@ -9522,6 +9522,133 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[sid:7].alsoSourceFamilies",
+          "value": "[]"
+        },
+        {
+          "name": "data[sid:7].capacityTruck",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].id",
+          "value": "sid:7"
+        },
+        {
+          "name": "data[sid:7].kind",
+          "value": "truck_parking"
+        },
+        {
+          "name": "data[sid:7].location.lat",
+          "value": "50.25093"
+        },
+        {
+          "name": "data[sid:7].location.lon",
+          "value": "10.42698"
+        },
+        {
+          "name": "data[sid:7].name",
+          "value": "Lurzonheim Parken"
+        },
+        {
+          "name": "data[sid:7].nearbyAmenities",
+          "value": "[]"
+        },
+        {
+          "name": "data[sid:7].occupancy.free",
+          "value": "328"
+        },
+        {
+          "name": "data[sid:7].occupancy.observedAt",
+          "value": "2026-03-29T18:23:12Z"
+        },
+        {
+          "name": "data[sid:7].occupancy.percent",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].occupancy.sourceFamily",
+          "value": "truckpark_sid_dyn"
+        },
+        {
+          "name": "data[sid:7].occupancy.state",
+          "value": "free"
+        },
+        {
+          "name": "data[sid:7].occupancy.total",
+          "value": "375"
+        },
+        {
+          "name": "data[sid:7].operator",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].road",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].sourceFamily",
+          "value": "truckpark_sid_static"
+        },
+        {
+          "name": "data[sid:7].termsRequired",
+          "value": "false"
+        },
+        {
+          "name": "meta.attribution[truckpark_sid_dyn].family",
+          "value": "truckpark_sid_dyn"
+        },
+        {
+          "name": "meta.attribution[truckpark_sid_static].family",
+          "value": "truckpark_sid_static"
+        },
+        {
+          "name": "meta.notes.condition[truckpark_sid_dyn]",
+          "value": "1"
+        },
+        {
+          "name": "meta.notes.condition[truckpark_sid_static]",
+          "value": "1"
+        },
+        {
+          "name": "meta.notes.purpose[truckpark_sid_dyn]",
+          "value": "1"
+        },
+        {
+          "name": "meta.notes.purpose[truckpark_sid_static]",
+          "value": "1"
+        },
+        {
+          "name": "meta.page.hasMore",
+          "value": "false"
+        },
+        {
+          "name": "meta.page.limit",
+          "value": "5"
+        }
+      ]
+    },
+    {
+      "id": "parking-kind-truck-pending",
+      "operation": "listParkingOptions",
+      "counterpart": "parking search",
+      "request": "/v1/parking-options?at=50.25,10.43\u0026radius_m=25000\u0026kind=truck\u0026limit=5",
+      "key": {
+        "useClass": "consumer",
+        "scopes": [
+          "parking"
+        ],
+        "sources": [
+          "park_alpha",
+          "park_beta",
+          "truckpark_sid_static",
+          "truckpark_sid_dyn"
+        ],
+        "accepted": null
+      },
+      "now": "2026-03-30T00:00:00Z",
+      "apiOnly": "Asked since #562 beside parking-kind-truck, whose request it is without the acceptance: the lock states that it names no Toll Collect site and no figure. The pinned MCP bundles were recorded before and hold no answer to it.",
+      "facts": [
+        {
           "name": "data",
           "value": "[]"
         },

@@ -408,7 +408,7 @@ func staleAfterS(fr provenance.Freshness) int64 {
 
 // Notes are the verbatim licence notes of the contributing families.
 type Notes struct {
-	Condition []string `json:"condition" doc:"Conditions the data may only be used under; show them with the data. A dated condition names the Europe/Berlin day its data was read."`
+	Condition []string `json:"condition" doc:"Conditions the data may only be used under, and what a publisher says of its data (where it records little, so that no entry is no all-clear); show them with the data. A dated condition names the Europe/Berlin day its data was read."`
 	Purpose   []string `json:"purpose" doc:"Purposes the data may only be used for; show them with the data."`
 }
 
@@ -418,9 +418,38 @@ func notesByFamily(fams []provenance.Family) map[string]Notes {
 	out := map[string]Notes{}
 	for _, f := range fams {
 		one := []provenance.Family{f}
-		n := Notes{Condition: provenance.Notes(one, provenance.Condition), Purpose: provenance.Notes(one, provenance.Purpose)}
+		n := Notes{Condition: conditionNotes(one), Purpose: provenance.Notes(one, provenance.Purpose)}
 		if len(n.Condition)+len(n.Purpose) > 0 {
 			out[f.Source.Family] = n
+		}
+	}
+	return out
+}
+
+// conditionNotes are the conditions of fams, then what their sources say of
+// their data.
+func conditionNotes(fams []provenance.Family) []string {
+	return append(provenance.Notes(fams, provenance.Condition), provenance.Notes(fams, provenance.Statement)...)
+}
+
+// SourceStatement is one entry of meta.statements: what a source says of its
+// own data.
+type SourceStatement struct {
+	Family       string  `json:"family" doc:"The source family whose data the text is about, as in meta.attribution."`
+	Text         string  `json:"text" doc:"What the source says of its data; the same text as in the family's notes.condition."`
+	TextLanguage string  `json:"textLanguage" doc:"The language of text (BCP 47): the one asked, or de where no translation is held."`
+	Area         *string `json:"area" nullable:"true" doc:"The official key of the Land, the Kreis or the Gemeinde the text speaks of (2, 5 or 8 digits); null when it is of none."`
+}
+
+// statementsOf are what the sources of fams say of their data, in their
+// order; nil when none says anything.
+func statementsOf(fams []provenance.Family) []SourceStatement {
+	var out []SourceStatement
+	for _, f := range fams {
+		for _, n := range f.Notes {
+			if n.Kind == provenance.Statement {
+				out = append(out, SourceStatement{Family: f.Source.Family, Text: n.Text, TextLanguage: n.Lang, Area: optional(n.Area)})
+			}
 		}
 	}
 	return out
@@ -443,7 +472,10 @@ type DataMeta struct {
 	LampFamilies []string `json:"lampFamilies,omitempty" doc:"The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none."`
 	// NotesByFamily is additive: notes as before, split by family.
 	NotesByFamily map[string]Notes `json:"notesByFamily" doc:"The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only."`
-	Warnings      []DataWarning    `json:"warnings" doc:"Warnings about this answer; empty when there is none."`
+	// Statements is additive: which of the notes are what a source says of its
+	// data, and no condition of its licence.
+	Statements []SourceStatement `json:"statements,omitempty" doc:"What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything."`
+	Warnings   []DataWarning     `json:"warnings" doc:"Warnings about this answer; empty when there is none."`
 }
 
 // Page is the paging member of a list answer.
@@ -484,7 +516,7 @@ const (
 // What did not answer is warned of by unanswered.
 func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, withheld bool, withheldText string) DataMeta {
 	m := DataMeta{ResponseMeta: s.envelopeMeta(ctx), Freshness: []FreshnessEntry{}, Attribution: []Attribution{}, Warnings: []DataWarning{},
-		NotesByFamily: notesByFamily(fams)}
+		NotesByFamily: notesByFamily(fams), Statements: statementsOf(fams)}
 	noteFamilies(ctx, fams)
 	var fs []provenance.Freshness
 	for _, f := range fams {
@@ -505,7 +537,7 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 		}
 	}
 	m.AsOf = utc(provenance.AsOf(fs))
-	m.Notes = Notes{Condition: provenance.Notes(fams, provenance.Condition), Purpose: provenance.Notes(fams, provenance.Purpose)}
+	m.Notes = Notes{Condition: conditionNotes(fams), Purpose: provenance.Notes(fams, provenance.Purpose)}
 	if withheld {
 		m.Warnings = append(m.Warnings, DataWarning{Code: "withheld", Detail: withheldText})
 	}
@@ -1189,7 +1221,7 @@ type ParkingMeta struct {
 	DataMeta
 	Page  Page         `json:"page"`
 	Query ParkingQuery `json:"query"`
-	Terms []TermsOffer `json:"terms,omitempty" doc:"The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts."`
+	Terms []TermsOffer `json:"terms,omitempty" doc:"The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow."`
 	// Around is what the platform's parking search shows beside its list.
 	Around *ParkingAround `json:"around"`
 }
@@ -1373,7 +1405,7 @@ type MotorwayParkingMeta struct {
 	Page  Page                 `json:"page"`
 	Query MotorwayParkingQuery `json:"query"`
 	Scope ParkingScope         `json:"scope" doc:"What the list keeps over every page, whatever limit asks."`
-	Terms []TermsOffer         `json:"terms,omitempty" doc:"The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts."`
+	Terms []TermsOffer         `json:"terms,omitempty" doc:"The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow."`
 }
 
 // ParkingScope counts the sites a motorway's parking list keeps over every

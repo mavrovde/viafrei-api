@@ -67,6 +67,7 @@ func (s *Service) MotorwayPlaces(ctx context.Context, key access.Record, road st
 	if len(read.Places) > 0 {
 		credited = append(credited, places.KreisFamily, CorridorFamily)
 	}
+	using := slices.Clone(credited)
 	if judged {
 		consulted, err := s.consultedIn(ctx, provenance.DatasetRoadEvents, fams.Roads)
 		if err != nil {
@@ -80,7 +81,7 @@ func (s *Service) MotorwayPlaces(ctx context.Context, key access.Record, road st
 	}
 	slices.Sort(credited)
 	credited = slices.Compact(credited)
-	attributed, err := s.attributed(ctx, credited)
+	attributed, err := s.attributedUsing(ctx, credited, using)
 	if err != nil {
 		return PlacesAlongAnswer{}, err
 	}

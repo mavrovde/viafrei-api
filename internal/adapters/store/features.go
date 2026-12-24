@@ -410,8 +410,33 @@ func parkingWhere(q parking.Query) (where, order string) {
 	if q.Road == "" {
 		return `$9 = '' and st_dwithin(` + parkingLocation + `::geography, here.g, $5) and ` + filters, `8, f.facility_id`
 	}
-	return `$5 >= 0 and f.tbl = 'p' and (f.road = $9 or f.raw_id = any(array(
-    select x.id ` + parkingCorridorPairs("$10") + `))) and ` + filters, `f.name nulls last, f.facility_id`
+	return `$5 >= 0 and f.tbl in ('p', 'sid') and (f.road = $9 or ` + parkingCorridorIDs("$10") + `) and ` + filters, `f.name nulls last, f.facility_id`
+}
+
+// parkingCorridorIDs is whether the facility f lies in the corridor of the
+// road's line (the parameter line): one of the platform's own table
+// (parkingCorridorPairs), or one only the SID's static offer carries
+// (parkingCorridorSID), which has no road of its own (#562). Both tables
+// number their facilities from one sequence, so an id names one of them.
+func parkingCorridorIDs(line string) string {
+	return `f.raw_id = any(array(
+    select x.id ` + parkingCorridorPairs(line) + `)) or f.raw_id = any(array(
+    select x.id ` + parkingCorridorSID(line) + `))`
+}
+
+// parkingCorridorSID is the from of the pairs of the line's points (d) with
+// the SID's own facilities (x, its point g) within CorridorM of them. Their
+// table has no index by location, so the few in a box around the line are
+// taken first and only those in a box around a point are measured (0.03
+// degrees is more than CorridorM anywhere in Germany): one distance to all
+// the points together took 70 ms for 100 sites, and the line parsed anew for
+// every site 40 ms.
+func parkingCorridorSID(line string) string {
+	return `from (select x.id, x.p, x.p::geography g
+       from (select x.id, ` + strings.Replace(parkingLocation, "f.", "x.", 1) + ` p from parking_facilities_sid x where x.closed_at is null) x
+      where x.p && (select st_expand(` + line + `::text::geometry, 0.03)) offset 0) x
+    join (select d.geom::geography g, st_expand(d.geom, 0.03) box from st_dumppoints(` + line + `::text::geometry) d offset 0) d
+      on x.p && d.box and st_dwithin(x.g, d.g, ` + strconv.Itoa(parking.CorridorM) + `)`
 }
 
 // parkingCorridorPairs is the from of the corridor's pairs over the road's
@@ -443,6 +468,10 @@ func parkingCorridorNear(points string) string {
 near as materialized (
   select x.id, min(st_distance(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, d.geom::geography)) dist
   ` + parkingCorridorPairs("$12") + points + `
+  group by x.id
+  union all
+  select x.id, min(st_distance(x.g, d.g))
+  ` + parkingCorridorSID("$12") + `
   group by x.id)`
 }
 
@@ -570,8 +599,7 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
 		// sites no point of the line ($12) is near first, then the nearest,
 		// both read from the corridor's distances (parkingCorridorNear).
-		corridor := `f.raw_id = any(array(
-    select x.id ` + parkingCorridorPairs("$12") + `))`
+		corridor := parkingCorridorIDs("$12")
 		here, listWhere = parkingHere+parkingCorridorNear(""), swapOnce(listWhere, corridor, `f.raw_id = any(array(select n.id from near n))`)
 		name, order = "corridor", `(select n.dist from near n where n.id = f.raw_id) nulls first, f.raw_id`
 	}
@@ -661,15 +689,14 @@ var (
 )
 
 // parkingScopeStatement counts what the road's list (parkingRoad) keeps
-// over every page, with its arguments but the limit, whose place the gated
-// families ($11) take: the sites, those without a report of free spaces
-// (none read, or one that states none), and those of a family not gated
+// over every page, with its arguments but the limit ($11): the sites, and
+// those without a report of free spaces (none read, or one that states none)
 // (#319). It reads the list's own rows: the same filters, the same report
 // of each site, no order and no limit.
 func parkingScopeStatement() stmt {
 	where, _ := parkingWhere(parking.Query{Road: "road"})
 	sql := parkingHere + `
-select count(*)::int, (count(*) filter (where o.free_spaces is null or not ` + parkingDisclosed("$13") + `))::int, (count(*) filter (where f.source_feed <> all($11)))::int
+select count(*)::int, (count(*) filter (where o.free_spaces is null or not ` + parkingDisclosed("$13") + `))::int
 from ` + parkingFacilities + ` f
 cross join here
 left join lateral (
@@ -683,17 +710,17 @@ where f.closed_at is null and f.geom is not null
   and ($6 <= 0 or (` + parkingDisclosed("$13") + ` and o.free_spaces >= $6 and (
         select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
         from (` + parkingStale + `) s)))`
-	t := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "text[]", "text", "text[]"}
+	sql = renumbered(sql, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13})
+	t := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "text", "text[]"}
 	return named("api_parking_road_scope", opaqued(sql, t...), t...)
 }
 
 // ParkingRoadScope counts the sites q's road list keeps over every page
 // (parking.Scope): the sites of the families listed, those without a report
-// of free spaces read from the families occupancy, and those of a family
-// not in gated. A site whose report is read from a family whose terms are
+// of free spaces read from the families occupancy. A site whose report is read from a family whose terms are
 // not accepted (absent from occupancy) is read without one, so the count
 // reveals nothing the terms hold back.
-func (s *Store) ParkingRoadScope(ctx context.Context, q parking.Query, listed, occupancy, gated []string, now time.Time) (parking.Scope, error) {
+func (s *Store) ParkingRoadScope(ctx context.Context, q parking.Query, listed, occupancy []string, now time.Time) (parking.Scope, error) {
 	shapes, err := s.roadShapes(ctx)
 	if err != nil {
 		return parking.Scope{}, err
@@ -702,7 +729,7 @@ func (s *Store) ParkingRoadScope(ctx context.Context, q parking.Query, listed, o
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Scope, error) {
 		var v parking.Scope
 		err := runRow(ctx, tx, parkingRoadScope, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now,
-			parkingKind(q), parkingAmenities(q), q.Road, gated, line, parkingWithheld(q)).Scan(&v.Sites, &v.WithoutOccupancy, &v.Ungated)
+			parkingKind(q), parkingAmenities(q), q.Road, line, parkingWithheld(q)).Scan(&v.Sites, &v.WithoutOccupancy)
 		return v, err
 	})
 }
@@ -903,6 +930,8 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 // index path (the ring's index, the site's key), each run only when $14
 // asks for it: $14 is read opaque, so its test is a one-time filter of its
 // branch in the one generic plan, and the branch not asked is never run.
+// The ring tests every site of a city, so its families (familiesOnce's fams)
+// are looked up in a hash, where an array was compared name by name (#566).
 // The ring is read once (ring), with only what its filters and its order
 // need, for both the kept sites and the total in the radius; only the kept
 // sites are then read whole, by their key (#337 AC2: on prod 20 ms for
@@ -932,7 +961,7 @@ pairs as materialized (
 ring as materialized (
   select c.source_feed, c.origin_key, c.access, c.operator_name, c.geom <-> here.g d
   from ` + chargingSiteRows + ` c, here
-  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+  where (c.source_feed in (select unnest(fm.f) from fams fm)) is true
     and st_dwithin(c.geom, here.g, $4) and $14::text = ''),
 near as (
 (
@@ -1099,7 +1128,7 @@ func fromFams(q string) string {
 //nolint:misspell // materialized is the SQL keyword
 func familiesOnce(q string) string {
 	return strings.Replace(fromFams(q), "with here as (",
-		"with fams as materialized (select ("+ruledFamilies("$3")+")::text[] f),\nhere as (", 1)
+		"with fams as materialized (select ("+ruledFamiliesOnce("$3")+")::text[] f),\nhere as (", 1)
 }
 
 // chargeStatusKeys are the keys a point p's status reports are filed under,

@@ -12,8 +12,10 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // circles is a store of parking lists that answers each ask by its circle.
@@ -23,21 +25,22 @@ type circles struct {
 	near     func(q parking.Query) parking.Near
 	together [][]parking.Query
 	listed   [][]string
+	reports  [][]string
 	alone    []parking.Query
 	families []parking.Query
 	err      []error
 	wait     time.Duration
 }
 
-func (c *circles) ParkingNear(_ context.Context, q parking.Query, _, _ []string, _ time.Time) ([]parking.Site, bool, *time.Time, error) {
+func (c *circles) ParkingNear(_ context.Context, q parking.Query, listed, _ []string, _ time.Time) ([]parking.Site, bool, *time.Time, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.alone = append(c.alone, q)
 	n := c.near(q)
-	return n.Sites, n.More, n.Next, nil
+	return askedOf(n.Sites, q, listed), n.More, n.Next, nil
 }
 
-func (c *circles) ParkingCircles(ctx context.Context, qs []parking.Query, listed, _ []string, _ time.Time) ([]parking.Near, error) {
+func (c *circles) ParkingCircles(ctx context.Context, qs []parking.Query, listed, reports []string, _ time.Time) ([]parking.Near, error) {
 	select {
 	case <-time.After(c.wait):
 	case <-ctx.Done():
@@ -46,6 +49,7 @@ func (c *circles) ParkingCircles(ctx context.Context, qs []parking.Query, listed
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.together, c.listed = append(c.together, qs), append(c.listed, listed)
+	c.reports = append(c.reports, reports)
 	if len(c.err) > 0 {
 		err := c.err[0]
 		if c.err = c.err[1:]; err != nil {
@@ -209,14 +213,14 @@ func TestTheParkingListsWaitForTheirOneRead(t *testing.T) {
 // Lists of other families than the read's are read again.
 func TestTheParkingListsOfOtherFamiliesAreReadAgain(t *testing.T) {
 	c := &circles{fake: &fake{}, near: byRadius}
-	ctx := features.WithParkingTogether(context.Background(), cardAsks...)
+	ctx := access.WithAccepted(features.WithParkingTogether(context.Background(), cardAsks...), []string{"p2-terms-1"})
 	for _, k := range []access.Record{parkKey, ownKey("commercial", allScopes, everything...), ownKey("commercial", allScopes, everything...)} {
 		if _, err := c.service().Parking(ctx, k, cardAsks[0]); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(c.listed) != 2 || slices.Equal(c.listed[0], c.listed[1]) {
-		t.Errorf("read of %v", c.listed)
+	if len(c.reports) != 2 || slices.Equal(c.reports[0], c.reports[1]) {
+		t.Errorf("read of %v", c.reports)
 	}
 }
 
@@ -231,7 +235,7 @@ func TestTheParkingListsOfOtherWithheldFamiliesAreReadAgain(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(c.together) != 2 || !slices.Equal(c.listed[0], c.listed[1]) || len(c.together[0][0].Withheld) == 0 || len(c.together[1][0].Withheld) != 0 {
+	if len(c.together) != 2 || !slices.Equal(c.reports[0], c.reports[1]) || len(c.together[0][0].Withheld) == 0 || len(c.together[1][0].Withheld) != 0 {
 		t.Errorf("read of %v as %+v", c.listed, c.together)
 	}
 }
@@ -270,7 +274,11 @@ func TestTheCoverageOfAWholeListIsNotReadAgain(t *testing.T) {
 		"filtered":                   {parking.Query{Limit: 3, FreeMin: 1}, parking.Near{}, []string{""}, []string{"p1"}},
 	} {
 		p := &circles{fake: &fake{}, near: func(parking.Query) parking.Near { return c.read }}
-		a, err := p.service().Parking(context.Background(), parkKey, c.q)
+		k := parkKey
+		if len(c.read.Sites) > 0 { // a gated family's site is read for one of our own keys alone
+			k = ownKey("commercial", allScopes, everything...)
+		}
+		a, err := p.service().Parking(context.Background(), k, c.q)
 		var kinds []string
 		for _, q := range p.families {
 			if q.Limit != 37 || q.FreeMin != 0 {
@@ -278,7 +286,7 @@ func TestTheCoverageOfAWholeListIsNotReadAgain(t *testing.T) {
 			}
 			kinds = append(kinds, q.Kind)
 		}
-		if err != nil || len(a.Items) != 0 || !slices.Equal(kinds, c.kinds) || !slices.Equal(names(a.Families), c.want) || len(p.alone) != 1 {
+		if err != nil || len(a.Items) != 0 || !slices.Equal(kinds, c.kinds) || !slices.Equal(names(a.Families), c.want) || len(p.alone) != 1+min(len(c.read.Sites), 1) {
 			t.Errorf("%s: %v %v, coverage of %q, want %v of %q (%d lists)", name, names(a.Families), err, kinds, c.want, c.kinds, len(p.alone))
 		}
 	}
@@ -290,17 +298,20 @@ func TestTheCoverageOfAWholeListTakesTheScansSites(t *testing.T) {
 	for _, before := range []int{36, 37} {
 		sites := make([]parking.Site, before, before+1)
 		for i := range sites {
-			sites[i] = parking.Site{ID: "g", Family: "p2"}
+			sites[i] = parking.Site{ID: "g", Family: "p2", Location: cardAt}
 		}
 		// A regional register's site outside its own Land is not listed, and
-		// its family is credited all the same.
+		// its family is credited all the same, but one's whose terms a
+		// person must accept: that takes a place of the scan alone.
 		sites = append(sites, parking.Site{ID: "a", Family: "park_nrw_pr", Location: cardAt})
 		reg := []access.Terms{
 			{Family: "p2", Domain: "parking", UseClasses: all, AcceptanceRequired: true, Version: "p2-terms-1"},
 			{Family: "park_nrw_pr", Domain: "parking", UseClasses: all, Version: "v1"},
 		}
+		was := answers.Use(answerseed.Set(answers.Registered{Source: "p2", Answers: []byte(`{"land": "05"}`)}))
 		p := &circles{fake: &fake{reg: reg, lands: map[geo.Point]string{cardAt: "08"}}, near: func(parking.Query) parking.Near { return parking.Near{Sites: sites} }}
-		a, err := p.service().Parking(context.Background(), ownKey("commercial", allScopes, "p2", "park_nrw_pr"), parking.Query{Limit: 50})
+		a, err := p.service().Parking(access.WithAccepted(context.Background(), []string{"p2-terms-1"}), ownKey("commercial", allScopes, "p2", "park_nrw_pr"), parking.Query{Limit: 50})
+		answers.Use(was)
 		var want []string
 		if before == 36 {
 			want = []string{"park_nrw_pr"}

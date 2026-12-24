@@ -18,7 +18,9 @@ func legacyParkingWhere(q parking.Query) (where, order string) {
 	if q.Road == "" {
 		return `$9 = '' and st_dwithin(f.location::geography, here.g, $5) and ` + filters, `8, f.facility_id`
 	}
-	return `$5::float8 >= 0 and f.facility_id like 'p:%' and (f.road_ref = $9 or exists (
+	// Since #562 a road's sites are those of the SID's static offer too, which
+	// carry a position and no road: the corridor alone finds them.
+	return `$5::float8 >= 0 and (f.facility_id like 'p:%' or f.facility_id like 'sid:%') and (f.road_ref = $9 or exists (
     select 1 from st_dumppoints($10::text::geometry) d
     where st_dwithin(f.location::geography, d.geom::geography, ` + strconv.Itoa(parking.CorridorM) + `))) and ` + filters, `f.name nulls last, f.facility_id`
 }

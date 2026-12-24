@@ -128,6 +128,16 @@ type Twin struct {
 	SameNameWithinM float64 `json:"same_name_within_m"`
 }
 
+// Statement is what a source says of its own data, which every answer that
+// uses it gives beside it: where it records little, say, so that no entry is
+// no all-clear. Text is German; Area the official key of the Land, the Kreis
+// or the Gemeinde it is of (2, 5 or 8 digits), for an answer about a place
+// there that lists no row of the source; empty when it is of none.
+type Statement struct {
+	Text string `json:"text"`
+	Area string `json:"area"`
+}
+
 // Facts are how one source is answered.
 type Facts struct {
 	Rank int
@@ -202,6 +212,7 @@ type Facts struct {
 	// ViewURL is the publisher's own page on which its images are seen.
 	ViewURL   string
 	NameIsKey bool
+	Statement Statement
 }
 
 // LampRole reports whether a lamp rests on a source of this role: when its
@@ -278,6 +289,7 @@ func oneOf(all ...string) func(string) bool {
 }
 
 var (
+	areaKey  = regexp.MustCompile(`^(0[1-9]|1[0-6])([0-9]{3}([0-9]{3})?)?$`)
 	landKey  = regexp.MustCompile(`^(0[1-9]|1[0-6])$`)
 	roles    = []string{"client", "contractor", "responsible", "requester"}
 	planAsks = []string{PlannedMotorway, PlannedFederal, PlannedState, PlannedLand, PlannedPlace}
@@ -361,6 +373,9 @@ func Read(source string, object []byte) (Facts, []string) {
 	take(r, "streets_named", &f.StreetsNamed, false, nil)
 	take(r, "name_is_key", &f.NameIsKey, false, nil)
 	take(r, "view_url", &f.ViewURL, "", func(v string) bool { return strings.HasPrefix(v, "https://") })
+	take(r, "statement", &f.Statement, Statement{}, func(v Statement) bool {
+		return strings.TrimSpace(v.Text) != "" && (v.Area == "" || areaKey.MatchString(v.Area))
+	})
 	for name := range r.fields {
 		if !r.known[name] {
 			r.wrong = append(r.wrong, name)

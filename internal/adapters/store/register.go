@@ -218,7 +218,9 @@ func keepEvery(ctx context.Context, ttl time.Duration, step func(context.Context
 		}()
 		return step(ctx)
 	}
-	for {
+	// The end is looked for before every step: of an end and a due tick a
+	// select takes either.
+	for ctx.Err() == nil {
 		err := safeStep()
 		if rp, ok := errors.AsType[*ReadPanic](err); ok {
 			log.Error(warn, "panic", rp.Value, "stack", string(rp.Stack))
@@ -227,7 +229,6 @@ func keepEvery(ctx context.Context, ttl time.Duration, step func(context.Context
 		}
 		select {
 		case <-ctx.Done():
-			return
 		case <-tick.C:
 		}
 	}

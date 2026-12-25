@@ -16,10 +16,15 @@ import (
 func TestAReadOfATableOfOneSourceAsksForItFirst(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
 	checked := 0
-	for _, s := range namedList() {
-		for _, table := range oneSource {
+	named := namedList()
+	for _, table := range oneSource {
+		read := regexp.MustCompile(`(?:from|join) ` + table + `\b(?: (\w+))?`)
+		for _, s := range named {
+			if !strings.Contains(s.SQL, table) {
+				continue
+			}
 			aliases := map[string]bool{}
-			for _, m := range regexp.MustCompile(`(?:from|join) `+table+`\b(?: (\w+))?`).FindAllStringSubmatch(s.SQL, -1) {
+			for _, m := range read.FindAllStringSubmatch(s.SQL, -1) {
 				if m[1] != "z" { // sourceOfTable's own
 					aliases[m[1]] = true
 				}

@@ -316,17 +316,37 @@ func TestTicketsLand(t *testing.T) {
 	}
 }
 
-// Keep asks on its own and ends with its context.
+// lines tells of each line of a log: a send waits for its reader until the test ends.
+type lines struct {
+	ctx context.Context
+	c   chan string
+}
+
+func (l lines) Write(p []byte) (int, error) {
+	select {
+	case l.c <- string(p):
+	case <-l.ctx.Done():
+	}
+	return len(p), nil
+}
+
+// Keep asks and logs its counts on its own, and ends with its context.
 func TestKeepAsksUntilItEnds(t *testing.T) {
 	set := testSettings
 	set.Poll, set.StatsEvery = time.Millisecond, time.Millisecond
 	s, _, _, _ := service(t, set)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	log := lines{ctx, make(chan string)}
+	s.log = slog.New(slog.NewTextHandler(log, nil))
 	done := make(chan struct{})
 	go func() { s.Keep(ctx); close(done) }()
-	for end := time.Now().Add(5 * time.Second); s.Mark() == 0; time.Sleep(time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("never asked")
+	for asked, counted := false, false; !asked || !counted; asked = s.Mark() > 0 {
+		select {
+		case line := <-log.c:
+			counted = counted || strings.Contains(line, "kind=translation_service_stats")
+		case <-ctx.Done():
+			t.Fatalf("asked %v, counted %v", asked, counted)
 		}
 	}
 	cancel()

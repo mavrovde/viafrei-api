@@ -13,7 +13,7 @@ printf '%s\n' "$*" >> "$T/calls"
 # The answer of a file, through the script's own filter.
 filtered() { while [[ $1 != --jq ]]; do shift; done; jq -r "$2" "$T/$file"; }
 case "$*" in
-  *"/runs?branch=main&status=completed&per_page=1 "*) [[ -z ${NIGHT_FAILS:-} ]] || exit 1; file=night.json; filtered "$@" ;;
+  *"/runs?branch=main&status=completed&per_page=100 "*) [[ -z ${NIGHT_FAILS:-} ]] || exit 1; file=night.json; filtered "$@" ;;
   *"/runs/88/jobs?per_page"*) [[ -z ${NIGHT_JOBS_FAIL:-} ]] || exit 1; file=jobs.json; filtered "$@" ;;
   *"/runs?head_sha="*) [[ -z ${GREEN_FAILS:-} ]] || exit 1; echo "${GREEN-0}" ;;
   *"/jobs?per_page"*) [[ -z ${JOBS_FAIL:-} ]] || exit 1; echo "- Mutation / Mutation shard (7): failure" ;;
@@ -39,7 +39,7 @@ grep -qF 'assignees[]=somebody' "$T/calls" && grep -q -- '-F milestone=9 ' "$T/c
 grep -q 'actions/runs/77' "$T/calls" && grep -q 'Mutation shard (7): failure' "$T/calls"; check "…and names the run and the job" $?
 grep -q 'creator=github-actions%5Bbot%5D' "$T/calls"; check "…asked for the workflow's own issues alone" $?
 NO_MILESTONE=1 run report; r=$?; [[ $r = 0 ]] && tail -n 1 "$T/out" | grep -q issues/1; check "a milestone GitHub refuses: opened without it" $?
-MS= run report; r=$?; [[ $r = 0 ]] && ! grep -q -- "milestone=" "$T/calls"; check "no milestone named: without one" $?
+MS='' run report; r=$?; [[ $r = 0 ]] && ! grep -q -- "milestone=" "$T/calls"; check "no milestone named: without one" $?
 OPEN=$'41\n52\n' run report; r=$?; [[ $r = 0 ]] && grep -q 'repos/o/r/issues/41/comments -f body=' "$T/calls" && ! grep -q 'title=' "$T/calls"; check "an open issue is commented, no second one opened" $?
 printf 'SURVIVED a.ts:1\n' > "$T/report.md"
 REPORT="$T/report.md" run report; grep -q 'SURVIVED a.ts:1' "$T/calls"; check "the report's head is in it" $?
@@ -51,11 +51,17 @@ WRITE_FAILS=1 run report; [[ $? = 1 ]]; check "an issue GitHub refuses is red" $
 OPEN=41 WRITE_FAILS=1 run report; [[ $? = 1 ]]; check "a comment GitHub refuses is red" $?
 # night CONCLUSION HOURS [CONCLUSION OF THE REPORT JOB]: the newest completed run on main.
 night() {
-  jq -n --arg c "$1" --argjson h "$2" '{total_count: 1, workflow_runs: [{id: 88, conclusion: $c, created_at: (now - $h * 3600 | floor | todateiso8601)}]}' > "$T/night.json"
+  jq -n --arg c "$1" --argjson h "$2" '{total_count: 1, workflow_runs: [{id: 88, event: "schedule", conclusion: $c, created_at: (now - $h * 3600 | floor | todateiso8601)}]}' > "$T/night.json"
   jq -n --arg r "${3:-skipped}" '{jobs: [{name: "Mutation / Mutation testing", conclusion: "failure"}, {name: "Report a red night", conclusion: $r}]}' > "$T/jobs.json"
 }
+# A pull request's run in front of the night: another one's green run, listed under branch=main.
+foreign() { jq --argjson only "$1" '.workflow_runs = [{id: 99, event: "pull_request", conclusion: "success", created_at: (now | floor | todateiso8601)}] + (if $only then [] else .workflow_runs end)' "$T/night.json" > "$T/n" && mv "$T/n" "$T/night.json"; }
 refused() { [[ $1 = 1 ]] && grep -q '^::error::' "$T/out" && grep -q "$2" "$T/out"; }
 grep -q '^    name: Report a red night$' "$here/../.github/workflows/mutation-nightly.yml" && grep -q "^REPORT_JOB='Report a red night' " "$S"; check "the workflow's report job has the name the script asks for" $?
+night success 1; foreign true
+run clear; r=$?; refused $r 'has no completed run there'; check "a pull request's green run is no night" $?
+night success 49; foreign false
+run clear; r=$?; refused $r '49 hours old'; check "…and does not make an old night fresh" $?
 night success 47
 run clear; r=$?; [[ $r = 0 ]] && grep -q 'issues?state=open&creator=github-actions%5Bbot%5D' "$T/calls" && ! grep -q -- ' -f ' "$T/calls"; check "no open issue: a release goes on, and nothing is written" $?
 OPEN=$'41\n' run clear; r=$?; [[ $r = 1 ]] && grep -q 'issue #41 is open' "$T/out"; check "an open one: refused, with its number" $?
@@ -74,7 +80,7 @@ OPEN=$'41\n' run clear; refused $? 'issue #41 is open'; check "...its issue open
 NIGHT_JOBS_FAIL=1 run clear; refused $? 'jobs of the red run 88.*could not be read'; check "jobs of a red night that cannot be read: refused" $?
 NIGHT_FAILS=1 run clear; refused $? 'newest run.*could not be read'; check "runs that cannot be read: refused" $?
 echo '{"message":"Not Found"}' > "$T/night.json"; run clear; refused $? 'newest run.*could not be read'; check "an answer without runs is not read as none: refused" $?
-echo '{"workflow_runs":[{"id":88,"conclusion":"success"}]}' > "$T/night.json"; run clear; refused $? 'newest run.*could not be read'; check "a run without its time: refused" $?
+echo '{"workflow_runs":[{"id": 88, "event": "schedule", "conclusion":"success"}]}' > "$T/night.json"; run clear; refused $? 'newest run.*could not be read'; check "a run without its time: refused" $?
 run other; [[ $? = 2 && ! -s $T/calls ]]; check "another word is a wrong call" $?
 
 echo "mutation-night.test.sh: $pass passed, $fail failed"

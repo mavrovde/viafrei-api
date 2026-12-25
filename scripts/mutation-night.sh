@@ -60,9 +60,10 @@ clear() {
   local again="Start one by hand, gh workflow run $WORKFLOW --ref main, and when it has ended start this job again"
   local newest id conclusion created hours reported issue
   [[ $NIGHT_MAX_AGE_HOURS =~ ^[1-9][0-9]{0,3}$ ]] || { echo "NIGHT_MAX_AGE_HOURS is a number of hours, not '$NIGHT_MAX_AGE_HOURS'" >&2; exit 2; }
-  # The run before the issue: a night that ends red in between has opened its issue by then.
-  newest=$("$GH" api "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs?branch=main&status=completed&per_page=1" \
-    --jq 'if (.workflow_runs | type) != "array" then "unreadable" elif .workflow_runs == [] then "none" else .workflow_runs[0] | "\(.id) \(.conclusion) \(.created_at | fromdateiso8601)" end') || newest=unreadable
+  # The run before the issue: a night that ends red in between has opened its issue by then. Only a night of this
+  # repository counts: a pull request from a fork's own main is listed under branch=main too.
+  newest=$("$GH" api "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs?branch=main&status=completed&per_page=100" \
+    --jq 'if (.workflow_runs | type) != "array" then "unreadable" else [.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")] | if . == [] then "none" else .[0] | "\(.id) \(.conclusion) \(.created_at | fromdateiso8601)" end end') || newest=unreadable
   [[ $newest != none ]] || refuse "every mutant has never been judged on main: $WORKFLOW has no completed run there, so nobody knows what the mutants say of main. $again"
   [[ $newest =~ ^[0-9]+\ [a-z_]+\ [0-9]+$ ]] || refuse "the newest run of $WORKFLOW on main could not be read, so nobody knows what the mutants say of main: no release goes on; start this job again"
   read -r id conclusion created <<<"$newest"

@@ -335,14 +335,29 @@ func behaviours() map[string]behaviour {
 				"VFAPI_TRANSLATION_WRITER_CONNECTION_SHARE=" + strconv.Itoa(c.Translation.WriterConnectionShare)}})
 			return fmt.Sprint(err == nil)
 		}},
-		"translation.workers":               {"2", translationFill},
-		"translation.name_street_m":         {"300", translationFill},
-		"translation.name_place_m":          {"5000", translationFill},
-		"translation.oldest_every":          {"3", translationFill},
-		"translation.run_most":              {"20", translationFill},
-		"translation.queue_max":             {"50", translationFill},
-		"translation.failure_cool":          {"2h", translationFill},
-		"translation.refused_cool":          {"48h", translationFill},
+		"translation.workers":       {"2", translationFill},
+		"translation.name_street_m": {"300", translationFill},
+		"translation.name_place_m":  {"5000", translationFill},
+		"translation.oldest_every":  {"3", translationFill},
+		"translation.run_most":      {"20", translationFill},
+		"translation.queue_max":     {"50", translationFill},
+		"translation.failure_cool":  {"2h", translationFill},
+		"translation.refused_cool":  {"48h", translationFill},
+		"translation.service_url": {"http://translation.test", func(_ *testing.T, c *config.Config) string {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			return fmt.Sprint(wire.TranslationService(ctx, c, slog.New(slog.DiscardHandler)) != nil)
+		}},
+		"translation.service_budget":        {"100ms", translationService},
+		"translation.service_timeout":       {"300ms", translationService},
+		"translation.service_early_timeout": {"10s", translationService},
+		"translation.service_failures":      {"3", translationService},
+		"translation.service_pause":         {"30s", translationService},
+		"translation.service_poll":          {"2s", translationService},
+		"translation.service_texts_max":     {"100", translationService},
+		"translation.service_text_max":      {"1000", translationService},
+		"translation.service_body_max":      {"4096", translationService},
+		"translation.service_tickets_max":   {"50", translationService},
 		"translation.length_factor":         {"3", translationLength},
 		"translation.length_extra":          {"40", translationLength},
 		"translation.retry_cool":            {"30s", translationFill},
@@ -802,6 +817,10 @@ func translationPool(t *testing.T, c *config.Config) string {
 // translationFill is the fill's queue settings.
 func translationFill(_ *testing.T, c *config.Config) string {
 	return fmt.Sprintf("%+v", wire.TranslationSettings(c))
+}
+
+func translationService(_ *testing.T, c *config.Config) string {
+	return fmt.Sprintf("%+v", wire.ServiceSettings(c))
 }
 
 // translationLength is the limit of a translation's length where it is stored

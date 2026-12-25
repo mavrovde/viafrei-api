@@ -94,7 +94,7 @@ type KeyReader interface {
 // key id (the site's), read anew each time. It returns at once when the pass
 // is off, no fill runs here or no key is named.
 func (s *Service) KeepEarly(ctx context.Context, keys KeyReader, id string) {
-	if s.set.Early.Languages == 0 || s.repos.TranslationFill == nil || s.repos.Translations == nil {
+	if s.set.Early.Languages == 0 || s.repos.TranslationFill == nil && s.repos.TranslationService == nil || s.repos.Translations == nil {
 		return
 	}
 	if id == "" {
@@ -120,7 +120,7 @@ func (s *Service) KeepEarly(ctx context.Context, keys KeyReader, id string) {
 func (s *Service) earlyOnce(ctx context.Context, keys KeyReader, id string) {
 	defer func() {
 		if p := recover(); p != nil {
-			s.repos.TranslationFill.Early(nil, nil)
+			s.takeBack(ctx)
 			s.log.Error("the pass over the new messages panicked", "kind", "translation_early_failed", "panic", p, "stack", string(debug.Stack()))
 		}
 	}()
@@ -130,9 +130,18 @@ func (s *Service) earlyOnce(ctx context.Context, keys KeyReader, id string) {
 		err = s.EarlyPass(access.WithAudience(ctx, key.Audience), key)
 	}
 	if err != nil {
-		s.repos.TranslationFill.Early(nil, nil)
+		s.takeBack(ctx)
 		s.log.Warn("the new messages were not read: none is translated before it is shown until the next pass", "kind", "translation_early_failed", "err", err.Error())
 	}
+}
+
+// takeBack takes back what the pass before handed over.
+func (s *Service) takeBack(ctx context.Context) {
+	if s.repos.TranslationService != nil {
+		s.earlyByService(ctx, nil)
+		return
+	}
+	s.repos.TranslationFill.Early(nil, nil)
 }
 
 // EarlyPass hands the fill the sentences of the new messages the cache does
@@ -144,10 +153,15 @@ func (s *Service) earlyOnce(ctx context.Context, keys KeyReader, id string) {
 // asks, is not handed over. What is handed over takes the place of what was
 // before, so a message that ended, or a source held since, is not asked. A
 // page of a place whose own name stands in a message masks that name too,
-// and asks for the sentence itself.
+// and asks for the sentence itself. A translation service is handed the
+// messages whole, and chooses the languages.
 func (s *Service) EarlyPass(ctx context.Context, key access.Record) error {
 	fill, set := s.repos.TranslationFill, s.set.Early
+	service := s.repos.TranslationService != nil
 	langs := s.readers.most()
+	if service {
+		langs = []string{"en"} // any: it only says that translations are asked
+	}
 	if len(langs) == 0 {
 		fill.Early(nil, nil)
 		return nil
@@ -166,6 +180,10 @@ func (s *Service) EarlyPass(ctx context.Context, key access.Record) error {
 	for i := 0; i < len(msgs); i += most {
 		j := min(i+most, len(msgs))
 		s.streetsAt(ctx, asks[i:j], msgs[i:j])
+	}
+	if service {
+		s.earlyByService(ctx, msgs)
+		return nil
 	}
 	settled := map[string]bool{}
 	var jobs []translation.Job

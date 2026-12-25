@@ -446,6 +446,9 @@ func crossFieldTiers(c *Config) Errors {
 	// A rollout runs the new pod beside the old one: both pools fit in the
 	// role's limit, and both writer pools in the API's share of the
 	// translation writer's.
+	if c.Translation.ServiceTimeout <= c.Translation.ServiceBudget {
+		out = append(out, fmt.Sprintf("translation.service_timeout: %s is not more than translation.service_budget %s", c.Translation.ServiceTimeout, c.Translation.ServiceBudget))
+	}
 	if 2*c.Translation.WriterPoolMax > c.Translation.WriterConnectionShare {
 		out = append(out, fmt.Sprintf("translation.writer_pool_max: %d is more than half of translation.writer_connection_share %d (a rollout runs two pods)", c.Translation.WriterPoolMax, c.Translation.WriterConnectionShare))
 	}

@@ -122,7 +122,10 @@ type Repositories struct {
 	// TranslationFill is the background fill; nil: none runs here, a
 	// message not cached is answered German-only (state none).
 	TranslationFill TranslationFill
-	Charging        Charging
+	// TranslationService is the translation service; nil: the messages are
+	// translated here, by the cache and the fill.
+	TranslationService TranslationService
+	Charging           Charging
 	// ChargingPlaces is the place-grouped charging read.
 	ChargingPlaces ChargingPlaces
 	Parking        Parking

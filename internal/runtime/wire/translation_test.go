@@ -54,10 +54,30 @@ func TestTheFillRunsOnlyWithATranslatorAndTheWriter(t *testing.T) {
 		t.Fatalf("a bad writer URL: %v", err)
 	}
 	cfg.Translation.WriterURL = config.NewSecret("postgres://w:hidden@127.0.0.1:1/db")
+	cfg.Translation.ServiceURL = "http://translation.invalid"
+	if q, _, err := wire.TranslationFill(ctx, cfg, nil, slog.Default()); q != nil || err != nil {
+		t.Fatalf("beside the translation service: %v %v", q, err)
+	}
+	cfg.Translation.ServiceURL = ""
 	q, closeFill, err := wire.TranslationFill(ctx, cfg, nil, slog.Default())
 	if q == nil || err != nil {
 		t.Fatalf("on: %v %v", q, err)
 	}
 	cancel()
 	closeFill()
+}
+
+// No translation service is asked by default; with its URL set there is one,
+// though nothing answers there: the start waits for no answer (#558 D2).
+func TestTheTranslationServiceIsOffByDefault(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cfg := config.Defaults()
+	if s := wire.TranslationService(ctx, cfg, slog.Default()); s != nil {
+		t.Fatalf("on: %v", s)
+	}
+	cfg.Translation.ServiceURL = "http://translation.invalid"
+	if s := wire.TranslationService(ctx, cfg, slog.Default()); s == nil || s.Mark() != 0 {
+		t.Fatalf("off: %v", s)
+	}
 }

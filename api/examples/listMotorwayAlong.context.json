@@ -36,6 +36,8 @@
             },
             "distanceM": 100,
             "publishedSeenAt": "2026-03-29T00:00:00Z",
+            "lastReadAt": "2026-03-29T00:00:00Z",
+            "providerUpdatedAt": "2026-02-14T00:00:00Z",
             "junction": {
               "id": "58:1:1001",
               "number": "1",
@@ -116,6 +118,8 @@
             },
             "distanceM": 222,
             "publishedSeenAt": "2026-03-29T00:00:00Z",
+            "lastReadAt": "2026-03-29T00:00:00Z",
+            "providerUpdatedAt": null,
             "junction": {
               "id": "58:1:1001",
               "number": "1",
@@ -140,6 +144,8 @@
             },
             "distanceM": 445,
             "publishedSeenAt": "2026-03-29T00:00:00Z",
+            "lastReadAt": "2026-03-29T00:00:00Z",
+            "providerUpdatedAt": null,
             "junction": {
               "id": "58:1:1001",
               "number": "1",

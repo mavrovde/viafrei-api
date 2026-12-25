@@ -389,3 +389,23 @@ analysed), so a gate can judge a full scan by the table's rows.
   warm-up counts them. A check that a statement reuses its cached plan
   reads a window that starts after warm-up; after it, `plans` above zero
   for a statement that ran is a re-planning.
+- **A warm-up ends with calls, not with minutes.** Every connection plans a
+  statement six times: five custom plans and the generic one. A statement
+  asked rarely spreads its calls over the pool, so its warm-up lasts until
+  each connection that runs it has run it six times. Measured on prod on
+  2026-12-25 (#566), a window from 4 to 10 minutes after the connections had
+  opened: `api_parking_near_families` 131 plans in 235 calls,
+  `api_feed_check` 132 in 222, `api_parking_road` and
+  `api_parking_next_road` 121 in 203 each. An hour later, on the same
+  connections and with `plan_cache_mode` at `auto`, 205 calls of
+  `api_parking_near_families` and 265 of `api_charging_in_radius` made no
+  plan at all, and over its life the first has 4,197 plans in 126,618 calls
+  (3 %). So a share of plans over a limit is a re-planning only when a second
+  window, later on the same connections, shows it again. A statement that
+  really is planned at every call shows it there too.
+- **Why the service does not plan ahead.** Planning every warmed statement
+  five times as a connection opens would move the same work to the start of
+  every instance, for connections and statements that may never meet. The
+  parameters are read opaque and drifted plans are renewed
+  (`db.plan_history_check`), so nothing plans a settled statement again but
+  a new analysis of a table it reads.

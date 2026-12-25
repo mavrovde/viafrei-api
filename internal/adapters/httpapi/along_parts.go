@@ -117,17 +117,19 @@ type AlongBridges struct {
 // AlongContextItem is one road context feature along the motorway: a
 // border crossing or a signed motorway detour.
 type AlongContextItem struct {
-	SourceFamily string            `json:"sourceFamily"`
-	ID           string            `json:"id" doc:"The publisher's id of the feature."`
-	Variant      *string           `json:"variant" nullable:"true" doc:"The publisher's variant of the kind (a border crossing's class)."`
-	Name         *string           `json:"name" nullable:"true" doc:"Its name in the publisher's words (a detour's route)."`
-	Ref          *string           `json:"ref" nullable:"true" doc:"The road reference the publisher gives it."`
-	Detail       *string           `json:"detail" nullable:"true" doc:"The publisher's note as published."`
-	Facts        map[string]any    `json:"facts" nullable:"true" doc:"The publisher's facts as published (a detour's period, extra distance and time, its limits)."`
-	Location     Position          `json:"location" doc:"The point of the feature nearest the motorway's line."`
-	DistanceM    int               `json:"distanceM" doc:"Its distance from the motorway's line, in metres."`
-	SeenAt       time.Time         `json:"publishedSeenAt" doc:"When the source last published it."`
-	Junction     *MotorwayJunction `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
+	SourceFamily      string            `json:"sourceFamily"`
+	ID                string            `json:"id" doc:"The publisher's id of the feature."`
+	Variant           *string           `json:"variant" nullable:"true" doc:"The publisher's variant of the kind (a border crossing's class)."`
+	Name              *string           `json:"name" nullable:"true" doc:"Its name in the publisher's words (a detour's route)."`
+	Ref               *string           `json:"ref" nullable:"true" doc:"The road reference the publisher gives it."`
+	Detail            *string           `json:"detail" nullable:"true" doc:"The publisher's note as published."`
+	Facts             map[string]any    `json:"facts" nullable:"true" doc:"The publisher's facts as published (a detour's period, extra distance and time, its limits)."`
+	Location          Position          `json:"location" doc:"The point of the feature nearest the motorway's line."`
+	DistanceM         int               `json:"distanceM" doc:"Its distance from the motorway's line, in metres."`
+	SeenAt            time.Time         `json:"publishedSeenAt" doc:"The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt."`
+	LastReadAt        time.Time         `json:"lastReadAt" doc:"When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one)."`
+	ProviderUpdatedAt *time.Time        `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none."`
+	Junction          *MotorwayJunction `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
 }
 
 // AlongBorders is the borders part: the motorway's own border crossings.
@@ -337,7 +339,7 @@ func alongContextItems(items []roads.ContextItem) []AlongContextItem {
 	for i, x := range items {
 		_, j := alongPlace(nil, x.Junction)
 		out[i] = AlongContextItem{SourceFamily: x.Family, ID: x.ID, Variant: x.Variant, Name: x.Name, Ref: x.Ref, Detail: x.Detail, Facts: x.Facts,
-			Location: position(x.At), DistanceM: int(math.Round(x.DistanceM)), SeenAt: x.LastSeenAt.UTC(), Junction: j}
+			Location: position(x.At), DistanceM: int(math.Round(x.DistanceM)), SeenAt: x.LastSeenAt.UTC(), LastReadAt: x.LastSeenAt.UTC(), ProviderUpdatedAt: utc(x.ProviderUpdatedAt), Junction: j}
 	}
 	return out
 }

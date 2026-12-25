@@ -351,10 +351,12 @@ type ContextRow struct {
 	At         geo.Point
 	DistanceM  float64
 	LastSeenAt time.Time
-	Total      int
-	Variants   map[string]int
-	PartsIn    int
-	Flagged    *int
+	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
+	ProviderUpdatedAt *time.Time
+	Total             int
+	Variants          map[string]int
+	PartsIn           int
+	Flagged           *int
 }
 
 // HasOccupancyCaveat reports whether the family's publisher warns about its

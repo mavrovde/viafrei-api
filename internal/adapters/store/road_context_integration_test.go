@@ -32,14 +32,14 @@ var contextNearSeed = []string{
 	   from unnest(array['ctx_near', 'hh_verkehrskameras']) k on conflict (feed_key) do update set cadence_s = 3600, closed_at = null`,
 	`insert into control.feed_state (ledger, key, updated_at, last_success_at) select 'feed', k, now(), now() from unnest(array['ctx_near', 'hh_verkehrskameras']) k
 	   on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
-	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
-	 select 'ctx_near', 'p', v.id, v.kind, v.variant, v.name, v.props::jsonb, g.g, g.g, v.id, now(), '2026-11-10T04:00:00Z'
+	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at, provider_updated_at)
+	 select 'ctx_near', 'p', v.id, v.kind, v.variant, v.name, v.props::jsonb, g.g, g.g, v.id, now(), '2026-11-10T04:00:00Z', case when v.id = 'd1' then timestamptz '2026-03-02T00:00:00Z' end
 	   from (values ('w1', 'winter_service', 'priority_2', 'Ring', '{}', 0.001), ('w2', 'winter_service', 'priority_1', 'Ring', '{}', 0.004), ('w3', 'winter_service', 'priority_2', 'Gasse', '{}', 0.0005),
 	                ('w4', 'winter_service', 'priority_2', 'Weit', '{}', 0.02), ('d1', 'detour', 'cars', 'B 5', '{"valid_from": "2020-01-01", "valid_to": "2999-12-31", "extra_km": 9.1}', 0.001),
 	                ('d2', 'detour', 'cars', 'B 6', '{"valid_from": "2999-01-01"}', 0.001), ('d3', 'detour', 'cars', 'B 7', '{"valid_to": "2020-01-01"}', 0.001)) v(id, kind, variant, name, props, d)
 	  cross join lateral (select st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326) g) g`,
-	`insert into public.hh_cameras (camera_id, location_label, geom, first_seen_at, last_seen_at, closed_at, source_feed, source_publisher)
-	 select v.id, v.id, st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326), now(), '2026-11-10T04:00:00Z', v.closed, 'hh_verkehrskameras', 'p'
+	`insert into public.hh_cameras (camera_id, location_label, geom, first_seen_at, last_seen_at, provider_updated_at, closed_at, source_feed, source_publisher)
+	 select v.id, v.id, st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326), now(), '2026-11-10T04:00:00Z', case when v.id = 'k2' then timestamptz '2026-03-02T00:00:00Z' end, v.closed, 'hh_verkehrskameras', 'p'
 	   from (values ('k1', 0.002, null::timestamptz), ('k2', 0.001, null), ('k3', 0.0001, now()), ('k4', 0.1, null)) v(id, d, closed)`,
 }
 
@@ -65,13 +65,14 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 	if !slices.Equal(ids, []string{"detour d1", "winter_service w2", "winter_service w3"}) {
 		t.Fatalf("rows %q", ids)
 	}
-	if d := got.Rows[0]; *d.Fact("valid_to") != "2999-12-31" || d.Facts["extra_km"] != 9.1 || *d.Name != "B 5" || d.Family != "ctx_near" || d.DistanceM < 100 || d.DistanceM > 120 {
+	if d := got.Rows[0]; *d.Fact("valid_to") != "2999-12-31" || d.Facts["extra_km"] != 9.1 || *d.Name != "B 5" || d.Family != "ctx_near" || d.DistanceM < 100 || d.DistanceM > 120 || d.ProviderUpdatedAt == nil || !d.ProviderUpdatedAt.Equal(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("detour %+v", d)
 	}
-	if w := got.Rows[1]; w.Total != 2 || w.Variants["priority_1"] != 1 || w.Variants["priority_2"] != 1 || !w.SeenAt.Equal(time.Date(2026, 11, 10, 4, 0, 0, 0, time.UTC)) {
+	if w := got.Rows[1]; w.Total != 2 || w.Variants["priority_1"] != 1 || w.Variants["priority_2"] != 1 || !w.SeenAt.Equal(time.Date(2026, 11, 10, 4, 0, 0, 0, time.UTC)) || w.ProviderUpdatedAt != nil {
 		t.Errorf("winter %+v", w)
 	}
-	if c := got.Cameras; len(c) != 2 || c[0].ID != "k2" || c[1].ID != "k1" || got.CamerasTotal != 2 || *c[0].Label != "k2" || c[0].DistanceM < 100 || c[0].DistanceM > 120 || c[0].SeenAt.Location() != time.UTC {
+	if c := got.Cameras; len(c) != 2 || c[0].ID != "k2" || c[1].ID != "k1" || got.CamerasTotal != 2 || *c[0].Label != "k2" || c[0].DistanceM < 100 || c[0].DistanceM > 120 || c[0].SeenAt.Location() != time.UTC ||
+		c[1].ProviderUpdatedAt != nil || c[0].ProviderUpdatedAt == nil || !c[0].ProviderUpdatedAt.Equal(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("cameras %+v of %d", c, got.CamerasTotal)
 	}
 	// Where a kind counts its entries, each part is one.

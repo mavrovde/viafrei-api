@@ -127,7 +127,8 @@ select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_t
        st_y(w.at) as lat, st_x(w.at) as lon, x.distance_m, w.last_seen_at,
        (select sum(t.n)::int from t where t.ord = k.ord) as total,
        (select jsonb_object_agg(t.variant, t.n) filter (where t.variant is not null) from t where t.ord = k.ord) as variants, x.parts_in,
-       case when k.flag is null then null else (select sum(t.flagged)::int from t where t.ord = k.ord) end as flagged` + outer + `
+       case when k.flag is null then null else (select sum(t.flagged)::int from t where t.ord = k.ord) end as flagged,
+       w.provider_updated_at` + outer + `
   from unnest((select $3::text[]), (select $5::int[]), (select $7::text[]), (select $8::boolean[]), (select $10::text[]))
        with ordinality as k(kind, lim, prefer, one_per_name, flag, ord)
   cross join lateral (
@@ -146,7 +147,7 @@ select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_t
              limit k.lim) l
   ) x
   cross join lateral (
-    select w.name, w.ref, w.detail_text, w.props, w.last_seen_at, st_closestpoint(w.geom, ` + point + `) as at
+    select w.name, w.ref, w.detail_text, w.props, w.last_seen_at, w.provider_updated_at, st_closestpoint(w.geom, ` + point + `) as at
       from road_context_features w
      where w.source_feed = x.source_feed and w.feature_id = x.feature_id
     offset 0
@@ -175,7 +176,7 @@ func contextRowWith(r pgx.CollectableRow, more ...any) (parking.ContextRow, erro
 		v    parking.ContextRow
 		seen time.Time
 	)
-	err := r.Scan(append([]any{&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged}, more...)...)
+	err := r.Scan(append([]any{&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged, &v.ProviderUpdatedAt}, more...)...)
 	v.LastSeenAt = seen.UTC()
 	return v, err
 }

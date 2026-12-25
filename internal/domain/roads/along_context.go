@@ -67,6 +67,8 @@ type ContextRow struct {
 	At         geo.Point
 	DistanceM  float64
 	LastSeenAt time.Time
+	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
+	ProviderUpdatedAt *time.Time
 }
 
 // StandingRow is one standing signed detour of the register of the

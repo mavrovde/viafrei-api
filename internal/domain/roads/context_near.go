@@ -129,6 +129,8 @@ type ContextEntry struct {
 	At                geo.Point
 	DistanceM         float64
 	SeenAt            time.Time
+	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
+	ProviderUpdatedAt *time.Time
 	Total             int
 	Variants          map[string]int
 }
@@ -200,6 +202,8 @@ type TrafficCamera struct {
 	At        geo.Point
 	DistanceM int
 	SeenAt    time.Time
+	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
+	ProviderUpdatedAt *time.Time
 }
 
 // ContextNear is the read around a position.

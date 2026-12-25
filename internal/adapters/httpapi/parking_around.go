@@ -33,20 +33,22 @@ type OSMCarPark struct {
 // ParkingContextItem is a coach place or an on-street bay rule near the
 // asked position.
 type ParkingContextItem struct {
-	Kind         string         `json:"kind" enum:"coach_parking,street_parking" doc:"Open enumeration; treat an unknown value as other."`
-	SourceFamily string         `json:"sourceFamily"`
-	ID           string         `json:"id"`
-	Variant      *string        `json:"variant" nullable:"true" doc:"The publisher's variant of the kind."`
-	Name         *string        `json:"name" nullable:"true"`
-	Ref          *string        `json:"ref" nullable:"true"`
-	Detail       *string        `json:"detail" nullable:"true"`
-	Facts        map[string]any `json:"facts" nullable:"true" doc:"The publisher's facts as published (its period, a coach count, the bays' rules)."`
-	Location     Position       `json:"location" doc:"The point of the entry nearest the asked position."`
-	DistanceM    int            `json:"distanceM"`
-	SeenAt       time.Time      `json:"publishedSeenAt" doc:"When the source last published the entry."`
-	KindTotal    int            `json:"kindTotal" doc:"The entries of this kind in its radius (2 km for coach places, 300 m for bays), the bays counted one per bay inside it."`
-	KindVariants map[string]int `json:"kindVariants" nullable:"true" doc:"kindTotal by variant."`
-	PartsInside  int            `json:"partsInside" doc:"The entry's own bays inside the radius; 1 for an entry not counted by bay."`
+	Kind              string         `json:"kind" enum:"coach_parking,street_parking" doc:"Open enumeration; treat an unknown value as other."`
+	SourceFamily      string         `json:"sourceFamily"`
+	ID                string         `json:"id"`
+	Variant           *string        `json:"variant" nullable:"true" doc:"The publisher's variant of the kind."`
+	Name              *string        `json:"name" nullable:"true"`
+	Ref               *string        `json:"ref" nullable:"true"`
+	Detail            *string        `json:"detail" nullable:"true"`
+	Facts             map[string]any `json:"facts" nullable:"true" doc:"The publisher's facts as published (its period, a coach count, the bays' rules)."`
+	Location          Position       `json:"location" doc:"The point of the entry nearest the asked position."`
+	DistanceM         int            `json:"distanceM"`
+	SeenAt            time.Time      `json:"publishedSeenAt" doc:"The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt."`
+	LastReadAt        time.Time      `json:"lastReadAt" doc:"When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one)."`
+	ProviderUpdatedAt *time.Time     `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none."`
+	KindTotal         int            `json:"kindTotal" doc:"The entries of this kind in its radius (2 km for coach places, 300 m for bays), the bays counted one per bay inside it."`
+	KindVariants      map[string]int `json:"kindVariants" nullable:"true" doc:"kindTotal by variant."`
+	PartsInside       int            `json:"partsInside" doc:"The entry's own bays inside the radius; 1 for an entry not counted by bay."`
 }
 
 // ParkingAround is meta.around of listParkingOptions: what the platform's
@@ -111,7 +113,7 @@ func parkingAround(a *parking.Around, language string) *ParkingAround {
 		out.RoadContext = make([]ParkingContextItem, len(a.Context))
 		for i, v := range a.Context {
 			out.RoadContext[i] = ParkingContextItem{Kind: v.Kind, SourceFamily: v.Family, ID: v.ID, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail,
-				Facts: v.Facts, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.LastSeenAt.UTC(), KindTotal: v.Total,
+				Facts: v.Facts, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.LastSeenAt.UTC(), LastReadAt: v.LastSeenAt.UTC(), ProviderUpdatedAt: utc(v.ProviderUpdatedAt), KindTotal: v.Total,
 				KindVariants: v.Variants, PartsInside: v.PartsIn}
 		}
 	}

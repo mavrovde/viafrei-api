@@ -467,6 +467,11 @@
               "null"
             ]
           },
+          "lastReadAt": {
+            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The point of the feature nearest the motorway's line."
@@ -478,8 +483,16 @@
               "null"
             ]
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published it.",
+            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -512,6 +525,8 @@
           "location",
           "distanceM",
           "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt",
           "junction"
         ],
         "type": "object"
@@ -18381,6 +18396,11 @@
               "null"
             ]
           },
+          "lastReadAt": {
+            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The point of the entry nearest the asked position."
@@ -18396,8 +18416,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published the entry.",
+            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -18430,6 +18458,8 @@
           "location",
           "distanceM",
           "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt",
           "kindTotal",
           "kindVariants",
           "partsInside"
@@ -21070,11 +21100,24 @@
               "null"
             ]
           },
+          "lastReadAt": {
+            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published the entry.",
+            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -21089,6 +21132,8 @@
           "location",
           "distanceM",
           "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt",
           "sourceFamily"
         ],
         "type": "object"
@@ -21462,6 +21507,11 @@
           "id": {
             "type": "string"
           },
+          "lastReadAt": {
+            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The point of the entry nearest the asked position."
@@ -21473,8 +21523,16 @@
               "null"
             ]
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published the entry.",
+            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -21526,7 +21584,9 @@
           "facts",
           "location",
           "distanceM",
-          "publishedSeenAt"
+          "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt"
         ],
         "type": "object"
       },
@@ -40109,6 +40169,8 @@
                               },
                               "distanceM": 100,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T00:00:00Z",
+                              "providerUpdatedAt": "2026-02-14T00:00:00Z",
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -40189,6 +40251,8 @@
                               },
                               "distanceM": 222,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T00:00:00Z",
+                              "providerUpdatedAt": null,
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -40213,6 +40277,8 @@
                               },
                               "distanceM": 445,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T00:00:00Z",
+                              "providerUpdatedAt": null,
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -56862,7 +56928,9 @@
                                   "lon": 7.521
                                 },
                                 "distanceM": 334,
-                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                                "publishedSeenAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:00:00Z",
+                                "providerUpdatedAt": null
                               }
                             ]
                           },
@@ -56893,7 +56961,9 @@
                                   "lon": 7.521
                                 },
                                 "distanceM": 111,
-                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                                "publishedSeenAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:00:00Z",
+                                "providerUpdatedAt": null
                               },
                               {
                                 "id": "ex-w2",
@@ -56911,7 +56981,9 @@
                                   "lon": 7.521
                                 },
                                 "distanceM": 222,
-                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                                "publishedSeenAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:00:00Z",
+                                "providerUpdatedAt": null
                               }
                             ]
                           }
@@ -56929,6 +57001,8 @@
                               },
                               "distanceM": 222,
                               "publishedSeenAt": "2026-03-29T23:00:00Z",
+                              "lastReadAt": "2026-03-29T23:00:00Z",
+                              "providerUpdatedAt": null,
                               "sourceFamily": "hh_verkehrskameras"
                             }
                           ]

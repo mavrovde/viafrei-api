@@ -283,7 +283,7 @@
 "api_parking_near_own": {"text":"3ed3406d138b3774","queryId":"-7523149231136850065","from":"2026-12-22T21:54:16.131950948Z"},
 "api_parking_near_share_alike": {"text":"902f07155f379b77","queryId":"-5585708946603787130","from":"2026-12-22T21:54:16.131950948Z"},
 "api_parking_nearby_osm": {"text":"7851b7159a8117eb","queryId":"371071973949860793","meanMs":3.3447,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
-"api_parking_nearest_charging": {"text":"a20479a2be7881fd","queryId":"-7406200643682732824","meanMs":18.4928,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
+"api_parking_nearest_charging": {"text":"a17b8f89ad8eadaf","queryId":"-7406200643682732824","meanMs":18.4928,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
 "api_parking_next_near": {"text":"beaf43c86e3b62cc","queryId":"227924654569239109","meanMs":3.3734,"enough":true,"from":"2026-12-22T21:54:16.131950948Z"},
 "api_parking_next_near_own": {"text":"756804cc96d963d2","queryId":"7568843808692233651","from":"2026-12-22T21:54:16.131950948Z"},
 "api_parking_next_near_share_alike": {"text":"3d087de514ee9288","queryId":"1821016428460852686","from":"2026-12-22T21:54:16.131950948Z"},

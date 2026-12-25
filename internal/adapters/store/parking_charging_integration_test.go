@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -66,4 +67,36 @@ func TestParkingAroundReadsTheNearestCharging(t *testing.T) {
 	q.ChargingFamilies = []string{"charge_alpha"}
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	failEach(t, fst, f, "ParkingAround", func(ctx context.Context, s *store.Store) error { _, err := s.ParkingAround(ctx, q); return err })
+}
+
+// The nearest charging site is the same found by the walk that ends at it:
+// two sites at one point (the least family and key is named), nearer ones
+// without a point, closed or of a family not asked, and sites everywhere
+// around.
+func TestTheNearestChargingIsTheSameByTheWalkThatEndsAtIt(t *testing.T) {
+	seed := append(slices.Clone(parkingChargingSeed),
+		`insert into public.charging_sites (source_feed, site_id, name, operator, geom, closed_at)
+		 select f, 'w' || f || g, 'Säule ' || g, null, st_setsrid(st_makepoint(-19.9 + 0.013 * (g % 17), 74.6 + 0.004 * g), 4326)::geography, case when g % 7 = 0 then now() end
+		   from generate_series(1, 60) g, unnest(array['charge_alpha', 'charge_beta']) f`,
+		// twelve sites at each of four points, the least key in the middle of them
+		`insert into public.charging_sites (source_feed, site_id, name, operator, geom)
+		 select case when g % 2 = 0 then 'charge_alpha' else 'charge_beta' end, 'wcharge_t' || lpad(((g * 5 + 7) % 48)::text, 2, '0'), 'Gleich ' || g, null,
+		        st_setsrid(st_makepoint(-19.2 + 0.02 * (g % 4), 74.6), 4326)::geography from generate_series(0, 47) g`,
+		`insert into public.charging_points (source_feed, site_id, point_key, max_power_kw, geom)
+		 select s.source_feed, s.site_id, s.site_id || k, k * 11, s.geom from public.charging_sites s, generate_series(1, 3) k
+		  where s.site_id like 'wcharge%' and length(s.name) % 2 = k % 2`)
+	_, cp := private(t, seed...)
+	var lons, lats []float64
+	for i := range 40 {
+		lons, lats = append(lons, -19.95+0.0071*float64(i%31)), append(lats, 74.58+0.007*float64(i))
+	}
+	// The points of two sites themselves, and one far from all.
+	lons, lats = append(lons, -19.7, -19.9+0.013*2, 10, -19.2, -19.18, -19.16, -19.141), append(lats, 74.701, 74.6+0.004*2, 50, 74.6, 74.6001, 74.5995, 74.6)
+	var cases [][]any
+	for _, fams := range [][]string{{"charge_alpha"}, {"charge_beta", "charge_alpha"}, {}} {
+		for _, reach := range []float64{0, 300, 1500, 30000} {
+			cases = append(cases, []any{lons, lats, reach, fams}, []any{lons[:1], lats[:1], reach, fams}, []any{[]float64{}, []float64{}, reach, fams})
+		}
+	}
+	sameAsFrozen(t, cp, "api_parking_nearest_charging", cases, 8)
 }

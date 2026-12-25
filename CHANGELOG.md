@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.27.0](https://github.com/mavrovde/viafrei-api/compare/v2.26.0...v2.27.0) (2026-12-25)
+
+
+### Added
+
+* the cities' own lists around a place, publishers' dates, and bounded reads by source ([#574](https://github.com/mavrovde/viafrei-api/issues/574)) ([37d0958](https://github.com/mavrovde/viafrei-api/commit/37d09581ac0758b2be7c00bfdee082f0ecaa5671))
+
+
+### Documentation
+
+* **performance:** the plans counted after a release are the first plans of ([37d0958](https://github.com/mavrovde/viafrei-api/commit/37d09581ac0758b2be7c00bfdee082f0ecaa5671))
+
 ## [2.26.0](https://github.com/mavrovde/viafrei-api/compare/v2.25.2...v2.26.0) (2026-12-25)
 
 

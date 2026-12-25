@@ -4,7 +4,42 @@ package store_test
 
 import (
 	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
+
+// frozenRules lets the made-up families edge_a and edge_b through as a public
+// one is, and excludes edge_x.
+const frozenRules = `do $rule$ declare d text; begin
+  select pg_get_viewdef('public.contract_source_rules'::regclass) into d;
+  execute 'create or replace view public.contract_source_rules as
+    select * from (values (0, ''^edge_x$'', true, ''public'', ''open'', null::text, null::text, null::text),
+                          (0, ''^edge_[ab]$'', false, ''public'', ''open'', null::text, null::text, null::text))
+      t(priority, pattern, excluded, audience, display_class, terms_gate, hold_reason, origin_restriction)
+    union all ' || rtrim(trim(d), ';');
+end $rule$`
+
+// frozenFamilies are the families of the made-up messages.
+var frozenFamilies = []string{"edge_a", "edge_b", "edge_x"}
+
+// frozenLands are a town of each of four Länder, 60 km apart: a message's Land
+// is written with it, the nearest town's within 20 km.
+const frozenLands = `insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, population, geom)
+  select 'city', 'Ort ' || l, 'ort ' || l, 'bkg_gvisys', 'edge-' || l, l || '999001', 5000, st_setsrid(st_makepoint(-19.25 + 2 * (n - 1), 74), 4326)::geography
+    from unnest(array['01', '05', '09', '16']) with ordinality u(l, n)`
+
+// frozenMessages are traffic messages of three families in four Länder and in
+// none, on motorways, federal roads and none, running, over, ahead, closed,
+// deleted and confidential: each of these by its own share of g.
+const frozenMessages = `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom,
+    overall_start, overall_end, source_feed, confidentiality, feed_ts, first_seen_at, updated_at, last_seen_at, closed_at, deleted_at)
+  select 'edge', 'edge', 'e' || g, 1, '{}', (array['MaintenanceWorks', 'RoadOrCarriagewayOrLaneClosure', 'Accident', 'WeatherRelatedRoadConditions'])[1 + g % 4],
+    (array['A801', 'A802', 'A803', 'A804', 'B80', null])[1 + g % 6], st_setsrid(st_makepoint(-19.5 + 2 * ((g / 3) % 5) + 0.01 * (g % 50), 74 + 0.002 * (g / 50)), 4326),
+    now() - interval '3 days' + (g % 5) * interval '1 day', case when g % 7 = 0 then now() - interval '1 hour' when g % 7 < 4 then now() + interval '2 days' end,
+    (array['edge_a', 'edge_b', 'edge_x'])[1 + (g / 15) % 3],
+    case when g % 11 = 0 then 'internalUse' end, now(), now() - interval '4 days', now(), now(), case when g % 13 = 0 then now() end, case when g % 17 = 0 then now() end
+  from generate_series(1, 1500) g`
 
 // The Land of a place with no junction near it is the same when the junction
 // is looked for no farther than the nearest in metres lies on the plane: far
@@ -32,4 +67,32 @@ func TestTheLandOfAPlaceFarFromAJunctionIsTheSame(t *testing.T) {
 	}
 	cases = append(cases, []any{0.0, 0.0, 1000.0}, []any{-60.0, 170.0, 1000.0}, []any{52.5, 13.4, 100000.0})
 	sameAsFrozen(t, cp, "api_states_near", cases, 600)
+}
+
+// The lists, the messages and the placements of a Land are the same when its
+// messages are read by their index: for four Länder, for de, for a Land with
+// none and for no families, now, before and later, with messages of no Land,
+// of an excluded family, closed, deleted and confidential beside them.
+func TestTheMessagesOfALandAreTheSameReadByTheirLand(t *testing.T) {
+	_, cp := private(t, frozenRules, frozenLands, frozenMessages, `analyse public.road_events`)
+	classes := strs(roads.Classes[:len(roads.Classes)-1])
+	now := time.Now()
+	var messages, situations [][]any
+	for _, land := range []string{"de", "01", "05", "09", "16", "12", "zz"} {
+		for _, families := range [][]string{frozenFamilies, {"edge_a"}, {"edge_x"}, {}} {
+			for _, at := range []time.Time{now, now.Add(-36 * time.Hour), now.Add(36 * time.Hour)} {
+				messages = append(messages, []any{families, at, land})
+				for _, class := range [][]string{classes, {"motorway"}} {
+					for _, limit := range []int64{21, 2000} {
+						for _, filter := range filters(families, at) {
+							situations = append(situations, with(filter, land, class, false, classes, limit, at, at, int64(0), int32(0), int32(0), false, []string{}))
+						}
+					}
+				}
+			}
+		}
+	}
+	sameAsFrozen(t, cp, "api_state_messages", messages, 30)
+	sameAsFrozen(t, cp, "api_state_placed", messages, 12)
+	sameAsFrozen(t, cp, "api_state_situations", situations, 90)
 }

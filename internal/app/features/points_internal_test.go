@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
@@ -11,6 +12,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // TestATextIsQueuedWithItsPoint (#551 B): whatever answer shows a text, the
@@ -126,5 +128,19 @@ func TestEveryTextOfAnAnswerIsTranslated(t *testing.T) {
 	tl := roads.Timeline{Road: "A8", Hours: []roads.TimelineHour{{Items: []roads.TimelineJam{{Headline: words, Subtitle: text("Karlsruhe")}, {Headline: "Stau", HeadlineBy: roads.HeadlineByViaFrei}}}}}
 	if got := timelineTexts(&tl); len(got) != 3 || got[0].Text != words || got[0].Family != roads.MotorwayFamily || got[0].into != &tl.Hours[0].Items[0].HeadlineTranslation || got[1].into != &tl.Hours[0].Items[0].SubtitleTranslation || !got[1].Place {
 		t.Errorf("a day's jams: %+v", got)
+	}
+	before := answers.Use(answerseed.Set(answers.Registered{Source: roads.MotorwayFamily, MayTranslate: true}))
+	defer answers.Use(before)
+	for _, off := range []bool{false, true} {
+		f := &fillFake{}
+		s := translating(cache, f)
+		s.set.FurtherTextsOff = off
+		day := roads.Timeline{Road: "A8", Hours: []roads.TimelineHour{{Items: []roads.TimelineJam{{Headline: words, Subtitle: text("zwischen A7 und B10")}, {Headline: "Fels gelockert"}}}}}
+		s.translateTexts(english(), nil, timelineTexts(&day))
+		jams := day.Hours[0].Items
+		done("a jam", jams[0].HeadlineTranslation, !off)
+		if (jams[0].SubtitleTranslation != nil) == off || (jams[1].HeadlineTranslation != nil) == off || (len(f.jobs) == 0) != off {
+			t.Errorf("a day's jams, off %t: %+v, asked %+v", off, jams, f.jobs)
+		}
 	}
 }

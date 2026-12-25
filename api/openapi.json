@@ -8045,7 +8045,7 @@
         "additionalProperties": false,
         "properties": {
           "ageS": {
-            "description": "generatedAt minus dataAsOf, in whole seconds; null when dataAsOf is.",
+            "description": "The data's age in whole seconds when the answer's rows were read; 0 for data dated later, null when dataAsOf is. That read may lie before generatedAt, so generatedAt minus dataAsOf can be more.",
             "format": "int64",
             "type": [
               "integer",
@@ -17140,7 +17140,7 @@
             "description": "A Land's newest observation; null for a city.",
             "properties": {
               "ageS": {
-                "description": "meta.generatedAt minus at, in whole seconds; null when at is.",
+                "description": "The figure's age in whole seconds when the tiles were read; null when at is. That read may lie before meta.generatedAt, so meta.generatedAt minus at can be more.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -17782,7 +17782,7 @@
         "additionalProperties": false,
         "properties": {
           "ageS": {
-            "description": "meta.generatedAt minus at, in whole seconds; null when at is.",
+            "description": "The figure's age in whole seconds when the tiles were read; null when at is. That read may lie before meta.generatedAt, so meta.generatedAt minus at can be more.",
             "format": "int64",
             "type": [
               "integer",

@@ -387,7 +387,7 @@ func position(p geo.Point) Position {
 type FreshnessEntry struct {
 	Family      string     `json:"family" doc:"The source family."`
 	DataAsOf    *time.Time `json:"dataAsOf" nullable:"true" doc:"The instant up to which the family's data was last known current. It advances when the data is confirmed unchanged, so it is not the instant of the last change in the data. Null when the family's data has never been known current."`
-	AgeS        *int64     `json:"ageS" nullable:"true" doc:"generatedAt minus dataAsOf, in whole seconds; null when dataAsOf is."`
+	AgeS        *int64     `json:"ageS" nullable:"true" doc:"The data's age in whole seconds when the answer's rows were read; 0 for data dated later, null when dataAsOf is. That read may lie before generatedAt, so generatedAt minus dataAsOf can be more."`
 	StaleAfterS int64      `json:"staleAfterS" doc:"The family's design threshold: data older than this is stale. A family with no fixed interval, which is never stale, has 9007199254740991 (2^53 - 1, the largest integer every JSON reader holds exactly), which no age passes: its age is shown only."`
 	Stale       bool       `json:"stale" doc:"True when ageS is above staleAfterS, or dataAsOf is unknown; never for a family with no fixed interval."`
 	// LastCheckedAt is the family's newest read: when its source was last

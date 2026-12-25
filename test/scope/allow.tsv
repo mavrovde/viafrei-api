@@ -415,3 +415,5 @@ denylist	internal/adapters/store/source_answers_integration_test.go	-	owner deci
 denylist	internal/adapters/store/invented_sources_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/row_kinds.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/road_work_facts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/plancheck/statements.json	-	the accepted scans of the plan check name the relations GET /v1/ops/statements reports (scope ops) and production's plans of them; the check matches them by that name, and no answer of the API carries the file
+denylist	internal/adapters/store/whole_table_plans_integration_test.go	-	the store's statements read the platform's tables directly, and this test of their plans names those tables

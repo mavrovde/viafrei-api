@@ -212,7 +212,10 @@ var poiCategoryNearest = named("api_place_poi_category_nearest", `select p.id::t
    order by distance_m asc, p.osm_type, p.osm_id
    limit $8::integer`, "text", "text", "double precision", "double precision", "double precision", "text[]", "text[]", "integer", "text[]", "text", "text[]")
 
-// poiPlaceWords is the platform's PLACE_WORDS_SQL
+// poiPlaceWords is the platform's PLACE_WORDS_SQL. Whether the gazetteer is
+// loaded is asked of one kind after the other, each one entry of the index of
+// the kinds by rank: asked of the three at once it was a sequential scan of
+// the table (#581).
 var poiPlaceWords = named("api_place_poi_place_words", `
   select array(
            select distinct g.name_norm
@@ -222,6 +225,11 @@ var poiPlaceWords = named("api_place_poi_place_words", `
               and g.closed_at is null) as words,
          exists (
            select 1
-             from gazetteer_places g
-            where g.kind in ('city', 'district', 'admin')
-              and g.closed_at is null) as loaded`, "text[]")
+             from unnest(array['city', 'district', 'admin']) k(kind)
+             cross join lateral (
+               select g.rank
+                 from gazetteer_places g
+                where g.kind = k.kind
+                  and g.closed_at is null
+                order by g.rank desc
+                limit 1) g) as loaded`, "text[]")

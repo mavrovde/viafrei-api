@@ -122,7 +122,9 @@ var (
 // linear in its fields, so a sum of those stays as it was when two sources
 // swap a group, a licence say. As
 // there, what else the facts hold (the commit, the cadence) moves nothing, and
-// it does not rest on updated_at, which a writer may leave as it was.
+// it does not rest on updated_at, which a writer may leave as it was. No
+// column the service's role may read moves with every write of the facts, so
+// they are hashed at every probe.
 var factsVersions = func() string {
 	var groups []string
 	for _, f := range factFields {

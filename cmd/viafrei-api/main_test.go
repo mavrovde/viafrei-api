@@ -90,6 +90,7 @@ func TestCommands(t *testing.T) {
 	}{
 		{"unknown", []string{"nope"}, nil, 2, ""},
 		{"version", []string{"version"}, nil, 0, `"version"`},
+		{"plan-check of no release", []string{"plan-check"}, nil, 2, "could not check"},
 		{"config without a command", []string{"config"}, nil, 2, ""},
 		{"config unknown", []string{"config", "nope"}, nil, 2, ""},
 		{"config docs", []string{"config", "docs"}, nil, 0, "# Configuration reference"},

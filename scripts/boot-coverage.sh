@@ -65,6 +65,9 @@ invoke() {
     internal/testkit/loadrun)
       expect 2 "$bin"
       ;;
+    internal/plancheck/planlist)
+      expect 1 "$bin" -dir "$work/run"
+      ;;
     internal/release/cigate)
       expect 2 "$bin"
       ;;

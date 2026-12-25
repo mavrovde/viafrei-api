@@ -179,6 +179,25 @@ func TestRefusalsCatchEachKind(t *testing.T) {
 	}
 }
 
+// TestNamedStatementsSayWhoseTwinTheyAre: the plan check takes a twin for
+// the statement it stands for only where it is one.
+func TestNamedStatementsSayWhoseTwinTheyAre(t *testing.T) {
+	by := map[string]NamedStatement{}
+	for _, s := range NamedStatements() {
+		by[s.Name] = s
+	}
+	if len(by) != len(namedList()) {
+		t.Errorf("%d of %d named statements", len(by), len(namedList()))
+	}
+	for name, of := range map[string]string{
+		"api_lookup_eva_folded": "api_lookup_eva", "api_poi_match_bigrams": "api_poi_match", "api_feeding_holdings": "api_feeding", "api_lookup_eva": "",
+	} {
+		if s := by[name]; s.SQL == "" || len(s.Types) == 0 || s.TwinOf != of {
+			t.Errorf("%s: %+v, want the twin of %q", name, s, of)
+		}
+	}
+}
+
 // TestNamedRefusesAMalformedStatement: a taken name, a parameter without a
 // type, an unused type and a use without its cast each panic.
 func TestNamedRefusesAMalformedStatement(t *testing.T) {

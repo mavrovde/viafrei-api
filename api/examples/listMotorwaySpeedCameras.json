@@ -36,6 +36,10 @@
             "lat": 50.843625,
             "lon": 12.273215
           },
+          "reason": null,
+          "counts": null,
+          "office": null,
+          "publisherUrl": null,
           "sourceFamily": "speed_alpha",
           "basis": "list",
           "junction": {
@@ -69,6 +73,10 @@
             "lat": 51.706599,
             "lon": 10.291756
           },
+          "reason": null,
+          "counts": null,
+          "office": null,
+          "publisherUrl": null,
           "sourceFamily": "osm_speed_cameras",
           "basis": "list",
           "junction": {

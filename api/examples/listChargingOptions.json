@@ -49,7 +49,8 @@
               "card": null,
               "free": null,
               "public": null
-            }
+            },
+            "furtherFee": false
           },
           {
             "id": "DE*SYN*E000011",
@@ -66,7 +67,8 @@
               "card": null,
               "free": null,
               "public": null
-            }
+            },
+            "furtherFee": false
           },
           {
             "id": "DE*SYN*E000012",
@@ -83,7 +85,8 @@
               "card": null,
               "free": null,
               "public": null
-            }
+            },
+            "furtherFee": false
           }
         ],
         "sourceFamily": "charge_alpha",
@@ -138,7 +141,8 @@
               "card": null,
               "free": null,
               "public": null
-            }
+            },
+            "furtherFee": false
           },
           {
             "id": "DE*SYN*E000021",
@@ -151,7 +155,8 @@
               "card": null,
               "free": null,
               "public": null
-            }
+            },
+            "furtherFee": false
           },
           {
             "id": "DE*SYN*E000022",
@@ -168,7 +173,8 @@
               "card": null,
               "free": null,
               "public": null
-            }
+            },
+            "furtherFee": false
           },
           {
             "id": "DE*SYN*E000023",
@@ -185,7 +191,8 @@
               "card": null,
               "free": null,
               "public": null
-            }
+            },
+            "furtherFee": false
           }
         ],
         "sourceFamily": "charge_alpha",

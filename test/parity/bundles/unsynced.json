@@ -58,6 +58,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
@@ -98,6 +102,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -136,6 +144,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -270,6 +282,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
           "value": "de*syn*e000020"
         },
@@ -300,6 +316,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
@@ -342,6 +362,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -380,6 +404,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
@@ -560,6 +588,10 @@
           "value": "[]"
         },
         {
+          "name": "data.chargePoints[de*syn*e000020].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data.chargePoints[de*syn*e000020].id",
           "value": "de*syn*e000020"
         },
@@ -590,6 +622,10 @@
         {
           "name": "data.chargePoints[de*syn*e000021].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data.chargePoints[de*syn*e000021].furtherFee",
+          "value": "false"
         },
         {
           "name": "data.chargePoints[de*syn*e000021].id",
@@ -632,6 +668,10 @@
           "value": "[]"
         },
         {
+          "name": "data.chargePoints[de*syn*e000022].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data.chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -670,6 +710,10 @@
         {
           "name": "data.chargePoints[de*syn*e000023].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data.chargePoints[de*syn*e000023].furtherFee",
+          "value": "false"
         },
         {
           "name": "data.chargePoints[de*syn*e000023].id",
@@ -838,6 +882,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
@@ -878,6 +926,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -916,6 +968,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -1048,6 +1104,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
@@ -1216,6 +1276,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
@@ -1256,6 +1320,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -1294,6 +1362,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -1428,6 +1500,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
           "value": "de*syn*e000020"
         },
@@ -1458,6 +1534,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
@@ -1500,6 +1580,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -1538,6 +1622,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
@@ -1710,6 +1798,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
@@ -1750,6 +1842,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -1788,6 +1884,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -1922,6 +2022,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
           "value": "de*syn*e000020"
         },
@@ -1952,6 +2056,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
@@ -1994,6 +2102,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -2032,6 +2144,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
@@ -8702,6 +8818,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
@@ -8742,6 +8862,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -8780,6 +8904,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -8952,6 +9080,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
@@ -8990,6 +9122,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -9116,6 +9252,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
           "value": "de*syn*e000021"
         },
@@ -9156,6 +9296,10 @@
           "value": "[]"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].furtherFee",
+          "value": "false"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -9194,6 +9338,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].furtherFee",
+          "value": "false"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",

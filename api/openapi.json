@@ -29672,7 +29672,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000011",
@@ -29689,7 +29690,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000012",
@@ -29706,7 +29708,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             }
                           ],
                           "sourceFamily": "charge_alpha",
@@ -29761,7 +29764,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000021",
@@ -29774,7 +29778,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000022",
@@ -29791,7 +29796,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000023",
@@ -29808,7 +29814,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             }
                           ],
                           "sourceFamily": "charge_alpha",
@@ -30160,7 +30167,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           },
                           {
                             "id": "DE*SYN*E000021",
@@ -30173,7 +30181,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           },
                           {
                             "id": "DE*SYN*E000022",
@@ -30190,7 +30199,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           },
                           {
                             "id": "DE*SYN*E000023",
@@ -30207,7 +30217,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           }
                         ],
                         "sourceFamily": "charge_alpha",
@@ -47123,6 +47134,10 @@
                               "lat": 50.843625,
                               "lon": 12.273215
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "speed_alpha",
                             "basis": "list",
                             "junction": {
@@ -47156,6 +47171,10 @@
                               "lat": 51.706599,
                               "lon": 10.291756
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "osm_speed_cameras",
                             "basis": "list",
                             "junction": {
@@ -58798,6 +58817,10 @@
                               "lat": 50.260982,
                               "lon": 6.401139
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "osm_speed_cameras",
                             "basis": "list"
                           },
@@ -58819,6 +58842,10 @@
                               "lat": 50.29929,
                               "lon": 6.308556
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "osm_speed_cameras",
                             "basis": "list"
                           }

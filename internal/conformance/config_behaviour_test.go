@@ -364,6 +364,9 @@ func behaviours() map[string]behaviour {
 		"translation.street_reads": {"5", func(_ *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).StreetReads)
 		}},
+		"translation.further_texts": {"false", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).FurtherTextsOff)
+		}},
 		"auth.environment":            {"test", authSettings},
 		"auth.key_prefix_live":        {"ab_live_", authSettings},
 		"auth.key_prefix_test":        {"ab_test_", authSettings},

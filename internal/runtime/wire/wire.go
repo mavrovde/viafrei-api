@@ -50,10 +50,11 @@ func AuthSettings(cfg *config.Config) auth.Settings {
 // FeatureSettings reads the settings of the feature use cases.
 func FeatureSettings(cfg *config.Config) features.Settings {
 	return features.Settings{
-		Language:      Language,
-		PlacesLargest: cfg.Pagination.PlacesLargest,
-		StreetNearM:   float64(cfg.Translation.StreetNearM),
-		StreetReads:   cfg.Translation.StreetReads,
+		Language:        Language,
+		PlacesLargest:   cfg.Pagination.PlacesLargest,
+		FurtherTextsOff: !cfg.Translation.FurtherTexts,
+		StreetNearM:     float64(cfg.Translation.StreetNearM),
+		StreetReads:     cfg.Translation.StreetReads,
 		Early: features.EarlySettings{Languages: cfg.Translation.EarlyLanguages, Every: cfg.Translation.EarlyEvery, Window: cfg.Translation.EarlyWindow,
 			Messages: cfg.Translation.EarlyMessages, Memory: cfg.Translation.EarlyLanguageMemory},
 		PartDeadline:         cfg.Compose.PartDeadline,

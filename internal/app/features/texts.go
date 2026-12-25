@@ -23,6 +23,25 @@ type freeText struct {
 	translation.Message
 	street *geo.Point
 	into   **translation.Result
+	// further: translated only while Settings.FurtherTextsOff is not set.
+	further bool
+}
+
+// further are texts marked as those one setting switches off as a whole.
+func further(texts ...freeText) []freeText {
+	for i := range texts {
+		texts[i].further = true
+	}
+	return texts
+}
+
+// asks is the text as it is asked: empty, so never planned, when it is a
+// further one and these are off.
+func (s *Service) asks(t freeText) translation.Message {
+	if t.further && s.set.FurtherTextsOff {
+		return translation.Message{}
+	}
+	return t.Message
 }
 
 // origin is what the texts of one row of an answer share: the family that
@@ -115,7 +134,7 @@ func deref(s *string) string {
 func (s *Service) translateTexts(ctx context.Context, fams []provenance.Family, texts []freeText) {
 	msgs, streets := make([]translation.Message, len(texts)), make([]*geo.Point, len(texts))
 	for i, t := range texts {
-		msgs[i], streets[i] = t.Message, t.street
+		msgs[i], streets[i] = s.asks(t), t.street
 	}
 	s.streetsAt(ctx, streets, msgs)
 	res := s.translate(ctx, msgs)
@@ -136,7 +155,7 @@ func feeTexts(ctx context.Context, texts []freeText, family string, prices *ener
 	lang, _ := MessageLanguageOf(ctx)
 	for i := range prices.Fees {
 		if f := &prices.Fees[i]; f.In(lang) == nil && f.German() != nil {
-			texts = append(texts, origin{family: family}.words(f.German(), &f.Translation))
+			texts = append(texts, further(origin{family: family}.words(f.German(), &f.Translation))...)
 		}
 	}
 	return texts
@@ -277,7 +296,7 @@ func liftTexts(fs []transit.Facility, at *geo.Point) []freeText {
 		if f := &fs[i]; answers.Of(f.Family).Units != answers.UnitsByNumber {
 			out = append(out, origin{family: f.ListedBy(), at: at}.words(f.Position, &f.PositionTranslation))
 		}
-		out = append(out, origin{family: fs[i].Family, at: at}.words(fs[i].StateExplanation, &fs[i].StateExplanationTranslation))
+		out = append(out, further(origin{family: fs[i].Family, at: at}.words(fs[i].StateExplanation, &fs[i].StateExplanationTranslation))...)
 	}
 	return out
 }
@@ -298,12 +317,12 @@ func warningTexts(ctx context.Context, w *weather.Warning) []freeText {
 		out = append(out, o.beside(&w.Headline, &w.HeadlineTranslation))
 	}
 	if en.Description == nil {
-		out = append(out, o.message(w.Description, &w.DescriptionTranslation))
+		out = append(out, o.beside(w.Description, &w.DescriptionTranslation))
 	}
 	if en.Instruction == nil {
-		out = append(out, o.message(w.Instruction, &w.InstructionTranslation))
+		out = append(out, o.beside(w.Instruction, &w.InstructionTranslation))
 	}
-	return out
+	return further(out...)
 }
 
 // districtTexts are the events of the Kreise's warnings, by every family whose
@@ -324,7 +343,7 @@ func districtTexts(ctx context.Context, ds []weather.District) []freeText {
 			out = append(out, o.beside(&d.Events[k], &d.EventTranslations[k]))
 		}
 	}
-	return out
+	return further(out...)
 }
 
 // timelineTexts are the road operator's own texts of a timeline's jams.
@@ -340,7 +359,7 @@ func timelineTexts(t *roads.Timeline) []freeText {
 			out = append(out, o.place(j.Subtitle, &j.SubtitleTranslation))
 		}
 	}
-	return out
+	return further(out...)
 }
 
 // creditTexts credits in fams the texts already shown translated.

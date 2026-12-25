@@ -241,6 +241,9 @@ type Settings struct {
 	// messages of one answer get a street read (translation.street_reads).
 	StreetNearM float64
 	StreetReads int
+	// FurtherTextsOff leaves the further texts of an answer in German
+	// (translation.further_texts).
+	FurtherTextsOff bool
 	// Early is the translation of new messages before an answer shows them
 	// (translation.early_*).
 	Early EarlySettings

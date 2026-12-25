@@ -20,7 +20,7 @@ type ChargePrices struct {
 	PerKwh     *ChargeAmount   `json:"perKwh" doc:"Per kWh charged."`
 	PerMinute  *ChargeAmount   `json:"perMinute" doc:"Per minute, from the first."`
 	PerSession *ChargeAmount   `json:"perSession" doc:"Once a charging session (a start fee)."`
-	TimeFees   []ChargeTimeFee `json:"timeFees" nullable:"false" doc:"Fees above zero for the time the point is taken, such as a blocking or a parking fee. Empty: none is published, which does not say that there is none."`
+	TimeFees   []ChargeTimeFee `json:"timeFees" nullable:"false" doc:"Fees above zero for the time the point is taken, such as a blocking or a parking fee. Empty: none, or one we could not read: see furtherFee."`
 	UpdatedAt  *time.Time      `json:"updatedAt" nullable:"true" format:"date-time" doc:"When the operator last changed the prices, as it states (UTC); null when it does not."`
 }
 

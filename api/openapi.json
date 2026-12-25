@@ -4283,7 +4283,7 @@
                 ]
               },
               "timeFees": {
-                "description": "Fees above zero for the time the point is taken, such as a blocking or a parking fee. Empty: none is published, which does not say that there is none.",
+                "description": "Fees above zero for the time the point is taken, such as a blocking or a parking fee. Empty: none, or one we could not read: see furtherFee.",
                 "items": {
                   "$ref": "#/components/schemas/ChargeTimeFee"
                 },
@@ -5000,7 +5000,7 @@
                 ]
               },
               "timeFees": {
-                "description": "Fees above zero for the time the point is taken, such as a blocking or a parking fee. Empty: none is published, which does not say that there is none.",
+                "description": "Fees above zero for the time the point is taken, such as a blocking or a parking fee. Empty: none, or one we could not read: see furtherFee.",
                 "items": {
                   "$ref": "#/components/schemas/ChargeTimeFee"
                 },

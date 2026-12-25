@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -67,8 +68,14 @@ func TestEveryTextOfAnAnswerIsTranslated(t *testing.T) {
 			t.Errorf("%s: %+v, want one %v", name, r, want)
 		}
 	}
-	for family, want := range map[string]bool{"permits": true, "forbids": false} {
-		s := translating(cache, &fillFake{})
+	for _, c := range []struct {
+		family    string
+		off, want bool
+	}{{"permits", false, true}, {"forbids", false, false}, {"permits", true, false}} {
+		family, want := c.family, c.want
+		f := &fillFake{}
+		s := translating(cache, f)
+		s.set.FurtherTextsOff = c.off
 		for _, own := range []*weather.Text{nil, {}, {Headline: text("Frost"), Description: text("Frost"), Instruction: text("Mind it")}} {
 			w := weather.Warning{Family: family, TextLanguage: "de-DE", Headline: words, Event: text(words), Description: text(words), Instruction: text(words), English: own}
 			s.translateTexts(english(), nil, warningTexts(english(), &w))
@@ -89,9 +96,28 @@ func TestEveryTextOfAnAnswerIsTranslated(t *testing.T) {
 		if r := m.Detours[0].ViaTranslation; (r != nil) != want {
 			t.Errorf("a detour's roads: %+v", r)
 		}
+		fee := energy.Prices{Fees: []energy.TimeFee{{Texts: []energy.FeeText{{Lang: "de", Text: words}}}}}
+		s.translateTexts(english(), nil, feeTexts(english(), nil, family, &fee))
+		done("a fee", fee.Fees[0].Translation, want)
+		works := []roads.Situation{{ID: "message:" + family + ":1", Family: family, Description: text(words), WorkFacts: &roads.WorkFacts{Hours: text("Mo-Fr 7:00-16:00"), Explanation: text(words)}}}
+		s.translateSituations(english(), works, "")
+		done("a work's reason", works[0].WorkFacts.ExplanationTranslation, want)
+		if r := works[0].WorkFacts.HoursTranslation; (r != nil) != want {
+			t.Errorf("a work's hours: %+v", r)
+		}
+		// what was translated before stays, whatever the setting
+		done("a message", works[0].Translation, family == "permits")
+		if c.off && len(f.jobs) != 0 {
+			t.Errorf("switched off, asked: %+v", f.jobs)
+		}
 	}
 	if got := warningTexts(english(), &weather.Warning{TextLanguage: "en", Headline: "Frost"}); got != nil {
 		t.Errorf("an English warning: %+v", got)
+	}
+	for _, w := range warningTexts(english(), &weather.Warning{Family: "permits", TextLanguage: "de-DE", Headline: words, Event: text(words), Description: text(words), Instruction: text(words)}) {
+		if !w.Beside {
+			t.Errorf("a warning's text goes before a road message: %+v", w)
+		}
 	}
 	ds := []weather.District{{Events: []string{words}, Families: []string{"permits"}}}
 	if got := districtTexts(t.Context(), ds); got != nil || ds[0].EventTranslations != nil {

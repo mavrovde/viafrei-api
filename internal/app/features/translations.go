@@ -376,7 +376,7 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 			msgs, into = append(msgs, t.Message), append(into, t.into)
 		}
 		for _, t := range workTexts(&items[i], place) {
-			msgs, into = append(msgs, t.Message), append(into, t.into)
+			msgs, into = append(msgs, s.asks(t)), append(into, t.into)
 		}
 	}
 	for i, r := range s.translate(ctx, msgs) {
@@ -393,7 +393,7 @@ func workTexts(v *roads.Situation, place string) []freeText {
 	}
 	row, _ := v.HeadlineRow(place)
 	o := origin{family: v.Family, credits: v.Origins(), row: row, at: v.Location}
-	return []freeText{o.hours(f.Hours, &f.HoursTranslation), o.words(f.Explanation, &f.ExplanationTranslation)}
+	return further(o.hours(f.Hours, &f.HoursTranslation), o.words(f.Explanation, &f.ExplanationTranslation))
 }
 
 // messagesOf are the messages of the situations as they are translated on
@@ -697,7 +697,8 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages, fams []
 	for i := range m.Detours {
 		d := &m.Detours[i]
 		o := origin{family: d.Family, credits: d.Origins, row: translation.Row{Section: deref(d.Place)}, at: d.At}
-		texts = append(texts, o.beside(&d.Title, &d.TitleTranslation), o.place(d.Place, &d.PlaceTranslation), o.place(d.Via, &d.ViaTranslation))
+		texts = append(texts, o.beside(&d.Title, &d.TitleTranslation), o.place(d.Place, &d.PlaceTranslation))
+		texts = append(texts, further(o.place(d.Via, &d.ViaTranslation))...)
 	}
 	s.translateTexts(ctx, fams, texts)
 }

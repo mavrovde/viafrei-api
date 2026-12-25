@@ -117,6 +117,11 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 	if got, err = st.RoadContext(bounded(t), contextQuery(now.Add(4*time.Hour)), fams); err != nil || len(got.Rows) != 0 || len(got.Cameras) != 0 {
 		t.Errorf("stale %+v %v", got, err)
 	}
+	noCameras := contextQuery(now)
+	noCameras.CameraM = 0
+	if got, err = st.RoadContext(bounded(t), noCameras, fams); err != nil || len(got.Rows) == 0 || len(got.Cameras) != 0 || got.CamerasTotal != 0 {
+		t.Errorf("no radius for cameras %+v %v", got, err)
+	}
 	if got, err = st.RoadContext(bounded(t), contextQuery(now), nil); err != nil || len(got.Rows) != 0 || len(got.Cameras) != 0 {
 		t.Errorf("no family %+v %v", got, err)
 	}

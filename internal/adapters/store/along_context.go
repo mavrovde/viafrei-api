@@ -40,11 +40,11 @@ along as materialized (
   select st_collect(p.g) as g from along_points p
 )
 select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
-       st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at
+       st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.provider_updated_at, (select greatest(x.last_seen_at, k.checked_at) from feed_checks k where k.feed_key = x.source_feed) as read_at
   from (values `+contextRules()+`) as k(kind, radius_m, lim, one_per_name, same_road, ord)
   cross join lateral (
     with m as (
-      select w.source_feed, w.feature_id, w.variant, w.name, w.ref, w.detail_text, w.props, w.last_seen_at,
+      select w.source_feed, w.feature_id, w.variant, w.name, w.ref, w.detail_text, w.props, w.last_seen_at, w.provider_updated_at,
              st_closestpoint(w.geom, (select a.g from along a)) as at,
              st_distance(w.geom::geography, (select a.g from along a)::geography) as distance_m
         from road_context_features w
@@ -66,12 +66,12 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
     ),
     n as (
       select distinct on (case when k.one_per_name then m.name else m.source_feed || ':' || m.feature_id end)
-             m.source_feed, m.feature_id, m.variant, m.name, m.ref, m.detail_text, m.props, m.last_seen_at, m.at, m.distance_m
+             m.source_feed, m.feature_id, m.variant, m.name, m.ref, m.detail_text, m.props, m.last_seen_at, m.provider_updated_at, m.at, m.distance_m
         from m
        order by case when k.one_per_name then m.name else m.source_feed || ':' || m.feature_id end,
                 (m.variant is null) desc, m.distance_m, m.props->>'valid_to' desc nulls first, m.source_feed, m.feature_id
     )
-    select n.source_feed, n.feature_id, n.variant, n.name, n.ref, n.detail_text, n.props, n.last_seen_at, n.at, n.distance_m from n
+    select n.source_feed, n.feature_id, n.variant, n.name, n.ref, n.detail_text, n.props, n.last_seen_at, n.provider_updated_at, n.at, n.distance_m from n
      order by (n.variant is null) desc, n.distance_m, n.source_feed, n.feature_id
      limit k.lim
   ) x
@@ -125,7 +125,7 @@ func (s *Store) MotorwayContext(ctx context.Context, road string, families []str
 			var err error
 			if out.Rows, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.ContextRow, error) {
 				var v roads.ContextRow
-				err := r.Scan(&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.LastSeenAt)
+				err := r.Scan(&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.LastSeenAt, &v.ProviderUpdatedAt, &v.ReadAt)
 				v.LastSeenAt = v.LastSeenAt.UTC()
 				return v, err
 			}); err != nil {

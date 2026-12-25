@@ -135,11 +135,12 @@ func (s *Situation) WordHeadline(lang string) {
 // kindWords are ViaFrei's own words by a situation's kind, for one whose
 // publisher's title is left out; any other kind has the neutral word.
 var kindWords = map[Kind]headlineWord{
-	KindClosure:     headlineWords["straßensperrung"],
-	KindRoadworks:   worksWord,
-	KindJam:         jamWord,
-	KindAccident:    accidentWord,
-	KindRestriction: headlineWords["roadorcarriagewayorlanemanagement"],
+	KindClosure:        headlineWords["straßensperrung"],
+	KindRoadworks:      worksWord,
+	KindJam:            jamWord,
+	KindAccident:       accidentWord,
+	KindRestriction:    headlineWords["roadorcarriagewayorlanemanagement"],
+	KindRecommendation: headlineWords["generalnetworkmanagement"],
 }
 
 func kindWord(k Kind) headlineWord {

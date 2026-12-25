@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -28,7 +29,7 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
                st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon, o.extract_date::text as extract_date
           from osm_pois o
          where o.closed_at is null and (o.category || '=' || o.category_value) in ('amenity=toilets', 'amenity=shower', 'amenity=restaurant', 'amenity=fast_food', 'amenity=cafe', 'shop=convenience', 'shop=kiosk', 'shop=supermarket', 'amenity=drinking_water')
-           and o.source_id = any((select $4::text[])::text[])
+           and `+ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")+`
            and st_dwithin(o.geom, st_setsrid(st_makepoint(s.lon, s.lat), 4326)::geography, s.radius)
       ) k
      order by k.amenity, k.metres, k.name
@@ -50,7 +51,7 @@ where o.closed_at is null
   and ((select $4::text) is null or o.name ~* (select $4::text))
   and o.name !~* (select $6::text)
   and (cardinality(array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')) = 0 or not (array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '') <@ array['private', 'no', 'customers', 'permit', 'residents', 'delivery', 'agricultural', 'forestry', 'military', 'emergency', 'employees', 'staff']::text[]))
-  and o.source_id = any((select $7::text[])::text[])
+  and `+ofFamilies("osm_pois", "o", "(select $7::text[])::text[]")+`
   and st_dwithin(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, (select $3::float8))
 order by distance_m asc, o.id asc
 limit (select $5::int8)`, "float8", "float8", "float8", "text", "int8", "text", "text[]")
@@ -74,8 +75,10 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 //
 // The surroundings are read once, within the widest radius, whatever the
 // number of kinds: no index holds the kind, so a read for each would pass
-// every other kind's rows again. A kind that is not asked has no place in the
-// list of the kinds, so no box, and is dropped there. The sources are asked
+// every other kind's rows again. A row outside its own kind's box is dropped
+// before its facts are read, so one kind asked far away does not read the
+// facts of every other kind's rows on the way; a kind that is not asked has no
+// place in the list of the kinds, so no box. The sources are asked
 // once whether they are open and checked, not once a row. The rows are
 // counted and ranked by a few narrow columns (m, t); the wide ones are read
 // of the listed rows alone, by their key. A row is measured once: its
@@ -99,6 +102,7 @@ with near as (
                                where c.feed_key = any((` + openFamilies("(select $11::text[])") + `)::text[])
                                  and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))::text[])
      and w.geom && (select st_expand(` + point + `, (select max(r) from unnest((select $4::float8[])) r)` + degree + `))
+     and w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[array_position((select $3::text[]), w.kind)]
      and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
      and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` + where + `
   offset 0
@@ -106,7 +110,6 @@ with near as (
 measured as (
   select r.ord, r.source_feed, r.feature_id, r.variant, r.name, r.props, r.geom, ` + of("$4::float8[]") + ` as radius_m, st_distance(r.geom::geography, (select ` + point + `::geography)) as distance_m
     from near r
-   where r.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[r.ord]
   offset 0
 ),
 m as materialized (
@@ -127,7 +130,8 @@ select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_t
        st_y(w.at) as lat, st_x(w.at) as lon, x.distance_m, w.last_seen_at,
        (select sum(t.n)::int from t where t.ord = k.ord) as total,
        (select jsonb_object_agg(t.variant, t.n) filter (where t.variant is not null) from t where t.ord = k.ord) as variants, x.parts_in,
-       case when k.flag is null then null else (select sum(t.flagged)::int from t where t.ord = k.ord) end as flagged` + outer + `
+       case when k.flag is null then null else (select sum(t.flagged)::int from t where t.ord = k.ord) end as flagged,
+       w.provider_updated_at, (select greatest(w.last_seen_at, c.checked_at) from feed_checks c where c.feed_key = x.source_feed) as read_at` + outer + `
   from unnest((select $3::text[]), (select $5::int[]), (select $7::text[]), (select $8::boolean[]), (select $10::text[]))
        with ordinality as k(kind, lim, prefer, one_per_name, flag, ord)
   cross join lateral (
@@ -146,7 +150,7 @@ select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_t
              limit k.lim) l
   ) x
   cross join lateral (
-    select w.name, w.ref, w.detail_text, w.props, w.last_seen_at, st_closestpoint(w.geom, ` + point + `) as at
+    select w.name, w.ref, w.detail_text, w.props, w.last_seen_at, w.provider_updated_at, st_closestpoint(w.geom, ` + point + `) as at
       from road_context_features w
      where w.source_feed = x.source_feed and w.feature_id = x.feature_id
     offset 0
@@ -175,7 +179,7 @@ func contextRowWith(r pgx.CollectableRow, more ...any) (parking.ContextRow, erro
 		v    parking.ContextRow
 		seen time.Time
 	)
-	err := r.Scan(append([]any{&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged}, more...)...)
+	err := r.Scan(append([]any{&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged, &v.ProviderUpdatedAt, &v.ReadAt}, more...)...)
 	v.LastSeenAt = seen.UTC()
 	return v, err
 }
@@ -211,7 +215,7 @@ func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parki
 			errs = append(errs, err)
 		}
 		if q.Context && len(q.ContextFamilies) > 0 {
-			rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, parking.ContextRules, q.ContextFamilies)...)
+			rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, slices.Concat(parking.ContextRules, q.ContextOthers), q.ContextFamilies)...)
 			var err error
 			out.Context, err = pgx.CollectRows(rows, contextRow)
 			errs = append(errs, err)

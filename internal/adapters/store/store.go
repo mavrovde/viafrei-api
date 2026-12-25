@@ -11,7 +11,9 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"regexp"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -160,6 +162,9 @@ type Store struct {
 	// rowsUnread whether a table of the kinds of rows was not at the last
 	// read (readRowKinds).
 	regRead, rowsUnread atomic.Bool
+	// unlisted is whether a source of the places was missing from the list of
+	// sources at the last read of the register (readUnlisted).
+	unlisted atomic.Bool
 	// answersUse is the set last handed to useAnswers, answersLost whether
 	// the last read found the sources' answers lost (AnswersStated), and
 	// answersMin the least share of the sources, in percent, that state them
@@ -992,6 +997,25 @@ const rowRule = `%[1]s.display_class <> 'withhold' and (%[1]s.audience = 'public
 // give ViaFrei's own families away. Missing means not own.
 const ownKeyOn = `coalesce(current_setting('` + ownKeySetting + `', true), 'off') = 'on'`
 
+// strategiesSetting is the transaction's own setting that names the sources
+// whose rows are switched strategies, comma-separated (answers.Facts.Strategy):
+// what they publish is a recommendation, never a restriction.
+const strategiesSetting = "viafrei_api.strategies"
+
+// sourceWord is a source's name as a setting may carry it.
+var sourceWord = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+// strategies is the value of strategiesSetting.
+func strategies() string {
+	return strings.Join(slices.DeleteFunc(roads.StrategyFamilies(), func(f string) bool { return !sourceWord.MatchString(f) }), ",")
+}
+
+// recommended is whether the traffic message e is a strategy its source
+// switched (roads.StrategyEventTypes of a source of strategiesSetting). Without
+// the setting none is.
+const recommended = `(e.source_feed = any((select string_to_array(current_setting('` + strategiesSetting + `', true), ','))::text[])
+                    and e.event_type = any(array['generalNetworkManagement', 'reroutingManagement', 'reroutingManagementEnhanced']))`
+
 // permitted is rowRule over the view aliased alias.
 func permitted(alias string) string { return fmt.Sprintf(rowRule, alias) }
 
@@ -1042,7 +1066,7 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	// Parallel query is off (ReadSettings).
 	tx, err := s.poolOf(ctx).BeginTx(ctx, pgx.TxOptions{
 		BeginQuery: "begin transaction isolation level repeatable read read only; " + ReadSettings + "; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
-			"; set local " + ownKeySetting + " = " + ownKey(ctx),
+			"; set local " + ownKeySetting + " = " + ownKey(ctx) + "; set local " + strategiesSetting + " = '" + strategies() + "'",
 	})
 	if err != nil {
 		return v, begun, classify(ctx, err)

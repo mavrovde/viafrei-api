@@ -26,14 +26,14 @@ func TestParkingAround(t *testing.T) {
 		OSMCarParks: []parking.OSMCarPark{{ID: "way/1", Name: &name, At: geo.Point{Lat: 3, Lon: 4}, DistanceM: 12.5, ExtractDate: &d}},
 		ContextRead: true,
 		Context: []parking.ContextRow{{Kind: "coach_parking", Family: "hh", ID: "x", Name: &n, Facts: map[string]any{"coaches": 3.0}, At: geo.Point{Lat: 5, Lon: 6},
-			DistanceM: 99.4, LastSeenAt: seen, Total: 4, Variants: map[string]int{"parking": 4}, PartsIn: 1}},
+			DistanceM: 99.4, LastSeenAt: seen, ReadAt: seen.Add(time.Hour), KindName: &name, KindLanguage: &n, ProviderUpdatedAt: &seen, Total: 4, Variants: map[string]int{"parking": 4}, PartsIn: 1}},
 	}
 	got := parkingAround(a, "")
 	want := &ParkingAround{
 		OSMCarParks: []OSMCarPark{{ID: "way/1", Name: &name, Location: Position{Lat: 3, Lon: 4}, DistanceM: 13}},
 		OSMDataAsOf: &d,
 		RoadContext: []ParkingContextItem{{Kind: "coach_parking", SourceFamily: "hh", ID: "x", Name: &n, Facts: map[string]any{"coaches": 3.0},
-			Location: Position{Lat: 5, Lon: 6}, DistanceM: 99, SeenAt: seen, KindTotal: 4, KindVariants: map[string]int{"parking": 4}, PartsInside: 1}},
+			Location: Position{Lat: 5, Lon: 6}, DistanceM: 99, SeenAt: seen, LastReadAt: seen.Add(time.Hour), KindName: &name, KindLanguage: &n, ProviderUpdatedAt: &seen, KindTotal: 4, KindVariants: map[string]int{"parking": 4}, PartsInside: 1}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)

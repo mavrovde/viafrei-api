@@ -26,7 +26,7 @@ where a.street_norm = (select $1::text) and a.house_number_norm = (select $2::te
   and (((select $3::text) is not null and a.postcode = (select $3::text))
        or ((select $4::text) is not null and a.place_norm = (select $4::text)
            and ((select $3::text) is null or a.postcode is null or a.postcode = (select $3::text))))
-  and a.source_id = any(fam.f)
+  and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+`
 order by a.postcode is not distinct from (select $3::text) desc, address_id
 limit (select $6::int)`, "text", "text", "text", "text", "text[]", "int")
 
@@ -48,7 +48,7 @@ from pts cross join lateral (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
          p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id
   from osm_pois p, fam
-  where p.closed_at is null and p.geom is not null and p.name is not null and p.source_id = any(fam.f)
+  where p.closed_at is null and p.geom is not null and p.name is not null and `+ofFamilies("osm_pois", "p", "(select f from fam)::text[]")+`
     and st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.SameDoorM)+`)
     and case when nullif(btrim(p.house_number), '') is null then st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.AtAddressM)+`)
              else lower(replace(p.house_number, ' ', '')) = (select $3::text) end) x
@@ -67,7 +67,7 @@ select u.ord::int, a.street_norm, a.house_number_norm
 from unnest((select $1::float8[]), (select $2::float8[])) with ordinality u(lon, lat, ord)
 cross join lateral (
   select a.street_norm, a.house_number_norm from osm_addresses a, fam
-  where a.closed_at is null and a.geom is not null and a.source_id = any(fam.f)
+  where a.closed_at is null and a.geom is not null and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+`
     and st_dwithin(a.geom, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography, `+fmt.Sprint(places.AtAddressM)+`)
   order by a.geom <-> st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography
   limit 1) a

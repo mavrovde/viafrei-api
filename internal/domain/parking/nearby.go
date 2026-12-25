@@ -10,6 +10,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // What is near a listed site, the OpenStreetMap car parks around a place,
@@ -330,6 +331,10 @@ var ContextRules = []ContextRule{
 	{Kind: "street_parking", RadiusM: 300, Limit: 3, CountParts: true},
 }
 
+// ContextOthersLimit is how many entries are named of each kind a source brings
+// with it (AroundQuery.ContextOthers), as many as of the others.
+const ContextOthersLimit = 3
+
 // ContextAsked is whether q reads the road context: a question at a place
 // for every kind, with no free-space or amenity filter.
 func ContextAsked(q Query) bool {
@@ -351,10 +356,20 @@ type ContextRow struct {
 	At         geo.Point
 	DistanceM  float64
 	LastSeenAt time.Time
-	Total      int
-	Variants   map[string]int
-	PartsIn    int
-	Flagged    *int
+	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
+	ProviderUpdatedAt *time.Time
+	// ReadAt is when the source was last read with the entry in its list, also
+	// when it answered that nothing had changed.
+	ReadAt time.Time
+	// KindName is what a source calls the kind, in KindLanguage; nil for a
+	// kind the service has words of its own for.
+	KindName, KindLanguage *string
+	// DetailTranslation is Detail in the message language asked.
+	DetailTranslation *translation.Result
+	Total             int
+	Variants          map[string]int
+	PartsIn           int
+	Flagged           *int
 }
 
 // HasOccupancyCaveat reports whether the family's publisher warns about its
@@ -435,6 +450,9 @@ type AroundQuery struct {
 	CarParkFetch    int
 	Context         bool
 	ContextFamilies []string
+	// ContextOthers are the rules of the kinds the sources state themselves,
+	// beside ContextRules.
+	ContextOthers []ContextRule
 	// ChargingSites are the sites whose nearest charging site of the
 	// families ChargingFamilies within ChargingRadiusM is read (none read
 	// when either is empty).

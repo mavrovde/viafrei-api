@@ -18,7 +18,7 @@ import (
 // most $4; the last column counts every one in the radius.
 var trafficCamerasNear = named("api_traffic_cameras_near", `
 select c.camera_id, c.source_feed, c.location_label, st_y(c.geom), st_x(c.geom), round(st_distance(c.geom::geography, `+atPoint+`))::int as metres,
-       c.last_seen_at, (count(*) over ())::int
+       c.last_seen_at, c.provider_updated_at, (select greatest(c.last_seen_at, k.checked_at) from feed_checks k where k.feed_key = c.source_feed) as read_at, (count(*) over ())::int
   from hh_cameras c
  where c.closed_at is null
    and c.source_feed = any((`+openFamilies("(select $5::text[])")+`)::text[])
@@ -98,12 +98,15 @@ func (s *Store) RoadContext(ctx context.Context, q roads.ContextQuery, families 
 		}
 		for _, r := range read {
 			out.Rows = append(out.Rows, roads.ContextEntry{Kind: r.Kind, Family: r.Family, ID: r.ID, Variant: r.Variant, Name: r.Name, Ref: r.Ref,
-				Detail: r.Detail, Facts: r.Facts, At: r.At, DistanceM: r.DistanceM, SeenAt: r.LastSeenAt, Total: r.Total, Variants: r.Variants})
+				Detail: r.Detail, Facts: r.Facts, At: r.At, DistanceM: r.DistanceM, SeenAt: r.LastSeenAt, ProviderUpdatedAt: r.ProviderUpdatedAt, ReadAt: r.ReadAt, Total: r.Total, Variants: r.Variants})
+		}
+		if q.CameraM <= 0 {
+			return out, nil
 		}
 		rows, _ = run(ctx, tx, trafficCamerasNear, q.At.Lon, q.At.Lat, q.CameraM, q.Limit, families, q.Now)
 		out.Cameras, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.TrafficCamera, error) {
 			var v roads.TrafficCamera
-			err := r.Scan(&v.ID, &v.Family, &v.Label, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.SeenAt, &out.CamerasTotal)
+			err := r.Scan(&v.ID, &v.Family, &v.Label, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.SeenAt, &v.ProviderUpdatedAt, &v.ReadAt, &out.CamerasTotal)
 			v.SeenAt = v.SeenAt.UTC()
 			return v, err
 		})

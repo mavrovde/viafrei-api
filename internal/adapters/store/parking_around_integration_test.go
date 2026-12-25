@@ -32,15 +32,15 @@ var aroundSeed = []string{
 	   from unnest(array['ctx_now', 'ctx_old']) k on conflict (feed_key) do update set cadence_s = 3600, closed_at = null`,
 	`insert into control.feed_state (ledger, key, updated_at, last_success_at) values ('feed', 'ctx_now', now(), now()), ('feed', 'ctx_old', now(), now() - interval '30 days')
 	   on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
-	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at) values
+	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at, provider_updated_at) values
 	   ('ctx_now', 'p', 'b1', 'street_parking', 'ticket', 'Hafenstraße', '{"fee": "yes"}',
-	    st_setsrid(st_geomfromtext('MULTIPOINT((-19.5 74.5001), (-19.5 74.5002), (-19.5 74.51))'), 4326), st_setsrid(st_makepoint(-19.5, 74.5001), 4326), 'h1', now(), now()),
+	    st_setsrid(st_geomfromtext('MULTIPOINT((-19.5 74.5001), (-19.5 74.5002), (-19.5 74.51))'), 4326), st_setsrid(st_makepoint(-19.5, 74.5001), 4326), 'h1', now(), now(), null),
 	   ('ctx_now', 'p', 'c1', 'coach_parking', 'parking', 'Busplatz', '{"valid_from": "2020-01-01"}',
-	    st_setsrid(st_makepoint(-19.5, 74.505), 4326), st_setsrid(st_makepoint(-19.5, 74.505), 4326), 'h2', now(), now()),
+	    st_setsrid(st_makepoint(-19.5, 74.505), 4326), st_setsrid(st_makepoint(-19.5, 74.505), 4326), 'h2', now(), now(), '2026-01-20T00:00:00Z'),
 	   ('ctx_now', 'p', 'c2', 'coach_parking', 'parking', 'Später', '{"valid_from": "2999-01-01"}',
-	    st_setsrid(st_makepoint(-19.5, 74.505), 4326), st_setsrid(st_makepoint(-19.5, 74.505), 4326), 'h3', now(), now()),
+	    st_setsrid(st_makepoint(-19.5, 74.505), 4326), st_setsrid(st_makepoint(-19.5, 74.505), 4326), 'h3', now(), now(), null),
 	   ('ctx_old', 'p', 'b2', 'street_parking', 'disc', 'Alt', '{}',
-	    st_setsrid(st_makepoint(-19.5, 74.5001), 4326), st_setsrid(st_makepoint(-19.5, 74.5001), 4326), 'h4', now(), now())`,
+	    st_setsrid(st_makepoint(-19.5, 74.5001), 4326), st_setsrid(st_makepoint(-19.5, 74.5001), 4326), 'h4', now(), now(), null)`,
 	// Bays the platform's live context view drops, a closed one and one
 	// it may not answer, so a read that loses its filter lists them.
 	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at, closed_at, answerable) values
@@ -68,7 +68,8 @@ func TestParkingAroundReadsTheToolsStatements(t *testing.T) {
 	// The bays count the parts inside 300 m; the coach place whose period
 	// has not begun and the feed not checked are left out.
 	if len(r.Context) != 2 || r.Context[0].Kind != "coach_parking" || r.Context[0].ID != "c1" || r.Context[1].ID != "b1" || r.Context[1].PartsIn != 2 ||
-		r.Context[1].Total != 2 || r.Context[1].Variants["ticket"] != 2 || r.Context[1].Facts["fee"] != "yes" || r.Context[1].Flagged != nil {
+		r.Context[1].Total != 2 || r.Context[1].Variants["ticket"] != 2 || r.Context[1].Facts["fee"] != "yes" || r.Context[1].Flagged != nil ||
+		r.Context[1].ProviderUpdatedAt != nil || r.Context[0].ProviderUpdatedAt == nil || !r.Context[0].ProviderUpdatedAt.Equal(time.Date(2026, 1, 20, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("context %+v", r.Context)
 	}
 	// A park and ride pattern keeps only the P+R.

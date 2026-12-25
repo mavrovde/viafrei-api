@@ -43,13 +43,14 @@ func TestAroundLayerRows(t *testing.T) {
 		{Kind: "jam", Title: "Stau", DelayS: &d, Place: &place, At: &geo.Point{Lat: 50, Lon: 9}, Credits: []string{"pol"}},
 		{Kind: "closure", Title: "Sperrung", At: &geo.Point{Lat: 50, Lon: 9}},
 		{Kind: "jam", Title: "unplaced"},
+		{Kind: "recommendation", Title: "Umleitung", At: &geo.Point{Lat: 50, Lon: 9}},
 	}}, Bridges{Items: []Bridge{
 		{Family: "br", Name: "Brücke", State: string(ampel.BridgeClosed), At: &geo.Point{Lat: 50, Lon: 9}},
 		{Family: "br", Name: "Offen", At: &geo.Point{Lat: 50, Lon: 9}},
 		{Family: "br", Name: "unplaced"},
 	}})
-	if len(msgs) != 4 || msgs[0].Kind != AroundMessage || msgs[0].Signal.Kind != ampel.SignalJam || msgs[1].Signal.Kind != ampel.SignalClosure ||
-		msgs[2].Kind != AroundBridge || msgs[2].Signal.Kind != ampel.SignalBridgeWind || msgs[3].Signal != nil || msgs[0].Credits[0] != "pol" {
+	if len(msgs) != 5 || msgs[0].Kind != AroundMessage || msgs[0].Signal.Kind != ampel.SignalJam || msgs[1].Signal.Kind != ampel.SignalClosure ||
+		msgs[2].Kind != AroundMessage || msgs[2].Signal != nil || msgs[3].Kind != AroundBridge || msgs[3].Signal.Kind != ampel.SignalBridgeWind || msgs[4].Signal != nil || msgs[0].Credits[0] != "pol" {
 		t.Fatalf("messages %+v", msgs)
 	}
 	for _, k := range []string{AroundClosure, AroundRoadworks, AroundJam, AroundWarning} {

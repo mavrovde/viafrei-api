@@ -106,8 +106,8 @@ call). Times are per execution, after the first.
 | api_sharing_stations_near | 50 ms mean | 0.7-7 ms; 2026-12-14 4.2-4.5 ms in a city, 1.9-2.2 ms with an excluded system family decided once a family (skip) | 5 / 5 | index scan of `gbfs_stations_geom_open`, each count by the status key |
 | api_sharing_vehicles_near | 58 ms mean | 0.3-4 ms | 5 / 5 | index scan of `gbfs_vehicles_geom` |
 | api_sharing_nearest | 46 ms mean | 5-33 ms; 2026-12-14 8.8-22 ms (every station of the 100 km box joined and sorted), 0.5-0.6 ms since the index walks them nearest first, admitted systems and families filtered in the walk, ties kept (with ties) | 5 / 5 | nearest-neighbour scan of `gbfs_stations_geom_open` |
-| api_speed_official | 5 ms mean | 0.7-6 ms | 5 / 5 | the official cameras' area indexes |
-| api_speed_osm | 139 ms mean, up to 320 ms | 89-177 ms | 5 / 5 | the Gemeinde cut (BKG points within 80 km) is read on the points' surface, which no index holds, as before |
+| api_speed_official | 5 ms mean | 0.7-6 ms | 5 / 5 | the official cameras' area indexes; 2026-12-25 opaque, one generic plan (cost 115; bound to a circle it was 55 and planned at every call) |
+| api_speed_osm | 139 ms mean, up to 320 ms | 89-177 ms | 5 / 5 | the Gemeinde cut (BKG points within 80 km) is read on the points' surface, which no index holds, as before; 2026-12-25 opaque, one generic plan (cost 116) |
 | api_register | 61 ms mean, up to 1.4 s (7330 calls) | 18-35 ms | no parameters | the view's freshness lateral on control.data_status is not read: no column of the register used it |
 | api_sources | 135 ms mean, up to 402 ms | 20-34 ms | 5 / 5 | one source set serves both the attribution and the licence's shared terms link |
 | api_terms_texts | | 0.1-1.6 ms | 5 / 5 | |

@@ -165,8 +165,8 @@ func AroundStationRows(rw RoadWeather, now time.Time) ([]AroundRow, []LatLon) {
 }
 
 // AroundMessageRows are the police and Land messages and the bridges of the
-// block that are placed: a message with the signal its words give, a
-// bridge with its name and the signal of its state.
+// block that are placed: a message with the signal its words give (none for a
+// recommendation), a bridge with its name and the signal of its state.
 func AroundMessageRows(m Messages, b Bridges) []AroundRow {
 	var out []AroundRow
 	for _, x := range m.Items {
@@ -178,8 +178,11 @@ func AroundMessageRows(m Messages, b Bridges) []AroundRow {
 			d := float64(*x.DelayS)
 			delay = &d
 		}
-		sig := ampel.MessageSignal(ampel.Message{Kind: x.Kind, What: x.Title, PlaceText: x.Place, DetailText: x.Detail, DelayS: delay})
-		out = append(out, AroundRow{Kind: AroundMessage, Name: refOf(x.Title), Points: []LatLon{pointOf(*x.At)}, Signal: &sig, Credits: x.Credits})
+		row := AroundRow{Kind: AroundMessage, Name: refOf(x.Title), Points: []LatLon{pointOf(*x.At)}, Credits: x.Credits}
+		if Kind(x.Kind) != KindRecommendation {
+			row.Signal = refOf(ampel.MessageSignal(ampel.Message{Kind: x.Kind, What: x.Title, PlaceText: x.Place, DetailText: x.Detail, DelayS: delay}))
+		}
+		out = append(out, row)
 	}
 	for _, x := range b.Items {
 		if x.At == nil {

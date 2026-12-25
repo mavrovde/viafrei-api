@@ -1018,6 +1018,7 @@ func PoliceCountsOf(msgs []Message) PoliceCounts {
 			n.Restrictions++
 		case KindRoadworks:
 			n.Roadworks++
+		case KindRecommendation: // no report of anything on the road
 		default:
 			n.Reports++
 		}

@@ -10,7 +10,7 @@ var addrByPostcode = named("api_place_address_by_postcode", `select id::text as 
          (street_norm = $1::text)::int as literal_score
     from osm_addresses
    where closed_at is null
-     and source_id = any((select $6::text[])::text[])
+     and `+ofFamilies("osm_addresses", "osm_addresses", "(select $6::text[])::text[]")+`
      and street_norm = any(array[$1::text, $2::text])
      and postcode = $3::text and house_number_norm = $4::text
    order by literal_score desc, osm_type, osm_id
@@ -23,7 +23,7 @@ var addrStreetByPostcode = named("api_place_address_street_by_postcode", `select
          (street_norm = $1::text)::int as literal_score
     from osm_addresses
    where closed_at is null
-     and source_id = any((select $4::text[])::text[])
+     and `+ofFamilies("osm_addresses", "osm_addresses", "(select $4::text[])::text[]")+`
      and street_norm = any(array[$1::text, $2::text])
      and postcode = $3::text
    order by literal_score desc, osm_type, osm_id
@@ -36,7 +36,7 @@ var addrByPlace = named("api_place_address_by_place", `select id::text as id, os
          (street_norm = $1::text)::int * 2 + (place_norm = $3::text)::int as literal_score
     from osm_addresses
    where closed_at is null
-     and source_id = any((select $7::text[])::text[])
+     and `+ofFamilies("osm_addresses", "osm_addresses", "(select $7::text[])::text[]")+`
      and street_norm = any(array[$1::text, $2::text])
      and place_norm = any(array[$3::text, $4::text])
      and house_number_norm = $5::text
@@ -50,7 +50,7 @@ var addrByPlacePrefix = named("api_place_address_by_place_prefix", `select id::t
          (street_norm = $1::text)::int as literal_score
     from osm_addresses
    where closed_at is null
-     and source_id = any((select $6::text[])::text[])
+     and `+ofFamilies("osm_addresses", "osm_addresses", "(select $6::text[])::text[]")+`
      and street_norm = any(array[$1::text, $2::text])
      and house_number_norm = $4::text
      and place_norm ~>=~ ($3::text || ' ')
@@ -66,7 +66,7 @@ var addrStreetByPlace = named("api_place_address_street_by_place", `select id::t
          (street_norm = $1::text)::int * 2 + (place_norm = $3::text)::int as literal_score
     from osm_addresses
    where closed_at is null
-     and source_id = any((select $5::text[])::text[])
+     and `+ofFamilies("osm_addresses", "osm_addresses", "(select $5::text[])::text[]")+`
      and street_norm = any(array[$1::text, $2::text])
      and place_norm = any(array[$3::text, $4::text])
    order by literal_score desc, osm_type, osm_id
@@ -81,7 +81,7 @@ var streetByPlace = named("api_place_street_by_place", `
              (street_norm = $1::text)::int * 2 + (place_norm = $3::text)::int as literal_score
         from osm_addresses
        where closed_at is null
-     and source_id = any((select $6::text[])::text[])
+     and `+ofFamilies("osm_addresses", "osm_addresses", "(select $6::text[])::text[]")+`
          and street_norm = any(array[$1::text, $2::text])
          and place_norm = any(array[$3::text, $4::text])
        limit 5000) x
@@ -117,7 +117,7 @@ var streetByPostcode = named("api_place_street_by_postcode", `
              (street_norm = $1::text)::int as literal_score
         from osm_addresses
        where closed_at is null
-     and source_id = any((select $5::text[])::text[])
+     and `+ofFamilies("osm_addresses", "osm_addresses", "(select $5::text[])::text[]")+`
          and street_norm = any(array[$1::text, $2::text])
          and postcode = $3::text
        limit 5000) x

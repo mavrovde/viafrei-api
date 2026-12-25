@@ -50,7 +50,7 @@ limit (select $4::int4)`, "float8", "float8", "float8", "int4", "text[]")
 	// outside. A Land border is none: the neighbouring Land's part covers
 	// the sample. Each row names the families of the parts that judged it.
 	nearNationalBorder = named("api_near_national_border", `with f as (
-  select array_agg(distinct b.source_id order by b.source_id) fams from osm_boundary_de b where b.source_id = any((select $4::text[])::text[]))
+  select array_agg(distinct b.source_id order by b.source_id) fams from osm_boundary_de b where `+ofFamilies("osm_boundary_de", "b", "(select $4::text[])::text[]")+`)
 select c.i::int, f.fams
 from unnest((select $1::float8[]), (select $2::float8[])) with ordinality as c(lon, lat, i), f
 where f.fams is not null
@@ -61,7 +61,7 @@ where f.fams is not null
                 union all select (select $3::float8), k * 22.5 from generate_series(0, 15) k) s
          where not exists (
                  select 1 from osm_boundary_de b
-                  where b.source_id = any((select $4::text[])::text[])
+                  where `+ofFamilies("osm_boundary_de", "b", "(select $4::text[])::text[]")+`
                     and st_covers(b.geom, st_project(st_point(c.lon, c.lat, 4326)::geography, s.m, radians(s.az))::geometry)))
 order by c.i`, "float8[]", "float8[]", "float8", "text[]")
 )

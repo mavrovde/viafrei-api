@@ -37,6 +37,9 @@ func TestNearbyAnswer(t *testing.T) {
 		Junctions: &features.Answer[places.Junction]{Items: []places.Junction{{ID: "j:1", Name: "Köln-Ost", Location: geo.Point{Lat: 50.9, Lon: 7}, Family: "src-alpha-places"}}}, JunctionsFrom: "osm",
 		Needs: map[string]places.NeedPick{"food": {Need: "food", RadiusM: 3000, Widened: true,
 			Places: []places.NeedPlace{{ID: "osm:1", Name: "Café", Kind: "amenity=cafe", DistanceM: 2500, Family: "src-alpha-places"}}, Total: 12}},
+		CityPlaces: []features.CityPlaces{{Category: "taxi", Known: true, ContextGroup: roads.ContextGroup{Kind: roads.ContextTaxiRank, RadiusM: 5000, Name: sp("Taxistand"), Language: sp("de"), Total: 9,
+			Items: []roads.ContextEntry{{Kind: roads.ContextTaxiRank, ID: "x1", Family: "src-alpha-roads", Name: sp("Hauptbahnhof"), DistanceM: 41.4}}}},
+			{Category: "bike_service", ContextGroup: roads.ContextGroup{Kind: roads.ContextBikeService, RadiusM: 5000}}},
 		Parts: []features.PartResult{{Part: "fuel", Status: features.StatusOK}, {Part: "needs", Status: features.StatusOK}},
 		Meta:  features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow, Partial: true},
 	}
@@ -45,6 +48,12 @@ func TestNearbyAnswer(t *testing.T) {
 	body := w.Body.String()
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, body)
+	}
+	for _, want := range []string{`"cityPlaces":[{"category":"taxi","held":true,"name":"Taxistand","nameLanguage":"de","radiusM":5000,"total":9,"items":[{"id":"x1"`,
+		`{"category":"bike_service","held":false,"name":null,"nameLanguage":null,"radiusM":5000,"total":0,"items":[]}]`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %s in %s", want, body)
+		}
 	}
 	if !slices.Equal(f.gotNearby.Categories, []string{"fuel", "police", "toilets", "food"}) || f.gotNearby.At.RadiusM != 5000 {
 		t.Errorf("asked %+v", f.gotNearby)

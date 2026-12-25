@@ -41,15 +41,18 @@ const (
 	KindHazard      Kind = "hazard"
 	KindRestriction Kind = "restriction"
 	KindWeather     Kind = "weather"
-	KindOther       Kind = Other
+	// KindRecommendation is a strategy its source switched: the publisher's
+	// recommendation of a route, which restricts nobody.
+	KindRecommendation Kind = "recommendation"
+	KindOther          Kind = Other
 )
 
 // Kinds lists every kind an answer can carry; every one but the last is a
 // stored code the service maps one to one.
-var Kinds = []Kind{KindClosure, KindRoadworks, KindJam, KindAccident, KindHazard, KindRestriction, KindWeather, KindOther}
+var Kinds = []Kind{KindClosure, KindRoadworks, KindJam, KindAccident, KindHazard, KindRestriction, KindWeather, KindRecommendation, KindOther}
 
 // MapKind maps a stored kind code.
-func MapKind(raw string) Kind { return mapCode(raw, Kinds[:7], KindOther) }
+func MapKind(raw string) Kind { return mapCode(raw, Kinds[:len(Kinds)-1], KindOther) }
 
 // Severity is the effect of a situation on traffic, ordered from info to
 // road_closed. A stored code the service cannot map is other, which has no
@@ -444,7 +447,7 @@ func lines(s *string) []*string {
 // location line or subtitle, its traffic type, its words), a bridge state by
 // its state text, any other message as a traffic message (its kind, its
 // headline, place words and description, its delay). False: the record
-// gives no signal (a bridge state that states nothing).
+// gives no signal (a bridge state that states nothing, a recommendation).
 func (m Message) Signal() (ampel.Signal, bool) {
 	switch m.Record {
 	case RecordOperatorEvent:
@@ -454,6 +457,9 @@ func (m Message) Signal() (ampel.Signal, bool) {
 		}), true
 	case RecordBridgeState:
 		return ampel.BridgeSignal(ampel.BridgeStateOf(m.Description))
+	}
+	if m.Kind == KindRecommendation {
+		return ampel.Signal{}, false
 	}
 	return ampel.MessageSignal(ampel.Message{
 		Kind: string(m.Kind), What: m.Headline, PlaceText: m.PlaceText, DetailText: m.Description, DelayS: m.delay(),
@@ -738,8 +744,9 @@ type Filter struct {
 
 // AreaKinds are the kinds the platform's road status lists around a
 // position: the closures, the roadworks and lane restrictions, and the jams;
-// a hazard, an accident or a weather report it reads for its lamp only.
-var AreaKinds = []Kind{KindClosure, KindRoadworks, KindJam, KindRestriction}
+// a hazard, an accident or a weather report it reads for its lamp only. The
+// recommendations of a source of strategies are listed too, as such.
+var AreaKinds = []Kind{KindClosure, KindRoadworks, KindJam, KindRestriction, KindRecommendation}
 
 // Window is the window of the filter at now: its bounds, a zero one now.
 func (f Filter) Window(now time.Time) (start, end time.Time) {

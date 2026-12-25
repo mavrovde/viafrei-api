@@ -66,7 +66,7 @@ func ruledElsewhere(kind string) bool {
 // otherRules are the rules of the kinds the permitted sources state and the
 // code has no rule for, by their word, those named in asked alone when it
 // names any: nearest first, within the largest radius a source states for the
-// kind, else the question's own. left are the kinds beyond o.Max: the ones
+// kind, else the question's own for it. left are the kinds beyond o.Max: the ones
 // kept are those of the best ranked source, then those of the smallest
 // radius, which say most of the very place asked.
 func otherRules(o roads.ContextOthers, stated map[string][]answers.PlaceKind, permitted, asked []string, set *answers.Set) (rules []roads.ContextNearRule, left []string) {
@@ -84,7 +84,7 @@ func otherRules(o roads.ContextOthers, stated map[string][]answers.PlaceKind, pe
 		}
 	}
 	for kind, r := range radii {
-		radii[kind] = cmp.Or(r, o.RadiusM)
+		radii[kind] = cmp.Or(o.Within, r, o.Radii[kind], o.RadiusM)
 	}
 	kinds := slices.SortedFunc(maps.Keys(radii), func(a, b string) int {
 		return cmp.Or(cmp.Compare(rank[a], rank[b]), cmp.Compare(radii[a], radii[b]), cmp.Compare(a, b))
@@ -103,16 +103,35 @@ func otherRules(o roads.ContextOthers, stated map[string][]answers.PlaceKind, pe
 // nearest that does: in lang, else in the language of the answer's own texts
 // beside it, else in German.
 func nameGroup(g *roads.ContextGroup, stated map[string][]answers.PlaceKind, lang string) {
+	fams := make([]string, len(g.Items))
+	for i, e := range g.Items {
+		fams[i] = e.Family
+	}
+	g.Name, g.Language = kindName(g.Kind, fams, stated, lang)
+}
+
+// kindName is what the first of the families that names the kind calls it, and
+// in which language (nameGroup's order); nil when none does.
+func kindName(kind string, fams []string, stated map[string][]answers.PlaceKind, lang string) (name, language *string) {
 	for _, l := range []string{lang, AnswerLanguageOf(lang), "de"} {
-		for _, e := range g.Items {
-			for _, k := range stated[e.Family] {
-				if name := k.Names[l]; k.Kind == g.Kind && name != "" {
-					g.Name, g.Language = &name, &l
-					return
+		for _, f := range fams {
+			for _, k := range stated[f] {
+				if name := k.Names[l]; k.Kind == kind && name != "" {
+					return &name, &l
 				}
 			}
 		}
 	}
+	return nil, nil
+}
+
+// kindLanguage is the language the kinds are named in: the message language
+// asked, else that of the answer's own texts.
+func (s *Service) kindLanguage(ctx context.Context) string {
+	if l, ok := MessageLanguageOf(ctx); ok {
+		return l
+	}
+	return s.lang(ctx)
 }
 
 // RoadContext answers what stands around a position beside the traffic:
@@ -144,10 +163,7 @@ func (s *Service) RoadContext(ctx context.Context, key access.Record, q roads.Co
 		return v, slices.Compact(fams), err
 	})
 	out := RoadContextAnswer{Groups: roads.ContextGroups(v.Rows), Cameras: v.Cameras, CamerasTotal: v.CamerasTotal, LeftOut: left, Meta: meta}
-	lang, ok := MessageLanguageOf(ctx)
-	if !ok {
-		lang = s.lang(ctx)
-	}
+	lang := s.kindLanguage(ctx)
 	asked := map[string]float64{}
 	for _, r := range q.Rules {
 		asked[r.Kind] = r.RadiusM

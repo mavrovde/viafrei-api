@@ -467,6 +467,11 @@
               "null"
             ]
           },
+          "lastReadAt": {
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The point of the feature nearest the motorway's line."
@@ -478,8 +483,16 @@
               "null"
             ]
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published it.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -512,6 +525,8 @@
           "location",
           "distanceM",
           "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt",
           "junction"
         ],
         "type": "object"
@@ -2455,7 +2470,7 @@
                 ]
               },
               "kind": {
-                "description": "What it is. Open enumeration; treat an unknown value as other.",
+                "description": "What it is. recommendation: a strategy a traffic centre has switched, its recommendation of a route; it restricts nobody, gives the lamp no signal and is counted as no restriction. Open enumeration; treat an unknown value as other.",
                 "enum": [
                   "closure",
                   "roadworks",
@@ -2464,6 +2479,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"
@@ -5414,6 +5430,64 @@
           "vehicles",
           "heavyVehicles",
           "usualVehicles"
+        ],
+        "type": "object"
+      },
+      "CityPlacesBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "taxi",
+              "mobility_station",
+              "bike_parking",
+              "bike_service"
+            ],
+            "type": "string"
+          },
+          "held": {
+            "description": "Whether any source answered here lists such places. false: nothing was looked for, so an empty block says nothing about the place; true with total 0: none is listed within radiusM, and only the cities whose lists we hold are searched.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Nearest first, three at most, as listRoadContext answers them.",
+            "items": {
+              "$ref": "#/components/schemas/RoadContextItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "What the entries' source calls the kind, in nameLanguage; null when none is listed or none names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nameLanguage": {
+            "description": "The language of name (BCP 47); null when name is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "radiusM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many are listed within radiusM, of which items are the nearest.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "held",
+          "name",
+          "nameLanguage",
+          "radiusM",
+          "total",
+          "items"
         ],
         "type": "object"
       },
@@ -10029,7 +10103,7 @@
             ]
           },
           "mayLieOutsideGermany": {
-            "description": "True when the position may lie outside Germany, off the coast or across the border: no Land area covers it (a point on a border is inside). Where no Land area is held: no address within 1.5 km, and at least half of the circle of 15 km around it, in neighbouring eighths, holds none. The facts are then the nearest in Germany and may not describe the position itself.",
+            "description": "True when the position may lie outside Germany, off the coast or across the border: no Land area covers it (a point on a border is inside). Where no Land area is held: no address within 1.5 km, and at least half of the circle of 15 km around it, in neighbouring eighths, holds none. The facts are then the nearest in Germany and may not describe the position itself. false with meta.partial true may mean that this was not judged, because the source of the Land areas and addresses was not read: the facts may then be the nearest in Germany to a position abroad.",
             "type": "boolean"
           },
           "municipality": {
@@ -14034,7 +14108,7 @@
             ]
           },
           "id": {
-            "description": "The source record and publication (sourceId#publicationId).",
+            "description": "The recommendation's id, as the same record has it in every other answer (GET /v1/road-situations/{situationId} reads it). Opaque: it names no source.",
             "type": "string"
           },
           "impact": {
@@ -15717,6 +15791,13 @@
             "$ref": "#/components/schemas/NearbyChargingRegister",
             "description": "Only with charging_group=place, when a Bundesnetzagentur register row is among the charging places: the register's release."
           },
+          "cityPlaces": {
+            "description": "The asked taxi, mobility_station, bike_parking and bike_service, a block each in the order asked.",
+            "items": {
+              "$ref": "#/components/schemas/CityPlacesBlock"
+            },
+            "type": "array"
+          },
           "fuel": {
             "description": "The cheapest current E5 prices first, three at most, each with its E5 price only.",
             "items": {
@@ -16070,7 +16151,8 @@
               "station",
               "junction",
               "motorways",
-              "needs"
+              "needs",
+              "city_places"
             ],
             "type": "string"
           },
@@ -18337,10 +18419,15 @@
         "additionalProperties": false,
         "properties": {
           "detail": {
+            "description": "What else the publisher states in words, verbatim in German; null when nothing.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "detailTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "detail in the language asked (lang), names as published: done, pending or none; absent when lang is German or not asked, and when the source may not be translated."
           },
           "distanceM": {
             "format": "int64",
@@ -18358,15 +18445,31 @@
             "type": "string"
           },
           "kind": {
-            "description": "Open enumeration; treat an unknown value as other.",
+            "description": "Open enumeration; treat an unknown value as other, and say it by kindName.",
             "enum": [
               "coach_parking",
-              "street_parking"
+              "street_parking",
+              "motorhome_parking",
+              "bike_parking"
             ],
             "type": "string"
           },
+          "kindName": {
+            "description": "What the entry's source calls the kind, in the language asked, else in that of the answer's own texts (meta.language), else in German; null when it names none, as for the coach places and bays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kindNameLanguage": {
+            "description": "The language of kindName (BCP 47); null when kindName is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kindTotal": {
-            "description": "The entries of this kind in its radius (2 km for coach places, 300 m for bays), the bays counted one per bay inside it.",
+            "description": "The entries of this kind in its radius (2 km for coach places, 300 m for bays, the kind's own for any other), the bays counted one per bay inside it.",
             "format": "int64",
             "type": "integer"
           },
@@ -18380,6 +18483,11 @@
               "object",
               "null"
             ]
+          },
+          "lastReadAt": {
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
           },
           "location": {
             "$ref": "#/components/schemas/Position",
@@ -18396,8 +18504,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published the entry.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -18420,6 +18536,8 @@
         },
         "required": [
           "kind",
+          "kindName",
+          "kindNameLanguage",
           "sourceFamily",
           "id",
           "variant",
@@ -18430,6 +18548,8 @@
           "location",
           "distanceM",
           "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt",
           "kindTotal",
           "kindVariants",
           "partsInside"
@@ -18746,7 +18866,7 @@
                 ]
               },
               "roadContext": {
-                "description": "The city's coach places within 2 km and on-street bay rules within 300 m, three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities.",
+                "description": "The city's coach places within 2 km and on-street bay rules within 300 m, and, where a source brings them, motorhome places (within roads.context_motorhome_radius_m) and bicycle stands (within roads.context_other_radius_m) unless the source states a radius; three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities.",
                 "items": {
                   "$ref": "#/components/schemas/ParkingContextItem"
                 },
@@ -21070,11 +21190,24 @@
               "null"
             ]
           },
+          "lastReadAt": {
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published the entry.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -21089,6 +21222,8 @@
           "location",
           "distanceM",
           "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt",
           "sourceFamily"
         ],
         "type": "object"
@@ -21462,6 +21597,11 @@
           "id": {
             "type": "string"
           },
+          "lastReadAt": {
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
+            "format": "date-time",
+            "type": "string"
+          },
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The point of the entry nearest the asked position."
@@ -21473,8 +21613,16 @@
               "null"
             ]
           },
+          "providerUpdatedAt": {
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedSeenAt": {
-            "description": "When the source last published the entry.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -21526,7 +21674,9 @@
           "facts",
           "location",
           "distanceM",
-          "publishedSeenAt"
+          "publishedSeenAt",
+          "lastReadAt",
+          "providerUpdatedAt"
         ],
         "type": "object"
       },
@@ -22322,7 +22472,7 @@
             ]
           },
           "kind": {
-            "description": "What it is. Open enumeration; treat an unknown value as other.",
+            "description": "What it is. recommendation: a strategy a traffic centre has switched, its recommendation of a route; it restricts nobody, gives the lamp no signal and is counted as no restriction. Open enumeration; treat an unknown value as other.",
             "enum": [
               "closure",
               "roadworks",
@@ -22331,6 +22481,7 @@
               "hazard",
               "restriction",
               "weather",
+              "recommendation",
               "other"
             ],
             "type": "string"
@@ -40109,6 +40260,8 @@
                               },
                               "distanceM": 100,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
+                              "providerUpdatedAt": "2026-02-14T00:00:00Z",
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -40189,6 +40342,8 @@
                               },
                               "distanceM": 222,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
+                              "providerUpdatedAt": null,
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -40213,6 +40368,8 @@
                               },
                               "distanceM": 445,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
+                              "providerUpdatedAt": null,
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -42759,6 +42916,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"
@@ -45746,7 +45904,7 @@
                           {
                             "road": "A101",
                             "sourceFamily": "routing_bab",
-                            "id": "bab#ex-s1",
+                            "id": "recommendation:25a646773c17e5f1",
                             "kind": "detour",
                             "via": "A102",
                             "words": "Umleitung über die A102",
@@ -48495,12 +48653,12 @@
             }
           },
           {
-            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both. taxi (taxi ranks), mobility_station (places to change between shared vehicles and public transport), bike_parking (bicycle stands) and bike_service (repair stands and pumps) only when named: a city's own lists, within radius_m, in cityPlaces.",
             "explode": false,
             "in": "query",
             "name": "categories",
             "schema": {
-              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both. taxi (taxi ranks), mobility_station (places to change between shared vehicles and public transport), bike_parking (bicycle stands) and bike_service (repair stands and pumps) only when named: a city's own lists, within radius_m, in cityPlaces.",
               "items": {
                 "enum": [
                   "fuel",
@@ -48519,7 +48677,11 @@
                   "toilets",
                   "pharmacy",
                   "cash_machine",
-                  "safety"
+                  "safety",
+                  "taxi",
+                  "mobility_station",
+                  "bike_parking",
+                  "bike_service"
                 ],
                 "type": "string"
               },
@@ -48540,14 +48702,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -56160,6 +56342,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"
@@ -56862,7 +57045,9 @@
                                   "lon": 7.521
                                 },
                                 "distanceM": 334,
-                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                                "publishedSeenAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:59:00Z",
+                                "providerUpdatedAt": null
                               }
                             ]
                           },
@@ -56893,7 +57078,9 @@
                                   "lon": 7.521
                                 },
                                 "distanceM": 111,
-                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                                "publishedSeenAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:59:00Z",
+                                "providerUpdatedAt": null
                               },
                               {
                                 "id": "ex-w2",
@@ -56911,7 +57098,9 @@
                                   "lon": 7.521
                                 },
                                 "distanceM": 222,
-                                "publishedSeenAt": "2026-03-29T23:00:00Z"
+                                "publishedSeenAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:59:00Z",
+                                "providerUpdatedAt": null
                               }
                             ]
                           }
@@ -56929,6 +57118,8 @@
                               },
                               "distanceM": 222,
                               "publishedSeenAt": "2026-03-29T23:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
+                              "providerUpdatedAt": null,
                               "sourceFamily": "hh_verkehrskameras"
                             }
                           ]
@@ -57214,14 +57405,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -59804,6 +60015,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"
@@ -64745,14 +64957,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }

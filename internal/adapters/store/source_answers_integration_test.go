@@ -259,6 +259,7 @@ func TestARegisterReadCutShortFails(t *testing.T) {
 	}
 	cut("api_register_rows", true)
 	cut("api_source_answers", true)
+	cut("api_register_unlisted", true)
 	ownerExec(t, cp, `revoke select on public.lorry_city from api_reader`)
 	cut("api_register_rows_road_events", true)
 	cut("no such statement", false)

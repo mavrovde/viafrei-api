@@ -89,7 +89,7 @@ type HeadlineWord struct {
 // RoadSituation is anything that affects travel on a road.
 type RoadSituation struct {
 	ID                     string              `json:"id"`
-	Kind                   string              `json:"kind" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,other" doc:"What it is. Open enumeration; treat an unknown value as other."`
+	Kind                   string              `json:"kind" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,recommendation,other" doc:"What it is. recommendation: a strategy a traffic centre has switched, its recommendation of a route; it restricts nobody, gives the lamp no signal and is counted as no restriction. Open enumeration; treat an unknown value as other."`
 	Severity               string              `json:"severity" enum:"info,minor,lane_closed,major,road_closed,other" doc:"Effect on traffic, ordered info < minor < lane_closed < major < road_closed; other when it cannot be graded. Open enumeration."`
 	Road                   *string             `json:"road" nullable:"true" doc:"The road reference without spaces (A8); null when the situation is on no numbered road."`
 	RoadType               string              `json:"roadType" enum:"motorway,federal,state,urban,other" doc:"The class of the road. Open enumeration; treat an unknown value as other."`
@@ -162,7 +162,7 @@ func wordsPhase(p *roads.WordsPhase) *WordsPhase {
 
 func roadSituation(v roads.Situation) RoadSituation {
 	out := RoadSituation{
-		ID: v.ID, Kind: string(v.Kind), Severity: string(v.Severity), Road: v.Road, RoadType: string(v.Class),
+		ID: v.PublicID(), Kind: string(v.Kind), Severity: string(v.Severity), Road: v.Road, RoadType: string(v.Class),
 		Direction: string(v.Direction), DirectionText: v.Towards, Validity: timeWindow(v.From, v.Until),
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description, WordsPhase: wordsPhase(v.WordsPhase),
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
@@ -320,7 +320,7 @@ func lampReason(r *roads.Reason) *string {
 
 // SituationFilters are the filters of the conditions operations.
 type SituationFilters struct {
-	Kinds       []string `query:"kinds" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,other" doc:"Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind."`
+	Kinds       []string `query:"kinds" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,recommendation,other" doc:"Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind."`
 	MinSeverity string   `query:"min_severity" enum:"info,minor,lane_closed,major,road_closed" default:"info" doc:"Only situations at or above this severity; info also keeps those that cannot be graded."`
 }
 

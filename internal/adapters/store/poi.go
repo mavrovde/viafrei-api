@@ -34,7 +34,7 @@ from (
     and ($2::text is null or p.place_norm = $2::text)
     and ($3::float8 is null or st_dwithin(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, $5::float8))
     and ($6::text is null or p.category = $6::text)
-    and p.source_id = any((` + ruledFamilies("$7::text[]") + `)::text[])) p
+    and ` + heldBy("osm_pois", "$7::text[]") + ` and p.source_id = any((` + ruledFamilies("$7::text[]") + `)::text[])) p
 order by case when $3::float8 is not null then p.distance_m end nulls last,
          case when p.name_norm = $1::text then 0 when p.name_norm like $1::text || '%' then 1 else 2 end,
          p.distance_m nulls last, similarity(p.name_norm, $1::text) desc, p.name, poi_id
@@ -144,7 +144,7 @@ var poiByKey = named("api_poi_by_key", `select `+poiRef("p")+` poi_id, p.name, p
        p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.extract_date, p.source_id, p.id
 from osm_pois p
 where p.id = (select $1::int8) and p.closed_at is null and p.geom is not null and p.category not in ('highway', 'railway')
-  and p.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])`, "int8", "text[]")
+  and `+heldBy("osm_pois", "(select $2::text[])::text[]")+` and p.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])`, "int8", "text[]")
 
 // Poi reads the place of interest whose key is key of the families, with
 // its town (places.PoiPick): the town it maps, trimmed, or else its

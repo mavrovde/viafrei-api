@@ -2,6 +2,7 @@ package roads_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -181,7 +182,7 @@ func TestStrategies(t *testing.T) {
 	if len(s) != 3 {
 		t.Fatalf("%+v", s)
 	}
-	if a := s[0]; a.Kind != "guidance" || *a.Via != "A92" || *a.Title != "Unfall" || *a.TitleEn != "accident" || *a.WordsEn != "via A 92" || a.ID != "s#1" || !a.Until.Equal(rsNow) {
+	if a := s[0]; a.Kind != "guidance" || *a.Via != "A92" || *a.Title != "Unfall" || *a.TitleEn != "accident" || *a.WordsEn != "via A 92" || a.ID != roads.RecommendationID("x:s:1") || !roads.IsRecommendationID(a.ID) || strings.Contains(a.ID, "s:1") || !a.Until.Equal(rsNow) {
 		t.Errorf("%+v", a)
 	}
 	if b := s[1]; b.Kind != "detour" || b.Via != nil || *b.Title != "Stau" || b.Until != nil || b.TitleEn != nil {
@@ -223,5 +224,26 @@ func TestPlannedEntriesWithoutMarkerKeepApart(t *testing.T) {
 	slices.Sort(ids)
 	if !slices.Equal(ids, []string{"roadworks_bast", "roadworks_bast:p1", "roadworks_bast:p2"}) {
 		t.Errorf("ids %v", ids)
+	}
+}
+
+// A recommendation is answered under an id that names no source, the same in
+// every answer, and gives the lamp no signal; every other situation keeps its
+// stored id.
+func TestARecommendationHasAPublicIDAndNoSignal(t *testing.T) {
+	req.Covers(t, "FR-ROAD-002", "FR-ROAD-003")
+	rec := roads.Situation{ID: "m:centre:7", Kind: roads.KindRecommendation}
+	if id := rec.PublicID(); id != roads.RecommendationID("m:centre:7") || !roads.IsRecommendationID(id) || strings.Contains(id, "centre") {
+		t.Errorf("%q", id)
+	}
+	limit := roads.Situation{ID: "m:centre:7", Kind: roads.KindRestriction}
+	if id := limit.PublicID(); id != "m:centre:7" || roads.IsRecommendationID(id) {
+		t.Errorf("%q", id)
+	}
+	if v, ok := (roads.Message{Record: roads.RecordTrafficMessage, Kind: roads.KindRecommendation}).Signal(); ok {
+		t.Errorf("a recommendation signals %+v", v)
+	}
+	if _, ok := (roads.Message{Record: roads.RecordTrafficMessage, Kind: roads.KindRestriction}).Signal(); !ok {
+		t.Error("a restriction gives no signal")
 	}
 }

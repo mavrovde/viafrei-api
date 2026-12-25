@@ -47,7 +47,7 @@ func TestStoredCodesMapToTheDomain(t *testing.T) {
 			t.Errorf("class %q -> %q, want %q", raw, got, want)
 		}
 	}
-	if len(roads.Kinds) != 8 || len(roads.Severities) != 6 || len(roads.Directions) != 6 || len(roads.Classes) != 5 || len(roads.Lamps) != 3 {
+	if len(roads.Kinds) != 9 || len(roads.Severities) != 6 || len(roads.Directions) != 6 || len(roads.Classes) != 5 || len(roads.Lamps) != 3 {
 		t.Error("an enumeration lost or gained a value")
 	}
 }
@@ -321,7 +321,7 @@ func TestASourcesSightIsItsFreshness(t *testing.T) {
 func TestFiltersSplitTheUnmappedValue(t *testing.T) {
 	req.Covers(t, "FR-ROAD-006", "ENV-051")
 	known, other := roads.Filter{}.KnownKinds()
-	if !slices.Equal(known, roads.Kinds[:7]) || !other {
+	if !slices.Equal(known, roads.Kinds[:8]) || !other {
 		t.Errorf("no kinds keeps every kind: %v %v", known, other)
 	}
 	known[0] = "changed"
@@ -337,7 +337,7 @@ func TestFiltersSplitTheUnmappedValue(t *testing.T) {
 		t.Errorf("without other: %v %v", known, other)
 	}
 	known, other = roads.Filter{Listed: roads.AreaKinds}.KnownKinds()
-	if !slices.Equal(known, []roads.Kind{roads.KindClosure, roads.KindRoadworks, roads.KindJam, roads.KindRestriction}) || other {
+	if !slices.Equal(known, []roads.Kind{roads.KindClosure, roads.KindRoadworks, roads.KindJam, roads.KindRestriction, roads.KindRecommendation}) || other {
 		t.Errorf("listed kinds alone: %v %v", known, other)
 	}
 	known, other = roads.Filter{Kinds: []roads.Kind{roads.KindHazard, roads.KindJam, roads.KindOther}, Listed: roads.AreaKinds}.KnownKinds()

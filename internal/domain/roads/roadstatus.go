@@ -2,12 +2,15 @@ package roads
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
@@ -53,7 +56,35 @@ func StrategyFamilies() []string {
 }
 
 // StrategyEventTypes are the strategies' kinds.
-var StrategyEventTypes = []string{"generalNetworkManagement", "reroutingManagement", "reroutingManagementEnhanced"}
+var StrategyEventTypes = now.StrategyEventTypes
+
+// recommendationPrefix begins the public id of a recommendation.
+const recommendationPrefix = "recommendation:"
+
+// RecommendationID is the public id of the recommendation stored under id
+// (<prefix>:<source>:<publication>): the same for the same record in every
+// answer, and naming no source.
+func RecommendationID(id string) string {
+	_, record, _ := strings.Cut(id, ":")
+	return recommendationOf(record)
+}
+
+// recommendationOf is the public id of the record <source>:<publication>.
+func recommendationOf(record string) string {
+	sum := sha256.Sum256([]byte(record))
+	return recommendationPrefix + hex.EncodeToString(sum[:8])
+}
+
+// IsRecommendationID reports whether id is RecommendationID's.
+func IsRecommendationID(id string) bool { return strings.HasPrefix(id, recommendationPrefix) }
+
+// PublicID is the id an answer gives the situation by.
+func (s *Situation) PublicID() string {
+	if s.Kind == KindRecommendation {
+		return RecommendationID(s.ID)
+	}
+	return s.ID
+}
 
 // The road status's bounds, as the platform's tool sets them.
 const (
@@ -620,7 +651,7 @@ func StrategiesOf(rows []StrategyRow) []Strategy {
 		if title == nil {
 			title = firstIn(causes, "")
 		}
-		s := Strategy{Road: r.Road, Family: r.Family, Origins: RelayedFrom(r.Family, r.PublicationID), ID: r.SourceID + "#" + r.PublicationID, Kind: kind, Words: CleanRoadEntryText(r.Words, ""), Title: title,
+		s := Strategy{Road: r.Road, Family: r.Family, Origins: RelayedFrom(r.Family, r.PublicationID), ID: recommendationOf(r.SourceID + ":" + r.PublicationID), Kind: kind, Words: CleanRoadEntryText(r.Words, ""), Title: title,
 			TitleEn: firstIn(causes, "en"), WordsEn: firstIn(comments, "en"), From: r.From, To: r.To, Since: r.WindowFrom, Until: r.WindowTo}
 		if r.Via != nil {
 			if v := jsTrim(*r.Via); v != "" {

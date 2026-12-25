@@ -274,7 +274,7 @@ func TestPoliceCountsCountTheTrafficMessagesByKind(t *testing.T) {
 	got := roads.PoliceCountsOf([]roads.Message{
 		m(roads.RecordTrafficMessage, roads.KindJam), m(roads.RecordTrafficMessage, roads.KindClosure), m(roads.RecordTrafficMessage, roads.KindClosure),
 		m(roads.RecordTrafficMessage, roads.KindRestriction), m(roads.RecordTrafficMessage, roads.KindRoadworks), m(roads.RecordTrafficMessage, roads.KindAccident),
-		m(roads.RecordTrafficMessage, roads.KindOther), m(roads.RecordOperatorEvent, roads.KindJam), m(roads.RecordBridgeState, roads.KindClosure),
+		m(roads.RecordTrafficMessage, roads.KindOther), m(roads.RecordTrafficMessage, roads.KindRecommendation), m(roads.RecordOperatorEvent, roads.KindJam), m(roads.RecordBridgeState, roads.KindClosure),
 	})
 	if want := (roads.PoliceCounts{Jams: 1, Closures: 2, Restrictions: 1, Roadworks: 1, Reports: 2}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)

@@ -24,7 +24,7 @@ var postcodeCentre = named("api_postcode_centre", `
 with fam as (`+ruledFamilies("(select $1::text[])")+`)
 select count(*)::int, avg(st_y(a.geom::geometry)), avg(st_x(a.geom::geometry)), mode() within group (order by a.place)
 from osm_addresses a, fam
-where a.closed_at is null and a.postcode = (select $2::text) and a.source_id = any(fam.f)`, "text[]", "text")
+where a.closed_at is null and a.postcode = (select $2::text) and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+``, "text[]", "text")
 
 // postcodeTown reads the name of the nearest open Gemeinde of
 // places.KreisFamily (an eight-digit key) within places.PostcodeTownReachM

@@ -25,8 +25,8 @@ func contextSeed() []string {
 		return "st_setsrid(st_makepoint(12.273215, " + strconv.FormatFloat(50.840925+dLat, 'f', -1, 64) + "), 4326)"
 	}
 	row := func(feed, id, kind, name, ref, props, geom, closed string) string {
-		return `insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, ref, props, geom, anchor, content_hash, first_seen_at, last_seen_at, closed_at)
-		  values ('` + feed + `', 'p', '` + id + `', '` + kind + `', '` + map[string]string{roads.BorderKind: "motorway", roads.MotorwayDetourKind: "signed"}[kind] + `', '` + name + `', ` + ref + `, '` + props + `', ` + geom + `, ` + geom + `, 'h` + id + `', now(), now(), ` + closed + `)`
+		return `insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, ref, props, geom, anchor, content_hash, first_seen_at, last_seen_at, provider_updated_at, closed_at)
+		  values ('` + feed + `', 'p', '` + id + `', '` + kind + `', '` + map[string]string{roads.BorderKind: "motorway", roads.MotorwayDetourKind: "signed"}[kind] + `', '` + name + `', ` + ref + `, '` + props + `', ` + geom + `, ` + geom + `, 'h` + id + `', now(), now(), '2026-02-14T00:00:00+01:00', ` + closed + `)`
 	}
 	rows := append(publisherFeed("bb_grenzuebergaenge", "1 minute"), publisherFeed("hh_bedarfsumleitungen", "1 minute")...)
 	rows = append(rows, publisherFeed("stale_detours", "2 hours")...)
@@ -65,7 +65,8 @@ func TestMotorwayContextReadsAlongTheLine(t *testing.T) {
 	for _, row := range r.Rows {
 		ids = append(ids, row.ID)
 	}
-	if !slices.Equal(ids, []string{"b1", "d1"}) || r.Rows[0].Kind != roads.BorderKind || *r.Rows[0].Name != "Grenze" || r.Rows[1].DistanceM < 200 || r.Rows[1].LastSeenAt.Location() != time.UTC {
+	if !slices.Equal(ids, []string{"b1", "d1"}) || r.Rows[0].Kind != roads.BorderKind || *r.Rows[0].Name != "Grenze" || r.Rows[1].DistanceM < 200 || r.Rows[1].LastSeenAt.Location() != time.UTC ||
+		r.Rows[1].ProviderUpdatedAt == nil || !r.Rows[1].ProviderUpdatedAt.Equal(time.Date(2026, 2, 13, 23, 0, 0, 0, time.UTC)) {
 		t.Fatalf("rows %v %+v", ids, r.Rows)
 	}
 	if len(r.Lands) == 0 || len(r.Exits) == 0 || r.Exits[0].Order == nil {

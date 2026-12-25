@@ -71,7 +71,7 @@ type MotorwayPlanFacts struct {
 
 // MotorwayPlanEntry is one plan of the motorway operator's planning source.
 type MotorwayPlanEntry struct {
-	ID               string                `json:"id" doc:"The source record and publication (sourceId#publicationId)."`
+	ID               string                `json:"id" doc:"The recommendation's id, as the same record has it in every other answer (GET /v1/road-situations/{situationId} reads it). Opaque: it names no source."`
 	SourceFamily     string                `json:"sourceFamily"`
 	Now              bool                  `json:"now" doc:"True when the instant lies inside the window given: in force by the plan (laut Planung jetzt), never said as in place; else planned with that window."`
 	Window           PlanWindow            `json:"window" doc:"The plan's first window that has not ended and begins within 7 days, else its overall span."`

@@ -1967,12 +1967,14 @@ cross join lateral (` + site + `) b`
     and ST_DWithin(o.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
   order by distance_m asc, o.id asc
   limit $5`
+	// The platform's text, with the publisher's own date the API reads beside it.
 	legacyReads["api_parking_road_context"] = `  select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
-         st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged
+         st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged, x.provider_updated_at,
+         (select greatest(x.last_seen_at, c.checked_at) from feed_checks c where c.feed_key = x.source_feed) as read_at
     from unnest($3::text[], $4::float8[], $5::int[], $7::text[], $8::boolean[], $9::boolean[], $10::text[]) with ordinality as k(kind, radius_m, lim, prefer, one_per_name, count_parts, flag, ord)
     cross join lateral (
       with m as (
-        select w.source_feed, w.feature_id, w.variant, w.name, w.ref, w.detail_text, w.props, w.last_seen_at,
+        select w.source_feed, w.feature_id, w.variant, w.name, w.ref, w.detail_text, w.props, w.last_seen_at, w.provider_updated_at,
                st_closestpoint(w.geom, st_setsrid(st_makepoint($1::float8, $2::float8), 4326)) as at,
                ST_Distance(w.geom::geography, st_setsrid(st_makepoint($1::float8, $2::float8), 4326)::geography) as distance_m,
 
@@ -1989,7 +1991,8 @@ cross join lateral (` + site + `) b`
     props,
     geom,
     anchor,
-    last_seen_at
+    last_seen_at,
+    provider_updated_at
    FROM road_context_features
   WHERE ((closed_at IS NULL) AND answerable)) w
          where w.kind = k.kind

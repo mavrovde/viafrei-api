@@ -76,7 +76,9 @@ const gazetteerPoint = `g.geom::geometry(Point,4326)`
 // than its point (the gazetteer holds points, so the two are one), so the
 // place nearest by its point lies within the bound; the widening covers the
 // sphere's distance the order is stated in against the spheroid's the reach
-// is tested in (a few in a thousand). Null without such a place. A read of
+// is tested in (a few in a thousand). Null without such a place within the
+// reach $4, where the walk ends: families without a place of the kind would
+// else walk every place. A read of
 // the whole reach found thousands of candidates in a city and worked out
 // each one's point (Hamburg: 15 190 places tested, 2 207 points, 72 to
 // 179 ms on prod, 2026-12-15).
@@ -84,6 +86,7 @@ func nearestPointBound(gkind string) string {
 	return `(select 1.01 * (st_pointonsurface(b.geom::geometry)::geography <-> ` + atPosition + `)
    from gazetteer_places b
    where b.kind = '` + gkind + `' and b.closed_at is null and b.geom is not null and b.source_id = any((select $5::text[])::text[])
+     and st_dwithin(b.geom, ` + atPosition + `, (select $4::float8))
    order by b.geom <-> ` + atPosition + `
    limit 1)`
 }
@@ -92,27 +95,28 @@ func nearestPointBound(gkind string) string {
 // address of the families $2.
 var addressSectors = named("api_location_sectors", `
 select w.i::int, exists (select 1 from osm_addresses a
-  where a.closed_at is null and a.geom is not null and a.source_id = any((select $2::text[])::text[])
+  where a.closed_at is null and a.geom is not null and `+ofFamilies("osm_addresses", "a", "(select $2::text[])::text[]")+`
     and st_intersects(a.geom, st_geogfromtext(w.wkt)))
 from unnest((select $1::text[])::text[]) with ordinality as w(wkt, i)
 order by w.i`, "text[]", "text[]")
 
 // nearestOpenAddress is the sphere distance from the position to the open
 // address of the families $n nearest it: the GiST's nearest-neighbour scan,
-// which a second sort key would turn into a sort of every address.
-func nearestOpenAddress(n string) string {
+// which a second sort key would turn into a sort of every address. within is
+// a further condition, starting with and: the reach the walk ends at.
+func nearestOpenAddress(n, within string) string {
 	return `(select a.geom <-> ` + atPosition + ` from osm_addresses a
-   where a.closed_at is null and a.geom is not null and a.source_id = any((select $` + n + `::text[])::text[])
+   where a.closed_at is null and a.geom is not null and ` + ofFamilies("osm_addresses", "a", `(select $`+n+`::text[])::text[]`) + within + `
    order by a.geom <-> ` + atPosition + ` limit 1)`
 }
 
 // addressesAtNearest are the open addresses of the families $n at the
 // distance of the nearest one, read from a metre around it through the GiST:
 // the nearest address and those that tie with it.
-func addressesAtNearest(n string) string {
-	return `a.closed_at is null and a.geom is not null and a.source_id = any((select $` + n + `::text[])::text[])
-  and st_dwithin(a.geom, ` + atPosition + `, ` + nearestOpenAddress(n) + ` + 1, false)
-  and a.geom <-> ` + atPosition + ` = ` + nearestOpenAddress(n)
+func addressesAtNearest(n, within string) string {
+	return `a.closed_at is null and a.geom is not null and ` + ofFamilies("osm_addresses", "a", `(select $`+n+`::text[])::text[]`) + `
+  and st_dwithin(a.geom, ` + atPosition + `, ` + nearestOpenAddress(n, within) + ` + 1, false)
+  and a.geom <-> ` + atPosition + ` = ` + nearestOpenAddress(n, within)
 }
 
 // nearestAddressFamily reads the family of the open address of the families
@@ -128,7 +132,7 @@ var nearestAddressFamily = named("api_location_abroad_family", `
 with c as materialized (
   select a.source_id, 'osm:' || a.osm_type || a.osm_id as id, a.geom <-> `+atPosition+` as d
   from osm_addresses a
-  where a.closed_at is null and a.geom is not null and a.source_id = any((select $3::text[])::text[])
+  where a.closed_at is null and a.geom is not null and `+ofFamilies("osm_addresses", "a", "(select $3::text[])::text[]")+`
   order by a.geom <-> `+atPosition+`
   limit `+nearestWindow+`),
 t as (select c.source_id, c.id from c where c.d = (select min(c.d) from c))
@@ -136,7 +140,7 @@ select x.source_id from (
   select t.source_id, t.id from t where (select count(*) from t) < `+nearestWindow+`
   union all
   select a.source_id, 'osm:' || a.osm_type || a.osm_id from osm_addresses a
-  where (select count(*) from t) >= `+nearestWindow+` and `+addressesAtNearest("3")+`) x
+  where (select count(*) from t) >= `+nearestWindow+` and `+addressesAtNearest("3", "")+`) x
 order by x.id
 limit 1`, "float8", "float8", "text[]")
 
@@ -156,7 +160,7 @@ var nearestLandArea = named("api_location_land_area", `
 with c as materialized (
   select b.land, b.source_id, b.geom
   from osm_boundary_de b
-  where b.source_id = any((select $3::text[])::text[])
+  where `+ofFamilies("osm_boundary_de", "b", "(select $3::text[])::text[]")+`
   order by b.geom <-> st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)
   limit `+landAreaWindow+`)
 select c.land, c.source_id, st_covers(c.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)), `+statedM("c.geom")+`
@@ -190,7 +194,7 @@ select 'osm:' || a.osm_type || a.osm_id, a.street, a.house_number, a.postcode, a
        st_y(a.geom::geometry), st_x(a.geom::geometry), a.extract_date, a.source_id,
        round(st_distance(a.geom, `+atPosition+`))::int
 from osm_addresses a
-where `+addressesAtNearest("4")+`
+where `+addressesAtNearest("4", ` and st_dwithin(a.geom, `+atPosition+`, (select $3::float8))`)+`
   and st_dwithin(a.geom, `+atPosition+`, (select $3::float8))
 order by 'osm:' || a.osm_type || a.osm_id
 limit 1`, "float8", "float8", "float8", "text[]")
@@ -229,6 +233,7 @@ func (s *Store) Location(ctx context.Context, q places.LocationQuery, families [
 		if err != nil {
 			return out, err
 		}
+		out.Withheld = out.Withheld || s.unlisted.Load()
 		// The nearest motorway junction, as today's description names it
 		// (nearestJunctions, one within 100 km).
 		js, err := junctionsNearTx(ctx, tx, places.NearbyQuery{At: q.At, RadiusM: places.JunctionReachM, Limit: 1}, families)
@@ -315,6 +320,12 @@ func locationFacts(ctx context.Context, tx pgx.Tx, q places.LocationQuery, famil
 	}
 	if out.Address != nil && *out.Address.DistanceM <= places.AbroadNearestM {
 		return out, nil
+	}
+	// Without the addresses, no address near is no sign of lying abroad.
+	if out.Address == nil {
+		if out.Withheld, err = addressesWithheld(ctx, tx, families); err != nil || out.Withheld {
+			return out, err
+		}
 	}
 	rows, _ = run(ctx, tx, addressSectors, places.SectorWedges(q.At, places.AbroadScanM, places.AbroadSectors), families)
 	hits, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (bool, error) {

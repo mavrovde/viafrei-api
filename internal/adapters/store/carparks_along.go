@@ -34,7 +34,7 @@ select j.ord::int, o.osm_type || '/' || o.osm_id::text, o.name, o.street, o.hous
      where o.closed_at is null and o.category = 'amenity' and o.category_value = 'parking'
        and o.name !~* (select $6::text)
        and `+osmPublicParking+`
-       and o.source_id = any((select $7::text[])::text[])
+       and `+ofFamilies("osm_pois", "o", "(select $7::text[])::text[]")+`
        and st_dwithin(o.geom, st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography, (select $4::float8))
      order by o.geom <-> st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography
      limit (select $5::int)

@@ -17,8 +17,8 @@ var contextSources = []string{"bb_grenzuebergaenge", "hh_bedarfsumleitungen", "b
 // and two standing detours.
 var contextRows = "-- Road context along " + RoadWeatherRoad + " (fixtures.contextRows).\n" +
 	"insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, ref, detail_text, props, geom, anchor,\n" +
-	"    content_hash, first_seen_at, last_seen_at)\n" +
-	"select v.feed, 'Test', v.id, v.kind, v.variant, v.name, v.ref, v.detail, v.props::jsonb, g.g, g.g, v.id, '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z'\n" +
+	"    content_hash, first_seen_at, last_seen_at, provider_updated_at)\n" +
+	"select v.feed, 'Test', v.id, v.kind, v.variant, v.name, v.ref, v.detail, v.props::jsonb, g.g, g.g, v.id, '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z', case when v.id = 'ex-g1' then timestamptz '2026-02-14T00:00:00Z' end\n" +
 	"  from (select geom from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 1) t\n" +
 	"  cross join (values\n" +
 	"    ('bb_grenzuebergaenge', 'ex-g1', 'border_crossing', 'motorway', 'Grenzübergang Nord', " + str(RoadWeatherRoad) + ", 'Rund um die Uhr geöffnet', '{}', 0.0009),\n" +

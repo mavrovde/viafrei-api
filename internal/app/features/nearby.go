@@ -63,8 +63,11 @@ type NearbyAnswer struct {
 	JunctionsFrom string
 	Motorways     *Answer[NearbyMotorway]
 	Needs         map[string]places.NeedPick
-	Parts         []PartResult
-	Meta          Answer[struct{}]
+	// CityPlaces are the blocks of the asked CityPlaceKinds, in the order
+	// asked; nil when none is.
+	CityPlaces []CityPlaces
+	Parts      []PartResult
+	Meta       Answer[struct{}]
 }
 
 // nearbyScope is the scope each category needs; a need needs places. The
@@ -80,8 +83,12 @@ func (s *Service) Nearby(ctx context.Context, key access.Record, q NearbyQuery) 
 	out := NearbyAnswer{}
 	var families []string
 	partial, unanswered, ok := false, false, false
-	var needs []string
+	var needs, city []string
 	for _, c := range q.Categories {
+		if CityPlaceKinds[c] != "" {
+			city = append(city, c)
+			continue
+		}
 		if slices.Contains(places.Needs, c) {
 			needs = append(needs, c)
 			continue
@@ -98,9 +105,19 @@ func (s *Service) Nearby(ctx context.Context, key access.Record, q NearbyQuery) 
 			}
 		}
 	}
-	if len(needs) > 0 {
-		a, err := s.nearbyNeeds(ctx, key, q, needs, &out)
-		out.Parts = append(out.Parts, PartResult{Part: "needs", Status: s.status(err), Err: err})
+	for _, extra := range []struct {
+		part  Part
+		asked []string
+		read  func() (Answer[struct{}], error)
+	}{
+		{"needs", needs, func() (Answer[struct{}], error) { return s.nearbyNeeds(ctx, key, q, needs, &out) }},
+		{"city_places", city, func() (Answer[struct{}], error) { return s.nearbyCityPlaces(ctx, key, q, city, &out) }},
+	} {
+		if len(extra.asked) == 0 {
+			continue
+		}
+		a, err := extra.read()
+		out.Parts = append(out.Parts, PartResult{Part: extra.part, Status: s.status(err), Err: err})
 		if errors.Is(err, ErrGateViolation) {
 			return NearbyAnswer{}, err
 		}
@@ -191,6 +208,44 @@ func (s *Service) nearbyPart(ctx context.Context, key access.Record, c string, q
 		out.JunctionsFrom = js.From
 	}
 	return m, err
+}
+
+// CityPlaceKinds are the categories of the places a source brings with it, by
+// the kind they are of.
+var CityPlaceKinds = map[string]string{"taxi": roads.ContextTaxiRank, "mobility_station": roads.ContextMobilityStation,
+	"bike_parking": roads.ContextBikeParking, "bike_service": roads.ContextBikeService}
+
+// CityPlaces is the block of one of them: Known is false when no source
+// answered here has places of the kind, so nothing was looked for.
+type CityPlaces struct {
+	Category string
+	Known    bool
+	roads.ContextGroup
+}
+
+// nearbyCityPlaces answers the asked CityPlaceKinds within q's radius into out,
+// from the road context.
+func (s *Service) nearbyCityPlaces(ctx context.Context, key access.Record, q NearbyQuery, asked []string, out *NearbyAnswer) (Answer[struct{}], error) {
+	if !key.Plan.Has("roads") {
+		return Answer[struct{}]{}, ErrScopeDenied
+	}
+	cq := roads.ContextQuery{At: q.At.At, Limit: NearbyPerCategory, Others: s.set.ContextOthers}
+	cq.Others.Limit, cq.Others.Within = NearbyPerCategory, q.At.RadiusM
+	for _, c := range asked {
+		cq.Kinds = append(cq.Kinds, CityPlaceKinds[c])
+	}
+	a, err := s.RoadContext(ctx, key, cq)
+	if err != nil {
+		return a.Meta, err
+	}
+	for i, c := range asked {
+		b := CityPlaces{Category: c, Known: !slices.Contains(a.Unknown, cq.Kinds[i]), ContextGroup: roads.ContextGroup{Kind: cq.Kinds[i], RadiusM: q.At.RadiusM}}
+		if at := slices.IndexFunc(a.Groups, func(g roads.ContextGroup) bool { return g.Kind == b.Kind }); at >= 0 {
+			b.ContextGroup = a.Groups[at]
+		}
+		out.CityPlaces = append(out.CityPlaces, b)
+	}
+	return a.Meta, nil
 }
 
 // nearbyNeeds answers the asked needs into out.

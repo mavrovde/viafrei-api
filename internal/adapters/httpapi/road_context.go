@@ -107,6 +107,13 @@ func contextRules(c config.Roads, kinds []string) []roads.ContextNearRule {
 	return slices.DeleteFunc(rules, func(r roads.ContextNearRule) bool { return !slices.Contains(kinds, r.Kind) })
 }
 
+// ContextOthers reads the radii and counts of the kinds of places the sources
+// state themselves.
+func ContextOthers(c config.Roads) roads.ContextOthers {
+	return roads.ContextOthers{RadiusM: c.ContextOtherRadiusM, Limit: c.ContextOtherLimit, Max: c.ContextOtherKindsMax,
+		Radii: map[string]int{roads.ContextMotorhome: c.ContextMotorhomeRadiusM}}
+}
+
 // maxKindsAsked is the most kinds one question names: four times those with a
 // rule in the code.
 const maxKindsAsked = 32
@@ -132,7 +139,8 @@ func registerRoadContext(api huma.API, s *server, op huma.Operation) {
 		}
 		q := roads.ContextQuery{At: in.point, Rules: contextRules(s.cfg.Roads, in.Kinds), Limit: cmp.Or(in.Limit, s.cfg.Roads.ContextLimit),
 			CameraM: float64(s.cfg.Roads.ContextCameraRadiusM), Street: in.Street, Kinds: in.Kinds,
-			Others: roads.ContextOthers{RadiusM: s.cfg.Roads.ContextOtherRadiusM, Limit: cmp.Or(in.Limit, s.cfg.Roads.ContextOtherLimit), Max: s.cfg.Roads.ContextOtherKindsMax}}
+			Others: ContextOthers(s.cfg.Roads)}
+		q.Others.Limit = cmp.Or(in.Limit, q.Others.Limit)
 		a, err := s.features.RoadContext(ctx, principalFrom(ctx).Key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)

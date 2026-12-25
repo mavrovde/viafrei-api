@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -212,7 +213,7 @@ func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parki
 			errs = append(errs, err)
 		}
 		if q.Context && len(q.ContextFamilies) > 0 {
-			rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, parking.ContextRules, q.ContextFamilies)...)
+			rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, slices.Concat(parking.ContextRules, q.ContextOthers), q.ContextFamilies)...)
 			var err error
 			out.Context, err = pgx.CollectRows(rows, contextRow)
 			errs = append(errs, err)

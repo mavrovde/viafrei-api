@@ -21,7 +21,7 @@ const nearbyDefaultRadiusM = 5000
 type NearbyInput struct {
 	AtPosition
 	RadiusM       int      `query:"radius_m" minimum:"1000" maximum:"15000" doc:"The vehicle categories' radius in metres (1000 to 15000); default 5000. A need uses its own radius."`
-	Categories    []string `query:"categories" enum:"fuel,charging,parking,station,junction,motorways,groceries,health,money,food,lodging,garage,police,toilets,pharmacy,cash_machine,safety" doc:"The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both."`
+	Categories    []string `query:"categories" enum:"fuel,charging,parking,station,junction,motorways,groceries,health,money,food,lodging,garage,police,toilets,pharmacy,cash_machine,safety,taxi,mobility_station,bike_parking,bike_service" doc:"The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both. taxi (taxi ranks), mobility_station (places to change between shared vehicles and public transport), bike_parking (bicycle stands) and bike_service (repair stands and pumps) only when named: a city's own lists, within radius_m, in cityPlaces."`
 	ChargingGroup string   `query:"charging_group" enum:"place" doc:"place: the charging sites one item a place, as listChargingOptions with group=place answers them (item.place), and data.chargingRegister when a register row is among them. Default: one item a site record."`
 }
 
@@ -90,9 +90,21 @@ type NearbyData struct {
 	Stations   *[]Station        `json:"stations,omitempty" doc:"Stations, nearest first, three at most."`
 	Junctions  *[]NearbyJunction `json:"junctions,omitempty" doc:"Motorway junctions, nearest first, three at most; services areas and car parks are none. OpenStreetMap's junction nodes, same-named ones within 1.5 km as one; with none, the gazetteer's junction points."`
 	// JunctionsFrom is the source the junctions came from.
-	JunctionsFrom *string           `json:"junctionsFrom,omitempty" enum:"osm,gazetteer" doc:"Where the junctions came from: osm, or gazetteer, when no OpenStreetMap junction node is within the radius. With junctions only."`
-	Motorways     *[]NearbyMotorway `json:"motorways,omitempty" doc:"With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row and the motorway operator's plans on it, as the platform's place page shows its motorway card."`
-	Needs         *[]NeedBlock      `json:"needs,omitempty" doc:"The asked everyday needs, in the order asked."`
+	JunctionsFrom *string            `json:"junctionsFrom,omitempty" enum:"osm,gazetteer" doc:"Where the junctions came from: osm, or gazetteer, when no OpenStreetMap junction node is within the radius. With junctions only."`
+	Motorways     *[]NearbyMotorway  `json:"motorways,omitempty" doc:"With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row and the motorway operator's plans on it, as the platform's place page shows its motorway card."`
+	Needs         *[]NeedBlock       `json:"needs,omitempty" doc:"The asked everyday needs, in the order asked."`
+	CityPlaces    *[]CityPlacesBlock `json:"cityPlaces,omitempty" doc:"The asked taxi, mobility_station, bike_parking and bike_service, a block each in the order asked."`
+}
+
+// CityPlacesBlock is one category of places the cities list themselves.
+type CityPlacesBlock struct {
+	Category string            `json:"category" enum:"taxi,mobility_station,bike_parking,bike_service"`
+	Held     bool              `json:"held" doc:"Whether any source answered here lists such places. false: nothing was looked for, so an empty block says nothing about the place; true with total 0: none is listed within radiusM, and only the cities whose lists we hold are searched."`
+	Name     *string           `json:"name" nullable:"true" doc:"What the entries' source calls the kind, in nameLanguage; null when none is listed or none names it."`
+	Language *string           `json:"nameLanguage" nullable:"true" doc:"The language of name (BCP 47); null when name is."`
+	RadiusM  int               `json:"radiusM"`
+	Total    int               `json:"total" doc:"How many are listed within radiusM, of which items are the nearest."`
+	Items    []RoadContextItem `json:"items" doc:"Nearest first, three at most, as listRoadContext answers them."`
 }
 
 // NearbyMotorwayJunction is a motorway's junction nearest the position.
@@ -138,7 +150,7 @@ type NearbyChargingRegister struct {
 
 // NearbyPartStatus is the outcome of one category.
 type NearbyPartStatus struct {
-	Part        string `json:"part" enum:"fuel,charging,parking,station,junction,motorways,needs"`
+	Part        string `json:"part" enum:"fuel,charging,parking,station,junction,motorways,needs,city_places"`
 	Status      string `json:"status" enum:"ok,timeout,not_permitted,unavailable,not_requested"`
 	ProblemType string `json:"problemType,omitempty" format:"uri" doc:"The problem type of a category that is not ok, where one applies."`
 }
@@ -269,6 +281,13 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 	}
 	if needs != nil {
 		data.Needs = &needs
+	}
+	if a.CityPlaces != nil {
+		blocks := make([]CityPlacesBlock, len(a.CityPlaces))
+		for i, p := range a.CityPlaces {
+			blocks[i] = CityPlacesBlock{Category: p.Category, Held: p.Known, Name: p.Name, Language: p.Language, RadiusM: p.RadiusM, Total: p.Total, Items: roadContextItems(p.ContextGroup)}
+		}
+		data.CityPlaces = &blocks
 	}
 	var details []string
 	if a.Meta.Unanswered {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -197,7 +198,7 @@ func TestRoadContextTakesAnyKind(t *testing.T) {
 	if k["kind"] != "invented_rank" || k["name"] != "Erfundener Stand" || k["nameLanguage"] != "de" || k["radiusM"] != 700.0 || v["detail"] != "4 Plätze" || v["variant"] != "covered" || v["detourState"] != nil {
 		t.Errorf("kind %v", k)
 	}
-	if q := f.city.gotContext; !slices.Equal(q.Kinds, []string{"invented_rank", "detour"}) || len(q.Rules) != 1 || q.Others != (roads.ContextOthers{RadiusM: 500, Limit: 5, Max: 12}) || len(meta["warnings"].([]any)) != 0 {
+	if q := f.city.gotContext; !slices.Equal(q.Kinds, []string{"invented_rank", "detour"}) || len(q.Rules) != 1 || !reflect.DeepEqual(q.Others, roads.ContextOthers{RadiusM: 500, Limit: 5, Max: 32, Radii: map[string]int{"motorhome_parking": 10000}}) || len(meta["warnings"].([]any)) != 0 {
 		t.Errorf("asked %+v, warned %v", q, meta["warnings"])
 	}
 	f.city.context.Groups, f.city.context.Unknown = nil, []string{"no such", "thing"}

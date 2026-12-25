@@ -100,6 +100,9 @@ func (s *Store) RoadContext(ctx context.Context, q roads.ContextQuery, families 
 			out.Rows = append(out.Rows, roads.ContextEntry{Kind: r.Kind, Family: r.Family, ID: r.ID, Variant: r.Variant, Name: r.Name, Ref: r.Ref,
 				Detail: r.Detail, Facts: r.Facts, At: r.At, DistanceM: r.DistanceM, SeenAt: r.LastSeenAt, ProviderUpdatedAt: r.ProviderUpdatedAt, ReadAt: r.ReadAt, Total: r.Total, Variants: r.Variants})
 		}
+		if q.CameraM <= 0 {
+			return out, nil
+		}
 		rows, _ = run(ctx, tx, trafficCamerasNear, q.At.Lon, q.At.Lat, q.CameraM, q.Limit, families, q.Now)
 		out.Cameras, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.TrafficCamera, error) {
 			var v roads.TrafficCamera

@@ -72,7 +72,26 @@ func ContextRuled(kind string) bool {
 // ContextOthers asks for the kinds no rule names, which the sources state
 // themselves: at most Limit entries of each, within RadiusM metres where the
 // source states no radius, and at most Max kinds.
-type ContextOthers struct{ RadiusM, Limit, Max int }
+type ContextOthers struct {
+	RadiusM, Limit, Max int
+	// Radii stand in for RadiusM for the kinds they name, which people travel
+	// farther for.
+	Radii map[string]int
+	// Within, when set, is the radius of every kind, whatever a source states:
+	// the question names it.
+	Within int
+}
+
+// The kinds of places a source brings with it that other answers than the road
+// context name too: the parking answer the first two, the what-is-around
+// answer the rest and the bicycle stands.
+const (
+	ContextMotorhome       = "motorhome_parking"
+	ContextBikeParking     = "bike_parking"
+	ContextTaxiRank        = "taxi_rank"
+	ContextMobilityStation = "mobility_station"
+	ContextBikeService     = "bike_service"
+)
 
 // What a detour is: neither says that anybody is sent along it now.
 const (

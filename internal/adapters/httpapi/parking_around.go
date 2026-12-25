@@ -33,7 +33,9 @@ type OSMCarPark struct {
 // ParkingContextItem is a coach place or an on-street bay rule near the
 // asked position.
 type ParkingContextItem struct {
-	Kind              string         `json:"kind" enum:"coach_parking,street_parking" doc:"Open enumeration; treat an unknown value as other."`
+	Kind              string         `json:"kind" enum:"coach_parking,street_parking,motorhome_parking,bike_parking" doc:"Open enumeration; treat an unknown value as other, and say it by kindName."`
+	KindName          *string        `json:"kindName" nullable:"true" doc:"What the entry's source calls the kind, in the language asked, else in that of the answer's own texts (meta.language), else in German; null when it names none, as for the coach places and bays."`
+	KindLanguage      *string        `json:"kindNameLanguage" nullable:"true" doc:"The language of kindName (BCP 47); null when kindName is."`
 	SourceFamily      string         `json:"sourceFamily"`
 	ID                string         `json:"id"`
 	Variant           *string        `json:"variant" nullable:"true" doc:"The publisher's variant of the kind."`
@@ -46,7 +48,7 @@ type ParkingContextItem struct {
 	SeenAt            time.Time      `json:"publishedSeenAt" doc:"When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt."`
 	LastReadAt        time.Time      `json:"lastReadAt" doc:"When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one)."`
 	ProviderUpdatedAt *time.Time     `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time."`
-	KindTotal         int            `json:"kindTotal" doc:"The entries of this kind in its radius (2 km for coach places, 300 m for bays), the bays counted one per bay inside it."`
+	KindTotal         int            `json:"kindTotal" doc:"The entries of this kind in its radius (2 km for coach places, 300 m for bays, the kind's own for any other), the bays counted one per bay inside it."`
 	KindVariants      map[string]int `json:"kindVariants" nullable:"true" doc:"kindTotal by variant."`
 	PartsInside       int            `json:"partsInside" doc:"The entry's own bays inside the radius; 1 for an entry not counted by bay."`
 }
@@ -56,7 +58,7 @@ type ParkingContextItem struct {
 type ParkingAround struct {
 	OSMCarParks  []OSMCarPark         `json:"osmCarParks" nullable:"true" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed."`
 	OSMDataAsOf  *string              `json:"osmDataAsOf" nullable:"true" format:"date" doc:"The newest OpenStreetMap extract day of the car parks listed; null when none is listed."`
-	RoadContext  []ParkingContextItem `json:"roadContext" nullable:"true" doc:"The city's coach places within 2 km and on-street bay rules within 300 m, three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities."`
+	RoadContext  []ParkingContextItem `json:"roadContext" nullable:"true" doc:"The city's coach places within 2 km and on-street bay rules within 300 m, and, where a source brings them, motorhome places (within roads.context_motorhome_radius_m) and bicycle stands (within roads.context_other_radius_m) unless the source states a radius; three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities."`
 	DisabledBays *ParkingBaysData     `json:"disabledBays,omitempty" doc:"With include=disabled_bays: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, with the counts of every one in that radius, as listParkingBays answers kind=disabled; their families are credited in meta.attribution when one is listed; absent when not asked. A bay is not a car park: never one of the list's sites."`
 	ShareAlike   []ShareAlikeParking  `json:"shareAlike" nullable:"true" doc:"With share_alike=apart: the share-alike databases' sites within the radius (the list's filters applied), one block per family, the family with the nearest site first; empty when none lies there; null when not asked."`
 }
@@ -113,7 +115,7 @@ func parkingAround(a *parking.Around, language string) *ParkingAround {
 		out.RoadContext = make([]ParkingContextItem, len(a.Context))
 		for i, v := range a.Context {
 			out.RoadContext[i] = ParkingContextItem{Kind: v.Kind, SourceFamily: v.Family, ID: v.ID, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail,
-				Facts: v.Facts, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.LastSeenAt.UTC(), LastReadAt: v.ReadAt.UTC(), ProviderUpdatedAt: utc(v.ProviderUpdatedAt), KindTotal: v.Total,
+				Facts: v.Facts, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.LastSeenAt.UTC(), LastReadAt: v.ReadAt.UTC(), KindName: v.KindName, KindLanguage: v.KindLanguage, ProviderUpdatedAt: utc(v.ProviderUpdatedAt), KindTotal: v.Total,
 				KindVariants: v.Variants, PartsInside: v.PartsIn}
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -229,6 +230,9 @@ func (p PlannedWorks) InLand(classes []roads.Class) []string {
 type Settings struct {
 	// Language is the language of the texts of every answer.
 	Language string
+	// ContextOthers are the radii and counts of the kinds of places the
+	// sources state themselves (roads.context_other_*).
+	ContextOthers roads.ContextOthers
 	// PlacesLargest caps the place catalogue above a population floor
 	// (pagination.places_largest).
 	PlacesLargest int
@@ -903,7 +907,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 			charging, partial = fams, partial || chargingPartial
 		}
 	}
-	around, aroundFams, err := s.parkingAround(ctx, gate, permitted, charging, q, sites, shared, now)
+	around, aroundFams, err := s.parkingAround(ctx, reg, gate, permitted, charging, q, sites, shared, now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
@@ -1078,11 +1082,14 @@ func (s *Service) parkingScope(ctx context.Context, q parking.Query, permitted, 
 	return &v, nil
 }
 
+// parkingKinds are the kinds the sources state that a parking question names.
+var parkingKinds = []string{roads.ContextMotorhome, roads.ContextBikeParking}
+
 // parkingAround reads and composes what q asks beside the listed sites:
 // the amenities near each (none its publisher states), OpenStreetMap's car
 // parks that are no listed site, and the road context near the place; with
 // the families of the rows it names, each checked against the gate.
-func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted, charging []string, q parking.Query, sites, shared []parking.Site, now time.Time) (*parking.Around, []string, error) {
+func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate access.Gate, permitted, charging []string, q parking.Query, sites, shared []parking.Site, now time.Time) (*parking.Around, []string, error) {
 	pattern, carParks := parking.OSMQuery(q)
 	carParks = carParks && q.CarParks
 	nearby := q.Around && len(sites) > 0
@@ -1094,6 +1101,22 @@ func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted
 	aq := parking.AroundQuery{At: q.At, Now: now, CarParks: carParks, CarParkRadiusM: float64(q.RadiusM), Pattern: pattern,
 		CarParkFetch: q.Limit * parking.OSMOverfetch, Context: roadContext, ContextFamilies: permitted,
 		ChargingFamilies: charging, ChargingRadiusM: float64(q.ChargingRadiusM)}
+	set := answers.Current()
+	var stated map[string][]answers.PlaceKind
+	if roadContext {
+		stated = kindsStated(reg, set)
+		// A source of such a kind may be registered under another scope than
+		// parking; one the key may not read is left out as in every list.
+		if fams, _, err := gate.Answer(slices.Sorted(maps.Keys(stated))); err == nil {
+			rules, _ := otherRules(s.set.ContextOthers, stated, fams, parkingKinds, set)
+			for _, r := range rules {
+				aq.ContextOthers = append(aq.ContextOthers, parking.ContextRule{Kind: r.Kind, RadiusM: r.RadiusM, Limit: parking.ContextOthersLimit})
+			}
+			aq.ContextFamilies = append(slices.Clone(permitted), fams...)
+			slices.Sort(aq.ContextFamilies)
+			aq.ContextFamilies = slices.Compact(aq.ContextFamilies)
+		}
+	}
 	if nearestCharging {
 		for _, site := range sites {
 			aq.ChargingSites = append(aq.ChargingSites, site.Location)
@@ -1131,7 +1154,10 @@ func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted
 			fams = append(fams, parking.OSMFamily)
 		}
 	}
-	for _, r := range read.Context {
+	lang := s.kindLanguage(ctx)
+	for i := range read.Context {
+		r := &read.Context[i]
+		r.KindName, r.KindLanguage = kindName(r.Kind, []string{r.Family}, stated, lang)
 		fams = append(fams, r.Family)
 	}
 	if nearestCharging {

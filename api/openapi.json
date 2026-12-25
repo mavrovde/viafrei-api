@@ -5433,6 +5433,64 @@
         ],
         "type": "object"
       },
+      "CityPlacesBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "taxi",
+              "mobility_station",
+              "bike_parking",
+              "bike_service"
+            ],
+            "type": "string"
+          },
+          "held": {
+            "description": "Whether any source answered here lists such places. false: nothing was looked for, so an empty block says nothing about the place; true with total 0: none is listed within radiusM, and only the cities whose lists we hold are searched.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Nearest first, three at most, as listRoadContext answers them.",
+            "items": {
+              "$ref": "#/components/schemas/RoadContextItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "What the entries' source calls the kind, in nameLanguage; null when none is listed or none names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nameLanguage": {
+            "description": "The language of name (BCP 47); null when name is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "radiusM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many are listed within radiusM, of which items are the nearest.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "held",
+          "name",
+          "nameLanguage",
+          "radiusM",
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
       "CityTrafficData": {
         "additionalProperties": false,
         "properties": {
@@ -15733,6 +15791,13 @@
             "$ref": "#/components/schemas/NearbyChargingRegister",
             "description": "Only with charging_group=place, when a Bundesnetzagentur register row is among the charging places: the register's release."
           },
+          "cityPlaces": {
+            "description": "The asked taxi, mobility_station, bike_parking and bike_service, a block each in the order asked.",
+            "items": {
+              "$ref": "#/components/schemas/CityPlacesBlock"
+            },
+            "type": "array"
+          },
           "fuel": {
             "description": "The cheapest current E5 prices first, three at most, each with its E5 price only.",
             "items": {
@@ -16086,7 +16151,8 @@
               "station",
               "junction",
               "motorways",
-              "needs"
+              "needs",
+              "city_places"
             ],
             "type": "string"
           },
@@ -18375,15 +18441,31 @@
             "type": "string"
           },
           "kind": {
-            "description": "Open enumeration; treat an unknown value as other.",
+            "description": "Open enumeration; treat an unknown value as other, and say it by kindName.",
             "enum": [
               "coach_parking",
-              "street_parking"
+              "street_parking",
+              "motorhome_parking",
+              "bike_parking"
             ],
             "type": "string"
           },
+          "kindName": {
+            "description": "What the entry's source calls the kind, in the language asked, else in that of the answer's own texts (meta.language), else in German; null when it names none, as for the coach places and bays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kindNameLanguage": {
+            "description": "The language of kindName (BCP 47); null when kindName is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kindTotal": {
-            "description": "The entries of this kind in its radius (2 km for coach places, 300 m for bays), the bays counted one per bay inside it.",
+            "description": "The entries of this kind in its radius (2 km for coach places, 300 m for bays, the kind's own for any other), the bays counted one per bay inside it.",
             "format": "int64",
             "type": "integer"
           },
@@ -18450,6 +18532,8 @@
         },
         "required": [
           "kind",
+          "kindName",
+          "kindNameLanguage",
           "sourceFamily",
           "id",
           "variant",
@@ -18778,7 +18862,7 @@
                 ]
               },
               "roadContext": {
-                "description": "The city's coach places within 2 km and on-street bay rules within 300 m, three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities.",
+                "description": "The city's coach places within 2 km and on-street bay rules within 300 m, and, where a source brings them, motorhome places (within roads.context_motorhome_radius_m) and bicycle stands (within roads.context_other_radius_m) unless the source states a radius; three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities.",
                 "items": {
                   "$ref": "#/components/schemas/ParkingContextItem"
                 },
@@ -48565,12 +48649,12 @@
             }
           },
           {
-            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both. taxi (taxi ranks), mobility_station (places to change between shared vehicles and public transport), bike_parking (bicycle stands) and bike_service (repair stands and pumps) only when named: a city's own lists, within radius_m, in cityPlaces.",
             "explode": false,
             "in": "query",
             "name": "categories",
             "schema": {
-              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both. taxi (taxi ranks), mobility_station (places to change between shared vehicles and public transport), bike_parking (bicycle stands) and bike_service (repair stands and pumps) only when named: a city's own lists, within radius_m, in cityPlaces.",
               "items": {
                 "enum": [
                   "fuel",
@@ -48589,7 +48673,11 @@
                   "toilets",
                   "pharmacy",
                   "cash_machine",
-                  "safety"
+                  "safety",
+                  "taxi",
+                  "mobility_station",
+                  "bike_parking",
+                  "bike_service"
                 ],
                 "type": "string"
               },

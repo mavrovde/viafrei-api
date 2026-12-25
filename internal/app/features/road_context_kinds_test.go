@@ -2,6 +2,7 @@ package features_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -159,5 +161,95 @@ func TestAKindIsCalledAsItsSourcesNameIt(t *testing.T) {
 		if a.Groups[0].RadiusM != 1500 || a.Groups[3].RadiusM != 700 {
 			t.Errorf("radii %+v", a.Groups)
 		}
+	}
+}
+
+// A kind people travel farther for has a radius of its own where its source
+// states none, and a question that names the radius sets every one.
+func TestTheRadiusOfAKindItsSourceStatesNoneFor(t *testing.T) {
+	req.Covers(t, "FR-ROAD-001")
+	c := &cityFake{}
+	s := kindsService(t, c)
+	q := kindsQuery()
+	q.Rules, q.Others.Radii = nil, map[string]int{"a_pump": 9000, "invented_rank": 9000}
+	if _, err := s.RoadContext(context.Background(), kindsKey, q); err != nil || rulesAsked(c) != "a_pump 9000 4 true;invented_rank 700 4 true;" {
+		t.Errorf("rules %s, %v", rulesAsked(c), err)
+	}
+	q.Others.Within = 2000
+	if _, err := s.RoadContext(context.Background(), kindsKey, q); err != nil || rulesAsked(c) != "a_pump 2000 4 true;invented_rank 2000 4 true;" {
+		t.Errorf("rules %s, %v", rulesAsked(c), err)
+	}
+}
+
+// cityLists are three sources of the lists a city publishes: motorhome places
+// and bicycle stands, taxi ranks, and one the parking domain does not hold.
+func cityLists(t *testing.T) []access.Terms {
+	t.Helper()
+	before := answers.Use(answerseed.Set(
+		answers.Registered{Source: "p1", Kinds: []byte(`[{"kind": "motorhome_parking", "names": {"de": "Wohnmobilplatz", "en": "Motorhome place"}}]`)},
+		answers.Registered{Source: "r1", Kinds: []byte(`[{"kind": "bike_parking", "names": {"de": "Fahrradständer"}, "radius_m": 250}, {"kind": "taxi_rank", "names": {"de": "Taxistand"}}]`)}))
+	t.Cleanup(func() { answers.Use(before) })
+	reg := slices.Clone(nbRegister)
+	for i := range reg {
+		if reg[i].Family == "p1" || reg[i].Family == "r1" {
+			reg[i].Audience, reg[i].UseClasses = access.AudiencePublic, []access.UseClass{"consumer", "non_commercial", "commercial"}
+		}
+	}
+	return reg
+}
+
+var listSettings = features.Settings{Language: "en", PartDeadline: time.Second, ContextOthers: roads.ContextOthers{RadiusM: 500, Limit: 5, Max: 32, Radii: map[string]int{roads.ContextMotorhome: 10000}}}
+
+// The parking answer names the motorhome places and the bicycle stands beside
+// the coach places, whatever scope their source is registered under, each by
+// its source's word; no other kind.
+func TestTheParkingAnswerNamesTheCitysOwnLists(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "SEC-030")
+	f := &fake{reg: cityLists(t), around: parking.AroundRead{Context: []parking.ContextRow{{Kind: "motorhome_parking", Family: "p1", ID: "m"}, {Kind: "bike_parking", Family: "r1", ID: "b"}, {Kind: "coach_parking", Family: "p1", ID: "c"}}}}
+	s := features.New(features.Repositories{Register: f, Parking: f}, listSettings, func() time.Time { return now })
+	a, err := s.Parking(context.Background(), key("commercial", allScopes, "p1", "r1"), parking.Query{RadiusM: 1000, Limit: 3, Around: true})
+	if err != nil || a.Around == nil || f.gotAround == nil {
+		t.Fatalf("%+v %v", a, err)
+	}
+	want := []parking.ContextRule{{Kind: "bike_parking", RadiusM: 250, Limit: 3}, {Kind: "motorhome_parking", RadiusM: 10000, Limit: 3}}
+	if !slices.Equal(f.gotAround.ContextOthers, want) || !slices.Equal(f.gotAround.ContextFamilies, []string{"p1", "r1"}) {
+		t.Errorf("asked %+v of %v", f.gotAround.ContextOthers, f.gotAround.ContextFamilies)
+	}
+	c := a.Around.Context
+	if *c[0].KindName != "Motorhome place" || *c[0].KindLanguage != "en" || *c[1].KindName != "Fahrradständer" || *c[1].KindLanguage != "de" || c[2].KindName != nil || c[2].KindLanguage != nil {
+		t.Errorf("named %+v", c)
+	}
+	if got := names(a.Families); !slices.Contains(got, "r1") {
+		t.Errorf("credited %v", got)
+	}
+}
+
+// What is around answers the kinds of the cities' lists it is asked for, each
+// in a block of its own within the radius asked: one no source answered here
+// has is said to be so, and a key without the roads scope is refused the part.
+func TestNearbyAnswersTheCitysOwnLists(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001", "SEC-030")
+	c := &cityFake{near: roads.ContextNear{Rows: []roads.ContextEntry{{Kind: "taxi_rank", Family: "r1", ID: "t", Total: 6}}}}
+	s := features.New(features.Repositories{Register: &fake{reg: cityLists(t)}, RoadContext: c}, listSettings, func() time.Time { return now })
+	a, err := s.Nearby(context.Background(), key("commercial", nbAll, "p1", "r1"), nbQuery("taxi", "mobility_station", "bike_parking"))
+	if err != nil || len(a.CityPlaces) != 3 || len(a.Parts) != 1 || a.Parts[0].Part != "city_places" || a.Parts[0].Status != features.StatusOK {
+		t.Fatalf("%+v %v", a, err)
+	}
+	taxi, station, bikes := a.CityPlaces[0], a.CityPlaces[1], a.CityPlaces[2]
+	if !taxi.Known || taxi.Total != 6 || *taxi.Name != "Taxistand" || taxi.RadiusM != 5000 || station.Known || station.Total != 0 || station.RadiusM != 5000 || !bikes.Known || bikes.Total != 0 || bikes.Category != "bike_parking" {
+		t.Errorf("blocks %+v", a.CityPlaces)
+	}
+	if got := rulesAsked(c); got != "bike_parking 5000 3 true;taxi_rank 5000 3 true;" || c.gotNear.CameraM != 0 {
+		t.Errorf("asked %s", got)
+	}
+	if got := names(a.Meta.Families); !slices.Equal(got, []string{"r1"}) {
+		t.Errorf("credited %v", got)
+	}
+	if a, err = s.Nearby(context.Background(), key("commercial", []access.Scope{"places"}, "p1", "r1"), nbQuery("taxi")); !errors.Is(err, features.ErrNoPart) || a.Parts[0].Status != features.StatusNotPermitted {
+		t.Errorf("without the scope: %+v %v", a.Parts, err)
+	}
+	c.err = map[string]error{"context": errStore}
+	if a, err = s.Nearby(context.Background(), key("commercial", nbAll, "p1", "r1"), nbQuery("taxi")); !errors.Is(err, features.ErrNoPart) || a.CityPlaces != nil {
+		t.Errorf("a failed read: %+v %v", a, err)
 	}
 }

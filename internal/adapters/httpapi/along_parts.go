@@ -126,9 +126,9 @@ type AlongContextItem struct {
 	Facts             map[string]any    `json:"facts" nullable:"true" doc:"The publisher's facts as published (a detour's period, extra distance and time, its limits)."`
 	Location          Position          `json:"location" doc:"The point of the feature nearest the motorway's line."`
 	DistanceM         int               `json:"distanceM" doc:"Its distance from the motorway's line, in metres."`
-	SeenAt            time.Time         `json:"publishedSeenAt" doc:"The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt."`
-	LastReadAt        time.Time         `json:"lastReadAt" doc:"When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one)."`
-	ProviderUpdatedAt *time.Time        `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none."`
+	SeenAt            time.Time         `json:"publishedSeenAt" doc:"When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt."`
+	LastReadAt        time.Time         `json:"lastReadAt" doc:"When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one)."`
+	ProviderUpdatedAt *time.Time        `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time."`
 	Junction          *MotorwayJunction `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
 }
 
@@ -339,7 +339,7 @@ func alongContextItems(items []roads.ContextItem) []AlongContextItem {
 	for i, x := range items {
 		_, j := alongPlace(nil, x.Junction)
 		out[i] = AlongContextItem{SourceFamily: x.Family, ID: x.ID, Variant: x.Variant, Name: x.Name, Ref: x.Ref, Detail: x.Detail, Facts: x.Facts,
-			Location: position(x.At), DistanceM: int(math.Round(x.DistanceM)), SeenAt: x.LastSeenAt.UTC(), LastReadAt: x.LastSeenAt.UTC(), ProviderUpdatedAt: utc(x.ProviderUpdatedAt), Junction: j}
+			Location: position(x.At), DistanceM: int(math.Round(x.DistanceM)), SeenAt: x.LastSeenAt.UTC(), LastReadAt: x.ReadAt.UTC(), ProviderUpdatedAt: utc(x.ProviderUpdatedAt), Junction: j}
 	}
 	return out
 }

@@ -68,11 +68,11 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 	if d := got.Rows[0]; *d.Fact("valid_to") != "2999-12-31" || d.Facts["extra_km"] != 9.1 || *d.Name != "B 5" || d.Family != "ctx_near" || d.DistanceM < 100 || d.DistanceM > 120 || d.ProviderUpdatedAt == nil || !d.ProviderUpdatedAt.Equal(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("detour %+v", d)
 	}
-	if w := got.Rows[1]; w.Total != 2 || w.Variants["priority_1"] != 1 || w.Variants["priority_2"] != 1 || !w.SeenAt.Equal(time.Date(2026, 11, 10, 4, 0, 0, 0, time.UTC)) || w.ProviderUpdatedAt != nil {
+	if w := got.Rows[1]; w.Total != 2 || w.Variants["priority_1"] != 1 || w.Variants["priority_2"] != 1 || !w.SeenAt.Equal(time.Date(2026, 11, 10, 4, 0, 0, 0, time.UTC)) || w.ProviderUpdatedAt != nil || !w.ReadAt.After(w.SeenAt.Add(24*time.Hour)) {
 		t.Errorf("winter %+v", w)
 	}
 	if c := got.Cameras; len(c) != 2 || c[0].ID != "k2" || c[1].ID != "k1" || got.CamerasTotal != 2 || *c[0].Label != "k2" || c[0].DistanceM < 100 || c[0].DistanceM > 120 || c[0].SeenAt.Location() != time.UTC ||
-		c[1].ProviderUpdatedAt != nil || c[0].ProviderUpdatedAt == nil || !c[0].ProviderUpdatedAt.Equal(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)) {
+		!c[0].ReadAt.After(c[0].SeenAt.Add(24*time.Hour)) || c[1].ProviderUpdatedAt != nil || c[0].ProviderUpdatedAt == nil || !c[0].ProviderUpdatedAt.Equal(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("cameras %+v of %d", c, got.CamerasTotal)
 	}
 	// Where a kind counts its entries, each part is one.

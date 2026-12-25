@@ -34,3 +34,13 @@ func namedSQL() map[string]string {
 	}
 	return out
 }
+
+// The speed reads settle on one plan: every parameter is read opaque.
+func TestTheSpeedReadsSettle(t *testing.T) {
+	req.Covers(t, "NFR-PERF-001")
+	for _, n := range []string{"api_speed_official", "api_speed_official_place", "api_speed_osm"} {
+		if !settles(n) {
+			t.Errorf("%s is planned by its values", n)
+		}
+	}
+}

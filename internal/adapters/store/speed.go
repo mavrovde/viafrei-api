@@ -67,9 +67,12 @@ var speedFamilies = speedFamiliesOf("$5")
 // speedOfficial reads a town's official list as the platform's speed read
 // does: in the circle, an announced mobile check only while it is not over,
 // by kind (fixed, section control, announced, measuring site), then its
-// first day, the cases it counted, street and id. $5 the families, $6 the limit. The point and
-// the radius decide the plan, so the statement is sent as written.
-var speedOfficial = named("api_speed_official", `select `+speedColumns+`
+// first day, the cases it counted, street and id. $5 the families, $6 the limit. The
+// parameters are read opaque: with a small circle bound, the plan for it always
+// looked cheaper (55) than the generic one (115), so every call was planned
+// again (26,366 plans in 26,137 calls on prod, 2026-12-25), 0.9 ms of planning
+// for 0.2 ms of reading.
+var speedOfficial = opaqueNamed("api_speed_official", `select `+speedColumns+`
 from `+speedOfficialRows+` c
 where `+speedNear+`
   and (c.kind <> 'mobile_announced' or coalesce(c.valid_to, c.valid_from) >= $4::date)
@@ -85,7 +88,7 @@ limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int")
 // tie today's leaves open) and counted together. The Gemeinde arm comes
 // first, as today's: a generic plan then never builds the point for a row
 // the Gemeinde's index returns with no geometry.
-var speedOfficialPlace = named("api_speed_official_place", `select `+speedColumns+`
+var speedOfficialPlace = opaqueNamed("api_speed_official_place", `select `+speedColumns+`
 from `+speedOfficialRows+` c
 where ((c.geom is null and c.admin_code = $7::text) or `+speedNear+`)
   and (c.kind <> 'mobile_announced' or coalesce(c.valid_to, c.valid_from) >= $4::date)
@@ -135,7 +138,7 @@ where o.kind in ('fixed', 'section_control') and o.geom is null
 // against the Gemeinden within 80 km, on prod 2026-11-25).
 //
 //nolint:misspell // materialized is the SQL keyword
-var speedOSM = named("api_speed_osm", `
+var speedOSM = opaqueNamed("api_speed_osm", `
 with cand as materialized (
   select c.camera_id, c.kind, c.enforces, c.geom, c.max_speed_kmh, c.max_speed_hgv_kmh, c.direction, c.name, c.street,
          c.location_text, c.admin_code, c.data_as_of, c.valid_from, c.valid_to, c.source_ref, c.osm_id, c.extras
@@ -145,7 +148,7 @@ with cand as materialized (
 )
 select `+speedColumns+`
 from cand c
-where `+speedCellOf("c.geom")+` <> all((select $7::text[])::text[])
+where `+speedCellOf("c.geom")+` <> all($7)
 order by coalesce(c.name, ''), c.osm_id, c.camera_id
 limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int", "text[]")
 

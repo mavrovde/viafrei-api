@@ -54,6 +54,7 @@ and in the table below, and the changelog names it.
 | `data.pageUrl`, `data.sections[header].header.stationNo` and `.slug` became nullable in `GET /v1/stations/{stationId}/page` | A stop that listStations answers and DB's register does not hold had no page (the answer was empty). It is now paged from its own name, point, departures and facilities: it has no register number or station slug, and its `pageUrl` is its page under the nearest station page that lists it among the stops around it, or null where no station page lists it. A client reading these fields must accept null. |
 | `data.kinds[].kind` in `GET /v1/road-context` lost its closed list of values (2.24.0) | Every enumeration of the contract is open; this one was written as closed. A source brings its own kinds of places with it, so clients must expect kinds they do not know: show them by `name`, or leave them out. |
 | A word of `kinds` in `GET /v1/road-context` that no source answers: 400 `invalid-parameter` → 200 without an entry of it and with the warning `unknown_kind` (2.24.0) | The words are no closed list any more, so the service cannot tell a wrong one from one whose source is not connected yet. A client that relied on the 400 must read `meta.warnings`. |
+| `publishedSeenAt` and `lastReadAt` of a city's entry may differ (unreleased) | `lastReadAt` is the last successful check of the source, also when it answered that nothing had changed; it stood still then, which made a list that is checked daily look forgotten. `publishedSeenAt` keeps its old value. |
 
 ## Deprecation and sunset
 

@@ -40,7 +40,7 @@ along as materialized (
   select st_collect(p.g) as g from along_points p
 )
 select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
-       st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.provider_updated_at
+       st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.provider_updated_at, (select greatest(x.last_seen_at, k.checked_at) from feed_checks k where k.feed_key = x.source_feed) as read_at
   from (values `+contextRules()+`) as k(kind, radius_m, lim, one_per_name, same_road, ord)
   cross join lateral (
     with m as (
@@ -125,7 +125,7 @@ func (s *Store) MotorwayContext(ctx context.Context, road string, families []str
 			var err error
 			if out.Rows, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.ContextRow, error) {
 				var v roads.ContextRow
-				err := r.Scan(&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.LastSeenAt, &v.ProviderUpdatedAt)
+				err := r.Scan(&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.LastSeenAt, &v.ProviderUpdatedAt, &v.ReadAt)
 				v.LastSeenAt = v.LastSeenAt.UTC()
 				return v, err
 			}); err != nil {

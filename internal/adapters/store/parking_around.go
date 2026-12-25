@@ -128,7 +128,7 @@ select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_t
        (select sum(t.n)::int from t where t.ord = k.ord) as total,
        (select jsonb_object_agg(t.variant, t.n) filter (where t.variant is not null) from t where t.ord = k.ord) as variants, x.parts_in,
        case when k.flag is null then null else (select sum(t.flagged)::int from t where t.ord = k.ord) end as flagged,
-       w.provider_updated_at` + outer + `
+       w.provider_updated_at, (select greatest(w.last_seen_at, c.checked_at) from feed_checks c where c.feed_key = x.source_feed) as read_at` + outer + `
   from unnest((select $3::text[]), (select $5::int[]), (select $7::text[]), (select $8::boolean[]), (select $10::text[]))
        with ordinality as k(kind, lim, prefer, one_per_name, flag, ord)
   cross join lateral (
@@ -176,7 +176,7 @@ func contextRowWith(r pgx.CollectableRow, more ...any) (parking.ContextRow, erro
 		v    parking.ContextRow
 		seen time.Time
 	)
-	err := r.Scan(append([]any{&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged, &v.ProviderUpdatedAt}, more...)...)
+	err := r.Scan(append([]any{&v.Kind, &v.Family, &v.ID, &v.Variant, &v.Name, &v.Ref, &v.Detail, &v.Facts, &v.At.Lat, &v.At.Lon, &v.DistanceM, &seen, &v.Total, &v.Variants, &v.PartsIn, &v.Flagged, &v.ProviderUpdatedAt, &v.ReadAt}, more...)...)
 	v.LastSeenAt = seen.UTC()
 	return v, err
 }

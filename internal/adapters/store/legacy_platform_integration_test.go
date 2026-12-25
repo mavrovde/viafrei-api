@@ -1969,7 +1969,8 @@ cross join lateral (` + site + `) b`
   limit $5`
 	// The platform's text, with the publisher's own date the API reads beside it.
 	legacyReads["api_parking_road_context"] = `  select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
-         st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged, x.provider_updated_at
+         st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged, x.provider_updated_at,
+         (select greatest(x.last_seen_at, c.checked_at) from feed_checks c where c.feed_key = x.source_feed) as read_at
     from unnest($3::text[], $4::float8[], $5::int[], $7::text[], $8::boolean[], $9::boolean[], $10::text[]) with ordinality as k(kind, radius_m, lim, prefer, one_per_name, count_parts, flag, ord)
     cross join lateral (
       with m as (

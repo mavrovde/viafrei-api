@@ -41,9 +41,9 @@ type RoadContextItem struct {
 	Facts             map[string]any      `json:"facts" nullable:"true" doc:"The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request; for a loading zone always length_m, its length in metres, and emission_free_only, whether it is only for vehicles without emissions, each null when not published."`
 	Location          Position            `json:"location" doc:"The point of the entry nearest the asked position."`
 	DistanceM         int                 `json:"distanceM"`
-	SeenAt            time.Time           `json:"publishedSeenAt" doc:"The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt."`
-	LastReadAt        time.Time           `json:"lastReadAt" doc:"When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one)."`
-	ProviderUpdatedAt *time.Time          `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none."`
+	SeenAt            time.Time           `json:"publishedSeenAt" doc:"When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt."`
+	LastReadAt        time.Time           `json:"lastReadAt" doc:"When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one)."`
+	ProviderUpdatedAt *time.Time          `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time."`
 }
 
 // RoadContextKind are the entries of one kind.
@@ -63,9 +63,9 @@ type RoadCamera struct {
 	Label             *string    `json:"label" nullable:"true" doc:"Where it stands, as the publisher names it; null when unnamed."`
 	Location          Position   `json:"location"`
 	DistanceM         int        `json:"distanceM"`
-	SeenAt            time.Time  `json:"publishedSeenAt" doc:"The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt."`
-	LastReadAt        time.Time  `json:"lastReadAt" doc:"When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one)."`
-	ProviderUpdatedAt *time.Time `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none."`
+	SeenAt            time.Time  `json:"publishedSeenAt" doc:"When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt."`
+	LastReadAt        time.Time  `json:"lastReadAt" doc:"When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one)."`
+	ProviderUpdatedAt *time.Time `json:"providerUpdatedAt" nullable:"true" doc:"The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time."`
 	SourceFamily      string     `json:"sourceFamily" doc:"The source family; its attribution is in meta.attribution."`
 }
 
@@ -162,19 +162,25 @@ func roadContextData(a features.RoadContextAnswer, q roads.ContextQuery) RoadCon
 	data := RoadContextData{Location: position(q.At), Kinds: make([]RoadContextKind, len(a.Groups)),
 		Cameras: RoadCameras{RadiusM: int(q.CameraM), Total: a.CamerasTotal, Items: make([]RoadCamera, len(a.Cameras))}}
 	for i, g := range a.Groups {
-		k := RoadContextKind{Kind: g.Kind, Name: g.Name, Language: g.Language, RadiusM: g.RadiusM, Total: g.Total, Variants: g.Variants, Items: make([]RoadContextItem, len(g.Items))}
-		for j, v := range g.Items {
-			k.Items[j] = RoadContextItem{ID: v.ID, SourceFamily: v.Family, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail, DetailTranslation: messageTranslation(v.DetailTranslation),
-				ValidFrom: v.Fact("valid_from"), ValidTo: v.Fact("valid_to"), Facts: v.FactsOf(g.Kind), Location: position(v.At),
-				DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.SeenAt.UTC(), LastReadAt: v.SeenAt.UTC(), ProviderUpdatedAt: utc(v.ProviderUpdatedAt)}
-			if st := roads.DetourStateOf(v.Kind); st != "" {
-				k.Items[j].DetourState = &st
-			}
-		}
+		k := RoadContextKind{Kind: g.Kind, Name: g.Name, Language: g.Language, RadiusM: g.RadiusM, Total: g.Total, Variants: g.Variants, Items: roadContextItems(g)}
 		data.Kinds[i] = k
 	}
 	for i, c := range a.Cameras {
-		data.Cameras.Items[i] = RoadCamera{ID: c.ID, Label: c.Label, Location: position(c.At), DistanceM: c.DistanceM, SeenAt: c.SeenAt.UTC(), LastReadAt: c.SeenAt.UTC(), ProviderUpdatedAt: utc(c.ProviderUpdatedAt), SourceFamily: c.Family}
+		data.Cameras.Items[i] = RoadCamera{ID: c.ID, Label: c.Label, Location: position(c.At), DistanceM: c.DistanceM, SeenAt: c.SeenAt.UTC(), LastReadAt: c.ReadAt.UTC(), ProviderUpdatedAt: utc(c.ProviderUpdatedAt), SourceFamily: c.Family}
 	}
 	return data
+}
+
+// roadContextItems are the entries of one kind as they are answered.
+func roadContextItems(g roads.ContextGroup) []RoadContextItem {
+	out := make([]RoadContextItem, len(g.Items))
+	for j, v := range g.Items {
+		out[j] = RoadContextItem{ID: v.ID, SourceFamily: v.Family, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail, DetailTranslation: messageTranslation(v.DetailTranslation),
+			ValidFrom: v.Fact("valid_from"), ValidTo: v.Fact("valid_to"), Facts: v.FactsOf(g.Kind), Location: position(v.At),
+			DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.SeenAt.UTC(), LastReadAt: v.ReadAt.UTC(), ProviderUpdatedAt: utc(v.ProviderUpdatedAt)}
+		if st := roads.DetourStateOf(v.Kind); st != "" {
+			out[j].DetourState = &st
+		}
+	}
+	return out
 }

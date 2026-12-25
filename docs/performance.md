@@ -400,9 +400,25 @@ analysed), so a gate can judge a full scan by the table's rows.
   connections and with `plan_cache_mode` at `auto`, 205 calls of
   `api_parking_near_families` and 265 of `api_charging_in_radius` made no
   plan at all, and over its life the first has 4,197 plans in 126,618 calls
-  (3 %). So a share of plans over a limit is a re-planning only when a second
-  window, later on the same connections, shows it again. A statement that
-  really is planned at every call shows it there too.
+  (3 %). Only these two were measured in both windows; nothing is claimed
+  of the others. So a share of plans over a limit is a re-planning only when
+  a second window, later on the same connections, shows it again. A statement
+  that really is planned at every call shows it there too.
+- **The three that were planned at nearly every call.** Over their lives
+  (2026-12-25, prod): `api_speed_official` 26,366 plans in 26,137 calls,
+  `api_speed_osm` 23,194 in 22,993, `api_punctuality_snapshot_age` 61,590 in
+  81,547. The two camera reads were ours: they were sent with bare
+  parameters, and with a small circle bound the plan for that circle was
+  always priced below the generic one (55 against 115), so PostgreSQL never
+  kept the generic plan. That cost 0.9 ms of planning for 0.2 ms of reading.
+  Their parameters are read opaque now, as those of
+  `api_speed_official_place` are, and both plans are priced alike (115 and
+  116 at Hamburg, 10 km), so a connection keeps its generic plan after five
+  calls. The third has no parameter and one plan. Its table is written whole
+  with every punctuality snapshot and analysed after it, and an analysis
+  makes every connection plan the statement again: 0.4 ms, off every
+  answer's path (the readiness detail asks it). No statement text changes
+  that, so it stays as it is.
 - **Why the service does not plan ahead.** Planning every warmed statement
   five times as a connection opens would move the same work to the start of
   every instance, for connections and statements that may never meet. The

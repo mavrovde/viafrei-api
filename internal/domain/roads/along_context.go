@@ -69,6 +69,9 @@ type ContextRow struct {
 	LastSeenAt time.Time
 	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
 	ProviderUpdatedAt *time.Time
+	// ReadAt is when the source was last read with the entry in its list, also
+	// when it answered that nothing had changed.
+	ReadAt time.Time
 }
 
 // StandingRow is one standing signed detour of the register of the

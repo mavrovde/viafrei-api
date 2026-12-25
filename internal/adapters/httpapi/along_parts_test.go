@@ -143,7 +143,7 @@ func TestTheMotorwayAlongAnswersTheBordersAndDetours(t *testing.T) {
 	j := roads.Junction{ID: "58:1:9", Name: "Pomellen", Kind: "junction", Lat: 53.3, Lon: 14.4}
 	f := &fakeFeatures{mwAlong: features.AlongAnswer{Road: "A11",
 		Borders: &roads.Borders{Outcome: roads.OutcomeOK, BorderLand: true, Items: []roads.ContextItem{{
-			ContextRow: roads.ContextRow{Kind: roads.BorderKind, Family: "bb_grenzuebergaenge", ID: "b1", Variant: &class, Name: &name, At: geo.Point{Lat: 53.3, Lon: 14.4}, DistanceM: 40.4, LastSeenAt: seen, ProviderUpdatedAt: &published},
+			ContextRow: roads.ContextRow{Kind: roads.BorderKind, Family: "bb_grenzuebergaenge", ID: "b1", Variant: &class, Name: &name, At: geo.Point{Lat: 53.3, Lon: 14.4}, DistanceM: 40.4, LastSeenAt: seen, ReadAt: seen.Add(time.Hour), ProviderUpdatedAt: &published},
 			Junction:   &j}}},
 		Detours: &roads.SignedDetours{Outcome: roads.OutcomeOK, Items: []roads.ContextItem{{
 			ContextRow: roads.ContextRow{Kind: roads.MotorwayDetourKind, Family: "hh_bedarfsumleitungen", ID: "d1", Name: &route, Facts: map[string]any{"valid_from": "2026-12-01"},
@@ -163,7 +163,7 @@ func TestTheMotorwayAlongAnswersTheBordersAndDetours(t *testing.T) {
 	bi := b["items"].([]any)[0].(map[string]any)
 	if b["outcome"] != "ok" || b["borderLand"] != true || bi["sourceFamily"] != "bb_grenzuebergaenge" || bi["name"] != "Pomellen" || bi["variant"] != "Straße" ||
 		bi["distanceM"] != 40.0 || bi["junction"].(map[string]any)["name"] != "Pomellen" || bi["publishedSeenAt"] != "2026-12-06T09:00:00Z" ||
-		bi["lastReadAt"] != "2026-12-06T09:00:00Z" || bi["providerUpdatedAt"] != "2026-02-14T00:00:00Z" || bi["facts"] != nil {
+		bi["lastReadAt"] != "2026-12-06T10:00:00Z" || bi["providerUpdatedAt"] != "2026-02-14T00:00:00Z" || bi["facts"] != nil {
 		t.Errorf("borders %v", b)
 	}
 	dt := d["detours"].(map[string]any)

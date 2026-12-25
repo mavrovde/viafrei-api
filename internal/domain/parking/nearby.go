@@ -353,10 +353,13 @@ type ContextRow struct {
 	LastSeenAt time.Time
 	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
 	ProviderUpdatedAt *time.Time
-	Total             int
-	Variants          map[string]int
-	PartsIn           int
-	Flagged           *int
+	// ReadAt is when the source was last read with the entry in its list, also
+	// when it answered that nothing had changed.
+	ReadAt   time.Time
+	Total    int
+	Variants map[string]int
+	PartsIn  int
+	Flagged  *int
 }
 
 // HasOccupancyCaveat reports whether the family's publisher warns about its

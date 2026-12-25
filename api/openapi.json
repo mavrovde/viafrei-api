@@ -468,7 +468,7 @@
             ]
           },
           "lastReadAt": {
-            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
             "format": "date-time",
             "type": "string"
           },
@@ -484,7 +484,7 @@
             ]
           },
           "providerUpdatedAt": {
-            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
             "format": "date-time",
             "type": [
               "string",
@@ -492,7 +492,7 @@
             ]
           },
           "publishedSeenAt": {
-            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -18352,6 +18352,7 @@
         "additionalProperties": false,
         "properties": {
           "detail": {
+            "description": "What else the publisher states in words, verbatim in German; null when nothing.",
             "type": [
               "string",
               "null"
@@ -18397,7 +18398,7 @@
             ]
           },
           "lastReadAt": {
-            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
             "format": "date-time",
             "type": "string"
           },
@@ -18417,7 +18418,7 @@
             "type": "integer"
           },
           "providerUpdatedAt": {
-            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
             "format": "date-time",
             "type": [
               "string",
@@ -18425,7 +18426,7 @@
             ]
           },
           "publishedSeenAt": {
-            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -21101,7 +21102,7 @@
             ]
           },
           "lastReadAt": {
-            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
             "format": "date-time",
             "type": "string"
           },
@@ -21109,7 +21110,7 @@
             "$ref": "#/components/schemas/Position"
           },
           "providerUpdatedAt": {
-            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
             "format": "date-time",
             "type": [
               "string",
@@ -21117,7 +21118,7 @@
             ]
           },
           "publishedSeenAt": {
-            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -21508,7 +21509,7 @@
             "type": "string"
           },
           "lastReadAt": {
-            "description": "When the entry was last found in a read of its source, not a date the publisher gives (providerUpdatedAt is that one).",
+            "description": "When its source was last read successfully with the entry in the list, also when it answered that nothing had changed; not a date the publisher gives (providerUpdatedAt is that one).",
             "format": "date-time",
             "type": "string"
           },
@@ -21524,7 +21525,7 @@
             ]
           },
           "providerUpdatedAt": {
-            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none.",
+            "description": "The publisher's own date of the entry, or of the list it stands in; null when the source states none. A day stated without a time is the midnight in Berlin that begins it (2024-04-28T22:00:00Z is 29 April 2024): show the day in Berlin time.",
             "format": "date-time",
             "type": [
               "string",
@@ -21532,7 +21533,7 @@
             ]
           },
           "publishedSeenAt": {
-            "description": "The same instant as lastReadAt, under its older name: our last read, not a date of the publisher. Read lastReadAt.",
+            "description": "When the entry was last taken from its source, not a date of the publisher in spite of the name: it stands still while the source answers that nothing has changed. Read lastReadAt.",
             "format": "date-time",
             "type": "string"
           },
@@ -40169,7 +40170,7 @@
                               },
                               "distanceM": 100,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
-                              "lastReadAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
                               "providerUpdatedAt": "2026-02-14T00:00:00Z",
                               "junction": {
                                 "id": "58:1:1001",
@@ -40251,7 +40252,7 @@
                               },
                               "distanceM": 222,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
-                              "lastReadAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
                               "providerUpdatedAt": null,
                               "junction": {
                                 "id": "58:1:1001",
@@ -40277,7 +40278,7 @@
                               },
                               "distanceM": 445,
                               "publishedSeenAt": "2026-03-29T00:00:00Z",
-                              "lastReadAt": "2026-03-29T00:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
                               "providerUpdatedAt": null,
                               "junction": {
                                 "id": "58:1:1001",
@@ -56929,7 +56930,7 @@
                                 },
                                 "distanceM": 334,
                                 "publishedSeenAt": "2026-03-29T23:00:00Z",
-                                "lastReadAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:59:00Z",
                                 "providerUpdatedAt": null
                               }
                             ]
@@ -56962,7 +56963,7 @@
                                 },
                                 "distanceM": 111,
                                 "publishedSeenAt": "2026-03-29T23:00:00Z",
-                                "lastReadAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:59:00Z",
                                 "providerUpdatedAt": null
                               },
                               {
@@ -56982,7 +56983,7 @@
                                 },
                                 "distanceM": 222,
                                 "publishedSeenAt": "2026-03-29T23:00:00Z",
-                                "lastReadAt": "2026-03-29T23:00:00Z",
+                                "lastReadAt": "2026-03-29T23:59:00Z",
                                 "providerUpdatedAt": null
                               }
                             ]
@@ -57001,7 +57002,7 @@
                               },
                               "distanceM": 222,
                               "publishedSeenAt": "2026-03-29T23:00:00Z",
-                              "lastReadAt": "2026-03-29T23:00:00Z",
+                              "lastReadAt": "2026-03-29T23:59:00Z",
                               "providerUpdatedAt": null,
                               "sourceFamily": "hh_verkehrskameras"
                             }

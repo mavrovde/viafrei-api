@@ -131,8 +131,11 @@ type ContextEntry struct {
 	SeenAt            time.Time
 	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
 	ProviderUpdatedAt *time.Time
-	Total             int
-	Variants          map[string]int
+	// ReadAt is when the source was last read with the entry in its list, also
+	// when it answered that nothing had changed.
+	ReadAt   time.Time
+	Total    int
+	Variants map[string]int
 }
 
 // ContextNamed reports whether the words of a kind's entries are the name of a
@@ -204,6 +207,9 @@ type TrafficCamera struct {
 	SeenAt    time.Time
 	// ProviderUpdatedAt is the publisher's own date; nil when it states none.
 	ProviderUpdatedAt *time.Time
+	// ReadAt is when the source was last read with the entry in its list, also
+	// when it answered that nothing had changed.
+	ReadAt time.Time
 }
 
 // ContextNear is the read around a position.

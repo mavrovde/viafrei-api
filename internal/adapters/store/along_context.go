@@ -23,6 +23,16 @@ import (
 // no parts and flag none; the distance to the line as a whole and the
 // candidates by the box of each point.
 //
+// The candidates are a list of their own (near), read by the index of the
+// boxes, each with the points whose box it meets, and is measured against
+// these alone: the planner, which expects one row either way, had measured
+// every open row of the kind against the whole line first and looked at the
+// boxes last (215 ms on prod, 942 of 980 rows for nothing, 2026-12-25). A box
+// reaches twice the radius each way in degrees of latitude, which in Germany
+// is more than the radius in degrees of longitude too, so for a row within
+// the radius its nearest point is among them, on the sphere and in the plane.
+// Whether a source is open and checked is asked once, not once a row.
+//
 // The rules are the statement's own constants (contextRules), not
 // parameters: an unnested parameter array is sized by a default in a
 // generic plan but by its length in a custom one, so the custom plans would
@@ -33,11 +43,27 @@ import (
 //nolint:misspell // materialized is the SQL keyword
 var motorwayContext = named("api_motorway_context", `
 with along_points as materialized (
-  select st_setsrid(st_makepoint(($1::float8[])[i], ($2::float8[])[i]), 4326) as g
+  select i, st_setsrid(st_makepoint(($1::float8[])[i], ($2::float8[])[i]), 4326) as g
     from generate_subscripts($1::float8[], 1) as i
 ),
-along as materialized (
-  select st_collect(p.g) as g from along_points p
+near as materialized (
+  select q.source_feed, q.feature_id, st_collect(p.g order by p.i) as line
+    from (values `+contextRules()+`) as k(kind, radius_m, lim, one_per_name, same_road, ord)
+    cross join along_points p
+    join road_context_features q on q.geom && st_expand(p.g, k.radius_m / 111320.0 * 2)
+   where q.closed_at is null and q.answerable and q.kind = k.kind
+     and (not k.same_road or q.ref = $4::text)
+     and q.source_feed = any((select coalesce(array_agg(c.feed_key), '{}') from feed_checks c
+                               where c.feed_key = any((`+ruledFamilies("$5::text[]")+`)::text[])
+                                 and (c.checked_at > $3::timestamptz - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))::text[])
+   group by q.source_feed, q.feature_id
+),
+given as materialized (
+  select w.kind, w.source_feed, w.feature_id, w.variant, w.name, w.ref, w.detail_text, w.props, w.last_seen_at, w.provider_updated_at, w.geom, c.line
+    from near c
+    join road_context_features w on w.source_feed = c.source_feed and w.feature_id = c.feature_id
+   where (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char($3::timestamptz at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
+     and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char($3::timestamptz at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
 )
 select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
        st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.provider_updated_at, (select greatest(x.last_seen_at, k.checked_at) from feed_checks k where k.feed_key = x.source_feed) as read_at
@@ -45,24 +71,11 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
   cross join lateral (
     with m as (
       select w.source_feed, w.feature_id, w.variant, w.name, w.ref, w.detail_text, w.props, w.last_seen_at, w.provider_updated_at,
-             st_closestpoint(w.geom, (select a.g from along a)) as at,
-             st_distance(w.geom::geography, (select a.g from along a)::geography) as distance_m
-        from road_context_features w
-       where w.closed_at is null and w.answerable
-         and w.kind = k.kind
-         and (not k.same_road or w.ref = $4::text)
-         and w.source_feed = any((`+ruledFamilies("$5::text[]")+`)::text[])
-         and (w.source_feed, w.feature_id) in (
-               select q.source_feed, q.feature_id
-                 from along_points p
-                 join road_context_features q on q.geom && st_expand(p.g, k.radius_m / 111320.0 * 2)
-                where q.closed_at is null and q.answerable and q.kind = k.kind)
-         and st_dwithin(w.geom::geography, (select a.g from along a)::geography, k.radius_m)
-         and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char($3::timestamptz at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
-         and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char($3::timestamptz at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
-         and exists (select 1 from feed_checks c
-                      where c.feed_key = w.source_feed
-                        and (c.checked_at > $3::timestamptz - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))
+             st_closestpoint(w.geom, w.line) as at,
+             st_distance(w.geom::geography, w.line::geography) as distance_m
+        from given w
+       where w.kind = k.kind
+         and st_dwithin(w.geom::geography, w.line::geography, k.radius_m)
     ),
     n as (
       select distinct on (case when k.one_per_name then m.name else m.source_feed || ':' || m.feature_id end)

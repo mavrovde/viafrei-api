@@ -4,10 +4,14 @@ package store_test
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -99,4 +103,50 @@ func TestMotorwayContextReadsAlongTheLine(t *testing.T) {
 		_, err := s.MotorwayContext(access.WithAudience(ctx, access.AudienceOwn), "A101", fams, time.Now())
 		return err
 	})
+}
+
+// A route is measured against the points whose box it meets, and none within
+// the radius is lost by it: signs all around a point of the line, some just
+// inside the radius and some just outside, are those the whole line's distance
+// gives, each at that distance.
+func TestMotorwayContextLeavesOutNoneWithinTheRadius(t *testing.T) {
+	st, pdb := private(t, append(contextSeed(), `insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+	  select 'hh_bedarfsumleitungen', 'p', 'r' || b || '-' || d, 'motorway_detour', 'signed', 'R ' || b || '-' || d, '{}', g, g, 'h' || b || '-' || d, now(), now()
+	    from generate_series(0, 330, 30) b, (values (990), (1010)) v(d),
+	         lateral (select st_project(st_setsrid(st_makepoint(12.273215, 50.840925), 4326)::geography, d, radians(b))::geometry) p(g)`)...)
+	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	want := map[string]float64{}
+	conn, err := pgx.Connect(ctx, pdb.OwnerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	rows, _ := conn.Query(ctx, `select f.feature_id, st_distance(f.geom::geography, l.g::geography)
+	  from public.road_context_features f, (select st_collect(geom::geometry) g from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+	 where f.feature_id like 'r%' and st_dwithin(f.geom::geography, l.g::geography, 1000)`)
+	var id string
+	var m float64
+	if _, err := pgx.ForEachRow(rows, []any{&id, &m}, func() error { want[id] = m; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(want) < 12 || len(want) > 18 {
+		t.Fatalf("%d signs within the radius: the list of 20 is to hold them and the two routes of the seed", len(want))
+	}
+	r, err := st.MotorwayContext(ctx, "A101", []string{"hh_bedarfsumleitungen"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := 0
+	for _, row := range r.Rows {
+		if !strings.HasPrefix(row.ID, "r") {
+			continue
+		}
+		got++
+		if d, near := want[row.ID]; !near || math.Abs(d-row.DistanceM) > 0.001 {
+			t.Errorf("%s at %f, the whole line says %f, within %t", row.ID, row.DistanceM, d, near)
+		}
+	}
+	if got != len(want) {
+		t.Errorf("%d signs, %d lie within the radius", got, len(want))
+	}
 }

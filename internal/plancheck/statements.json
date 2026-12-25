@@ -249,7 +249,7 @@
 "api_near_national_border": {"text":"8dad1e87541e0b3b","queryId":"-6495116801205139832","from":"2026-12-25T10:15:13.269942135Z"},
 "api_nearby_junctions_gazetteer": {"text":"a39deb9d5e83478a","queryId":"-2477185691498704770","meanMs":0.0211,"enough":true,"from":"2026-12-20T08:53:20Z"},
 "api_nearby_junctions_osm": {"text":"f0f26fd3dad914f2","queryId":"5647298871209253961","meanMs":9.6005,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
-"api_nearby_motorways": {"text":"dfe50b0dd1bda02c","queryId":"-1168939616624621986","meanMs":6.9026,"enough":true,"from":"2026-12-20T08:53:20Z"},
+"api_nearby_motorways": {"text":"e9ad8e6f287120d3","queryId":"-1168939616624621986","meanMs":6.9026,"enough":true,"from":"2026-12-20T08:53:20Z"},
 "api_nearby_need_cash_machine": {"text":"3ba24206587c1ce2","queryId":"3268303201160181394","from":"2026-12-25T10:15:13.269942135Z"},
 "api_nearby_need_food": {"text":"3feab9c9055f0109","queryId":"-4406153788844064567","meanMs":1.4611,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
 "api_nearby_need_garage": {"text":"6fc1042694e7bc5e","queryId":"-4406153788844064567","meanMs":1.4611,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},

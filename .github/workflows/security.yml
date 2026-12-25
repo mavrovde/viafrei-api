@@ -99,9 +99,12 @@ jobs:
           # ignores the version, so this allows every x/sys version; the
           # licenses job (go-licenses, plain allow-list) still checks x/sys's
           # licence on every run, which keeps this name-only entry narrow.
+          # golang.org/x/tools: the same licence text and the same patent grant.
+          # Only the generator of the plan check's list imports it
+          # (internal/plancheck/planlist); it is not in the binary.
           # sonarqube-scan-action: CI-only, never shipped; the version in its
           # purl is not matched either.
-          allow-dependencies-licenses: pkg:npm/pa11y@10.0.0, pkg:npm/pa11y-ci@5.0.0, pkg:githubactions/SonarSource/sonarqube-scan-action@8.4.1, pkg:golang/golang.org/x/sys
+          allow-dependencies-licenses: pkg:npm/pa11y@10.0.0, pkg:npm/pa11y-ci@5.0.0, pkg:githubactions/SonarSource/sonarqube-scan-action@8.4.1, pkg:golang/golang.org/x/sys, pkg:golang/golang.org/x/tools
           comment-summary-in-pr: on-failure
 
   licenses:

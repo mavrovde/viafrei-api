@@ -208,3 +208,18 @@ func TestTheStepsOfAnAnswerShareOneAllowance(t *testing.T) {
 		t.Errorf("%d calls, %d reads, %+v %+v %+v", calls.Load(), c.reads, out[0], out[2], out[3])
 	}
 }
+
+// Of a text and the one under it, one that says nothing is not sent: the other
+// goes alone, whichever of the two it is.
+func TestATextGoesAloneWhenTheOtherSaysNothing(t *testing.T) {
+	for _, m := range []translation.Message{
+		{Text: "Kanalbau\nnull", Under: "null", Family: "traffic_kassel", Beside: true},
+		{Text: "null\nKanalbau", Under: "Kanalbau", Family: "traffic_kassel", Beside: true},
+	} {
+		f := &serviceFake{}
+		byService(&cacheFake{}, f).translate(WithMessageLanguage(context.Background(), "fr"), []translation.Message{m})
+		if len(f.asked) != 1 || f.asked[0].Text != "Kanalbau" || f.asked[0].Under != "" || !reflect.DeepEqual(f.asked[0].Lines, []string{"Kanalbau"}) {
+			t.Errorf("%q: asked %+v", m.Text, f.asked)
+		}
+	}
+}

@@ -1,0 +1,119 @@
+//go:build integration
+
+package store_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
+)
+
+// sameAsFrozen asserts that the named statement answers every one of cases
+// as its text before it was made cheaper did (testdata/frozen), in one
+// snapshot, and that enough of the cases hold rows for that to say anything.
+func sameAsFrozen(t *testing.T, cp *pgtest.DB, name string, cases [][]any, atLeast int) {
+	t.Helper()
+	frozen, err := os.ReadFile(filepath.Join("testdata", "frozen", name+".sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := store.NamedReads()
+	i := slices.IndexFunc(reads, func(r store.NamedRead) bool { return r.Name == name })
+	if i < 0 {
+		t.Fatalf("no statement %s", name)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), pgtest.SetupBound)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, cp.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if _, err := tx.Exec(ctx, store.ReadSettings); err != nil {
+		t.Fatal(err)
+	}
+	read := func(sql string, args []any) []string {
+		t.Helper()
+		rows, err := tx.Query(ctx, sql, args...)
+		if err != nil {
+			t.Fatalf("%s %v: %v", name, args, err)
+		}
+		out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (string, error) {
+			v, err := r.Values()
+			return fmt.Sprintf("%v", v), err
+		})
+		if err != nil {
+			t.Fatalf("%s %v: %v", name, args, err)
+		}
+		return out
+	}
+	held := 0
+	for _, args := range cases {
+		want, got := read(string(frozen), args), read(reads[i].SQL, args)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s %v:\n got %v\nwant %v", name, args, got, want)
+		}
+		if len(want) > 0 && want[0] != "[[]]" && want[0] != "[<nil> <nil>]" { // one row of nothing
+			held++
+		}
+	}
+	if held < atLeast {
+		t.Errorf("%s: %d of %d cases hold rows, want %d at least", name, held, len(cases), atLeast)
+	}
+}
+
+// The lamps of the junctions asked are the same whether a message or a road's
+// point is placed once or once an asked junction near it: messages every
+// kilometre of two roads, warnings that hold many points, one or none, and
+// the junctions asked alone, together, twice and none.
+func TestTheJunctionLampsAreTheSameWithEachMessagePlacedOnce(t *testing.T) {
+	seed := slices.Clone(crossingsSeed)
+	for i := range 60 {
+		for _, road := range []string{"A96", "A97"} {
+			seed = append(seed, crossingEvent(fmt.Sprintf("many-%s-%d", road, i), road, fmt.Sprintf("%.4f", 8.95+0.0137*float64(i))))
+		}
+	}
+	for i, w := range [][2]string{{"9.15", "0.2"}, {"9.3", "0.004"}, {"9.4", "0.02"}, {"9.6", "0.05"}} {
+		seed = append(seed, crossingWarning(fmt.Sprint(10+i), w[0], w[1]))
+	}
+	_, cp := private(t, seed...)
+	owner, err := cp.Owner(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = owner.Close(context.Background()) }()
+	weather := column(t, context.Background(), owner, `select distinct source_id from domains.weather_warnings`)
+	type at struct {
+		roads []string
+		codes []int32
+	}
+	var messages, warnings [][]any
+	for _, q := range []at{
+		{[]string{"A97"}, []int32{970001}}, {[]string{"A97"}, []int32{970002}}, {[]string{"A97"}, []int32{970003}}, {[]string{"A97"}, []int32{970004}},
+		{[]string{"A97", "A97", "A97", "A97"}, []int32{970001, 970002, 970003, 970004}},
+		{[]string{"A96", "A96", "A96", "A96"}, []int32{960001, 960005, 960007, 960008}},
+		{[]string{"A96", "A97", "A95", "A97"}, []int32{960001, 970002, 950003, 970004}},
+		{[]string{"A97", "A97"}, []int32{970002, 970002}}, {[]string{"A97", "A97"}, []int32{970005, 960001}},
+		{[]string{"A91"}, []int32{910001}}, {[]string{}, []int32{}},
+	} {
+		for _, reach := range []float64{15000, 5000, 900, 0} {
+			messages = append(messages, []any{[]string{"autobahn"}, crossingsNow, q.roads, q.codes, reach}, []any{[]string{}, crossingsNow, q.roads, q.codes, reach})
+			warnings = append(warnings, []any{weather, crossingsNow, q.roads, q.codes, reach, "{}"}, []any{[]string{}, crossingsNow, q.roads, q.codes, reach, "{}"})
+		}
+	}
+	sameAsFrozen(t, cp, "api_crossing_lamp_messages", messages, 20)
+	sameAsFrozen(t, cp, "api_crossing_lamp_warnings", warnings, 20)
+}

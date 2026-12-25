@@ -87,14 +87,14 @@ order by id limit 1`, &p.Lat, &p.Lon, &from, &id, &cell)
 where 'dwd:' || id = $1`, id); n != 1 {
 		t.Fatalf("updated %d rows", n)
 	}
-	if n := change(t, `insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, headline, description,
+	if n := change(t, `insert into vf_test.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, headline, description,
   content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw)
 select 'dwd_warnings_en', 'dwd_warnings_en', 'test-en-1', 'test-en-1', 'en-GB', 'Frost', 'Frost is expected.', repeat('a', 64), w.published_at, w.valid_from, w.valid_to,
   array[w.warncell_id], '{"eventCodes": {"II": "84"}}'
 from weather_warnings w where 'dwd:' || w.id = $1`, id); n != 1 {
 		t.Fatalf("inserted %d rows", n)
 	}
-	t.Cleanup(func() { change(t, `delete from public.weather_warnings_en where identifier = 'test-en-1'`) })
+	t.Cleanup(func() { change(t, `delete from vf_test.weather_warnings_en where identifier = 'test-en-1'`) })
 	for name, read := range map[string][]string{"read": fams, "not read": slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "dwd_warnings_en" })} {
 		sc, err := st.WarningsAt(bounded(t), weather.Query{LookAhead: lookAhead, Limit: maxWarnings, At: p}, read, from)
 		if err != nil {
@@ -165,11 +165,11 @@ order by id limit 1`, &p.Lat, &p.Lon, &from, &id, &hash)
 where 'dwd:' || id = $1`, id); n != 1 {
 		t.Fatalf("updated %d rows", n)
 	}
-	en := "insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, headline, description,\n" +
+	en := "insert into vf_test.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, headline, description,\n" +
 		"  content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw)\n" +
 		"select 'dwd_warnings_en', 'dwd_warnings_en', 'test-en-2', 'test-en-2', 'en-GB', $3, $4, $2, w.published_at, w.valid_from, w.valid_to,\n" +
 		"  array[w.warncell_id], '{\"eventCodes\": {\"II\": \"84\"}}'\nfrom weather_warnings w where 'dwd:' || w.id = $1"
-	drop := `delete from public.weather_warnings_en where identifier = 'test-en-2'`
+	drop := `delete from vf_test.weather_warnings_en where identifier = 'test-en-2'`
 	t.Cleanup(func() { change(t, drop) })
 	for _, c := range []struct {
 		name               string
@@ -229,13 +229,13 @@ where event = 'STURMBÖEN' and warncell_id in ('809990001', '709990002')`); n !=
 	if err != nil || len(got) != 0 {
 		t.Fatalf("no English warning: %v %v", got, err)
 	}
-	if n := change(t, `insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline, description,
+	if n := change(t, `insert into vf_test.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline, description,
   content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw)
 values ('dwd_warnings_en', 'dwd_warnings_en', 'test-en-state', 'test-en-state', 'en-GB', 'wind gusts', 'Wind gusts', 'Wind gusts are expected.',
   repeat('a', 64), '2103-01-01T00:00:00Z', '2103-01-01T00:00:00Z', '2103-01-02T00:00:00Z', array['809990001'], '{"eventCodes": {"II": "51"}}')`); n != 1 {
 		t.Fatalf("inserted %d rows", n)
 	}
-	t.Cleanup(func() { change(t, `delete from public.weather_warnings_en where identifier = 'test-en-state'`) })
+	t.Cleanup(func() { change(t, `delete from vf_test.weather_warnings_en where identifier = 'test-en-state'`) })
 	if got, err := st.StateEventsEnglish(bounded(t), "09", fams, at); err != nil || len(got) != 1 || got["STURMBÖEN"] != (weather.EventName{Name: "wind gusts", Family: "dwd_warnings_en"}) {
 		t.Errorf("read: %v %v", got, err)
 	}

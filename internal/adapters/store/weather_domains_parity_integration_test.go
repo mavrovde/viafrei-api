@@ -18,7 +18,7 @@ import (
 )
 
 // weatherPlatformReads are the statements that read the platform's warnings
-// (public.weather_warnings, public.weather_warning_english) as they were
+// (public.weather_warnings, weather_warning_english) as they were
 // before they read the domain tables (domains.weather_warnings and
 // domains.weather_warnings_en), frozen by name.
 func weatherPlatformReads(t *testing.T) map[string]string {
@@ -30,6 +30,11 @@ func weatherPlatformReads(t *testing.T) map[string]string {
 	out := map[string]string{}
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
+	}
+	// The English texts' own table, view and function are gone from the
+	// platform's schema: the test schema holds them as they stood (base_seed.sql).
+	for name, sql := range out {
+		out[name] = strings.NewReplacer(" weather_warning_english(", " vf_test.weather_warning_english(", " weather_warnings_en_live ", " vf_test.weather_warnings_en_live ").Replace(sql)
 	}
 	// Each now says which source an English text comes from, which the
 	// platform's had in its text: carried here, as it had one alone.
@@ -66,7 +71,7 @@ var weatherDomainsSeed = []string{
 	`update public.weather_warnings set raw = jsonb_set(coalesce(raw, '{}'), '{properties}', coalesce(raw->'properties', '{}') || '{"EC_II": "31"}'),
 	   source_feed = 'dwd_warnings', warncell_id = '808999001', published_at = '2101-12-31T22:00:00Z'
 	 where id = (select max(id) from public.weather_warnings)`,
-	`insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline, description,
+	`insert into vf_test.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline, description,
 	   content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw)
 	 select 'dwd_warnings_en', 'dwd_warnings_en', 'parity-en-1', 'parity-en-1', 'en-GB', 'THUNDERSTORMS', 'Thunderstorms', 'Thunderstorms are expected.',
 	   repeat('b', 64), w.published_at, w.valid_from, w.valid_to, array[w.warncell_id], '{"eventCodes": {"II": "31"}}'
@@ -76,14 +81,14 @@ var weatherDomainsSeed = []string{
 	`update public.weather_warnings set raw = jsonb_set(coalesce(raw, '{}'), '{properties}', coalesce(raw->'properties', '{}') || '{"EC_II": "31"}'),
 	   source_feed = 'dwd_warnings', warncell_id = '808999001', published_at = '2101-12-31T22:00:00Z', valid_to = '2102-01-02T00:00:00Z'
 	 where id = (select max(id) - 1 from public.weather_warnings)`,
-	`insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline,
+	`insert into vf_test.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline,
 	   content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw, closed_at, closed_reason)
 	 select 'dwd_warnings_en', 'dwd_warnings_en', 'parity-en-0', 'parity-en-0', 'en-GB', 'BLIZZARD', 'Withdrawn',
 	   repeat('d', 64), w.published_at, w.valid_from, w.valid_to, array[w.warncell_id], '{"eventCodes": {"II": "31"}}', now(), 'withdrawn'
 	 from public.weather_warnings w where w.id = (select max(id) - 1 from public.weather_warnings)`,
 	// two open English texts of the other planted warning's issue and window
 	// that are not its own: one of another event code, one of another cell
-	`insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline,
+	`insert into vf_test.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline,
 	   content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw)
 	 select 'dwd_warnings_en', 'dwd_warnings_en', 'parity-en-' || x.n, 'parity-en-' || x.n, 'en-GB', 'FROST', 'Not its own',
 	   repeat(x.n::text, 64), w.published_at, w.valid_from, w.valid_to, array[c.cell], jsonb_build_object('eventCodes', jsonb_build_object('II', x.ii))
@@ -91,7 +96,7 @@ var weatherDomainsSeed = []string{
 	   lateral (select coalesce(x.cell0, w.warncell_id) cell) c
 	 where w.id = (select max(id) - 1 from public.weather_warnings)`,
 	// an English text no warning matches: its event code is another
-	`insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline,
+	`insert into vf_test.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline,
 	   content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw)
 	 select 'dwd_warnings_en', 'dwd_warnings_en', 'parity-en-2', 'parity-en-2', 'en-GB', 'FROST', 'Frost',
 	   repeat('c', 64), w.published_at, w.valid_from, w.valid_to, array[w.warncell_id], '{"eventCodes": {"II": "22"}}'

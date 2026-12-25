@@ -266,10 +266,11 @@ func lastLine(out string) string {
 func RunImage(ctx context.Context, ref string, env map[string]string, args ...string) (string, int, error) {
 	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image:      ref,
-			Env:        env,
-			Cmd:        args,
-			WaitingFor: wait.ForExit(), // bounded by ctx, the caller's bound on setup
+			Image:         ref,
+			ImagePlatform: "linux/amd64", // a release may be built for this platform alone
+			Env:           env,
+			Cmd:           args,
+			WaitingFor:    wait.ForExit(), // bounded by ctx, the caller's bound on setup
 		},
 		Started: true,
 	})

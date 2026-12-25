@@ -103,11 +103,13 @@ func TestARefusedAcceptingRequestIsPersonal(t *testing.T) {
 // offer terms to a person and are asked by the page in that person's
 // language, so their lang takes each of the site's languages (lang=uk
 // answered 400). The answer's own texts are German for de and English for
-// every other. A language the site does not have is still refused.
+// every other. So do the reads that hand out translated messages: one
+// situation, a watch and what is around. A language the site does not have is still refused.
 func TestTheParkingListsTakeEverySiteLanguage(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "FR-PARK-003")
 	h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
-	for _, route := range []string{"/v1/parking-options?at=52.52,13.405&", "/v1/motorways/A7/parking-options?"} {
+	for _, route := range []string{"/v1/parking-options?at=52.52,13.405&", "/v1/motorways/A7/parking-options?",
+		"/v1/road-situations/ev-1?", "/v1/watch?kind=road&target=A7&", "/v1/nearby?at=52.52,13.405&"} {
 		for _, lang := range features.SiteLanguages {
 			w := do(t, h, http.MethodGet, route+"lang="+lang, bearer)
 			if w.Code != http.StatusOK {

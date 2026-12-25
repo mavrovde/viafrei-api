@@ -10,6 +10,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // What is near a listed site, the OpenStreetMap car parks around a place,
@@ -363,10 +364,12 @@ type ContextRow struct {
 	// KindName is what a source calls the kind, in KindLanguage; nil for a
 	// kind the service has words of its own for.
 	KindName, KindLanguage *string
-	Total                  int
-	Variants               map[string]int
-	PartsIn                int
-	Flagged                *int
+	// DetailTranslation is Detail in the message language asked.
+	DetailTranslation *translation.Result
+	Total             int
+	Variants          map[string]int
+	PartsIn           int
+	Flagged           *int
 }
 
 // HasOccupancyCaveat reports whether the family's publisher warns about its

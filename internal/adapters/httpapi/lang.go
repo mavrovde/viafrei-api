@@ -74,6 +74,7 @@ var SiteLanguageOperations = []string{
 	"listPlaceCards", "listRoadConditions", "getMotorwayConditions", "listMotorwayAlong", "listStateRoadConditions", "listRoadSituations",
 	"getMotorwayAround", "listParkingOptions", "listMotorwayParking", "listRoadContext", "listMotorwayPlans",
 	"listTransitDisruptions", "listStateServiceAlerts", "getStationPage", "listStopBoards", "listStationFacilities", "getGermanyNow", "listParkingBays", "listLorryRules",
+	"getRoadSituation", "getWatch", "listNearby",
 }
 
 // ownPageLanguage reports whether the operation's answer to the page language

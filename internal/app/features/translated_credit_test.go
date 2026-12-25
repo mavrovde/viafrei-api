@@ -11,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -63,6 +64,10 @@ func TestARoadAnswerCreditsATranslatedText(t *testing.T) {
 		c, err := s.RoadConditions(features.WithMessageLanguage(context.Background(), lang), key("consumer", roadsScope, family), roads.AreaQuery{RadiusM: 900})
 		if err != nil || len(c.Items) != 1 || len(c.Families) != 1 {
 			t.Fatalf("%+v, %v", c, err)
+		}
+		one, err := s.RoadSituation(features.WithMessageLanguage(context.Background(), lang), key("consumer", roadsScope, family), c.Items[0].ID)
+		if err != nil || len(one.Families) != 1 || one.Families[0].Source.AttributionText != c.Families[0].Source.AttributionText || (one.Items[0].Translation == nil) != (c.Items[0].Translation == nil) {
+			t.Errorf("the situation alone answers otherwise: %+v, %v", one, err)
 		}
 		return c.Families[0].Source.AttributionText, c.Items[0].Translation
 	}
@@ -123,5 +128,24 @@ func TestTheCardsTextsStateWhichCreditsChanged(t *testing.T) {
 		if _, _, err := s.CardTexts(ctx, asks); !errors.Is(err, errStore) {
 			t.Errorf("the credits failed: %v", err)
 		}
+	}
+}
+
+// What a source says of a coach place or a bay beside the parking list is
+// translated as the road context's words are, and credited so.
+func TestTheParkingContextIsTranslatedAndCredited(t *testing.T) {
+	req.Covers(t, "LIC-003", "FR-PARK-002")
+	const family, changed = "norderstedt-baustellen", "own line, data changed: text machine-translated"
+	words := "Aufbau einer Behelfsampel."
+	f := &fake{reg: []access.Terms{{Family: family, Domain: "parking", UseClasses: all, Version: "v1"}}, texts: map[string]string{family: "own line"},
+		notes:  map[string][]provenance.Note{family: {{Kind: provenance.TranslatedCredit, Text: changed}}},
+		around: parking.AroundRead{Context: []parking.ContextRow{{Kind: "coach_parking", Family: family, ID: "c", Detail: &words}}}}
+	s := features.New(features.Repositories{Register: f, Parking: f, Translations: echoCache{}, TranslationFill: noFill{}}, features.Settings{Language: "en"}, func() time.Time { return now })
+	a, err := s.Parking(features.WithMessageLanguage(context.Background(), "en"), key("consumer", allScopes, family), parking.Query{RadiusM: 1000, Limit: 3, Around: true})
+	if err != nil || a.Around == nil || len(a.Around.Context) != 1 || len(a.Families) != 1 {
+		t.Fatalf("%+v, %v", a, err)
+	}
+	if tr := a.Around.Context[0].DetailTranslation; tr == nil || tr.State != translation.Done || a.Families[0].Source.AttributionText != changed {
+		t.Errorf("%+v credited %+v", tr, a.Families)
 	}
 }

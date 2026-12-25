@@ -524,14 +524,15 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	if err := gate.Check([]string{sit.Family}); err != nil {
 		return Answer[roads.Situation]{}, err
 	}
-	s.situationWithoutCodes(ctx, &sit)
 	items := []roads.Situation{sit}
+	s.translateSituations(ctx, items, "")
 	credited := append(publishers(sit.Origins()), sit.Family)
 	fams, err := s.attributed(ctx, append(credited, placedFor(gate, items)...))
 	if err != nil {
 		return Answer[roads.Situation]{}, err
 	}
 	wordHeadlines(ctx, fams, items)
+	creditTranslated(fams, items)
 	out := Answer[roads.Situation]{Items: items, Families: fams, At: now}
 	// An ended situation is answered until it leaves the retention.
 	if sit.Until != nil {

@@ -943,6 +943,14 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
+	if around != nil {
+		texts := make([]freeText, len(around.Context))
+		for i := range around.Context {
+			e := &around.Context[i]
+			texts[i] = contextText(e.Kind, []string{e.Family}, e.Detail, &e.At, &e.DetailTranslation)
+		}
+		s.translateTexts(ctx, fams, texts)
+	}
 	terms, err := s.termsOf(ctx, reg, offered)
 	if err != nil {
 		return Answer[parking.Site]{}, err

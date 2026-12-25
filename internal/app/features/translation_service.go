@@ -5,6 +5,8 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -16,10 +18,11 @@ import (
 // (translation.service_url). With it this process stores no translation and
 // asks no model.
 type TranslationService interface {
-	// Translate answers the texts in lang, in their order. It returns within
-	// its own limit; an error says that the service did not answer, and it has
-	// logged why.
-	Translate(ctx context.Context, lang string, texts []translation.Asked) ([]translation.Told, error)
+	// Translate answers the texts in lang, in their order. An answer that
+	// waited spent for it before waits only for what is left of the time one
+	// answer has; an error says that the service did not answer in it, and it
+	// has logged why.
+	Translate(ctx context.Context, lang string, texts []translation.Asked, spent time.Duration) ([]translation.Told, error)
 	// Early hands over the new messages an answer would show, in the place of
 	// those before.
 	Early(ctx context.Context, texts []translation.Asked) error
@@ -28,6 +31,34 @@ type TranslationService interface {
 	// service answered since.
 	Mark() uint64
 	Landed(mark uint64, tickets []string) bool
+}
+
+type serviceTimeKey struct{}
+
+// serviceTime is how long one answer waited for the translation service, over
+// all the steps its texts are asked in, and whether a step went without it.
+type serviceTime struct {
+	mu     sync.Mutex
+	spent  time.Duration
+	failed bool
+}
+
+// ask is one step's asking. After one that failed no other of the answer asks:
+// its texts are told from the store at once.
+func (t *serviceTime) ask(call func(spent time.Duration) error) bool {
+	t.mu.Lock()
+	spent, failed := t.spent, t.failed
+	t.mu.Unlock()
+	if failed {
+		return false
+	}
+	began := time.Now()
+	err := call(spent)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.spent += time.Since(began)
+	t.failed = t.failed || err != nil
+	return err == nil
 }
 
 // serviceText is the message as the service is asked for it, cleaned as plan
@@ -59,7 +90,8 @@ func (s *Service) serviceText(m translation.Message) (translation.Asked, bool) {
 
 // translateByService answers the messages by the translation service. A text
 // shown pending is told anew once its ticket lands, one the service did not
-// reach once it answers again. While it does not answer, every message is
+// reach once it answers again. The steps of one answer wait for it no longer
+// together than one may (serviceTime). While it does not answer, every message is
 // answered from the stored translations as they are read here, and nothing is
 // written or asked: what was translated stays so, the rest is pending.
 func (s *Service) translateByService(ctx context.Context, lang string, msgs []translation.Message) []*translation.Result {
@@ -76,8 +108,12 @@ func (s *Service) translateByService(ctx context.Context, lang string, msgs []tr
 		return out
 	}
 	mark := service.Mark()
-	told, err := service.Translate(ctx, lang, asked)
-	if err != nil {
+	var told []translation.Told
+	waited, _ := ctx.Value(serviceTimeKey{}).(*serviceTime) // set with the language
+	if !waited.ask(func(spent time.Duration) (err error) {
+		told, err = service.Translate(ctx, lang, asked, spent)
+		return err
+	}) {
 		s.readStreets(ctx, streetsOf(msgs), msgs)
 		return s.translateHere(ctx, msgs, storedOnly{service, mark})
 	}

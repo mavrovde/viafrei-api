@@ -2,7 +2,6 @@ package translationservice
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -35,7 +34,7 @@ type Service struct {
 	n     Counts
 }
 
-// Counts are the calls since the start: Asked those made for answers, Failed
+// Counts are the calls since the start: Asked those made with texts, Failed
 // those of them that brought nothing, by their reason, Paused the answers told
 // without a call while none was made, and Down the time without calls.
 type Counts struct {
@@ -86,45 +85,68 @@ func (s *Service) changed(ch breaker.Change) {
 	}
 }
 
-// Translate asks for the texts of one answer, for at most Settings.Timeout. A
-// call that ends because its caller went away, or ran out of its own time,
-// says nothing about the service.
-func (s *Service) Translate(ctx context.Context, lang string, texts []translation.Asked) ([]translation.Told, error) {
-	var out []translation.Told
-	err := s.guarded(ctx, s.set.Timeout, len(texts), func(ctx context.Context) (f *Failure) {
-		out, f = s.c.translate(ctx, lang, texts)
-		return f
-	})
-	return out, err
-}
-
-// Early hands over the new messages, for at most Settings.EarlyTimeout.
-func (s *Service) Early(ctx context.Context, texts []translation.Asked) error {
-	return s.guarded(ctx, s.set.EarlyTimeout, len(texts), func(ctx context.Context) *Failure { return s.c.early(ctx, texts) })
-}
-
-// guarded makes one call unless the breaker refuses it.
-func (s *Service) guarded(ctx context.Context, limit time.Duration, texts int, call func(context.Context) *Failure) error {
+// Translate asks for the texts of one step of an answer, for at most what
+// spent left of Settings.Timeout; the service is told as much less than
+// Settings.Budget, and with nothing left of that it is not asked. A call that
+// ends because its caller went away or ran out of its own time, and one that
+// had not the whole time and used it up, say nothing about the service.
+//
+// The first call after a pause decides whether the service is back: it asks for
+// what a reader asks, which a service may fail at that answers all else.
+func (s *Service) Translate(ctx context.Context, lang string, texts []translation.Asked, spent time.Duration) ([]translation.Told, error) {
+	limit, budget := s.set.Timeout-spent, s.set.Budget-spent
+	if budget <= 0 {
+		return nil, &Failure{Reason: reasonSpent}
+	}
 	ticket, err := s.breaker.Allow()
 	if err != nil {
 		s.count(func(n *Counts) { n.Paused++ })
-		return &Failure{Reason: reasonPaused}
+		return nil, &Failure{Reason: reasonPaused}
 	}
 	outcome := breaker.Ignored
 	defer func() { ticket.Done(outcome) }() // a panic gives the trial back
+	var out []translation.Told
+	var sent bool
+	f := s.call(ctx, limit, len(texts), func(ctx context.Context) (f *Failure) {
+		out, sent, f = s.c.translate(ctx, lang, texts, budget)
+		return f
+	})
+	switch {
+	case f == nil && sent:
+		outcome = breaker.Success
+	case f != nil && ctx.Err() == nil && (spent == 0 || f.Reason != reasonTimeout):
+		outcome = breaker.Failure
+	}
+	if f != nil {
+		return nil, f
+	}
+	return out, nil
+}
+
+// Early hands over the new messages, for at most Settings.EarlyTimeout. It says
+// nothing about how the service answers the readers, and is not made while they
+// do not ask it.
+func (s *Service) Early(ctx context.Context, texts []translation.Asked) error {
+	if s.breaker.State() != breaker.Closed {
+		return &Failure{Reason: reasonPaused}
+	}
+	if f := s.call(ctx, s.set.EarlyTimeout, len(texts), func(ctx context.Context) *Failure { return s.c.early(ctx, texts) }); f != nil {
+		return f
+	}
+	return nil
+}
+
+// call makes one call within limit, counts it and logs its failure, unless its
+// caller went away.
+func (s *Service) call(ctx context.Context, limit time.Duration, texts int, ask func(context.Context) *Failure) *Failure {
 	s.count(func(n *Counts) { n.Asked++ })
 	began := s.now()
 	within, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	f := call(within)
-	switch {
-	case f == nil:
-		outcome = breaker.Success
-		return nil
-	case ctx.Err() != nil:
-		return errors.Join(f, ctx.Err())
+	f := ask(within)
+	if f == nil || ctx.Err() != nil {
+		return f
 	}
-	outcome = breaker.Failure
 	s.count(func(n *Counts) { n.Failed++; n.Reasons[f.Reason]++; s.last = f.Reason })
 	s.log.Warn("the translation service did not answer: the texts are shown as they are held here", "kind", "translation_service_failed",
 		"reason", f.Reason, "status", f.Status, "texts", texts, "ms", s.now().Sub(began).Milliseconds())
@@ -161,12 +183,14 @@ func (s *Service) Mark() uint64 {
 }
 
 // Landed tells whether one of tickets landed after mark, or, with none, whether
-// the service answered after it and is asked.
+// the service is worth asking again: it answered after mark, or its pause is
+// over, and the next answer read anew tries it.
 func (s *Service) Landed(mark uint64, tickets []string) bool {
+	state := s.breaker.State()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(tickets) == 0 {
-		return s.seq > mark && s.since.IsZero()
+		return state == breaker.HalfOpen || state == breaker.Closed && s.seq > mark
 	}
 	if s.all > mark {
 		return true
@@ -202,17 +226,11 @@ func (s *Service) Keep(ctx context.Context) {
 	}
 }
 
-// Poll is one asking for landings. While the service is not asked it asks
-// nothing; once the pause is over it tries the service itself, with a request
-// of no text, so no reader's answer waits for a service that is still down.
+// Poll is one asking for landings; none while the answers do not ask the
+// service. What it brings says nothing about how the service answers them.
 func (s *Service) Poll(ctx context.Context) {
-	switch s.breaker.State() {
-	case breaker.Open:
+	if s.breaker.State() != breaker.Closed {
 		return
-	case breaker.HalfOpen:
-		if s.guarded(ctx, s.set.Timeout, 0, func(ctx context.Context) *Failure { return s.c.probe(ctx) }) != nil {
-			return
-		}
 	}
 	within, cancel := context.WithTimeout(ctx, s.set.Timeout)
 	defer cancel()

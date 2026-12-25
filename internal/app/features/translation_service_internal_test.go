@@ -3,10 +3,17 @@ package features
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/translationservice"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -21,10 +28,13 @@ type serviceFake struct {
 	early  [][]translation.Asked
 	landed []string
 	calls  int
+	spent  []time.Duration
+	takes  time.Duration
 }
 
-func (f *serviceFake) Translate(_ context.Context, _ string, texts []translation.Asked) ([]translation.Told, error) {
-	f.calls++
+func (f *serviceFake) Translate(_ context.Context, _ string, texts []translation.Asked, spent time.Duration) ([]translation.Told, error) {
+	time.Sleep(f.takes)
+	f.calls, f.spent = f.calls+1, append(f.spent, spent)
 	f.asked = texts
 	if f.err != nil {
 		return nil, f.err
@@ -102,6 +112,9 @@ func TestTheServiceIsAskedForWhatMayBeTranslated(t *testing.T) {
 	if s.translate(WithMessageLanguage(context.Background(), "de"), msgs); f.calls != 1 {
 		t.Error("asked for German")
 	}
+	if len(f.spent) != 1 || f.spent[0] != 0 {
+		t.Errorf("spent %v", f.spent)
+	}
 	if s.translate(ctx, msgs[1:2]); f.calls != 1 {
 		t.Error("asked for nothing")
 	}
@@ -123,6 +136,9 @@ func TestWithoutTheServiceTheStoredTranslationsStay(t *testing.T) {
 	}
 	if len(*pending) != 1 || !(*pending)[0].Landed() {
 		t.Errorf("pending %+v", *pending)
+	}
+	if s.translate(ctx, msgs); f.calls != 1 {
+		t.Error("a later step of the same answer asked again")
 	}
 	c.err = errors.New("the store is down too")
 	if out = s.translate(ctx, msgs); out[0].State != translation.Pending || out[1].State != translation.Pending {
@@ -150,4 +166,45 @@ func TestTheNewMessagesGoToTheService(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	s.KeepEarly(ctx, earlyKeys{}, "site") // on without a fill; ends with ctx
+}
+
+// One answer asks in several steps, one after the other or side by side, and
+// waits for a slow service that still answers no longer than one may: each
+// step is told what those before waited, and once the time is over the rest is
+// told from the store without a call.
+func TestTheStepsOfAnAnswerShareOneAllowance(t *testing.T) {
+	msgs := []translation.Message{{Text: "Die A1 ist gesperrt.", Family: "traffic_kassel"}}
+	f := &serviceFake{takes: 5 * time.Millisecond, told: map[string]translation.Told{"Die A1 ist gesperrt.": {Result: &translation.Result{State: translation.None, Lang: "fr"}}}}
+	s := byService(&cacheFake{}, f)
+	ctx := WithMessageLanguage(context.Background(), "fr")
+	for range 3 {
+		s.translate(ctx, msgs)
+	}
+	if len(f.spent) != 3 || f.spent[0] != 0 || f.spent[1] < 5*time.Millisecond || f.spent[2] < 10*time.Millisecond {
+		t.Errorf("told %v", f.spent)
+	}
+	if s.translate(WithMessageLanguage(context.Background(), "fr"), msgs); f.spent[3] != 0 {
+		t.Error("another answer has its own time")
+	}
+
+	// the service itself, slow and alive: 4 steps of 60 ms with 100 ms to spend
+	var calls atomic.Int64
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		time.Sleep(60 * time.Millisecond)
+		_, _ = io.WriteString(w, `{"edition":"e","texts":[{"id":"0","state":"none"}]}`)
+	}))
+	defer slow.Close()
+	c := &cacheFake{rows: map[string]string{translation.Key("Die [1] ist gesperrt."): "La [1] est fermée."}}
+	s = byService(c, nil)
+	s.repos.TranslationService = translationservice.New(slow.URL, translationservice.Settings{Budget: 100 * time.Millisecond, Timeout: 150 * time.Millisecond, EarlyTimeout: time.Second,
+		Failures: 5, Pause: time.Minute, Poll: time.Second, TextsMax: 10, TextMax: 100, TicketsMax: 10, BodyMax: 1 << 10}, nil, time.Now, slog.New(slog.DiscardHandler))
+	ctx = WithMessageLanguage(context.Background(), "fr")
+	var out []*translation.Result
+	for range 4 {
+		out = append(out, s.translate(ctx, msgs)...)
+	}
+	if calls.Load() > 2 || out[0].State != translation.None || out[2].Text != "La A1 est fermée." || out[3].Text != "La A1 est fermée." || c.reads < 2 {
+		t.Errorf("%d calls, %d reads, %+v %+v %+v", calls.Load(), c.reads, out[0], out[2], out[3])
+	}
 }

@@ -124,7 +124,7 @@ func TestAnAnswersTextsAreAskedByTheContract(t *testing.T) {
 	texts := asked("done", "pending", "none", "names")
 	texts[0] = translation.Asked{Text: "done", Lines: []string{"done"}, Under: "Tiefbau", Kind: translation.KindWords, Authors: []string{"a", "b"}, At: &translation.Point{Lat: 50, Lon: 8}, AskStreet: true,
 		Row: translation.Row{Road: "B7", Place: "Musterstadt", Junction: "Nord", Section: "A – B", Direction: "Süd"}}
-	told, err := s.Translate(context.Background(), "en", texts)
+	told, err := s.Translate(context.Background(), "en", texts, 0)
 	if err != nil || len(told) != 4 {
 		t.Fatalf("%v %v", told, err)
 	}
@@ -153,7 +153,7 @@ func TestTheRequestsKeepToTheServicesLimits(t *testing.T) {
 	texts := asked("done", "done", strings.Repeat("ü", 11), "none", "done", "done")
 	texts[3].Lines = []string{"none"}
 	texts[4].Lines = []string{strings.Repeat("ü", 6), strings.Repeat("ü", 5)}
-	told, err := s.Translate(context.Background(), "en", texts)
+	told, err := s.Translate(context.Background(), "en", texts, 0)
 	if err != nil || st.calls() != 2 || told[2].State != translation.None || told[3].State != translation.None || told[4].State != translation.None || told[5].State != translation.Done || told[2].Terms == nil {
 		t.Fatalf("%d calls, %+v, %v", st.calls(), told, err)
 	}
@@ -170,8 +170,8 @@ func TestTheRequestsKeepToTheServicesLimits(t *testing.T) {
 
 // Whatever the service does, the call ends within its time with a reason, its
 // log line quotes no text, and after Failures in a row none is made: the
-// answers cost it nothing until a try of no text finds it back (#558 D1, D4,
-// D5, D6).
+// answers cost it nothing until one asks again, whose failure alone starts the
+// pause anew (#558 D1, D4, D5, D6).
 func TestAServiceThatDoesNotAnswerIsLeftAloneForAWhile(t *testing.T) {
 	for name, k := range map[string]struct {
 		fault  func(*stub)
@@ -198,7 +198,7 @@ func TestAServiceThatDoesNotAnswerIsLeftAloneForAWhile(t *testing.T) {
 			st.set(k.fault)
 			for range 3 {
 				began := time.Now()
-				if _, err := s.Translate(context.Background(), "en", asked("done")); err == nil || !strings.Contains(err.Error(), k.reason) {
+				if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), k.reason) {
 					t.Fatalf("%v", err)
 				}
 				if d := time.Since(began); d > time.Second {
@@ -206,28 +206,30 @@ func TestAServiceThatDoesNotAnswerIsLeftAloneForAWhile(t *testing.T) {
 				}
 			}
 			before := st.calls()
-			if _, err := s.Translate(context.Background(), "en", asked("done")); err == nil || !strings.Contains(err.Error(), "paused") || st.calls() != before {
+			if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), "paused") || st.calls() != before {
 				t.Errorf("asked while it is left alone: %v", err)
 			}
 			if s.Poll(context.Background()); s.Landed(mark, nil) {
 				t.Error("an answer kept is told anew while the service is away")
 			}
 			clk.add(time.Minute)
-			if name != "no texts" { // the try's own answer has none
-				s.Poll(context.Background())
-				if _, up := s.Counts(); up {
-					t.Error("up after a try that failed")
-				}
-				clk.add(time.Minute)
+			if !s.Landed(mark, nil) {
+				t.Error("the pause is over: a kept answer may ask")
+			}
+			if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), k.reason) {
+				t.Errorf("the one that asks: %v", err)
+			}
+			if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), "paused") || s.Landed(mark, nil) {
+				t.Errorf("one failure starts the pause again: %v", err)
 			}
 			st.set(func(s *stub) { s.delay, s.status, s.body = false, 0, "" })
-			s.Poll(context.Background())
-			n, up := s.Counts()
-			if !up || !s.Landed(mark, nil) || n.Reasons[k.reason] < 3 || n.Paused != 1 || n.Down < time.Minute {
-				t.Errorf("up %v, %+v", up, n)
-			}
-			if told, err := s.Translate(context.Background(), "en", asked("done")); err != nil || told[0].State != translation.Done {
+			clk.add(time.Minute)
+			if told, err := s.Translate(context.Background(), "en", asked("done"), 0); err != nil || told[0].State != translation.Done {
 				t.Errorf("back: %v", err)
+			}
+			s.Poll(context.Background())
+			if n, up := s.Counts(); !up || !s.Landed(mark, nil) || n.Reasons[k.reason] != 4 || n.Paused != 2 || n.Down != 2*time.Minute {
+				t.Errorf("up %v, %+v", up, n)
 			}
 			s.logStats()
 			for _, want := range []string{"kind=translation_service_failed reason=" + k.reason, "kind=translation_service_down reason=" + k.reason, "kind=translation_service_up", "kind=translation_service_stats up=true", "down_seconds="} {
@@ -250,7 +252,7 @@ func TestAServiceThatIsNotThere(t *testing.T) {
 	for _, base := range []string{gone.URL, "http://bad host"} {
 		var log bytes.Buffer
 		s := New(base, testSettings, nil, time.Now, slog.New(slog.NewTextHandler(&log, nil)))
-		if _, err := s.Translate(context.Background(), "en", asked("done")); err == nil || !strings.Contains(err.Error(), "unreachable") {
+		if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), "unreachable") {
 			t.Errorf("%v", err)
 		}
 		s.Poll(context.Background())
@@ -267,7 +269,7 @@ func TestACallerThatWentAwayIsNoFailureOfTheService(t *testing.T) {
 	st.set(func(s *stub) { s.delay = true })
 	for range 5 {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
-		if _, err := s.Translate(ctx, "en", asked("done")); err == nil {
+		if _, err := s.Translate(ctx, "en", asked("done"), 0); err == nil {
 			t.Error("answered")
 		}
 		cancel()
@@ -349,7 +351,7 @@ func TestAServiceLeftAloneIsNotAskedForLandings(t *testing.T) {
 	s := New(broken.URL, testSettings, nil, time.Now, slog.New(slog.DiscardHandler))
 	mark := s.Mark()
 	for i := range 3 {
-		if _, err := s.Translate(context.Background(), "en", asked("done")); err == nil {
+		if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil {
 			t.Fatal("answered")
 		}
 		s.Poll(context.Background())
@@ -369,7 +371,72 @@ func TestARedirectIsNotFollowed(t *testing.T) {
 	srv := httptest.NewServer(http.RedirectHandler(elsewhere.URL, http.StatusTemporaryRedirect))
 	defer srv.Close()
 	s := New(srv.URL, testSettings, nil, time.Now, slog.New(slog.DiscardHandler))
-	if _, err := s.Translate(context.Background(), "en", asked("done")); err == nil || !strings.Contains(err.Error(), "status 307") {
+	if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), "status 307") {
 		t.Errorf("%v", err)
+	}
+}
+
+// A service that answers requests of no reader's text (the new messages, the
+// landings, a text too long to send) and fails the readers' stays paused.
+func TestOnlyAReadersTextsSayThatTheServiceIsBack(t *testing.T) {
+	set := testSettings
+	set.TextMax = 10
+	s, st, clk, _ := service(t, set)
+	st.set(func(s *stub) { s.status = 500 })
+	fail := func(reason string) {
+		t.Helper()
+		if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), reason) {
+			t.Errorf("%v, want %s", err, reason)
+		}
+	}
+	for range 3 {
+		fail("status")
+	}
+	for range 3 {
+		clk.add(time.Minute)
+		before := st.calls()
+		s.Poll(context.Background())
+		if err := s.Early(context.Background(), asked("done")); err == nil {
+			t.Error("the new messages are sent")
+		}
+		if told, err := s.Translate(context.Background(), "en", asked("eleven chars"), 0); err != nil || told[0].State != translation.None {
+			t.Errorf("a text too long: %v", err)
+		}
+		if _, up := s.Counts(); up || st.calls() != before || len(st.afters) != 0 {
+			t.Errorf("up %v after %d calls", up, st.calls()-before)
+		}
+		fail("status")
+		fail("paused")
+	}
+	// while the readers are answered, the new messages say nothing
+	s, st, _, _ = service(t, set)
+	st.set(func(s *stub) { s.status = 500 })
+	for range 5 {
+		_ = s.Early(context.Background(), asked("done"))
+	}
+	if n, up := s.Counts(); !up || n.Failed != 5 {
+		t.Errorf("up %v %+v", up, n)
+	}
+}
+
+// What an answer waited before is taken off its time and off what the service
+// is told; with nothing left it is not asked. Such a call that takes too long
+// is no failure of the service.
+func TestAnAnswersLaterStepHasLessTime(t *testing.T) {
+	s, st, _, _ := service(t, testSettings)
+	if _, err := s.Translate(context.Background(), "en", asked("done"), 20*time.Millisecond); err != nil || st.got[0].BudgetMs != 30 {
+		t.Errorf("%v %+v", err, st.got)
+	}
+	if _, err := s.Translate(context.Background(), "en", asked("done"), 50*time.Millisecond); err == nil || !strings.Contains(err.Error(), "spent") || st.calls() != 1 {
+		t.Errorf("%v, %d calls", err, st.calls())
+	}
+	st.set(func(s *stub) { s.delay = true })
+	for range 4 {
+		if _, err := s.Translate(context.Background(), "en", asked("done"), 49*time.Millisecond); err == nil || !strings.Contains(err.Error(), "timeout") {
+			t.Errorf("%v", err)
+		}
+	}
+	if _, up := s.Counts(); !up {
+		t.Error("paused for the time the answer had spent")
 	}
 }

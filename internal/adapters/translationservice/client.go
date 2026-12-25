@@ -26,7 +26,7 @@ import (
 )
 
 // The reasons the service did not answer: no answer within the time, none at
-// all, too many requests at once, another answer than 200, and one that is not
+// all, no time left of an answer's, too many requests at once, another answer than 200, and one that is not
 // the contract's.
 const (
 	reasonTimeout     = "timeout"
@@ -35,6 +35,7 @@ const (
 	reasonStatus      = "status"
 	reasonMalformed   = "malformed"
 	reasonPaused      = "paused"
+	reasonSpent       = "spent"
 )
 
 // Failure says why the service did not answer; Status is the answer's when it
@@ -115,9 +116,9 @@ type client struct {
 const stateNames = "names"
 
 // translate asks for texts in lang, in requests of at most
-// Settings.TextsMax. A text longer than Settings.TextMax is not sent: it stays
+// Settings.TextsMax, and says whether it sent any. A text longer than Settings.TextMax is not sent: it stays
 // German.
-func (c *client) translate(ctx context.Context, lang string, asked []translation.Asked) ([]translation.Told, *Failure) {
+func (c *client) translate(ctx context.Context, lang string, asked []translation.Asked, budget time.Duration) ([]translation.Told, bool, *Failure) {
 	out := make([]translation.Told, len(asked))
 	var texts []text
 	var at []int
@@ -130,35 +131,29 @@ func (c *client) translate(ctx context.Context, lang string, asked []translation
 	}
 	for from := 0; from < len(texts); from += c.set.TextsMax {
 		part := texts[from:min(from+c.set.TextsMax, len(texts))]
-		got, f := c.ask(ctx, lang, part)
+		got, f := c.ask(ctx, lang, part, budget)
 		if f != nil {
-			return nil, f
+			return nil, true, f
 		}
 		for k, t := range got {
 			told, ok := t.told(lang)
 			if !ok || t.ID != part[k].ID {
-				return nil, &Failure{Reason: reasonMalformed}
+				return nil, true, &Failure{Reason: reasonMalformed}
 			}
 			out[at[from+k]] = told
 		}
 	}
-	return out, nil
+	return out, len(texts) > 0, nil
 }
 
 // ask is one request of an answer's texts: as many are answered.
-func (c *client) ask(ctx context.Context, lang string, texts []text) ([]translated, *Failure) {
+func (c *client) ask(ctx context.Context, lang string, texts []text, budget time.Duration) ([]translated, *Failure) {
 	var got response
-	f := c.call(ctx, http.MethodPost, "/v1/translate", request{Lang: lang, Purpose: "answer", BudgetMs: c.set.Budget.Milliseconds(), Texts: texts}, &got)
+	f := c.call(ctx, http.MethodPost, "/v1/translate", request{Lang: lang, Purpose: "answer", BudgetMs: max(1, budget.Milliseconds()), Texts: texts}, &got)
 	if f == nil && len(got.Texts) != len(texts) {
 		f = &Failure{Reason: reasonMalformed}
 	}
 	return got.Texts, f
-}
-
-// probe asks for no text: whether the service answers.
-func (c *client) probe(ctx context.Context) *Failure {
-	_, f := c.ask(ctx, "en", []text{})
-	return f
 }
 
 // early hands over the new messages: the newest Settings.TextsMax of them.
@@ -265,10 +260,11 @@ func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastRe
 // Settings bound the client (translation.service_*).
 type Settings struct {
 	// Budget is the time the service is told to answer in, Timeout how long
-	// an answer waits for it, EarlyTimeout how long the pass over the new
+	// an answer waits for it, all its steps together, EarlyTimeout how long the pass over the new
 	// messages does.
 	Budget, Timeout, EarlyTimeout time.Duration
-	// Failures in a row stop the asking for Pause.
+	// Failures in a row stop the asking for Pause; then one answer asks, and
+	// its failure stops it again.
 	Failures int
 	Pause    time.Duration
 	// Poll is the time between two askings for landings, StatsEvery between

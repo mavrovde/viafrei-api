@@ -60,11 +60,16 @@ and a mutant the tests do not kill is reported.
 
 No other pull request runs mutation testing (owner 2026-11-18, as in viafrei-database and viafrei-web).
 
+Above 70 % a survivor is listed in the report and turns no run red.
+
 A red night opens an issue, "The nightly mutation run is red", or comments it
 while it is open (`scripts/mutation-night.sh`). No release goes on over it: the
-release checks and the image job refuse with its number, and also when GitHub
-does not answer. Repair the tests on `main`, close the issue with that, and start
-the refused job again; no second full run is needed. The
+release checks and the image job refuse with its number. They refuse too when
+the newest completed run on `main` is older than 48 hours or there is none, when
+it did not succeed and its report job did not either (no issue tells of it), and
+when GitHub does not answer. Repair the tests on `main`, close the issue with
+that, and start the refused job again; no second full run is needed. Before the
+first night, and after nights that did not run, start one by hand. The
 next night judges every mutant again, and so does
 `gh workflow run mutation-nightly.yml --ref main`.
 

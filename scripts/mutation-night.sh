@@ -4,15 +4,20 @@
 #   needed   prints run=true or run=false. A run by hand is always needed. The one by schedule is not when a run of the
 #            same workflow on this very commit passed already: main has not changed since. An answer GitHub does not
 #            give is run=true, so a night is never left out by mistake.
-#   report   the run is red (a mutant survived, or a job did not finish): writes into the open issue TITLE that this
+#   report   the run is red (the gate of mutation.yml refused, or a job did not finish or was cancelled): writes into the open issue TITLE that this
 #            workflow opened, or opens it, for ASSIGNEE and in the milestone with the number MILESTONE (without it when GitHub
 #            refuses it). The text names the jobs that did not pass and holds the head of the report REPORT, when that file is there.
-#   clear    a release asks: refuses, with its number, while that issue is open, for a mutant is known to survive or was
-#            not judged. Close the issue with its repair, then start the refused job again. It waits for no run. An
-#            answer GitHub does not give is a refusal too.
+#   clear    a release asks, and it waits for no run. It refuses
+#              - when the newest completed run of this workflow on main is older than NIGHT_MAX_AGE_HOURS (48), or there
+#                is none, as before the first night: start one by hand, gh workflow run mutation-nightly.yml --ref main;
+#              - when that run did not succeed and its job REPORT_JOB did not either, so no issue tells of it;
+#              - while the issue is open, with its number, for the gate refused or a mutant was not judged. Close it
+#                with its repair, then start the refused job again: no second run of every mutant is needed;
+#              - when GitHub does not give one of these answers.
+#            A night that found main unchanged since a green run ends green (needed), and counts as one.
 #
 # Needs GH_REPO, GH_TOKEN (needed: actions: read; report: that and
-# issues: write; clear: issues: read), GITHUB_EVENT_NAME, GITHUB_SHA and,
+# issues: write; clear: actions: read and issues: read), GITHUB_EVENT_NAME, GITHUB_SHA and,
 # for report, GITHUB_RUN_ID and GITHUB_SERVER_URL. GH_BIN names another gh (the self-test, mutation-night.test.sh).
 # Exit 0 done, 1 GitHub refused the report or the release may not go on, 2 a wrong call.
 set -euo pipefail
@@ -20,6 +25,8 @@ set -euo pipefail
 GH=${GH_BIN:-gh}
 TITLE='The nightly mutation run is red'
 WORKFLOW=mutation-nightly.yml
+REPORT_JOB='Report a red night' # the name of the workflow's job that runs report (mutation-night.test.sh compares them)
+NIGHT_MAX_AGE_HOURS=${NIGHT_MAX_AGE_HOURS:-48} # one night may be missed, two may not
 [[ ${GH_REPO:-} =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ && $# -eq 1 ]] || { echo "usage: GH_REPO=owner/name GITHUB_SHA=<commit> $0 needed|report|clear" >&2; exit 2; }
 
 needed() {
@@ -47,20 +54,37 @@ open_issue() {
   echo "$found"
 }
 
+refuse() { echo "::error::$*"; exit 1; }
+
 clear() {
-  local issue
-  issue=$(open_issue) || { echo "::error::the open issues of $GH_REPO could not be read, so nobody knows whether a mutant survives: no release goes on; start this job again"; exit 1; }
-  [[ -z $issue ]] || { echo "::error::issue #$issue is open, \"$TITLE\": a release does not go out over a known survivor. Repair the test on main, close the issue, then start this job again (${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/issues/$issue)"; exit 1; }
-  echo "no nightly mutation run is known to be red"
+  local again="Start one by hand, gh workflow run $WORKFLOW --ref main, and when it has ended start this job again"
+  local newest id conclusion created hours reported issue
+  [[ $NIGHT_MAX_AGE_HOURS =~ ^[1-9][0-9]{0,3}$ ]] || { echo "NIGHT_MAX_AGE_HOURS is a number of hours, not '$NIGHT_MAX_AGE_HOURS'" >&2; exit 2; }
+  # The run before the issue: a night that ends red in between has opened its issue by then.
+  newest=$("$GH" api "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs?branch=main&status=completed&per_page=1" \
+    --jq 'if (.workflow_runs | type) != "array" then "unreadable" elif .workflow_runs == [] then "none" else .workflow_runs[0] | "\(.id) \(.conclusion) \(.created_at | fromdateiso8601)" end') || newest=unreadable
+  [[ $newest != none ]] || refuse "every mutant has never been judged on main: $WORKFLOW has no completed run there, so nobody knows what the mutants say of main. $again"
+  [[ $newest =~ ^[0-9]+\ [a-z_]+\ [0-9]+$ ]] || refuse "the newest run of $WORKFLOW on main could not be read, so nobody knows what the mutants say of main: no release goes on; start this job again"
+  read -r id conclusion created <<<"$newest"
+  hours=$((($(date +%s) - created) / 3600))
+  [[ $hours -lt $NIGHT_MAX_AGE_HOURS ]] || refuse "the newest completed run of $WORKFLOW on main is $hours hours old, and the limit is $NIGHT_MAX_AGE_HOURS: the nights do not run. $again (${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$id)"
+  if [[ $conclusion != success ]]; then
+    reported=$("$GH" api --paginate "repos/$GH_REPO/actions/runs/$id/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$REPORT_JOB\") | .conclusion") \
+      || refuse "the jobs of the red run $id of $WORKFLOW could not be read: no release goes on; start this job again"
+    [[ $reported == success ]] || refuse "the newest run of $WORKFLOW on main ended '$conclusion' and no issue tells of it (its job \"$REPORT_JOB\" ended '${reported:-not at all}'), so nobody knows what the mutants say of main. $again (${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$id)"
+  fi
+  issue=$(open_issue) || refuse "the open issues of $GH_REPO could not be read, so nobody knows what the mutants say of main: no release goes on; start this job again"
+  [[ -z $issue ]] || refuse "issue #$issue is open, \"$TITLE\": a release does not go out over a red night. Repair the test on main, close the issue, then start this job again (${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/issues/$issue)"
+  echo "the newest run of every mutant on main is $hours hours old and ended '$conclusion', and no issue of a red one is open"
 }
 
 report() {
-  local run=${GITHUB_RUN_ID:-} jobs issue body
+  local run=${GITHUB_RUN_ID:-} jobs issue body text
   local -a args
   [[ $run =~ ^[0-9]+$ ]] || { echo "report needs GITHUB_RUN_ID" >&2; exit 2; }
   jobs=$("$GH" api --paginate "repos/$GH_REPO/actions/runs/$run/jobs?per_page=100" \
     --jq '.jobs[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped") | "- \(.name): \(.conclusion)"') || jobs="- the jobs could not be read"
-  body="The run of every mutant on commit $GITHUB_SHA is red: a mutant survived, or a job did not finish.
+  body="The run of every mutant on commit $GITHUB_SHA is red: the gate refused (a mutant survived, or too few were killed: mutation.yml), or a job did not finish.
 
 ${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$run
 
@@ -69,11 +93,12 @@ ${jobs:-- none is named}
 
 A mutant that survives is a weak test: repair the test on main. The next night runs every mutant again; by hand: \`gh workflow run $WORKFLOW --ref main\`."
   if [[ -s ${REPORT:-} ]]; then
+    text=$(head -n 60 "$REPORT") # cut by bash: a second head would end the first one's write, and pipefail the script
     body+="
 
 The head of the report:
 
-$(head -n 60 "$REPORT" | head -c 20000)"
+${text:0:20000}"
   fi
   issue=$(open_issue) || { echo "::error::the open issues could not be read"; exit 1; }
   if [[ -n $issue ]]; then

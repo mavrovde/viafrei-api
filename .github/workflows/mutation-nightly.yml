@@ -2,9 +2,11 @@
 #   gh workflow run mutation-nightly.yml --ref main
 # Nothing else runs them all: a pull request and a release judge the mutants of
 # what they change, and no release or tag starts this run or waits for it. A
-# release is refused while the issue of a red night is open.
+# release is refused while the issue of a red night is open, and when the newest
+# completed run on main is older than two days or ended without a word
+# (scripts/mutation-night.sh clear): before the first night, start one by hand.
 #   - A night on a commit that passed already is left out: main has not changed.
-#   - A red night on main opens one issue, or comments it while it is open
+#   - A red or cancelled night on main opens one issue, or comments it while it is open
 #     (scripts/mutation-night.sh).
 #   - The account's 20 jobs are shared by several repositories, so at most eight
 #     shards run at a time, and the nights follow one another in Berlin time:
@@ -59,7 +61,7 @@ jobs:
   report:
     name: Report a red night
     needs: [question, mutation]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

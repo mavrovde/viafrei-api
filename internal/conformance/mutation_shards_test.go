@@ -89,7 +89,7 @@ func nightFindings(files map[string][]byte) []string {
 		{"\non:\n  schedule:\n    - cron: \"17 4 * 1-3,11,12 *\" # UTC, November to March\n    - cron: \"17 3 * 4-10 *\" # UTC, April to October\n  workflow_dispatch:\n\npermissions:\n  contents: read\n", "it does not run once a night and by hand alone"},
 		{"        run: scripts/mutation-night.sh needed | tee -a \"$GITHUB_OUTPUT\"\n", "it does not ask whether main has changed"},
 		{"\n    if: needs.question.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml\n", "it does not run the shards when it must"},
-		{"\n    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}\n", "a red night is not reported"},
+		{"\n    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}\n", "a red night is not reported"},
 		{"        run: scripts/mutation-night.sh report\n", "a red night opens no issue"},
 	} {
 		if !strings.Contains(night, want.text) {
@@ -99,12 +99,12 @@ func nightFindings(files map[string][]byte) []string {
 	if strings.Count(night, ": write") != 1 || !strings.Contains(night, "\n      issues: write ") {
 		out = append(out, "mutation-nightly.yml: more than the report may write")
 	}
-	// A release is refused while the issue of a red night is open: before its
-	// tag, and again before its image.
+	// A release is refused while the issue of a red night is open, or when no
+	// recent night ended (it reads the runs): before its tag, and again before its image.
 	for name, before := range map[string]string{"release-checks.yml": "\n        run: scripts/mutation-night.sh clear\n", "release.yml": "\n        run: scripts/mutation-night.sh clear\n"} {
 		job := map[string]string{"release-checks.yml": "\n  passed:\n", "release.yml": "\n  publish:\n"}[name]
 		_, body, _ := strings.Cut(string(files[name]), job)
-		if clear, build := strings.Index(body, before), strings.Index(body, "docker/build-push-action@"); clear < 0 || (build >= 0 && build < clear) || !strings.Contains(body[:clear], "\n      issues: read") {
+		if clear, build := strings.Index(body, before), strings.Index(body, "docker/build-push-action@"); clear < 0 || (build >= 0 && build < clear) || !strings.Contains(body[:clear], "\n      issues: read") || !strings.Contains(body[:clear], "\n      actions: read") {
 			out = append(out, name+" does not refuse a release over a red night")
 		}
 	}
@@ -133,13 +133,15 @@ func TestEveryMutantIsJudgedOnceANight(t *testing.T) {
 		{"mutation-nightly.yml", "17 3 * 4-10 *", "0 3 * 4-10 *"},
 		{"mutation-nightly.yml", "mutation-night.sh needed", "mutation-night.sh other"},
 		{"mutation-nightly.yml", "outputs.run == 'true'\n", "outputs.run != ''\n"},
-		{"mutation-nightly.yml", "!cancelled() && github.ref", "success() && github.ref"},
+		{"mutation-nightly.yml", "always() && github.ref", "success() && github.ref"},
+		{"mutation-nightly.yml", "always() && github.ref", "!cancelled() && github.ref"}, // a cancelled night tells nobody
 		{"mutation-nightly.yml", "mutation-night.sh report", "mutation-night.sh needed"},
 		{"mutation-nightly.yml", "      actions: read # the jobs", "      actions: write # the jobs"},
 		{"mutation.yml", "on:\n  workflow_call:\n", "on:\n  workflow_call:\n  workflow_dispatch:\n"},
 		{"release.yml", "mutation-night.sh clear", "mutation-night.sh needed"},
 		{"release-checks.yml", "mutation-night.sh clear", "mutation-night.sh needed"},
 		{"release.yml", "      issues: read", "      issues: none"},
+		{"release-checks.yml", "      actions: read", "      actions: none"},
 		{"release.yml", "\non:\n", "\non:\n  schedule:\n    - cron: \"1 1 * * *\"\n"},
 		{"release.yml", "\n  docs:\n", "\n  full:\n    steps:\n      - run: gh workflow run mutation-nightly.yml\n\n  docs:\n"},
 	} {

@@ -117,3 +117,28 @@ func TestTheJunctionLampsAreTheSameWithEachMessagePlacedOnce(t *testing.T) {
 	sameAsFrozen(t, cp, "api_crossing_lamp_messages", messages, 20)
 	sameAsFrozen(t, cp, "api_crossing_lamp_warnings", warnings, 20)
 }
+
+// The junction nodes near a place are the same when the index's own walk
+// bounds how far they are looked for: more nodes than asked, fewer, none,
+// several at one distance around the last one answered, and a radius that
+// cuts the walk short.
+func TestTheNearestJunctionNodesAreTheSameWithinTheWalksReach(t *testing.T) {
+	node := `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, first_seen_at, last_seen_at)
+		select 'node', `
+	_, cp := private(t, `delete from public.osm_pois where category_value = 'motorway_junction'`,
+		node+`980000 + g, 'Kreuz ' || g, 'x', 'highway', 'motorway_junction', st_setsrid(st_makepoint(-19.5 + 0.013 * (g % 9), 74.1 + 0.007 * (g / 9)), 4326)::geography,
+		'osm', current_date, now(), now() from generate_series(0, 80) g`,
+		// nine nodes at three points, each three at one distance
+		node+`981000 + g, 'Dreieck ' || g, 'x', 'highway', 'motorway_junction', st_setsrid(st_makepoint(-17 + 0.02 * (g % 3), 74.1), 4326)::geography,
+		'osm', current_date, now(), now() from generate_series(0, 8) g`)
+	var cases [][]any
+	for _, at := range [][2]float64{{-19.5, 74.1}, {-19.45, 74.13}, {-19.448, 74.128}, {-19.3, 74.2}, {-17, 74.1}, {-16.98, 74.1}, {-16.99, 74.1}, {-18.2, 74.1}, {0, 0}} {
+		for _, radius := range []float64{0, 700, 5000, 50000} {
+			for _, most := range []int64{0, 1, 2, 4, 12, 200} {
+				cases = append(cases, []any{at[0], at[1], radius, []string{"osm"}, most})
+			}
+		}
+		cases = append(cases, []any{at[0], at[1], 50000.0, []string{}, int64(12)})
+	}
+	sameAsFrozen(t, cp, "api_nearby_junctions_osm", cases, 80)
+}

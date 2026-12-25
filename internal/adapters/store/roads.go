@@ -513,7 +513,8 @@ b as (
   from autobahn a
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
-         case when e.event_type ~* '(maintenance|roadworks|construction)' then 'roadworks'
+         case when ` + recommended + ` then 'recommendation'
+              when e.event_type ~* '(maintenance|roadworks|construction)' then 'roadworks'
               when e.event_type ~* '(accident|unfall)' then 'accident'
               when e.event_type ~* 'abnormaltraffic' then case when ` + jamShaped + ` then 'jam' else 'restriction' end
               when e.event_type ~* '(weather|environment)' then 'weather'
@@ -521,7 +522,8 @@ b as (
               when e.event_type ~* '(speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'restriction'
               when e.event_type ~* '(obstruction|hazard|animal|vehicle|equipment)' then 'hazard'
               else 'other' end,
-         case when e.event_type ~* '(closure|sperrung)' then 'road_closed'
+         case when ` + recommended + ` then 'info'
+              when e.event_type ~* '(closure|sperrung)' then 'road_closed'
               when e.event_type ~* '(accident|unfall)' then 'major'
               when e.event_type ~* '(maintenance|roadworks|construction)' then 'lane_closed'
               when e.event_type ~* '(abnormaltraffic|speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'minor'
@@ -1541,6 +1543,24 @@ var situationsByID = opaqueNamed("api_situations", `
     and `+eventPermitted+`
     and (e.valid_to is null or e.valid_to > $3)`, `e.event_id`, ""), "text[]", "text[]", "timestamptz")
 
+// recommendationIDs are the stored ids of the strategies of the families $1.
+var recommendationIDs = opaqueNamed("api_recommendation_ids", `select '`+messagePrefix+`' || e.source_id || ':' || e.publication_id
+from road_events e
+where `+messagesGiven("e", "$1")+` and e.deleted_at is null and `+recommended, "text[]")
+
+// recommendationOf is the stored id of the recommendation whose public id is
+// id, among those of the families; empty when none has it. The public id is a
+// digest of the stored one (roads.RecommendationID), so the few there are, are
+// read and compared.
+func recommendationOf(ctx context.Context, tx pgx.Tx, id string, families []string) (string, error) {
+	rows, _ := run(ctx, tx, recommendationIDs, slices.DeleteFunc(slices.Clone(families), func(f string) bool { return !answers.Of(f).Strategy }))
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if i := slices.IndexFunc(ids, func(s string) bool { return roads.RecommendationID(s) == id }); i >= 0 {
+		return ids[i], err
+	}
+	return "", err
+}
+
 // SituationsOnRoad reads the active situations on one road in the order of
 // travel (FR-ROAD-003). The chainage runs across every part of the road's
 // line in their stored order: a situation is placed on the nearest part, at
@@ -1724,6 +1744,13 @@ func (s *Store) Situation(ctx context.Context, id string, families []string, end
 		return roads.Situation{}, err
 	}
 	rows, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Situation, error) {
+		if roads.IsRecommendationID(id) {
+			stored, err := recommendationOf(ctx, tx, id, families)
+			if err != nil || stored == "" {
+				return nil, err
+			}
+			id = stored
+		}
 		res, _ := run(ctx, tx, situationByID, id, families, endedSince)
 		rows, err := pgx.CollectRows(res, scanSituation)
 		if err != nil {

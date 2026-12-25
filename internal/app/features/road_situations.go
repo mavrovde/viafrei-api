@@ -73,7 +73,7 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 				contributed = append(contributed, gazetteerFamily)
 			}
 			s.eachWithoutCodes(r.Family, roads.RelayedFrom(r.Family, r.PublicationID), &r.PlaceText, &r.DetailText)
-			kind := now.EventTypeKind(r.EventType)
+			kind := now.MessageKind(r.Family, r.EventType)
 			r.Closes = r.Closes || kind == "closure"
 			out.Items = append(out.Items, RoadSituation{RoadSituationRow: r, Kind: kind, Group: r.Group(at)})
 			contributed = append(contributed, r.Family)

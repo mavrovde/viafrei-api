@@ -109,7 +109,23 @@ func EventTypeKind(t *string) string {
 	return "other"
 }
 
-var bands = map[string]int{"closure": 0, "accident": 1, "roadworks": 3, "jam": 4, "restriction": 5, "warning": 6, "other": 7}
+// StrategyEventTypes are the record types of a switched strategy.
+var StrategyEventTypes = []string{"generalNetworkManagement", "reroutingManagement", "reroutingManagementEnhanced"}
+
+// recommendation is the kind of a strategy its source switched: what the
+// publisher recommends, never a restriction.
+const recommendation = "recommendation"
+
+// MessageKind is EventTypeKind of a message of source: a source of strategies
+// recommends where another one restricts.
+func MessageKind(source string, t *string) string {
+	if t != nil && slices.Contains(StrategyEventTypes, *t) && answers.Of(source).Strategy {
+		return recommendation
+	}
+	return EventTypeKind(t)
+}
+
+var bands = map[string]int{"closure": 0, "accident": 1, "roadworks": 3, "jam": 4, "restriction": 5, "warning": 6, "other": 7, recommendation: 8}
 
 // kindOf is a row's kind: the road operator's list, a warning of a jam
 // type a jam; a message by its record type; a police jam message that is
@@ -129,7 +145,7 @@ func kindOf(r ReportRow) string {
 		}
 		return k
 	}
-	k := EventTypeKind(r.EventType)
+	k := MessageKind(r.Source, r.EventType)
 	if k != "jam" || r.JamRecord == nil || *r.JamRecord {
 		return k
 	}

@@ -4,6 +4,9 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 func s(v string) *string { return &v }
@@ -49,6 +52,23 @@ func TestKindOfReadsEachPublisher(t *testing.T) {
 	for _, c := range cases {
 		if got := kindOf(c.r); got != c.want {
 			t.Errorf("%+v: %s, want %s", c.r, got, c.want)
+		}
+	}
+}
+
+// TestAStrategyIsARecommendation: the record type of a strategy is one
+// of a source of strategies alone; another source restricts by it, and another
+// type of that source keeps its kind.
+func TestAStrategyIsARecommendation(t *testing.T) {
+	was := answers.Use(answerseed.Set(answers.Registered{Source: "centre", Answers: []byte(`{"strategy": true}`)}, answers.Registered{Source: "works"}))
+	t.Cleanup(func() { answers.Use(was) })
+	for _, c := range []struct {
+		source string
+		record *string
+		want   string
+	}{{"centre", s("generalNetworkManagement"), "recommendation"}, {"works", s("generalNetworkManagement"), "restriction"}, {"centre", s("accident"), "accident"}, {"centre", nil, EventTypeKind(nil)}} {
+		if e := EventOf(ReportRow{Origin: "road_event", Source: c.source, EventType: c.record}); e.Kind != c.want || c.want == "recommendation" && e.Band <= bands["restriction"] {
+			t.Errorf("%s %v: %+v, want %s", c.source, str(c.record), e, c.want)
 		}
 	}
 }

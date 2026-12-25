@@ -22,7 +22,7 @@
         {
           "road": "A101",
           "sourceFamily": "routing_bab",
-          "id": "bab#ex-s1",
+          "id": "recommendation:25a646773c17e5f1",
           "kind": "detour",
           "via": "A102",
           "words": "Umleitung über die A102",

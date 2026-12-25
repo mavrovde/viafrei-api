@@ -2470,7 +2470,7 @@
                 ]
               },
               "kind": {
-                "description": "What it is. Open enumeration; treat an unknown value as other.",
+                "description": "What it is. recommendation: a strategy a traffic centre has switched, its recommendation of a route; it restricts nobody, gives the lamp no signal and is counted as no restriction. Open enumeration; treat an unknown value as other.",
                 "enum": [
                   "closure",
                   "roadworks",
@@ -2479,6 +2479,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"
@@ -14049,7 +14050,7 @@
             ]
           },
           "id": {
-            "description": "The source record and publication (sourceId#publicationId).",
+            "description": "The recommendation's id, as the same record has it in every other answer (GET /v1/road-situations/{situationId} reads it). Opaque: it names no source.",
             "type": "string"
           },
           "impact": {
@@ -22383,7 +22384,7 @@
             ]
           },
           "kind": {
-            "description": "What it is. Open enumeration; treat an unknown value as other.",
+            "description": "What it is. recommendation: a strategy a traffic centre has switched, its recommendation of a route; it restricts nobody, gives the lamp no signal and is counted as no restriction. Open enumeration; treat an unknown value as other.",
             "enum": [
               "closure",
               "roadworks",
@@ -22392,6 +22393,7 @@
               "hazard",
               "restriction",
               "weather",
+              "recommendation",
               "other"
             ],
             "type": "string"
@@ -42826,6 +42828,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"
@@ -45813,7 +45816,7 @@
                           {
                             "road": "A101",
                             "sourceFamily": "routing_bab",
-                            "id": "bab#ex-s1",
+                            "id": "recommendation:25a646773c17e5f1",
                             "kind": "detour",
                             "via": "A102",
                             "words": "Umleitung über die A102",
@@ -56227,6 +56230,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"
@@ -59879,6 +59883,7 @@
                   "hazard",
                   "restriction",
                   "weather",
+                  "recommendation",
                   "other"
                 ],
                 "type": "string"

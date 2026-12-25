@@ -108,14 +108,17 @@ func TestEveryCatalogueKindAnswersOnTheFixture(t *testing.T) {
 	}
 	listed := []catalogue.Kind{catalogue.Stations, catalogue.Places, catalogue.States, catalogue.Exits}
 	for _, k := range catalogue.Kinds {
-		status, body := ask(t, cfg, st, api.Example{Request: "/v1/catalogue/" + string(k) + "?limit=5", Key: key})
-		var out struct {
-			Data struct {
-				Total int `json:"total"`
-			} `json:"data"`
-		}
-		if status != http.StatusOK || json.Unmarshal(body, &out) != nil || slices.Contains(listed, k) && out.Data.Total == 0 {
-			t.Errorf("%s: answered %d with %d entries: %s", k, status, out.Data.Total, body)
-		}
+		t.Run(string(k), func(t *testing.T) {
+			t.Parallel()
+			status, body := ask(t, cfg, st, api.Example{Request: "/v1/catalogue/" + string(k) + "?limit=5", Key: key})
+			var out struct {
+				Data struct {
+					Total int `json:"total"`
+				} `json:"data"`
+			}
+			if status != http.StatusOK || json.Unmarshal(body, &out) != nil || slices.Contains(listed, k) && out.Data.Total == 0 {
+				t.Errorf("%s: answered %d with %d entries: %s", k, status, out.Data.Total, body)
+			}
+		})
 	}
 }

@@ -119,7 +119,7 @@ has no report or has two, and the gate is exit 2 on a report that holds a
 mutant of another unit; it is red unless every shard ended green.
 `internal/testkit/mutgate/shard_test.go` proves the units of the real scope
 disjoint and complete, the shards none empty and each within the
-budget of 8 minutes of work; the plan takes the least number that keeps it. One mutator of one file is a unit nothing cuts
+budget of 7 minutes of work; the plan takes the least number that keeps it. One mutator of one file is a unit nothing cuts
 further, so one above the budget is red with "its tests must get cheaper":
 a mutant that never ends costs Gremlins' timeout (30 times the coverage
 run), and the tests of a loop give it its own deadline instead

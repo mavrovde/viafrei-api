@@ -24,7 +24,7 @@
 #            DIR/only.txt (no file: every one), builds Gremlins once into DIR
 #            for the shards, and prints the matrix of the shards as GitHub
 #            output lines (count, shards), the least number that keeps each
-#            within 480 s (shard_test.go, shardBudget). MUTATION_ONLY names
+#            within 420 s (shard_test.go, shardBudget). MUTATION_ONLY names
 #            that file to shard and gather.
 #            A package counts as changed with any file of it, one under its
 #            testdata too; a package that imports it only with a file that is
@@ -268,7 +268,7 @@ case "$mode" in
         export MUTATION_ONLY=$dir/only.txt
       fi
     fi
-    count=$(gate -mode full -min 70 -plan -budget 480)
+    count=$(gate -mode full -min 70 -plan -budget 420)
     shards=$(jq -nc --argjson n "$count" '[range(1; $n + 1)]')
     GOBIN=$(cd "$dir" && pwd) go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
     echo "count=$count"

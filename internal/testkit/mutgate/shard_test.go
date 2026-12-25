@@ -17,9 +17,10 @@ import (
 // seconds of a ubuntu-24.04 runner. The estimate is one run's times
 // (51657415204), and they vary: between two runs one unit took 0.58 to 1.59
 // times as long, a whole shard up to 1.55 times. So a shard at the budget
-// may take about 12 minutes, well inside its timeout-minutes: 30.
+// may take about 11 minutes, inside its timeout-minutes: 15; at the 480 s this
+// was before, one took 723 s (run 51759695363).
 // scripts/mutation.sh cuts a run into the least number of shards within it.
-const shardBudget = 480.0
+const shardBudget = 420.0
 
 // budgetFindings are the shards over their budget. A shard of one unit
 // whose mutants are all of one mutator of one file (len(want) == 1) cannot

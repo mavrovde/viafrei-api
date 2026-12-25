@@ -51,7 +51,7 @@ jobs:
     # writes what it compared for the parity job to judge.
     name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -102,7 +102,7 @@ jobs:
     name: Store parity against the frozen views (PostGIS)
     needs: [parity-shard]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,7 +124,7 @@ jobs:
     # minute each. A longer run is fuzz-nightly.yml, by hand.
     name: Fuzz every target (release budget, part ${{ matrix.shard }} of 4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -159,7 +159,7 @@ jobs:
   zap:
     name: DAST (OWASP ZAP against the compose stack)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       security-events: write # uploads SARIF to code scanning
@@ -191,7 +191,7 @@ jobs:
     # (TestNoRequiredCheckCanBeSkipped).
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read # the newest night on main

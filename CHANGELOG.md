@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.28.0](https://github.com/mavrovde/viafrei-api/compare/v2.27.0...v2.28.0) (2026-12-25)
+
+
+### Added
+
+* works' limits, every charging fee, paged speed checks; an overlong translation is no translation ([#577](https://github.com/mavrovde/viafrei-api/issues/577)) ([673006b](https://github.com/mavrovde/viafrei-api/commit/673006bc01dfd30285eeb2b37765038cf672d785))
+
 ## [2.27.0](https://github.com/mavrovde/viafrei-api/compare/v2.26.0...v2.27.0) (2026-12-25)
 
 

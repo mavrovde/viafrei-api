@@ -20,6 +20,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/spot"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Register is the port to the source register.
@@ -241,6 +242,12 @@ type Settings struct {
 	// messages of one answer get a street read (translation.street_reads).
 	StreetNearM float64
 	StreetReads int
+	// FurtherTextsOff leaves the further texts of an answer in German
+	// (translation.further_texts).
+	FurtherTextsOff bool
+	// Length is how long a translation may be (translation.length_factor,
+	// translation.length_extra): a stored one that is longer is not shown.
+	Length translation.Length
 	// Early is the translation of new messages before an answer shows them
 	// (translation.early_*).
 	Early EarlySettings
@@ -559,6 +566,13 @@ func (s *Service) chargingCounted(ctx context.Context, reg []access.Terms, gate 
 	if q.Filter.OnlyAvailable {
 		onlyAvailable(&out, q)
 	}
+	var fees []freeText
+	for _, site := range out.Items {
+		for _, p := range site.Points {
+			fees = feeTexts(ctx, fees, site.Family, p.Prices)
+		}
+	}
+	s.translateTexts(ctx, out.Families, fees)
 	// The EV bays beside the sites answered, credited when one is tallied.
 	bays, err := s.chargingBays(ctx, reg, gate, out.Items, now)
 	if err != nil {

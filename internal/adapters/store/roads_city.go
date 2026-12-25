@@ -127,8 +127,9 @@ where not coalesce(k.excluded, false))`
 // (roads.WorksRoles), null for a store that publishes none. $18 to $20 are
 // where the sources state them (answers.Parties): the source, the role and
 // the property. The organisation column names the client only in the table of
-// Hamburg's works; in the other stores it may be the publishing authority.
-const worksListed = `,
+// Hamburg's works; in the other stores it may be the publishing authority. Then
+// what the row states of the works (workFactsOf).
+var worksListed = `,
        coalesce((select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.source_feed = s.c2 and h.site_id = s.c24),
                 (select jsonb_object_agg(k.r, p.props ->> k.p) from unnest($18::text[], $19::text[], $20::text[]) k(f, r, p)
                    join opendata_roadworks p on p.source_feed = k.f and p.site_id = s.c24 where k.f = s.c2),
@@ -137,4 +138,23 @@ const worksListed = `,
                    join lateral (select w.organisation, w.extras from domains.road_works w
                                   where w.source_id = k.f and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
                                   order by w.external_id limit 1) w on true
-                  where k.f = s.c2))`
+                  where k.f = s.c2)),
+       case when starts_with(s.c1, 'roadworks:') then coalesce(
+                (select ` + workFactsOf("p.source_feed", "p.props", "p.detail_text") + `
+                   from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24),
+                (select ` + workFactsOf("w.source_id", "w.extras", "w.description") + `
+                   from domains.road_works w
+                  where w.anchor && st_setsrid(st_makepoint(s.c10, s.c9), 4326) and w.source_id = s.c2
+                    and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
+                  order by w.external_id limit 1)) end`
+
+// workFactsOf is what a stored city roadwork states (roads.PublishedWork): the
+// text of its period, its page, and of its properties props the facts its
+// source names there ($21 to $23: the source, the fact, the property; the
+// property description is the row's own column). A work of
+// domains.road_works is found by the point it is shown at, whose index the
+// read uses: a look through all of its source's took 20 ms for 114 works.
+func workFactsOf(source, props, description string) string {
+	return `jsonb_build_object('hours', period_text, 'page', link,
+                        'facts', (select jsonb_object_agg(k.r, case k.p when 'description' then to_jsonb(` + description + `) else ` + props + ` -> k.p end) from unnest($21::text[], $22::text[], $23::text[]) k(f, r, p) where k.f = ` + source + `))`
+}

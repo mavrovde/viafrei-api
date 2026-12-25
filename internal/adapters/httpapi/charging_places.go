@@ -62,6 +62,9 @@ type ChargingPlace struct {
 	Status             *ChargingPlaceStatus `json:"status" doc:"null: no point has a status (unknown, never 0)."`
 	Price              *ChargingPrice       `json:"price" doc:"null: no record publishes a price per kWh (never 0)."`
 	FurtherFee         bool                 `json:"furtherFee" doc:"At least one point has a published fee beside the price per kWh (its furtherFee says which): say so beside the price. false: none is published, which does not say that there is none."`
+	PriceWithFees      *ChargePrices        `json:"priceWithFees" doc:"All prices of one point: the one with the lowest price per kWh, at one price one with a further fee; where no point has a price per kWh, the first that publishes any. Show its fees beside its price: prices of different points never belong together. null: no point publishes a price."`
+	PricesDiffer       bool                 `json:"pricesDiffer" doc:"Points of the place have different prices per kWh: say the price as a lowest one only then."`
+	FeesDiffer         bool                 `json:"feesDiffer" doc:"The fees beside the price per kWh differ between the place's points: say so."`
 	Connectors         []ChargingConnector  `json:"connectors"`
 }
 
@@ -230,6 +233,8 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 		}
 		place := ChargingPlace{SiteID: lead.Record.SiteID, Address: addressOf(lead.Record), SourceEnded: lead.Ended,
 			Status: placeStatus(p), Price: placePrice(p), Connectors: placeConnectors(p, a.Lang)}
+		prices, differ, fees := p.PlacePrices()
+		place.PriceWithFees, place.PricesDiffer, place.FeesDiffer = chargePrices(prices), differ, fees
 		if p.Elsewhere != nil {
 			place.Address, place.ReportedAddress, place.LocatedNear = nil, addressOf(lead.Record), p.Elsewhere.LocatedNear
 		}
@@ -256,7 +261,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			for k, pt := range m.Record.Points {
 				cp := ChargePoint{ID: m.Record.Source + ":" + pt.PointKey, MaxPowerKw: pt.MaxPowerKw,
 					Connectors: pointConnectors(energy.ChargePoint{MaxPowerKw: pt.MaxPowerKw, ConnectorTypes: pt.ConnectorTypes}, a.Lang),
-					Terms:      chargeTermsOf(pt.Terms, pt.TermsSaid), FurtherFee: pt.FurtherFee}
+					Terms:      chargeTermsOf(pt.Terms, pt.TermsSaid), FurtherFee: pt.FurtherFee, Prices: chargePrices(pt.Prices)}
 				place.FurtherFee = place.FurtherFee || pt.FurtherFee
 				if pt.EvseID != nil {
 					cp.ID = *pt.EvseID

@@ -123,6 +123,11 @@ func (s *Service) WeatherRisk(ctx context.Context, key access.Record, q weather.
 	if turns != nil && (changes == nil || turns.Before(*changes)) {
 		changes = turns
 	}
+	var texts []freeText
+	for i := range sc.Warnings {
+		texts = append(texts, warningTexts(ctx, &sc.Warnings[i])...)
+	}
+	s.translateTexts(ctx, fams, texts)
 	return WeatherRisk{
 		Answer: Answer[weather.Warning]{Items: sc.Warnings, HasMore: sc.HasMore, Families: fams, Partial: partial, At: now,
 			ChangesAt: changes},

@@ -122,6 +122,9 @@ type Settings struct {
 	// NameStreetM and NamePlaceM are how far from a sentence's point the
 	// streets, and the quarters and towns, are looked up (Names).
 	NameStreetM, NamePlaceM float64
+	// Length is how long a translation may be: a longer one is refused, and
+	// one stored before serves neither an answer nor as the English step.
+	Length translation.Length
 }
 
 // Result is what Enqueue did with a sentence.
@@ -147,6 +150,9 @@ const (
 // until placeholders that belong together were written as one
 // (translation.Group), and TogetherCalls the calls made for them.
 //
+// RefusedLength are those of the refused, early ones too, that were longer
+// than their German text allows (Settings.Length).
+//
 // The Early counts are of the sentences no answer had shown (Early), none of
 // them in the counts before: queued (again after it was left), and of these
 // stored, refused and failed; Left is one given up for the next hand-over,
@@ -160,6 +166,7 @@ type Counts struct {
 	RescuedCurly, RescuedX, RescuedHash    int
 	FormCalls                              int
 	RescuedTogether, TogetherCalls         int
+	RefusedLength                          int
 	EarlyQueued, EarlyStored, EarlyRefused int
 	EarlyFailed, EarlyLeft, EarlyCalls     int
 }
@@ -610,7 +617,7 @@ func (q *Queue) LogStats() {
 	q.mu.Unlock()
 	q.log.Info("translation fill: the window's sentences", "kind", "translation_fill_stats", "window", q.set.StatsEvery.String(),
 		"shown_pending", n.Shown-was.Shown, "shown_sentences", shown, "queued", n.Queued-was.Queued, "joined", n.Joined-was.Joined, "cooling_hit", n.Held-was.Held,
-		"full", n.Full-was.Full, "displaced", n.Displaced-was.Displaced, "stored", n.Stored-was.Stored, "refused", n.Refused-was.Refused, "failed", n.Failed-was.Failed,
+		"full", n.Full-was.Full, "displaced", n.Displaced-was.Displaced, "stored", n.Stored-was.Stored, "refused", n.Refused-was.Refused, "refused_length", n.RefusedLength-was.RefusedLength, "failed", n.Failed-was.Failed,
 		"skipped", n.Skipped-was.Skipped, "stopped", n.Stopped-was.Stopped,
 		"rescued_curly", n.RescuedCurly-was.RescuedCurly, "rescued_x", n.RescuedX-was.RescuedX, "rescued_hash", n.RescuedHash-was.RescuedHash, "form_calls", n.FormCalls-was.FormCalls,
 		"rescued_together", n.RescuedTogether-was.RescuedTogether, "together_calls", n.TogetherCalls-was.TogetherCalls,
@@ -861,7 +868,8 @@ func (q *Queue) cool(id string, until time.Time) {
 // outcome is ensure's answer: the text (ok), or a retry soon, or a wait
 // for an answer that is coming, or left for the next hand-over (a sentence
 // no answer has shown), or refused (the pinned model's own answer
-// breaks a placeholder in every form, grouped too), or nothing (none of these).
+// breaks a placeholder in every form, grouped too, or is longer than its text
+// allows), or nothing (none of these).
 type outcome struct {
 	text               string
 	ok, retry, stopped bool
@@ -871,6 +879,25 @@ type outcome struct {
 	left        bool
 	refused     bool
 	wait, model string
+}
+
+// held is a stored translation as ensure answers it: refused when it is longer
+// than its German text allows. Its row stays as it is.
+func (q *Queue) held(a *asking, job translation.Job, lang, model, text string) outcome {
+	if q.set.Length.TooLong(job.Text, text) {
+		return q.tooLong(a, job, lang, model, true)
+	}
+	q.land(lang, job.Key)
+	return outcome{text: text, ok: true}
+}
+
+// tooLong refuses a translation longer than its German text allows, one just
+// made or one stored before.
+func (q *Queue) tooLong(a *asking, job translation.Job, lang, model string, stored bool) outcome {
+	q.tally(a, &q.n.Refused, &q.n.EarlyRefused)
+	q.count(func(n *Counts) { n.RefusedLength++ })
+	q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "key", job.Key, "lang", lang, "model", model, "why", "length", "stored", stored)
+	return outcome{refused: true}
 }
 
 // ensure is the cached translation of the job in lang under its route's
@@ -883,8 +910,7 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 		return q.stored(a, err)
 	}
 	if found {
-		q.land(lang, job.Key)
-		return outcome{text: have, ok: true}
+		return q.held(a, job, lang, model, have)
 	}
 	input := job.Text
 	if len(steps) == 2 {
@@ -909,8 +935,7 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 	inserted, form := false, ""
 	locked, err := q.w.Locked(q.inflight, job.Key, lang, model, func(have string, found bool) (string, bool) {
 		if found {
-			got = outcome{text: have, ok: true}
-			q.land(lang, job.Key)
+			got = q.held(a, job, lang, model, have)
 			return "", false
 		}
 		a.since = q.now()
@@ -938,7 +963,12 @@ func (q *Queue) ensure(a *asking, job translation.Job, lang string) outcome {
 			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "key", job.Key, "lang", lang, "model", step, "served", out.Model, "why", why,
 				"placeholders", sent.Slots, "together", translation.Group(masked, sent.Kinds, translation.Models[step]).Slots)
 		default:
-			got, inserted, form = outcome{text: translation.FillNames(strings.TrimSpace(out.Text), job.Slots, given), ok: true}, true, used
+			text := translation.FillNames(strings.TrimSpace(out.Text), job.Slots, given)
+			if q.set.Length.TooLong(job.Text, text) {
+				got = q.tooLong(a, job, lang, model, false)
+				break
+			}
+			got, inserted, form = outcome{text: text, ok: true}, true, used
 			return got.text, true
 		}
 		return "", false

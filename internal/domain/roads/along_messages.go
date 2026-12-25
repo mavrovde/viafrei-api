@@ -747,11 +747,13 @@ const BridgeWord = "Brücke"
 type Detour struct {
 	Family, Title string
 	// Origins are its other authors, as a message's.
-	Origins      []string
-	Place, Via   *string
-	VehiclesOnly bool
-	At           *geo.Point
-	Junction     *Junction
+	Origins []string
+	// ViaTranslation is Via in the message language asked; nil when none.
+	ViaTranslation *translation.Result
+	Place, Via     *string
+	VehiclesOnly   bool
+	At             *geo.Point
+	Junction       *Junction
 	// Title and Place in the message language asked, as a message's.
 	TitleTranslation, PlaceTranslation *translation.Result
 }

@@ -67,7 +67,9 @@ var speedFamilies = speedFamiliesOf("$5")
 // speedOfficial reads a town's official list as the platform's speed read
 // does: in the circle, an announced mobile check only while it is not over,
 // by kind (fixed, section control, announced, measuring site), then its
-// first day, the cases it counted, street and id. $5 the families, $6 the limit. The
+// first day, the cases it counted, street and id: the id
+// is unique, so no two pages ($7, how many the ones before listed) share a
+// row. $5 the families, $6 the limit. The
 // parameters are read opaque: with a small circle bound, the plan for it always
 // looked cheaper (55) than the generic one (115), so every call was planned
 // again (26,366 plans in 26,137 calls on prod, 2026-12-25), 0.9 ms of planning
@@ -79,7 +81,7 @@ where `+speedNear+`
   and c.source_ref = `+speedFamilies+`
 order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.kind),
          c.valid_from nulls last, `+speedCases+`, coalesce(c.street, c.location_text, ''), c.camera_id
-limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int")
+limit $6::int offset $7::int`, "float8", "float8", "float8", "date", "text[]", "int", "int")
 
 // speedOfficialPlace is speedOfficial for a place page: the rows in the
 // circle and the Gemeinde $7's rows that have no point (a street of a
@@ -87,7 +89,8 @@ limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int")
 // them, in the same order to the publisher's id (the row's own id breaks a
 // tie today's leaves open) and counted together. The Gemeinde arm comes
 // first, as today's: a generic plan then never builds the point for a row
-// the Gemeinde's index returns with no geometry.
+// the Gemeinde's index returns with no geometry. $8 is how many the pages
+// before listed.
 var speedOfficialPlace = opaqueNamed("api_speed_official_place", `select `+speedColumns+`
 from `+speedOfficialRows+` c
 where ((c.geom is null and c.admin_code = $7::text) or `+speedNear+`)
@@ -95,7 +98,7 @@ where ((c.geom is null and c.admin_code = $7::text) or `+speedNear+`)
   and c.source_ref = `+speedFamilies+`
 order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.kind),
          c.valid_from nulls last, `+speedCases+`, coalesce(c.street, c.location_text, ''), c.external_id, c.camera_id
-limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int", "text")
+limit $6::int offset $8::int`, "float8", "float8", "float8", "date", "text[]", "int", "text", "int")
 
 // speedCellOf is the Gemeinde of a point (a geography expression) as the
 // platform's speed cut keys it: the nearest open BKG municipality point with
@@ -382,28 +385,39 @@ func (s *Store) SpeedCameras(ctx context.Context, q roads.SpeedQuery, families [
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.SpeedCameras, error) {
 		var out roads.SpeedCameras
 		today := q.Today.Format("2006-01-02")
-		args := []any{q.At.Lon, q.At.Lat, float64(q.RadiusM), today, families, q.Limit}
-		official := speedOfficial
-		if q.AGS != "" {
-			official, args = speedOfficialPlace, append(args, q.AGS)
+		page := func(limit, offset int) ([]speedRow, error) {
+			args := []any{q.At.Lon, q.At.Lat, float64(q.RadiusM), today, families, limit}
+			official := speedOfficial
+			if q.AGS != "" {
+				official, args = speedOfficialPlace, append(args, q.AGS)
+			}
+			rows, _ := run(ctx, tx, official, append(args, offset)...)
+			return pgx.CollectRows(rows, scanSpeed(false))
 		}
-		rows, _ := run(ctx, tx, official, args...)
-		officials, err := pgx.CollectRows(rows, scanSpeed(false))
+		officials, err := page(q.Limit, q.Offset)
 		if err != nil {
 			return out, err
+		}
+		counted := officials
+		if len(officials) == 0 && q.Offset > 0 {
+			// Past the last page: the totals stand in the rows, so one is read.
+			if counted, err = page(1, 0); err != nil {
+				return out, err
+			}
 		}
 		cells, err := s.officialCellsOf(ctx, tx, families)
 		if err != nil {
 			return out, err
 		}
-		rows, _ = run(ctx, tx, speedOSM, q.At.Lon, q.At.Lat, float64(q.RadiusM), today, families, q.Limit, cells)
+		rows, _ := run(ctx, tx, speedOSM, q.At.Lon, q.At.Lat, float64(q.RadiusM), today, families, q.Limit, cells)
 		osm, err := pgx.CollectRows(rows, scanSpeed(true))
 		if err != nil {
 			return out, err
 		}
-		out.Official, out.OfficialTotal = speedBlock(officials)
-		if len(officials) > 0 {
-			out.OfficialWithoutPoint = officials[0].noPoint
+		out.Official, _ = speedBlock(officials)
+		_, out.OfficialTotal = speedBlock(counted)
+		if len(counted) > 0 {
+			out.OfficialWithoutPoint = counted[0].noPoint
 		}
 		out.OSM, out.OSMTotal = speedBlock(osm)
 		return out, nil

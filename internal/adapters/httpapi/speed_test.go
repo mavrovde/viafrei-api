@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -132,4 +133,38 @@ func TestMotorwaySpeedCamerasPlaceEachAtItsJunction(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A999/speed-cameras", bearer), 404, "not-found")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/speed-cameras", bearer), 403, "source-not-permitted")
+}
+
+// The official locations are paged by the cursor the answer gives; more of
+// OpenStreetMap's alone gives none.
+func TestSpeedCamerasByPages(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	f := everyAnswer()
+	page := func(official, total, osmTotal int, query string) (next any, more any) {
+		t.Helper()
+		f.speed = features.SpeedAnswer{SpeedCameras: roads.SpeedCameras{Official: make([]roads.SpeedCamera, official), OfficialTotal: total, OSMTotal: osmTotal},
+			Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
+		for i := range f.speed.Official {
+			f.speed.Official[i] = roads.SpeedCamera{ID: "se:" + strconv.Itoa(i), Kind: "measuring_site", Family: transitFamily.Source.Family}
+		}
+		w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/speed-cameras?at=50.94,6.96&limit=2"+query, bearer)
+		meta, _ := decode(t, w)["meta"].(map[string]any)
+		p, _ := meta["page"].(map[string]any)
+		if w.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", w.Code, w.Body)
+		}
+		return p["nextCursor"], p["hasMore"]
+	}
+	for _, c := range []struct {
+		official, total, osm int
+		query                string
+		offset               int
+		next                 any
+		more                 bool
+	}{{2, 5, 0, "", 0, "2", true}, {2, 5, 0, "&cursor=2", 2, "4", true}, {1, 5, 0, "&cursor=4", 4, nil, false}, {0, 5, 0, "&cursor=9", 9, nil, false}, {1, 1, 9, "", 0, nil, true}} {
+		if next, more := page(c.official, c.total, c.osm, c.query); next != c.next || more != c.more || f.gotSpeed.Offset != c.offset {
+			t.Errorf("%+v: next %v, more %v, asked from %d", c, next, more, f.gotSpeed.Offset)
+		}
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/speed-cameras?at=50.94,6.96&cursor=x", bearer), 400, "invalid-parameter")
 }

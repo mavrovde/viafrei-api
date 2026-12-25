@@ -319,9 +319,17 @@ func TestAPointWithAFurtherFeeIsNeverFree(t *testing.T) {
 		free+`, price_per_session = 0, extras = '{"windowed_fees": [{"value": 0}]}' where point_key = 'f0'`,
 		free+`, price_per_minute = 0.1 where point_key = 'f1'`,
 		free+`, price_per_session = 1.99 where point_key = 'f2'`,
-		free+`, extras = '{"windowed_fees": [{"value": 0}, {"value": 0.1}]}' where point_key = 'f3'`)...)
+		free+`, extras = '{"windowed_fees": [{"value": 0}, {"value": 0.1, "priceCap": 12, "timeBasedApplicability": {"fromMinute": 240}}]}', price_tax_included = true, price_tax_rate = 0.19 where point_key = 'f3'`)...)
 	at := geo.Point{Lat: 70.05, Lon: -30}
 	q := energy.Query{At: at, RadiusM: 500, Access: energy.FilterAll, Limit: 5}
+	// The fee is told whole by either read: 12 EUR at most, from minute 240.
+	told := func(p *energy.Prices) {
+		t.Helper()
+		if p == nil || p.UpdatedAt == nil || p.PerKwh == nil || *p.PerKwh.TaxRate != 19 || !*p.PerKwh.TaxIncluded || p.PerMinute != nil || len(p.Fees) != 1 ||
+			p.Fees[0].PerMinute.Value != 0.1 || *p.Fees[0].Cap != 12 || *p.Fees[0].FromMin != 240 {
+			t.Errorf("prices %+v", p)
+		}
+	}
 	near := func() map[string]bool {
 		t.Helper()
 		sites, _, _, _, err := st.ChargingNear(bounded(t), q, families(t, st, "energy"), time.Now())
@@ -331,6 +339,9 @@ func TestAPointWithAFurtherFeeIsNeverFree(t *testing.T) {
 		out := map[string]bool{}
 		for _, s := range sites {
 			for _, p := range s.Points {
+				if p.ID == "XX*FEE*E3" {
+					told(p.Prices)
+				}
 				if out[p.ID] = p.FurtherFee; slices.Contains(p.Terms, "free") == p.FurtherFee || !slices.Contains(p.TermsSaid, "free") {
 					t.Errorf("%s: fee %v, terms %v of %v", p.ID, p.FurtherFee, p.Terms, p.TermsSaid)
 				}

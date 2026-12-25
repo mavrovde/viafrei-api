@@ -106,13 +106,13 @@ func roadSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any 
 func areaSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	mapped := strs(roads.Classes[:len(roads.Classes)-1])
 	var out [][]any
-	k := answers.Current().Parties()
+	k, w := answers.Current().Parties(), answers.Current().Works()
 	for _, f := range eventFamilies(t, ctx, c) {
 		for _, at := range eventTimes(t, ctx, c) {
 			for _, fl := range filters(f, at) {
 				for _, p := range eventPoints(t, ctx, c) {
-					out = append(out, with(fl, p[0], p[1], 50000.0, strs(roads.Classes), true, mapped, 50, at, at, 0, k.Source, k.Role, k.Property),
-						with(fl, p[0], p[1], 10.0, []string{"motorway"}, false, mapped, 1, at, at, 1, k.Source, k.Role, k.Property))
+					out = append(out, with(fl, p[0], p[1], 50000.0, strs(roads.Classes), true, mapped, 50, at, at, 0, k.Source, k.Role, k.Property, w.Source, w.Role, w.Property),
+						with(fl, p[0], p[1], 10.0, []string{"motorway"}, false, mapped, 1, at, at, 1, k.Source, k.Role, k.Property, w.Source, w.Role, w.Property))
 				}
 			}
 		}

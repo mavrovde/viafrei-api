@@ -106,6 +106,17 @@ type placePoint struct {
 	Terms            []string   `json:"terms"`
 	TermsSaid        []string   `json:"termsSaid"`
 	FurtherFee       bool       `json:"furtherFee"`
+
+	Prices *energy.PublishedPrices `json:"prices"`
+}
+
+// point is p as the domain reads it.
+func (p placePoint) point() energy.PlacePoint {
+	return energy.PlacePoint{PointKey: p.PointKey, SiteID: p.SiteID, EvseID: p.EvseID, ConnectorTypes: p.ConnectorTypes, MaxPowerKw: p.MaxPowerKw,
+		PricePerKwh: p.PricePerKwh, PriceTaxIncluded: p.PriceTaxIncluded, PriceTaxRate: p.PriceTaxRate, PriceCurrency: p.PriceCurrency,
+		StatusSource: p.StatusSource, Status: p.Status, OperationStatus: p.OperationStatus, OpeningStatus: p.OpeningStatus,
+		ObservedAt: p.ObservedAt, SourceTs: p.SourceTs, LastUpdated: p.LastUpdated, ExchangeProtocol: p.ExchangeProtocol,
+		Terms: p.Terms, TermsSaid: p.TermsSaid, FurtherFee: p.FurtherFee, Prices: energy.PricesOf(p.Prices)}
 }
 
 // ChargingPlaceRecords reads the records of the platform's site read
@@ -147,7 +158,7 @@ func placeRecordOf(r pgx.CollectableRow, also bool) (energy.PlaceRecord, error) 
 	}
 	err := r.Scan(dest...)
 	for _, p := range ps {
-		v.Points = append(v.Points, energy.PlacePoint(p))
+		v.Points = append(v.Points, p.point())
 	}
 	v.Slug = slug
 	return v, err

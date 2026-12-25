@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -24,6 +25,7 @@ type SpeedInput struct {
 	AtPosition
 	RadiusM int    `query:"radius_m" minimum:"1000" maximum:"25000" doc:"The area around the position in metres (1000 to 25000); default 5000. An area, not an order: the lists are never sorted by distance."`
 	Limit   int    `query:"limit" minimum:"1" maximum:"200" doc:"Most locations of each block (1 to 200); default 20. The platform's place page reads 200. Each block's total says how many the area holds."`
+	Cursor  string `query:"cursor" pattern:"^[0-9]{1,5}$" doc:"The meta.page.nextCursor of the page before; omit for the first page. It moves the official block alone: officialTotal, officialWithoutPoint and the osm block are the same on every page."`
 	AGS     string `query:"ags" pattern:"^[0-9]{8}$" doc:"A Gemeinde's eight-digit official key. With it, the official block also holds that Gemeinde's locations that have no point (a street of its town's list, location null), as the platform's place page lists its Gemeinde's; they are ordered and counted with the rest. Without it, only located rows in the area are read."`
 }
 
@@ -88,10 +90,22 @@ type SpeedData struct {
 	OSMTotal             int           `json:"osmTotal" doc:"OpenStreetMap's cameras kept in the area before the limit."`
 }
 
+// SpeedPage describes the returned page of official locations.
+type SpeedPage struct {
+	Page
+	NextCursor *string `json:"nextCursor" nullable:"true" doc:"The cursor of the next page of official locations; null on the last. hasMore is also true while the osm block, which has no pages, holds more than limit."`
+}
+
+// SpeedMeta is the meta object of listSpeedCameras.
+type SpeedMeta struct {
+	DataMeta
+	Page SpeedPage `json:"page"`
+}
+
 // SpeedEnvelope is the enveloped answer of listSpeedCameras.
 type SpeedEnvelope struct {
 	Data  SpeedData `json:"data"`
-	Meta  PagedMeta `json:"meta"`
+	Meta  SpeedMeta `json:"meta"`
 	Links Links     `json:"links"`
 }
 
@@ -140,6 +154,7 @@ func registerSpeed(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := roads.SpeedQuery{At: in.point, RadiusM: in.RadiusM, Limit: in.Limit, AGS: in.AGS}
+		q.Offset, _ = strconv.Atoi(in.Cursor)
 		if q.RadiusM == 0 {
 			q.RadiusM = speedDefaultRadiusM
 		}
@@ -150,22 +165,26 @@ func registerSpeed(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		body := speedEnvelope(s, ctx, a, q.Limit)
+		body := speedEnvelope(s, ctx, a, q)
 		noteEmpty(ctx, "roads", a.Meta.Families, body.Data)
 		return &SpeedOutput{CacheControl: noStore, Body: body}, nil
 	})
 }
 
-func speedEnvelope(s *server, ctx context.Context, a features.SpeedAnswer, limit int) SpeedEnvelope {
+func speedEnvelope(s *server, ctx context.Context, a features.SpeedAnswer, q roads.SpeedQuery) SpeedEnvelope {
 	data := SpeedData{Official: speedCameras(a.Official), OfficialTotal: a.OfficialTotal, OfficialWithoutPoint: a.OfficialWithoutPoint, OSM: speedCameras(a.OSM), OSMTotal: a.OSMTotal}
-	more := a.OfficialTotal > len(a.Official) || a.OSMTotal > len(a.OSM)
+	page := SpeedPage{Page: Page{Limit: q.Limit, HasMore: a.OSMTotal > len(a.OSM)}}
+	if next := q.Offset + len(a.Official); len(a.Official) > 0 && next < a.OfficialTotal {
+		cursor := strconv.Itoa(next)
+		page.NextCursor, page.HasMore = &cursor, true
+	}
 	m := s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail)
 	if a.Notice != "" {
 		// The § 23 Abs. 1c StVO notice is a condition of every answer.
 		m.Notes.Condition = append(m.Notes.Condition, a.Notice)
 	}
 	return SpeedEnvelope{Data: data,
-		Meta:  PagedMeta{DataMeta: m, Page: Page{Limit: limit, HasMore: more}},
+		Meta:  SpeedMeta{DataMeta: m, Page: page},
 		Links: s.selfLink(ctx)}
 }
 

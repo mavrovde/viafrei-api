@@ -20,7 +20,7 @@ type NowInput struct {
 // NowSeen is the newest figure behind a tile or an area.
 type NowSeen struct {
 	At          *time.Time `json:"at" nullable:"true" doc:"When the figure was last seen current (UTC); null when never."`
-	AgeS        *int64     `json:"ageS" nullable:"true" doc:"meta.generatedAt minus at, in whole seconds; null when at is."`
+	AgeS        *int64     `json:"ageS" nullable:"true" doc:"The figure's age in whole seconds when the tiles were read; null when at is. That read may lie before meta.generatedAt, so meta.generatedAt minus at can be more."`
 	StaleAfterS int64      `json:"staleAfterS" doc:"The age above which the figure is stale."`
 	Stale       bool       `json:"stale" doc:"True when ageS is above staleAfterS, or at is null: show the value with its age and the stale mark, never as current."`
 }

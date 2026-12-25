@@ -1,6 +1,10 @@
 package roads
 
-import "time"
+import (
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
+)
 
 // TimelineItemsMax is how many of an hour's jams the timeline names; the
 // hour's count says how many there were.
@@ -22,6 +26,9 @@ type TimelineJam struct {
 	// publisher's was left out); empty for the publisher's.
 	HeadlineBy string
 	Subtitle   *string
+	// The translations are of the publisher's own texts in the message language
+	// asked; nil when there is none.
+	HeadlineTranslation, SubtitleTranslation *translation.Result
 }
 
 // TimelineHour is one hour of today on a motorway: whether it has begun,

@@ -23,7 +23,7 @@ where c.camera_id not like 'osm:%' and c.camera_id not like 'hh:%' and ` + legac
 order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.camera_kind),
          c.valid_from nulls last, ` + legacySpeedCases + ` desc nulls last,
          coalesce(c.street, c.location_text, ''), c.camera_id
-limit $6::int`
+limit $6::int offset $7::int`
 
 func legacySpeedCellOf(point string) string {
 	return `(select g.cell from cut_gemeinde g order by g.at <-> ` + point + `, g.cell limit 1)`

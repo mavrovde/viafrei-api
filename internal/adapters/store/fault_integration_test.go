@@ -438,6 +438,9 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		"SpeedCameras": func(ctx context.Context, s *store.Store) error {
 			_, err := s.SpeedCameras(ctx, roads.SpeedQuery{At: berlin, RadiusM: 50000, Today: now, Limit: 5}, every)
 			return err
+		}, "SpeedCameras past the last page": func(ctx context.Context, s *store.Store) error {
+			_, err := s.SpeedCameras(ctx, roads.SpeedQuery{Offset: 9000, At: berlin, RadiusM: 50000, Today: now, Limit: 5}, every)
+			return err
 		},
 		"StopFacilities": func(ctx context.Context, s *store.Store) error {
 			_, err := s.StopFacilities(ctx, []string{station}, every, every, now)

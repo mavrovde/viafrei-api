@@ -117,6 +117,7 @@ type RoadSituation struct {
 	AlsoFrom               []string            `json:"alsoFrom,omitempty" doc:"The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it."`
 	Place                  *string             `json:"place,omitempty" doc:"A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated."`
 	Works                  []WorksParty        `json:"works,omitempty" doc:"Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position."`
+	WorkFacts              *WorkFacts          `json:"workFacts,omitempty" doc:"What a city's or a Land's own roadwork states of the road beside its length (lengthM) and lanes, as its publisher gives it. Present on the conditions near a position, where these works are answered; absent when none of it is published."`
 	EventKey               *string             `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
 	JamEnd                 *JamEnd             `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
 	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
@@ -146,6 +147,33 @@ func worksParties(parties []roads.WorksParty) []WorksParty {
 	return out
 }
 
+// WorkFacts are what a publisher states of a roadwork; null is not published.
+type WorkFacts struct {
+	RemainingWidthM        *float64            `json:"remainingWidthM" nullable:"true" example:"3" doc:"The width left for vehicles, in metres. A published 0 is no width and is null here."`
+	MaxWeightT             *float64            `json:"maxWeightT" nullable:"true" example:"3.5" doc:"The weight limit at the works, in tonnes."`
+	SpeedLimitKmh          *int                `json:"speedLimitKmh" nullable:"true" example:"30" doc:"The speed limit at the works, in km/h."`
+	HoursText              *string             `json:"hoursText" nullable:"true" example:"Mo,Di,Mi,Do,Fr: 6:00-18:00" doc:"The days and hours of the work in the publisher's words, Berlin time. It says when people work there, not whether the road is closed now."`
+	HoursTextTranslation   *MessageTranslation `json:"hoursTextTranslation,omitempty" doc:"hoursText in the language asked (lang), as descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	From                   *string             `json:"from" nullable:"true" doc:"Where the stretch begins: a street, a cross street, or a house number of the street in place."`
+	To                     *string             `json:"to" nullable:"true" doc:"Where the stretch ends, as from."`
+	ClosedPaths            []string            `json:"closedPaths" nullable:"true" enum:"carriageway,footway,cycleway" doc:"The parts of the road the publisher says are closed. A half-side, partial or passing closure is not among them. Open enumeration."`
+	Explanation            *string             `json:"explanation" nullable:"true" doc:"What is built and why, in the publisher's words, German; it can be long."`
+	ExplanationTranslation *MessageTranslation `json:"explanationTranslation,omitempty" doc:"The explanation in the language asked (lang), as descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	PublisherPage          *string             `json:"publisherPage" nullable:"true" doc:"The publisher's page of this very work; null when it links none, or only a start page."`
+}
+
+func workFacts(f *roads.WorkFacts) *WorkFacts {
+	if f == nil {
+		return nil
+	}
+	out := &WorkFacts{RemainingWidthM: f.RemainingWidthM, MaxWeightT: f.MaxWeightT, SpeedLimitKmh: f.SpeedLimitKmh, HoursText: f.Hours, HoursTextTranslation: messageTranslation(f.HoursTranslation),
+		From: f.From, To: f.To, Explanation: f.Explanation, ExplanationTranslation: messageTranslation(f.ExplanationTranslation), PublisherPage: f.Page}
+	for _, p := range f.Closed {
+		out.ClosedPaths = append(out.ClosedPaths, string(p))
+	}
+	return out
+}
+
 // WordsPhase is the phase of the works a message's words are of.
 type WordsPhase struct {
 	From  *time.Time `json:"from" nullable:"true" doc:"The start of the phase; null when the publisher states none."`
@@ -167,7 +195,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description, WordsPhase: wordsPhase(v.WordsPhase),
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
+		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), WorkFacts: workFacts(v.WorkFacts), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
 	}
 	how := answers.Of(v.Family)
 	out.Scope, out.Precedence, out.MotorwayOperator, out.PlannedOnly = how.Scope, how.DuplicateRank, how.MotorwayOperator, how.Plan == answers.PlansOnly

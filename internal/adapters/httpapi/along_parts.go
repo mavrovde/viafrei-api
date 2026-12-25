@@ -76,6 +76,7 @@ type AlongDetour struct {
 	Junction         *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
 	TitleTranslation *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 	PlaceTranslation *MessageTranslation `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	ViaTranslation   *MessageTranslation `json:"viaTranslation,omitempty" doc:"via in the language asked (lang), as placeTranslation; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
 }
 
 // AlongPoliceSight is how current the police messages of one Land along
@@ -326,7 +327,7 @@ func alongMessages(m *roads.Messages) *AlongMessages {
 	for i, d := range m.Detours {
 		loc, j := alongPlace(d.At, d.Junction)
 		out.Detours[i] = AlongDetour{SourceFamily: d.Family, Title: titleOf(d.Title), Place: d.Place, Via: d.Via, VehiclesOnly: d.VehiclesOnly, Location: loc, Junction: j,
-			TitleTranslation: messageTranslation(d.TitleTranslation), PlaceTranslation: messageTranslation(d.PlaceTranslation)}
+			TitleTranslation: messageTranslation(d.TitleTranslation), PlaceTranslation: messageTranslation(d.PlaceTranslation), ViaTranslation: messageTranslation(d.ViaTranslation)}
 	}
 	for i, s := range m.Sight {
 		out.PoliceSight[i] = AlongPoliceSight{Land: s.Land, Sight: string(s.Sight)}

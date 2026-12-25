@@ -19,6 +19,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -638,5 +639,46 @@ func TestACityRoadworkNamesItsPlaceAndParties(t *testing.T) {
 	_, works := s1["works"]
 	if place || works || strings.Contains(strings.ToLower(w.Body.String()), "unlisted") {
 		t.Errorf("a situation without them: %v", s1)
+	}
+}
+
+// A roadwork answers what its publisher states of the road, null for what it
+// does not; a situation without any has no such object.
+func TestARoadworkAnswersItsPublishersFacts(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	f := everyAnswer()
+	f.conditions.Road = nil
+	f.conditions.Items = []roads.Situation{closure(), closure(), closure()}
+	f.conditions.Items[0].WorkFacts = &roads.WorkFacts{RemainingWidthM: new(3.0), MaxWeightT: new(3.5), SpeedLimitKmh: new(30), Hours: new("Mo-Fr 6:00-18:00"), HoursTranslation: &translation.Result{State: translation.Done, Lang: "en", Text: "Mon-Fri 6:00-18:00"},
+		From: new("Ahornweg"), To: new("Birkenweg"), Closed: []roads.ClosedPath{roads.PathFootway}, Explanation: new("Neue Rohre."), ExplanationTranslation: &translation.Result{State: translation.Pending, Lang: "en"}, Page: new("https://example.org/7")}
+	f.conditions.Items[1].WorkFacts = &roads.WorkFacts{MaxWeightT: new(30.0)}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-conditions?at=48.1,11.6", bearer)
+	data, _ := decode(t, w)["data"].(map[string]any)
+	sits, _ := data["situations"].([]any)
+	if len(sits) != 3 {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	of := func(i int) map[string]any {
+		s, _ := sits[i].(map[string]any)
+		v, _ := s["workFacts"].(map[string]any)
+		return v
+	}
+	all := of(0)
+	hours, _ := all["hoursTextTranslation"].(map[string]any)
+	why, _ := all["explanationTranslation"].(map[string]any)
+	if hours["text"] != "Mon-Fri 6:00-18:00" || why["state"] != "pending" {
+		t.Errorf("translated %v, %v", hours, why)
+	}
+	delete(all, "hoursTextTranslation")
+	delete(all, "explanationTranslation")
+	if want := map[string]any{"remainingWidthM": 3.0, "maxWeightT": 3.5, "speedLimitKmh": 30.0, "hoursText": "Mo-Fr 6:00-18:00", "from": "Ahornweg", "to": "Birkenweg",
+		"closedPaths": []any{"footway"}, "explanation": "Neue Rohre.", "publisherPage": "https://example.org/7"}; !reflect.DeepEqual(all, want) {
+		t.Errorf("%v, want %v", all, want)
+	}
+	if want := map[string]any{"remainingWidthM": nil, "maxWeightT": 30.0, "speedLimitKmh": nil, "hoursText": nil, "from": nil, "to": nil, "closedPaths": nil, "explanation": nil, "publisherPage": nil}; !reflect.DeepEqual(of(1), want) {
+		t.Errorf("%v, want %v", of(1), want)
+	}
+	if of(2) != nil {
+		t.Errorf("a situation without them: %v", of(2))
 	}
 }

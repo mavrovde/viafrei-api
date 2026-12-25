@@ -97,6 +97,7 @@ func (s *Service) MotorwayTimeline(ctx context.Context, key access.Record, road 
 		return roads.TimelineOf(r.Ref, rows, now), []string{roads.MotorwayFamily}, err
 	})
 	s.timelineWithoutCodes(&v)
+	s.translateTexts(ctx, meta.Families, timelineTexts(&v))
 	return TimelineAnswer{Timeline: v, Meta: meta}, err
 }
 
@@ -128,6 +129,7 @@ func (s *Service) StateTimeline(ctx context.Context, key access.Record, state st
 		return roads.LandTimelineOf(state, read, now), []string{roads.MotorwayFamily, places.KreisFamily}, err
 	})
 	s.timelineWithoutCodes(&v)
+	s.translateTexts(ctx, meta.Families, timelineTexts(&v))
 	return TimelineAnswer{Timeline: v, Meta: meta}, err
 }
 
@@ -181,6 +183,11 @@ func (s *Service) MotorwayWeather(ctx context.Context, key access.Record, road s
 		}
 		return placed, contributed, nil
 	})
+	var texts []freeText
+	for i := range v {
+		texts = append(texts, warningTexts(ctx, &v[i].Warning)...)
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	return MotorwayWeatherAnswer{Road: r.Ref, Warnings: v, Meta: meta}, err
 }
 

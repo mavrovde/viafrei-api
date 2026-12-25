@@ -37,6 +37,9 @@ type Facility struct {
 	// monitored"), verbatim; nil when it gives none or one that repeats the
 	// state.
 	StateExplanation *string
+	// StateExplanationTranslation is StateExplanation in the message language
+	// asked; nil when there is none.
+	StateExplanationTranslation *translation.Result
 	// NameShared marks a unit another unit of the station shares its kind
 	// and position with, so an answer names its number.
 	NameShared bool

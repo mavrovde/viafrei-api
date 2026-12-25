@@ -286,6 +286,7 @@ func (s *Service) MapWeatherDistricts(ctx context.Context, key access.Record, ho
 		return MapWeatherDistrictsAnswer{}, err
 	}
 	out.Meta = meta
+	s.translateTexts(ctx, meta.Families, districtTexts(ctx, out.Districts))
 	return out, nil
 }
 

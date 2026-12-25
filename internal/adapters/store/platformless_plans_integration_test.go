@@ -565,10 +565,10 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
 	// decides only the Gemeinde arm, so it need not be crossed with every
 	// point (1728 cases ran 3.2 s in CI against the 2 s bound, each well
 	// under a millisecond on its index)
-	"api_speed_official_place": casesOf(`select s.*, coalesce((select ags from public.speed_enforcement where geom is null and ags is not null limit 1), '05315000')
+	"api_speed_official_place": casesOf(`select s.*, coalesce((select ags from public.speed_enforcement where geom is null and ags is not null limit 1), '05315000'), 0
   from (` + speedCases + `) s
 union all
-select s.*, a.a from (` + speedCases + `) s, (values ('09162000'), ('00000000')) a(a)
+select s.*, a.a, 1 from (` + speedCases + `) s, (values ('09162000'), ('00000000')) a(a)
   where (s.lon, s.lat) in (values (13.405::float8, 52.52::float8),
     ((select st_x(geom::geometry) from public.speed_enforcement where geom is not null order by id limit 1),
      (select st_y(geom::geometry) from public.speed_enforcement where geom is not null order by id limit 1)))`),

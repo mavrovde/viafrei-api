@@ -48,6 +48,11 @@ type WeatherWarning struct {
 	Certainty      *string      `json:"certainty" nullable:"true" doc:"The issuer's CAP certainty (e.g. Observed, Likely), as issued; null when not given."`
 	LevelSource    *string      `json:"levelSource" nullable:"true" enum:"published,derived_from_severity" doc:"Where level came from: published (the issuer's number) or derived_from_severity (the issuer published no number; level is mapped from its CAP severity word, the platform's mapping, and is not the issuer's own figure); null when unknown."`
 	English        *WarningText `json:"english" doc:"The issuer's own English text of the warning, its English message for the same alert, unaltered; null when the issuer gave none or its English source is not read for the key. The source is credited in meta.attribution when given."`
+
+	EventTranslation       *MessageTranslation `json:"eventTranslation,omitempty" doc:"event in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or when the source may not be translated. A translation is not the issuer's wording."`
+	HeadlineTranslation    *MessageTranslation `json:"headlineTranslation,omitempty" doc:"headline in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, when english gives it in that language, or when the source may not be translated. A translation is not the issuer's wording."`
+	DescriptionTranslation *MessageTranslation `json:"descriptionTranslation,omitempty" doc:"description in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, when english gives it in that language, or when the source may not be translated. A translation is not the issuer's wording."`
+	InstructionTranslation *MessageTranslation `json:"instructionTranslation,omitempty" doc:"instruction in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, when english gives it in that language, or when the source may not be translated. A translation is not the issuer's wording."`
 }
 
 // WarningText is a warning's wording in one more language, as issued.
@@ -439,6 +444,9 @@ func weatherWarnings(items []weather.Warning, at time.Time) []WeatherWarning {
 			Event: w.Event, Identifier: w.Identifier,
 			Description: w.Description, Instruction: w.Instruction, Urgency: w.Urgency, Certainty: w.Certainty, Unaltered: w.Unaltered,
 			LevelSource: w.LevelSource,
+
+			EventTranslation: messageTranslation(w.EventTranslation), HeadlineTranslation: messageTranslation(w.HeadlineTranslation),
+			DescriptionTranslation: messageTranslation(w.DescriptionTranslation), InstructionTranslation: messageTranslation(w.InstructionTranslation),
 		}
 		if e := w.English; e != nil {
 			ws[i].English = &WarningText{Headline: e.Headline, Description: e.Description, Instruction: e.Instruction, SourceFamily: e.Family, Unaltered: e.Unaltered}

@@ -307,3 +307,32 @@ values ('se:990201', 'measuring_site', 'speed', null, null, 'Messdorf', 'Am Ange
 		t.Errorf("a row that states nothing: %+v", last)
 	}
 }
+
+// Every official location is reached page by page, each once, in one order; the
+// totals and OpenStreetMap's block are the same on every page, past the last
+// one too.
+func TestTheOfficialLocationsComeByPages(t *testing.T) {
+	st := seeded(t)
+	plant(t, `insert into vf_seed.speed_camera (camera_id, camera_kind, enforces, location, max_speed_kmh, name, street, admin_code, data_as_of, valid_from, valid_to, source_ref, recorded_at)
+select 'se:' || 990300 + n, 'measuring_site', 'speed', case when n > 2 then st_setsrid(st_makepoint(-18.0, 76.0), 4326) end, null, 'Messdorf', 'Am Anger', '99000301', '2024-12-31', null, null, 'speed_alpha', '2026-03-28T00:00:00Z'
+from generate_series(1, 7) n`)
+	fams := families(t, st, "roads")
+	for ags, want := range map[string][2]int{"": {5, 0}, "99000301": {7, 2}} {
+		seen := map[string]bool{}
+		for offset := 0; offset <= 9; offset += 3 {
+			got, err := st.SpeedCameras(bounded(t), roads.SpeedQuery{At: geo.Point{Lat: 76.0, Lon: -18.0}, RadiusM: 5000, Today: time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC), Limit: 3, AGS: ags, Offset: offset}, fams)
+			if err != nil || got.OfficialTotal != want[0] || got.OfficialWithoutPoint != want[1] || len(got.Official) != max(0, min(3, want[0]-offset)) {
+				t.Fatalf("%q from %d: %d of %d, %d without a point, %v", ags, offset, len(got.Official), got.OfficialTotal, got.OfficialWithoutPoint, err)
+			}
+			for _, c := range got.Official {
+				if seen[c.ID] {
+					t.Errorf("%q: %s on two pages", ags, c.ID)
+				}
+				seen[c.ID] = true
+			}
+		}
+		if len(seen) != want[0] {
+			t.Errorf("%q: %d of %d reached", ags, len(seen), want[0])
+		}
+	}
+}

@@ -173,6 +173,8 @@ type PlacePoint struct {
 	// FurtherFee is set when a fee above zero is published beside the price per
 	// kWh (ChargePoint.FurtherFee).
 	FurtherFee bool
+	// Prices are the point's published prices; nil for none.
+	Prices *Prices
 }
 
 // statusRow is the point's newest status, or nil.

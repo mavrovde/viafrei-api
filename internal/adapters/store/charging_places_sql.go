@@ -285,6 +285,7 @@ select k.source_feed, k.site_id,
          'terms', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) then 'open247' end, case when (pw.x_card) then 'card' end, case when (case when pw.x_fee then false when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= $10::timestamptz - interval '90 days' then true end) then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) then 'public' end]::text[], null),
          'termsSaid', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) is not null then 'open247' end, case when (pw.x_card) is not null then 'card' end, case when (case when pw.x_fee then false when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= $10::timestamptz - interval '90 days' then true end) is not null then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) is not null then 'public' end]::text[], null),
          'furtherFee', pw.x_fee,
+         'prices', pw.x_prices,
          'statusFeed', s.source_feed,
          'status', s.status,
          'operationStatus', s.operation_status,
@@ -299,8 +300,8 @@ from kept k
 join kpts p on k.source_feed = p.source_feed and k.lat = p.lat and k.lon = p.lon
 join lateral (
   select w.price_per_kwh, w.price_tax_included, w.price_tax_rate, w.price_currency,
-         w.register_opening_hours as x_hours, w.register_payment_card as x_card, w.register_free_of_charge as x_free, w.register_parking as x_park, w.price_adhoc_zero as x_price_zero, w.price_last_updated as x_price_at, w.further_fee as x_fee
-    from (select `+furtherFee+` further_fee, source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) w
+         w.register_opening_hours as x_hours, w.register_payment_card as x_card, w.register_free_of_charge as x_free, w.register_parking as x_park, w.price_adhoc_zero as x_price_zero, w.price_last_updated as x_price_at, w.further_fee as x_fee, w.prices as x_prices
+    from (select `+furtherFee+` further_fee, `+publishedPrices+` prices, source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) w
    where w.source_feed = p.source_feed and w.point_key = p.point_key
      and w.closed_at is null and coalesce(w.confidentiality, 'noRestriction') = 'noRestriction'
 ) pw on true

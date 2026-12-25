@@ -230,6 +230,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"StationsQuery", "at"},
 	{"WarningArea", "geometry"},
 	{"WeatherWarning", "english"},
+	{"ChargePoint", "prices"}, {"ChargingPlace", "priceWithFees"}, {"ChargePrices", "perKwh"}, {"ChargePrices", "perMinute"}, {"ChargePrices", "perSession"},
 	{"ZoneVerdict", "plaque"},
 	{"MotorwayAroundData", "entry"}, {"MotorwayAroundData", "near"}, {"MotorwayAroundData", "next"}, {"MotorwayAroundData", "piece"},
 	{"MotorwayAroundData", "other"}, {"MotorwayAroundData", "stretch"}, {"MotorwayAroundData", "trip"},
@@ -777,6 +778,7 @@ type ChargePoint struct {
 	Connectors   []ChargingConnector `json:"connectors" doc:"The point's plugs as its source publishes them, each named in the answer's language, with the point's power and a count of 1; empty when none is published (never inferred from the power)."`
 	Terms        ChargeTerms         `json:"terms" doc:"The point's terms of use as its register states them (the terms the conditions filter keeps by): true or false as stated, null when not stated."`
 	FurtherFee   bool                `json:"furtherFee" doc:"The operator publishes a fee above zero beside the price per kWh: a minute, a charging session, or for the time the point is taken (a blocking fee). false: none is published, which does not say that there is none."`
+	Prices       *ChargePrices       `json:"prices" doc:"Every price the operator publishes for the point; null when it publishes none."`
 }
 
 // ChargeTerms are a charge point's terms of use, each true, false, or null
@@ -952,7 +954,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 		}
 		lang := answerLanguage(ctx)
 		for _, p := range v.Points {
-			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang), Terms: chargeTermsOf(p.Terms, p.TermsSaid), FurtherFee: p.FurtherFee}
+			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang), Terms: chargeTermsOf(p.Terms, p.TermsSaid), FurtherFee: p.FurtherFee, Prices: chargePrices(p.Prices)}
 			if p.Current != nil {
 				c := string(*p.Current)
 				cp.Current = &c

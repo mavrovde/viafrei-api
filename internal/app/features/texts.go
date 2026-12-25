@@ -6,12 +6,14 @@ import (
 	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
 
 // freeText is one text of an answer in its publisher's words, and where its
@@ -123,6 +125,21 @@ func (s *Service) translateTexts(ctx context.Context, fams []provenance.Family, 
 			*t.into = nil
 		}
 	}
+}
+
+// feeTexts are texts and the German sentences of a point's fees, by the family
+// that wrote them, but none where the operator writes the language asked.
+func feeTexts(ctx context.Context, texts []freeText, family string, prices *energy.Prices) []freeText {
+	if prices == nil {
+		return texts
+	}
+	lang, _ := MessageLanguageOf(ctx)
+	for i := range prices.Fees {
+		if f := &prices.Fees[i]; f.In(lang) == nil && f.German() != nil {
+			texts = append(texts, origin{family: family}.words(f.German(), &f.Translation))
+		}
+	}
+	return texts
 }
 
 // strategyTexts are the free texts of the switched strategies: their words
@@ -251,14 +268,76 @@ func alertText(header *string, carriedBy []string, place string, at *geo.Point, 
 	return t
 }
 
-// liftTexts are where the lifts and escalators of a station at at are, in
-// their operators' words;
-// none of a source that asks that these are not shown.
+// liftTexts are where the lifts and escalators of a station at at are and what
+// is the matter with them, in their operators' words; the first is none of a
+// source that asks that it is not shown.
 func liftTexts(fs []transit.Facility, at *geo.Point) []freeText {
 	var out []freeText
 	for i := range fs {
 		if f := &fs[i]; answers.Of(f.Family).Units != answers.UnitsByNumber {
 			out = append(out, origin{family: f.ListedBy(), at: at}.words(f.Position, &f.PositionTranslation))
+		}
+		out = append(out, origin{family: fs[i].Family, at: at}.words(fs[i].StateExplanation, &fs[i].StateExplanationTranslation))
+	}
+	return out
+}
+
+// warningTexts are the German texts of a weather warning, but those its issuer
+// gives in the language asked itself.
+func warningTexts(ctx context.Context, w *weather.Warning) []freeText {
+	if !strings.HasPrefix(strings.ToLower(w.TextLanguage), "de") {
+		return nil
+	}
+	o := origin{family: w.Family, row: translation.Row{Place: w.AreaName}}
+	out := []freeText{o.beside(w.Event, &w.EventTranslation)}
+	var en weather.Text
+	if lang, _ := MessageLanguageOf(ctx); lang == "en" && w.English != nil {
+		en = *w.English
+	}
+	if en.Headline == nil {
+		out = append(out, o.beside(&w.Headline, &w.HeadlineTranslation))
+	}
+	if en.Description == nil {
+		out = append(out, o.message(w.Description, &w.DescriptionTranslation))
+	}
+	if en.Instruction == nil {
+		out = append(out, o.message(w.Instruction, &w.InstructionTranslation))
+	}
+	return out
+}
+
+// districtTexts are the events of the Kreise's warnings, by every family whose
+// warnings each holds.
+func districtTexts(ctx context.Context, ds []weather.District) []freeText {
+	if lang, ok := MessageLanguageOf(ctx); !ok || lang == "de" {
+		return nil
+	}
+	var out []freeText
+	for i := range ds {
+		d := &ds[i]
+		if len(d.Families) == 0 {
+			continue
+		}
+		d.EventTranslations = make([]*translation.Result, len(d.Events))
+		o := origin{family: d.Families[0], credits: d.Families[1:]}
+		for k := range d.Events {
+			out = append(out, o.beside(&d.Events[k], &d.EventTranslations[k]))
+		}
+	}
+	return out
+}
+
+// timelineTexts are the road operator's own texts of a timeline's jams.
+func timelineTexts(t *roads.Timeline) []freeText {
+	var out []freeText
+	for i := range t.Hours {
+		for k := range t.Hours[i].Items {
+			j := &t.Hours[i].Items[k]
+			o := origin{family: roads.MotorwayFamily, row: translation.Row{Road: t.Road}}
+			if j.HeadlineBy == "" {
+				out = append(out, o.beside(&j.Headline, &j.HeadlineTranslation))
+			}
+			out = append(out, o.place(j.Subtitle, &j.SubtitleTranslation))
 		}
 	}
 	return out

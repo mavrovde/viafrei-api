@@ -28,7 +28,7 @@ select pt.lon, pt.lat, v.r, v.l, v.fs from pt, fam,
 		"api_sharing_nearest": `with fam as (select array_agg(distinct source_feed) f from public.gbfs_stations)
 select pt.lon, pt.lat, 100000::float8, v.fs from (select st_x(geom::geometry) lon, st_y(geom::geometry) lat from public.gbfs_stations where geom is not null
   union all values (13.405::float8, 52.52::float8), (6.0, 47.0)) pt, fam, lateral (values (fam.f), ('{}'::text[])) v(fs)`,
-		"api_speed_official": speedCases,
+		"api_speed_official": `select s.*, o.o from (` + speedCases + `) s, (values (0), (1)) o(o)`,
 		"api_speed_osm":      speedOSMCases,
 		"api_register":       `select`,
 		"api_sources": `select f from (select array_agg(source_ref) f from public.contract_sources union all select '{}'::text[]

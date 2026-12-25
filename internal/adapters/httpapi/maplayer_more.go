@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
 
 // -------------------------------------------------------------- rail stations
@@ -95,6 +96,24 @@ func (in *WeatherDistrictsInput) Resolve(ctx huma.Context) []error {
 type WeatherDistrictProperties struct {
 	Level  int      `json:"level" minimum:"1" maximum:"4" doc:"The highest level of its warnings in force (DWD: 1 weather warning, 2 markedly, 3 severe, 4 extreme); a higher level is drawn as 4."`
 	Events []string `json:"events" doc:"The events of its warnings, as the DWD names them (German), in order."`
+
+	EventTranslations []EventTranslation `json:"eventTranslations,omitempty" doc:"The events in the language asked (lang), in the order of events; absent when lang is German or not asked, or the source may not be translated."`
+}
+
+// EventTranslation is a warning's event in the language asked.
+type EventTranslation struct {
+	Original    string             `json:"original" doc:"The event as published, one of events."`
+	Translation MessageTranslation `json:"translation" doc:"As a road situation's descriptionTranslation: done, pending or none."`
+}
+
+func eventTranslations(d weather.District) []EventTranslation {
+	var out []EventTranslation
+	for i, r := range d.EventTranslations {
+		if t := messageTranslation(r); t != nil {
+			out = append(out, EventTranslation{Original: d.Events[i], Translation: *t})
+		}
+	}
+	return out
 }
 
 // NoGeometry is a GeoJSON feature's geometry left out: always null.
@@ -159,7 +178,7 @@ func registerMapWeatherDistricts(api huma.API, s *server, op huma.Operation) {
 		fs := make([]WeatherDistrictFeature, len(a.Districts))
 		shown := make([]string, len(a.Districts))
 		for i, d := range a.Districts {
-			fs[i] = WeatherDistrictFeature{Type: "Feature", ID: d.AGS, Properties: WeatherDistrictProperties{Level: d.Level, Events: d.Events}}
+			fs[i] = WeatherDistrictFeature{Type: "Feature", ID: d.AGS, Properties: WeatherDistrictProperties{Level: d.Level, Events: d.Events, EventTranslations: eventTranslations(d)}}
 			shown[i] = d.AGS + "=" + strconv.Itoa(d.Level) + "/" + strings.Join(d.Events, "+")
 		}
 		var at *time.Time

@@ -90,6 +90,15 @@ func (s *Service) ChargingPlaces(ctx context.Context, key access.Record, q Place
 	if a.Families, err = s.creditsOf(ctx, contributed); err != nil {
 		return PlacesAnswer{}, err
 	}
+	var fees []freeText
+	for _, p := range a.Items {
+		for _, m := range p.Members {
+			for _, pt := range m.Record.Points {
+				fees = feeTexts(ctx, fees, m.Record.Source, pt.Prices)
+			}
+		}
+	}
+	s.translateTexts(ctx, a.Families, fees)
 	// A status source whose fresh state a place states answered live:
 	// meta.asOf is taken over it, not the register's load (#305).
 	a.Families = provenance.MarkLive(a.Families, liveStatusSources(a.Items))

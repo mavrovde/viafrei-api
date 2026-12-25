@@ -251,11 +251,14 @@ type Situation struct {
 	// (WorksParties).
 	Works         []WorksParty
 	WorksUnlisted int
-	Kind          Kind
-	Severity      Severity
-	Road          *string
-	Class         Class
-	Direction     Direction
+	// WorkFacts are what a city roadwork's publisher states of it (StateWork); nil
+	// for none and for any other situation.
+	WorkFacts *WorkFacts
+	Kind      Kind
+	Severity  Severity
+	Road      *string
+	Class     Class
+	Direction Direction
 	// Towards is the signed destination of the carriageway, as published
 	// (the road operator's from its subtitle, OperatorTowards).
 	Towards  *string

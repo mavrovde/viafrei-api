@@ -36,8 +36,9 @@ type StationFacility struct {
 	SourceFamily        string              `json:"sourceFamily"`
 	EquipmentNo         *string             `json:"equipmentNo" nullable:"true" doc:"DB's equipment number of the unit, as its source lists it, the number the platform's station facilities check names a unit by; null when the source gives none (the unit is then named by its id)."`
 	// StateExplanation and NameShared: the operator's word and a twin.
-	StateExplanation *string `json:"stateExplanation" nullable:"true" doc:"The operator's explanation of the state, verbatim (not monitored, under maintenance, or the operator's own words); null when it gives none or one that repeats the state (available, not available)."`
-	NameShared       bool    `json:"nameShared" doc:"Another unit of the station has the same kind and position, listed or beyond the limit: name this unit by its number."`
+	StateExplanation            *string             `json:"stateExplanation" nullable:"true" doc:"The operator's explanation of the state, verbatim (not monitored, under maintenance, or the operator's own words); null when it gives none or one that repeats the state (available, not available)."`
+	StateExplanationTranslation *MessageTranslation `json:"stateExplanationTranslation,omitempty" doc:"stateExplanation in the language asked (lang), as positionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	NameShared                  bool                `json:"nameShared" doc:"Another unit of the station has the same kind and position, listed or beyond the limit: name this unit by its number."`
 
 	Label            *string `json:"label" nullable:"true" doc:"What to call the unit where its source asks that its own description is not shown (descriptionShown false): its number; null when it has none, and for any other source."`
 	DescriptionShown bool    `json:"descriptionShown" doc:"False when the source's terms ask that position, its own description, is not shown as the unit's name: show label."`
@@ -213,7 +214,7 @@ func registerFacilities(api huma.API, s *server, op huma.Operation) {
 func facilitiesData(a features.StationFacilities) StationFacilitiesData {
 	rows := make([]StationFacility, len(a.Items))
 	for i, f := range a.Items {
-		rows[i] = StationFacility{ID: f.ID, Kind: f.Kind, Position: f.Position, PositionTranslation: messageTranslation(f.PositionTranslation), State: f.State, SourceFamily: f.Family, EquipmentNo: f.EquipmentNo,
+		rows[i] = StationFacility{ID: f.ID, Kind: f.Kind, Position: f.Position, PositionTranslation: messageTranslation(f.PositionTranslation), StateExplanationTranslation: messageTranslation(f.StateExplanationTranslation), State: f.State, SourceFamily: f.Family, EquipmentNo: f.EquipmentNo,
 			StateExplanation: f.StateExplanation, NameShared: f.NameShared, DescriptionShown: answers.Of(f.Family).Units != answers.UnitsByNumber}
 		if by := f.ListedBy(); by != f.Family {
 			rows[i].PositionFamily = by

@@ -179,6 +179,10 @@ type Facts struct {
 	// permit. Silent, such an author permits nothing.
 	LicenceCoversRelayed bool
 	Parties              map[string]string
+	// Works are what the source states of its roadworks, each by its common
+	// name and the property it stands in: a further one needs configuration
+	// alone.
+	Works map[string]string
 
 	ParkingTwins   []Twin
 	YieldsWithinM  float64
@@ -289,11 +293,12 @@ func oneOf(all ...string) func(string) bool {
 }
 
 var (
-	areaKey  = regexp.MustCompile(`^(0[1-9]|1[0-6])([0-9]{3}([0-9]{3})?)?$`)
-	landKey  = regexp.MustCompile(`^(0[1-9]|1[0-6])$`)
-	roles    = []string{"client", "contractor", "responsible", "requester"}
-	planAsks = []string{PlannedMotorway, PlannedFederal, PlannedState, PlannedLand, PlannedPlace}
-	readers  = append([]string{ReadRoadStatus, ReadMotorwayMessages, ReadRoadPages, ReadNational, ReadJams}, slices.Sorted(maps.Keys(rowsOf))...)
+	areaKey   = regexp.MustCompile(`^(0[1-9]|1[0-6])([0-9]{3}([0-9]{3})?)?$`)
+	landKey   = regexp.MustCompile(`^(0[1-9]|1[0-6])$`)
+	roles     = []string{"client", "contractor", "responsible", "requester"}
+	workFacts = []string{"remaining_width_m", "max_weight_t", "speed_limit_kmh", "length_m", "lanes_total", "lanes_closed", "from", "to", "closed_paths", "explanation"}
+	planAsks  = []string{PlannedMotorway, PlannedFederal, PlannedState, PlannedLand, PlannedPlace}
+	readers   = append([]string{ReadRoadStatus, ReadMotorwayMessages, ReadRoadPages, ReadNational, ReadJams}, slices.Sorted(maps.Keys(rowsOf))...)
 )
 
 // Read is the facts of source from the JSON of its answers object, and the
@@ -350,6 +355,14 @@ func Read(source string, object []byte) (Facts, []string) {
 	take(r, "parties", &f.Parties, nil, func(v map[string]string) bool {
 		for role, property := range v {
 			if !slices.Contains(roles, role) || property == "" {
+				return false
+			}
+		}
+		return true
+	})
+	take(r, "works", &f.Works, nil, func(v map[string]string) bool {
+		for fact, property := range v {
+			if !slices.Contains(workFacts, fact) || property == "" {
 				return false
 			}
 		}
@@ -477,6 +490,7 @@ type Set struct {
 	reading map[string][]string
 	copies  Copies
 	parties Parties
+	works   Parties
 	// kindLangs are the languages a source names a kind of places in.
 	kindLangs map[string]bool
 	// names are the sources answered by another name, as Names gives them.
@@ -493,7 +507,9 @@ type Copies struct {
 }
 
 // Parties are where the sources state the parties of their works: Source[i]
-// names the one of role Role[i] in its property Property[i].
+// names the one of role Role[i] in its property Property[i]; and, by the same
+// form, where they state the facts of their works (Set.Works), Role[i] the
+// fact's common name.
 type Parties struct{ Source, Role, Property []string }
 
 // source is one source of a set.
@@ -544,7 +560,8 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 	}
 	s.copies = Copies{Placed: []string{}, Linked: []string{}, Source: []string{}, Of: []string{}, By: []string{}}
 	s.parties = Parties{Source: []string{}, Role: []string{}, Property: []string{}}
-	for _, name := range s.which(func(v source) bool { return v.facts.Copies != nil || v.facts.Parties != nil }) {
+	s.works = Parties{Source: []string{}, Role: []string{}, Property: []string{}}
+	for _, name := range s.which(func(v source) bool { return v.facts.Copies != nil || v.facts.Parties != nil || v.facts.Works != nil }) {
 		f := s.sources[name].facts
 		if slices.ContainsFunc(f.Copies, func(c Copy) bool { return c.By == ByPlace }) {
 			s.copies.Placed = append(s.copies.Placed, name)
@@ -556,6 +573,9 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 		}
 		for _, role := range slices.Sorted(maps.Keys(f.Parties)) {
 			s.parties.Source, s.parties.Role, s.parties.Property = append(s.parties.Source, name), append(s.parties.Role, role), append(s.parties.Property, f.Parties[role])
+		}
+		for _, fact := range slices.Sorted(maps.Keys(f.Works)) {
+			s.works.Source, s.works.Role, s.works.Property = append(s.works.Source, name), append(s.works.Role, fact), append(s.works.Property, f.Works[fact])
 		}
 	}
 	return s, wrong
@@ -663,6 +683,10 @@ func (s *Set) Copies() Copies { return s.copies }
 // Parties are where the sources state the parties of their works; its slices
 // are the set's: not to be changed.
 func (s *Set) Parties() Parties { return s.parties }
+
+// Works are where the sources state the facts of their works; its slices are
+// the set's: not to be changed.
+func (s *Set) Works() Parties { return s.works }
 
 // Reading are the sources the answer reads (ReadRoadStatus and the answers
 // after it), by rank, then by name. The slice is the set's: not to be

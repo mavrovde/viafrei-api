@@ -996,7 +996,7 @@ func scanCounted(r pgx.CollectableRow) (counted, error) {
 
 // scanCountedTwinned reads a listed situation near a point, the counts by
 // family, the families of the works it stands for (domainTwins) and a city
-// roadwork's place and parties (worksListed). A party's name not on the
+// roadwork's place, parties and facts (worksListed). A party's name not on the
 // reviewed list ends here: only their number goes on (roads.WorksParties).
 func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 	var (
@@ -1004,11 +1004,15 @@ func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 		also  []string
 		place *string
 		names map[string]*string
+		work  *roads.PublishedWork
 	)
-	s, err := scanSituationWith(r, &c.counts, &also, &place, &names)
+	s, err := scanSituationWith(r, &c.counts, &also, &place, &names, &work)
 	s.AlsoFrom = also
 	s.CleanCityWork(place)
 	s.Works, s.WorksUnlisted = roads.WorksParties(names)
+	if work != nil {
+		s.StateWork(*work)
+	}
 	c.situation = s
 	return c, err
 }
@@ -1492,7 +1496,7 @@ answering as (
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
-		"text[]", "text[]", "text[]")
+		"text[]", "text[]", "text[]", "text[]", "text[]", "text[]")
 }
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
@@ -1678,8 +1682,8 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.At.Lat, q.At.Lon, q.RadiusM,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	parties := answers.Current().Parties()
-	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property)
+	parties, works := answers.Current().Parties(), answers.Current().Works()
+	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property)
 	return s.read(ctx, situationsNear, args, q.Limit, fams, now, scope{
 		messages: messagesNear,
 		args:     []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM},

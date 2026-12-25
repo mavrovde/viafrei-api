@@ -120,6 +120,20 @@ func TestASourceIsAnsweredByWhatIsRegisteredOrTheDefaults(t *testing.T) {
 	}
 }
 
+// TestASourceSaysWhereItsWorksFactsStand: by configuration alone, each source
+// its own properties, in the order the statements read them.
+func TestASourceSaysWhereItsWorksFactsStand(t *testing.T) {
+	s, wrong := answers.NewSet([]answers.Registered{{Source: "b", Answers: []byte(`{"works": {"remaining_width_m": "Breite"}}`)}, {Source: "none"},
+		{Source: "a", Answers: []byte(`{"works": {"to": "bis", "from": "von"}, "parties": {"client": "bauherr"}}`)}})
+	got := s.Works()
+	if len(wrong) != 0 || !slices.Equal(got.Source, []string{"a", "a", "b"}) || !slices.Equal(got.Role, []string{"from", "to", "remaining_width_m"}) || !slices.Equal(got.Property, []string{"von", "bis", "Breite"}) {
+		t.Errorf("%+v, wrong %v", got, wrong)
+	}
+	if p := s.Parties(); !slices.Equal(p.Property, []string{"bauherr"}) {
+		t.Errorf("the parties: %+v", p)
+	}
+}
+
 // TestANewSourceIsReadByItsRows: a source whose facts name no answer is
 // read by the answers of its rows' kind.
 func TestANewSourceIsReadByItsRows(t *testing.T) {
@@ -170,6 +184,7 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 		"end_is_next_read": {`1`}, "time_is_publication": {`1`}, "by_location_code": {`1`}, "police": {`"army"`}, "current_only": {`"x"`},
 		"relayed":       {`[{"id_pattern": "(", "credit": "c"}]`, `[{"id_pattern": "", "credit": "c"}]`, `[{"id_pattern": "x"}]`, `[{"id_pattern": "x", "credit": "c", "land": "99"}]`},
 		"parties":       {`{"owner": "x"}`, `{"client": ""}`, `[]`},
+		"works":         {`{"colour": "x"}`, `{"length_m": ""}`, `[]`},
 		"parking_twins": {`[{"source": "x"}]`, `[{"within_m": 5}]`, `[{"source": "x", "within_m": 5, "same_name_within_m": -1}]`}, "yields_within_m": {`-1`, `"3"`}, "reading_max_age_s": {`0`, `"3"`},
 		"live_caveat": {`"x"`}, "database_name": {`""`, `4`}, "list_kind": {`"weekly"`},
 		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "licence_covers_relayed": {`1`, `"yes"`}, "name_is_key": {`1`}, "statement": {`"x"`, `{"text": " "}`, `{"area": "09"}`, `{"text": "x", "area": "17"}`, `{"text": "x", "area": "0916"}`}, "no_such_field": {`1`},

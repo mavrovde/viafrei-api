@@ -117,7 +117,8 @@
       ],
       "page": {
         "limit": 2,
-        "hasMore": false
+        "hasMore": false,
+        "nextCursor": null
       }
     },
     "links": {

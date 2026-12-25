@@ -365,3 +365,34 @@ func TestTheRoadContextOfACrowdedPlaceIsReadInTime(t *testing.T) {
 		}
 	})
 }
+
+// TestARestrictedZoneIsAKindOfItsSource: the zone a city closes to all but its
+// residents on days of events is one more kind, by its source's facts alone:
+// the point within it is told so under the source's own name, and it is
+// nowhere residents' parking.
+func TestARestrictedZoneIsAKindOfItsSource(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	req.Covers(t, "FR-ROAD-002")
+	const source, kind = "invented-zones", "restricted_access_zone"
+	rows := []string{
+		`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) values ('` + source + `', 'p', 'k', (select licence_id from public.feed_catalog limit 1), 3600)`,
+		`insert into control.feed_state (ledger, key, updated_at, last_success_at) values ('feed', '` + source + `', now(), now())`,
+		`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+		 select '` + source + `', 'p', 'z1', '` + kind + `', 'zone', 'Am Stadion', '{}', g, st_centroid(g), 'z1', now(), now() from (select st_makeenvelope(4.6, 54.6, 4.9, 54.9, 4326) g) x`}
+	st, cp := private(t, append(rows, factsOf(source, "{display,shown}", "true")...)...)
+	owned(t, cp)(t, `update public.source_facts set facts = facts || '{"kinds": [{"kind": "`+kind+`", "names": {"de": "Sperrzone an Veranstaltungstagen", "en": "Restricted zone on event days"}, "radius_m": 300}]}' where source_id = '`+source+`'`)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
+	var set *answers.Set
+	st.WithAnswers(func(s *answers.Set) { set = s })
+	if _, err := st.Register(bounded(t)); err != nil {
+		t.Fatal(err)
+	}
+	if ks := set.PlaceKinds(source); len(ks) != 1 || ks[0].Kind != kind || ks[0].Names["en"] != "Restricted zone on event days" {
+		t.Errorf("kinds %+v", ks)
+	}
+	got, err := st.RoadContext(bounded(t), roads.ContextQuery{At: contextAt, Now: time.Now(), Limit: 5, CameraM: 5000,
+		Rules: []roads.ContextNearRule{{Kind: kind, RadiusM: 300, Limit: 5, Nearest: true}, {Kind: "resident_parking", RadiusM: 300, Limit: 5}}}, []string{source})
+	if err != nil || len(got.Rows) != 1 || got.Rows[0].Kind != kind || *got.Rows[0].Name != "Am Stadion" || got.Rows[0].Total != 1 {
+		t.Errorf("%+v %v", got.Rows, err)
+	}
+}

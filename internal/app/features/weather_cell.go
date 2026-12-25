@@ -70,6 +70,11 @@ func (s *Service) WeatherCell(ctx context.Context, key access.Record, target str
 		}
 		return c, contributed, err
 	})
+	var texts []freeText
+	for i := range v.Warnings {
+		texts = append(texts, warningTexts(ctx, &v.Warnings[i])...)
+	}
+	s.translateTexts(ctx, meta.Families, texts)
 	out.Cell, out.Meta = v, meta
 	return out, err
 }

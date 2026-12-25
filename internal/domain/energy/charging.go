@@ -168,6 +168,8 @@ type ChargePoint struct {
 	// FurtherFee is set when the source publishes a fee above zero beside the
 	// price per kWh: a minute, a session, or for the time the point is taken.
 	FurtherFee bool
+	// Prices are the point's published prices; nil for none.
+	Prices *Prices
 }
 
 // Site is a charging site near the asked position.

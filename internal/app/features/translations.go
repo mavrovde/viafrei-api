@@ -375,10 +375,25 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 			t := origin{family: items[i].Family, credits: items[i].Origins(), row: row, at: items[i].Location}.words(&items[i].Headline, &items[i].TitleTranslation)
 			msgs, into = append(msgs, t.Message), append(into, t.into)
 		}
+		for _, t := range workTexts(&items[i], place) {
+			msgs, into = append(msgs, t.Message), append(into, t.into)
+		}
 	}
 	for i, r := range s.translate(ctx, msgs) {
 		*into[i] = r
 	}
+}
+
+// workTexts are the free texts of a city roadwork's facts: its hours and what
+// is built, on the page of place.
+func workTexts(v *roads.Situation, place string) []freeText {
+	f := v.WorkFacts
+	if f == nil {
+		return nil
+	}
+	row, _ := v.HeadlineRow(place)
+	o := origin{family: v.Family, credits: v.Origins(), row: row, at: v.Location}
+	return []freeText{o.hours(f.Hours, &f.HoursTranslation), o.words(f.Explanation, &f.ExplanationTranslation)}
 }
 
 // messagesOf are the messages of the situations as they are translated on
@@ -462,7 +477,11 @@ func creditChanges(fams []provenance.Family, items []roads.Situation) {
 func creditTranslated(fams []provenance.Family, items []roads.Situation) {
 	for i := range items {
 		v := &items[i]
-		for _, t := range []**translation.Result{&v.Translation, &v.TitleTranslation} {
+		shown := []**translation.Result{&v.Translation, &v.TitleTranslation}
+		if f := v.WorkFacts; f != nil {
+			shown = append(shown, &f.HoursTranslation, &f.ExplanationTranslation)
+		}
+		for _, t := range shown {
 			if *t != nil && !creditText(fams, append(v.Origins(), v.Family), (*t).State) {
 				*t = nil
 			}
@@ -678,7 +697,7 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages, fams []
 	for i := range m.Detours {
 		d := &m.Detours[i]
 		o := origin{family: d.Family, credits: d.Origins, row: translation.Row{Section: deref(d.Place)}, at: d.At}
-		texts = append(texts, o.beside(&d.Title, &d.TitleTranslation), o.place(d.Place, &d.PlaceTranslation))
+		texts = append(texts, o.beside(&d.Title, &d.TitleTranslation), o.place(d.Place, &d.PlaceTranslation), o.place(d.Via, &d.ViaTranslation))
 	}
 	s.translateTexts(ctx, fams, texts)
 }

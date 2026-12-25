@@ -8,6 +8,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -324,5 +325,55 @@ func TestATextShownTranslatedNeedsItsCredit(t *testing.T) {
 	translating(&cacheFake{}, f).translateTexts(english(), nil, []freeText{o.hours(text("nach Bedarf"), &r)})
 	if r != nil || len(f.jobs) != 0 {
 		t.Errorf("no hours: %+v %+v", r, f.jobs)
+	}
+}
+
+// TestAWorksHoursAndReasonAreTranslated: by the one mechanism, for a source
+// that permits it and holds the credit its licence asks; for any other the
+// German stands alone.
+func TestAWorksHoursAndReasonAreTranslated(t *testing.T) {
+	before := answers.Use(answerseed.Set(answers.Registered{Source: "asks", MayTranslate: true, Answers: []byte(`{"states_change": true}`)}))
+	t.Cleanup(func() { answers.Use(before) })
+	const why = "Hang abgerutscht"
+	s := translating(&cacheFake{rows: map[string]string{translation.Key(why): "slope slipped"}}, &fillFake{})
+	for _, c := range []struct {
+		family string
+		notes  []provenance.Note
+		want   bool
+	}{{"asks", []provenance.Note{{Kind: provenance.TranslatedCredit, Text: "translated"}}, true}, {"asks", nil, false}, {"forbids", nil, false}} {
+		fams := []provenance.Family{{Source: access.Source{Family: c.family, AttributionText: "own"}, Notes: c.notes}}
+		items := []roads.Situation{{ID: "roadworks:x:1", Family: c.family, WorkFacts: &roads.WorkFacts{Hours: text("Mo - Fr 8 - 18 Uhr"), Explanation: text(why)}}}
+		s.translateSituations(english(), items, "")
+		creditChanges(fams, items)
+		f := items[0].WorkFacts
+		if got := f.HoursTranslation; (got != nil) != c.want || got != nil && got.Text != "Mon - Fri 8:00 - 18:00" {
+			t.Errorf("%s: hours %+v", c.family, got)
+		}
+		if got := f.ExplanationTranslation; (got != nil) != c.want || got != nil && got.Text != "slope slipped" {
+			t.Errorf("%s: reason %+v", c.family, got)
+		}
+		if (fams[0].Source.AttributionText == "translated") != c.want {
+			t.Errorf("%s credited %q", c.family, fams[0].Source.AttributionText)
+		}
+	}
+}
+
+// TestAFeesSentenceIsTranslatedWhereItsOperatorWritesNone: the operator's own
+// English stands, its German is translated where the source permits it.
+func TestAFeesSentenceIsTranslatedWhereItsOperatorWritesNone(t *testing.T) {
+	relays(t)
+	const words = "Hang abgerutscht"
+	s := translating(&cacheFake{rows: map[string]string{translation.Key(words): "slope slipped"}}, &fillFake{})
+	german, english2 := energy.FeeText{Lang: "de", Text: words}, energy.FeeText{Lang: "en", Text: "own words"}
+	for _, c := range []struct {
+		family string
+		texts  []energy.FeeText
+		want   bool
+	}{{"permits", []energy.FeeText{german}, true}, {"permits", []energy.FeeText{german, english2}, false}, {"forbids", []energy.FeeText{german}, false}, {"permits", nil, false}} {
+		p := &energy.Prices{Fees: []energy.TimeFee{{Texts: c.texts}}}
+		s.translateTexts(english(), nil, feeTexts(english(), feeTexts(english(), nil, c.family, nil), c.family, p))
+		if r := p.Fees[0].Translation; (r != nil) != c.want || r != nil && r.Text != "slope slipped" {
+			t.Errorf("%s %v: %+v", c.family, c.texts, r)
+		}
 	}
 }

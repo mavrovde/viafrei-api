@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Other is the hazard of a stored code the service cannot map (ENV-051).
@@ -90,6 +91,10 @@ type Warning struct {
 	// message for the same alert; nil when the issuer gave none or its
 	// English source is not read.
 	English *Text
+	// The translations are of the German texts in the message language asked;
+	// nil when none is asked, when English answers it, or when the source may
+	// not be translated.
+	EventTranslation, HeadlineTranslation, DescriptionTranslation, InstructionTranslation *translation.Result
 }
 
 // Text is a warning's wording in one more language, as issued, and the

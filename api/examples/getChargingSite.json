@@ -46,7 +46,8 @@
             "free": null,
             "public": null
           },
-          "furtherFee": false
+          "furtherFee": false,
+          "prices": null
         },
         {
           "id": "DE*SYN*E000021",
@@ -60,7 +61,8 @@
             "free": null,
             "public": null
           },
-          "furtherFee": false
+          "furtherFee": false,
+          "prices": null
         },
         {
           "id": "DE*SYN*E000022",
@@ -78,7 +80,8 @@
             "free": null,
             "public": null
           },
-          "furtherFee": false
+          "furtherFee": false,
+          "prices": null
         },
         {
           "id": "DE*SYN*E000023",
@@ -96,7 +99,8 @@
             "free": null,
             "public": null
           },
-          "furtherFee": false
+          "furtherFee": false,
+          "prices": null
         }
       ],
       "sourceFamily": "charge_alpha",

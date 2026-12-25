@@ -47,6 +47,14 @@ func legacyFurtherFee(where string) string {
             from charging_points f where f.deleted_at is null and ` + where + ` limit 1)`
 }
 
+// legacyPrices are the prices as stored of the point with the condition where,
+// which the frozen charging reads never had (#545).
+func legacyPrices(where string) string {
+	return `(select jsonb_build_object('fees', case jsonb_typeof(f.extras -> 'windowed_fees') when 'array' then f.extras -> 'windowed_fees' end, 'perKwh', f.price_per_kwh, 'perMinute', f.price_per_minute,
+                   'perSession', f.price_per_session, 'currency', f.price_currency, 'taxRate', f.price_tax_rate, 'taxIncluded', f.price_tax_included, 'updatedAt', f.price_last_updated)
+            from charging_points f where f.deleted_at is null and ` + where + ` limit 1)`
+}
+
 // legacySpeedExtras are the facts a town's list states beside a location, which
 // the view never had (#547): read from the list's own row by the id.
 const legacySpeedExtras = `(select e.extras from speed_enforcement e where 'se:' || e.id = c.camera_id)`
@@ -1102,6 +1110,7 @@ func init() {
            'terms', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) then 'open247' end, case when (pw.x_card) then 'card' end, case when (case when pw.x_fee then false when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= now() - interval '90 days' then true end) then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) then 'public' end]::text[], null),
            'termsSaid', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) is not null then 'open247' end, case when (pw.x_card) is not null then 'card' end, case when (case when pw.x_fee then false when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= now() - interval '90 days' then true end) is not null then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) is not null then 'public' end]::text[], null),
            'furtherFee', pw.x_fee,
+           'prices', pw.x_prices,
            'statusFeed', s.source_feed,
            'status', s.status,
            'operationStatus', s.operation_status,
@@ -1117,7 +1126,8 @@ func init() {
   join lateral (
     select w.price_per_kwh, w.price_tax_included, w.price_tax_rate, w.price_currency,
            w.register_opening_hours as x_hours, w.register_payment_card as x_card, w.register_free_of_charge as x_free, w.register_parking as x_park, w.price_adhoc_zero as x_price_zero, w.price_last_updated as x_price_at,
-           ` + legacyFurtherFee("f.source_feed = w.source_feed and f.point_key = w.point_key") + ` as x_fee
+           ` + legacyFurtherFee("f.source_feed = w.source_feed and f.point_key = w.point_key") + ` as x_fee,
+           ` + legacyPrices("f.source_feed = w.source_feed and f.point_key = w.point_key") + ` as x_prices
       from (SELECT source_feed,
     point_key,
     evse_id,

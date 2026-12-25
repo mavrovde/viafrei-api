@@ -65,7 +65,7 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        -- carried on purpose: the view states no time of the source's own.
        (select coalesce(t.feed_ts, t.last_updated) from charging_point_status t
         where t.evse_id = o.point_id and t.observed_at = o.observed_at and t.source_feed = o.source_ref),
-       coalesce(p.further_fee, false)
+       coalesce(p.further_fee, false), p.prices
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
@@ -141,7 +141,7 @@ order by s.rn = $7, s.dist, s.site_id, p.point_id`
 // legacyChargePoints are the view's charge points with a fact it never had
 // (legacyFurtherFee), which the terms read: a point with a further fee is not
 // free.
-var legacyChargePoints = `(select q.*, ` + legacyFurtherFee("f.source_feed || ':' || f.site_id = q.site_id and coalesce(f.evse_id, f.source_feed || ':' || f.point_key) = q.point_id") + ` further_fee
+var legacyChargePoints = `(select q.*, ` + legacyFurtherFee("f.source_feed || ':' || f.site_id = q.site_id and coalesce(f.evse_id, f.source_feed || ':' || f.point_key) = q.point_id") + ` further_fee, ` + legacyPrices("f.source_feed || ':' || f.site_id = q.site_id and coalesce(f.evse_id, f.source_feed || ':' || f.point_key) = q.point_id") + ` prices
         from contract.charge_point q)`
 
 func init() {

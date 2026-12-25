@@ -559,6 +559,13 @@ func (s *Service) chargingCounted(ctx context.Context, reg []access.Terms, gate 
 	if q.Filter.OnlyAvailable {
 		onlyAvailable(&out, q)
 	}
+	var fees []freeText
+	for _, site := range out.Items {
+		for _, p := range site.Points {
+			fees = feeTexts(ctx, fees, site.Family, p.Prices)
+		}
+	}
+	s.translateTexts(ctx, out.Families, fees)
 	// The EV bays beside the sites answered, credited when one is tallied.
 	bays, err := s.chargingBays(ctx, reg, gate, out.Items, now)
 	if err != nil {

@@ -32,6 +32,9 @@ type TimelineJam struct {
 	Headline   string  `json:"headline" doc:"The jam's headline as the road operator published it, in German; or, with headlineBy viafrei, ViaFrei's own word."`
 	HeadlineBy *string `json:"headlineBy,omitempty" enum:"viafrei" doc:"viafrei: the headline is ViaFrei's own word for a jam, never the road operator's: its headline carried a raw exchange-format code and is left out. Absent for the operator's own."`
 	Subtitle   *string `json:"subtitle" nullable:"true" doc:"Its second line as published (the carriageway's direction); null when it has none."`
+
+	HeadlineTranslation *MessageTranslation `json:"headlineTranslation,omitempty" doc:"The operator's headline in the language asked (lang), as descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	SubtitleTranslation *MessageTranslation `json:"subtitleTranslation,omitempty" doc:"subtitle in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone too."`
 }
 
 // TimelineHour is one hour of today on a motorway.
@@ -88,7 +91,8 @@ func timelineHours(in []roads.TimelineHour) []TimelineHour {
 	for i, h := range in {
 		items := make([]TimelineJam, len(h.Items))
 		for k, j := range h.Items {
-			items[k] = TimelineJam{Kind: string(roads.KindJam), Headline: j.Headline, HeadlineBy: optional(j.HeadlineBy), Subtitle: j.Subtitle}
+			items[k] = TimelineJam{Kind: string(roads.KindJam), Headline: j.Headline, HeadlineBy: optional(j.HeadlineBy), Subtitle: j.Subtitle,
+				HeadlineTranslation: messageTranslation(j.HeadlineTranslation), SubtitleTranslation: messageTranslation(j.SubtitleTranslation)}
 		}
 		hours[i] = TimelineHour{Hour: h.Hour, Start: h.Start.UTC(), Reached: h.Reached, Observed: h.Observed, Jams: h.Jams, Items: items}
 	}

@@ -985,7 +985,8 @@
             ],
             "page": {
               "limit": 50,
-              "hasMore": false
+              "hasMore": false,
+              "nextCursor": null
             }
           },
           "links": {

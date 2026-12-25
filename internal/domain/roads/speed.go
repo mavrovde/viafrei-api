@@ -106,6 +106,9 @@ type SpeedQuery struct {
 	// rows of that Gemeinde that have no point (a street of a town's list)
 	// are read too, as the platform's place page reads its Gemeinde's.
 	AGS string
+	// Offset is how many official locations the pages before listed; the
+	// totals and OpenStreetMap's block are the same on every page.
+	Offset int
 }
 
 // SpeedAlongQuery asks for the published locations along the motorway Road

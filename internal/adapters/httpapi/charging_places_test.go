@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -245,5 +246,33 @@ func TestNearbyChargingByPlace(t *testing.T) {
 	}
 	if do(t, h, http.MethodGet, "/v1/nearby?at=52.52,13.405&categories=charging", bearer); f.gotNearby.ChargingByPlace {
 		t.Error("by place without charging_group")
+	}
+}
+
+// A price never stands without its fees: the point's own are told whole, and
+// the place's are those of its cheapest point.
+func TestAChargingPriceIsToldWithItsFees(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	rate, limit, from, at := 19.0, 12.0, 240, fixedNow
+	yes, no := true, false
+	cheap := &energy.Prices{PerKwh: &energy.Amount{Value: 0.52, Currency: "EUR", TaxIncluded: &yes, TaxRate: &rate}, PerSession: &energy.Amount{Value: 1.99, Currency: "EUR", TaxIncluded: &no}, UpdatedAt: &at,
+		Fees: []energy.TimeFee{{PerMinute: energy.Amount{Value: 0.1, Currency: "EUR"}, Cap: &limit, FromMin: &from, CountsFrom: energy.FeeFromChargeEnd, Hours: []energy.FeeHours{{From: "09:00", To: "22:00", Days: []string{"monday"}, Zone: energy.FeeUTC}},
+			Texts: []energy.FeeText{{Lang: "de", Text: "Blockiergebühr"}}, Translation: &translation.Result{State: translation.Done, Lang: "en", Text: "Blocking fee"}}}}
+	a := placesAnswer()
+	pts := a.Items[0].Members[0].Record.Points
+	pts[0].PricePerKwh, pts[0].Prices, pts[1].PricePerKwh, pts[1].Prices = fp(0.52), cheap, fp(0.79), &energy.Prices{PerKwh: &energy.Amount{Value: 0.79, Currency: "EUR"}}
+	f := everyAnswer()
+	f.chargePlaces = a
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/charging-options?at=52.52,13.405&group=place", bearer)
+	const want = `{"perKwh":{"amount":0.52,"currency":"EUR","tax":"included","taxRate":19},"perMinute":null,"perSession":{"amount":1.99,"currency":"EUR","tax":"excluded","taxRate":null},` +
+		`"timeFees":[{"perMinute":{"amount":0.1,"currency":"EUR","tax":"not_stated","taxRate":null},"capAmount":12,"fromMinute":240,"toMinute":null,"countsFrom":"end_of_charging",` +
+		`"hours":[{"from":"09:00","to":"22:00","days":["monday"],"zone":"utc"}],"validFrom":null,"validUntil":null,"texts":[{"language":"de","text":"Blockiergebühr"}],"textTranslation":`
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, `"priceWithFees":`+want) || !strings.Contains(body, `"prices":`+want) || !strings.Contains(body, `"text":"Blocking fee"`) {
+		t.Errorf("%d: %s", w.Code, body)
+	}
+	if n, m := strings.Count(body, `"pricesDiffer":true,"feesDiffer":true`), strings.Count(body, `"priceWithFees":null,"pricesDiffer":false,"feesDiffer":false`); n != 1 || m != 2 {
+		t.Errorf("%d places differ, %d without a price: %s", n, m, body)
 	}
 }

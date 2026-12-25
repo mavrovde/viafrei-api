@@ -399,6 +399,12 @@ nothing, so that family contributed nothing and neither side credits it.
   the published one, the house number with it, and ends before a word that
   names a client, a firm or a contact. The names are read for the listed rows
   alone, by the store's primary key.
+- **A city roadwork states the road beside it.** `workFacts` is what its
+  publisher gives of the width left, the weight and speed limits, the hours of
+  work, the ends of the stretch, the closed paths, the reason and its own page.
+  Which of a source's properties holds which is that source's registration
+  (`works` in its answers), so a further source needs no release. A 0 that stands
+  for "not stated", a value no road can have and a mere start page are left out.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that

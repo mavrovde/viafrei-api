@@ -248,6 +248,10 @@ func TestARegisterReadCutShortFails(t *testing.T) {
 			within := testBound
 			if fails {
 				within = 300 * time.Millisecond
+				// Opening a connection may take that long: one is open before.
+				if err := st.Read(bounded(t), func(context.Context, pgx.Tx) error { return nil }); err != nil {
+					t.Fatal(err)
+				}
 			}
 			ctx, cancel := context.WithTimeout(bounded(t), within)
 			defer cancel()

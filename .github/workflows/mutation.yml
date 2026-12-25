@@ -8,16 +8,15 @@
 # whose run was red. X.Y.Z mutates the packages that changed since the last
 # release and those that depend on them, X.Y.0 the ones that changed
 # (scripts/mutation.sh select), so no changed line is released without its
-# mutants. Once X.Y.0 is published, release.yml starts this workflow on its tag
-# for every in-scope package, as a manual run does for the chosen ref. That
-# release does not wait for it; the next one is refused while it is red,
-# unfinished or missing (scripts/full-run-green.sh, the plan's first step). It
+# mutants. Every in-scope package is mutated once a night
+# (mutation-nightly.yml): no release starts that run or waits for
+# it, and none goes on while the issue of a red one is open. It
 # fails below 70 % and on a stale equivalent entry. The report lists the counts and
 # every mutant not detected.
 #
 # The run is cut into parallel shards of about the same estimated cost, at most
-# ten at a time (release-checks.yml): mutgate cuts the scope into units, a package under a scope
-# root or, for a costly package, a group of its files or of one file's
+# ten at a time in a release (release-checks.yml) and eight at night: mutgate
+# cuts the scope into units, a package under a scope root or, for a costly package, a group of its files or of one file's
 # mutators, and deals them to the least number of shards that keeps each within
 # its budget (internal/testkit/mutgate/units.go and test/mutation/cost.tsv; the
 # units are disjoint, together every in-scope mutant, the shards none empty,
@@ -29,7 +28,6 @@ name: Mutation
 
 on:
   workflow_call:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -47,10 +45,7 @@ jobs:
   plan:
     name: Mutation plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read # the full run of the last X.Y.0
+    timeout-minutes: 15
     outputs:
       count: ${{ steps.select.outputs.count }}
       shards: ${{ steps.select.outputs.shards }}
@@ -62,14 +57,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: The full run after the last X.Y.0 is green
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: scripts/full-run-green.sh
       - id: select
-        name: What changed since the last release, or every package by hand and after X.Y.0
+        name: What changed since the last release, or every package at night and by hand
         run: |
           base=full own=()
           if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
@@ -92,10 +81,10 @@ jobs:
     needs: plan
     if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: ${{ github.event_name == 'pull_request' && 10 || 8 }}
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
@@ -132,7 +121,7 @@ jobs:
     needs: [plan, shards]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,87 @@
+# Every mutant, once a night (mutation.yml without a base), and by hand:
+#   gh workflow run mutation-nightly.yml --ref main
+# Nothing else runs them all: a pull request and a release judge the mutants of
+# what they change, and no release or tag starts this run or waits for it. A
+# release is refused while the issue of a red night is open, and when the newest
+# completed run on main is older than two days or ended without a word
+# (scripts/mutation-night.sh clear): before the first night, start one by hand.
+#   - A night on a commit that passed already is left out: main has not changed.
+#   - A red or cancelled night on main opens one issue, or comments it while it is open
+#     (scripts/mutation-night.sh).
+#   - The account's 20 jobs are shared by several repositories, so at most eight
+#     shards run at a time, and the nights follow one another in Berlin time:
+#     viafrei-database 00:37 (about 110 minutes), viafrei-mcp 03:17 (75),
+#     viafrei-api 05:17 (35), so one may begin 45 minutes late. Two crons, for
+#     GitHub counts in UTC; in the days between a change of the clocks and the
+#     next month they are an hour off.
+name: Mutation nightly
+
+on:
+  schedule:
+    - cron: "17 4 * 1-3,11,12 *" # UTC, November to March
+    - cron: "17 3 * 4-10 *" # UTC, April to October
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-nightly
+  cancel-in-progress: false
+
+jobs:
+  question:
+    name: Is there something new to judge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the earlier runs of this workflow
+    outputs:
+      run: ${{ steps.needed.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: needed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash # with pipefail
+        run: scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"
+
+  mutation:
+    name: Mutation
+    needs: question
+    if: needs.question.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutation.yml
+
+  report:
+    name: Report a red night
+    needs: [question, mutation]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.run == 'true' && needs.mutation.result != 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the jobs of this run, and its report
+      issues: write # one issue, or a comment in it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The report of the gate, when it got that far
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download "$GITHUB_RUN_ID" --name mutation-report --dir "$RUNNER_TEMP/report" || echo "::warning::the run has no report"
+      - name: One issue, or a comment in the open one
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ASSIGNEE: mavrovde
+          MILESTONE: 12
+          REPORT: ${{ runner.temp }}/report/mutation-report.md
+        run: scripts/mutation-night.sh report

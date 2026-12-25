@@ -105,7 +105,7 @@ try "a changed equivalent row selects its package" 0 "c"
 echo '# more' >>test/mutation/scope.tsv
 try "a changed scope is a full run" 0 "*"
 
-# X.Y.0: what changed itself; the full run after it has the rest.
+# X.Y.0: what changed itself; the nightly full run has the rest.
 OWN=own
 echo 'var X = 1' >>internal/domain/a/a.go
 echo '# more' >>test/mutation/scope.tsv

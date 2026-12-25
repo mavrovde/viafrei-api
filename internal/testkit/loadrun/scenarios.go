@@ -394,30 +394,80 @@ func spike(ctx context.Context, r *runner, o *outcome) {
 	r.classBudgets(o, tail)
 }
 
+// stressMeasures is how often the steps the throughput rule compares are
+// measured. One step on a machine shared with others can fall short for a reason
+// that is not the server's: the rule judges the median, and its 80 % stays.
+const stressMeasures = 3
+
+// rampStep is one rate of the stress ramp: what it answered 2xx a second, once
+// for each time it was measured.
+type rampStep struct {
+	rate   float64
+	served []float64
+}
+
+// median is the middle one of an odd number of measurements.
+func (s rampStep) median() float64 {
+	sorted := slices.Sorted(slices.Values(s.served))
+	return sorted[len(sorted)/2]
+}
+
+// throughput is the best step's median and the lowest one from the knee on.
+func throughput(steps []rampStep, knee int) (above, peak float64) {
+	above = steps[knee].median()
+	for i, s := range steps {
+		peak = max(peak, s.median())
+		if i >= knee {
+			above = min(above, s.median())
+		}
+	}
+	return above, peak
+}
+
 func stress(ctx context.Context, r *runner, o *outcome) {
-	knee, peak, above := -1, 0.0, 0.0
-	for rate, i := r.p.rate, 0; rate <= r.p.maxRate; rate, i = rate*2, i+1 {
+	drive := func(rate float64) ([]result, float64) {
 		rs := r.drive(ctx, rate, r.p.step, r.mix)
 		o.results = append(o.results, rs...)
-		served := float64(count(rs, ok)) / r.p.step.Seconds()
+		return rs, float64(count(rs, ok)) / r.p.step.Seconds()
+	}
+	knee, best := -1, 0
+	var steps []rampStep
+	for rate, i := r.p.rate, 0; rate <= r.p.maxRate; rate, i = rate*2, i+1 {
+		rs, served := drive(rate)
+		steps = append(steps, rampStep{rate, []float64{served}})
 		shed := count(rs, refused)
 		o.note("%.0f/s offered: %.0f/s answered 2xx, %d of %d refused", rate, served, shed, len(rs))
-		peak = max(peak, served)
-		if knee < 0 && float64(shed) >= 0.01*float64(len(rs)) {
-			knee, above = i, served
+		if served > steps[best].served[0] {
+			best = i
 		}
-		if knee >= 0 {
-			above = min(above, served)
-			if i > knee {
-				break // the knee plus one step of margin
-			}
+		if knee < 0 && float64(shed) >= 0.01*float64(len(rs)) {
+			knee = i
+		}
+		if knee >= 0 && i > knee {
+			break // the knee plus one step of margin
 		}
 	}
 	o.add(fmt.Sprintf("the knee is reached below %.0f/s", r.p.maxRate), knee >= 0, "first step refusing 1 %% or more: %d", knee)
 	if knee < 0 {
 		return
 	}
-	o.add("throughput stays flat above the knee: at least 80 % of the peak (NFR-CAP-003)", above >= 0.8*peak, "%.0f/s against a peak of %.0f/s", above, peak)
+	// The best step and those from the knee on again, in turns, so that a slow
+	// minute of the machine meets both sides of the comparison.
+	for range stressMeasures - 1 {
+		for i := range steps {
+			if i == best || i >= knee {
+				_, served := drive(steps[i].rate)
+				steps[i].served = append(steps[i].served, served)
+			}
+		}
+	}
+	for i, s := range steps {
+		if len(s.served) > 1 {
+			o.note("%.0f/s offered, measured %d times: %.0f/s answered 2xx", s.rate, len(steps[i].served), s.served)
+		}
+	}
+	above, peak := throughput(steps, knee)
+	o.add("throughput stays flat above the knee: at least 80 % of the peak (NFR-CAP-003)", above >= 0.8*peak, "%.0f/s against a peak of %.0f/s, medians of %d", above, peak, stressMeasures)
 	shed := took(o.results, refused)
 	p95 := percentile(shed, 0.95)
 	o.add("excess refused within 50 ms, p95 (NFR-CAP-003)", p95 <= r.fast, "p95 %s over %d refusals", p95.Round(time.Millisecond), len(shed))

@@ -137,8 +137,32 @@ func TestStressFindsTheKnee(t *testing.T) {
 	if c := checkNamed(t, o, "every refusal is 429"); !c.ok {
 		t.Errorf("refusals: %+v", c)
 	}
-	if len(o.notes) != 3 {
-		t.Errorf("stress stopped after %d steps, want the knee plus one: %q", len(o.notes), o.notes)
+	if len(o.notes) != 5 {
+		t.Errorf("stress noted %d lines, want three steps (the knee plus one) and the last two measured again: %q", len(o.notes), o.notes)
+	}
+	for _, n := range o.notes[3:] {
+		if !strings.Contains(n, "measured 3 times") {
+			t.Errorf("not measured three times: %q", n)
+		}
+	}
+}
+
+// The 80 % of NFR-CAP-003 are judged on medians: one slow measurement on a
+// shared machine is not a drop, two are, and one lucky one is no peak.
+func TestStressJudgesTheMedianOfThree(t *testing.T) {
+	req.Covers(t, "TST-007")
+	for name, c := range map[string]struct {
+		steps       []rampStep
+		above, peak float64
+	}{
+		"one slow measurement above the knee": {[]rampStep{{80, []float64{80}}, {320, []float64{320, 318, 321}}, {640, []float64{254, 310, 305}}}, 305, 320},
+		"two slow ones are a drop":            {[]rampStep{{80, []float64{80}}, {320, []float64{320, 318, 321}}, {640, []float64{254, 310, 250}}}, 254, 320},
+		"one lucky one is no peak":            {[]rampStep{{80, []float64{80}}, {320, []float64{400, 318, 321}}, {640, []float64{300, 310, 305}}}, 305, 321},
+		"a peak below the knee counts":        {[]rampStep{{80, []float64{500, 490, 495}}, {320, []float64{300, 318, 321}}, {640, []float64{300, 310, 305}}}, 305, 495},
+	} {
+		if above, peak := throughput(c.steps, 1); above != c.above || peak != c.peak {
+			t.Errorf("%s: %.0f against %.0f, want %.0f against %.0f", name, above, peak, c.above, c.peak)
+		}
 	}
 }
 

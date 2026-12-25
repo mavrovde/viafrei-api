@@ -95,7 +95,7 @@ keeps the report and its figures as an artifact whatever the outcome.
 |---|---|---|
 | `soak` | none | every answer 2xx; p95 and p99 per class within `test/load/budgets.tsv` (NFR-PERF-003); resident memory grows at most 10 % after warm-up; no connection left busy |
 | `spike` | four times design load | every refusal carries `Retry-After`; back to 2xx and within budget afterwards |
-| `stress` | a ramp doubling the rate past the knee | the knee is reached; throughput above it stays at least 80 % of the peak; refusals are `429` with `Retry-After` within 50 ms (NFR-CAP-003) |
+| `stress` | a ramp doubling the rate past the knee | the knee is reached; throughput above it stays at least 80 % of the peak, both the median of three measurements; refusals are `429` with `Retry-After` within 50 ms (NFR-CAP-003) |
 | `slow-storage` | latency beyond the deadline on every storage byte | `503 deadline-exhausted` by the deadline, or refused by the circuit breaker those failures open; 2xx after the repair |
 | `hanging-query` | every feature table locked | reads cut at the deadline; afterwards a run of requests without a poisoned connection |
 | `pool-exhausted` | every permit held, plus bursts | the admission refuses (`429 overloaded` with `Retry-After`), each refusal within the tier's `queue_max_wait` plus 50 ms (`-queue-max-wait`, default 400 ms); the 50 ms is the refusal path of NFR-CAP-003 (timer, `429`, the way back), measured at p95 17–31 ms, max 31 ms beyond `queue_max_wait` locally, and each run notes its own figures |

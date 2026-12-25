@@ -227,6 +227,9 @@ type Location struct {
 	// StateArea is the family of the Land area State was chosen by; empty
 	// when it was not.
 	StateArea string
+	// Withheld says that a source of these facts is held and was not read: a
+	// fact missing here may be held.
+	Withheld bool
 	// MayLieAbroad is the judgement that the position may lie outside
 	// Germany: no Land area covers it, or, with no Land area held, the
 	// platform's address scan (AbroadSectors). AbroadFamily is then the

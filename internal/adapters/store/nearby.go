@@ -53,7 +53,7 @@ func needWhere(need string, kinds []string) string {
 	}
 	where := `p.closed_at is null and p.geom is not null and p.name is not null
   and ` + of + `
-  and p.source_id = any((select $4::text[])::text[])
+  and ` + ofFamilies("osm_pois", "p", "(select $4::text[])::text[]") + `
   and st_dwithin(p.geom, ` + atPosition + `, (select $3::float8), false)`
 	if need == "money" {
 		where += `
@@ -117,7 +117,7 @@ select 'osm:' || o.osm_type || o.osm_id, coalesce(o.name, ''), st_y(o.geom::geom
        round(st_distance(o.geom, `+atPosition+`))::int, o.source_id
 from osm_pois o
 where o.closed_at is null and o.category = 'highway' and o.category_value = 'motorway_junction'
-  and o.source_id = any((select $4::text[])::text[])
+  and `+ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")+`
   and st_dwithin(o.geom, `+atPosition+`, (select $3::float8))
 order by st_distance(o.geom, `+atPosition+`), o.id
 limit (select $5::int8)`, "float8", "float8", "float8", "text[]", "int8")

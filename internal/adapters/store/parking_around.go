@@ -29,7 +29,7 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
                st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon, o.extract_date::text as extract_date
           from osm_pois o
          where o.closed_at is null and (o.category || '=' || o.category_value) in ('amenity=toilets', 'amenity=shower', 'amenity=restaurant', 'amenity=fast_food', 'amenity=cafe', 'shop=convenience', 'shop=kiosk', 'shop=supermarket', 'amenity=drinking_water')
-           and o.source_id = any((select $4::text[])::text[])
+           and `+ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")+`
            and st_dwithin(o.geom, st_setsrid(st_makepoint(s.lon, s.lat), 4326)::geography, s.radius)
       ) k
      order by k.amenity, k.metres, k.name
@@ -51,7 +51,7 @@ where o.closed_at is null
   and ((select $4::text) is null or o.name ~* (select $4::text))
   and o.name !~* (select $6::text)
   and (cardinality(array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')) = 0 or not (array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '') <@ array['private', 'no', 'customers', 'permit', 'residents', 'delivery', 'agricultural', 'forestry', 'military', 'emergency', 'employees', 'staff']::text[]))
-  and o.source_id = any((select $7::text[])::text[])
+  and `+ofFamilies("osm_pois", "o", "(select $7::text[])::text[]")+`
   and st_dwithin(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, (select $3::float8))
 order by distance_m asc, o.id asc
 limit (select $5::int8)`, "float8", "float8", "float8", "text", "int8", "text", "text[]")

@@ -116,7 +116,7 @@ const placesScope access.Scope = "places"
 
 // located is Location's description of a position without its
 // attribution: the answer (Meta.Partial set when a places family was
-// withheld), the families its facts name (facts) and its zone verdict
+// withheld, or could not be asked), the families its facts name (facts) and its zone verdict
 // names (zone), and the places families the key may read (permitted, which
 // Location names when no fact is found).
 type located struct {
@@ -181,7 +181,7 @@ func (s *Service) locate(ctx context.Context, reg []access.Terms, gate access.Ga
 	if err != nil {
 		return located{}, err
 	}
-	return located{answer: LocationAnswer{Location: v, Zone: zone, ZoneAnswer: zoneAnswer, Meta: Answer[struct{}]{Partial: partial}},
+	return located{answer: LocationAnswer{Location: v, Zone: zone, ZoneAnswer: zoneAnswer, Meta: Answer[struct{}]{Partial: partial || v.Withheld}},
 		facts: contributed, zone: zoneFams, permitted: slices.Clone(permitted)}, nil
 }
 

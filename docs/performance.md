@@ -404,6 +404,17 @@ analysed), so a gate can judge a full scan by the table's rows.
   of the others. So a share of plans over a limit is a re-planning only when
   a second window, later on the same connections, shows it again. A statement
   that really is planned at every call shows it there too.
+- **A nearest read asks for the table's source first.** A nearest-neighbour
+  read that keeps the rows of some sources walks its whole index when none of
+  them has a row there. That happened on prod on 2026-12-25, for 70 minutes: a
+  catalogue row took the addresses' source out of the list of sources, every
+  description of a position walked 19.6 million addresses to its deadline and
+  was answered with a 503. A table that one source fills is now asked for that
+  source before anything else (`ofFamilies`), and a walk for a place of a kind
+  ends at its reach. Without the source the reads take 0.1 to 0.3 ms, with it
+  1 to 7 ms (prod, warm, 2026-12-25). The description then answers what else it
+  has, with `meta.partial` true, and each read of the register logs an error
+  that names the source.
 - **The three that were planned at nearly every call.** Over their lives
   (2026-12-25, prod): `api_speed_official` 26,366 plans in 26,137 calls,
   `api_speed_osm` 23,194 in 22,993, `api_punctuality_snapshot_age` 61,590 in

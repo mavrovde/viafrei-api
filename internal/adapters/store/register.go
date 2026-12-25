@@ -472,6 +472,9 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 		if err := s.readRowKinds(ctx, tx, items); err != nil {
 			return nil, err
 		}
+		if err := s.readUnlisted(ctx, tx); err != nil {
+			return nil, err
+		}
 		if err := s.readAnswers(ctx, tx, items, changed); err != nil {
 			return nil, err
 		}

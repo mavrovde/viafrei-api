@@ -81,6 +81,15 @@ func TestLocation(t *testing.T) {
 	if err != nil || a.Address == nil || a.Municipality != nil || !a.Meta.At.Equal(now) || a.Zone != nil || !slices.Equal(names(a.Meta.Families), []string{"f1"}) {
 		t.Errorf("answer %+v %v", a, err)
 	}
+	// a source that is held and could not be asked makes the answer a partial one, of what else there is
+	both := key("consumer", []access.Scope{"places"}, "f1", "f2")
+	unread := v
+	unread.Withheld = true
+	before, err := locationService(&locationFake{v: v}).Location(context.Background(), both, places.LocationQuery{})
+	after, err2 := locationService(&locationFake{v: unread}).Location(context.Background(), both, places.LocationQuery{})
+	if err != nil || err2 != nil || before.Meta.Partial || !after.Meta.Partial || after.District == nil {
+		t.Errorf("partial %v, then %v: %v %v", before.Meta.Partial, after.Meta.Partial, err, err2)
+	}
 	// nothing found: the places families consulted are named
 	if a, err := locationService(&locationFake{}).Location(context.Background(), full, places.LocationQuery{}); err != nil || !slices.Equal(names(a.Meta.Families), []string{"f1"}) {
 		t.Errorf("empty answer %+v %v", a, err)

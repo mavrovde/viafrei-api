@@ -267,7 +267,7 @@ with cand as materialized (
     and exists (select 1 from osm_boundary_de de_b where st_covers(de_b.geom, p.geom::geometry))
     and p.name !~* '(propan|fl(ü|ue)ssiggas(handel|vertrieb)|gashandel|gasflaschen)'
     and st_dwithin(p.geom, `+atPosition+`, (select $3::float8))
-    and p.source_id = any((select $4::text[])::text[])
+    and `+ofFamilies("osm_pois", "p", "(select $4::text[])::text[]")+`
     and ((select $6::text) is null or coalesce(p.brand, '') ilike '%' || (select $6::text) || '%' or p.name ilike '%' || (select $6::text) || '%')
     and ((select $7::text) is null or p.name ilike '%' || (select $7::text) || '%' or coalesce(p.brand, '') ilike '%' || (select $7::text) || '%')
   order by p.geom <-> `+atPosition+`

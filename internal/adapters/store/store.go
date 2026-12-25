@@ -162,6 +162,9 @@ type Store struct {
 	// rowsUnread whether a table of the kinds of rows was not at the last
 	// read (readRowKinds).
 	regRead, rowsUnread atomic.Bool
+	// unlisted is whether a source of the places was missing from the list of
+	// sources at the last read of the register (readUnlisted).
+	unlisted atomic.Bool
 	// answersUse is the set last handed to useAnswers, answersLost whether
 	// the last read found the sources' answers lost (AnswersStated), and
 	// answersMin the least share of the sources, in percent, that state them

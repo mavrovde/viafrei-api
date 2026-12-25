@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.29.0](https://github.com/mavrovde/viafrei-api/compare/v2.28.0...v2.29.0) (2026-12-25)
+
+
+### Added
+
+* viafrei-translator as the source of translations, off by default; the motorway context measures only what is near ([#579](https://github.com/mavrovde/viafrei-api/issues/579)) ([e75039b](https://github.com/mavrovde/viafrei-api/commit/e75039bd2a56ba55cf21a5d5e395d0fdcf804574))
+
 ## [2.28.0](https://github.com/mavrovde/viafrei-api/compare/v2.27.0...v2.28.0) (2026-12-25)
 
 

@@ -438,3 +438,40 @@ analysed), so a gate can judge a full scan by the table's rows.
   parameters are read opaque and drifted plans are renewed
   (`db.plan_history_check`), so nothing plans a settled statement again but
   a new analysis of a table it reads.
+
+### The plan check
+
+`viafrei-api plan-check` judges one answer of `GET /v1/ops/statements`: each
+statement's plans, scans, temporary blocks and time per call. It reads no
+database and asks nothing of the network. The rules are in the package
+documentation of `internal/plancheck`; the list it judges by,
+`internal/plancheck/statements.json`, is in the binary, so a release carries
+the list of its own statements and refuses (exit 2) a read of another version.
+
+```sh
+docker run --rm -i --network none --platform linux/amd64 \
+  ghcr.io/mavrovde/viafrei-api@sha256:DIGEST \
+  plan-check -api-version vX.Y.Z -window 300 < read.json
+```
+
+| Exit | Meaning |
+|---|---|
+| 0 | every statement is inside the rules |
+| 1 | at least one is not: a line `✗ PATH STATEMENT: …` for each |
+| 2 | could not check: a wrong flag, another version, a read that is short, idle or of another form, or a statement that cannot be judged (`? PATH STATEMENT: …`) |
+
+The list holds every named statement and every operation that can run it.
+`make generate` writes it from the code (`internal/plancheck/planlist`), and
+CI is red when a statement has no entry or its text changed and its entry did
+not. The rest is a decision, written into the entry by hand:
+
+- A changed text keeps the budget of the text before. If it is right that it
+  costs more, say why in the entry's `remeasure`: the limit of the
+  operation's latency class then holds until production has measured it.
+- A statement that replaces others names them in `successor` (`replaces`,
+  `basis`) before `make generate`, and carries the lowest budget they had.
+- `go run ./internal/plancheck/planlist -read read.json` takes the figures of
+  statements that are new, changed or to be measured again from a read of
+  production; one whose text is the same keeps the figures it has.
+- A large scan is accepted in `acceptedScans` only with what production's
+  `EXPLAIN (ANALYZE, BUFFERS)` showed.

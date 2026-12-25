@@ -8,6 +8,9 @@
 //	viafrei-api config show        print the effective configuration, secrets hidden
 //	viafrei-api config docs        print the configuration reference (docs/configuration.md)
 //	viafrei-api openapi            print the OpenAPI document (api/openapi.json)
+//	viafrei-api plan-check -api-version vX.Y.Z [-read FILE] [-window S]
+//	                               judge the statements' plans and time on an answer of GET /v1/ops/statements
+//	                               (0 green, 1 red, 2 could not check; docs/performance.md)
 //	viafrei-api version            print the build's version facts
 //	viafrei-api keys COMMAND       the operator's key tool (plan, issue, rotate, revoke, move, accept, prune)
 //	viafrei-api console COMMAND    the owner console's passkeys (enrol, passkeys, remove)
@@ -46,6 +49,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/invariant"
+	"github.com/mavrovde/viafrei-api/internal/plancheck"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/consolecli"
 	"github.com/mavrovde/viafrei-api/internal/runtime/keyscli"
@@ -77,11 +81,13 @@ func run(args, environ []string, stdout, stderr io.Writer) int {
 		return keysCmd(args, environ, stdout, stderr)
 	case "console":
 		return consoleCmd(args, environ, stdout, stderr)
+	case "plan-check":
+		return plancheck.Command(args, buildinfo.Get().Version, plancheck.Embedded(), os.Stdin, stdout, stderr)
 	case "version":
 		_ = json.NewEncoder(stdout).Encode(buildinfo.Get())
 		return 0
 	default:
-		fmt.Fprintf(stderr, "unknown command %q; known: serve, healthcheck, meta-check, config {check,show,docs}, openapi, keys, console, version\n", cmd)
+		fmt.Fprintf(stderr, "unknown command %q; known: serve, healthcheck, meta-check, config {check,show,docs}, openapi, keys, console, plan-check, version\n", cmd)
 		return 2
 	}
 }

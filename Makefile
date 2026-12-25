@@ -50,12 +50,13 @@ openapi-lint: ## Spectral over api/openapi.json, as CI runs it: a warning fails,
 
 local-round: lint openapi-lint check-generated test coverage ## The full local round before a push: what the CI jobs check
 
-generate: ## Regenerate docs/configuration.md and api/openapi.json
+generate: ## Regenerate docs/configuration.md, api/openapi.json and the plan check's statement list
 	$(GO) run ./cmd/viafrei-api config docs > docs/configuration.md
 	$(GO) run ./cmd/viafrei-api openapi > api/openapi.json
+	$(GO) run ./internal/plancheck/planlist
 
 check-generated: generate ## Fail when a generated file differs from the committed one
-	git diff --exit-code -- docs/configuration.md api/openapi.json
+	git diff --exit-code -- docs/configuration.md api/openapi.json internal/plancheck/statements.json
 
 SITE ?= site
 

@@ -12,7 +12,7 @@ import (
 // LorryInput is the input of listLorryRules.
 type LorryInput struct {
 	Vehicle string `query:"vehicle" required:"true" enum:"lorry,long_lorry" example:"long_lorry" doc:"lorry: the height, weight, width and lorry-ban restrictions and the lorry priority routes around the position, where a publisher holds them. long_lorry: the long-lorry positive network, on the road or around the position."`
-	Road    string `query:"road" maxLength:"6" pattern:"^[AaBb] ?[0-9]{1,4}$" example:"A7" doc:"With long_lorry: the road whose network rows are asked for (is the road in the long-lorry network)."`
+	Road    string `query:"road" maxLength:"6" pattern:"^[AaBb] ?[0-9]{1,4}$" example:"A7" doc:"With long_lorry: the road whose network rows are asked for (is the road in the long-lorry network). With lorry and without a position, only the cities' own files can answer: the networks of NRW, Frankfurt RheinMain and Bremen are published without road numbers, so an empty list is no all-clear; ask by position."`
 	At      string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"51.2,6.98" doc:"A position: lat,lon. Give road or at."`
 	RadiusM int    `query:"radius_m" minimum:"100" maximum:"50000" doc:"The radius around at in metres; default 5000 for lorry, 25000 for long_lorry (the platform's reach)."`
 	Limit   int    `query:"limit" minimum:"1" maximum:"100" doc:"Most rows; default pagination.default_limit."`

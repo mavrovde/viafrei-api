@@ -12,3 +12,4 @@ internal/adapters/httpapi	auth.go,key.go,limits.go	the key check at the edge, th
 internal/app/admission	*	the priority admission in front of storage: permits, tiers, reservations, aging, early refusal (#8)
 internal/app/ratelimit	*	the per-address and per-key buckets and the quota windows (#8)
 internal/app/metering	*	the usage counts per key, hour and operation and their batched write (#8)
+internal/plancheck	judge.go,list.go,read.go,command.go	the plan check of a deployment: its rules, budgets, strict reads and exits (#581)

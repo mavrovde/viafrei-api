@@ -72,7 +72,8 @@ pt as (select st_x(st_pointonsurface(geom::geometry)) lon, st_y(st_pointonsurfac
        union select null, null),
 rd as (select distinct upper(replace(road, ' ', '')) r from public.lorry_long_network_live where road is not null union select '')
 select v.fs, rd.r, l.l, pt.lon, pt.lat, 5000::float8, 50 from fam, pt, rd,
-  (values ('long_lorry'), ('other')) l(l), lateral (values (fam.f), ('{}'::text[])) v(fs)`,
+  (values ('long_lorry'), ('other')) l(l), lateral (values (fam.f), ('{}'::text[])) v(fs)
+where pt.lon is not null or rd.r <> ''`, // the operation refuses a question without a position and a road
 		"api_poi_match": `with fam as (select array_agg(distinct source_id) f from public.osm_pois),
 q as (select distinct x.q, place_norm t, st_x(geom::geometry) lon, st_y(geom::geometry) lat, category c from public.osm_pois,
   lateral (values (left(name_norm, 4)), (left(name_norm, 2)), (left(lower(brand), 3))) x(q) where name_norm is not null and x.q is not null)

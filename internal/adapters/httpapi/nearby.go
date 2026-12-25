@@ -201,7 +201,7 @@ func registerNearby(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := features.NearbyQuery{At: places.NearbyQuery{At: in.point, RadiusM: in.RadiusM}, Categories: nearbyCategories(in.Categories),
-			FuelWindow: s.cfg.Fuel.PriceCurrent, ChargingByPlace: in.ChargingGroup == groupPlace}
+			FuelWindow: s.cfg.Fuel.PriceCurrent, FuelFresh: s.cfg.Fuel.PriceFresh, ChargingByPlace: in.ChargingGroup == groupPlace}
 		if q.At.RadiusM == 0 {
 			q.At.RadiusM = nearbyDefaultRadiusM
 		}

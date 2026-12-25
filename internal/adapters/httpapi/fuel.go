@@ -48,7 +48,7 @@ type FuelInput struct {
 	OpenNow  bool   `query:"open_now" doc:"Only stations reported open now; meta.query counts those left out as closed and as of unknown state."`
 	OpenAt   string `query:"open_at" maxLength:"16" pattern:"^([0-9]{4}-[0-9]{2}-[0-9]{2}[T ])?[0-9]{1,2}:[0-9]{2}$" example:"23:30" doc:"Only stations whose published opening hours have them open at that time in Germany (Europe/Berlin): 23:30 is the next time the clock shows 23:30, 2026-09-30 06:15 that date and time. Not with open_now. A station whose hours are unknown or unreadable is counted in meta.query.droppedUnknown, never guessed open."`
 	WholeDay bool   `query:"whole_day" doc:"Only stations the provider flags as open around the clock; meta.query.droppedNotWholeDay counts the others."`
-	Sort     string `query:"sort" enum:"distance,price,name" doc:"distance (default, nearest first), price (every current price cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it)."`
+	Sort     string `query:"sort" enum:"distance,price,name" doc:"distance (default, nearest first), price (the prices current is true for cheapest first, then those of the last 24 hours cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it)."`
 	Limit    int    `query:"limit" minimum:"1" maximum:"25" doc:"Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond)."`
 }
 
@@ -86,7 +86,7 @@ type FuelPrice struct {
 	PriceEur        float64   `json:"priceEur" doc:"Euro per litre, three decimals."`
 	ReportedAt      time.Time `json:"reportedAt" doc:"When the price was reported."`
 	ReportedAtLocal string    `json:"reportedAtLocal" format:"date-time" doc:"reportedAt in Europe/Berlin time."`
-	Current         bool      `json:"current" doc:"True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Ranking by price uses fuel.price_current (24 hours): an older price is the last known one, never ranked."`
+	Current         bool      `json:"current" doc:"True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices reported inside fuel.price_current (24 hours); an older price is the last known one, never ranked."`
 }
 
 // FuelStation is a filling station of an answer.

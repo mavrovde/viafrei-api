@@ -55,7 +55,8 @@ func TestNearbyAnswer(t *testing.T) {
 			t.Errorf("no %s in %s", want, body)
 		}
 	}
-	if !slices.Equal(f.gotNearby.Categories, []string{"fuel", "police", "toilets", "food"}) || f.gotNearby.At.RadiusM != 5000 {
+	if !slices.Equal(f.gotNearby.Categories, []string{"fuel", "police", "toilets", "food"}) || f.gotNearby.At.RadiusM != 5000 ||
+		f.gotNearby.FuelWindow != config.Defaults().Fuel.PriceCurrent || f.gotNearby.FuelFresh != config.Defaults().Fuel.PriceFresh {
 		t.Errorf("asked %+v", f.gotNearby)
 	}
 	// The nearby answer states a parking site as the platform states it:

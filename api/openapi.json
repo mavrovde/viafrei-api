@@ -8883,7 +8883,7 @@
         "additionalProperties": false,
         "properties": {
           "current": {
-            "description": "True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Ranking by price uses fuel.price_current (24 hours): an older price is the last known one, never ranked.",
+            "description": "True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices reported inside fuel.price_current (24 hours); an older price is the last known one, never ranked.",
             "type": "boolean"
           },
           "fuel": {
@@ -33089,12 +33089,12 @@
             }
           },
           {
-            "description": "distance (default, nearest first), price (every current price cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
+            "description": "distance (default, nearest first), price (the prices current is true for cheapest first, then those of the last 24 hours cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
             "explode": false,
             "in": "query",
             "name": "sort",
             "schema": {
-              "description": "distance (default, nearest first), price (every current price cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
+              "description": "distance (default, nearest first), price (the prices current is true for cheapest first, then those of the last 24 hours cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
               "enum": [
                 "distance",
                 "price",

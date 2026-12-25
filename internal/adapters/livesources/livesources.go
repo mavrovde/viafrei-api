@@ -72,8 +72,9 @@ const Enabled = "enabled"
 type Source struct {
 	ID     string `json:"id"`
 	Status string `json:"status"`
-	// Subject is the JSON Schema of the source's subject object.
-	Subject    *huma.Schema `json:"subject"`
+	// Subject is the JSON Schema of the source's subject object, read from
+	// its text by Parse.
+	Subject    *huma.Schema `json:"-"`
 	SubjectKey KeyRule      `json:"subject_key"`
 	// FreshnessS is how long a settled refresh answers a new ask with no
 	// new refresh, in seconds; 0 for never.
@@ -125,6 +126,15 @@ func Parse(raw []byte) (*Registry, error) {
 	for i, s := range rf.Sources {
 		if err := keywords(s.Subject, "subject"); err != nil {
 			return nil, fmt.Errorf("livesources: sources[%d]: %w", i, err)
+		}
+		// Each schema into a value of its own: a subject stated twice would
+		// be read into the first one's half-read rest, which panics on a
+		// pattern that was refused there.
+		if s.Subject == nil {
+			continue // refused below
+		}
+		if err := json.Unmarshal(s.Subject, &f.Sources[i].Subject); err != nil {
+			return nil, fmt.Errorf("livesources: sources[%d]: subject: %w", i, err)
 		}
 	}
 	out := map[string]Source{}

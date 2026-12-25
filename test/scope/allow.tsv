@@ -97,6 +97,8 @@ denylist	internal/adapters/store/border.go	-	owner decision 2026-11-23: the stor
 denylist	internal/adapters/store/location_c_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/locked.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/lookup.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/frozen_roads_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/testdata/frozen/api_states_near.sql	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this former text of one, kept to compare its answers with, names those tables
 denylist	internal/adapters/store/lorry.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/named_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/national.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

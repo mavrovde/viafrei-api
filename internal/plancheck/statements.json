@@ -413,7 +413,7 @@
 "api_state_placed": {"text":"cb5a9706a095a170","queryId":"2039157649485596868","meanMs":15.1337,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
 "api_state_situations": {"text":"045e3db79bfe735b","queryId":"2283675830286701953","meanMs":160.2554,"enough":true,"from":"2026-12-25T10:15:13.269942135Z","cap":{"maxMs":411,"basis":"viafrei-api 2.24.0's budget, kept: 2.26.0 changed the statement's text, which measured 153.0 ms per call (2026-12-25), and a release does not raise a budget"}},
 "api_state_warnings": {"text":"f1253a324be2f300","queryId":"9130198300063816942","meanMs":18.6469,"from":"2026-12-24T09:27:26.280120301Z"},
-"api_states_near": {"text":"be6b94b11360a85d","queryId":"2731699701747927022","meanMs":4.7652,"enough":true,"from":"2026-12-20T08:53:20Z"},
+"api_states_near": {"text":"c920511156b32b23","queryId":"2731699701747927022","meanMs":4.7652,"enough":true,"from":"2026-12-20T08:53:20Z"},
 "api_states_road": {"text":"a7e1ca9f272a244c","queryId":"-5919149715683270473","meanMs":9.099,"enough":true,"from":"2026-12-20T08:53:20Z"},
 "api_states_road_stretch": {"text":"d8d4067477812d72","queryId":"782407901024362343","meanMs":1.1463,"enough":true,"from":"2026-12-20T08:53:20Z"},
 "api_states_state": {"text":"c977065de72ed677","queryId":"-6122319818329612831","meanMs":0.0116,"enough":true,"from":"2026-12-20T08:53:20Z"},

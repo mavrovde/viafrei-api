@@ -741,7 +741,10 @@ from (`+junctions+`) j`, types...)
 // The Länder of a scope. On a road those of its junctions (a motorway
 // point's reference is A and digits, as written, its canonical form); near a
 // point those of the junctions within $3 metres of ($2, $1), else that of the
-// nearest junction; in a state the state itself, or for de every Land of
+// junction nearest on the plane, in degrees (looked for no farther than the
+// one nearest in metres lies on the plane: a degree is nowhere longer than
+// 112 000 metres, so none nearer on the plane lies outside; without it every
+// junction of the country was sorted); in a state the state itself, or for de every Land of
 // the region register. A junction's Land is the platform's
 // (contract_junction_land: the Land of the nearest municipality).
 var (
@@ -757,6 +760,10 @@ near as (select contract_junction_land(t.geom) state_code from tmc_locations t, 
 select state_code from near
 union all
 select (select contract_junction_land(t.geom) from tmc_locations t, here where `+motorwayJunctions+`
+          and st_dwithin(t.geom::geometry(Point,4326)::geography, here.g::geography, (
+            select n.reach from here h cross join lateral (
+              select 1 + 112000 * (k.geom::geometry(Point,4326) <-> h.g) reach from tmc_locations k where `+strings.ReplaceAll(motorwayJunctions, "t.", "k.")+`
+              order by k.geom::geometry(Point,4326)::geography <-> h.g::geography limit 1) n))
         order by t.geom::geometry(Point,4326) <-> here.g, t.cid || ':' || t.tabcd || ':' || t.lcd limit 1)
 where not exists (select 1 from near)`, "float8", "float8", "float8")
 	statesInState = named("api_states_state", `select case when (select $1::text) = 'de'

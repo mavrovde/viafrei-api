@@ -190,6 +190,11 @@ func TestCrossFieldRules(t *testing.T) {
 	)
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=450ms", "VFAPI_COMPOSE_ALONG_PART_DEADLINE=900ms", "VFAPI_COMPOSE_CARDS_TIME_MIN=951ms"}})
 	assertRefused(t, err, "compose.cards_time_min: 951ms is longer than deadline.request minus deadline.reserve")
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_FUEL_PRICE_FRESH=2h", "VFAPI_FUEL_PRICE_CURRENT=1h"}})
+	assertRefused(t, err, "fuel.price_fresh: 2h0m0s is longer than fuel.price_current 1h0m0s")
+	if _, err = config.Load(config.Options{Environ: []string{"VFAPI_FUEL_PRICE_FRESH=1h", "VFAPI_FUEL_PRICE_CURRENT=1h"}}); err != nil {
+		t.Errorf("a price as long fresh as current: %v", err)
+	}
 	// A call begun at the end of an ask ends before the row's transaction
 	// does (#105 E1): each key within its bounds, the two together not.
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_TRANSLATION_ASK_TIME=8200ms"}})

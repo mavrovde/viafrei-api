@@ -699,6 +699,7 @@ func TestAWorkAnswersItsSections(t *testing.T) {
 	}
 	work.Sections = []roads.Situation{section("1", new(1), new(1), new(761)), section("2", nil, nil, nil)}
 	work.Sections[1].WorkFacts = &roads.WorkFacts{MaxWeightT: new(7.5)}
+	work.Sections[1].Works = []roads.WorksParty{{Role: roads.WorksClient, Name: "Stadtwerke", Kind: roads.WorksCompany}}
 	alone := closure()
 	f.conditions.Items = []roads.Situation{work, alone}
 	cfg := config.Defaults()
@@ -720,7 +721,8 @@ func TestAWorkAnswersItsSections(t *testing.T) {
 		t.Errorf("the first section: %v", a)
 	}
 	facts, _ := b["workFacts"].(map[string]any)
-	if lanes, ok := b["lanes"]; !ok || lanes != nil || b["lengthM"] != nil || facts["maxWeightT"] != 7.5 {
+	if lanes, ok := b["lanes"]; !ok || lanes != nil || b["lengthM"] != nil || facts["maxWeightT"] != 7.5 || a["works"] != nil ||
+		!reflect.DeepEqual(b["works"], []any{map[string]any{"role": "client", "name": "Stadtwerke", "kind": "company"}}) {
 		t.Errorf("the second section: %v", b)
 	}
 	other, _ := sits[1].(map[string]any)

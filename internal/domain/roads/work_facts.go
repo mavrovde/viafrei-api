@@ -118,9 +118,9 @@ func (s *Situation) StateWork(w PublishedWork) {
 }
 
 // AddSection adds v, a section of the city roadwork s (s's own row or
-// another), and the parties its row names: s names every one of them once,
-// and is as new as the newest of its sections.
-func (s *Situation) AddSection(v Situation, names map[string]*string) {
+// another), with the parties its own row names: s names every one of them
+// once, and is as new as the newest of its sections.
+func (s *Situation) AddSection(v Situation) {
 	s.Sections = append(s.Sections, v)
 	if v.UpdatedAt.After(s.UpdatedAt) {
 		s.UpdatedAt = v.UpdatedAt
@@ -128,9 +128,8 @@ func (s *Situation) AddSection(v Situation, names map[string]*string) {
 	if v.ID == s.ID {
 		return
 	}
-	parties, unlisted := WorksParties(names)
-	s.WorksUnlisted += unlisted
-	for _, p := range parties {
+	s.WorksUnlisted += v.WorksUnlisted
+	for _, p := range v.Works {
 		if !slices.Contains(s.Works, p) {
 			s.Works = append(s.Works, p)
 		}

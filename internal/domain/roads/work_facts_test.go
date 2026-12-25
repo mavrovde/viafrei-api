@@ -102,15 +102,20 @@ func TestAWorkKeepsEverySection(t *testing.T) {
 	if len(parties) != 1 {
 		t.Fatalf("parties %+v", parties)
 	}
+	section := func(id string, at time.Time, l ...string) roads.Situation {
+		v := roads.Situation{ID: "roadworks:a:" + id, UpdatedAt: at}
+		v.Works, v.WorksUnlisted = roads.WorksParties(names(l...))
+		return v
+	}
 	s := roads.Situation{ID: "roadworks:a:1", UpdatedAt: t0, Works: slices.Clone(parties)}
-	s.AddSection(roads.Situation{ID: "roadworks:a:1", UpdatedAt: t0}, names("DB Regio AG"))
-	s.AddSection(roads.Situation{ID: "roadworks:a:2", UpdatedAt: t0.Add(time.Hour)}, names("DB Regio AG", "A name on no list"))
-	s.AddSection(roads.Situation{ID: "roadworks:a:3", UpdatedAt: t0.Add(-time.Hour)}, nil)
+	s.AddSection(section("1", t0, "DB Regio AG"))
+	s.AddSection(section("2", t0.Add(time.Hour), "DB Regio AG", "A name on no list"))
+	s.AddSection(section("3", t0.Add(-time.Hour)))
 	if len(s.Sections) != 3 || s.Sections[1].ID != "roadworks:a:2" || !s.UpdatedAt.Equal(t0.Add(time.Hour)) || !slices.Equal(s.Works, parties) || s.WorksUnlisted != 1 {
 		t.Errorf("%+v", s)
 	}
 	bare := roads.Situation{ID: "roadworks:a:1"}
-	bare.AddSection(roads.Situation{ID: "roadworks:a:2"}, names("DB Regio AG"))
+	bare.AddSection(section("2", t0, "DB Regio AG"))
 	if !slices.Equal(bare.Works, parties) {
 		t.Errorf("a party another section names: %+v", bare.Works)
 	}

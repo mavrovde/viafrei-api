@@ -382,6 +382,11 @@ func crossField(c *Config) Errors {
 	if c.Compose.CardsTimeMin > c.Deadline.Request-c.Deadline.Reserve {
 		out = append(out, fmt.Sprintf("compose.cards_time_min: %s is longer than deadline.request minus deadline.reserve", c.Compose.CardsTimeMin))
 	}
+	// A price is ranked first while it is fresh and at all while it is
+	// current: a fresh one that is not current would be neither.
+	if c.Fuel.PriceFresh > c.Fuel.PriceCurrent {
+		out = append(out, fmt.Sprintf("fuel.price_fresh: %s is longer than fuel.price_current %s", c.Fuel.PriceFresh, c.Fuel.PriceCurrent))
+	}
 	out = append(out, crossFieldAuth(c)...)
 	out = append(out, crossFieldCache(c)...)
 	out = append(out, crossFieldBudget(c)...)

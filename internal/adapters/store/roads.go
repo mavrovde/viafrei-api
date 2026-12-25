@@ -1015,7 +1015,7 @@ func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 		s.StateWork(*work)
 	}
 	for _, p := range parts {
-		s.AddSection(p.situation(s), p.Parties)
+		s.AddSection(p.situation(s))
 	}
 	c.situation = s
 	return c, err
@@ -1038,6 +1038,7 @@ func (p storedSection) situation(of roads.Situation) roads.Situation {
 	v := roads.Situation{ID: p.ID, Family: of.Family, OriginKey: p.Key, Kind: roads.MapKind(p.Kind), Severity: roads.MapSeverity(p.Severity),
 		Location: &geo.Point{Lat: p.Lat, Lon: p.Lon}, From: p.From, Until: p.Until, UpdatedAt: p.Updated, DistanceM: &p.Distance,
 		Description: of.Description, PlaceText: roads.WorksPlace(p.Place)}
+	v.Works, v.WorksUnlisted = roads.WorksParties(p.Parties)
 	v.StateWork(p.Work)
 	return v
 }
@@ -1490,7 +1491,7 @@ func areaCityRows(rel, more string) string {
 // ordered as one list. A work of domain that a situation of the others states
 // too (domainTwins) is listed once, as the stricter of the two, which carries
 // the other's family (x4) so both are credited. The sections of one work are
-// listed and counted as one (workSections), with each section beside it
+// listed and counted as one (workGroups), with each section beside it
 // (worksListed). A city roadwork carries its
 // place words (x5) and, for the rows listed alone, its parties
 // (worksListed). The city rows measure to the asked point themselves:
@@ -1516,7 +1517,8 @@ told as (
   select `+eventRow+`, e.dist, e.reach from listed e where not exists (select from twins t where t.twin = e.event_id and t.stricter)
   union all
   select `+eventRow+`, e.dist, e.reach from works e where not exists (select from twins t where t.work = e.event_id and not t.stricter)),
-parts as materialized (`+workSections+`),
+groups as materialized (`+workGroups+`),
+parts as materialized (select `+eventRow+`, e.dist, coalesce(g.stands, e.event_id) stands, coalesce(g.sections, 1) sections from told e left join groups g using (event_id)),
 several as materialized (select e.event_id, e.source_ref, e.event_kind, e.severity, e.location, e.shown_from, e.valid_to, e.changed_at, e.origin_key, e.place_text, e.dist, e.stands
   from parts e where e.sections > 1),
 answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_id)

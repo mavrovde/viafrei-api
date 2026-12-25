@@ -125,7 +125,7 @@ where not coalesce(k.excluded, false))`
 // family c2, its publisher's key c24) that its own row alone holds, read by
 // its primary key: its parties (partiesOf), what it states of the works
 // (statedOf) and, when it stands for several sections of one work
-// (workSections), each of them with its own.
+// (workGroups), each of them with its own.
 var worksListed = `,
        ` + partiesOf + `,
        ` + statedOf + `,
@@ -162,30 +162,33 @@ var statedOf = `case when starts_with(s.c1, 'roadworks:') then coalesce(
                     and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
                   order by w.external_id limit 1)) end`
 
-// oneWork is what the sections of one work share: a publisher that draws a
-// work in several sections, or each direction of the road apart, repeats its
-// words on every one of them. They are its source, road, title and words;
-// where the publisher gives no road, its place too.
-const oneWork = `e.source_ref, e.road_ref, e.headline, e.description, case when e.road_ref is null then e.place_text end`
+// oneWork is what the sections of one work share, as one key: a publisher
+// that draws a work in several sections, or each direction of the road apart,
+// repeats its words on every one of them. They are its source, road, title
+// and words; where the publisher gives no road, its place too. A row in force
+// at $2 and one still to come are never one work: a list with a window ahead
+// would tell the one as the other.
+const oneWork = `md5(row(e.source_ref, e.road_ref, e.headline, e.description, case when e.road_ref is null then e.place_text end,
+                            coalesce(e.shown_from > $2::timestamptz, false))::text)`
 
-// workSections are the situations told, each with the city roadwork it is a
-// section of (stands: the gravest of its sections, then the nearest) and how
-// many sections that has. Two are sections of one work when they say the same
-// (oneWork) and lie, by a chain of such sections, at most $24 metres apart:
-// the same words farther off are another work. A row that names neither words
-// nor a road or place stands for itself, as every other situation does, and
-// all do when $24 is 0. The distance is measured in UTM zone 32N, whose scale
-// is off by about a thousandth in Germany.
-var workSections = `
-  select ` + eventRow + `, e.dist, first_value(e.event_id) over (partition by ` + oneWork + `, e.cluster
-                                            order by coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id) stands,
-         count(*) over (partition by ` + oneWork + `, e.cluster) sections
-  from (select ` + eventRow + `, e.dist, case when e.sectioned then 'near ' || st_clusterdbscan(case when e.sectioned then st_transform(e.reach, 25832) end, $24::float8, 1)
-                                                       over (partition by e.sectioned, ` + oneWork + `)
-                         else e.event_id end cluster
-        from (select ` + eventRow + `, e.dist, e.reach, $24::float8 > 0 and starts_with(e.event_id, 'roadworks:') and e.reach is not null and e.description is not null
-                          and coalesce(e.road_ref, e.place_text) is not null sectioned
-              from told e) e) e`
+// workGroups are the city roadworks told that others say the same of
+// (oneWork), each with the one that stands for its work (stands: the gravest
+// of its sections, then the nearest) and how many sections that has. Two are
+// sections of one work when they lie, by a chain of such sections, at most
+// $24 metres apart: the same words farther off are another work. A row that
+// names neither words nor a road or place is in no group, as every other
+// situation is, and none is when $24 is 0. The distance is measured in UTM
+// zone 32N, whose scale is off by about a thousandth in Germany.
+const workGroups = `
+  select e.event_id, first_value(e.event_id) over (partition by e.work, e.cluster order by e.grave desc, e.dist, e.event_id) stands,
+         count(*) over (partition by e.work, e.cluster) sections
+  from (select e.event_id, e.dist, e.grave, e.work, st_clusterdbscan(st_transform(e.reach, 25832), $24::float8, 1) over (partition by e.work) cluster
+        from (select e.event_id, e.dist, e.grave, e.reach, e.work, count(*) over (partition by e.work) alike
+              from (select e.event_id, e.dist, e.reach, coalesce(array_position($6::text[], e.severity), 0) grave, ` + oneWork + ` work
+                    from told e
+                    where $24::float8 > 0 and starts_with(e.event_id, 'roadworks:') and e.reach is not null and e.description is not null
+                      and coalesce(e.road_ref, e.place_text) is not null) e) e
+        where e.alike > 1) e`
 
 // workFactsOf is what a stored city roadwork states (roads.PublishedWork): the
 // text of its period, its page, and of its properties props the facts its

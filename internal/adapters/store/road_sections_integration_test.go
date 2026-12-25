@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -32,6 +33,7 @@ func TestAWorkOfSeveralSectionsIsToldOnce(t *testing.T) {
 		rows = append(rows, `insert into vf_seed.source (source_ref, domain, licence_code, attribution_text, terms_url, use_classes, freshness_target_s, stale_after_s, register_version)
 			values ('`+f+`', 'roads', 'CC BY 4.0', 'Synthetic works of `+f+`.', 'https://example.org/`+f+`', '{consumer,non_commercial,commercial}', 900, 2700, current_date)`)
 	}
+	const tomorrow = `now() + interval '1 day'`
 	const older = `now() - interval '9 days'`
 	for _, w := range []struct {
 		source, id, road, place string
@@ -43,6 +45,8 @@ func TestAWorkOfSeveralSectionsIsToldOnce(t *testing.T) {
 		{"invented_land", "a1", "L96", "Musterdorf, 700 m", 9.200, 9.210, true, older, `{"Laenge": 700, "Spuren": 1, "Gesperrt": 1, "Amt": "DB Regio AG"}`},
 		{"invented_land", "a2", "L96", "Musterdorf, 700 m", 9.210, 9.200, true, older, `{"Laenge": 700, "Spuren": 1, "Gesperrt": 1}`},
 		{"invented_land", "b1", "L96", "Musterdorf, 280 m", 9.210, 9.214, false, yesterday, `{"Laenge": 280, "Spuren": 1, "Gesperrt": 0, "Breite": 3}`},
+		// the same point and words, still to come: the smaller id must not stand for the work in force
+		{"invented_land", "a0", "L96", "Musterdorf, 700 m", 9.200, 9.210, true, tomorrow, `{"Laenge": 700, "Spuren": 1, "Gesperrt": 1}`},
 		// the same words 1.4 km on, on another road, and of another publisher
 		{"invented_land", "far", "L96", "Musterdorf, 100 m", 9.234, 9.235, false, older, `{}`},
 		{"invented_land", "road", "L97", "Musterdorf, 700 m", 9.200, 9.210, false, older, `{}`},
@@ -61,9 +65,13 @@ func TestAWorkOfSeveralSectionsIsToldOnce(t *testing.T) {
 	st, _ := private(t, rows...)
 	svc, k := domainService(t, st)
 	at := geo.Point{Lat: 51.2, Lon: 9.2}
-	answer := func(apart, limit int) (map[string]roads.Situation, bool, int) {
+	answer := func(apart, limit int, ahead ...time.Duration) (map[string]roads.Situation, bool, int) {
 		t.Helper()
-		c, err := svc.RoadConditions(bounded(t), k, roads.AreaQuery{At: at, RadiusM: 3000, SectionsM: apart, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: limit})
+		f := roads.Filter{MinSeverity: roads.SeverityInfo}
+		if len(ahead) > 0 {
+			f.Until = time.Now().Add(ahead[0])
+		}
+		c, err := svc.RoadConditions(bounded(t), k, roads.AreaQuery{At: at, RadiusM: 3000, SectionsM: apart, Filter: f, Limit: limit})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,6 +118,14 @@ func TestAWorkOfSeveralSectionsIsToldOnce(t *testing.T) {
 	// The page is of works, not of rows: three works, and more behind them.
 	if page, more, _ := answer(100, 3); len(page) != 3 || !more {
 		t.Errorf("a page of 3: %v, more %v", ids(page), more)
+	}
+	// With days ahead, the row still to come is a work of its own and the one
+	// in force stands as before.
+	if ahead, _, n := answer(100, 50, 7*24*time.Hour); len(ahead["a1"].Sections) != 3 || !ahead["a1"].From.Before(time.Now()) || ahead["a0"].ID == "" || ahead["a0"].Sections != nil || n != 4 {
+		t.Errorf("days ahead: %v, %d counted", ids(ahead), n)
+	}
+	if n := len(work.Sections[0].Works); n != 1 || work.Sections[1].Works != nil {
+		t.Errorf("the parties of each section: %+v, %+v", work.Sections[0].Works, work.Sections[1].Works)
 	}
 	// Switched off, every row is listed as before.
 	if got, _, counted = answer(0, 50); len(got) != 10 || counted != 5 || got["a1"].Sections != nil {

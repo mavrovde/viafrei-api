@@ -2689,7 +2689,7 @@
                 "type": "string"
               },
               "sections": {
-                "description": "The sections of a city's or a Land's own roadwork whose publisher states one work in several rows of the same words (a stretch each, or each direction of the road): the work is listed and counted once, and here is every row of it, this one's own among them, nearest first, with what differs between them. The situation itself is the gravest of them, then the nearest. Two rows are one work when source, road, headline and description are the same (without a road, the place too) and they lie within roads.work_sections_m of one another. Present on the conditions near a position; absent for a work of one row.",
+                "description": "The sections of a city's or a Land's own roadwork whose publisher states one work in several rows of the same words (a stretch each, or each direction of the road): the work is listed and counted once, and here is every row of it, this one's own among them, nearest first, with what differs between them. The situation itself is ONE of these rows, the gravest, then the nearest: its own validity, location, distanceM, place, lanes, lengthM and workFacts are that row's alone and not the whole work's, whose period, stretch and distance are read from the sections; its works names every section's parties. Two rows are one work when source, road, headline and description are the same (without a road, the place too), both are in force now or both are still to come, and they lie within roads.work_sections_m of one another. Present on the conditions near a position; absent for a work of one row.",
                 "items": {
                   "$ref": "#/components/schemas/RoadSection"
                 },
@@ -23006,6 +23006,13 @@
           "workFacts": {
             "$ref": "#/components/schemas/WorkFacts",
             "description": "As the situation's workFacts; absent when none of it is published for the section."
+          },
+          "works": {
+            "description": "Who this section is done for or by, as the situation's works; absent when no party of it is answered.",
+            "items": {
+              "$ref": "#/components/schemas/WorksParty"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -23398,7 +23405,7 @@
             "type": "string"
           },
           "sections": {
-            "description": "The sections of a city's or a Land's own roadwork whose publisher states one work in several rows of the same words (a stretch each, or each direction of the road): the work is listed and counted once, and here is every row of it, this one's own among them, nearest first, with what differs between them. The situation itself is the gravest of them, then the nearest. Two rows are one work when source, road, headline and description are the same (without a road, the place too) and they lie within roads.work_sections_m of one another. Present on the conditions near a position; absent for a work of one row.",
+            "description": "The sections of a city's or a Land's own roadwork whose publisher states one work in several rows of the same words (a stretch each, or each direction of the road): the work is listed and counted once, and here is every row of it, this one's own among them, nearest first, with what differs between them. The situation itself is ONE of these rows, the gravest, then the nearest: its own validity, location, distanceM, place, lanes, lengthM and workFacts are that row's alone and not the whole work's, whose period, stretch and distance are read from the sections; its works names every section's parties. Two rows are one work when source, road, headline and description are the same (without a road, the place too), both are in force now or both are still to come, and they lie within roads.work_sections_m of one another. Present on the conditions near a position; absent for a work of one row.",
             "items": {
               "$ref": "#/components/schemas/RoadSection"
             },

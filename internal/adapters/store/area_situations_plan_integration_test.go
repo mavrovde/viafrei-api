@@ -54,12 +54,12 @@ func TestTheSituationsNearAPointTakeTheLocationIndex(t *testing.T) {
 	strsOf := func(l []roads.Kind) []string { return strs(l) }
 	var raw []byte
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "prepare ap(text[], timestamptz, text[], bool, text[], text[], int8, float8, float8, float8, text[], bool, text[], int8, timestamptz, timestamptz, int8, text[], text[], text[], text[], text[], text[]) as "+sql); err != nil {
+		if _, err := tx.Exec(ctx, "prepare ap(text[], timestamptz, text[], bool, text[], text[], int8, float8, float8, float8, text[], bool, text[], int8, timestamptz, timestamptz, int8, text[], text[], text[], text[], text[], text[], float8) as "+sql); err != nil {
 			return err
 		}
 		// EXECUTE takes no bound parameters: the arguments are literals,
 		// Hamburg's centre at 3 km.
-		return tx.QueryRow(ctx, fmt.Sprintf("explain (format json) execute ap('{plan,hh_bauweiser,kiel_baustellen}', now(), %s, true, %s, %s, 0, 53.5508, 10.0013, 3000, %s, true, %s, 50, now(), now(), 0, '{}', '{}', '{}', '{}', '{}', '{}')",
+		return tx.QueryRow(ctx, fmt.Sprintf("explain (format json) execute ap('{plan,hh_bauweiser,kiel_baustellen}', now(), %s, true, %s, %s, 0, 53.5508, 10.0013, 3000, %s, true, %s, 50, now(), now(), 0, '{}', '{}', '{}', '{}', '{}', '{}', 100)",
 			arr(strsOf(roads.Kinds)), arr(strsOf(roads.Kinds[:len(roads.Kinds)-1])), arr(strs(roads.Ordered())),
 			arr(strs(roads.Classes)), arr(strs(roads.Classes[:len(roads.Classes)-1])))).Scan(&raw)
 	})

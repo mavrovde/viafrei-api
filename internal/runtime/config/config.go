@@ -349,6 +349,7 @@ type Roads struct {
 	RelatedLeavesM           int           `koanf:"related_leaves_m" default:"3000" validate:"min=1,max=50000" desc:"How far from another motorway's line a point of a chain must lie for the chain to leave it (related motorways), in metres, as the platform's rule, 3000 by default."`
 	RelatedLeavesAlongM      int           `koanf:"related_leaves_along_m" default:"15000" validate:"min=1,max=200000" desc:"Within how far along a chain it must leave the other's line (related motorways), in metres, as the platform's rule, 15000 by default."`
 	RelatedBridgeM           int           `koanf:"related_bridge_m" default:"2000" validate:"min=1,max=50000" desc:"How close another motorway's line passes to both ends of an interruption to bridge it (related motorways), in metres, as the platform's rule, 2000 by default; a bridge between two crossed motorways is kept when its gap spans at least twice this."`
+	WorkSectionsM            int           `koanf:"work_sections_m" default:"100" validate:"min=0,max=5000" desc:"How far apart, in metres, two rows of a city's or a Land's own roadworks with the same source, road and words may lie and be told as sections of one work (a situation's sections) in listRoadConditions, 100 by default; 0 lists every row on its own."`
 	EndedRetentionH          int           `koanf:"ended_retention_h" default:"24" validate:"min=1,max=168" desc:"Hours an ended road situation still answers 200 on its own operation, with validity.until in the past; after that it answers 404 not-found (Spec: Endpoints, Roads, section 6)."`
 }
 

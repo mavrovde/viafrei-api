@@ -212,6 +212,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"TrainBoardData", "interchange"},
 	{"RoadSituation", "location"},
 	{"RoadSituation", "lanes"},
+	{"RoadSection", "lanes"},
 	{"RoadSituation", "position"},
 	{"RoadSituation", "jamEnd"},
 	{"RoadSituation", "town"},

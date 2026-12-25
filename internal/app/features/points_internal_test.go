@@ -101,9 +101,11 @@ func TestEveryTextOfAnAnswerIsTranslated(t *testing.T) {
 		fee := energy.Prices{Fees: []energy.TimeFee{{Texts: []energy.FeeText{{Lang: "de", Text: words}}}}}
 		s.translateTexts(english(), nil, feeTexts(english(), nil, family, &fee))
 		done("a fee", fee.Fees[0].Translation, want)
-		works := []roads.Situation{{ID: "message:" + family + ":1", Family: family, Description: text(words), WorkFacts: &roads.WorkFacts{Hours: text("Mo-Fr 7:00-16:00"), Explanation: text(words)}}}
+		works := []roads.Situation{{ID: "message:" + family + ":1", Family: family, Description: text(words), WorkFacts: &roads.WorkFacts{Hours: text("Mo-Fr 7:00-16:00"), Explanation: text(words)},
+			Sections: []roads.Situation{{Family: family, WorkFacts: &roads.WorkFacts{Explanation: text(words)}}}}}
 		s.translateSituations(english(), works, "")
 		done("a work's reason", works[0].WorkFacts.ExplanationTranslation, want)
+		done("the reason of a work's section", works[0].Sections[0].WorkFacts.ExplanationTranslation, want)
 		if r := works[0].WorkFacts.HoursTranslation; (r != nil) != want {
 			t.Errorf("a work's hours: %+v", r)
 		}

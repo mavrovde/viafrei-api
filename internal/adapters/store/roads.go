@@ -1005,16 +1005,41 @@ func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 		place *string
 		names map[string]*string
 		work  *roads.PublishedWork
+		parts []storedSection
 	)
-	s, err := scanSituationWith(r, &c.counts, &also, &place, &names, &work)
+	s, err := scanSituationWith(r, &c.counts, &also, &place, &names, &work, &parts)
 	s.AlsoFrom = also
 	s.CleanCityWork(place)
 	s.Works, s.WorksUnlisted = roads.WorksParties(names)
 	if work != nil {
 		s.StateWork(*work)
 	}
+	for _, p := range parts {
+		s.AddSection(p.situation(s), p.Parties)
+	}
 	c.situation = s
 	return c, err
+}
+
+// storedSection is a section of a city roadwork as worksListed answers it.
+type storedSection struct {
+	ID, Key, Kind, Severity string
+	Lat, Lon                float64
+	From, Updated           time.Time
+	Until                   *time.Time
+	Place                   *string
+	Distance                int
+	Parties                 map[string]*string
+	Work                    roads.PublishedWork
+}
+
+// situation is p, a section of the work of, as a situation of its own.
+func (p storedSection) situation(of roads.Situation) roads.Situation {
+	v := roads.Situation{ID: p.ID, Family: of.Family, OriginKey: p.Key, Kind: roads.MapKind(p.Kind), Severity: roads.MapSeverity(p.Severity),
+		Location: &geo.Point{Lat: p.Lat, Lon: p.Lon}, From: p.From, Until: p.Until, UpdatedAt: p.Updated, DistanceM: &p.Distance,
+		Description: of.Description, PlaceText: roads.WorksPlace(p.Place)}
+	v.StateWork(p.Work)
+	return v
 }
 
 // scanCountedByRoad reads a listed situation, the counts by family, the
@@ -1313,7 +1338,7 @@ var (
 	situationsOnRoad        = roadSituations("api_road_situations", "")
 	situationsOnRoadStretch = roadSituations("api_road_situations_stretch", `
     and `+inStretch("e.location", 16), "float8[]", "float8[]", "int4", "int4")
-	situationsNear        = areaSituations("api_area_situations", areaCityRows(cityWorksNear, ""), areaCityRows(domainWorksNear, ", e.reach"))
+	situationsNear        = areaSituations("api_area_situations", areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"))
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRowKind(stateKind)+`
@@ -1464,7 +1489,9 @@ func areaCityRows(rel, more string) string {
 // (cityWorksNear) and those of domain (domainWorksNear), counted and
 // ordered as one list. A work of domain that a situation of the others states
 // too (domainTwins) is listed once, as the stricter of the two, which carries
-// the other's family (x4) so both are credited. A city roadwork carries its
+// the other's family (x4) so both are credited. The sections of one work are
+// listed and counted as one (workSections), with each section beside it
+// (worksListed). A city roadwork carries its
 // place words (x5) and, for the rows listed alone, its parties
 // (worksListed). The city rows measure to the asked point themselves:
 // here, named once, is inlined into the traffic situations' read, whose
@@ -1476,7 +1503,7 @@ func areaSituations(name, city, domain string) stmt {
 	return opaqueNamed(name, `
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
 listed as materialized (
-  select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist
+  select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist, null::geometry reach
   from `+motorwayNear(trafficEventsOf("", "$2::timestamptz"), "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
   where `+situationFilter(15)+`
     and e.location is not null
@@ -1485,18 +1512,23 @@ listed as materialized (
   union all`+city+`),
 works as materialized (`+domain+`),
 twins as materialized (`+domainTwins+`),
-answering as (
-  select `+eventRow+`, e.dist from listed e where not exists (select from twins t where t.twin = e.event_id and t.stricter)
+told as (
+  select `+eventRow+`, e.dist, e.reach from listed e where not exists (select from twins t where t.twin = e.event_id and t.stricter)
   union all
-  select `+eventRow+`, e.dist from works e where not exists (select from twins t where t.work = e.event_id and not t.stricter))
+  select `+eventRow+`, e.dist, e.reach from works e where not exists (select from twins t where t.work = e.event_id and not t.stricter)),
+parts as materialized (`+workSections+`),
+several as materialized (select e.event_id, e.source_ref, e.event_kind, e.severity, e.location, e.shown_from, e.valid_to, e.changed_at, e.origin_key, e.place_text, e.dist, e.stands
+  from parts e where e.sections > 1),
+answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_id)
 `+situationSelectListed("$2::timestamptz", `null::float8 x1, e.dist x2,
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
-       (select array[case when t.stricter then t.twin_family else t.family end] from twins t where e.event_id = case when t.stricter then t.work else t.twin end) x4,
+       (select array_agg(distinct case when t.stricter then t.twin_family else t.family end)
+          from twins t join parts f on f.event_id = case when t.stricter then t.work else t.twin end where f.stands = e.event_id) x4,
        case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
-		"text[]", "text[]", "text[]", "text[]", "text[]", "text[]")
+		"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8")
 }
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
@@ -1683,7 +1715,7 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
 	parties, works := answers.Current().Parties(), answers.Current().Works()
-	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property)
+	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property, float64(q.SectionsM))
 	return s.read(ctx, situationsNear, args, q.Limit, fams, now, scope{
 		messages: messagesNear,
 		args:     []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM},

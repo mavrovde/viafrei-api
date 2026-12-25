@@ -441,15 +441,18 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 }
 
 // workTexts are the free texts of a city roadwork's facts: its hours and what
-// is built, on the page of place.
+// is built, on the page of place, and those of each of its sections.
 func workTexts(v *roads.Situation, place string) []freeText {
-	f := v.WorkFacts
-	if f == nil {
-		return nil
+	var out []freeText
+	if f := v.WorkFacts; f != nil {
+		row, _ := v.HeadlineRow(place)
+		o := origin{family: v.Family, credits: v.Origins(), row: row, at: v.Location}
+		out = further(o.hours(f.Hours, &f.HoursTranslation), o.words(f.Explanation, &f.ExplanationTranslation))
 	}
-	row, _ := v.HeadlineRow(place)
-	o := origin{family: v.Family, credits: v.Origins(), row: row, at: v.Location}
-	return further(o.hours(f.Hours, &f.HoursTranslation), o.words(f.Explanation, &f.ExplanationTranslation))
+	for i := range v.Sections {
+		out = append(out, workTexts(&v.Sections[i], place)...)
+	}
+	return out
 }
 
 // messagesOf are the messages of the situations as they are translated on

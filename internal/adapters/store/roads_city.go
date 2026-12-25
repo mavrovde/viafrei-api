@@ -123,14 +123,25 @@ where not coalesce(k.excluded, false))`
 
 // worksListed are the columns of a listed city roadwork (the row s: its
 // family c2, its publisher's key c24) that its own row alone holds, read by
-// its primary key: the names it gives for its parties, by role
-// (roads.WorksRoles), null for a store that publishes none. $18 to $20 are
-// where the sources state them (answers.Parties): the source, the role and
-// the property. The organisation column names the client only in the table of
-// Hamburg's works; in the other stores it may be the publishing authority. Then
-// what the row states of the works (workFactsOf).
+// its primary key: its parties (partiesOf), what it states of the works
+// (statedOf) and, when it stands for several sections of one work
+// (workSections), each of them with its own.
 var worksListed = `,
-       coalesce((select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.source_feed = s.c2 and h.site_id = s.c24),
+       ` + partiesOf + `,
+       ` + statedOf + `,
+       (select jsonb_agg(jsonb_build_object('id', s.c1, 'key', s.c24, 'kind', s.c3, 'severity', s.c4, 'lat', s.c9, 'lon', s.c10, 'from', s.c11, 'until', s.c12,
+                                            'updated', s.c20, 'place', s.place, 'distance', s.dist, 'parties', ` + partiesOf + `, 'work', ` + statedOf + `) order by s.dist, s.c1)
+          from (select f.event_id c1, f.source_ref c2, f.event_kind c3, f.severity c4, st_y(f.location) c9, st_x(f.location) c10, f.shown_from c11, f.valid_to c12,
+                       f.changed_at c20, f.origin_key c24, f.place_text place, f.dist
+                  from several f where f.stands = s.c1) s)`
+
+// partiesOf are the names a city roadwork (s, as worksListed) gives for its
+// parties, by role (roads.WorksRoles), null for a store that publishes none.
+// $18 to $20 are where the sources state them (answers.Parties): the source,
+// the role and the property. The organisation column names the client only in
+// the table of Hamburg's works; in the other stores it may be the publishing
+// authority.
+const partiesOf = `coalesce((select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.source_feed = s.c2 and h.site_id = s.c24),
                 (select jsonb_object_agg(k.r, p.props ->> k.p) from unnest($18::text[], $19::text[], $20::text[]) k(f, r, p)
                    join opendata_roadworks p on p.source_feed = k.f and p.site_id = s.c24 where k.f = s.c2),
                 (select jsonb_object_agg(k.r, case k.p when 'organisation' then w.organisation else w.extras ->> k.p end)
@@ -138,8 +149,11 @@ var worksListed = `,
                    join lateral (select w.organisation, w.extras from domains.road_works w
                                   where w.source_id = k.f and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
                                   order by w.external_id limit 1) w on true
-                  where k.f = s.c2)),
-       case when starts_with(s.c1, 'roadworks:') then coalesce(
+                  where k.f = s.c2))`
+
+// statedOf is what a city roadwork (s, as worksListed) states of the works
+// (workFactsOf); null for any other situation.
+var statedOf = `case when starts_with(s.c1, 'roadworks:') then coalesce(
                 (select ` + workFactsOf("p.source_feed", "p.props", "p.detail_text") + `
                    from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24),
                 (select ` + workFactsOf("w.source_id", "w.extras", "w.description") + `
@@ -147,6 +161,31 @@ var worksListed = `,
                   where w.anchor && st_setsrid(st_makepoint(s.c10, s.c9), 4326) and w.source_id = s.c2
                     and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
                   order by w.external_id limit 1)) end`
+
+// oneWork is what the sections of one work share: a publisher that draws a
+// work in several sections, or each direction of the road apart, repeats its
+// words on every one of them. They are its source, road, title and words;
+// where the publisher gives no road, its place too.
+const oneWork = `e.source_ref, e.road_ref, e.headline, e.description, case when e.road_ref is null then e.place_text end`
+
+// workSections are the situations told, each with the city roadwork it is a
+// section of (stands: the gravest of its sections, then the nearest) and how
+// many sections that has. Two are sections of one work when they say the same
+// (oneWork) and lie, by a chain of such sections, at most $24 metres apart:
+// the same words farther off are another work. A row that names neither words
+// nor a road or place stands for itself, as every other situation does, and
+// all do when $24 is 0. The distance is measured in UTM zone 32N, whose scale
+// is off by about a thousandth in Germany.
+var workSections = `
+  select ` + eventRow + `, e.dist, first_value(e.event_id) over (partition by ` + oneWork + `, e.cluster
+                                            order by coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id) stands,
+         count(*) over (partition by ` + oneWork + `, e.cluster) sections
+  from (select ` + eventRow + `, e.dist, case when e.sectioned then 'near ' || st_clusterdbscan(case when e.sectioned then st_transform(e.reach, 25832) end, $24::float8, 1)
+                                                       over (partition by e.sectioned, ` + oneWork + `)
+                         else e.event_id end cluster
+        from (select ` + eventRow + `, e.dist, e.reach, $24::float8 > 0 and starts_with(e.event_id, 'roadworks:') and e.reach is not null and e.description is not null
+                          and coalesce(e.road_ref, e.place_text) is not null sectioned
+              from told e) e) e`
 
 // workFactsOf is what a stored city roadwork states (roads.PublishedWork): the
 // text of its period, its page, and of its properties props the facts its

@@ -117,6 +117,26 @@ func (s *Situation) StateWork(w PublishedWork) {
 	s.WorkFacts = &f
 }
 
+// AddSection adds v, a section of the city roadwork s (s's own row or
+// another), and the parties its row names: s names every one of them once,
+// and is as new as the newest of its sections.
+func (s *Situation) AddSection(v Situation, names map[string]*string) {
+	s.Sections = append(s.Sections, v)
+	if v.UpdatedAt.After(s.UpdatedAt) {
+		s.UpdatedAt = v.UpdatedAt
+	}
+	if v.ID == s.ID {
+		return
+	}
+	parties, unlisted := WorksParties(names)
+	s.WorksUnlisted += unlisted
+	for _, p := range parties {
+		if !slices.Contains(s.Works, p) {
+			s.Works = append(s.Works, p)
+		}
+	}
+}
+
 // measureOf is a published number between low and high, one written as text
 // included ("3,5"); nil for any other value.
 func measureOf(v any, low, high float64) *float64 {

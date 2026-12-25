@@ -96,7 +96,7 @@ func (f *askedFeatures) CoachDepartures(_ context.Context, _ access.Record, q tr
 }
 
 func (f *askedFeatures) RoadConditions(_ context.Context, _ access.Record, q roads.AreaQuery) (features.Conditions, error) {
-	f.asked = fmt.Sprintf("radius=%d limit=%d", q.RadiusM, q.Limit)
+	f.asked = fmt.Sprintf("radius=%d limit=%d sections=%d", q.RadiusM, q.Limit, q.SectionsM)
 	return features.Conditions{}, roads.ErrUnknownRoad
 }
 

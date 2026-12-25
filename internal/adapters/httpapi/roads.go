@@ -118,6 +118,7 @@ type RoadSituation struct {
 	Place                  *string             `json:"place,omitempty" doc:"A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated."`
 	Works                  []WorksParty        `json:"works,omitempty" doc:"Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position."`
 	WorkFacts              *WorkFacts          `json:"workFacts,omitempty" doc:"What a city's or a Land's own roadwork states of the road beside its length (lengthM) and lanes, as its publisher gives it. Present on the conditions near a position, where these works are answered; absent when none of it is published."`
+	Sections               []RoadSection       `json:"sections,omitempty" doc:"The sections of a city's or a Land's own roadwork whose publisher states one work in several rows of the same words (a stretch each, or each direction of the road): the work is listed and counted once, and here is every row of it, this one's own among them, nearest first, with what differs between them. The situation itself is the gravest of them, then the nearest. Two rows are one work when source, road, headline and description are the same (without a road, the place too) and they lie within roads.work_sections_m of one another. Present on the conditions near a position; absent for a work of one row."`
 	EventKey               *string             `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
 	JamEnd                 *JamEnd             `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
 	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
@@ -129,6 +130,38 @@ type RoadSituation struct {
 	MotorwayOperator       bool                `json:"motorwayOperator" doc:"True when the source is the motorways' own operator."`
 	PlannedOnly            bool                `json:"plannedOnly" doc:"True when the source publishes plans only: its row says that works are planned for the time, never that they are under way."`
 	State                  *string             `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
+}
+
+// RoadSection is one section of a roadwork told once.
+type RoadSection struct {
+	ID        string     `json:"id" doc:"The section's own id, as the situation's."`
+	Kind      string     `json:"kind" doc:"As the situation's kind."`
+	Severity  string     `json:"severity" doc:"As the situation's severity."`
+	Validity  TimeWindow `json:"validity" doc:"When the section is in force."`
+	Location  Position   `json:"location"`
+	DistanceM int        `json:"distanceM" doc:"Distance of the section from the asked position in metres."`
+	Place     *string    `json:"place" nullable:"true" doc:"The section's place, as the situation's place; null when not published."`
+	Lanes     *Lanes     `json:"lanes" doc:"Closed and total lanes of the section; null when neither is published."`
+	LengthM   *int       `json:"lengthM" nullable:"true" doc:"The section's published length in metres; null when not published."`
+	WorkFacts *WorkFacts `json:"workFacts,omitempty" doc:"As the situation's workFacts; absent when none of it is published for the section."`
+}
+
+// roadSections are the sections of a situation as answered; nil for none.
+func roadSections(sections []roads.Situation) []RoadSection {
+	var out []RoadSection
+	for _, v := range sections {
+		out = append(out, RoadSection{ID: v.PublicID(), Kind: string(v.Kind), Severity: string(v.Severity), Validity: timeWindow(v.From, v.Until),
+			Location: position(*v.Location), DistanceM: *v.DistanceM, Place: v.PlaceText, Lanes: lanesOf(v), LengthM: v.LengthM, WorkFacts: workFacts(v.WorkFacts)})
+	}
+	return out
+}
+
+// lanesOf are a situation's lanes; nil when none is published.
+func lanesOf(v roads.Situation) *Lanes {
+	if v.LanesClosed == nil && v.LanesTotal == nil {
+		return nil
+	}
+	return &Lanes{Closed: v.LanesClosed, Total: v.LanesTotal}
 }
 
 // WorksParty is a public body or a company a city roadwork names.
@@ -195,7 +228,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description, WordsPhase: wordsPhase(v.WordsPhase),
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), WorkFacts: workFacts(v.WorkFacts), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
+		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), WorkFacts: workFacts(v.WorkFacts), Sections: roadSections(v.Sections), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
 	}
 	how := answers.Of(v.Family)
 	out.Scope, out.Precedence, out.MotorwayOperator, out.PlannedOnly = how.Scope, how.DuplicateRank, how.MotorwayOperator, how.Plan == answers.PlansOnly
@@ -224,9 +257,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		p := position(*v.Location)
 		out.Location = &p
 	}
-	if v.LanesClosed != nil || v.LanesTotal != nil {
-		out.Lanes = &Lanes{Closed: v.LanesClosed, Total: v.LanesTotal}
-	}
+	out.Lanes = lanesOf(v)
 	if e := v.JamEnd; e != nil {
 		out.JamEnd = &JamEnd{Text: e.Text, Km: e.Km, Side: e.Side, Place: e.Place}
 	}
@@ -650,7 +681,8 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 		}
 		f := in.filter()
 		f.Listed = roads.AreaKinds
-		q := roads.AreaQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Filter: s.windowed(ctx, f, in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset, Place: in.Place}
+		q := roads.AreaQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Filter: s.windowed(ctx, f, in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset, Place: in.Place,
+			SectionsM: s.cfg.Roads.WorkSectionsM}
 		types := []string{}
 		for _, c := range in.RoadClass {
 			q.Classes = append(q.Classes, roads.Class(c))

@@ -59,8 +59,8 @@ jobs:
         run: bash scripts/fuzz.test.sh
       - name: Self-test of the mutation selection (TST-002)
         run: bash scripts/mutation.test.sh
-      - name: Self-test of the question for the last full mutation run (TST-002)
-        run: bash scripts/full-run-green.test.sh
+      - name: Self-test of the nightly mutation run (TST-002)
+        run: bash scripts/mutation-night.test.sh
       - name: Self-test of the release notes' API section
         run: bash scripts/release-api-notes.test.sh
       - name: Self-test of the release page's CHANGELOG block

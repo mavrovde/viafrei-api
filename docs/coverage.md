@@ -54,16 +54,19 @@ and a mutant the tests do not kill is reported.
 
 | Run | When | Mutants scored | Fails |
 |---|---|---|---|
-| full | after every release `X.Y.0` is published, on its tag (`release.yml` starts it); the next release is refused while it is red, unfinished or missing; or a manual run of `mutation.yml` | every in-scope mutant | below 70 %, or a stale equivalent entry |
+| full | once a night on `main` (`mutation-nightly.yml`), unless a run on the same commit passed already; or by hand. No release starts it or waits for it | every in-scope mutant | below 70 %, or a stale equivalent entry |
 | since the last release | before every release, on its pull request (`release-checks.yml`); without a green run nothing is tagged or published | every mutant of the packages that changed since the last tag and, for a patch, of those whose code or tests depend on one that did (`scripts/mutation.sh select`); for a patch a changed `go.mod`, scope or mutation tool makes it a full run | as the full run |
 | changed code | by hand only: `scripts/mutation.sh pr origin/main report.md` | the changed code lines of in-scope files; a changed test file puts its whole package under test | below 80 %, or zero mutants for changed in-scope code |
 
 No other pull request runs mutation testing (owner 2026-11-18, as in viafrei-database and viafrei-web).
 
-When the full run after `X.Y.0` is red, repair the tests on `main`, run
-`gh workflow run mutation.yml --ref main` until it is green, and approve the
-release checks again: `scripts/full-run-green.sh` reads the newest full run on
-a commit since that release.
+A red night opens an issue, "The nightly mutation run is red", or comments it
+while it is open (`scripts/mutation-night.sh`). No release goes on over it: the
+release checks and the image job refuse with its number, and also when GitHub
+does not answer. Repair the tests on `main`, close the issue with that, and start
+the refused job again; no second full run is needed. The
+next night judges every mutant again, and so does
+`gh workflow run mutation-nightly.yml --ref main`.
 
 The scope is `test/mutation/scope.tsv`: the domain, the authenticator and
 key lifecycle, and the key check and gated answer at the HTTP edge; the

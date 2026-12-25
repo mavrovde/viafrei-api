@@ -84,6 +84,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+      issues: read # the issue of a red night
     outputs:
       digest: ${{ steps.build.outputs.digest }}
       version: ${{ steps.tag.outputs.version }}
@@ -94,6 +95,11 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
           persist-credentials: false
+      - name: No red night is open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/mutation-night.sh clear
       - name: The tag is a confirmed release, an annotated vX.Y.Z equal to version.txt
         id: tag
         env:
@@ -441,23 +447,6 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::milestone $title has $open open issue(s); see the job summary"
           fi
-
-  full-mutation:
-    # X.Y.0 judged the mutants of what changed before it was published; every
-    # other one is judged now, on its tag. This release does not wait; the next
-    # one is refused until that run is green (scripts/full-run-green.sh).
-    name: Start the full mutation run
-    needs: [publish, verify]
-    if: ${{ !cancelled() && needs.publish.result == 'success' && endsWith(needs.publish.outputs.version, '.0') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      actions: write # starts mutation.yml on the tag
-    steps:
-      - env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run mutation.yml --ref "$TAG"
 
   docs:
     name: Build the docs for GitHub Pages

@@ -34,7 +34,7 @@
 #            What cannot be read (the base, a package's dependencies) is an
 #            error, never a shorter list (scripts/mutation.test.sh).
 #            own: only the packages with a changed file of their own. X.Y.0 asks
-#            for it, because the full run follows it (mutation.yml).
+#            for it, because the nightly full run has the rest (mutation-nightly.yml).
 #   shard K/N OUTDIR
 #            the Gremlins runs of shard K of N of the full run's units, one
 #            JSON report per unit (NAME.json) into OUTDIR, and no score:

@@ -34,9 +34,6 @@ env:
 jobs:
   mutation:
     name: Mutation
-    permissions:
-      contents: read
-      actions: read # its plan asks for the last full run
     uses: ./.github/workflows/mutation.yml
 
   parity-shard:
@@ -195,6 +192,9 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read # the issue of a red night
     steps:
       - name: Every needed job passed
         env:
@@ -208,3 +208,12 @@ jobs:
             fi
           done
           exit "$failed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No red night is open
+        # Repair the test, close the issue, and start this job again.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/mutation-night.sh clear

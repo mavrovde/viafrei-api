@@ -67,6 +67,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_register_differences": casesOf(`select`),
 	"api_register_rows":        casesOf(`select`),
 	"api_source_answers":       casesOf(`select`),
+	// The API's own checks of the places' sources, and the recommendations
+	// of every family and of none.
+	"api_register_unlisted":       casesOf(`select`),
+	"api_location_address_source": casesOf(`select`),
+	"api_recommendation_ids":      casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	// Every family, a few and none.
 	"api_source_legal": casesOf(`select f from (select array_agg(source_ref) f from public.contract_sources union all select '{}'::text[]
 	       union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) x`),
@@ -768,6 +773,8 @@ func platformlessCopy(rows ...string) func(t *testing.T) string {
 var platformlessNoRows = map[string]string{
 	"api_area_punctuality_snapshot": "the shared fixture keeps no punctuality snapshot; a planted one is read in TestTheSnapshotAnswersAsTheDefinitionAtItsInstant",
 	"api_stop_stations":             "the shared fixture's stops lie near no station page",
+	"api_register_unlisted":         "every source of the shared fixture's places is in the list of sources; one that is missing is read in TestAPlacesSourceMissingFromTheListCostsItsFactsAlone",
+	"api_recommendation_ids":        "the shared fixture may hold no recommendation; planted ones are read in TestASwitchedStrategyIsARecommendation",
 	"api_register_differences":      "no source of the shared fixture states facts of its own; planted ones are read in TestASourceIsReadByItsOwnFacts",
 	"api_state_events_english":      "the shared fixture keeps no English event name",
 	"api_plan_drifted":              "a fresh connection holds no statement whose plan history drifted; a drifted one is read in TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric",

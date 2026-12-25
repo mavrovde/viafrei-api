@@ -415,6 +415,9 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_register_unlisted":           "the API's own check of its register: the sources that fill the places and are missing from the list of sources; the platform has no such check, its outcome is asserted on its own (TestAPlacesSourceMissingFromTheListCostsItsFactsAlone)",
+	"api_location_address_source":     "which source fills the addresses, asked by the API alone to call a description partial when that source is not permitted; its outcome is asserted on its own (TestAPlacesSourceMissingFromTheListCostsItsFactsAlone)",
+	"api_recommendation_ids":          "the stored ids behind a recommendation's public id, which is the API's own; the platform gives no recommendation by id, and the outcome is asserted on its own (TestASwitchedStrategyIsARecommendation)",
 	"api_national_roads":              "the national road situations by kind and Land, an Autobahn GmbH situation's section copies counted once by their site key (which the view does not carry) and on the motorways only the families of roads.national_motorway_families, as the platform's national read counted them; its rows differ from the view's by design and are asserted on their own (TestNationalReadsEveryDomainsPart, TestTheNationalCountsFoldTheAutobahnSectionCopies)",
 	"api_national_parking":            "the national parking sites by kind of the platform's own parking table alone, the share-alike databases and the SID-only sites never aggregated, the lorry parks of every family that writes parking rows counted (the view carries other tables and fewer families); its rows differ from the view's by design and are asserted on their own (TestNationalReadsEveryDomainsPart, TestTheNationalPictureNeverReadsTheGatedParkingTables)",
 	"api_line_colours":                "the line colours of a board's trips (their routes' colour and text colour), read beside the board for the answered rows; the platform's boards read no colour, so no platform statement states them",
@@ -567,6 +570,32 @@ func RowKindReads() []string {
 	return out
 }
 
+// legacyOf is the frozen view statement a named statement is compared with. A
+// twin over the stops' stored fold (foldedStops), the places' two-letter
+// index or one Kreis (kreisOfArea) answers as the statement it twins.
+func legacyOf(name string) (string, bool) {
+	if legacy, ok := legacyReads[name]; ok {
+		return legacy, true
+	}
+	for _, suffix := range []string{"_folded", "_bigrams", "_kreis"} {
+		name = strings.TrimSuffix(name, suffix)
+	}
+	legacy, ok := legacyReads[name]
+	return legacy, ok
+}
+
+// WithoutParity are the named statements that have neither a frozen view
+// statement nor a reason in noPlatformRead: the release's parity refuses them.
+func WithoutParity() []string {
+	var out []string
+	for _, r := range NamedReads() {
+		if _, ok := legacyOf(r.Name); !ok && noPlatformRead[r.Name] == "" {
+			out = append(out, r.Name)
+		}
+	}
+	return out
+}
+
 // NoPlatformRead is why a named statement has no platform statement to
 // compare with; empty when it has one.
 func NoPlatformRead(name string) string { return noPlatformRead[name] }
@@ -588,17 +617,7 @@ func EnableParity() {
 		if inTest && isUnknownToPlatform(t) {
 			return
 		}
-		legacy, ok := legacyReads[s.Name]
-		if !ok {
-			// A twin over the stops' stored fold (foldedStops), the
-			// places' two-letter index or one Kreis (kreisOfArea) answers
-			// as the statement it twins.
-			base := s.Name
-			for _, suffix := range []string{"_folded", "_bigrams", "_kreis"} {
-				base = strings.TrimSuffix(base, suffix)
-			}
-			legacy, ok = legacyReads[base]
-		}
+		legacy, ok := legacyOf(s.Name)
 		if !ok && noPlatformRead[s.Name] != "" {
 			return
 		}

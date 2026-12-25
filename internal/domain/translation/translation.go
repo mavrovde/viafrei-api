@@ -334,6 +334,9 @@ type Message struct {
 	// At is the text's own point: the names of the streets and quarters near
 	// it are kept as published (Job.At). Nil when it has none.
 	At *Point
+	// Street is the point whose nearest street names the text, where the
+	// translation service looks it up; nil when none is asked.
+	Street *Point
 }
 
 // MaxSlots is the most placeholders a sentence's translation can carry: a

@@ -170,7 +170,7 @@ func serve(environ []string, stderr io.Writer) int {
 		ContractVersion: dbcontract.ContractVersion,
 		Sources:         st,
 		Features: features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, CityTraffic: st, RoadContext: st, Coaches: st, Pages: st, Now: st, Motorways: st, MapLayers: st, Spots: st,
-			Translations: st, TranslationFill: fill},
+			Translations: st, TranslationFill: fill, TranslationService: wire.TranslationService(ctx, cfg, log)},
 			wire.FeatureSettings(cfg), at).WithLogger(log),
 		At:         at,
 		Addresses:  addresses,

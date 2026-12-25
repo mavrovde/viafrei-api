@@ -8,6 +8,7 @@
 1	1	api
 1	1	internal/adapters/accessstore
 1	1	internal/adapters/translatestore
+1	1	internal/adapters/translationservice
 1	1	internal/app/breaker
 1	1	internal/app/opsstats
 1	1	internal/buildinfo

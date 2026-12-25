@@ -94,7 +94,17 @@ func NotePending(ctx context.Context, t PendingText) {
 // reader waits (Renew): a release that keys sentences anew never shows a
 // translated message pending again (#105 E1). The price: a wrong word in
 // that translation stays until the new ones are held or the message ends.
+//
+// With a translation service it answers all of them (translateByService).
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
+	if lang, _, ok := s.asked(ctx); ok && s.repos.TranslationService != nil {
+		return s.translateByService(ctx, lang, msgs)
+	}
+	return s.translateHere(ctx, msgs, s.repos.TranslationFill)
+}
+
+// translateHere is translate by the plans, the cache and fill of this process.
+func (s *Service) translateHere(ctx context.Context, msgs []translation.Message, fill TranslationFill) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
 	lang, model, ok := s.asked(ctx)
 	if !ok {
@@ -107,7 +117,6 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			keys = plans[i].wanted(keys)
 		}
 	}
-	fill := s.repos.TranslationFill
 	cached := map[string]string{}
 	// gone: the request's caller went away (its context cancelled, no
 	// deadline): nobody sees its answer, so none of its sentences is
@@ -357,11 +366,23 @@ func (s *Service) plannable(m translation.Message) *string {
 // point; nil for none), as the platform's road card names it
 // (unnamedRoadPoints, STREET_NEAR_EACH_SQL): within StreetNearM metres,
 // the first StreetReads such messages in the answer's order, in one read,
-// only when a translation is asked. A street read that fails names none.
+// only when a translation is asked. A street read that fails names none. The
+// translation service reads them itself: a message then keeps only its point.
 func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []translation.Message) {
 	if _, _, ok := s.asked(ctx); !ok {
 		return
 	}
+	if s.repos.TranslationService != nil {
+		for i, p := range asks {
+			msgs[i].Street = (*translation.Point)(p)
+		}
+		return
+	}
+	s.readStreets(ctx, asks, msgs)
+}
+
+// readStreets is streetsAt's read.
+func (s *Service) readStreets(ctx context.Context, asks []*geo.Point, msgs []translation.Message) {
 	var keys []string
 	var at []geo.Point
 	var asked []int

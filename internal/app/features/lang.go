@@ -75,9 +75,10 @@ func AnswerLanguageOf(site string) string {
 type messageLangKey struct{}
 
 // WithMessageLanguage asks the provider message texts read under ctx in
-// lang, one of SiteLanguages.
+// lang, one of SiteLanguages. What is read under it is one answer: all its
+// texts share one allowance of time to wait for the translation service.
 func WithMessageLanguage(ctx context.Context, lang string) context.Context {
-	return context.WithValue(ctx, messageLangKey{}, lang)
+	return context.WithValue(context.WithValue(ctx, messageLangKey{}, lang), serviceTimeKey{}, &serviceTime{})
 }
 
 // MessageLanguageOf is the message language asked under ctx, if any.

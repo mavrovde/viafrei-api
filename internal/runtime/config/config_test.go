@@ -174,9 +174,11 @@ func TestCrossFieldRules(t *testing.T) {
 		"VFAPI_HEALTH_READY_TIMEOUT=500ms",
 		"VFAPI_DB_MAX_CONN_IDLE=10m",
 		"VFAPI_TRANSLATION_WRITER_POOL_MAX=2",
+		"VFAPI_TRANSLATION_SERVICE_TIMEOUT=140ms",
 	}})
 	assertRefused(t, err,
 		"db.pool_min: 5 is larger than the requests' pool, db.pool_max 4 less db.rare_pool_max 1",
+		"translation.service_timeout: 140ms is not more than translation.service_budget 140ms",
 		"translation.writer_pool_max: 2 is more than half of translation.writer_connection_share 2 (a rollout runs two pods)",
 		"db.max_conn_idle: 10m0s is shorter than db.max_conn_lifetime 12h0m0s",
 		"deadline.reserve:",

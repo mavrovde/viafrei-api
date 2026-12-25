@@ -410,8 +410,10 @@ analysed), so a gate can judge a full scan by the table's rows.
   catalogue row took the addresses' source out of the list of sources, every
   description of a position walked 19.6 million addresses to its deadline and
   was answered with a 503. A table that one source fills is now asked for that
-  source before anything else (`ofFamilies`), and a walk for a place of a kind
-  ends at its reach. Without the source the reads take 0.1 to 0.3 ms, with it
+  source before anything else (`ofFamilies`) by every statement that filters
+  it by source, and a walk for a place of a kind ends at its reach. The
+  gazetteer has four sources and 390,000 rows; its reads for families that
+  hold none of it took 135 ms at most. Without the source the reads take 0.1 to 0.3 ms, with it
   1 to 7 ms (prod, warm, 2026-12-25). The description then answers what else it
   has, with `meta.partial` true, and each read of the register logs an error
   that names the source.

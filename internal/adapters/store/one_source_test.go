@@ -8,33 +8,41 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// TestANearestReadAsksForTheTablesSourceFirst: every statement that walks a
-// table of one source by distance, or tests it against an area, and keeps the
-// rows of the families' sources alone asks first whether the families hold
-// that source (ofFamilies): else it walks the whole index for families that
-// do not.
-func TestANearestReadAsksForTheTablesSourceFirst(t *testing.T) {
+// TestAReadOfATableOfOneSourceAsksForItFirst: every statement that keeps the
+// rows of a table of one source by their families asks first whether the
+// families hold that source (ofFamilies, heldBy), once for each such filter:
+// else it reads its way through the table for families that hold none of it,
+// whether it walks by distance, by area or by another column.
+func TestAReadOfATableOfOneSourceAsksForItFirst(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
-	walks := regexp.MustCompile(`<->|st_intersects`)
 	checked := 0
 	for _, s := range namedList() {
-		if !walks.MatchString(s.SQL) {
-			continue
-		}
 		for _, table := range oneSource {
-			for _, m := range regexp.MustCompile(`from `+table+` (\w+)`).FindAllStringSubmatch(s.SQL, -1) {
-				if m[1] == "z" || !strings.Contains(s.SQL, m[1]+".source_id = any(") {
-					continue
+			aliases := map[string]bool{}
+			for _, m := range regexp.MustCompile(`(?:from|join) `+table+`\b(?: (\w+))?`).FindAllStringSubmatch(s.SQL, -1) {
+				if m[1] != "z" { // sourceOfTable's own
+					aliases[m[1]] = true
 				}
-				checked++
-				filters := strings.Count(s.SQL, m[1]+".source_id = any(")
-				if asks := strings.Count(s.SQL, sourceOfTable(table)+" = any("); asks == 0 || !strings.Contains(s.SQL, "and "+m[1]+".source_id = any(") || asks < filters {
-					t.Errorf("%s reads %s by distance and does not ask for its source first: use ofFamilies", s.Name, table)
+			}
+			filters := 0
+			for a := range aliases {
+				of := `\b` + a + `\.source_id = any\(`
+				if a == "" || a == "where" {
+					of = `(?:[^.\w]|\b` + table + `\.)source_id = any\(`
 				}
+				filters += len(regexp.MustCompile(of).FindAllString(s.SQL, -1))
+			}
+			if filters == 0 {
+				continue
+			}
+			checked++
+			if asks := strings.Count(s.SQL, sourceOfTable(table)+" = any("); asks < filters {
+				t.Errorf("%s filters %s by its rows' source %d times and asks for the table's source %d times: use ofFamilies", s.Name, table, filters, asks)
 			}
 		}
 	}
-	if checked < 8 {
+	if checked < 30 {
 		t.Errorf("only %d reads were checked: the test looks past them", checked)
 	}
+	t.Logf("%d reads", checked)
 }

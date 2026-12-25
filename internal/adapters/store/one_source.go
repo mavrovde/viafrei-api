@@ -32,7 +32,12 @@ func sourceOfTable(table string) string {
 // addresses' source was missing from the register, and every description of a
 // position read 19.6 million addresses until its deadline.
 func ofFamilies(table, a, fams string) string {
-	return `(select ` + sourceOfTable(table) + ` = any(` + fams + `)) and ` + a + `.source_id = any(` + fams + `)`
+	return heldBy(table, fams) + ` and ` + a + `.source_id = any(` + fams + `)`
+}
+
+// heldBy is whether the families fams hold the source of the table (ofFamilies).
+func heldBy(table, fams string) string {
+	return `(select ` + sourceOfTable(table) + ` = any(` + fams + `))`
 }
 
 // unlistedSources are the sources that fill a table the places are read from

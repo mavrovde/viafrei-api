@@ -17,7 +17,7 @@ var poiAnywhere = named("api_place_poi_anywhere", `with p0 as materialized (
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, p.geom, p.osm_type, p.osm_id
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $7::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $7::text[])::text[]")+`
      and true
      and (($5::text is null and $6::text[] is null) or p.category = $5::text or (p.category || '=' || p.category_value) = any($6::text[]))
      and (p.name_norm like '%' || $1::text || '%' or p.brand ilike '%' || $2::text || '%')
@@ -51,7 +51,7 @@ var poiByPlace = named("api_place_poi_by_place", `with p0 as materialized (
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, p.geom, p.osm_type, p.osm_id
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $9::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $9::text[])::text[]")+`
      and p.place_norm = any(array[$3::text, $4::text])
      and (($7::text is null and $8::text[] is null) or p.category = $7::text or (p.category || '=' || p.category_value) = any($8::text[]))
      and (p.name_norm like '%' || $1::text || '%' or p.brand ilike '%' || $2::text || '%')
@@ -85,7 +85,7 @@ var poiByPlaceFuzzy = named("api_place_poi_by_place_fuzzy", `with p0 as material
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, p.geom, p.osm_type, p.osm_id
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $10::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $10::text[])::text[]")+`
      and p.place_norm = any(array[$3::text, $4::text])
      and (($7::text is null and $8::text[] is null) or p.category = $7::text or (p.category || '=' || p.category_value) = any($8::text[]))
      and (p.name_norm % $1::text or p.brand % $2::text)
@@ -119,7 +119,7 @@ var poiNear = named("api_place_poi_near", `select p.id::text as id, p.name, p.ca
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $10::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $10::text[])::text[]")+`
      and st_dwithin(p.geom, st_point($3::double precision, $4::double precision)::geography, $5::double precision)
      and (($8::text is null and $9::text[] is null) or p.category = $8::text or (p.category || '=' || p.category_value) = any($9::text[]))
      and (p.name_norm like '%' || $1::text || '%' or p.brand ilike '%' || $2::text || '%')
@@ -140,7 +140,7 @@ var poiNearFuzzy = named("api_place_poi_near_fuzzy", `select p.id::text as id, p
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $11::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $11::text[])::text[]")+`
      and st_dwithin(p.geom, st_point($3::double precision, $4::double precision)::geography, $5::double precision)
      and (($8::text is null and $9::text[] is null) or p.category = $8::text or (p.category || '=' || p.category_value) = any($9::text[]))
      and (p.name_norm % $1::text or p.brand % $2::text)
@@ -162,7 +162,7 @@ var poiCategoryByPlace = named("api_place_poi_category_by_place", `select p.id::
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, null::float8 as distance_m, 0 as vicinity
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $10::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $10::text[])::text[]")+`
      and p.category = any($5::text[])
      and p.category_value = any($6::text[])
      and ($8::text[] is null or p.category_value <> all($8::text[]) or p.name_norm ~ $9::text)
@@ -183,7 +183,7 @@ var poiCategoryNear = named("api_place_poi_category_near", `select p.id::text as
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $11::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $11::text[])::text[]")+`
      and p.category = any($6::text[])
      and p.category_value = any($7::text[])
      and ($9::text[] is null or p.category_value <> all($9::text[]) or p.name_norm ~ $10::text)
@@ -204,7 +204,7 @@ var poiCategoryNearest = named("api_place_poi_category_nearest", `select p.id::t
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
    where p.closed_at is null
-     and p.source_id = any((select $11::text[])::text[])
+     and `+ofFamilies("osm_pois", "p", "(select $11::text[])::text[]")+`
      and p.category = any($6::text[])
      and p.category_value = any($7::text[])
      and ($9::text[] is null or p.category_value <> all($9::text[]) or p.name_norm ~ $10::text)

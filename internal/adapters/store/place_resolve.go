@@ -248,7 +248,7 @@ cross join lateral (
 where o.closed_at is null
   and o.category = 'highway'
   and o.category_value = 'motorway_junction'
-  and o.source_id = any((select $4::text[])::text[])
+  and `+ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")+`
   and s.score >= $2::double precision
 order by s.score desc, o.name asc, o.id asc
 limit $3::integer`, "text", "double precision", "integer", "text[]")

@@ -75,6 +75,18 @@ func TestAPlacesSourceMissingFromTheListCostsItsFactsAlone(t *testing.T) {
 	if err != nil || l.Municipality == nil || l.Gemeinde == nil || !l.Withheld || l.MayLieAbroad || l.Address != nil {
 		t.Errorf("described as %+v, %v", l, err)
 	}
+	// Basel: judged to lie abroad by the Land areas; without their source it is
+	// not judged, and the answer is a partial one that says no more.
+	basel := places.LocationQuery{At: geo.Point{Lat: 47.55, Lon: 7.59}}
+	if l, err := st.Location(bounded(t), basel, append(slices.Clone(fams), source)); err != nil || !l.MayLieAbroad {
+		t.Errorf("Basel with the Land areas: %+v, %v", l, err)
+	}
+	if l, err := st.Location(bounded(t), basel, fams); err != nil || !l.Withheld || l.MayLieAbroad {
+		t.Errorf("Basel without them: %+v, %v", l, err)
+	}
+	if c, err := st.PlacesCoverage(bounded(t), fams); err != nil || len(c.Addresses) != 0 || len(c.Kinds) == 0 {
+		t.Errorf("the coverage without the source: %+v, %v", c, err)
+	}
 	if l, err := whole.Location(bounded(t), places.LocationQuery{At: at}, append(slices.Clone(fams), source)); err != nil || l.Withheld {
 		t.Errorf("with its source listed: %+v, %v", l, err)
 	}
@@ -110,6 +122,11 @@ func TestAPlacesSourceMissingFromTheListCostsItsFactsAlone(t *testing.T) {
 		"api_location_land_area":     {at.Lon, at.Lat, fams},
 		"api_address_nearest_door":   {[]float64{at.Lon}, []float64{at.Lat}, fams},
 		"api_nearby_need_food":       {at.Lon, at.Lat, places.NeedMaxM, fams, 3},
+		"api_coverage_addresses":     {fams},
+		"api_postcode_centre":        {fams, "99999"},
+		"api_near_national_border":   {[]float64{at.Lon}, []float64{at.Lat}, 5000, fams},
+		"api_place_junctions_named":  {"ost", 0.4, 5, fams},
+		"api_place_street_by_place":  {"weg", "weg", "ort", "ort", 5, fams},
 	} {
 		if sql[name] == "" {
 			t.Errorf("no statement %s", name)

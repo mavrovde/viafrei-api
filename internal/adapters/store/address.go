@@ -26,7 +26,7 @@ where a.street_norm = (select $1::text) and a.house_number_norm = (select $2::te
   and (((select $3::text) is not null and a.postcode = (select $3::text))
        or ((select $4::text) is not null and a.place_norm = (select $4::text)
            and ((select $3::text) is null or a.postcode is null or a.postcode = (select $3::text))))
-  and a.source_id = any(fam.f)
+  and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+`
 order by a.postcode is not distinct from (select $3::text) desc, address_id
 limit (select $6::int)`, "text", "text", "text", "text", "text[]", "int")
 

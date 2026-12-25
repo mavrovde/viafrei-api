@@ -75,8 +75,10 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 //
 // The surroundings are read once, within the widest radius, whatever the
 // number of kinds: no index holds the kind, so a read for each would pass
-// every other kind's rows again. A kind that is not asked has no place in the
-// list of the kinds, so no box, and is dropped there. The sources are asked
+// every other kind's rows again. A row outside its own kind's box is dropped
+// before its facts are read, so one kind asked far away does not read the
+// facts of every other kind's rows on the way; a kind that is not asked has no
+// place in the list of the kinds, so no box. The sources are asked
 // once whether they are open and checked, not once a row. The rows are
 // counted and ranked by a few narrow columns (m, t); the wide ones are read
 // of the listed rows alone, by their key. A row is measured once: its
@@ -100,6 +102,7 @@ with near as (
                                where c.feed_key = any((` + openFamilies("(select $11::text[])") + `)::text[])
                                  and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))::text[])
      and w.geom && (select st_expand(` + point + `, (select max(r) from unnest((select $4::float8[])) r)` + degree + `))
+     and w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[array_position((select $3::text[]), w.kind)]
      and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
      and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` + where + `
   offset 0
@@ -107,7 +110,6 @@ with near as (
 measured as (
   select r.ord, r.source_feed, r.feature_id, r.variant, r.name, r.props, r.geom, ` + of("$4::float8[]") + ` as radius_m, st_distance(r.geom::geography, (select ` + point + `::geography)) as distance_m
     from near r
-   where r.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[r.ord]
   offset 0
 ),
 m as materialized (

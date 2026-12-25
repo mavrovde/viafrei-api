@@ -53,21 +53,21 @@ var coverageAddresses = named("api_coverage_addresses", `
 with recursive fam as (`+ruledFamilies("(select $1::text[])")+`),
 lands(land) as (
   (select a.land from osm_addresses a, fam
-    where a.land is not null and a.closed_at is null and a.geom is not null and a.source_id = any(fam.f) order by 1 limit 1)
+    where a.land is not null and a.closed_at is null and a.geom is not null and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+` order by 1 limit 1)
   union all
   select (select a.land from osm_addresses a, fam
-           where a.land > l.land and a.closed_at is null and a.geom is not null and a.source_id = any(fam.f) order by 1 limit 1)
+           where a.land > l.land and a.closed_at is null and a.geom is not null and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+` order by 1 limit 1)
     from lands l where l.land is not null)
 select l.land, x.extract_date, x.source_id
 from lands l
 cross join lateral (select a.extract_date, a.source_id from osm_addresses a, fam
-                     where a.land = l.land and a.closed_at is null and a.geom is not null and a.source_id = any(fam.f)
+                     where a.land = l.land and a.closed_at is null and a.geom is not null and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+`
                      order by a.extract_date desc nulls last limit 1) x
 where l.land is not null
 union all
 select null, x.extract_date, x.source_id
 from (select a.extract_date, a.source_id from osm_addresses a, fam
-       where a.land is null and a.closed_at is null and a.geom is not null and a.source_id = any(fam.f)
+       where a.land is null and a.closed_at is null and a.geom is not null and `+ofFamilies("osm_addresses", "a", "(select f from fam)::text[]")+`
        order by a.extract_date desc nulls last limit 1) x
 order by 1 nulls last`, "text[]")
 

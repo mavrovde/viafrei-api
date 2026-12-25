@@ -247,6 +247,7 @@ func (s *Service) earlyJobs(ctx context.Context, lang string, items []roads.Situ
 	if err != nil {
 		return nil, err
 	}
+	long := s.dropLong(plans, cached)
 	var jobs []translation.Job
 	for i, p := range plans {
 		if p == nil {
@@ -257,7 +258,7 @@ func (s *Service) earlyJobs(ctx context.Context, lang string, items []roads.Situ
 			settled[id(i)] = true
 			continue
 		}
-		if slices.ContainsFunc(missing, overLimit) {
+		if slices.ContainsFunc(missing, func(m translation.Sentence) bool { return overLimit(m) || long[m.Key] }) {
 			// it stays German, whatever its other sentences say
 			continue
 		}

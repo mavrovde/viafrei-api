@@ -20,6 +20,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/spot"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Register is the port to the source register.
@@ -244,6 +245,9 @@ type Settings struct {
 	// FurtherTextsOff leaves the further texts of an answer in German
 	// (translation.further_texts).
 	FurtherTextsOff bool
+	// Length is how long a translation may be (translation.length_factor,
+	// translation.length_extra): a stored one that is longer is not shown.
+	Length translation.Length
 	// Early is the translation of new messages before an answer shows them
 	// (translation.early_*).
 	Early EarlySettings

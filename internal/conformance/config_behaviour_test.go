@@ -343,6 +343,8 @@ func behaviours() map[string]behaviour {
 		"translation.queue_max":             {"50", translationFill},
 		"translation.failure_cool":          {"2h", translationFill},
 		"translation.refused_cool":          {"48h", translationFill},
+		"translation.length_factor":         {"3", translationLength},
+		"translation.length_extra":          {"40", translationLength},
 		"translation.retry_cool":            {"30s", translationFill},
 		"translation.cooling_max":           {"100", translationFill},
 		"translation.wait_poll":             {"200ms", translationFill},
@@ -800,6 +802,12 @@ func translationPool(t *testing.T, c *config.Config) string {
 // translationFill is the fill's queue settings.
 func translationFill(_ *testing.T, c *config.Config) string {
 	return fmt.Sprintf("%+v", wire.TranslationSettings(c))
+}
+
+// translationLength is the limit of a translation's length where it is stored
+// and where it is shown.
+func translationLength(_ *testing.T, c *config.Config) string {
+	return fmt.Sprintf("%+v %+v", wire.TranslationSettings(c).Length, wire.FeatureSettings(c).Length)
 }
 
 // translationEarly is the settings of the pass that translates new messages

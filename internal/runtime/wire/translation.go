@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/translator"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
@@ -18,7 +19,13 @@ func TranslationSettings(cfg *config.Config) translate.Settings {
 	t := cfg.Translation
 	return translate.Settings{MaxPending: t.QueueMax, CoolingMax: t.CoolingMax, TouchedMax: t.TouchedMax, WaitAsks: t.WaitAsks, Workers: t.Workers, OldestEvery: t.OldestEvery, RunMost: t.RunMost, EarlyCalls: t.EarlyCalls, AskTime: t.AskTime,
 		FailureCool: t.FailureCool, RefusedCool: t.RefusedCool, RetryCool: t.RetryCool, WaitPoll: t.WaitPoll, TouchFlush: t.TouchFlush, DrainTimeout: t.DrainTimeout, StatsEvery: t.StatsEvery,
-		NameStreetM: float64(t.NameStreetM), NamePlaceM: float64(t.NamePlaceM)}
+		NameStreetM: float64(t.NameStreetM), NamePlaceM: float64(t.NamePlaceM), Length: translationLength(cfg)}
+}
+
+// translationLength is how long a translation may be, for the fill that stores
+// it and for the answers that show it.
+func translationLength(cfg *config.Config) translation.Length {
+	return translation.Length{Factor: cfg.Translation.LengthFactor, Extra: cfg.Translation.LengthExtra}
 }
 
 // Translator is the client of the self-hosted translator.

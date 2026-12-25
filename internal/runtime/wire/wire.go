@@ -53,6 +53,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		Language:        Language,
 		PlacesLargest:   cfg.Pagination.PlacesLargest,
 		FurtherTextsOff: !cfg.Translation.FurtherTexts,
+		Length:          translationLength(cfg),
 		StreetNearM:     float64(cfg.Translation.StreetNearM),
 		StreetReads:     cfg.Translation.StreetReads,
 		Early: features.EarlySettings{Languages: cfg.Translation.EarlyLanguages, Every: cfg.Translation.EarlyEvery, Window: cfg.Translation.EarlyWindow,

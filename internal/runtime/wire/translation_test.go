@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
 )
@@ -18,7 +19,10 @@ func TestTranslationSettingsAreThePlatformsByDefault(t *testing.T) {
 	cfg := config.Defaults()
 	want := translate.Settings{MaxPending: 200, CoolingMax: 20000, TouchedMax: 50000, WaitAsks: 20, Workers: 1, EarlyCalls: 300, AskTime: 5 * time.Second,
 		NameStreetM: 500, NamePlaceM: 10000, OldestEvery: 5, RunMost: 100, FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: 400 * time.Millisecond, TouchFlush: time.Minute,
-		DrainTimeout: 5 * time.Second, StatsEvery: 15 * time.Minute}
+		DrainTimeout: 5 * time.Second, StatsEvery: 15 * time.Minute, Length: translation.Length{Factor: 2, Extra: 25}}
+	if got := wire.FeatureSettings(cfg).Length; got != want.Length {
+		t.Fatalf("the answers' length %+v, the fill's %+v", got, want.Length)
+	}
 	if got := wire.TranslationSettings(cfg); got != want {
 		t.Fatalf("settings %+v", got)
 	}

@@ -37218,12 +37218,12 @@
             }
           },
           {
-            "description": "With long_lorry: the road whose network rows are asked for (is the road in the long-lorry network).",
+            "description": "With long_lorry: the road whose network rows are asked for (is the road in the long-lorry network). With lorry and without a position, only the cities' own files can answer: the networks of NRW, Frankfurt RheinMain and Bremen are published without road numbers, so an empty list is no all-clear; ask by position.",
             "explode": false,
             "in": "query",
             "name": "road",
             "schema": {
-              "description": "With long_lorry: the road whose network rows are asked for (is the road in the long-lorry network).",
+              "description": "With long_lorry: the road whose network rows are asked for (is the road in the long-lorry network). With lorry and without a position, only the cities' own files can answer: the networks of NRW, Frankfurt RheinMain and Bremen are published without road numbers, so an empty list is no all-clear; ask by position.",
               "examples": [
                 "A7"
               ],

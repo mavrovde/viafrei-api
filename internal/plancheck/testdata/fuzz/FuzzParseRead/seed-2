@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"data\":{\"statements\":[{\"calls\":100,\"execMs\":100,\"explainError\":null,\"held\":false,\"name\":\"api_a\",\"plan\":[{\"relation\":\"public.t\",\"type\":\"Index Scan\"}],\"planMs\":1,\"plans\":2,\"queryId\":\"7\",\"rows\":5,\"seqScans\":[{\"bytes\":null,\"relation\":\"public.big\",\"rows\":1000000000}],\"sharedBlocksRead\":0,\"since\":null,\"tempBlocksRead\":0,\"tempBlocksWritten\":0}],\"window\":{\"from\":\"2026-12-25T10:00:00.123456789Z\",\"seconds\":300,\"to\":\"2026-12-25T10:05:00Z\"}}}")

@@ -144,5 +144,10 @@ var streetByPostcode = named("api_place_street_by_postcode", `
   order by k.n desc, r.lat, r.lon
   limit $4::integer`, "text", "text", "text", "integer", "text[]")
 
-// addrLoaded is the platform's ADDRESS_GAZETTEER_LOADED_SQL
-var addrLoaded = named("api_place_addresses_loaded", `select exists (select 1 from osm_addresses where closed_at is null) as loaded`)
+// addrLoaded is the platform's ADDRESS_GAZETTEER_LOADED_SQL. The first entry
+// of the open addresses' street index is read, not the table: exists over the
+// bare table was a sequential scan of it that ends at the first open row,
+// wherever that lies (#581).
+var addrLoaded = named("api_place_addresses_loaded", `select exists (
+         select 1
+           from (select a.street_norm from osm_addresses a where a.closed_at is null order by a.street_norm limit 1) a) as loaded`)

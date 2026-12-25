@@ -8,14 +8,25 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-// lorryRows are the open lorry rows of the five lorry tables, in one shape:
-// the long-lorry network, the SEVAS, IVM and Bremen restrictions and the
-// city rules, each id prefixed with its table.
-const lorryRows = `(
+// lorryLongRows and lorryCityRows are the open rows of the two lorry tables
+// that name a road, the long-lorry network and the city rules, in the shape
+// of lorryRows.
+const (
+	lorryLongRows = `
   select 'long:' || l.id rule_id, l.layer, null::text kind, null::text sign, null::numeric value, null::text unit, null::text published_text,
          l.road, null::text street, null::text municipality, l.direction, '{}'::text[] exceptions, null::text times, null::text days,
          null::text category, l.network_state, l.version_date, l.geom, l.source_feed
-  from lorry_long_network_live l
+  from lorry_long_network_live l`
+	lorryCityRows = `
+  select 'city:' || v.id, v.layer, v.kind, v.sign, v.value, v.unit, v.published_text, v.road, v.street, null, v.direction, v.exceptions,
+         v.times, v.days, v.category, null, v.version_date, v.geom, v.source_feed
+  from lorry_city_live v`
+)
+
+// lorryRows are the open lorry rows of the five lorry tables, in one shape:
+// the long-lorry network, the SEVAS, IVM and Bremen restrictions and the
+// city rules, each id prefixed with its table.
+const lorryRows = `(` + lorryLongRows + `
   union all
   select 'sevas:' || v.id, v.layer, v.kind, v.sign, v.value, v.unit, null, null, v.street, v.municipality, null, v.exceptions,
          v.times, v.days, null, v.network_state, v.version_date, v.geom, v.source_feed
@@ -28,13 +39,10 @@ const lorryRows = `(
   select 'hb:' || v.id, v.layer, v.kind, v.sign, v.value, v.unit, v.published_text, null, null, null, null, v.exceptions,
          v.times, v.days, null, null, v.version_date, v.geom, v.source_feed
   from lorry_hb_live v
-  union all
-  select 'city:' || v.id, v.layer, v.kind, v.sign, v.value, v.unit, v.published_text, v.road, v.street, null, v.direction, v.exceptions,
-         v.times, v.days, v.category, null, v.version_date, v.geom, v.source_feed
-  from lorry_city_live v) r`
+  union all` + lorryCityRows + `) r`
 
 // lorryRules reads the lorry rows of the families $1 (those their source
-// rule gives the key): a long lorry's network rows on the road $2, or
+// rule gives the key): the rows on the road $2, or
 // around ($4, $5) the network rows ($3 long_lorry) or every other layer
 // within $6 metres, by distance; at most $7. The distance is on the rows'
 // own geography, the area index of each lorry table.
@@ -42,8 +50,13 @@ const lorryRows = `(
 // It is opaque (each parameter read once, as an initplan), so the plan cache
 // settles on one generic plan, and the two calls are two branches gated by
 // whether a point is given: around a point, a distance test without an "or"
-// that each table's area index serves; without one, the road test. A
-// generic plan of the one "point is null or within" test could use no index.
+// that each table's area index serves; without one, the rows of that road,
+// of the two tables that name one. A question without either is refused
+// before it comes here, so it answers nothing. Those tables store a road
+// folded ("A7": capitals, no space), as roads.LorryQuery asks it, so the test
+// is an equality an index serves; a writer that stored "A 7" would hide the
+// row from it. A generic plan of the one
+// "point is null or within" test could use no index.
 var lorryRules = namedOpaque("api_lorry_rules", `select r.rule_id, r.layer, r.kind, r.sign, r.unit, r.published_text, r.road, r.street,
        r.municipality, r.direction, r.times, r.days, r.category, r.network_state, r.value::float8, r.exceptions, r.version_date,
        case when $4::float8 is null then null
@@ -59,9 +72,10 @@ from (
   union all
   select r.rule_id, r.layer, r.kind, r.sign, r.value, r.unit, r.published_text, r.road, r.street, r.municipality, r.direction,
          r.exceptions, r.times, r.days, r.category, r.network_state, r.version_date, r.geom, r.source_feed
-  from `+lorryRows+`
+  from (`+lorryLongRows+`
+  union all`+lorryCityRows+`) r
   where $4::float8 is null
-    and ($2::text = '' or upper(replace(r.road, ' ', '')) = $2::text)) r
+    and r.road = $2::text) r
 where r.source_feed = any((`+ruledFamilies("$1::text[]")+`)::text[])
   and (case when $3::text = 'long_lorry' then r.layer = 'long_lorry' else r.layer <> 'long_lorry' end)
 order by 18 nulls last, r.rule_id

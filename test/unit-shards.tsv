@@ -65,6 +65,8 @@
 3	2	internal/app/translate
 3	2	internal/domain/roads
 3	2	internal/perf
+3	1	internal/plancheck
+3	4	internal/plancheck/planlist
 3	2	internal/runtime/wire
 3	1	cmd/fakelive
 3	1	internal/adapters/console

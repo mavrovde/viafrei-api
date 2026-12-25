@@ -53,9 +53,39 @@ func (s *Store) Statements(ctx context.Context) ([]opsstats.Statement, error) {
 			return nil, err
 		}
 		return servedStatements(namedList(), map[string]bool{
-			"_folded": s.facts.folded.Load(), "_bigrams": s.facts.bigrams.Load(), "_holdings": s.facts.holdings.Load(),
+			twinSuffixes[0]: s.facts.folded.Load(), twinSuffixes[1]: s.facts.bigrams.Load(), twinSuffixes[2]: s.facts.holdings.Load(),
 		}), nil
 	})
+}
+
+// NamedStatement is a named statement as the plan check's list knows it: its
+// text, its parameters' types and, for a twin, the statement it stands for.
+type NamedStatement struct {
+	Name, SQL, TwinOf string
+	Types             []string
+}
+
+// twinSuffixes end the names of the twins, one for each fact of the schema.
+var twinSuffixes = []string{"_folded", "_bigrams", "_holdings"}
+
+// NamedStatements is every named statement of this build, ordered by name.
+func NamedStatements() []NamedStatement {
+	list := namedList()
+	names := map[string]bool{}
+	for _, st := range list {
+		names[st.Name] = true
+	}
+	out := make([]NamedStatement, 0, len(list))
+	for _, st := range list {
+		n := NamedStatement{Name: st.Name, SQL: st.SQL, Types: st.Types}
+		for _, suffix := range twinSuffixes {
+			if of, ok := strings.CutSuffix(st.Name, suffix); ok && names[of] {
+				n.TwinOf = of
+			}
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 // servedStatements are the statements of list a schema whose facts are

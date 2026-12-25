@@ -100,7 +100,7 @@ call). Times are per execution, after the first.
 | api_hydrogen_near | under 1 ms | 0.3-0.8 ms | 5 / 5 | index scan of `hydrogen_stations_geom_gist` (the view's geometry cast read every station) |
 | api_hydrogen_nearest | under 1 ms | 0.5-1 ms | 5 / 5 | nearest-neighbour scan of the same index |
 | api_bays_near | 6 ms mean | 0.2-16 ms | 5 / 5 | index scan of `street_bays_geom_gist` |
-| api_lorry_rules | 13 ms mean | 0.4-12 ms (the view statement 0.6-13 ms in the same session) | 10 / 5 | opaque, one generic plan with a branch for a point (each lorry table's `*_geom_open` area index on its own geography) and one for a road (below) |
+| api_lorry_rules | 13 ms mean | 0.4-12 ms (the view statement 0.6-13 ms in the same session) | 10 / 5 | opaque, one generic plan with a branch for a point (each lorry table's `*_geom_open` area index on its own geography) and one for a road (the two tables that name one, below) |
 | api_poi_match | 608 ms mean, up to 2.1 s | 6-1 300 ms by branch (below) | 8 / 5 | opaque, one generic plan with a branch for each way the match is asked, only the asked one runs (below) |
 | api_train_board | under 1 ms | not measured: the board table is empty on prod | - | - |
 | api_sharing_stations_near | 50 ms mean | 0.7-7 ms; 2026-12-14 4.2-4.5 ms in a city, 1.9-2.2 ms with an excluded system family decided once a family (skip) | 5 / 5 | index scan of `gbfs_stations_geom_open`, each count by the status key |
@@ -170,7 +170,7 @@ for one- and two-character texts, followed up in #196.
 can use no area index. It now holds two branches gated by whether a point
 is given (a one-time filter): around a point, the distance test alone,
 which each lorry table's `*_geom_open` index serves; without one, the road
-test on the five tables. Production, read only, 2026-11-23, 15 runs of
+test, on the five tables until #581 (below). Production, read only, 2026-11-23, 15 runs of
 five calls (a point at 2, 5 and 25 km for the other layers and the long
 lorry, the road A1 for the long lorry, A7 for the others): 10 generic and
 5 custom plans; the generic plan's point calls are index scans of the
@@ -178,6 +178,24 @@ five area indexes (0.4-6 ms), the road calls 9-12 ms; the view statement
 in the same session 0.6-13 ms. The rows are the view's (parity cases for
 every layer, road and point, and a mutant without the point branch's road
 test turns them red).
+
+The road branch reads the two tables that name a road since #581: the
+long-lorry network and the city rules. The other three carry none, so they
+never answered it (their scans stood in the plan and were never executed). A
+road is stored as it is asked for (`A7`; 0 of 7,244 and of 922 rows differ
+from their folded form), so the test is an equality and
+`lorry_long_network_road_open` serves it. Production, read only, 2026-12-25,
+generic plan, the city rules on the A7 (242 rows), warm: 19.2 and 18.0 ms
+with 3,812 buffers before, 10.7 to 11.3 ms with 2,554 after; what is left is the
+scan of the city rules' table (2,342 pages for 922 rows with a road), which needs an
+index on its road. The rows of seven calls (A1 and A7 in both layers, a road
+none names, two points) are equal in both texts.
+
+`api_place_poi_place_words` and `api_place_addresses_loaded` ask whether
+their table holds an open row. Both had a sequential scan that ends at the
+first one: 16 rows and 1 row read on production (2026-12-25), so neither was
+slow, but the time rested on how many closed rows lie before it. Both now
+read the first entry of an index (4 and 7 buffers).
 
 `api_coverage_addresses`, root cause: no index holds the open addresses by
 Land and extract date, so the newest extract of a Land reads every address
@@ -971,7 +989,7 @@ rule and the source's own facts), by key, and keeps its index reads.
 | api_coach_departures | listCoachDepartures | owner | 20 km, see below | 5 to 20 | the stops' position index, then a range of seconds a service day of each stop's departures |
 | api_city_states_near | listCityTraffic | owner | Hamburg, 2 km, 96 ms; 3 km with 50 segments 169 ms; Berlin (none measured) 1 ms | 5 to 50 | the segments' position index, each segment's state by its key |
 | api_city_counts_near | listCityTraffic | api_reader | Hamburg 51 ms | 15 | the counting sites' position index, counts and profiles by site |
-| api_covered_city, api_covered_coach | the background, every db.covered_snapshot_ttl | owner | not measured on production | the cells of 0.05 degrees that hold something | every segment, open counting site and open coach stop, once |
+| api_covered_city, api_covered_coach | the background, every db.covered_snapshot_ttl | owner | the city: 179 and 203 ms, 5,539 buffers (2026-12-25); the coach: not measured on production | the cells of 0.05 degrees that hold something | every segment, open counting site and open coach stop, once |
 | api_city_counts_past | listCityTraffic | owner | Hamburg, 14 sites, 28 days, 19 to 64 ms | 126 | each day's partition by site, measure and interval |
 | api_road_context_near | listRoadContext | api_reader | Karlsruhe 44 ms, Hamburg 33 ms | 5 | the open context rows' position index, once a kind |
 | api_traffic_cameras_near | listRoadContext | api_reader | Hamburg 21 ms | 5 | the open cameras |

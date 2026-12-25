@@ -193,3 +193,12 @@ func TestTheNearestMunicipalityIsLookedForWithinTheReach(t *testing.T) {
 		t.Errorf("read %d places of the wrong source in %v, about 40 lie within the reach:\n%s", removed, time.Since(start), strings.Join(plan, "\n"))
 	}
 }
+
+// TestEveryStatementHasItsParityOrAReason: the parity runs at a release alone;
+// a new statement it does not know is to stop its own pull request.
+func TestEveryStatementHasItsParityOrAReason(t *testing.T) {
+	req.Covers(t, "NFR-PERF-001")
+	if names := store.WithoutParity(); len(names) != 0 {
+		t.Errorf("neither a frozen view statement nor a reason in noPlatformRead: %v", names)
+	}
+}

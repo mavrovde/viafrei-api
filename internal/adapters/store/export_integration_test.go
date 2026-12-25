@@ -415,6 +415,11 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_area_situations_sweeps":      "api_area_situations with the motorway rows of the roads the kept sweeps name near the point alone; its rows are asserted equal to that statement's (TestTheSituationsNearAreTheSameFromTheKeptSweeps), which is compared with its view statement",
+	"api_area_messages_sweeps":        "api_area_messages with the motorway rows of the roads the kept sweeps name near the point alone; its rows are asserted equal to that statement's (TestTheSituationsNearAreTheSameFromTheKeptSweeps), which is compared with its view statement",
+	"api_sweep_places":                "where the rows of the newest motorway sweeps lie, the API's own list that narrows its reads near a point; what it narrows is asserted equal without it (TestTheSituationsNearAreTheSameFromTheKeptSweeps)",
+	"api_open_alert_names":            "the stops and lines the service alerts in force name, the API's own list that spares the reads of stops none names; the alerts are asserted equal without it (TestTheStationAlertsAreTheSameFromTheKeptNames)",
+	"api_family_rulings":              "what the source rules say of each family, kept for the statements that ask them; asserted equal to the rules (TestTheKeptRulingsAreTheRules)",
 	"api_register_unlisted":           "the API's own check of its register: the sources that fill the places and are missing from the list of sources; the platform has no such check, its outcome is asserted on its own (TestAPlacesSourceMissingFromTheListCostsItsFactsAlone)",
 	"api_location_address_source":     "which source fills the addresses, asked by the API alone to call a description partial when that source is not permitted; its outcome is asserted on its own (TestAPlacesSourceMissingFromTheListCostsItsFactsAlone)",
 	"api_recommendation_ids":          "the stored ids behind a recommendation's public id, which is the API's own; the platform gives no recommendation by id, and the outcome is asserted on its own (TestASwitchedStrategyIsARecommendation)",
@@ -1054,4 +1059,39 @@ func (s *Store) RowKindsAfterTheEnd(ctx context.Context) error {
 	}
 	_ = tx.Rollback(ctx)
 	return addRowKinds(ctx, tx, rowKindsRead, map[string][]string{})
+}
+
+// NearKept is whether s answers a read of ctx from its kept sweeps, alert
+// names and rulings.
+func NearKept(ctx context.Context, s *Store) (swept, alerts, rulings bool) {
+	_, swept = nearListOf(ctx, s, s.sweepsKept, []string{autobahnFamily}, s.readSweeps)
+	_, alerts = nearListOf(ctx, s, s.alertNamesKept, []string{"delfi_rt_sa"}, s.readAlertNames)
+	return swept, alerts, s.rulings(ctx) != noRulings
+}
+
+// RuledBothWays are the families of fams that ruledFamilies,
+// ruledFamiliesOnce, heldFamilies and openFamilies give and that match a
+// rule (matchedOr, which may say so of one that matches none while it is not
+// decided), by the rulings s keeps and by the rules alone.
+func RuledBothWays(ctx context.Context, s *Store, fams []string) (decided, asked [][]string, err error) {
+	return decided, asked, errors.Join(ruledWith(ctx, s, s.rulings(ctx), fams, &decided), ruledWith(ctx, s, noRulings, fams, &asked))
+}
+
+func ruledWith(ctx context.Context, s *Store, setting string, fams []string, out *[][]string) error {
+	matched := `select coalesce(array_agg(x.f), '{}') from unnest($1::text[]) x(f)
+	  where ` + matchedOr("x.f") + ` and exists (select from contract_source_rules k where x.f ~ k.pattern)`
+	return s.Read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `select set_config('`+rulingsSetting+`', $1, true)`, setting); err != nil {
+			return err
+		}
+		for _, q := range []string{ruledFamilies("$1::text[]"), ruledFamiliesOnce("$1::text[]"), heldFamilies("$1::text[]"), openFamilies("$1::text[]"), matched} {
+			var got []string
+			if err := tx.QueryRow(ctx, q, fams).Scan(&got); err != nil {
+				return err
+			}
+			slices.Sort(got)
+			*out = append(*out, got)
+		}
+		return nil
+	})
 }

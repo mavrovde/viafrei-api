@@ -87,6 +87,13 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	if s.motorwayKept != nil {
 		wg.Go(func() { s.motorwayKept.keep(ctx, tick) })
 	}
+	if s.rulingsKept != nil {
+		wg.Go(func() { s.rulingsKept.keep(ctx, tick) })
+	}
+	if s.sweepsKept != nil {
+		wg.Go(func() { s.sweepsKept.keep(ctx, tick) })
+		wg.Go(func() { s.alertNamesKept.keep(ctx, tick) })
+	}
 	wg.Wait()
 }
 
@@ -121,6 +128,14 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 	// warms the roads its questions asked, none when they asked none.
 	if s.motorwayKept != nil {
 		keepers = append(keepers, keeper{s.motorwayKept.name, s.motorwayKept.warm})
+	}
+	// Every read of the lap asks the rulings, and they make each of the reads
+	// after them cheaper: first.
+	if s.rulingsKept != nil {
+		keepers = append([]keeper{{s.rulingsKept.name, s.rulingsKept.warm}}, keepers...)
+	}
+	if s.sweepsKept != nil {
+		keepers = append(keepers, keeper{s.sweepsKept.name, s.sweepsKept.warm}, keeper{s.alertNamesKept.name, s.alertNamesKept.warm})
 	}
 	for _, w := range keepers {
 		for _, key := range w.warm(ctx) {

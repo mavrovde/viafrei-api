@@ -1,0 +1,87 @@
+package store
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+)
+
+// The box a kept place is looked for in holds every point within the radius,
+// in every direction, at every latitude: it may hold more, never fewer. The
+// distance is the ellipsoid's, by its radii of curvature at the middle
+// latitude, a metre off at these lengths.
+func TestTheBoxAroundAPlaceHoldsEveryPointWithinTheRadius(t *testing.T) {
+	const a, e2 = 6378137.0, 0.00669437999014
+	for _, lat := range []float64{0, 47.3, 51, 55.05, -33, 88.7, 89.9} {
+		at := geo.Point{Lat: lat, Lon: 179.99}
+		for _, radius := range []float64{0, 300, 15000, 100000} {
+			in := boxAround(at, radius)
+			for deg := range 360 {
+				s, c := math.Sincos(float64(deg) * math.Pi / 180)
+				w := 1 - e2*math.Pow(math.Sin(lat*math.Pi/180), 2)
+				p := geo.Point{Lat: lat + c*radius/(a*(1-e2)/math.Pow(w, 1.5))*180/math.Pi}
+				if p.Lat > 90 {
+					continue
+				}
+				mid := (lat + p.Lat) / 2 * math.Pi / 180
+				w = 1 - e2*math.Pow(math.Sin(mid), 2)
+				p.Lon = at.Lon + s*radius/(a/math.Sqrt(w)*math.Cos(mid))*180/math.Pi
+				if p.Lon > 180 {
+					p.Lon -= 360
+				}
+				if !in(p) {
+					t.Fatalf("%v is within %v m of %v at %d degrees, outside of its box", p, radius, at, deg)
+				}
+			}
+		}
+	}
+	in := boxAround(geo.Point{Lat: 51, Lon: 7}, 15000)
+	for _, far := range []geo.Point{{Lat: 51.2, Lon: 7}, {Lat: 50.8, Lon: 7}, {Lat: 51, Lon: 7.3}, {Lat: 51, Lon: 6.7}} {
+		if in(far) {
+			t.Errorf("%v is in the box of 15 km", far)
+		}
+	}
+}
+
+// No alert is read only where none names a stop asked, nor a line asked in
+// a Kreis asked: both, of one alert.
+func TestTheAlertNamesAnswerForAStopOrALineInItsKreis(t *testing.T) {
+	n := alertNames{Stops: map[string]bool{"s1": true}, Lines: map[transit.KreisLine]bool{{Kreis: "k1", Line: "1"}: true, {Kreis: "k2", Line: "2"}: true}}
+	for _, c := range []struct {
+		stops, lines, kreise []string
+		none                 bool
+	}{
+		{none: true},
+		{stops: []string{"s0", "s1"}},
+		{stops: []string{"s0"}, lines: []string{"0", "2"}, kreise: []string{"k0", "k2"}},
+		{stops: []string{"s0"}, lines: []string{"1"}, kreise: []string{"k2"}, none: true},
+		{lines: []string{"1"}, none: true},
+		{kreise: []string{"k1"}, none: true},
+	} {
+		if got := n.none(transit.StationAlertsQuery{IDs: c.stops, Lines: c.lines, Kreis: c.kreise}); got != c.none {
+			t.Errorf("%+v: none is %v", c, got)
+		}
+	}
+}
+
+// Off, and without the keeper they stand on, the store keeps neither list
+// nor rulings, and every read is the one without them.
+func TestTheNearListsAndTheRulingsCanBeOff(t *testing.T) {
+	keeper := func() *Store {
+		return (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
+	}
+	for name, s := range map[string]*Store{
+		"off":       keeper().WithFamilyRulings(false).WithNearLists(0),
+		"no keeper": (&Store{nowFn: time.Now}).WithFamilyRulings(true).WithNearLists(time.Second),
+	} {
+		if s.rulingsKept != nil || s.sweepsKept != nil || s.alertNamesKept != nil {
+			t.Errorf("%s: something is kept", name)
+		}
+		if _, ok := s.sweepRoadsNear(t.Context(), geo.Point{}, 1); ok || s.rulings(t.Context()) != noRulings {
+			t.Errorf("%s: something is answered", name)
+		}
+	}
+}

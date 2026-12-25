@@ -38,6 +38,12 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		return [][]any{{fuelBoardAt, int64(1800)}, {fuelBoardAt, int64(86400 * 30)}, {fuelBoardAt.Add(720 * time.Hour), int64(1800)}}
 	},
 	"api_schema_facts": casesOf(`select`),
+	// The reads near a point with every road of the sweeps, and with none.
+	"api_area_situations_sweeps": sweptCases(areaSituationCases),
+	"api_area_messages_sweeps":   sweptCases(areaMessageCases),
+	"api_sweep_places":           casesOf(`select max(observed_at) from public.autobahn_sweeps`),
+	"api_open_alert_names":       casesOf(`select now(), w.s from (values (90::float8), (900)) w(s)`),
+	"api_family_rulings":         casesOf(`select`),
 	// The first twenty trips of the timetable, and trips it holds none of.
 	"api_line_colours": casesOf(`select array_agg(t.gtfs_feed_key::int order by t.gtfs_feed_key, t.id), array_agg(t.id order by t.gtfs_feed_key, t.id)
 	                               from (select gtfs_feed_key, id from public.trips where deleted_at is null order by gtfs_feed_key, id limit 20) t
@@ -772,6 +778,7 @@ func platformlessCopy(rows ...string) func(t *testing.T) string {
 // not hold, each with its reason; any other answers a row in some case.
 var platformlessNoRows = map[string]string{
 	"api_area_punctuality_snapshot": "the shared fixture keeps no punctuality snapshot; a planted one is read in TestTheSnapshotAnswersAsTheDefinitionAtItsInstant",
+	"api_sweep_places":              "the shared fixture's motorway rows are of no sweep that is listed; planted ones are read in TestTheSituationsNearAreTheSameFromTheKeptSweeps",
 	"api_stop_stations":             "the shared fixture's stops lie near no station page",
 	"api_register_unlisted":         "every source of the shared fixture's places is in the list of sources; one that is missing is read in TestAPlacesSourceMissingFromTheListCostsItsFactsAlone",
 	"api_recommendation_ids":        "the shared fixture may hold no recommendation; planted ones are read in TestASwitchedStrategyIsARecommendation",
@@ -873,6 +880,23 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 		if _, ok := byName[name]; !ok {
 			t.Errorf("platformlessNoRows names %s, no platformless statement", name)
 		}
+	}
+}
+
+// sweptCases are the cases of a read near a point with the roads of the
+// kept sweeps beside them: every road the fixture holds a row of, and none.
+func sweptCases(of func(*testing.T, context.Context, *pgx.Conn) [][]any) func(*testing.T, context.Context, *pgx.Conn) [][]any {
+	return func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		t.Helper()
+		var every []string
+		if err := c.QueryRow(ctx, `select array_agg(distinct road order by road) from public.autobahn_events`).Scan(&every); err != nil {
+			t.Fatal(err)
+		}
+		var out [][]any
+		for _, a := range of(t, ctx, c) {
+			out = append(out, with(a, every), with(a, []string{}))
+		}
+		return out
 	}
 }
 

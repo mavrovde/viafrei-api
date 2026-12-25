@@ -284,7 +284,7 @@ func rulesPerRow(col string) string {
 // a quarter of a list of the situations near a point (prod, 2026-12-15).
 func rulesOfFamilies(col string) string {
 	return `LEFT JOIN ( SELECT u.f, k_1.excluded, k_1.audience, k_1.display_class, k_1.origin_restriction
-           FROM ( SELECT DISTINCT f FROM unnest($1::text[]) f) u
+           FROM ( SELECT DISTINCT f FROM unnest($1::text[]) f WHERE ` + matchedOr("f") + `) u
            JOIN LATERAL ( SELECT k_2.excluded, k_2.audience, k_2.display_class, k_2.origin_restriction
                  FROM contract_source_rules k_2
                 WHERE u.f ~ k_2.pattern

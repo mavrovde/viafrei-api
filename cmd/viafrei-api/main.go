@@ -132,7 +132,8 @@ func serve(environ []string, stderr io.Writer) int {
 	go st.KeepRoads(ctx)
 	// The site's slow questions are read off the request path (#365).
 	kept := wire.KeptSettings(cfg)
-	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor).WithStopsKeeper(kept.StopsRefreshAt, kept.StopsStaleFor, kept.StopsTimeout).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
+	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor).WithStopsKeeper(kept.StopsRefreshAt, kept.StopsStaleFor, kept.StopsTimeout).
+		WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
 	go st.Keep(ctx, kept.Tick)
 	go st.KeepFeeding(ctx)
 	go st.KeepCovered(ctx)

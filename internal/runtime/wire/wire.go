@@ -144,6 +144,10 @@ type Kept struct {
 	// stale bound and the read bound of the kept stop catalogue, in place of
 	// RefreshAt, StaleFor and Timeout.
 	StopsRefreshAt, StopsStaleFor, StopsTimeout time.Duration
+	// FamilyRulings is whether the outcome of the source rules is kept, and
+	// NearRefreshAt the cadence of the kept near lists.
+	FamilyRulings bool
+	NearRefreshAt time.Duration
 	// MaxEntries and MaxBytes are what the keepers hold together at most,
 	// ReservedPercent the part of them reserved, split over the keepers.
 	MaxEntries      int
@@ -157,6 +161,7 @@ func KeptSettings(cfg *config.Config) Kept {
 		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax, cfg.DB.KeeperPoolMax),
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: cfg.DB.KeptStopsRefreshAt, StopsStaleFor: cfg.DB.KeptStopsStaleFor, StopsTimeout: cfg.DB.KeptStopsTimeout,
+		FamilyRulings: cfg.DB.KeptFamilyRulings, NearRefreshAt: cfg.DB.KeptNearRefreshAt,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}
 }
 

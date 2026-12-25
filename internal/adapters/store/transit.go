@@ -2150,7 +2150,12 @@ order by (case when o.stop_ids && (select $3::text[])::text[] then 0 else 1 end)
 limit (select $6::int)`, "timestamptz", "text[]", "text[]", "text[]", "text[]", "int", "text[]", "text[]")
 
 // StationAlerts reads the alerts in force near a station (features.Transit).
+// Nothing is read where the kept names of the alerts in force (WithNearLists) say
+// that none of them names a stop of q or a line of q in its Kreis.
 func (s *Store) StationAlerts(ctx context.Context, q transit.StationAlertsQuery, families []string) ([]transit.StationAlertRow, error) {
+	if names, ok := nearListOf(ctx, s, s.alertNamesKept, families, s.readAlertNames); ok && s.alertsAskedNow(q.Now) && names.none(q) {
+		return []transit.StationAlertRow{}, nil
+	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StationAlertRow, error) {
 		kreise, lines := make([]string, len(q.Told)), make([]string, len(q.Told))
 		for i, p := range q.Told {

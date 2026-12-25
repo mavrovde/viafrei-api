@@ -306,7 +306,10 @@ const ruleGives = `not coalesce(k.excluded, false) and coalesce(k.display_class,
 // contract_source_rules by priority whose pattern it matches) gives its rows
 // to the key: not excluded, not withheld, and public or the key one of
 // ViaFrei's own; a family no rule matches is open and public.
-func sourceRuled(expr string) string {
+func sourceRuled(expr string) string { return ruledOr(expr, rulingRefused, rulesGive(expr)) }
+
+// rulesGive is sourceRuled asked of the rules themselves.
+func rulesGive(expr string) string {
 	return `coalesce((select ` + ruleGives + `
     from contract_source_rules k where ` + expr + ` ~ k.pattern order by k.priority limit 1), true)`
 }
@@ -333,9 +336,9 @@ func ruledFamiliesOnce(expr string) string {
     from contract_source_rules k),
   fam_named as (select distinct on (n.f) n.f, r.priority, r.gives from fam_rules r, unnest(r.names) n(f) order by n.f, r.priority)
   select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f) left join fam_named n on n.f = x.f
-  where coalesce((select r.gives from fam_rules r
+  where ` + ruledOr("x.f", rulingRefused, `coalesce((select r.gives from fam_rules r
                   where r.names is null and (n.priority is null or r.priority < n.priority) and x.f ~ r.pattern
-                  order by r.priority limit 1), n.gives, true)`
+                  order by r.priority limit 1), n.gives, true)`)
 }
 
 // listedNames are the names a rule's pattern lists when it is nothing but a
@@ -356,7 +359,13 @@ func listedNames(pattern string) string {
 // licence holds nothing back here: the answer states it with its offer.
 func openFamilies(expr string) string {
 	return ruledFamilies(expr) + `
-   and not exists (select from public.source_facts o where o.source_id = x.f and not coalesce(o.facts @>
+   and ` + ruledOr("x.f", rulingClosed, factsOpen("x.f"))
+}
+
+// factsOpen is whether the facts of the family expr let everybody see and
+// use its rows (openFamilies), asked of the facts themselves.
+func factsOpen(expr string) string {
+	return `not exists (select from public.source_facts o where o.source_id = ` + expr + ` and not coalesce(o.facts @>
        '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "hold_reason": null, "origin_restriction": null},
          "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}', false))`
 }

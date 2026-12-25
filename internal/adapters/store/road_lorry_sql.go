@@ -327,18 +327,40 @@ var lorryPlaceSQL = map[string]string{
 
 // lorryLongNearSQL is the long-lorry network's roads near a place.
 //
+// Each section's distance is measured on the ellipsoid only where it decides
+// something: whether a section near the edge lies within the radius, and which
+// one of a road is its nearest. It is first bounded on the plane, in degrees
+// scaled by the cosine of the latitude: within 25 km in Germany that is within
+// a hundredth of the distance, and the bounds take two hundredths and 50
+// metres, more than a section's line between two of its points bends. The
+// distances of all, 120 sections of long lines a place, were the statement's
+// time. The figures are the ellipsoid's own.
+//
 //nolint:misspell // materialized is the SQL keyword
 const lorryLongNearSQL = `
   with d as materialized (
-    select n.road, n.source_feed, n.geom, ST_Distance(n.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) as m
+    select n.road, n.source_feed, n.geom,
+           ST_Distance(ST_Scale(n.geom::geometry, cos(radians($2::float8)), 1),
+                       ST_SetSRID(ST_MakePoint($1::float8 * cos(radians($2::float8)), $2::float8), 4326)) * 111195 as plane_m
       from lorry_long_network_live n
      where n.road is not null
        and n.source_feed = any($5::text[])
        and n.geom && _ST_Expand(ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8)
+  ),
+  b as materialized (
+    select d.road, d.source_feed, d.geom, 0.98 * d.plane_m - 50 as least_m, 1.02 * d.plane_m + 50 <= $3::float8 as inside,
+           min(1.02 * d.plane_m + 50) filter (where 1.02 * d.plane_m + 50 <= $3::float8) over (partition by d.road, d.source_feed) as nearest_most_m
+      from d
+  ),
+  e as materialized (
+    select b.road, b.source_feed, b.geom, b.inside,
+           case when not b.inside or b.least_m <= b.nearest_most_m then ST_Distance(b.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) end as m
+      from b
+     where b.least_m <= $3::float8
   )
-  select d.road, d.source_feed, count(*)::int as segments, min(d.m)::float8 as nearest_m
-    from d
-   where d.m <= 0.99 * $3::float8 or (d.m <= 1.01 * $3::float8 and ST_DWithin(d.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8))
-   group by d.road, d.source_feed
-   order by nearest_m, d.road
+  select e.road, e.source_feed, count(*)::int as segments, min(e.m)::float8 as nearest_m
+    from e
+   where e.inside or e.m <= 0.99 * $3::float8 or (e.m <= 1.01 * $3::float8 and ST_DWithin(e.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8))
+   group by e.road, e.source_feed
+   order by nearest_m, e.road
    limit $4::int`

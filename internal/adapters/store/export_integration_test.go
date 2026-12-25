@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -1094,4 +1095,24 @@ func ruledWith(ctx context.Context, s *Store, setting string, fams []string, out
 		}
 		return nil
 	})
+}
+
+// FamilyDecided is whether the rulings s answers a read of ctx from name
+// family.
+func FamilyDecided(ctx context.Context, s *Store, family string) bool {
+	return strings.Contains(s.rulings(ctx), `"`+family+`"`)
+}
+
+// LegacyLorryLongNear is api_lorry_long_near as it read before it bounded a
+// section on the plane.
+func LegacyLorryLongNear() string { return legacyReads["api_lorry_long_near"] }
+
+// ReadRulings reads the rulings of ctx's audience again, as the keeper's step
+// does when they are due.
+func ReadRulings(ctx context.Context, s *Store) {
+	aud := access.AudienceOf(ctx)
+	s.rulingsKept.lookup(string(aud), func(ctx context.Context) (keptValue[keptRulings], error) {
+		return s.readRulings(access.WithAudience(ctx, aud))
+	}, true)
+	s.rulingsKept.step(ctx, time.Minute)
 }

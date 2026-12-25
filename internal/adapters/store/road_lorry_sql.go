@@ -331,25 +331,26 @@ var lorryPlaceSQL = map[string]string{
 // something: whether a section near the edge lies within the radius, and which
 // one of a road is its nearest. It is first bounded on the plane, in degrees
 // scaled by the cosine of the latitude: within 25 km in Germany that is within
-// a hundredth of the distance, and the bounds take two hundredths and 50
-// metres, more than a section's line between two of its points bends. The
+// a hundredth of the distance, and the bounds take two hundredths, 50 metres
+// and what a line between two of its points may bend (planeBendM). The
 // distances of all, 120 sections of long lines a place, were the statement's
 // time. The figures are the ellipsoid's own.
 //
 //nolint:misspell // materialized is the SQL keyword
-const lorryLongNearSQL = `
+var lorryLongNearSQL = `
   with d as materialized (
     select n.road, n.source_feed, n.geom,
            ST_Distance(ST_Scale(n.geom::geometry, cos(radians($2::float8)), 1),
-                       ST_SetSRID(ST_MakePoint($1::float8 * cos(radians($2::float8)), $2::float8), 4326)) * 111195 as plane_m
+                       ST_SetSRID(ST_MakePoint($1::float8 * cos(radians($2::float8)), $2::float8), 4326)) * 111195 as plane_m,
+           50 + ` + planeBendM("n.geom::geometry") + ` as bend_m
       from lorry_long_network_live n
      where n.road is not null
        and n.source_feed = any($5::text[])
        and n.geom && _ST_Expand(ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8)
   ),
   b as materialized (
-    select d.road, d.source_feed, d.geom, 0.98 * d.plane_m - 50 as least_m, 1.02 * d.plane_m + 50 <= $3::float8 as inside,
-           min(1.02 * d.plane_m + 50) filter (where 1.02 * d.plane_m + 50 <= $3::float8) over (partition by d.road, d.source_feed) as nearest_most_m
+    select d.road, d.source_feed, d.geom, 0.98 * d.plane_m - d.bend_m as least_m, 1.02 * d.plane_m + d.bend_m <= $3::float8 as inside,
+           min(1.02 * d.plane_m + d.bend_m) filter (where 1.02 * d.plane_m + d.bend_m <= $3::float8) over (partition by d.road, d.source_feed) as nearest_most_m
       from d
   ),
   e as materialized (

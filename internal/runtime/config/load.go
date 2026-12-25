@@ -305,6 +305,10 @@ const MinPepperBytes = 32
 func validate(cfg *Config, known map[string]Field) Errors {
 	err := newValidator().Struct(cfg)
 	if err == nil {
+		// A list read less often than it ends is no list.
+		if near := cfg.DB.KeptNearRefreshAt; near > 0 && near < cfg.DB.KeptTick {
+			return Errors{fmt.Sprintf("db.kept_near_refresh_at: %s is shorter than db.kept_tick, %s (0s keeps no list)", near, cfg.DB.KeptTick)}
+		}
 		return nil
 	}
 	// Struct on a *Config fails only with ValidationErrors; anything else

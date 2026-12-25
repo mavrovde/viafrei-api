@@ -1733,7 +1733,7 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	parties, works := answers.Current().Parties(), answers.Current().Works()
 	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property, float64(q.SectionsM))
 	list, messages, messageArgs := situationsNear, messagesNear, []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM}
-	if swept, ok := s.sweepRoadsNear(ctx, q.At, float64(q.RadiusM)); ok {
+	if swept, ok := s.sweepRoadsNear(ctx, q.At, float64(q.RadiusM), now); ok {
 		list, messages = situationsNearSweeps, messagesNearSweeps
 		args, messageArgs = append(args, swept), append(messageArgs, swept)
 	}

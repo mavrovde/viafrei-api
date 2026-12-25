@@ -201,7 +201,7 @@ func behaviours() map[string]behaviour {
 		"db.kept_family_rulings": {"false", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatBool(wire.KeptSettings(c).FamilyRulings)
 		}},
-		"db.kept_near_refresh_at": {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).NearRefreshAt.String() }},
+		"db.kept_near_refresh_at": {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).NearRefreshAt.String() }},
 		"db.kept_idle":            {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Idle.String() }},
 		"db.kept_timeout":         {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
 		"db.kept_tick":            {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},

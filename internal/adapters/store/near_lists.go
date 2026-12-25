@@ -58,7 +58,7 @@ func nearListOf[T any](ctx context.Context, s *Store, k *kept[keptValue[nearList
 	reread := func(ctx context.Context) (keptValue[nearList[T]], error) {
 		// The versions are the ones last read before the list, so it is never
 		// older than they are.
-		vs, _ := s.lastVersions()
+		vs, _ := s.freshHeld.lastRead()
 		at := s.nowFn()
 		list, err := read(ctx)
 		return keptValue[nearList[T]]{at: at, v: nearList[T]{versions: vs.Families, list: list}}, err
@@ -78,15 +78,28 @@ func nearListOf[T any](ctx context.Context, s *Store, k *kept[keptValue[nearList
 }
 
 // sweepPlaces reads where the rows of each road's sweeps of the 30 minutes
-// before $1 lie, whatever their kind: the road and the point. They are the
-// rows an area read looks for its own among (trafficEvents' newest), and more,
-// never fewer.
+// before $1, and of $2 seconds more, lie, whatever their kind: the road and
+// the point. They are the rows an area read looks for its own among
+// (trafficEvents' newest), and more, never fewer, at every instant the list is
+// asked for (nearAskedNow).
 var sweepPlaces = named("api_sweep_places", `
 select distinct e.road, st_y(e.geom::geometry), st_x(e.geom::geometry)
 from autobahn_events e
 join (select distinct s.road, s.observed_at at from autobahn_sweeps s
-       where s.observed_at > (select $1::timestamptz) - interval '30 minutes') n on n.road = e.road and n.at = e.observed_at
-where e.geom is not null`, "timestamptz")
+       where s.observed_at > (select $1::timestamptz - interval '30 minutes' - make_interval(secs => $2::float8))) n on n.road = e.road and n.at = e.observed_at
+where e.geom is not null`, "timestamptz", "float8")
+
+// nearAskedNow is whether what is near at now may be answered from a near
+// list: now is within one refresh of the clock, and a list is answered from
+// for two, so it is asked for no instant farther than three from its read
+// (nearMargin).
+func (s *Store) nearAskedNow(now time.Time) bool {
+	return s.nowFn().Sub(now).Abs() <= s.sweepsKept.set.refreshAt
+}
+
+// nearMargin is how far from its read's instant a near list may be asked for,
+// in seconds.
+func (s *Store) nearMargin() float64 { return (3 * s.sweepsKept.set.refreshAt).Seconds() }
 
 // sweepPlace is a road and a point a row of its sweeps lies at.
 type sweepPlace struct {
@@ -97,7 +110,7 @@ type sweepPlace struct {
 // readSweeps reads the places of the sweeps.
 func (s *Store) readSweeps(ctx context.Context) ([]sweepPlace, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]sweepPlace, error) {
-		rows, _ := run(ctx, tx, sweepPlaces, s.nowFn())
+		rows, _ := run(ctx, tx, sweepPlaces, s.nowFn(), s.nearMargin())
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (sweepPlace, error) {
 			var p sweepPlace
 			err := r.Scan(&p.Road, &p.At.Lat, &p.At.Lon)
@@ -108,10 +121,11 @@ func (s *Store) readSweeps(ctx context.Context) ([]sweepPlace, error) {
 
 // sweepRoadsNear are the roads with a row of the kept sweeps that may lie
 // within radiusM metres of at, sorted, commonly none; false without a list to
-// say so (nearListOf), and the caller reads the sweeps of every road.
-func (s *Store) sweepRoadsNear(ctx context.Context, at geo.Point, radiusM float64) ([]string, bool) {
+// say so at now (nearListOf, nearAskedNow), and the caller reads the sweeps of
+// every road.
+func (s *Store) sweepRoadsNear(ctx context.Context, at geo.Point, radiusM float64, now time.Time) ([]string, bool) {
 	places, ok := nearListOf(ctx, s, s.sweepsKept, []string{autobahnFamily}, s.readSweeps)
-	if !ok {
+	if !ok || !s.nearAskedNow(now) {
 		return nil, false
 	}
 	roads := []string{}
@@ -154,7 +168,7 @@ func ofSweepRoads(q, in string) string {
 // openAlertNames reads what each open service alert names that is in force at
 // some instant within $2 seconds of $1, whatever its source and its
 // publisher's limits: the rows stationAlerts looks for its own among, and more,
-// never fewer, at every instant the list is asked for (alertsAskedNow). Of
+// never fewer, at every instant the list is asked for (nearAskedNow). Of
 // the alerts open at one time few are in force: most are announced ahead or
 // over.
 var openAlertNames = named("api_open_alert_names", `
@@ -166,14 +180,6 @@ where a.closed_at is null
        or exists (select 1 from jsonb_array_elements(a.active_periods) p
                   where (p->>'start' is null or (p->>'start')::timestamptz <= (select $1::timestamptz + make_interval(secs => $2::float8)))
                     and (p->>'end' is null or (p->>'end')::timestamptz > (select $1::timestamptz - make_interval(secs => $2::float8)))))`, "timestamptz", "float8")
-
-// alertsAskedNow is whether the alerts asked at now may be answered from the
-// kept names: now is within one refresh of the clock, and a list is answered
-// from for two, so it is asked for no instant farther than three from its read
-// (readAlertNames).
-func (s *Store) alertsAskedNow(now time.Time) bool {
-	return s.nowFn().Sub(now).Abs() <= s.alertNamesKept.set.refreshAt
-}
 
 // alertNames are the stops the alerts read name, and the lines with each
 // Kreis one of a line's alerts is placed in.
@@ -187,7 +193,7 @@ func (s *Store) readAlertNames(ctx context.Context) (alertNames, error) {
 	out := alertNames{Stops: map[string]bool{}, Lines: map[transit.KreisLine]bool{}}
 	type row struct{ stops, lines, kreise []string }
 	read, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]row, error) {
-		rows, _ := run(ctx, tx, openAlertNames, s.nowFn(), (3 * s.alertNamesKept.set.refreshAt).Seconds())
+		rows, _ := run(ctx, tx, openAlertNames, s.nowFn(), s.nearMargin())
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 			var v row
 			err := r.Scan(&v.stops, &v.lines, &v.kreise)

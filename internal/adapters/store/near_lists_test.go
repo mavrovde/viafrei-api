@@ -80,8 +80,50 @@ func TestTheNearListsAndTheRulingsCanBeOff(t *testing.T) {
 		if s.rulingsKept != nil || s.sweepsKept != nil || s.alertNamesKept != nil {
 			t.Errorf("%s: something is kept", name)
 		}
-		if _, ok := s.sweepRoadsNear(t.Context(), geo.Point{}, 1); ok || s.rulings(t.Context()) != noRulings {
+		if _, ok := s.sweepRoadsNear(t.Context(), geo.Point{}, 1, time.Now()); ok || s.rulings(t.Context()) != noRulings {
 			t.Errorf("%s: something is answered", name)
 		}
+	}
+}
+
+// The kept rulings are used only while the newest versions read found the
+// rows they were decided from, and began at most db.register_stale_for ago,
+// whether or not its fingerprints were read; an older read that ends late
+// does not take its place.
+func TestTheKeptRulingsNeedAConfirmedRegister(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	start := now
+	s := (&Store{nowFn: func() time.Time { return now }, reg: registerSnapshot{staleFor: 5 * time.Second}}).
+		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithFamilyRulings(true)
+	kept := func(probe string) {
+		s.rulingsKept.entries["public"] = &keptEntry[keptValue[keptRulings]]{key: "public", asked: now, at: now, has: true,
+			value: keptValue[keptRulings]{at: now, v: keptRulings{probe: probe, setting: "kept"}}}
+	}
+	kept("a")
+	for _, c := range []struct {
+		name  string
+		see   string
+		at    time.Duration
+		after time.Duration
+		want  string
+	}{
+		{"before the first versions read", "", 0, 0, noRulings},
+		{"found by the newest read", "a", 0, 0, "kept"},
+		{"read to its bound ago", "", 0, 5 * time.Second, "kept"},
+		{"past its bound", "", 0, 5*time.Second + 1, noRulings},
+		{"found again", "a", 6 * time.Second, 6 * time.Second, "kept"},
+		{"changed", "b", 7 * time.Second, 7 * time.Second, noRulings},
+		{"an older read ending late", "a", 6 * time.Second, 7 * time.Second, noRulings},
+	} {
+		if c.see != "" {
+			s.refs.see(c.see, start.Add(c.at))
+		}
+		now = start.Add(c.after)
+		if got := s.rulings(t.Context()); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	if !s.rulingsKept.entries["public"].due {
+		t.Error("rulings of rows that changed are not due")
 	}
 }

@@ -62,27 +62,31 @@ func matchedOr(expr string) string {
 // familyRulingsRead decides every family of the register, for the
 // transaction's key (ownKeyOn), by the rules' own texts. A family whose
 // licence is still pending is left undecided: the register's fingerprint
-// holds none (sourceCTE), so it does not move with their rules.
+// holds none (sourceCTE), so it does not move with their rules. The row of no
+// family is the probe of the rows they were decided from (referenceProbe), of
+// the same snapshot.
 var familyRulingsRead = named("api_family_rulings", `
+with fresh as (`+freshnessRows+`)
 select x.f, concat(
          case when not `+rulesGive("x.f")+` then '`+rulingRefused+`' end,
          case when not (`+notHeld("x.f")+`) then '`+rulingHeld+`' end,
          case when not (`+factsOpen("x.f")+`) then '`+rulingClosed+`' end,
          case when exists (select from contract_source_rules k where x.f ~ k.pattern) then '`+rulingMatched+`' end)
 from (select distinct s.source_ref::text f from contract_sources s
-      where s.source_ref is not null and coalesce(s.licence_code, '') !~* '^pending') x`)
+      where s.source_ref is not null and coalesce(s.licence_code, '') !~* '^pending') x
+union all
+select '', `+referenceProbe)
 
 // keptRulings are the rulings one read decided, as rulingsSetting carries
-// them, and the fingerprint of the register (provenance.Versions.Register)
-// the read was made under.
+// them, and the probe (referenceProbe) of the rows it decided them from.
 type keptRulings struct {
-	register string
-	setting  string
+	probe   string
+	setting string
 }
 
 // WithFamilyRulings keeps what the source rules say of each family for the
 // reads (db.kept_family_rulings), one kept read an audience, read again every
-// db.kept_refresh_at and at once when the register moved. A no-op without
+// db.kept_refresh_at and at once when the rows they were decided from moved. A no-op without
 // WithKeeper; call it before WithKeptRoom.
 func (s *Store) WithFamilyRulings(on bool) *Store {
 	if s.landKept == nil || !on {
@@ -93,19 +97,21 @@ func (s *Store) WithFamilyRulings(on bool) *Store {
 }
 
 // rulings is rulingsSetting's value for a read of ctx: the kept rulings of
-// its audience while they were decided under the register its answer is tagged
-// with (or the last one read, for a read no answer is tagged for). The
-// fingerprint moves with every row and view the rules are read from
-// (registerProbe), so a rule that changed is asked of the database from the
-// next versions read on, as an answer the cache keeps ends then. Without such
-// rulings nothing is decided here and the keeper's next step decides them; no
-// read waits for it.
+// its audience while the rows they were decided from are the ones the newest
+// versions read found, by their probe, and that read began at most
+// db.register_stale_for ago. The probe moves with every row and view the
+// rules are read from (registerProbe), and is noted before anything else of
+// the versions read can fail, so a rule that changed is asked of the database
+// from the next versions read on (cache.versions_ttl), and while those reads
+// fail after db.register_stale_for at the latest. An answer is tagged with
+// versions no newer than that probe. Without such rulings nothing is decided
+// here and the keeper's next step decides them; no read waits for it.
 func (s *Store) rulings(ctx context.Context) string {
 	if s.rulingsKept == nil {
 		return noRulings
 	}
-	vs, ok := s.versionsFor(ctx)
-	if !ok || vs.Register == "" {
+	probe := s.refs.confirmed(s.nowFn(), s.reg.staleFor)
+	if probe == "" {
 		return noRulings
 	}
 	aud := access.AudienceOf(ctx)
@@ -116,45 +122,36 @@ func (s *Store) rulings(ctx context.Context) string {
 	if !ok {
 		return noRulings
 	}
-	if held.v.register != vs.Register {
+	if held.v.probe != probe {
 		s.rulingsKept.lookup(string(aud), read, true)
 		return noRulings
 	}
 	return held.v.setting
 }
 
-// versionsFor are the versions the answer of ctx is tagged with, else the
-// last the service read; false before its first.
+// versionsFor are the versions of the sources the answer of ctx is tagged
+// with, else the last the service read; false before its first.
 func (s *Store) versionsFor(ctx context.Context) (provenance.Versions, bool) {
 	if vs, ok := provenance.VersionsIn(ctx); ok {
 		return vs, true
 	}
-	return s.lastVersions()
+	return s.freshHeld.lastRead()
 }
 
-// lastVersions are the versions of the sources last read, however old, with
-// the register's fingerprint last read; false before the first.
-func (s *Store) lastVersions() (provenance.Versions, bool) {
-	vs, ok := s.freshHeld.lastRead()
-	s.refs.mu.Lock()
-	defer s.refs.mu.Unlock()
-	vs.Register = s.refs.register
-	return vs, ok
-}
-
-// readRulings decides every family for the audience of ctx. The register's
-// fingerprint is the one last read before it, so the rulings are never older
-// than the fingerprint they are kept under.
+// readRulings decides every family for the audience of ctx, and reads the
+// probe of the rows it decides them from in the same snapshot.
 func (s *Store) readRulings(ctx context.Context) (keptValue[keptRulings], error) {
-	vs, _ := s.lastVersions()
 	out := keptValue[keptRulings]{at: s.nowFn()}
 	of, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
 		of := map[string]string{}
 		var family, ruling string
 		rows, _ := run(ctx, tx, familyRulingsRead)
 		_, err := pgx.ForEachRow(rows, []any{&family, &ruling}, func() error {
+			switch {
+			case family == "":
+				out.v.probe = ruling
 			// A name the setting cannot carry stays undecided.
-			if sourceWord.MatchString(family) {
+			case sourceWord.MatchString(family):
 				of[family] = ruling
 			}
 			return nil
@@ -165,7 +162,7 @@ func (s *Store) readRulings(ctx context.Context) (keptValue[keptRulings], error)
 		return out, err
 	}
 	setting, err := json.Marshal(of)
-	out.v = keptRulings{register: vs.Register, setting: string(setting)}
+	out.v.setting = string(setting)
 	return out, err
 }
 

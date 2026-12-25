@@ -41,7 +41,7 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	// The reads near a point with every road of the sweeps, and with none.
 	"api_area_situations_sweeps": sweptCases(areaSituationCases),
 	"api_area_messages_sweeps":   sweptCases(areaMessageCases),
-	"api_sweep_places":           casesOf(`select max(observed_at) from public.autobahn_sweeps`),
+	"api_sweep_places":           casesOf(`select max(observed_at), 90::float8 from public.autobahn_sweeps`),
 	"api_open_alert_names":       casesOf(`select now(), w.s from (values (90::float8), (900)) w(s)`),
 	"api_family_rulings":         casesOf(`select`),
 	// The first twenty trips of the timetable, and trips it holds none of.

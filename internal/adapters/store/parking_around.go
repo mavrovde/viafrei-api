@@ -84,9 +84,9 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 // the list of the kinds, so no box.
 // A row in its box is looked at on the plane before it is measured on the
 // ellipsoid: a cycle route of 30 000 points whose box holds the point passes
-// far from it, and its distance took 40 ms. The plane's reach is a hundredth
-// and 50 metres longer, more than a line between two of its points up to 40 km
-// apart bends away from the plane's. The sources are asked
+// far from it, and its distance took 40 ms. The plane's reach is a hundredth,
+// 50 metres and what a line between two of its points may bend away from the
+// plane's (planeBendM) longer. The sources are asked
 // once whether they are open and checked, not once a row. The rows are
 // counted and ranked by a few narrow columns (m, t); the wide ones are read
 // of the listed rows alone, by their key. A row is measured once: its
@@ -114,7 +114,7 @@ func roadContextSQL(outer, inner, where string) string {
      and ` + found + `
      and (w.source_feed = any((select f.keys from sources f)::text[])) is true
      and (w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[array_position((select $3::text[]), w.kind)]) is true
-     and st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + 50)` + degree + `)
+     and st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + 50 + ` + planeBendM("w.geom") + `)` + degree + `)
      and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
      and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` + where
 	}
@@ -182,6 +182,18 @@ select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_t
     offset 0
   ) w
  order by k.ord, (x.variant is not distinct from k.prefer) desc, x.distance_m, x.source_feed, x.feature_id`
+}
+
+// planeBendM is how far, in metres, the shortest line on the ellipsoid
+// between two points of the geometry geom may lie from the straight one in
+// degrees at most: by the widths a and b of its box in degrees of longitude
+// and latitude, an eighth of the Earth's radius times (a^2 / 2 + 2ab) in
+// radians. It is 40 metres for a line 40 km to the east and 3 km for one
+// across a Land; the box is stored with the geometry, its points are not read.
+func planeBendM(geom string) string {
+	b := `box2d(` + geom + `)::box3d`
+	a, h := `(st_xmax(`+b+`) - st_xmin(`+b+`))`, `(st_ymax(`+b+`) - st_ymin(`+b+`))`
+	return `242.6 * (` + a + ` * ` + a + ` / 2 + 2 * ` + a + ` * ` + h + `)`
 }
 
 // contextWideM is the radius, in metres, past which a kind is read by its

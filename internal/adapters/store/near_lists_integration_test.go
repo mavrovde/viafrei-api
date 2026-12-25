@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"context"
 	"reflect"
 	"slices"
 	"testing"
@@ -74,9 +75,8 @@ func TestTheSituationsNearAreTheSameFromTheKeptSweeps(t *testing.T) {
 	}
 }
 
-// A kept list, and the kept rulings, answer only an answer tagged with the
-// versions they were read under: when a source of theirs or the register
-// moved, the read is the one without them.
+// A kept list answers only an answer tagged with the versions it was read
+// under: when a source of its moved, the read is the one without it.
 func TestTheNearListsEndWithTheVersionsOfTheirSources(t *testing.T) {
 	_, cp := private(t)
 	kept, vs := nearKept(t, cp)
@@ -97,9 +97,6 @@ func TestTheNearListsEndWithTheVersionsOfTheirSources(t *testing.T) {
 	}
 	if swept, alerts, rulings := tagged(func(v *provenance.Versions) { v.Families["delfi_rt_sa"] = "moved" }); !swept || alerts || !rulings {
 		t.Errorf("the alerts moved: %v %v %v", swept, alerts, rulings)
-	}
-	if swept, alerts, rulings := tagged(func(v *provenance.Versions) { v.Register = "moved" }); !swept || !alerts || rulings {
-		t.Errorf("the register moved: %v %v %v", swept, alerts, rulings)
 	}
 }
 
@@ -164,5 +161,83 @@ func TestTheKeptRulingsAreTheRules(t *testing.T) {
 		if len(asked) != 5 || len(asked[0]) == 0 || len(asked[4]) == 0 {
 			t.Errorf("%s: %v: the check proves nothing", a, asked)
 		}
+	}
+}
+
+// A source that is restricted is refused from the next versions read on, even
+// when that read fails at the fingerprints after it found the change, and even
+// when the rule is put back before the next one: the rulings decided from
+// other rows are not used.
+func TestARestrictedSourceIsRefusedWhileTheFingerprintsFail(t *testing.T) {
+	_, cp := private(t, append(contextNearSeed,
+		`insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) select min(priority) - 1, '^ctx_near$', false, 'public', 'open' from public.contract_source_rules`)...)
+	st, f := faultyOn(t, cp.ReaderURL)
+	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithFamilyRulings(true)
+	owner := func(sql string) {
+		t.Helper()
+		conn, err := cp.Owner(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close(context.WithoutCancel(t.Context())) }()
+		if tag, err := conn.Exec(bounded(t), sql); err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("%s: %v, %v", sql, tag, err)
+		}
+	}
+	rows := func() int {
+		t.Helper()
+		v, err := kept.RoadContext(bounded(t), contextQuery(time.Now()), []string{"ctx_near"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(v.Rows)
+	}
+	versions := func() error {
+		_, err := kept.FreshnessVersions(bounded(t))
+		return err
+	}
+	decide := func() {
+		t.Helper()
+		if err := versions(); err != nil {
+			t.Fatal(err)
+		}
+		store.ReadRulings(bounded(t), kept)
+		if err := versions(); err != nil || !store.FamilyDecided(bounded(t), kept, "ctx_near") {
+			t.Fatalf("the source is not decided: %v", err)
+		}
+	}
+	rule := func(class string) {
+		t.Helper()
+		owner(`update public.contract_source_rules set display_class = '` + class + `' where pattern = '^ctx_near$'`)
+	}
+	decide()
+	if rows() == 0 {
+		t.Fatal("no row of an open source: the check proves nothing")
+	}
+	rule("withhold")
+	f.armNamed("api_reference_versions")
+	if err := versions(); err == nil {
+		t.Fatal("the fingerprints were read")
+	}
+	if n := rows(); n != 0 || store.FamilyDecided(bounded(t), kept, "ctx_near") {
+		t.Errorf("%d rows of a restricted source while the fingerprints fail", n)
+	}
+	f.arm(0)
+	rule("open")
+	decide()
+	// Decided while restricted by mistake, then put back before the next
+	// versions read: the kept rulings are of rows no versions read found.
+	rule("withhold")
+	store.ReadRulings(bounded(t), kept)
+	rule("open")
+	if err := versions(); err != nil {
+		t.Fatal(err)
+	}
+	if store.FamilyDecided(bounded(t), kept, "ctx_near") || rows() == 0 {
+		t.Error("a rule put back is answered from the rulings of its mistake")
+	}
+	decide()
+	if rows() == 0 {
+		t.Error("the open source is refused by its rulings read again")
 	}
 }

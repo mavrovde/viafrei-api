@@ -357,3 +357,14 @@ func TestTheFuelBoardMaxAgeIsCappedAtAMinute(t *testing.T) {
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_CACHE_FUEL_BOARD=61s"}})
 	assertRefused(t, err, "cache.fuel_board: above the maximum 60s")
 }
+
+// A near list read less often than the keepers look would end before it is
+// read again: refused, unless it is off.
+func TestTheNearListsAreReadNoFasterThanTheKeepersLook(t *testing.T) {
+	for env, ok := range map[string]bool{"5s": false, "10s": true, "0s": true, "31s": false} {
+		_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_NEAR_REFRESH_AT=" + env}})
+		if (err == nil) != ok || (!ok && !strings.Contains(err.Error(), "db.kept_near_refresh_at")) {
+			t.Errorf("%s: %v", env, err)
+		}
+	}
+}

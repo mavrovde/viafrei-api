@@ -231,6 +231,32 @@ type references struct {
 	register string
 	lamp     string
 	rules    string
+
+	// seenProbe is the probe of the newest versions read and seenAt when that
+	// read began, whether or not the fingerprints were read after it.
+	seenProbe string
+	seenAt    time.Time
+}
+
+// see notes the probe a versions read begun at at read, before the
+// fingerprints it may still fail to read.
+func (r *references) see(probe string, at time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !at.Before(r.seenAt) {
+		r.seenProbe, r.seenAt = probe, at
+	}
+}
+
+// confirmed is the probe of the newest versions read, empty when that read
+// began more than within before now, or there was none.
+func (r *references) confirmed(now time.Time, within time.Duration) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.seenAt.IsZero() || now.Sub(r.seenAt) > within {
+		return ""
+	}
+	return r.seenProbe
 }
 
 // ReferenceVersions reports how long the reference fingerprints are kept
@@ -252,6 +278,7 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 		// waiting: nothing the caller holds is written past its deadline.
 		out := provenance.Versions{Families: map[string]string{}, Confirmations: map[string]string{}, Statuses: map[string]string{}}
 		var kind, family, version, probe string
+		began := s.nowFn()
 		// A failed query surfaces through ForEachRow.
 		rows, _ := run(ctx, tx, freshnessVersions)
 		_, err := pgx.ForEachRow(rows, []any{&kind, &family, &version}, func() error {
@@ -270,6 +297,7 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 		if err != nil {
 			return out, err
 		}
+		s.refs.see(probe, began)
 		s.cells.noteVersions(maps.Clone(out.Families))
 		at := s.nowFn()
 		// The data status as of this read answers the reads of no answer

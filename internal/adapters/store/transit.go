@@ -2153,7 +2153,7 @@ limit (select $6::int)`, "timestamptz", "text[]", "text[]", "text[]", "text[]", 
 // Nothing is read where the kept names of the alerts in force (WithNearLists) say
 // that none of them names a stop of q or a line of q in its Kreis.
 func (s *Store) StationAlerts(ctx context.Context, q transit.StationAlertsQuery, families []string) ([]transit.StationAlertRow, error) {
-	if names, ok := nearListOf(ctx, s, s.alertNamesKept, families, s.readAlertNames); ok && s.alertsAskedNow(q.Now) && names.none(q) {
+	if names, ok := nearListOf(ctx, s, s.alertNamesKept, families, s.readAlertNames); ok && s.nearAskedNow(q.Now) && names.none(q) {
 		return []transit.StationAlertRow{}, nil
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StationAlertRow, error) {

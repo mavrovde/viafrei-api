@@ -27,6 +27,9 @@ func (s *Service) situationWithoutCodes(ctx context.Context, v *roads.Situation)
 		v.HeadByKind(lang)
 	}
 	s.eachWithoutCodes(v.Family, v.Origins(), &v.Description, &v.Subtitle, &v.Towards, &v.PlaceText)
+	for i := range v.Sections {
+		s.eachWithoutCodes(v.Family, v.Origins(), &v.Sections[i].PlaceText)
+	}
 	v.JamEnd = s.jamEndWithoutCodes(v.Family, v.JamEnd)
 }
 

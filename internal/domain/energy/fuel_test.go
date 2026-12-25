@@ -104,6 +104,36 @@ func TestRankFuelLeavesAClosedStationOutOfTheSitesPriceList(t *testing.T) {
 	}
 }
 
+// A price reported inside the fresh window is ranked before every older one,
+// however cheap: with a limit, last night's prices took every place of the
+// list and no current price was shown though eight were held (2026-12-25).
+// Past the fresh window the order stays: by price inside the ranked window,
+// then the last known ones by distance.
+func TestRankFuelRanksCurrentPricesBeforeOlderOnes(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001")
+	now := time.Date(2026, 12, 25, 17, 26, 0, 0, time.UTC)
+	fresh, night, days := now.Add(-2*time.Minute), now.Add(-17*time.Hour), now.Add(-60*time.Hour)
+	at := func(id string, m int, eur float64, seen time.Time) FuelStation {
+		return FuelStation{ID: id, DistanceM: m, Prices: []FuelPrice{{"diesel", eur, seen, nil}}}
+	}
+	stations := []FuelStation{at("dear", 799, 2.129, fresh), at("last-near", 900, 1.5, days), at("fair", 1165, 1.979, fresh), at("night-dear", 2352, 1.939, night),
+		at("night-cheap", 3105, 1.929, night), at("last-far", 4000, 1.4, days)}
+	q := FuelQuery{Fuel: "diesel", Sort: "price", Limit: 10, Window: 24 * time.Hour, Fresh: 30 * time.Minute}
+	order := func(q FuelQuery) (out []string) {
+		for _, s := range RankFuel(stations, q, now).Stations {
+			out = append(out, s.ID)
+		}
+		return out
+	}
+	if got := order(q); !slices.Equal(got, []string{"fair", "dear", "night-cheap", "night-dear", "last-near", "last-far"}) {
+		t.Errorf("all: %v", got)
+	}
+	q.Limit = 2
+	if got := order(q); !slices.Equal(got, []string{"fair", "dear"}) {
+		t.Errorf("the two cheapest: %v, want the current ones", got)
+	}
+}
+
 // The coverage state is the platform's one classification: a held station
 // wins, then a priced one beyond the radius, else nothing is known.
 func TestFuelCoverageState(t *testing.T) {

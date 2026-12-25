@@ -45,7 +45,8 @@ services:
   # gives the API's read-only role its password. It runs on every start and
   # changes nothing on a database already at the head.
   db-migrate:
-    image: ghcr.io/mavrovde/viafrei-database:0.36.1@sha256:8ae1dee5668960f3757331cfb8163f9a0256c1605d436b92632917ff590057f0
+    image: ghcr.io/mavrovde/viafrei-database:0.43.0@sha256:b481ea4350feba0ec5b30e0ede774f80aefde765a4d0d7234c9adeb37aa58aa1
+    platform: linux/amd64 # the release is built for this platform alone
     depends_on:
       db:
         condition: service_healthy
@@ -101,7 +102,8 @@ services:
   # defaults for tables it has never seen (with those, the near reads chose
   # parallel plans the analyzed database never does).
   db-seed:
-    image: ghcr.io/mavrovde/viafrei-database:0.36.1@sha256:8ae1dee5668960f3757331cfb8163f9a0256c1605d436b92632917ff590057f0
+    image: ghcr.io/mavrovde/viafrei-database:0.43.0@sha256:b481ea4350feba0ec5b30e0ede774f80aefde765a4d0d7234c9adeb37aa58aa1
+    platform: linux/amd64 # the release is built for this platform alone
     depends_on:
       db-migrate:
         condition: service_completed_successfully

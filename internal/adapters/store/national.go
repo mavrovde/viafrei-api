@@ -116,7 +116,11 @@ select 'punctuality', p.area_level || ':' || p.area_code, p.area_name, p.source_
 from (`+relTransitPunctuality+`) p
 where p.source_ref = any($1) and `+permitted("p")+` and $2::timestamptz is not null
 order by 1, 2, 4`, "text[]", "timestamp with time zone"),
-	// The DB facilities' stations are joined (a station number is one
+	// A unit both the DB facilities and the station equipment hold is
+	// counted once, from the one that saw it last (facilityHeld,
+	// equipmentHeld). A unit of the station equipment with no stop place is
+	// at its station's, looked up by the station's number: few or none have
+	// none until such a list stands there. The DB facilities' stations are joined (a station number is one
 	// station), not looked up per facility, and a stop place is looked up
 	// once per DHID (stopPlaceOfKey), not per reference: on prod 2 725
 	// references name 1 423 DHIDs. The DHID is read once per reference: the
@@ -124,14 +128,15 @@ order by 1, 2, 4`, "text[]", "timestamp with time zone"),
 	"accessibility": namedOpaque("api_national_accessibility", `
 with f as (
   select e.kind as facility_kind, coalesce(st.state, 'unknown') as facility_status,
-         coalesce(st.source_feed, e.source_feed) as source_ref, e.stop_place_id as station_ref
+         coalesce(st.source_feed, e.source_feed) as source_ref, coalesce(e.stop_place_id, (select d.ifopt from db_stations d where d.station_no = e.station_no)) as station_ref
   from station_equipment e
   left join station_equipment_state st on st.equipment_id = e.equipment_id
-  where e.closed_at is null
+  where e.closed_at is null and `+equipmentHeld+`
   union all
   select x.kind, x.state, x.source_feed, d.ifopt
   from db_facilities x
   left join db_stations d on d.station_no = x.station_no
+  where `+facilityHeld+`
 ), refs as materialized (
   select r.station_ref, `+stationDHID("r.station_ref")+` as dhid
   from (select distinct f.station_ref from f where f.station_ref is not null) r

@@ -797,9 +797,43 @@ BEGIN
   RETURN NEW;
 END $$;
 
+-- The platform's own table of the English texts, its live view and the
+-- function that joins a text to its warning, as they stood until
+-- viafrei-database 0.43.0 dropped them (migration 0452): the tests still write the
+-- texts here, and the frozen statements still read them, so they stand in
+-- the test schema.
+CREATE TABLE IF NOT EXISTS vf_test.weather_warnings_en (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source_feed text NOT NULL, source_id text NOT NULL, identifier text NOT NULL, base_identifier text NOT NULL,
+  msg_type text, language text NOT NULL, event text, event_code smallint, headline text, description text, instruction text,
+  content_sha256 text NOT NULL, sent_at timestamptz, valid_from timestamptz, valid_to timestamptz,
+  warncell_ids text[] NOT NULL DEFAULT '{}', raw jsonb NOT NULL, source_publisher text, source_run_id bigint, provider_updated_at timestamptz,
+  first_seen_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz NOT NULL DEFAULT now(), closed_at timestamptz, closed_reason text,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (closed_at IS NULL OR closed_reason IN ('withdrawn', 'superseded')),
+  CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
+  CHECK (valid_to IS NULL OR valid_from IS NULL OR valid_to >= valid_from)
+);
+CREATE OR REPLACE VIEW vf_test.weather_warnings_en_live AS
+  SELECT base_identifier, identifier, language, event, headline, description, instruction, content_sha256, sent_at, valid_from, valid_to,
+         warncell_ids, raw->'eventCodes'->>'II' AS event_ii
+  FROM vf_test.weather_warnings_en WHERE closed_at IS NULL;
+CREATE OR REPLACE FUNCTION vf_test.weather_warning_english(german_id bigint)
+RETURNS TABLE (en_headline text, en_description text, en_instruction text, en_sha256 text)
+LANGUAGE sql STABLE SECURITY DEFINER ROWS 1 SET search_path TO public, pg_temp AS $f$
+  SELECT e.headline, e.description, e.instruction, e.content_sha256
+  FROM weather_warnings_live w
+  JOIN vf_test.weather_warnings_en_live e ON e.sent_at = w.published_at AND e.valid_from = w.valid_from AND e.valid_to IS NOT DISTINCT FROM w.valid_to
+   AND w.warncell_id = ANY (e.warncell_ids) AND e.event_ii = w.raw->'properties'->>'EC_II'
+  WHERE w.id = german_id
+  ORDER BY e.sent_at DESC NULLS LAST LIMIT 1
+$f$;
+GRANT USAGE ON SCHEMA vf_test TO api_reader;
+GRANT SELECT ON vf_test.weather_warnings_en_live TO api_reader;
+
 -- The API reads the warnings from viafrei-ingestor's tables
 -- (domains.weather_warnings and domains.weather_warnings_en), the platform's
--- (public.weather_warnings, public.weather_warnings_en) are where the seed
+-- (public.weather_warnings, vf_test.weather_warnings_en) are where the seed
 -- and the tests write them, and the frozen view statements still read: every
 -- write of a platform row is written to the ingestor's table as the
 -- ingestor holds it, under the same id, so both read one set of warnings.
@@ -851,8 +885,8 @@ END $$;
 DROP TRIGGER IF EXISTS vf_test_mirror ON public.weather_warnings;
 CREATE TRIGGER vf_test_mirror AFTER INSERT OR UPDATE OR DELETE ON public.weather_warnings
   FOR EACH ROW EXECUTE FUNCTION vf_test.mirror_weather_warning();
-DROP TRIGGER IF EXISTS vf_test_mirror ON public.weather_warnings_en;
-CREATE TRIGGER vf_test_mirror AFTER INSERT OR UPDATE OR DELETE ON public.weather_warnings_en
+DROP TRIGGER IF EXISTS vf_test_mirror ON vf_test.weather_warnings_en;
+CREATE TRIGGER vf_test_mirror AFTER INSERT OR UPDATE OR DELETE ON vf_test.weather_warnings_en
   FOR EACH ROW EXECUTE FUNCTION vf_test.mirror_weather_warning_en();
 
 -- -------------------------------------------------------------- rules, coverage

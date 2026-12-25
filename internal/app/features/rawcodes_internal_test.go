@@ -1,6 +1,7 @@
 package features
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -190,5 +191,17 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 	s.plansWithoutCodes(&p)
 	if *p.Plans[0].Where != "Vollsperrung AS Nord" || p.Plans[1].Where != &plain || p.Plans[2].Where != nil || p.Plans[3].Where != nil || p.Plans[3].Title != nil || p.Plans[3].What.Measure != nil || p.Plans[3].Facts.WorksType != nil || *p.Strategies[0].Words != "wegen Vollsperrung" {
 		t.Errorf("%+v", p)
+	}
+}
+
+// TestNoRawCodeReachesAWorksSection: the place of a work's section loses its
+// raw codes as the work's own does (#546).
+func TestNoRawCodeReachesAWorksSection(t *testing.T) {
+	s := translating(&cacheFake{}, &fillFake{})
+	plain := "Zwischen A und B"
+	v := roads.Situation{Family: "traffic_kassel", Sections: []roads.Situation{{PlaceText: text("bei B queuingTraffic")}, {PlaceText: &plain}}}
+	s.situationWithoutCodes(context.Background(), &v)
+	if *v.Sections[0].PlaceText != "bei B Stau" || v.Sections[1].PlaceText != &plain {
+		t.Errorf("%q, %q", *v.Sections[0].PlaceText, *v.Sections[1].PlaceText)
 	}
 }

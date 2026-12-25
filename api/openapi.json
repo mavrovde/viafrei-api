@@ -2688,6 +2688,13 @@
                 ],
                 "type": "string"
               },
+              "sections": {
+                "description": "The sections of a city's or a Land's own roadwork whose publisher states one work in several rows of the same words (a stretch each, or each direction of the road): the work is listed and counted once, and here is every row of it, this one's own among them, nearest first, with what differs between them. The situation itself is ONE of these rows, the gravest, then the nearest: its own validity, location, distanceM, place, lanes, lengthM and workFacts are that row's alone and not the whole work's, whose period, stretch and distance are read from the sections; its works names every section's parties. Two rows are one work when source, road, headline and description are the same (without a road, the place too), both are in force now or both are still to come, and they lie within roads.work_sections_m of one another. Present on the conditions near a position; absent for a work of one row.",
+                "items": {
+                  "$ref": "#/components/schemas/RoadSection"
+                },
+                "type": "array"
+              },
               "severity": {
                 "description": "Effect on traffic, ordered info \u003c minor \u003c lane_closed \u003c major \u003c road_closed; other when it cannot be graded. Open enumeration.",
                 "enum": [
@@ -8883,7 +8890,7 @@
         "additionalProperties": false,
         "properties": {
           "current": {
-            "description": "True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Ranking by price uses fuel.price_current (24 hours): an older price is the last known one, never ranked.",
+            "description": "True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices reported inside fuel.price_current (24 hours); an older price is the last known one, never ranked.",
             "type": "boolean"
           },
           "fuel": {
@@ -22924,6 +22931,103 @@
         ],
         "type": "object"
       },
+      "RoadSection": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Distance of the section from the asked position in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The section's own id, as the situation's.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "As the situation's kind.",
+            "type": "string"
+          },
+          "lanes": {
+            "additionalProperties": false,
+            "description": "Closed and total lanes of the section; null when neither is published.",
+            "properties": {
+              "closed": {
+                "description": "Lanes closed; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "total": {
+                "description": "Lanes in total; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "closed",
+              "total"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "lengthM": {
+            "description": "The section's published length in metres; null when not published.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "place": {
+            "description": "The section's place, as the situation's place; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "description": "As the situation's severity.",
+            "type": "string"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/TimeWindow",
+            "description": "When the section is in force."
+          },
+          "workFacts": {
+            "$ref": "#/components/schemas/WorkFacts",
+            "description": "As the situation's workFacts; absent when none of it is published for the section."
+          },
+          "works": {
+            "description": "Who this section is done for or by, as the situation's works; absent when no party of it is answered.",
+            "items": {
+              "$ref": "#/components/schemas/WorksParty"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "severity",
+          "validity",
+          "location",
+          "distanceM",
+          "place",
+          "lanes",
+          "lengthM"
+        ],
+        "type": "object"
+      },
       "RoadSituation": {
         "additionalProperties": false,
         "properties": {
@@ -23299,6 +23403,13 @@
               "city"
             ],
             "type": "string"
+          },
+          "sections": {
+            "description": "The sections of a city's or a Land's own roadwork whose publisher states one work in several rows of the same words (a stretch each, or each direction of the road): the work is listed and counted once, and here is every row of it, this one's own among them, nearest first, with what differs between them. The situation itself is ONE of these rows, the gravest, then the nearest: its own validity, location, distanceM, place, lanes, lengthM and workFacts are that row's alone and not the whole work's, whose period, stretch and distance are read from the sections; its works names every section's parties. Two rows are one work when source, road, headline and description are the same (without a road, the place too), both are in force now or both are still to come, and they lie within roads.work_sections_m of one another. Present on the conditions near a position; absent for a work of one row.",
+            "items": {
+              "$ref": "#/components/schemas/RoadSection"
+            },
+            "type": "array"
           },
           "severity": {
             "description": "Effect on traffic, ordered info \u003c minor \u003c lane_closed \u003c major \u003c road_closed; other when it cannot be graded. Open enumeration.",
@@ -33089,12 +33200,12 @@
             }
           },
           {
-            "description": "distance (default, nearest first), price (every current price cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
+            "description": "distance (default, nearest first), price (the prices current is true for cheapest first, then those of the last 24 hours cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
             "explode": false,
             "in": "query",
             "name": "sort",
             "schema": {
-              "description": "distance (default, nearest first), price (every current price cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
+              "description": "distance (default, nearest first), price (the prices current is true for cheapest first, then those of the last 24 hours cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it).",
               "enum": [
                 "distance",
                 "price",

@@ -440,6 +440,7 @@ func behaviours() map[string]behaviour {
 		"roads.city_usual_history_days":     {"9", featureAsk("/v1/city-traffic?at=1,2")},
 		"roads.city_usual_min_days":         {"3", featureAsk("/v1/city-traffic?at=1,2")},
 		"roads.city_profile_max_age_months": {"7", featureAsk("/v1/city-traffic?at=1,2")},
+		"roads.work_sections_m":             {"250", featureAsk("/v1/road-conditions?at=1,2")},
 		"roads.context_limit":               {"3", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_winter_radius_m":     {"777", featureAsk("/v1/road-context?at=1,2")},
 		"roads.context_loading_radius_m":    {"777", featureAsk("/v1/road-context?at=1,2")},

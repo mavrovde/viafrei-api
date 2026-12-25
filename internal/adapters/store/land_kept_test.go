@@ -16,13 +16,14 @@ import (
 // not hold, each for its reason; every other field of roads.AreaQuery and
 // roads.Filter must change the key (#365 review, condition 2).
 var notKeyedAreaFields = map[string]string{
-	"State":   "the Land is the Land key's, not the variant's",
-	"At":      "a Land's list does not read the position",
-	"RadiusM": "a Land's list does not read the radius",
-	"Offset":  "only the first page is kept (landVariant)",
-	"Place":   "the store reads no place: it names only the notes' translations, set after the read",
-	"From":    "the window is keyed by its horizon; a kept read moves it to its own read",
-	"Until":   "the window is keyed by its horizon; a kept read moves it to its own read",
+	"State":     "the Land is the Land key's, not the variant's",
+	"At":        "a Land's list does not read the position",
+	"RadiusM":   "a Land's list does not read the radius",
+	"Offset":    "only the first page is kept (landVariant)",
+	"SectionsM": "a Land's list reads no city roadworks, the only ones told in sections",
+	"Place":     "the store reads no place: it names only the notes' translations, set after the read",
+	"From":      "the window is keyed by its horizon; a kept read moves it to its own read",
+	"Until":     "the window is keyed by its horizon; a kept read moves it to its own read",
 }
 
 // nonZero sets v, a settable field, to a value other than its zero.

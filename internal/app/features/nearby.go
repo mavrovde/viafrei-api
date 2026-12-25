@@ -38,11 +38,12 @@ const NearbyPerCategory = 3
 
 // NearbyQuery asks what is within RadiusM of At, for Categories (vehicle
 // categories and needs); FuelWindow is how old a price may be and still be
-// current.
+// ranked, FuelFresh how old one ranked before every older one.
 type NearbyQuery struct {
 	At         places.NearbyQuery
 	Categories []string
 	FuelWindow time.Duration
+	FuelFresh  time.Duration
 	// ChargingByPlace answers the charging category one item a place
 	// (ChargingPlaces), as the platform's what-is-around answer.
 	ChargingByPlace bool
@@ -149,7 +150,7 @@ func (s *Service) nearbyPart(ctx context.Context, key access.Record, c string, q
 	at, r, n := q.At.At, q.At.RadiusM, NearbyPerCategory
 	switch c {
 	case "fuel":
-		a, err := s.FuelStations(ctx, key, energy.FuelQuery{At: at, RadiusM: r, Fuel: "e5", Sort: "price", Limit: n, Window: q.FuelWindow})
+		a, err := s.FuelStations(ctx, key, energy.FuelQuery{At: at, RadiusM: r, Fuel: "e5", Sort: "price", Limit: n, Window: q.FuelWindow, Fresh: q.FuelFresh})
 		if err == nil {
 			out.Fuel = &a
 		}

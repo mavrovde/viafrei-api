@@ -1027,27 +1027,59 @@ order by f.facility_id`
 // platform's station facilities check joins the two lists: FaSta's row wins
 // on every field, OpenStation adds the units FaSta does not list. Listed
 // twice, each unit of Hamburg Hbf read as two (prod 2026-11-24).
+//
+// The station equipment may hold the units a station lists under its own
+// number (station_no) too, the same units and ids as the DB facilities: each
+// is told once, from the table that saw its state last (equipmentHeld,
+// facilityHeld), and stands before OpenStation's as the DB facility does.
+//
+//nolint:misspell // materialized is the SQL keyword
 var stationFacilityOf = `
 with fam as (select substr(f.id, 3) id from (` + stationFamily("$1::text") + `) f(id) where left($1::text, 2) = '1:'),
 k as (select distinct substring(y.id, '` + dhidOf + `') d from (
         select f.id from fam f
         union all
         select p.parent_id from stops p join fam f on p.gtfs_feed_key = 1 and p.id = f.id where p.parent_id is not null) y),
-n as (select d.station_no from db_stations d where ` + dhidAmong("d.ifopt") + `)
+n as (select d.station_no, d.ifopt from db_stations d where ` + dhidAmong("d.ifopt") + `),
+own as materialized (
+  select e.equipment_id, n.ifopt, e.kind, e.description, st.state, coalesce(st.last_seen_at, e.last_seen_at) seen,
+         coalesce(st.source_feed, e.source_feed) state_feed, e.equipment_no, e.source_feed, st.status_description
+  from n join station_equipment e on e.station_no = n.station_no and e.closed_at is null
+  left join station_equipment_state st on st.equipment_id = e.equipment_id
+  where ` + equipmentHeld + `)
 select 'equipment:' || e.equipment_id facility_id, contract_stop_place_of(e.stop_place_id) stop_place_id, e.kind facility_kind,
        e.description position_text, coalesce(st.state, 'unknown') facility_status,
        coalesce(st.last_seen_at, e.last_seen_at) status_observed_at, coalesce(st.source_feed, e.source_feed) source_ref,
        'open' display_class, 'public' audience, e.equipment_no, e.source_feed listed_ref, st.status_description state_explanation
 from (select e.equipment_id, e.stop_place_id, e.kind, e.description, e.last_seen_at, e.source_feed, e.equipment_no from station_equipment e
-      where e.closed_at is null and ` + dhidAmong("e.stop_place_id") + ` offset 0) e
+      where e.closed_at is null and e.station_no is null and ` + dhidAmong("e.stop_place_id") + ` offset 0) e
 left join station_equipment_state st on st.equipment_id = e.equipment_id
 where not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.station_no in (select n.station_no from n)
-                   and x.source_feed = any($2))
+                   and x.source_feed = any($2) and ` + facilityHeld + `)
+  and not exists (select 1 from own o where o.equipment_no = e.equipment_no and o.source_feed = any($2))
+union all
+select o.equipment_id, contract_stop_place_of(o.ifopt), o.kind, o.description, coalesce(o.state, 'unknown'), o.seen, o.state_feed,
+       'open', 'public', o.equipment_no, o.source_feed, o.status_description
+from own o
 union all
 select 'fasta:' || f.equipment_no, (select contract_stop_place_of(d.ifopt) from db_stations d where d.station_no = f.station_no),
        f.kind, f.description, f.state, f.last_seen_at, f.source_feed, 'open', 'public', f.equipment_no, f.source_feed, f.state_explanation
-from db_facilities f
-where f.station_no in (select n.station_no from n)`
+from (select x.equipment_no, x.station_no, x.kind, x.description, x.state, x.last_seen_at, x.source_feed, x.state_explanation from db_facilities x where x.station_no in (select n.station_no from n) and ` + facilityHeld + `) f`
+
+// A unit the DB facilities (x) and the station equipment (e, its state st)
+// both hold, under one source and one number, is told from the table that
+// saw its state last: while its feed moves from the one table to the other
+// both have it, and the one no longer read grows old. facilityHeld keeps the
+// DB facility unless the station equipment saw the unit, or closed it, as
+// lately; equipmentHeld keeps the station equipment unless the DB facility
+// is newer. Each looks the other table up by its primary key.
+const (
+	facilityHeld = `not exists (select 1 from station_equipment g left join station_equipment_state gs on gs.equipment_id = g.equipment_id
+                     where g.equipment_id = 'fasta:' || x.equipment_no and g.source_feed = x.source_feed
+                       and coalesce(g.closed_at, gs.last_seen_at) >= x.last_seen_at)`
+	equipmentHeld = `not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.source_feed = e.source_feed
+                     and x.last_seen_at > coalesce(st.last_seen_at, '-infinity'))`
+)
 
 // dhidOf is the DHID a ref names, as contract_stop_place_of reads it.
 const dhidOf = `^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)`
@@ -1168,7 +1200,11 @@ where a.source_ref = any($1) and `+"a.display_class <> 'withhold' and (a.audienc
 // the tables themselves. A lift of the open station equipment is out of service only by a state row
 // that says so, so the state rows out of service are read first, on their
 // own index (viafrei-database 0393), not every lift's state row; a DB
-// facility by its own state (db_facilities_not_active). The facilities are
+// facility by its own state (db_facilities_not_active). A unit is counted
+// once, as the station's list tells it: from the table that saw it last
+// (facilityHeld, equipmentHeld), and a unit the DB facilities or their rows
+// in the station equipment list is theirs, whatever another list says of it
+// (on prod 99 units out of service stood in both, 2026-12-25). The facilities are
 // all open to the public, so no display class or audience is tested. The
 // out-of-service rows are kept first, in a subquery the filter on the stop
 // place id is not pushed into (offset 0): the stop place id is a lookup per
@@ -1176,14 +1212,18 @@ where a.source_ref = any($1) and `+"a.display_class <> 'withhold' and (a.audienc
 var affectedLifts = namedOpaque("api_affected_lifts", `
 select f.stop_place_id, count(*)::int, array_agg(distinct f.source_ref order by f.source_ref)
 from (
-  select contract_stop_place_of(e.stop_place_id) as stop_place_id, st.source_feed as source_ref
+  select contract_stop_place_of(coalesce(e.stop_place_id, (select d.ifopt from db_stations d where d.station_no = e.station_no))) as stop_place_id,
+         st.source_feed as source_ref
   from station_equipment_state st
   join station_equipment e on e.equipment_id = st.equipment_id and e.closed_at is null
-  where st.state = 'inactive' and st.source_feed = any($1)
+  where st.state = 'inactive' and st.source_feed = any($1) and `+equipmentHeld+`
+    and (e.station_no is not null
+         or not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.source_feed = any($1) and `+facilityHeld+`)
+            and not exists (select 1 from station_equipment o where o.equipment_id = 'fasta:' || e.equipment_no and o.closed_at is null and o.source_feed = any($1)))
   union all
   select (select contract_stop_place_of(d.ifopt) from db_stations d where d.station_no = x.station_no), x.source_feed
   from db_facilities x
-  where x.state = 'inactive' and x.source_feed = any($1)
+  where x.state = 'inactive' and x.source_feed = any($1) and `+facilityHeld+`
   offset 0
 ) f
 where f.stop_place_id is not null

@@ -138,7 +138,7 @@ func nbService(f *nbFake) *features.Service {
 var nbAll = []access.Scope{"energy", "parking", "transit", "places", "roads"}
 
 func nbQuery(cats ...string) features.NearbyQuery {
-	return features.NearbyQuery{At: places.NearbyQuery{RadiusM: 5000}, Categories: cats, FuelWindow: time.Hour}
+	return features.NearbyQuery{At: places.NearbyQuery{RadiusM: 5000}, Categories: cats, FuelWindow: time.Hour, FuelFresh: time.Minute}
 }
 
 func TestNearbyEveryCategory(t *testing.T) {
@@ -159,7 +159,7 @@ func TestNearbyEveryCategory(t *testing.T) {
 		!slices.Equal(names(a.Junctions.Families), []string{"pl", "r1"}) {
 		t.Errorf("junctions read of %v from %q, credited %v", f.gotJFams, a.JunctionsFrom, names(a.Junctions.Families))
 	}
-	if f.gotFuel.Fuel != "e5" || f.gotFuel.Sort != "price" || f.gotFuel.Limit != 3 || f.gotFuel.Window != time.Hour {
+	if f.gotFuel.Fuel != "e5" || f.gotFuel.Sort != "price" || f.gotFuel.Limit != 3 || f.gotFuel.Window != time.Hour || f.gotFuel.Fresh != time.Minute {
 		t.Errorf("fuel asked %+v", f.gotFuel)
 	}
 	if p := a.Needs["food"]; len(p.Places) != 1 || p.RadiusM != 5000 || p.Total != 7 || len(a.Needs["police"].Places) != 0 || len(f.gotNeeds.Needs) != 2 {

@@ -2,7 +2,9 @@ package roads_test
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -81,5 +83,40 @@ func TestAWorkStatesWhatItsPublisherDoes(t *testing.T) {
 	s.StateWork(roads.PublishedWork{Facts: map[roads.WorkFact]any{roads.WorkLength: 9.0, roads.WorkLanes: 3.0}})
 	if *s.LengthM != 5 || *s.LanesClosed != 2 || s.LanesTotal != nil {
 		t.Errorf("the row's own length and lanes: %v %v %v", *s.LengthM, *s.LanesClosed, s.LanesTotal)
+	}
+}
+
+// The sections of a work stand beside it as they are stated, the work names
+// every party of them once and is as new as the newest of them (#546).
+func TestAWorkKeepsEverySection(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	t0 := time.Date(2026, 12, 25, 8, 0, 0, 0, time.UTC)
+	names := func(l ...string) map[string]*string {
+		out := map[string]*string{}
+		for i, n := range l {
+			out[[]string{"responsible", "client"}[i]] = &n
+		}
+		return out
+	}
+	parties, _ := roads.WorksParties(names("DB Regio AG"))
+	if len(parties) != 1 {
+		t.Fatalf("parties %+v", parties)
+	}
+	section := func(id string, at time.Time, l ...string) roads.Situation {
+		v := roads.Situation{ID: "roadworks:a:" + id, UpdatedAt: at}
+		v.Works, v.WorksUnlisted = roads.WorksParties(names(l...))
+		return v
+	}
+	s := roads.Situation{ID: "roadworks:a:1", UpdatedAt: t0, Works: slices.Clone(parties)}
+	s.AddSection(section("1", t0, "DB Regio AG"))
+	s.AddSection(section("2", t0.Add(time.Hour), "DB Regio AG", "A name on no list"))
+	s.AddSection(section("3", t0.Add(-time.Hour)))
+	if len(s.Sections) != 3 || s.Sections[1].ID != "roadworks:a:2" || !s.UpdatedAt.Equal(t0.Add(time.Hour)) || !slices.Equal(s.Works, parties) || s.WorksUnlisted != 1 {
+		t.Errorf("%+v", s)
+	}
+	bare := roads.Situation{ID: "roadworks:a:1"}
+	bare.AddSection(section("2", t0, "DB Regio AG"))
+	if !slices.Equal(bare.Works, parties) {
+		t.Errorf("a party another section names: %+v", bare.Works)
 	}
 }

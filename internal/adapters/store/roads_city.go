@@ -123,14 +123,25 @@ where not coalesce(k.excluded, false))`
 
 // worksListed are the columns of a listed city roadwork (the row s: its
 // family c2, its publisher's key c24) that its own row alone holds, read by
-// its primary key: the names it gives for its parties, by role
-// (roads.WorksRoles), null for a store that publishes none. $18 to $20 are
-// where the sources state them (answers.Parties): the source, the role and
-// the property. The organisation column names the client only in the table of
-// Hamburg's works; in the other stores it may be the publishing authority. Then
-// what the row states of the works (workFactsOf).
+// its primary key: its parties (partiesOf), what it states of the works
+// (statedOf) and, when it stands for several sections of one work
+// (workGroups), each of them with its own.
 var worksListed = `,
-       coalesce((select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.source_feed = s.c2 and h.site_id = s.c24),
+       ` + partiesOf + `,
+       ` + statedOf + `,
+       (select jsonb_agg(jsonb_build_object('id', s.c1, 'key', s.c24, 'kind', s.c3, 'severity', s.c4, 'lat', s.c9, 'lon', s.c10, 'from', s.c11, 'until', s.c12,
+                                            'updated', s.c20, 'place', s.place, 'distance', s.dist, 'parties', ` + partiesOf + `, 'work', ` + statedOf + `) order by s.dist, s.c1)
+          from (select f.event_id c1, f.source_ref c2, f.event_kind c3, f.severity c4, st_y(f.location) c9, st_x(f.location) c10, f.shown_from c11, f.valid_to c12,
+                       f.changed_at c20, f.origin_key c24, f.place_text place, f.dist
+                  from several f where f.stands = s.c1) s)`
+
+// partiesOf are the names a city roadwork (s, as worksListed) gives for its
+// parties, by role (roads.WorksRoles), null for a store that publishes none.
+// $18 to $20 are where the sources state them (answers.Parties): the source,
+// the role and the property. The organisation column names the client only in
+// the table of Hamburg's works; in the other stores it may be the publishing
+// authority.
+const partiesOf = `coalesce((select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.source_feed = s.c2 and h.site_id = s.c24),
                 (select jsonb_object_agg(k.r, p.props ->> k.p) from unnest($18::text[], $19::text[], $20::text[]) k(f, r, p)
                    join opendata_roadworks p on p.source_feed = k.f and p.site_id = s.c24 where k.f = s.c2),
                 (select jsonb_object_agg(k.r, case k.p when 'organisation' then w.organisation else w.extras ->> k.p end)
@@ -138,8 +149,11 @@ var worksListed = `,
                    join lateral (select w.organisation, w.extras from domains.road_works w
                                   where w.source_id = k.f and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
                                   order by w.external_id limit 1) w on true
-                  where k.f = s.c2)),
-       case when starts_with(s.c1, 'roadworks:') then coalesce(
+                  where k.f = s.c2))`
+
+// statedOf is what a city roadwork (s, as worksListed) states of the works
+// (workFactsOf); null for any other situation.
+var statedOf = `case when starts_with(s.c1, 'roadworks:') then coalesce(
                 (select ` + workFactsOf("p.source_feed", "p.props", "p.detail_text") + `
                    from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24),
                 (select ` + workFactsOf("w.source_id", "w.extras", "w.description") + `
@@ -147,6 +161,34 @@ var worksListed = `,
                   where w.anchor && st_setsrid(st_makepoint(s.c10, s.c9), 4326) and w.source_id = s.c2
                     and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
                   order by w.external_id limit 1)) end`
+
+// oneWork is what the sections of one work share, as one key: a publisher
+// that draws a work in several sections, or each direction of the road apart,
+// repeats its words on every one of them. They are its source, road, title
+// and words; where the publisher gives no road, its place too. A row in force
+// at $2 and one still to come are never one work: a list with a window ahead
+// would tell the one as the other.
+const oneWork = `md5(row(e.source_ref, e.road_ref, e.headline, e.description, case when e.road_ref is null then e.place_text end,
+                            coalesce(e.shown_from > $2::timestamptz, false))::text)`
+
+// workGroups are the city roadworks told that others say the same of
+// (oneWork), each with the one that stands for its work (stands: the gravest
+// of its sections, then the nearest) and how many sections that has. Two are
+// sections of one work when they lie, by a chain of such sections, at most
+// $24 metres apart: the same words farther off are another work. A row that
+// names neither words nor a road or place is in no group, as every other
+// situation is, and none is when $24 is 0. The distance is measured in UTM
+// zone 32N, whose scale is off by about a thousandth in Germany.
+const workGroups = `
+  select e.event_id, first_value(e.event_id) over (partition by e.work, e.cluster order by e.grave desc, e.dist, e.event_id) stands,
+         count(*) over (partition by e.work, e.cluster) sections
+  from (select e.event_id, e.dist, e.grave, e.work, st_clusterdbscan(st_transform(e.reach, 25832), $24::float8, 1) over (partition by e.work) cluster
+        from (select e.event_id, e.dist, e.grave, e.reach, e.work, count(*) over (partition by e.work) alike
+              from (select e.event_id, e.dist, e.reach, coalesce(array_position($6::text[], e.severity), 0) grave, ` + oneWork + ` work
+                    from told e
+                    where $24::float8 > 0 and starts_with(e.event_id, 'roadworks:') and e.reach is not null and e.description is not null
+                      and coalesce(e.road_ref, e.place_text) is not null) e) e
+        where e.alike > 1) e`
 
 // workFactsOf is what a stored city roadwork states (roads.PublishedWork): the
 // text of its period, its page, and of its properties props the facts its

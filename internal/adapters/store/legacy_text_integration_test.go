@@ -13,7 +13,7 @@ const legacyTermsPage = `coalesce(nullif(s.terms_url, ''), (select g.source_url 
 // ones did, so the replay still compares every other column.
 const legacyWarningText = `left join lateral (select x.id, x.description, x.instruction, x.urgency, x.certainty, x.official_sha256, x.level_source
   from weather_warnings x where 'dwd:' || x.id = w.warning_id) x on true
-left join lateral (select e.en_headline, e.en_description, e.en_instruction, e.en_sha256 from weather_warning_english(x.id) e
+left join lateral (select e.en_headline, e.en_description, e.en_instruction, e.en_sha256 from vf_test.weather_warning_english(x.id) e
   where 'dwd_warnings_en' = any($1::text[])) en on true
 `
 

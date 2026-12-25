@@ -254,6 +254,11 @@ type Situation struct {
 	// WorkFacts are what a city roadwork's publisher states of it (StateWork); nil
 	// for none and for any other situation.
 	WorkFacts *WorkFacts
+	// Sections are the sections of a city roadwork its publisher states in
+	// several rows of the same words, this one's own among them, nearest
+	// first (AddSection): what differs between them. Nil for a work of one
+	// row and for any other situation.
+	Sections  []Situation
 	Kind      Kind
 	Severity  Severity
 	Road      *string
@@ -839,6 +844,10 @@ type AreaQuery struct {
 	// Classes keeps the situations on roads of these classes; empty keeps
 	// every class.
 	Classes []Class
+	// SectionsM is how far apart, in metres, two rows of one city roadwork
+	// may lie and be told once, as sections of it (Situation.Sections); 0
+	// tells every row on its own. The Land form reads no city roadworks.
+	SectionsM int
 	Filter
 	Limit int
 	// Offset is how many situations of the order the page skips (the

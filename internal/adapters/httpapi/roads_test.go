@@ -682,3 +682,51 @@ func TestARoadworkAnswersItsPublishersFacts(t *testing.T) {
 		t.Errorf("a situation without them: %v", of(2))
 	}
 }
+
+// A work told once answers each of its sections with what differs between
+// them, and the read is asked for sections as far apart as the settings say
+// (#546).
+func TestAWorkAnswersItsSections(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	f := everyAnswer()
+	f.conditions.Road = nil
+	work := closure()
+	section := func(id string, shut, total, length *int) roads.Situation {
+		v := closure()
+		v.ID, v.LanesClosed, v.LanesTotal, v.LengthM, v.PlaceText, v.WorkFacts = "roadworks:a:"+id, shut, total, length, new("L 1"), nil
+		v.DistanceM = new(40)
+		return v
+	}
+	work.Sections = []roads.Situation{section("1", new(1), new(1), new(761)), section("2", nil, nil, nil)}
+	work.Sections[1].WorkFacts = &roads.WorkFacts{MaxWeightT: new(7.5)}
+	work.Sections[1].Works = []roads.WorksParty{{Role: roads.WorksClient, Name: "Stadtwerke", Kind: roads.WorksCompany}}
+	alone := closure()
+	f.conditions.Items = []roads.Situation{work, alone}
+	cfg := config.Defaults()
+	cfg.Roads.WorkSectionsM = 250
+	w := do(t, featureHandler(t, cfg, f, nil), http.MethodGet, "/v1/road-conditions?at=48.1,11.6", bearer)
+	data, _ := decode(t, w)["data"].(map[string]any)
+	sits, _ := data["situations"].([]any)
+	if len(sits) != 2 || f.gotArea.SectionsM != 250 {
+		t.Fatalf("status %d, asked %d m: %s", w.Code, f.gotArea.SectionsM, w.Body)
+	}
+	one, _ := sits[0].(map[string]any)
+	sections, _ := one["sections"].([]any)
+	if len(sections) != 2 {
+		t.Fatalf("sections %v", one["sections"])
+	}
+	a, _ := sections[0].(map[string]any)
+	b, _ := sections[1].(map[string]any)
+	if a["id"] != "roadworks:a:1" || a["lengthM"] != 761.0 || a["distanceM"] != 40.0 || a["place"] != "L 1" || !reflect.DeepEqual(a["lanes"], map[string]any{"closed": 1.0, "total": 1.0}) || a["location"] == nil || a["validity"] == nil {
+		t.Errorf("the first section: %v", a)
+	}
+	facts, _ := b["workFacts"].(map[string]any)
+	if lanes, ok := b["lanes"]; !ok || lanes != nil || b["lengthM"] != nil || facts["maxWeightT"] != 7.5 || a["works"] != nil ||
+		!reflect.DeepEqual(b["works"], []any{map[string]any{"role": "client", "name": "Stadtwerke", "kind": "company"}}) {
+		t.Errorf("the second section: %v", b)
+	}
+	other, _ := sits[1].(map[string]any)
+	if _, ok := other["sections"]; ok {
+		t.Errorf("a work of one row: %v", other)
+	}
+}

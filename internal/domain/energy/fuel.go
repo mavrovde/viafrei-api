@@ -156,15 +156,17 @@ type FuelQuery struct {
 	WholeDay bool
 	Sort     string
 	Limit    int
-	// Window is how long a reported price is current.
+	// Window is how long a reported price is ranked by price at all.
 	Window time.Duration
 	// Coverage asks for the coverage read (FuelCoverage) where the
 	// platform reads it: on every answer ordered by price (its cheapest-fuel
 	// search), else on an empty one (its filling-station search). Its
-	// stations without a current price are counted over Fresh, the price
-	// cache window.
+	// stations without a current price are counted over Fresh.
 	Coverage bool
-	Fresh    time.Duration
+	// Fresh is how long a reported price is stated current, the price cache
+	// window: by price, every such price is ranked before any older one, so
+	// an old price never takes a current one's place in the limit.
+	Fresh time.Duration
 	// HideClosed leaves out of a list by price the stations whose asked
 	// grade's newest price came with a closed report: the site's answer
 	// (the scope site, api#345). Every other key's list ranks them as the
@@ -192,8 +194,9 @@ type FuelAnswer struct {
 // RankFuel is the answer to q from the stations within its radius, nearest
 // first, as the platform's filling-station search ranks them: the grade,
 // brand and name filters, the open filter, then the order — by distance; by
-// name, as German sorts it; or by price, every current price cheapest first, the last known
-// ones after them, nearest first.
+// name, as German sorts it; or by price, every price reported inside Fresh
+// cheapest first, then those inside Window cheapest first, then the last
+// known ones, nearest first.
 func RankFuel(stations []FuelStation, q FuelQuery, now time.Time) FuelAnswer {
 	out := FuelAnswer{Stations: []FuelStation{}}
 	brand, name := strings.ToLower(q.Brand), strings.ToLower(q.Name)
@@ -249,14 +252,11 @@ func RankFuel(stations []FuelStation, q FuelQuery, now time.Time) FuelAnswer {
 			return german.CompareString(a.Label(), b.Label())
 		case "price":
 			pa, pb := a.Price(q.Fuel), b.Price(q.Fuel)
-			ca, cb := pa != nil && pa.Current(now, q.Window), pb != nil && pb.Current(now, q.Window)
-			if ca != cb {
-				if ca {
-					return -1
-				}
-				return 1
+			ta, tb := q.priceTier(pa, now), q.priceTier(pb, now)
+			if c := cmp.Compare(ta, tb); c != 0 {
+				return c
 			}
-			if ca {
+			if ta < tierLastKnown {
 				if c := cmp.Compare(pa.Price, pb.Price); c != 0 {
 					return c
 				}
@@ -269,6 +269,25 @@ func RankFuel(stations []FuelStation, q FuelQuery, now time.Time) FuelAnswer {
 		out.Stations = out.Stations[:q.Limit]
 	}
 	return out
+}
+
+// The tiers of a list by price, in its order.
+const (
+	tierFresh = iota
+	tierRanked
+	tierLastKnown
+)
+
+// priceTier is the tier p stands in at now; a station with no price stands
+// with the last known ones.
+func (q FuelQuery) priceTier(p *FuelPrice, now time.Time) int {
+	switch {
+	case p != nil && p.Current(now, q.Fresh):
+		return tierFresh
+	case p != nil && p.Current(now, q.Window):
+		return tierRanked
+	}
+	return tierLastKnown
 }
 
 // openAt is the instant an answer states the open state at: the one open_at

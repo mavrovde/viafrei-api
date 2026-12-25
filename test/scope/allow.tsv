@@ -63,6 +63,10 @@ denylist	internal/adapters/store/postcodes.go	-	owner decision 2026-11-23: the s
 denylist	internal/adapters/store/postcodes_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/bays.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/catalogue.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/testdata/frozen/api_motorways.sql	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this former text of one, kept to compare its answers with, names those tables
+vocabulary	internal/adapters/store/testdata/frozen/api_motorways.sql	datex	owner decision 2026-11-23: the platform's table and column names this file's statement reads carry this word
+denylist	internal/adapters/store/testdata/frozen/api_motorways_live_land.sql	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this former text of one, kept to compare its answers with, names those tables
+vocabulary	internal/adapters/store/testdata/frozen/api_motorways_live_land.sql	datex	owner decision 2026-11-23: the platform's table and column names this file's statement reads carry this word
 denylist	internal/adapters/store/catalogue_exits.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/catalogue_exits_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/now_reports.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

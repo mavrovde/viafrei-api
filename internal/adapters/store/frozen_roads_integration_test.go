@@ -96,3 +96,29 @@ func TestTheMessagesOfALandAreTheSameReadByTheirLand(t *testing.T) {
 	sameAsFrozen(t, cp, "api_state_placed", messages, 12)
 	sameAsFrozen(t, cp, "api_state_situations", situations, 90)
 }
+
+// The motorway list is the same when the register is read once and only its
+// roads' situations are: roads one register holds, both or neither, with and
+// without junctions, a federal road's and roadless messages, one road, the
+// roads of a Land, a limit and a road of none.
+func TestTheMotorwayListIsTheSameReadFromItsRegister(t *testing.T) {
+	_, cp := private(t, frozenRules, frozenLands, frozenMessages,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom)
+		 select 58, 1, 810000 + g, '22.0', 'P', 1 + (g % 3) / 2, 3, (array['A801', 'A803', 'A805', 'B80'])[1 + g % 4], g::text, case when g % 5 > 0 then 'Punkt ' || g end,
+		        st_setsrid(st_makepoint(-19.5 + 0.1 * g, 74), 4326)::geography from generate_series(1, 90) g`,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, geom) values (58, 1, 820000, '22.0', 'P', 1, 3, 'A806', st_setsrid(st_makepoint(-19, 74), 4326)::geography)`,
+		`insert into public.autobahn_roads (road) values ('A802'), ('A803'), ('A807') on conflict do nothing`)
+	var cases [][]any
+	now := time.Now()
+	for _, families := range [][]string{frozenFamilies, {"edge_b"}, {}} {
+		for _, at := range []time.Time{now, now.Add(-36 * time.Hour), now.Add(36 * time.Hour)} {
+			for _, road := range []string{"", "A801", "A802", "A803", "A804", "A806", "A807", "B80", "A0"} {
+				cases = append(cases, []any{families, "", road, int64(200), at, []string{}})
+			}
+			cases = append(cases, []any{families, "", "", int64(3), at, []string{}}, []any{families, "05", "", int64(200), at, []string{"A801", "A804", "A807"}},
+				[]any{families, "zz", "", int64(200), at, []string{}})
+		}
+	}
+	sameAsFrozen(t, cp, "api_motorways", cases, 100)
+	sameAsFrozen(t, cp, "api_motorways_live_land", cases, 100)
+}

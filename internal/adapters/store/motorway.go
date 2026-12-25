@@ -135,7 +135,7 @@ func readPlansNow(ctx context.Context, tx pgx.Tx, road []string, q roads.Motorwa
 	out.Plans, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.PlanNow, error) {
 		var v roads.PlanNow
 		var source string
-		return v, r.Scan(&v.Family, &v.ID, &source, &v.Road, &v.Kind, &v.Name, &v.Section, &v.Cause, &v.From, &v.To, &v.OnRoad)
+		return v, r.Scan(&v.Family, &v.ID, &source, &v.Road, &v.Kind, &v.Name, &v.Section, &v.Cause, &v.From, &v.To, &v.OnRoad, &v.WordsPhase)
 	})
 	return err
 }

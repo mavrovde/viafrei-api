@@ -124,7 +124,8 @@ road as (
               case when f.lanes_restricted ~ '^[0-9]+([.][0-9]+)?$' then (f.lanes_restricted)::numeric end desc nulls last,
               f.n
      limit 1) x
-  ), '{}'::jsonb) || ` + worksKindTold + `) end as entry_facts
+  ), '{}'::jsonb) || ` + worksKindTold + `) end as entry_facts,
+         case when told.words is not null then ` + wordsPhase("told", "e.overall_start", "e.overall_end", "$1::timestamptz") + ` end as words_phase
     from (select * from road_events where deleted_at is null) e
    cross join lateral (
      select case when $10::boolean and jsonb_typeof(e.payload) = 'object' then e.payload || '{}'::jsonb else e.payload end as p
@@ -240,14 +241,15 @@ autobahn as (
          null::text as detour_via,
          null::boolean as detour_vehicles,
          null::text as twin_of,
-         null::jsonb as entry_facts
+         null::jsonb as entry_facts,
+         null::jsonb as words_phase
     from autobahn_keyed k
    where not coalesce(not autobahn_validity_overlaps(k.payload->'description', $1::timestamptz, $1::timestamptz), false)
    order by k.site, (k.lat is null), k.source_key
 )
 select origin, source, source_id, source_key, event_type, abnormal_traffic_type, title, subtitle, road,
        referent_from, referent_to, distance_from_m, distance_to_m, extent, lon, lat, since, until,
-       delay_s, last_seen_at, detail, place_text, detail_text, jam_record, works_text, detour_via, detour_vehicles, twin_of, entry_facts,
+       delay_s, last_seen_at, detail, place_text, detail_text, jam_record, works_text, detour_via, detour_vehicles, twin_of, entry_facts, words_phase,
        count(*) over () as in_force
   from (
 select u.*,
@@ -267,7 +269,7 @@ select u.*,
 var motorwayMessages = named("api_motorway_messages", `
 select origin, source, source_id, source_key, event_type, abnormal_traffic_type, title, subtitle, road,
        lon::float8, lat::float8, since, until, delay_s::int, last_seen_at, jam_record, works_text,
-       place_text, detail_text, detour_via, detour_vehicles, twin_of
+       place_text, detail_text, detour_via, detour_vehicles, twin_of, words_phase
 from (`+motorwayMessagesRelation+`
 ) r`, "timestamptz", "text[]", "text", "int", "int", "float8", "float8[]", "float8[]", "float8", "boolean", "text[]", "text[]")
 
@@ -331,7 +333,7 @@ func (s *Store) MotorwayMessages(ctx context.Context, road string, families []st
 				var m roads.MessageRow
 				err := r.Scan(&m.Origin, &m.Source, &m.SourceID, &m.SourceKey, &m.EventType, &m.AbnormalTrafficType, &m.Title, &m.Subtitle, &m.Road,
 					&m.Lon, &m.Lat, &m.Since, &m.Until, &m.DelayS, &m.LastSeen, &m.JamRecord, &m.WorksText,
-					&m.PlaceText, &m.DetailText, &m.DetourVia, &m.DetourVehicles, &m.TwinOf)
+					&m.PlaceText, &m.DetailText, &m.DetourVia, &m.DetourVehicles, &m.TwinOf, &m.WordsPhase)
 				return m, err
 			}); err != nil {
 				return out, err

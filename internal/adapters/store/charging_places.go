@@ -105,6 +105,7 @@ type placePoint struct {
 	ExchangeProtocol *string    `json:"exchangeProtocol"`
 	Terms            []string   `json:"terms"`
 	TermsSaid        []string   `json:"termsSaid"`
+	FurtherFee       bool       `json:"furtherFee"`
 }
 
 // ChargingPlaceRecords reads the records of the platform's site read

@@ -155,7 +155,7 @@ func (s *Store) roadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (road
 func scanStrategyRow(r pgx.CollectableRow) (roads.StrategyRow, error) {
 	var v roads.StrategyRow
 	return v, r.Scan(&v.Family, &v.SourceID, &v.PublicationID, &v.Road, &v.EventType, &v.From, &v.To, &v.Name, &v.Section, &v.Via, &v.Words,
-		&v.CauseValues, &v.CommentValues, &v.WindowFrom, &v.WindowTo, &v.NowInForce, &v.OnRoad, &v.Lat, &v.Lon, &v.Facts, &v.Windows)
+		&v.CauseValues, &v.CommentValues, &v.WindowFrom, &v.WindowTo, &v.NowInForce, &v.OnRoad, &v.Lat, &v.Lon, &v.Facts, &v.Windows, &v.WordsPhase)
 }
 
 func scanRoadStatusLive(r pgx.CollectableRow) (roads.RoadStatusLiveRow, error) {
@@ -171,7 +171,7 @@ func scanRoadStatusPlanned(r pgx.CollectableRow) (roads.RoadStatusPlannedRow, er
 		&v.Start, &v.End, &v.LastSeenAt, &v.DistanceM, &v.ClosesText, &v.TypeCloses, &v.ClosureFrom, &v.ClosureTo, &v.WindowStarts, &v.WindowEnds,
 		&v.WindowCount, &v.Windowed, &v.WindowNow, &v.PublishedAt, &v.SiteName, &v.SectionName, &v.Cause, &v.Total, &v.Planned, &v.Current,
 		&v.Closed, &v.Programme, &v.Near, &v.NC, &v.Families, &v.CurrentFamilies, &v.AlsoFamilies, &v.PlaceText, &v.DetailText, &v.DetourVia,
-		&v.DetourVehicles, &v.CopiedBy)
+		&v.DetourVehicles, &v.CopiedBy, &v.WordsPhase)
 }
 
 // readChecked reads the last good run of every source a listed row is of.

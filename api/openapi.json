@@ -1310,6 +1310,10 @@
               "string",
               "null"
             ]
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then since and until are its times."
           }
         },
         "required": [
@@ -2745,6 +2749,10 @@
               "validity": {
                 "$ref": "#/components/schemas/TimeWindow"
               },
+              "wordsPhase": {
+                "$ref": "#/components/schemas/WordsPhase",
+                "description": "The phase of the works description is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when description is of the whole works: then validity's from and until are its times."
+              },
               "works": {
                 "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
                 "items": {
@@ -3963,6 +3971,10 @@
               "null"
             ]
           },
+          "furtherFee": {
+            "description": "The operator publishes a fee above zero beside the price per kWh: a minute, a charging session, or for the time the point is taken (a blocking fee). false: none is published, which does not say that there is none.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -3985,7 +3997,8 @@
           "maxPowerKw",
           "availability",
           "connectors",
-          "terms"
+          "terms",
+          "furtherFee"
         ],
         "type": "object"
       },
@@ -4000,7 +4013,7 @@
             ]
           },
           "free": {
-            "description": "Free of charge: as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days.",
+            "description": "Free of charge: false where a further fee is published (furtherFee), else as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days.",
             "type": [
               "boolean",
               "null"
@@ -4367,6 +4380,10 @@
             "description": "A Bundesnetzagentur register row is among the records.",
             "type": "boolean"
           },
+          "furtherFee": {
+            "description": "At least one point has a published fee beside the price per kWh (its furtherFee says which): say so beside the price. false: none is published, which does not say that there is none.",
+            "type": "boolean"
+          },
           "locatedNear": {
             "description": "With reportedAddress: the town the place lies in, when one is known.",
             "type": "string"
@@ -4493,6 +4510,7 @@
           "sourceEnded",
           "status",
           "price",
+          "furtherFee",
           "connectors"
         ],
         "type": "object"
@@ -13874,6 +13892,10 @@
               "string",
               "null"
             ]
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the publisher states the works as a whole beside its phases (the name, place and cause are then the whole's), and when the record is of the whole from and to."
           }
         },
         "required": [
@@ -14189,6 +14211,10 @@
           "window": {
             "$ref": "#/components/schemas/PlanWindow",
             "description": "The plan's first window that has not ended and begins within 7 days, else its overall span."
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works the record told here is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when the publisher states the works as a whole beside its phases (the name, place and cause are then the whole's), and when the record is of the whole window."
           }
         },
         "required": [
@@ -14885,6 +14911,66 @@
             ],
             "type": "string"
           },
+          "counts": {
+            "additionalProperties": false,
+            "description": "What the town counted at this place, always with its period; null when nothing is published. It tells of that period alone and does not say that a camera stands there now.",
+            "properties": {
+              "cases": {
+                "description": "Cases opened in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "checks": {
+                "description": "Checks made in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "from": {
+                "description": "The first day of the period: the first check, else the first day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "to": {
+                "description": "The last day of the period: the last check, else the last day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "vehicles": {
+                "description": "Vehicles measured in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "violations": {
+                "description": "Violations found in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "cases",
+              "checks",
+              "vehicles",
+              "violations"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -15040,6 +15126,48 @@
               "null"
             ]
           },
+          "office": {
+            "additionalProperties": false,
+            "description": "The office of the town that answers questions about the location; null when not published. The locations of one list often name the same one: show it once.",
+            "properties": {
+              "email": {
+                "description": "Its e-mail address as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "description": "Its telephone number as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "phone",
+              "email"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "publisherUrl": {
+            "description": "The publisher's page about its checks; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why the town checks there, in its own words (a school, noise); null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -15075,6 +15203,10 @@
           "dataAsOf",
           "staleYear",
           "location",
+          "reason",
+          "counts",
+          "office",
+          "publisherUrl",
           "sourceFamily",
           "basis"
         ],
@@ -21321,7 +21453,7 @@
           },
           "facts": {
             "additionalProperties": {},
-            "description": "The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request.",
+            "description": "The publisher's facts as held, among them for a detour extra_km, extra_min, max_height_m and max_weight_t; for a border crossing country, far_road, far_side and far_side_de (the town across the border in its own and in the German spelling); for a pedestrian zone signs, loading_days and loading_windows; for a signal installation provisional and bus_request; for a loading zone always length_m, its length in metres, and emission_free_only, whether it is only for vehicles without emissions, each null when not published.",
             "type": [
               "object",
               "null"
@@ -21374,7 +21506,7 @@
             ]
           },
           "variant": {
-            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; any other kind: the source's own word. Open; null when none.",
+            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; loading_zone: load_deliver (loading and delivering alone), load_deliver_work (also for tradesmen at work), alternating (the two by the hour) or other (the publisher names no use); any other kind: the source's own word. Open; null when none.",
             "type": [
               "string",
               "null"
@@ -22484,6 +22616,10 @@
           "validity": {
             "$ref": "#/components/schemas/TimeWindow"
           },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works description is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when description is of the whole works: then validity's from and until are its times."
+          },
           "works": {
             "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
             "items": {
@@ -22696,6 +22832,10 @@
               "string",
               "null"
             ]
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then start and end are its times."
           }
         },
         "required": [
@@ -23192,6 +23332,10 @@
               ]
             },
             "type": "array"
+          },
+          "wordsPhase": {
+            "$ref": "#/components/schemas/WordsPhase",
+            "description": "The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then from and to are its times."
           }
         },
         "required": [
@@ -24180,6 +24324,66 @@
             ],
             "type": "string"
           },
+          "counts": {
+            "additionalProperties": false,
+            "description": "What the town counted at this place, always with its period; null when nothing is published. It tells of that period alone and does not say that a camera stands there now.",
+            "properties": {
+              "cases": {
+                "description": "Cases opened in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "checks": {
+                "description": "Checks made in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "from": {
+                "description": "The first day of the period: the first check, else the first day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "to": {
+                "description": "The last day of the period: the last check, else the last day of the statistic.",
+                "format": "date",
+                "type": "string"
+              },
+              "vehicles": {
+                "description": "Vehicles measured in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "violations": {
+                "description": "Violations found in the period; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "cases",
+              "checks",
+              "vehicles",
+              "violations"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -24280,6 +24484,48 @@
               "null"
             ]
           },
+          "office": {
+            "additionalProperties": false,
+            "description": "The office of the town that answers questions about the location; null when not published. The locations of one list often name the same one: show it once.",
+            "properties": {
+              "email": {
+                "description": "Its e-mail address as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "description": "Its telephone number as published; null when none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "phone",
+              "email"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "publisherUrl": {
+            "description": "The publisher's page about its checks; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why the town checks there, in its own words (a school, noise); null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -24314,6 +24560,10 @@
           "dataAsOf",
           "staleYear",
           "location",
+          "reason",
+          "counts",
+          "office",
+          "publisherUrl",
           "sourceFamily",
           "basis"
         ],
@@ -24323,7 +24573,7 @@
         "additionalProperties": false,
         "properties": {
           "official": {
-            "description": "The towns' official lists, by kind (fixed, section control, announced, measuring site), then first day and street; an announced check only until its last day.",
+            "description": "The towns' official lists, by kind (fixed, section control, announced, measuring site), then first day, the cases counted (most first) and street; an announced check only until its last day.",
             "items": {
               "$ref": "#/components/schemas/SpeedCamera"
             },
@@ -27607,6 +27857,42 @@
         ],
         "type": "object"
       },
+      "WordsPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "The start of the phase; null when the publisher states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "The phase at the time of the answer. not_begun: the works are between two phases, or all of them are ahead, and the words tell the next one; ended: the last phase is over. Words of a phase not in force say nothing about the road now.",
+            "enum": [
+              "in_force",
+              "not_begun",
+              "ended"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "description": "The end of the phase; null when the publisher states none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "state"
+        ],
+        "type": "object"
+      },
       "WorksParty": {
         "additionalProperties": false,
         "properties": {
@@ -29386,7 +29672,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000011",
@@ -29403,7 +29690,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000012",
@@ -29420,7 +29708,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             }
                           ],
                           "sourceFamily": "charge_alpha",
@@ -29475,7 +29764,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000021",
@@ -29488,7 +29778,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000022",
@@ -29505,7 +29796,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             },
                             {
                               "id": "DE*SYN*E000023",
@@ -29522,7 +29814,8 @@
                                 "card": null,
                                 "free": null,
                                 "public": null
-                              }
+                              },
+                              "furtherFee": false
                             }
                           ],
                           "sourceFamily": "charge_alpha",
@@ -29874,7 +30167,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           },
                           {
                             "id": "DE*SYN*E000021",
@@ -29887,7 +30181,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           },
                           {
                             "id": "DE*SYN*E000022",
@@ -29904,7 +30199,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           },
                           {
                             "id": "DE*SYN*E000023",
@@ -29921,7 +30217,8 @@
                               "card": null,
                               "free": null,
                               "public": null
-                            }
+                            },
+                            "furtherFee": false
                           }
                         ],
                         "sourceFamily": "charge_alpha",
@@ -46837,6 +47134,10 @@
                               "lat": 50.843625,
                               "lon": 12.273215
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "speed_alpha",
                             "basis": "list",
                             "junction": {
@@ -46870,6 +47171,10 @@
                               "lat": 51.706599,
                               "lon": 10.291756
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "osm_speed_cameras",
                             "basis": "list",
                             "junction": {
@@ -56410,7 +56715,7 @@
     },
     "/v1/road-context": {
       "get": {
-        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. A source may bring further kinds with it (taxi ranks, bicycle stands), each answered with the name the source gives it. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
+        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading zones (load_deliver, load_deliver_work, alternating or other), the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. A source may bring further kinds with it (taxi ranks, bicycle stands), each answered with the name the source gives it. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
         "operationId": "listRoadContext",
         "parameters": [
           {
@@ -58512,6 +58817,10 @@
                               "lat": 50.260982,
                               "lon": 6.401139
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "osm_speed_cameras",
                             "basis": "list"
                           },
@@ -58533,6 +58842,10 @@
                               "lat": 50.29929,
                               "lon": 6.308556
                             },
+                            "reason": null,
+                            "counts": null,
+                            "office": null,
+                            "publisherUrl": null,
                             "sourceFamily": "osm_speed_cameras",
                             "basis": "list"
                           }

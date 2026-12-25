@@ -72,6 +72,7 @@ type RoadSituationItem struct {
 	Lon               *float64                      `json:"lon" nullable:"true"`
 	PlaceText         *string                       `json:"place" nullable:"true" doc:"The publisher's own words for its place (event name, location description or road name), German; null when none."`
 	DetailText        *string                       `json:"detail" nullable:"true" doc:"The publisher's own description, German; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
+	WordsPhase        *WordsPhase                   `json:"wordsPhase,omitempty" doc:"The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then start and end are its times."`
 	DetourVia         *string                       `json:"detourVia" nullable:"true" doc:"A signed detour's roads as the publisher numbers them, comma-separated; null when none."`
 	Gemeinde          NullableRoadSituationGemeinde `json:"gemeinde" doc:"The Gemeinde nearest its point within roads.situations_place_max_m (15 km by default), when the key may read the gazetteer; null without one."`
 	SourceFamily      string                        `json:"sourceFamily" doc:"Its credit in meta.attribution."`
@@ -139,7 +140,7 @@ func roadSituationItem(v features.RoadSituation) RoadSituationItem {
 	}
 	out := RoadSituationItem{SourceID: v.SourceID, PublicationID: v.PublicationID, EventType: v.EventType, Kind: v.Kind, Closes: v.Closes,
 		Start: utc(v.Start), End: utc(v.End), ClosedAt: utc(v.ClosedAt), EndedAt: utc(v.EndedAt), FirstSeen: v.FirstSeen.UTC(), LastSeen: v.LastSeen.UTC(),
-		InForce: v.InForce, Fresh: v.Fresh, Lat: v.Lat, Lon: v.Lon, PlaceText: v.PlaceText, DetailText: v.DetailText, DetourVia: v.DetourVia, SourceFamily: v.Family,
+		InForce: v.InForce, Fresh: v.Fresh, Lat: v.Lat, Lon: v.Lon, PlaceText: v.PlaceText, DetailText: v.DetailText, WordsPhase: wordsPhase(v.WordsPhase), DetourVia: v.DetourVia, SourceFamily: v.Family,
 		PlaceTranslation: messageTranslation(v.PlaceTranslation), DetailTranslation: messageTranslation(v.DetailTranslation)}
 	if v.Group != "" {
 		g := v.Group

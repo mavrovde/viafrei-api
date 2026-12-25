@@ -266,7 +266,7 @@ func chargingAnswer() features.Answer[energy.Site] {
 			Location: geo.Point{Lat: 52.5200004, Lon: 13.4049996}, DistanceM: 12,
 			Points: []energy.ChargePoint{
 				{ID: "cp-1", Current: &ac, MaxPowerKw: fp(22), Availability: &energy.Availability{State: energy.StateAvailable, ObservedAt: fixedNow.Add(-time.Minute).In(time.FixedZone("CET", 3600)), Family: "src-alpha-energy"},
-					Terms: []string{"card"}, TermsSaid: []string{"card", "open247"}},
+					Terms: []string{"card"}, TermsSaid: []string{"card", "open247"}, FurtherFee: true},
 				{ID: "cp-2"},
 			},
 		}},

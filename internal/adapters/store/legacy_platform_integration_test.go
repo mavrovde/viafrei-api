@@ -4,23 +4,55 @@ package store
 
 import "strconv"
 
-// legacyRecordInForce is a deliberate rule change carried into the frozen
-// read of a road's plans: a work of several records is told (its name and
-// its section) by the one in force at the instant its row is read for, where
-// the platform took the first the publisher sent; of several in force by the
-// one that began last. It is null for a work of one record, or of several
-// with none in force, which the frozen read tells by the first as ever. It is
-// spelt here from the records' own times, not with the store's rule
-// (recordTold), so the replay compares two readings of it; every other
+// legacyTold is a deliberate rule change carried into the frozen reads of a
+// road's plans and status: a work of several records is told by the one in
+// force at the instant at, else by the next to begin, else by the last that
+// ended, one that says something before one that does not, where the platform
+// took the first the publisher sent. It is spelt here from the records' own
+// times in the message payload, not with the store's rule and the times it
+// keeps (recordTold), so the replay compares two readings of it; every other
 // column stays the platform's.
-const legacyRecordInForce = `case when jsonb_path_exists(dp.p, '$.situationRecord[1]') then (
-                        select v.rec
-                          from (select x.rec, x.rec #>> '{validity,0,validityTimeSpecification,0,overallStartTime,0,#text}' as f,
-                                       x.rec #>> '{validity,0,validityTimeSpecification,0,overallEndTime,0,#text}' as u
-                                  from jsonb_array_elements(dp.p -> 'situationRecord') as x(rec)) v
-                         where v.f::timestamptz <= greatest(least($3::timestamptz, r.window_to - interval '1 second'), r.window_from)
-                           and (v.u is null or v.u::timestamptz > greatest(least($3::timestamptz, r.window_to - interval '1 second'), r.window_from))
-                         order by v.f::timestamptz desc limit 1) end`
+func legacyTold(payload, at string) string {
+	return `left join lateral (
+      select v.rec, v.f, v.u, v.words, v.times > 1 as phased
+        from (select y.*, coalesce(y.name ~ '[[:alpha:]]{4}', false) or y.words is not null as says,
+                     (select count(distinct (z.r #>> '{validity,0,validityTimeSpecification,0,overallStartTime,0,#text}', z.r #>> '{validity,0,validityTimeSpecification,0,overallEndTime,0,#text}'))
+                        from jsonb_path_query(` + payload + `, '$.situationRecord[*]') as z(r)) as times
+                from (select x.rec, x.n, (x.rec #>> '{validity,0,validityTimeSpecification,0,overallStartTime,0,#text}')::timestamptz as f,
+                             (x.rec #>> '{validity,0,validityTimeSpecification,0,overallEndTime,0,#text}')::timestamptz as u,
+                             jsonb_path_query_first(x.rec, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}' as name,
+                             jsonb_path_query_first(x.rec, '$.generalPublicComment[*] ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as words
+                        from jsonb_path_query(` + payload + `, '$.situationRecord[*]') with ordinality as x(rec, n)) y) v
+       order by case when v.f > ` + at + ` then 2 when v.u <= ` + at + ` then 3 else 1 end, v.says desc,
+                case when v.f > ` + at + ` then v.f end, case when v.u <= ` + at + ` then v.u end desc, v.f desc nulls last, v.n
+       limit 1) told on true`
+}
+
+// legacyWordsPhase is the column these reads never had: the phase of the works
+// the record told is of (#553), when the records' times differ and this one's
+// are not the whole works'.
+func legacyWordsPhase(start, end, at string) string {
+	return `case when told.phased and coalesce(told.f, told.u) is not null and (told.f, told.u) is distinct from (` + start + `, ` + end + `)
+              then jsonb_build_object('from', told.f, 'until', told.u,
+                   'state', case when told.f > ` + at + ` then 'not_begun' when told.u <= ` + at + ` then 'ended' else 'in_force' end) end`
+}
+
+// legacyFurtherFee is the fact the frozen charging reads never had: whether the
+// point with the condition where publishes a fee above zero beside its price
+// per kWh (#545). It is counted here from the fees themselves, not with the
+// store's rule (furtherFee).
+func legacyFurtherFee(where string) string {
+	return `(select exists (select 1 from (select f.price_per_minute as fee union all select f.price_per_session
+                       union all select (w ->> 'value')::numeric from jsonb_path_query(f.extras, '$.windowed_fees[*]') w) y where y.fee > 0)
+            from charging_points f where f.deleted_at is null and ` + where + ` limit 1)`
+}
+
+// legacySpeedExtras are the facts a town's list states beside a location, which
+// the view never had (#547): read from the list's own row by the id.
+const legacySpeedExtras = `(select e.extras from speed_enforcement e where 'se:' || e.id = c.camera_id)`
+
+// legacySpeedCases is the number of cases among them, null when none is stated.
+const legacySpeedCases = `(select (e.extras ->> 'cases')::numeric from speed_enforcement e where 'se:' || e.id = c.camera_id and jsonb_typeof(e.extras -> 'cases') = 'number')`
 
 // legacySourceRule is a deliberate rule change carried into the frozen reads
 // of a road's plans and status: a message e is read only when the first source
@@ -1067,8 +1099,9 @@ func init() {
            'priceTaxIncluded', pw.price_tax_included,
            'priceTaxRate', pw.price_tax_rate,
            'priceCurrency', pw.price_currency,
-           'terms', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) then 'open247' end, case when (pw.x_card) then 'card' end, case when (case when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= now() - interval '90 days' then true end) then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) then 'public' end]::text[], null),
-           'termsSaid', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) is not null then 'open247' end, case when (pw.x_card) is not null then 'card' end, case when (case when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= now() - interval '90 days' then true end) is not null then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) is not null then 'public' end]::text[], null),
+           'terms', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) then 'open247' end, case when (pw.x_card) then 'card' end, case when (case when pw.x_fee then false when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= now() - interval '90 days' then true end) then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) then 'public' end]::text[], null),
+           'termsSaid', array_remove(array[case when (case pw.x_hours when 'always' then true when 'restricted' then false end) is not null then 'open247' end, case when (pw.x_card) is not null then 'card' end, case when (case when pw.x_fee then false when pw.x_free is not null then pw.x_free when pw.price_per_kwh > 0 then false when pw.x_price_zero = false then false when pw.x_price_zero and pw.x_price_at >= now() - interval '90 days' then true end) is not null then 'free' end, case when (case pw.x_park when 'public' then true when 'customers' then false end) is not null then 'public' end]::text[], null),
+           'furtherFee', pw.x_fee,
            'statusFeed', s.source_feed,
            'status', s.status,
            'operationStatus', s.operation_status,
@@ -1083,7 +1116,8 @@ func init() {
   join kpts p on k.source_feed = p.source_feed and k.lat = p.lat and k.lon = p.lon
   join lateral (
     select w.price_per_kwh, w.price_tax_included, w.price_tax_rate, w.price_currency,
-           w.register_opening_hours as x_hours, w.register_payment_card as x_card, w.register_free_of_charge as x_free, w.register_parking as x_park, w.price_adhoc_zero as x_price_zero, w.price_last_updated as x_price_at
+           w.register_opening_hours as x_hours, w.register_payment_card as x_card, w.register_free_of_charge as x_free, w.register_parking as x_park, w.price_adhoc_zero as x_price_zero, w.price_last_updated as x_price_at,
+           ` + legacyFurtherFee("f.source_feed = w.source_feed and f.point_key = w.point_key") + ` as x_fee
       from (SELECT source_feed,
     point_key,
     evse_id,
@@ -1837,7 +1871,8 @@ cross join lateral (` + site + `) b`
          jsonb_path_query_first(o.n, '$.cause[0].causeDescription[0].values[0].value[0]."#text"') #>> '{}' as cause,
          coalesce(lower(w.x), e.overall_start) as window_from,
          case when w.x is null then e.overall_end else upper(w.x) end as window_to,
-         (count(*) over (partition by e.road_number))::int as on_road
+         (count(*) over (partition by e.road_number))::int as on_road,
+         case when not jsonb_path_exists(e.payload, '$.situationExtension[0].situationExtended[0].overallSituation[0]') then ` + legacyWordsPhase("coalesce(lower(w.x), e.overall_start)", "case when w.x is null then e.overall_end else upper(w.x) end", "$3::timestamptz") + ` end as words_phase
     from (SELECT id,
     feed_key,
     source_id,
@@ -1876,9 +1911,10 @@ cross join lateral (` + site + `) b`
     land_code
    FROM road_events
   WHERE (deleted_at IS NULL)) e
+    ` + legacyTold("e.payload", "$3::timestamptz") + `
     cross join lateral (
       select coalesce(e.payload -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                      e.payload -> 'situationRecord' -> 0) as n
+                      told.rec, e.payload -> 'situationRecord' -> 0) as n
     ) o
     left join lateral (select x from unnest(e.valid_windows) x where x @> $3::timestamptz limit 1) w on true
    where e.feed_key = any($1::text[]) and ` + legacySourceRule + ` and e.closed_at is null and e.road_number = any($2::text[])
@@ -2889,14 +2925,15 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
            jsonb_path_query_first(x.payload, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
            jsonb_path_query_first(x.payload, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}'
          ) as place_text,
-         jsonb_path_query_first(x.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' as detail_text,
+         coalesce(told.words, jsonb_path_query_first(x.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}') as detail_text,
          (select string_agg(v.n, ', ' order by v.o) from (
              select r.j #>> '{}' as n, min(r.o) as o
                from jsonb_path_query(x.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)
               group by 1
            ) v) as detour_via,
          jsonb_path_exists(x.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') as detour_vehicles,
-         ` + legacyCopiedBy + ` as copied_by
+         ` + legacyCopiedBy + ` as copied_by,
+         case when told.words is not null then ` + legacyWordsPhase("x.overall_start", "x.overall_end", "$2::timestamptz") + ` end as words_phase
   from page p
 
 
@@ -2938,9 +2975,10 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
     land_code
    FROM road_events
   WHERE (deleted_at IS NULL)) x on x.id = p.id and coalesce(x.confidentiality, 'noRestriction') = 'noRestriction'
+  ` + legacyTold("x.payload", "$2::timestamptz") + `
   cross join lateral (
     select coalesce(x.payload -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                    x.payload -> 'situationRecord' -> 0) as n
+                    told.rec, x.payload -> 'situationRecord' -> 0) as n
   ) o
   order by case when $6::float8 is null then array_position($1::text[], p.road_number) end,
            p.distance_m nulls last,
@@ -3000,7 +3038,8 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
               f.n
      limit 1) x
   ), '{}'::jsonb)) end as entry_facts,
-         r.windows
+         r.windows,
+         case when r.feed_key <> all($6::text[]) and not jsonb_path_exists(dp.p, '$.situationExtension[0].situationExtended[0].overallSituation[0]') then ` + legacyWordsPhase("r.window_from", "r.window_to", "$3::timestamptz") + ` end as words_phase
     from (
       select e.feed_key, e.source_id, e.publication_id, e.road_number, e.event_type,
              e.referent_from, e.referent_to, e.payload, e.overall_start, e.entry_static, e.overall_end, e.valid_windows,
@@ -3068,9 +3107,10 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
     cross join lateral (
       select case when jsonb_typeof(r.payload) = 'object' then r.payload || '{}'::jsonb else r.payload end as p
       offset 0) dp
+    ` + legacyTold("dp.p", "greatest(least($3::timestamptz, r.window_to - interval '1 second'), r.window_from)") + `
     cross join lateral (
       select coalesce(dp.p -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                      ` + legacyRecordInForce + `, dp.p -> 'situationRecord' -> 0) as n
+                      told.rec, dp.p -> 'situationRecord' -> 0) as n
     ) o
    where r.rn <= $5
    order by array_position($2::text[], r.road_number), r.rn`

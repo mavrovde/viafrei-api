@@ -250,11 +250,13 @@ var (
          jsonb_path_query_first(o.n, '$.cause[0].causeDescription[0].values[0].value[0]."#text"') #>> '{}' as cause,
          coalesce(lower(w.x), e.overall_start) as window_from,
          case when w.x is null then e.overall_end else upper(w.x) end as window_to,
-         (count(*) over (partition by e.road_number))::int as on_road
+         (count(*) over (partition by e.road_number))::int as on_road,
+         case when e.payload #> '{situationExtension,0,situationExtended,0,overallSituation,0}' is null then `+wordsPhase("told", "coalesce(lower(w.x), e.overall_start)", "case when w.x is null then e.overall_end else upper(w.x) end", "$3::timestamptz")+` end as words_phase
     from road_events e
+    left join lateral (`+recordTold("e", "e.payload", "$3::timestamptz")+`) told on true
     cross join lateral (
       select coalesce(e.payload -> 'situationExtension' -> 0 -> 'situationExtended' -> 0 -> 'overallSituation' -> 0,
-                      (select t.rec from (`+recordTold("e", "e.payload", "$3::timestamptz")+`) t), e.payload -> 'situationRecord' -> 0) as n
+                      told.rec, e.payload -> 'situationRecord' -> 0) as n
     ) o
     left join lateral (select x from unnest(e.valid_windows) x where x @> $3::timestamptz limit 1) w on true
    where e.deleted_at is null and `+messagesGiven("e", "$1::text[]")+` and e.closed_at is null and e.road_number = any($2::text[])

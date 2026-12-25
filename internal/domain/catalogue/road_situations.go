@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // ErrRoadLand is a road asked with the wrong Land: a Land's road (L, S)
@@ -65,6 +67,8 @@ type RoadSituationRow struct {
 	InForce, Fresh, Closes          bool
 	PlaceText, DetailText           *string
 	DetourVia                       *string
+	// WordsPhase is the phase of the works DetailText is of.
+	WordsPhase *roads.WordsPhase
 	// The Gemeinde nearest its point within roads.situations_place_max_m,
 	// its stored page slug; nil without one.
 	GemAGS, GemName, GemSlug *string

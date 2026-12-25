@@ -125,6 +125,7 @@ type RoadStatusPlannedRow struct {
 	Windowed, WindowNow                                  *bool
 	PublishedAt                                          *time.Time
 	SiteName, SectionName, Cause, PlaceText, DetailText  *string
+	WordsPhase                                           *WordsPhase
 	DetourVia                                            *string
 	DetourVehicles                                       *bool
 	Total, Planned, Current, Closed, Programme, Near, NC int
@@ -147,6 +148,7 @@ type StrategyRow struct {
 	OnRoad, Windows *int
 	Lat, Lon        *float64
 	Facts           any
+	WordsPhase      *WordsPhase
 }
 
 // SourceCheck is a source's last check.
@@ -209,6 +211,8 @@ type RoadStatusItem struct {
 	// words name and their detail, its site, section and cause, its
 	// referents, its validity windows and closure dates, a detour's roads.
 	EventType, Publisher, PublicationID, PlaceText, DetailText *string
+	// WordsPhase is the phase of the works DetailText is of (WordsPhase).
+	WordsPhase *WordsPhase
 	// Origins are the authors a relay names by the publication (RelayedFrom)
 	// and the sources whose copy of it is not listed: each has to permit what
 	// is done with its words.
@@ -382,7 +386,7 @@ func plannedItem(r RoadStatusPlannedRow, now time.Time, live bool) RoadStatusIte
 		ref += ":" + *r.PublicationID
 	}
 	return RoadStatusItem{Status: status, Term: term, Family: r.Family, Road: road, ID: ref, EventType: r.EventType, Publisher: r.Publisher,
-		PublicationID: r.PublicationID, Origins: append(RelayedFrom(r.Family, orEmpty(r.PublicationID)), r.CopiedBy...), PlaceText: r.PlaceText, DetailText: r.DetailText, SiteName: r.SiteName, SectionName: r.SectionName, Cause: r.Cause,
+		PublicationID: r.PublicationID, Origins: append(RelayedFrom(r.Family, orEmpty(r.PublicationID)), r.CopiedBy...), PlaceText: r.PlaceText, DetailText: r.DetailText, WordsPhase: r.WordsPhase, SiteName: r.SiteName, SectionName: r.SectionName, Cause: r.Cause,
 		RefFrom: r.From, RefTo: r.To, DetourVia: r.DetourVia, Detour: r.EventType != nil && *r.EventType == "reroutingManagement", DetourVehicles: isTrue(r.DetourVehicles),
 		WindowStarts: nonNil(r.WindowStarts), WindowEnds: nonNil(r.WindowEnds), WindowCount: deref(r.WindowCount), ClosureFrom: r.ClosureFrom, ClosureTo: r.ClosureTo,
 		From: r.Start, To: r.End, DistanceM: r.DistanceM, Description: []string{}}

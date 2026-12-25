@@ -28,7 +28,9 @@ func TestSpeedCamerasAnswer(t *testing.T) {
 	f.speed = features.SpeedAnswer{
 		SpeedCameras: roads.SpeedCameras{
 			Official: []roads.SpeedCamera{{ID: "se:1", Kind: "mobile_announced", Street: sp("Hauptstraße"), ValidFrom: &from,
-				Location: &geo.Point{Lat: 50.9, Lon: 6.9}, Family: "src-alpha-roads"}},
+				Location: &geo.Point{Lat: 50.9, Lon: 6.9}, Family: "src-alpha-roads",
+				SpeedFacts: roads.SpeedFacts{Reason: sp("Schulweg"), Link: sp("https://example.org/messen"), OfficeEmail: sp("amt@example.org"),
+					Counts: &roads.SpeedCounts{Cases: ip(13071), From: "2024-01-01", To: "2024-12-31"}}}},
 			OfficialTotal: 2, OfficialWithoutPoint: 1,
 			OSM: []roads.SpeedCamera{{ID: "osm:node1", Kind: "fixed", Family: "src-alpha-roads"}}, OSMTotal: 1,
 		},
@@ -43,7 +45,10 @@ func TestSpeedCamerasAnswer(t *testing.T) {
 	if f.gotSpeed.RadiusM != 5000 || f.gotSpeed.Limit != 1 {
 		t.Errorf("asked %+v", f.gotSpeed)
 	}
-	for _, want := range []string{`"firstDay":"2026-03-30"`, `"officialTotal":2`, `"officialWithoutPoint":1`, `"id":"osm:node1"`, `"location":null`, `"hasMore":true`} {
+	for _, want := range []string{`"firstDay":"2026-03-30"`, `"officialTotal":2`, `"officialWithoutPoint":1`, `"id":"osm:node1"`, `"location":null`, `"hasMore":true`,
+		`"reason":"Schulweg"`, `"publisherUrl":"https://example.org/messen"`, `"office":{"phone":null,"email":"amt@example.org"}`,
+		`"counts":{"from":"2024-01-01","to":"2024-12-31","cases":13071,"checks":null,"vehicles":null,"violations":null}`,
+		`"reason":null,"counts":null,"office":null,"publisherUrl":null`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}

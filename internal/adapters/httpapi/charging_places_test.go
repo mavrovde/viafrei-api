@@ -31,7 +31,7 @@ func placesAnswer() features.PlacesAnswer {
 		HouseNumber: sp("1"), Postcode: sp("10178"), City: sp("Berlin"), Location: at, DistanceM: 12.4,
 		Points: []energy.PlacePoint{
 			{PointKey: "k1", EvseID: sp("DE*QPK*E1"), ConnectorTypes: []string{"iec62196T2COMBO", "iec62196T2"}, MaxPowerKw: fp(150),
-				Terms: []string{"public"}, TermsSaid: []string{"public", "free"}},
+				Terms: []string{"public"}, TermsSaid: []string{"public", "free"}, FurtherFee: true},
 			{PointKey: "k2", ConnectorTypes: []string{"iec62196T2", "iec62196T2"}, MaxPowerKw: fp(22)},
 			{PointKey: "k3", ConnectorTypes: []string{"iec62196T2COMBO"}, MaxPowerKw: fp(300)},
 		}}
@@ -78,6 +78,10 @@ func TestChargingOptionsByPlace(t *testing.T) {
 	want := features.PlaceQuery{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 10000, Limit: 3, MinKw: 50, Connector: "ccs2", OnlyAvailable: true}
 	if f.gotPlaceQ != want || f.gotKey.ID != "abcdefghij" {
 		t.Errorf("asked %+v", f.gotPlaceQ)
+	}
+	// a further fee is said at its point and at the place, and at no other
+	if n := strings.Count(w.Body.String(), `"furtherFee":true`); n != 2 || !strings.Contains(w.Body.String(), `"furtherFee":false`) {
+		t.Errorf("%d further fees: %s", n, w.Body)
 	}
 	var body struct {
 		Data []struct {

@@ -1,6 +1,7 @@
 package roads
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -145,6 +146,25 @@ func (e ContextEntry) Fact(key string) *string {
 		return nil
 	}
 	return &v
+}
+
+// loadingFacts are the facts of a loading zone every source states under one
+// name: its length in metres, and whether only vehicles without emissions may
+// use it.
+var loadingFacts = []string{"length_m", "emission_free_only"}
+
+// FactsOf are the facts of an entry of kind as answered: the publisher's as
+// held, and for a loading zone its common facts, null when not published.
+func (e ContextEntry) FactsOf(kind string) map[string]any {
+	if kind != ContextLoadingZone {
+		return e.Facts
+	}
+	out := map[string]any{}
+	for _, k := range loadingFacts {
+		out[k] = nil
+	}
+	maps.Copy(out, e.Facts)
+	return out
 }
 
 // ContextGroup are the entries of one kind: within RadiusM metres, and called

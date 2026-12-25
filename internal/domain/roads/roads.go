@@ -277,6 +277,9 @@ type Situation struct {
 	// when that is German or one the table does not hold.
 	HeadlineIn  *HeadlineIn
 	Description *string
+	// WordsPhase is the phase of the works Description is of; nil when that is
+	// the whole works, From to Until.
+	WordsPhase *WordsPhase
 	// TextLanguage is the language of Headline and Description.
 	TextLanguage string
 	// Subtitle is the publisher's second line (on Autobahn GmbH messages
@@ -314,6 +317,22 @@ type Situation struct {
 	// other situation.
 	Note SituationNote
 }
+
+// WordsPhase is the phase of the works a message's words are of: a message may
+// tell a work in phases, each with its own times, and its words are those of
+// the phase in force, else of the next, else of the last that ended. From and
+// Until are nil when the publisher states none.
+type WordsPhase struct {
+	From, Until *time.Time
+	State       string
+}
+
+// The states of a WordsPhase at the instant it is asked for.
+const (
+	PhaseInForce  = "in_force"
+	PhaseNotBegun = "not_begun"
+	PhaseEnded    = "ended"
+)
 
 // SituationNote is what a traffic message holds beyond its situation for
 // the row its note is shown on: its type, road and point as the

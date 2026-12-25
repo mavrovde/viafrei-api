@@ -111,7 +111,9 @@ func TestWorksAreDescribedByTheirName(t *testing.T) {
 // the first of their words. A record that says nothing tells no work while
 // another beside it does. The order the publisher sends them in changes
 // nothing, so a publication that only sorts them anew asks no translation. The
-// kind of works is given apart from the name it stands under.
+// kind of works is given apart from the name it stands under. With the words
+// come the times of their phase and whether it is in force; none when the
+// records share their times.
 func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 	type rec struct {
 		name, kind string
@@ -123,16 +125,20 @@ func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 		key  string
 		recs []rec
 		want string
+		// the phase told: its hours from now and its state; no state: none.
+		from, to int
+		state    string
 	}{
-		{"in-force", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase zwei", "Sperrung", -40, 40}, {"Bauphase drei", "Asphalt", 50, 90}}, "Bauphase zwei\nSperrung"},
-		{"began-last", []rec{{"Bauphase lang", "Asphalt", -90, 90}, {"Bauphase kurz", "Asphalt", -5, 5}}, "Bauphase kurz\nAsphalt"},
-		{"next", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase drei", "Asphalt", 70, 90}, {"Bauphase zwei", "Asphalt", 50, 60}}, "Bauphase zwei\nAsphalt"},
-		{"last", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase zwei", "Asphalt", -40, -10}}, "Bauphase zwei\nAsphalt"},
-		{"same-times", []rec{{"Rampe B", "Asphalt", -5, 5}, {"Rampe A", "Sperrung", -5, 5}, {"Rampe A", "Asphalt", -5, 5}}, "Rampe A\nAsphalt"},
-		{"wordless-began-last", []rec{{"Bauphase eins", "Asphalt", -90, 90}, {"", "", -20, 90}}, "Bauphase eins\nAsphalt"},
-		{"wordless-next", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"", "", 20, 90}, {"Bauphase zwei", "Asphalt", 40, 90}}, "Bauphase zwei\nAsphalt"},
-		{"wordless-last", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"", "", -40, -10}}, "Bauphase eins\nAsphalt"},
-		{"own-words", []rec{{"", "Vollsperrung bis morgen.", -90, -50}, {"", "Einspurig befahrbar.", -5, 5}}, "Einspurig befahrbar."},
+		{"in-force", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase zwei", "Sperrung", -40, 40}, {"Bauphase drei", "Asphalt", 50, 90}}, "Bauphase zwei\nSperrung", -40, 40, roads.PhaseInForce},
+		{"began-last", []rec{{"Bauphase lang", "Asphalt", -90, 90}, {"Bauphase kurz", "Asphalt", -5, 5}}, "Bauphase kurz\nAsphalt", -5, 5, roads.PhaseInForce},
+		{"next", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase drei", "Asphalt", 70, 90}, {"Bauphase zwei", "Asphalt", 50, 60}}, "Bauphase zwei\nAsphalt", 50, 60, roads.PhaseNotBegun},
+		{"last", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"Bauphase zwei", "Asphalt", -40, -10}}, "Bauphase zwei\nAsphalt", -40, -10, roads.PhaseEnded},
+		{"same-times", []rec{{"Rampe B", "Asphalt", -5, 5}, {"Rampe A", "Sperrung", -5, 5}, {"Rampe A", "Asphalt", -5, 5}}, "Rampe A\nAsphalt", 0, 0, ""},
+		{"wordless-began-last", []rec{{"Bauphase eins", "Asphalt", -90, 90}, {"", "", -20, 90}}, "Bauphase eins\nAsphalt", -90, 90, roads.PhaseInForce},
+		{"wordless-next", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"", "", 20, 90}, {"Bauphase zwei", "Asphalt", 40, 90}}, "Bauphase zwei\nAsphalt", 40, 90, roads.PhaseNotBegun},
+		{"wordless-last", []rec{{"Bauphase eins", "Asphalt", -90, -50}, {"", "", -40, -10}}, "Bauphase eins\nAsphalt", -90, -50, roads.PhaseEnded},
+		{"own-words", []rec{{"", "Vollsperrung bis morgen.", -90, -50}, {"", "Einspurig befahrbar.", -5, 5}}, "Einspurig befahrbar.", -5, 5, roads.PhaseInForce},
+		{"one", []rec{{"Bauphase eins", "Asphalt", -5, 5}}, "Bauphase eins\nAsphalt", 0, 0, ""},
 	}
 	comment := func(kind, text string) string {
 		ext := ""
@@ -157,8 +163,9 @@ func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 		return `('note', 'note', '` + key + `', 1, '{"situationRecord": [` + strings.Join(full, ", ") + `]}', 'maintenanceWorks',
     st_setsrid(st_makepoint(9.5, 51.3), 4326), now() - interval '90 days', now() + interval '90 days', 'note', now(), now(), now(), now())`
 	}
-	var rows []string
+	var rows, keys []string
 	for _, c := range cases {
+		keys = append(keys, c.key)
 		rows = append(rows, row(c.key, c.recs))
 		back := slices.Clone(c.recs)
 		slices.Reverse(back)
@@ -173,13 +180,7 @@ func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 	}
 	for _, v := range near.Items {
 		key, _ := strings.CutSuffix(strings.TrimPrefix(v.ID, "datex:note:"), "-resorted")
-		c := cases[slices.IndexFunc(cases, func(c struct {
-			key  string
-			recs []rec
-			want string
-		}) bool {
-			return c.key == key
-		})]
+		c := cases[slices.IndexFunc(keys, func(k string) bool { return k == key })]
 		name, kind, named := strings.Cut(c.want, "\n")
 		if v.Description == nil || *v.Description != c.want {
 			t.Errorf("%s is told as %+v, want %q", v.ID, v, c.want)
@@ -187,37 +188,136 @@ func TestAWorkIsToldByItsRecordInForce(t *testing.T) {
 		if named != (v.Note.WorksKind != nil) || named && *v.Note.WorksKind != kind {
 			t.Errorf("%s: the kind apart from %q is %v, want %q", v.ID, name, v.Note.WorksKind, kind)
 		}
+		switch p := v.WordsPhase; {
+		case c.state == "":
+			if p != nil {
+				t.Errorf("%s: a phase %+v of works told whole", v.ID, p)
+			}
+		case p == nil || p.State != c.state || !p.From.Equal(at.Add(time.Duration(c.from)*time.Hour)) || !p.Until.Equal(at.Add(time.Duration(c.to)*time.Hour)):
+			t.Errorf("%s: the phase %+v, want %d to %d hours, %s", v.ID, p, c.from, c.to, c.state)
+		}
 	}
 }
 
-// TestEveryReadTellsAWorkByItsRecordInForce: the road page's list and a
-// motorway's plans tell a work by the record the situation read tells it by:
-// its words there, its name here.
-func TestEveryReadTellsAWorkByItsRecordInForce(t *testing.T) {
+// TestEveryReadTellsAWorkByItsPhase: every read that shows a work's words (the
+// road page's list, a motorway's plans, its plans in force now, its messages,
+// a road's status) tells it by the record the situation read tells it by, with
+// the times of that phase and whether it is in force, in whatever order the
+// publisher lists its phases; a work of one phase, and one whose phase is all
+// of it, has its own times alone. Where the publisher states the works as a
+// whole beside its phases, the plans say the whole's words and no phase; the
+// words read from a phase keep its times.
+func TestEveryReadTellsAWorkByItsPhase(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	hour := func(h int) time.Time { return now.Add(time.Duration(h) * time.Hour) }
 	record := func(name string, from, to int) string {
-		at := func(h int) string { return time.Now().UTC().Add(time.Duration(h) * time.Hour).Format(time.RFC3339) }
 		value := func(text string) string { return `[{"values": [{"value": [{"#text": "` + text + `"}]}]}]` }
-		return `{"validity": [{"validityTimeSpecification": [{"overallStartTime": [{"#text": "` + at(from) + `"}], "overallEndTime": [{"#text": "` + at(to) + `"}]}]}],
-  "generalPublicComment": [{"comment": ` + value(name) + `, "commentExtension": [{"commentExtended": [{"commentType2": [{"#text": "roadworksName"}]}]}]}]}`
+		return `{"validity": [{"validityTimeSpecification": [{"overallStartTime": [{"#text": "` + hour(from).Format(time.RFC3339) + `"}], "overallEndTime": [{"#text": "` + hour(to).Format(time.RFC3339) + `"}]}]}],
+  "generalPublicComment": [{"comment": ` + value("Worte "+name) + `}, {"comment": ` + value(name) + `, "commentExtension": [{"commentExtended": [{"commentType2": [{"#text": "roadworksName"}]}]}]}]}`
 	}
-	st, _ := private(t, append(plansSeed, `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number,
-    overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at)
-  values ('roadworks_akd', 'a', 'phases', 1, '{"situationRecord": [`+record("Bauphase eins", -90, -50)+`, `+record("Bauphase zwei", -40, 40)+`]}',
-    'MaintenanceWorks', 'A101', now() - interval '90 hours', now() + interval '90 hours', 'roadworks_akd', now(), now(), now())`)...)
-	plans, err := st.MotorwayPlans(bounded(t), "A101", roads.PlanReadFamilies(), time.Now(), false)
+	ended, during, ahead := record("Bauphase eins", -90, -50), record("Bauphase zwei", -40, 40), record("Bauphase drei", 50, 90)
+	type told struct {
+		name     string
+		from, to int
+		state    string
+	}
+	inForce, next := told{"Bauphase zwei", -40, 40, roads.PhaseInForce}, told{"Bauphase drei", 50, 90, roads.PhaseNotBegun}
+	works := map[string]struct {
+		recs []string
+		want told
+	}{
+		"123": {[]string{ended, during, ahead}, inForce}, "132": {[]string{ended, ahead, during}, inForce}, "213": {[]string{during, ended, ahead}, inForce},
+		"231": {[]string{during, ahead, ended}, inForce}, "312": {[]string{ahead, ended, during}, inForce}, "321": {[]string{ahead, during, ended}, inForce},
+		"between": {[]string{ended, ahead}, next}, "between-resorted": {[]string{ahead, ended}, next},
+		"overall": {[]string{ended, during, ahead}, inForce},
+		"one":     {[]string{during}, told{name: "Bauphase zwei"}},
+		"whole":   {[]string{record("Bauphase lang", -90, 90), record("", 60, 90)}, told{name: "Bauphase lang"}},
+	}
+	seed := slices.Clone(plansSeed)
+	seed = append(seed, `select vf_test.ensure_day('public.autobahn_events', now())`,
+		`insert into public.autobahn_roads (road) values ('A101') on conflict do nothing`,
+		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, geom, extent, raw, raw_hash, source)
+		 values (now() - interval '1 minute', 'A101', 'warning', 'w1', 'A101 | Hinweis', 'SRID=4326;POINT(12.273215 50.840925)'::geography, '50.84,12.27', '{}', '\x01', 'autobahn')`)
+	for key, w := range works {
+		whole := ""
+		if key == "overall" {
+			whole = `, "situationExtension": [{"situationExtended": [{"overallSituation": [` + record("Gesamte Strecke", -90, 90) + `]}]}]`
+		}
+		seed = append(seed, fmt.Sprintf(`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number,
+    overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at, geom)
+  values ('roadworks_akd', 'a', 'phases-%s', 1, '{"situationRecord": [%s]%s}', 'MaintenanceWorks', 'A101', '%s', '%s', 'roadworks_akd', now(), now(), now(),
+    st_setsrid(st_makepoint(12.273215, 50.840925), 4326))`, key, strings.Join(w.recs, ", "), whole, hour(-90).Format(time.RFC3339), hour(90).Format(time.RFC3339)))
+	}
+	st, _ := private(t, seed...)
+	fams := []string{"roadworks_akd"}
+	seen := map[string]map[string]bool{}
+	check := func(read, id string, words *string, prefix string, p *roads.WordsPhase) {
+		t.Helper()
+		key, ours := strings.CutPrefix(id, "phases-")
+		if !ours {
+			return
+		}
+		if seen[read] == nil {
+			seen[read] = map[string]bool{}
+		}
+		seen[read][key] = true
+		w := works[key].want
+		if key == "overall" && prefix == "" {
+			w = told{name: "Gesamte Strecke"}
+		}
+		if words == nil || *words != prefix+w.name {
+			t.Errorf("%s: %s is told as %v, want %q", read, key, words, prefix+w.name)
+		}
+		switch {
+		case w.state == "":
+			if p != nil {
+				t.Errorf("%s: %s has the phase %+v, want none", read, key, p)
+			}
+		case p == nil || p.State != w.state || !p.From.Equal(hour(w.from)) || !p.Until.Equal(hour(w.to)):
+			t.Errorf("%s: %s has the phase %+v, want %+v", read, key, p, w)
+		}
+	}
+	plans, err := st.MotorwayPlans(bounded(t), "A101", roads.PlanReadFamilies(), now, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := slices.IndexFunc(plans.Rows, func(r roads.StrategyRow) bool { return r.PublicationID == "phases" })
-	if i < 0 || plans.Rows[i].Name == nil || *plans.Rows[i].Name != "Bauphase zwei" {
-		t.Errorf("the plan at %d of %+v", i, plans.Rows)
+	for _, r := range plans.Rows {
+		check("plans", r.PublicationID, r.Name, "", r.WordsPhase)
 	}
-	page, err := st.RoadSituations(bounded(t), catalogue.RoadPage{Key: "A101"}, []string{"roadworks_akd"}, time.Now(), 40)
+	page, err := st.RoadSituations(bounded(t), catalogue.RoadPage{Key: "A101"}, fams, now, 40)
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := slices.IndexFunc(page, func(r catalogue.RoadSituationRow) bool { return r.PublicationID == "phases" })
-	if j < 0 || page[j].DetailText == nil || *page[j].DetailText != "Bauphase zwei" {
-		t.Errorf("the road page's row at %d of %+v", j, page)
+	for _, r := range page {
+		check("road page", r.PublicationID, r.DetailText, "Worte ", r.WordsPhase)
+	}
+	q, _ := roads.MotorwayQueryOf("A101", 10, now, append(every(t), "autobahn", "roadworks_akd"))
+	q.Plans = fams
+	motorway, err := st.Motorway(bounded(t), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range motorway.Plans {
+		check("plans now", r.ID, r.Name, "", r.WordsPhase)
+	}
+	messages, err := st.MotorwayMessages(bounded(t), "A101", fams, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range messages.Rows {
+		check("messages", r.SourceKey, r.DetailText, "Worte ", r.WordsPhase)
+	}
+	sq, _ := roads.RoadStatusQueryOf("A101", roads.ClassMotorway, 40, now, time.Time{}, fams)
+	status, err := st.RoadStatus(bounded(t), sq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range status.Planned {
+		check("status", *r.PublicationID, r.DetailText, "Worte ", r.WordsPhase)
+	}
+	for _, read := range []string{"plans", "road page", "plans now", "messages", "status"} {
+		if len(seen[read]) != len(works) {
+			t.Errorf("%s: %d of %d works, %v", read, len(seen[read]), len(works), seen[read])
+		}
 	}
 }

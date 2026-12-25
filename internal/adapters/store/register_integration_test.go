@@ -376,8 +376,7 @@ func deref[T any](v *T) any {
 // reads storage, so a closed pool fails it at once; with the default, a read
 // within the snapshot's lifetime answers from the snapshot without storage.
 func TestRegisterSnapshotTTL(t *testing.T) {
-	ctx := bounded(t)
-	want, err := seeded(t).Register(ctx)
+	want, err := seeded(t).Register(bounded(t))
 	if err != nil || len(want) == 0 {
 		t.Fatalf("the register: %d families, %v", len(want), err)
 	}
@@ -390,16 +389,16 @@ func TestRegisterSnapshotTTL(t *testing.T) {
 		{"the default answers from the snapshot", nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			st, err := store.Open(ctx, readerConfig(t, c.extra...))
+			st, err := store.Open(bounded(t), readerConfig(t, c.extra...))
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := st.Register(ctx)
+			got, err := st.Register(bounded(t))
 			if err != nil || len(got) != len(want) {
 				t.Fatalf("first read: %d families, want %d, %v", len(got), len(want), err)
 			}
 			st.Close()
-			got, err = st.Register(ctx)
+			got, err = st.Register(bounded(t))
 			if c.closed != (err == nil) {
 				t.Fatalf("after the pool closed: %d families, %v", len(got), err)
 			}

@@ -37,6 +37,10 @@
             "lat": 50.260982,
             "lon": 6.401139
           },
+          "reason": null,
+          "counts": null,
+          "office": null,
+          "publisherUrl": null,
           "sourceFamily": "osm_speed_cameras",
           "basis": "list"
         },
@@ -58,6 +62,10 @@
             "lat": 50.29929,
             "lon": 6.308556
           },
+          "reason": null,
+          "counts": null,
+          "office": null,
+          "publisherUrl": null,
           "sourceFamily": "osm_speed_cameras",
           "basis": "list"
         }

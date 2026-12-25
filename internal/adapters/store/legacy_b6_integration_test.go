@@ -33,7 +33,7 @@ near as (
     and ($5::text[] is null or c.access = any($5))
     and ($11::text is null or coalesce(` + energy.OperatorKeySQL("c.operator_name") + `, '` + energy.NoOperatorKey + `') = $11)
     and (not $12::boolean or exists (
-          select 1 from contract.charge_point p
+          select 1 from ` + legacyChargePoints + ` p
           where p.site_id = c.site_id and ` + pointFilter + ` and ` + permitted("p") + `))
   order by c.location::geography <-> here.g
   fetch first $7 rows with ties),
@@ -64,11 +64,12 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        ` + termsHeld + `, ` + termsSaid + `, w.source_version,
        -- carried on purpose: the view states no time of the source's own.
        (select coalesce(t.feed_ts, t.last_updated) from charging_point_status t
-        where t.evse_id = o.point_id and t.observed_at = o.observed_at and t.source_feed = o.source_ref)
+        where t.evse_id = o.point_id and t.observed_at = o.observed_at and t.source_feed = o.source_ref),
+       coalesce(p.further_fee, false)
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
-left join contract.charge_point p on p.site_id = s.site_id and ` + pointFilter + ` and ` + permitted("p") + `
+left join ` + legacyChargePoints + ` p on p.site_id = s.site_id and ` + pointFilter + ` and ` + permitted("p") + `
 left join lateral (
   select r.connector_types from ` + chargePointRows + ` r
   where r.point_id = p.point_id and r.source_feed || ':' || r.raw_site = s.site_id
@@ -136,6 +137,12 @@ order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	q = replaceOnce(q, "w.city, g.slug, pc.connector_types", "w.city, case when $15::boolean then g.slug end, pc.connector_types")
 	return q
 }
+
+// legacyChargePoints are the view's charge points with a fact it never had
+// (legacyFurtherFee), which the terms read: a point with a further fee is not
+// free.
+var legacyChargePoints = `(select q.*, ` + legacyFurtherFee("f.source_feed || ':' || f.site_id = q.site_id and coalesce(f.evse_id, f.source_feed || ':' || f.point_key) = q.point_id") + ` further_fee
+        from contract.charge_point q)`
 
 func init() {
 	legacyReads["api_charging_near"] = legacyChargingSites()

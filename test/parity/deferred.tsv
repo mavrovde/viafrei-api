@@ -78,8 +78,10 @@ C	listStopBoards	extra	data.stops[*].location	a stop's position
 # B: the same meaning in another shape.
 B	resolvePlace	extra	data.name	the same name the resolved label carries
 C	listChargingOptions	extra	data[*].chargePoints[*].terms	a point's terms as its operator publishes them: card, free, open around the clock, public (the web's charging page, release 1)
+C	listChargingOptions	extra	data[*].chargePoints[*].furtherFee	whether the operator publishes a fee beside the price per kWh (a minute, a session, a blocking fee) at the point; the platform states none (#545)
 C	listChargingOptions	extra	data[*].operatorKey	the operator's brand key the platform groups its sites by (the web's charging page, release 1)
 C	getChargingSite	extra	data.chargePoints[*].terms	a point's terms as its operator publishes them: card, free, open around the clock, public (the web's charging page, release 1)
+C	getChargingSite	extra	data.chargePoints[*].furtherFee	whether the operator publishes a fee beside the price per kWh (a minute, a session, a blocking fee) at the point; the platform states none (#545)
 C	getChargingSite	extra	data.operatorKey	the operator's brand key the platform groups its sites by (the web's charging page, release 1)
 C	getChargingSite	extra	data.town	the town the site lies in, as the platform's charging page names it (release 1)
 C	getChargingSite	extra	data.nearestExit	the motorway exit nearest the site, as the platform's charging page names it (release 1)

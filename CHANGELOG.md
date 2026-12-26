@@ -10,6 +10,14 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.30.1](https://github.com/mavrovde/viafrei-api/compare/v2.30.0...v2.30.1) (2026-12-26)
+
+
+### Changed
+
+* **cards:** the source rules and what is near are kept, and reads around a place look at less ([#590](https://github.com/mavrovde/viafrei-api/issues/590)) ([cb2b385](https://github.com/mavrovde/viafrei-api/commit/cb2b385563366ede0638c72d245c7a24335b0bde))
+* **sql:** nine often-run reads look at less for the same answer ([#591](https://github.com/mavrovde/viafrei-api/issues/591)) ([7844ca2](https://github.com/mavrovde/viafrei-api/commit/7844ca2207a9d98949ee1689833865e4784192d4))
+
 ## [2.30.0](https://github.com/mavrovde/viafrei-api/compare/v2.29.0...v2.30.0) (2026-12-25)
 
 

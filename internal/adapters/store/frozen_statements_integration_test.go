@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -77,16 +78,25 @@ func sameAsFrozen(t *testing.T, cp *pgtest.DB, name string, cases [][]any, atLea
 
 // The lamps of the junctions asked are the same whether a message or a road's
 // point is placed once or once an asked junction near it: messages every
-// kilometre of two roads, warnings that hold many points, one or none, and
+// kilometre of two roads, warnings that hold many points, one or none, a
+// message and a road's point with a warning of its own at 0.95 of a reach, and
 // the junctions asked alone, together, twice and none.
 func TestTheJunctionLampsAreTheSameWithEachMessagePlacedOnce(t *testing.T) {
-	seed := slices.Clone(crossingsSeed)
+	// Each message has words of its own: a lamp's list folds those that say the same.
+	event := func(id, road, lon string) string {
+		return strings.Replace(crossingEvent(id, road, lon), "'Vollsperrung'", "'Vollsperrung "+id+"'", 1)
+	}
+	// 4750 metres west of the A97's point 970001, the only one near it.
+	const edge = "8.93545"
+	seed := append(slices.Clone(crossingsSeed), event("edge", "A97", edge),
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values `+
+			crossingPoint("A97", "3", "970009", "null", edge, "null"))
 	for i := range 60 {
 		for _, road := range []string{"A96", "A97"} {
-			seed = append(seed, crossingEvent(fmt.Sprintf("many-%s-%d", road, i), road, fmt.Sprintf("%.4f", 8.95+0.0137*float64(i))))
+			seed = append(seed, event(fmt.Sprintf("many-%s-%d", road, i), road, fmt.Sprintf("%.4f", 8.95+0.0137*float64(i))))
 		}
 	}
-	for i, w := range [][2]string{{"9.15", "0.2"}, {"9.3", "0.004"}, {"9.4", "0.02"}, {"9.6", "0.05"}} {
+	for i, w := range [][2]string{{"9.15", "0.2"}, {"9.3", "0.004"}, {"9.4", "0.02"}, {"9.6", "0.05"}, {edge, "0.002"}} {
 		seed = append(seed, crossingWarning(fmt.Sprint(10+i), w[0], w[1]))
 	}
 	_, cp := private(t, seed...)
@@ -114,8 +124,8 @@ func TestTheJunctionLampsAreTheSameWithEachMessagePlacedOnce(t *testing.T) {
 			warnings = append(warnings, []any{weather, crossingsNow, q.roads, q.codes, reach, "{}"}, []any{[]string{}, crossingsNow, q.roads, q.codes, reach, "{}"})
 		}
 	}
-	sameAsFrozen(t, cp, "api_crossing_lamp_messages", messages, 20)
-	sameAsFrozen(t, cp, "api_crossing_lamp_warnings", warnings, 20)
+	t.Run("messages", func(t *testing.T) { sameAsFrozen(t, cp, "api_crossing_lamp_messages", messages, 20) })
+	t.Run("warnings", func(t *testing.T) { sameAsFrozen(t, cp, "api_crossing_lamp_warnings", warnings, 20) })
 }
 
 // The junction nodes near a place are the same when the index's own walk

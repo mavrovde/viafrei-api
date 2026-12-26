@@ -486,6 +486,8 @@ func TestAReadWithoutTheRuleIsFound(t *testing.T) {
 		"the table whole":             {`select e.id from (select * from road_events where deleted_at is null) e`, true},
 		"a carried rule not asked":    {`select e.event_id from ` + trafficEventsOf("", "$2::timestamptz") + ` e where e.source_ref = any($1)`, true},
 		"a carried rule asked":        {`select e.event_id from ` + trafficEventsOf("", "$2::timestamptz") + ` e where ` + eventPermitted, false},
+		"a Land's rule not asked":     {`select e.event_id from ` + trafficEventsOf("$3", "$2::timestamptz") + ` e where e.source_ref = any($1) and e.state_code = $3`, true},
+		"a Land's rule asked":         {`select e.event_id from ` + trafficEventsOf("$3", "$2::timestamptz") + ` e where ` + eventPermitted + ` and e.state_code = $3`, false},
 		"by the id of an unruled row": {`select (select 1 from road_events e where e.id = k.id) from k`, true},
 	} {
 		if got := unruledMessages(c.sql, func(int) {}); (got != "") != c.bad {

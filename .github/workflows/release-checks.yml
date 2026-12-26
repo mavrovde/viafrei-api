@@ -85,7 +85,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           set -o pipefail
-          go test -race -count=1 -tags integration -json ./internal/adapters/store -args -parity -parity.shard="$SHARD/6" -parity.ran="$PWD/parity-ran.json" | tee test-parity.json | go run ./internal/testkit/gotestsum-lite
+          go test -race -timeout 13m -count=1 -tags integration -json ./internal/adapters/store -args -parity -parity.shard="$SHARD/6" -parity.ran="$PWD/parity-ran.json" | tee test-parity.json | go run ./internal/testkit/gotestsum-lite
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

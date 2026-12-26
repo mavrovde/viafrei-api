@@ -630,6 +630,8 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		return newProblem(ctx, SlugGone, "The station of this page is closed.", 0)
 	case errors.Is(err, transit.ErrNotFound):
 		return newProblem(ctx, SlugNotFound, "No station with this id.", 0)
+	case errors.Is(err, energy.ErrGone):
+		return newProblem(ctx, SlugGone, "The charging site of this page is closed.", 0)
 	case errors.Is(err, energy.ErrNotFound):
 		return newProblem(ctx, SlugNotFound, "No filling station or charging site with this id.", 0)
 	case errors.Is(err, places.ErrOutsideGermany):

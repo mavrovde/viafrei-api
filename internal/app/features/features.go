@@ -55,6 +55,11 @@ type Charging interface {
 	// ChargingSiteOfSlug is the id of the site a charging page slug names,
 	// the record its place's page stands for; "" when it names none.
 	ChargingSiteOfSlug(ctx context.Context, slug string) (string, error)
+	// FormerChargingSite is the site of the given families slug named before
+	// it was retired, the record its place's page stands for, with its
+	// closing time; none when nobody had the slug, or when the site is one
+	// no read of these families may give.
+	FormerChargingSite(ctx context.Context, slug string, families []string) (energy.Former, error)
 	// ChargingSiteContext reads what a charging site's page names beside
 	// it at at: its town candidates, of the gazetteer families towns, and
 	// its nearest named motorway junction, of the families exits; nil for

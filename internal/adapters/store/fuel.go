@@ -59,7 +59,7 @@ where eps.kind = 'fuel' and eps.source_feed = '' and eps.item_id = any((select $
 // before slugs were stored, the open stations behind the ten-letter key $2
 // it ends with (the page key's expression index), at most two: two are a
 // collision, which names neither. The platform's page read, the slug
-// history left out: the API's role may not read it.
+// history left out: the API's role reads its charging rows alone.
 var fuelSlugOwner = named("api_fuel_slug_owner", `
 with owner as (
   select c.item_id id from energy_page_slugs c where c.kind = 'fuel' and c.source_feed = '' and c.slug = $1::text),

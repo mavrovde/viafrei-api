@@ -463,6 +463,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			}
 			return err
 		},
+		"FormerChargingSite": func(ctx context.Context, s *store.Store) error {
+			_, err := s.FormerChargingSite(ctx, "no-such-page", every)
+			return err
+		},
 		"FuelStationOfSlug": func(ctx context.Context, s *store.Store) error {
 			_, err := s.FuelStationOfSlug(ctx, "no-such-page-abcdefghij")
 			return err

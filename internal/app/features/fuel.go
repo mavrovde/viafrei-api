@@ -207,7 +207,13 @@ func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string
 			return Answer[energy.Site]{}, err
 		}
 		if id == "" {
-			if past, err = s.repos.Charging.FormerChargingSite(ctx, slug, gate.Allowed()); err != nil {
+			permitted, _, err := gate.Answer(access.Answering(reg, "energy"))
+			if err != nil {
+				// a key that may read no site is told of none: not found,
+				// as for a slug nobody had, not refused
+				return Answer[energy.Site]{}, energy.ErrNotFound
+			}
+			if past, err = s.repos.Charging.FormerChargingSite(ctx, slug, permitted); err != nil {
 				return Answer[energy.Site]{}, err
 			}
 			if id = past.ID; id == "" {

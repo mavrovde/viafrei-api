@@ -102,14 +102,19 @@ func TestStationPageAnswer(t *testing.T) {
 		t.Errorf("no station lists it %v", data)
 	}
 	f.pageErr = transit.ErrNotFound
-	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/x/page", bearer), 404, "not-found")
-	// A closed station's page is gone; neither answer is kept, so a station
-	// open again is answered at the next ask.
-	f.pageErr = transit.ErrGone
-	w = do(t, h, http.MethodGet, "/v1/stations/x/page", bearer)
-	assertProblem(t, w, 410, "gone")
-	if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
-		t.Errorf("a gone answer may be kept: %q", cc)
+	// A closed station's page is not found, then gone; neither answer is
+	// kept, so a station open again is answered at the next ask.
+	for _, c := range []struct {
+		err    error
+		status int
+		slug   string
+	}{{transit.ErrNotFound, 404, "not-found"}, {transit.ErrGone, 410, "gone"}} {
+		f.pageErr = c.err
+		w := do(t, h, http.MethodGet, "/v1/stations/x/page", bearer)
+		assertProblem(t, w, c.status, c.slug)
+		if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
+			t.Errorf("a %d may be kept: %q", c.status, cc)
+		}
 	}
 	f.pageErr = nil
 	if w := do(t, h, http.MethodGet, "/v1/stations/x/page", bearer); w.Code != http.StatusOK {

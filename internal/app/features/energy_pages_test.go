@@ -195,8 +195,18 @@ func TestAFormerChargingSlugAnswersItsSiteOrIsGone(t *testing.T) {
 			t.Errorf("%s: %v, asked %v", id, err, f.formerAsked)
 		}
 	}
+	// Only the energy families the key may read are asked of; with none, the
+	// slug is as one nobody had and nothing is asked.
+	f = &fake{formers: past(ago(2 * after))}
+	if _, err := ask(f, site, "old-street-1"); !errors.Is(err, energy.ErrGone) || !slices.Equal(f.formerFams, f.gotFamilies) || len(f.gotFamilies) == 0 {
+		t.Errorf("asked of %v, the open read of %v: %v", f.formerFams, f.gotFamilies, err)
+	}
+	f = &fake{formers: past(ago(2 * after))}
+	if _, err := ask(f, key("commercial", allScopes, "p1"), "old-street-1"); !errors.Is(err, energy.ErrNotFound) || f.formerAsked != nil {
+		t.Errorf("a key of no energy family: %v, asked %v", err, f.formerAsked)
+	}
 	// A present slug whose site is not given is not found and asks no more.
-	f.sites = nil
+	f = &fake{slugs: map[string]string{present: "e1:s1"}}
 	if _, err := ask(f, site, present); !errors.Is(err, energy.ErrNotFound) || f.formerAsked != nil {
 		t.Errorf("a present slug of no site: %v, asked %v", err, f.formerAsked)
 	}

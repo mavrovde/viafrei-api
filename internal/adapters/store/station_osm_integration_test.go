@@ -52,9 +52,10 @@ func TestAStationTheOSMMatchDecidedIsMarked(t *testing.T) {
 
 // TestAClosedStationSaysWhenItClosedToWhoReadItOpen: the closing time of a
 // closed station is told to the families that would have read it open, by
-// its register number alone: not one of another family, nor one the
-// OpenStreetMap match alone decided without that match's family; an open
-// station, one open again and a number nobody has tell none.
+// its register number alone: not one of another family, nor one of the
+// timetable without the OpenStreetMap match's family, whether its match is
+// still held or gone with it; an open station, one open again and a number
+// nobody has tell none.
 func TestAClosedStationSaysWhenItClosedToWhoReadItOpen(t *testing.T) {
 	var rows []string
 	rows = append(rows, regStation("0000021", "db_stada", "de:99999:21", "vfc-a", false)...)
@@ -75,6 +76,9 @@ func TestAClosedStationSaysWhenItClosedToWhoReadItOpen(t *testing.T) {
 	}
 	ask("0000021", without, true)
 	ask("0000021", []string{"delfi_static"}, false)
+	ask("de:99999:22", with, true)
+	ask("de:99999:22", without, false)
+	ownerExec(t, pdb, `delete from public.station_metro_osm where dhid = 'de:99999:22'`)
 	ask("de:99999:22", with, true)
 	ask("de:99999:22", without, false)
 	ask("de:99999:23", with, false)

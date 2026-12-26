@@ -150,10 +150,10 @@ type ChargingSiteOutput struct {
 
 func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One charging site and its points"
-	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A page slug the site had before answers it too, with its present slug for a key with the scope site: the address asked is then a former one. A withdrawn site, or one of a source family the key may not read, is not found; a former page slug of a site closed for more than 14 days answers 410 gone. Needs the scope energy."
+	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A page slug the site had before answers it too, with its present slug for a key with the scope site: the address asked is then a former one. A withdrawn site, or one of a source family the key may not read, is not found; a former page slug of a site closed for longer than the service waits, 14 days by default, answers 410 gone. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search"
 	featureResponses(api, &op, "No charging site with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
-	goneResponse(&op, "The former page slug of a charging site that has been closed for more than 14 days (gone): the address names no page any more.")
+	goneResponse(&op, "The former page slug of a charging site that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more.")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingSiteInput) (*ChargingSiteOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err

@@ -22,18 +22,20 @@ func TestARetiredChargingSlugNamesItsSiteOnlyWhereItMayBeRead(t *testing.T) {
 		`insert into public.charging_sites (source_feed, site_id, name, geom, closed_at, confidentiality) values
   ('vf_retired', 'open', 'x', 'SRID=4326;POINT(10.01 53.5)', null, null),
   ('vf_retired', 'closed', 'x', 'SRID=4326;POINT(10.02 53.5)', `+closed+`, null),
+  ('vf_retired', 'withdrawn', 'x', 'SRID=4326;POINT(10.08 53.5)', null, null),
   ('vf_retired', 'moved', 'x', 'SRID=4326;POINT(10.03 53.5)', `+closed+`, null),
   ('vf_retired', 'moved-new', 'x', 'SRID=4326;POINT(10.03 53.5)', null, null),
   ('vf_retired', 'private', 'Privat', 'SRID=4326;POINT(10.04 53.5)', `+closed+`, null),
   ('vf_retired', 'private-open', 'Privat', 'SRID=4326;POINT(10.05 53.5)', null, null),
   ('vf_retired', 'secret', 'x', 'SRID=4326;POINT(10.06 53.5)', `+closed+`, 'restrictedToAuthorities'),
   ('vf_ruled', 'held', 'x', 'SRID=4326;POINT(10.07 53.5)', `+closed+`, null)`,
+		`update public.charging_sites set deleted_at = `+closed+` where source_feed = 'vf_retired' and site_id = 'withdrawn'`,
 		`insert into public.charging_points (source_feed, site_id, point_key, geom) values ('vf_retired', 'moved-new', 'p1', 'SRID=4326;POINT(10.03 53.5)')`,
 		`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at) values ('charging', 'vf_retired', 'open', 'vf-new', now())`,
 		`insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^vf_ruled$', false, 'public', 'withhold')`,
 		`insert into public.energy_page_slug_history (kind, slug, source_feed, item_id, retired_at)
 select 'charging', 'vf-old-' || v, case v when 'held' then 'vf_ruled' else 'vf_retired' end, v, now()
-from unnest(array['open', 'closed', 'moved', 'private', 'private-open', 'secret', 'held', 'deleted']) v`)
+from unnest(array['open', 'closed', 'withdrawn', 'moved', 'private', 'private-open', 'secret', 'held', 'deleted']) v`)
 	when := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	both := []string{fam, ruled}
 	ask := func(slug string, fams []string, id string, closed bool) {
@@ -45,6 +47,7 @@ from unnest(array['open', 'closed', 'moved', 'private', 'private-open', 'secret'
 	}
 	ask("vf-old-open", both, fam+":open", false)
 	ask("vf-old-closed", both, fam+":closed", true)
+	ask("vf-old-withdrawn", both, fam+":withdrawn", true)
 	ask("vf-old-moved", both, fam+":moved-new", true)
 	for _, slug := range []string{"vf-old-private", "vf-old-private-open", "vf-old-secret", "vf-old-held", "vf-old-deleted", "vf-new", "vf-nobody", "a:b"} {
 		ask(slug, both, "", false)

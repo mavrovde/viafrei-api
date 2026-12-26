@@ -135,15 +135,16 @@ func newProblem(ctx context.Context, slug, detail string, retryAfter int) *Probl
 		Instance:  rc.path,
 		RequestID: rc.id,
 		Retryable: kind.retryable,
+		headers:   http.Header{},
 	}
 	if slug == SlugNotFound || slug == SlugGone {
 		// A cache may keep a 404 or a 410 that says nothing of it: what was
 		// not found can be there at the next ask (a station open again).
-		p.headers = http.Header{"Cache-Control": {noStore}}
+		p.headers.Set("Cache-Control", noStore)
 	}
 	if retryAfter > 0 {
 		p.RetryAfter = &retryAfter
-		p.headers = http.Header{"Retry-After": {strconv.Itoa(retryAfter)}}
+		p.headers.Set("Retry-After", strconv.Itoa(retryAfter))
 	}
 	return p
 }

@@ -374,7 +374,7 @@ type Transit struct {
 
 // Pages holds the settings of the answers read by a page's address.
 type Pages struct {
-	GoneAfter time.Duration `koanf:"gone_after" default:"336h" validate:"min=24h,max=8760h" desc:"How long a station must have been closed before the address of its page answers 410 gone (getStationPage by a page slug; getChargingSite by a former page slug of a closed site); closed for a shorter time it answers 404 not-found, and open again its page. 14 days by default: a source that leaves a station out for a week often lists it again, and a search engine drops an address answered 410 sooner than one answered 404."`
+	GoneAfter time.Duration `koanf:"gone_after" default:"336h" validate:"min=24h,max=8760h" desc:"How long a railway station or a charging site must have been closed before the address of its page answers 410 gone (getStationPage by a page slug; getChargingSite by a former page slug of a closed site); closed for a shorter time it answers 404 not-found, and open again its page. 14 days by default: a source that leaves one out for a week often lists it again, and a search engine drops an address answered 410 sooner than one answered 404."`
 }
 
 // Weather holds the settings of the weather answers.

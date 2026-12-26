@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
 // lorrySeed is, at A101's junction Sausneskamp: in SEVAS, one height
@@ -176,29 +177,74 @@ func TestEveryLorryStatementKeepsItsPlan(t *testing.T) {
 				continue
 			}
 			t.Run(n, func(t *testing.T) {
-				ctx := bounded(t)
-				c, err := pgx.Connect(ctx, cp.ReaderURL)
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { _ = c.Close(t.Context()) })
-				if _, err := c.Prepare(ctx, r.Name, r.SQL); err != nil {
-					t.Fatal(err)
-				}
-				for i := range 12 {
+				keepsItsPlan(t, cp, r, func(i int) []any {
 					args := []any{7.0 + float64(i%6), 48.0 + float64(i%5), float64(roads.LorryPlaceRadiusM), roads.LorryPlaceNamed, float64(roads.LorryPlaceCoverageM), fams}
 					if len(r.Types) == 7 {
 						args = append(args, roads.LorryFamiliesOf(n, fams))
 					}
-					if _, err := c.Exec(ctx, r.Name, args...); err != nil {
-						t.Fatal(err)
-					}
-				}
-				var generic, custom int64
-				if err := c.QueryRow(ctx, fmt.Sprintf("select generic_plans, custom_plans from pg_prepared_statements where name = '%s'", r.Name), pgx.QueryExecModeSimpleProtocol).Scan(&generic, &custom); err != nil || custom != 5 || generic != 7 {
-					t.Errorf("%d generic and %d custom plans, %v; want 7 and 5", generic, custom, err)
-				}
+					return args
+				})
 			})
 		}
+	}
+}
+
+// keepsItsPlan runs r twelve times on one connection, with the arguments args
+// gives for each, and wants the first five planned for their values and the
+// others under the one plan the server keeps.
+func keepsItsPlan(t *testing.T, cp *pgtest.DB, r store.NamedRead, args func(i int) []any) {
+	t.Helper()
+	ctx := bounded(t)
+	c, err := pgx.Connect(ctx, cp.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close(t.Context()) })
+	if _, err := c.Prepare(ctx, r.Name, r.SQL); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 12 {
+		if _, err := c.Exec(ctx, r.Name, args(i)...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var generic, custom int64
+	if err := c.QueryRow(ctx, fmt.Sprintf("select generic_plans, custom_plans from pg_prepared_statements where name = '%s'", r.Name), pgx.QueryExecModeSimpleProtocol).Scan(&generic, &custom); err != nil || custom != 5 || generic != 7 {
+		t.Errorf("%d generic and %d custom plans, %v; want 7 and 5", generic, custom, err)
+	}
+}
+
+// TestTheMotorwayReadsKeepTheirPlan: the nearest motorways of a place and the
+// two lorry networks along a motorway keep one plan, whatever is asked, on
+// tables as production has them: thousands of motorway points, and source
+// rules no statistics were ever taken of. Before, each was planned on every
+// call, the nearest motorways for longer than they ran.
+func TestTheMotorwayReadsKeepTheirPlan(t *testing.T) {
+	_, cp := private(t, `insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom)
+	 select 58, 1, 700000 + g, '22.0', 'P', 1, 3, 'A' || 700 + g % 90, g::text, 'Punkt ' || g, st_setsrid(st_makepoint(6 + (g % 80) * 0.1, 47.5 + (g / 80) * 0.18), 4326)::geography
+	   from generate_series(1, 3000) g`,
+		`analyze public.tmc_locations`, //nolint:misspell // the SQL keyword
+		`update pg_class set reltuples = -1, relpages = 0 where oid = 'public.source_rules'::regclass`)
+	along := func(i int) []any {
+		var lons, lats []float64
+		for k := range 200 {
+			lons, lats = append(lons, 6.2+float64(i)+0.004*float64(k)), append(lats, 51.4)
+		}
+		return []any{lons, lats, []string{"lorry_sevas_nrw", "lorry_ivm_beschilderung", "lorry_ivm_vorrangnetz"}}
+	}
+	asked := map[string]func(int) []any{
+		"api_nearby_motorways": func(i int) []any {
+			return []any{6.5 + 0.6*float64(i), 48.0 + 0.4*float64(i), roads.NearestJunctionsRead, roads.NearestMotorwaysMax}
+		},
+		"api_motorway_lorry_ivm": along, "api_motorway_lorry_sevas": along,
+	}
+	for _, r := range store.NamedReads() {
+		if args := asked[r.Name]; args != nil {
+			delete(asked, r.Name)
+			t.Run(r.Name, func(t *testing.T) { keepsItsPlan(t, cp, r, args) })
+		}
+	}
+	if len(asked) > 0 {
+		t.Errorf("no statement %v", asked)
 	}
 }

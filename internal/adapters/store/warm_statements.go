@@ -15,7 +15,7 @@ import (
 // (api_provenance_static, api_provenance_fresh): they answer when
 // db.provenance_snapshot_ttl is 0s.
 var placePageStatements = []string{
-	"api_area_messages", "api_area_situations", "api_bays_near", "api_charging_bays", "api_charging_feed_register",
+	"api_area_messages", "api_area_messages_sweeps", "api_area_situations", "api_area_situations_sweeps", "api_bays_near", "api_charging_bays", "api_charging_feed_register",
 	"api_charging_in_radius", "api_charging_near", "api_city_counts_near", "api_city_counts_past", "api_city_states_near", "api_coach_departures", "api_feeding_holdings", "api_lamp_warnings_near",
 	"api_location_place", "api_lorry_long_near", "api_lorry_place_city", "api_lorry_place_hb", "api_lorry_place_ivm",
 	"api_lorry_place_sevas", "api_motorway_meets", "api_motorway_summary", "api_motorways", "api_nearby_junctions_gazetteer",

@@ -286,7 +286,9 @@ func planNodes(plan any, each func(map[string]any)) {
 // TestTheRoadContextOfACrowdedPlaceIsReadInTime: with every kind that has a
 // rule and ten that have none, asked 10 km around, and 5,000 wide rows of
 // each there, the surroundings are read once, by the index of the places, no
-// sort goes to disk, and the read is within its budget. The rows are planted
+// sort goes to disk, and the read is within its budget. The kind asked farther
+// (contextWideM), the border crossings, is read by its name, on the index the
+// platform's database has since its release 0.39.0. The rows are planted
 // with the row triggers off: those take longer than the rows.
 func TestTheRoadContextOfACrowdedPlaceIsReadInTime(t *testing.T) {
 	const statement, table, index = "api_road_context_near", "road_context_features", "road_context_features_answerable_geom"
@@ -308,6 +310,7 @@ func TestTheRoadContextOfACrowdedPlaceIsReadInTime(t *testing.T) {
 		   from unnest('{`+strings.Join(kinds, ",")+`}'::text[]) k(kind) cross join generate_series(1, 5000) i
 		  cross join lateral (select st_setsrid(st_makepoint(9.99 + ((i % 71) - 35) * 0.003, 53.55 + ((i % 73) - 36) * 0.0018), 4326) g) g`,
 		`reset session_replication_role`,
+		`create index if not exists road_context_features_feed_kind_open on public.road_context_features (source_feed, kind) where closed_at is null`,
 		`analyze public.road_context_features`) //nolint:misspell // the SQL keyword
 	reads := store.NamedReads()
 	at := slices.IndexFunc(reads, func(r store.NamedRead) bool { return r.Name == statement })
@@ -329,6 +332,10 @@ func TestTheRoadContextOfACrowdedPlaceIsReadInTime(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = conn.Close(t.Context()) })
+		// the settings every read of the store begins with
+		if _, err := conn.Exec(ctx, strings.ReplaceAll(store.ReadSettings, "set local", "set")); err != nil {
+			t.Fatal(err)
+		}
 		best := time.Hour
 		// twice: the first read warms the pages of the table
 		for range 2 {

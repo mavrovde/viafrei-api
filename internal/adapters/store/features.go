@@ -380,8 +380,14 @@ func parkingOccupancy(cond string, newest bool) string {
 // only when it matches one.
 func heldFamilies(expr string) string {
 	return `select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f)
- where not exists (select from contract_source_rules k where case when ` + keepsBack + ` then x.f ~ k.pattern else false end)
-    or not coalesce((select ` + keepsBack + ` from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1), false)`
+ where ` + ruledOr("x.f", rulingHeld, notHeld("x.f"))
+}
+
+// notHeld is whether heldFamilies gives the family expr, asked of the rules
+// themselves.
+func notHeld(expr string) string {
+	return `not exists (select from contract_source_rules k where case when ` + keepsBack + ` then ` + expr + ` ~ k.pattern else false end)
+    or not coalesce((select ` + keepsBack + ` from contract_source_rules k where ` + expr + ` ~ k.pattern order by k.priority limit 1), false)`
 }
 
 // keepsBack is whether the source rule k keeps a family's rows from the key:

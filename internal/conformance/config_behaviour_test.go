@@ -198,11 +198,15 @@ func behaviours() map[string]behaviour {
 		"db.kept_stops_refresh_at":    {"2h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsRefreshAt.String() }},
 		"db.kept_stops_stale_for":     {"5h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsStaleFor.String() }},
 		"db.kept_stops_timeout":       {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsTimeout.String() }},
-		"db.kept_idle":                {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Idle.String() }},
-		"db.kept_timeout":             {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
-		"db.kept_tick":                {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},
-		"db.kept_reads_at_once":       {"1", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
-		"db.kept_max_entries":         {"500", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).MaxEntries) }},
+		"db.kept_family_rulings": {"false", func(t *testing.T, c *config.Config) string {
+			return strconv.FormatBool(wire.KeptSettings(c).FamilyRulings)
+		}},
+		"db.kept_near_refresh_at": {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).NearRefreshAt.String() }},
+		"db.kept_idle":            {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Idle.String() }},
+		"db.kept_timeout":         {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
+		"db.kept_tick":            {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},
+		"db.kept_reads_at_once":   {"1", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
+		"db.kept_max_entries":     {"500", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).MaxEntries) }},
 		"db.kept_max_bytes": {"2097152", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatInt(wire.KeptSettings(c).MaxBytes, 10)
 		}},

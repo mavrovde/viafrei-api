@@ -73,12 +73,21 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 // kind (d: its entries by name, one each, where the rule names a street or
 // route once), of the rows w under the further condition where.
 //
-// The surroundings are read once, within the widest radius, whatever the
-// number of kinds: no index holds the kind, so a read for each would pass
-// every other kind's rows again. A row outside its own kind's box is dropped
-// before its facts are read, so one kind asked far away does not read the
-// facts of every other kind's rows on the way; a kind that is not asked has no
-// place in the list of the kinds, so no box. The sources are asked
+// The surroundings are read once, within the widest radius up to
+// contextWideM, whatever the number of kinds: no index of the places holds the
+// kind, so a read for each would pass every other kind's rows again. A kind
+// asked farther is read by its name instead, from the index of the sources'
+// kinds: people travel far for few things (the road border crossings), and
+// reading the surroundings as far as for them passed every other kind's rows
+// of a region for the entries of 1 500 metres. A row outside its own kind's box is
+// dropped before its facts are read; a kind that is not asked has no place in
+// the list of the kinds, so no box.
+// A row in its box is looked at on the plane before it is measured on the
+// ellipsoid: a cycle route of 30 000 points whose box holds the point passes
+// far from it, and its distance took 40 ms. A point is measured at once: that
+// costs no more than the look. The plane's reach is a hundredth
+// and 50 metres longer, and for a row past that whose lines may bend farther
+// away from the plane's (planeBendM), as much as they may. The sources are asked
 // once whether they are open and checked, not once a row. The rows are
 // counted and ranked by a few narrow columns (m, t); the wide ones are read
 // of the listed rows alone, by their key. A row is measured once: its
@@ -93,19 +102,40 @@ func roadContextSQL(outer, inner, where string) string {
 		degree = ` / 111320.0 / greatest(cos(radians((select $2::float8))), 0.2)`
 	)
 	of := func(array string) string { return `((select ` + array + `))[r.ord]` }
-	return `
-with near as (
+	// near is the open rows of the sources asked that lie in the box of their
+	// own kind and near the point on the plane, among those found finds.
+	// Whether a source is open and checked is asked once a row is found, not to
+	// find one (is true: no index condition).
+	const ofKind = `((select $4::float8[]))[array_position((select $3::text[]), w.kind)]`
+	near := func(found string) string {
+		return `
   select array_position((select $3::text[]), w.kind) as ord, w.source_feed, w.feature_id, w.variant, w.name, w.props, w.geom
     from road_context_features w
    where w.closed_at is null and w.answerable
-     and w.source_feed = any((select coalesce(array_agg(c.feed_key), '{}') from feed_checks c
-                               where c.feed_key = any((` + openFamilies("(select $11::text[])") + `)::text[])
-                                 and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))::text[])
-     and w.geom && (select st_expand(` + point + `, (select max(r) from unnest((select $4::float8[])) r)` + degree + `))
-     and w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[array_position((select $3::text[]), w.kind)]
+     and ` + found + `
+     and (w.source_feed = any((select f.keys from sources f)::text[])) is true
+     and (w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[array_position((select $3::text[]), w.kind)]) is true
+     and case when st_geometrytype(w.geom) = 'ST_Point' then true
+              when st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + 50)` + degree + `) then true
+              when ` + planeBendM("w.geom") + ` <= 50 then false
+              else st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + ` + planeBendM("w.geom") + `)` + degree + `) end
      and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
-     and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` + where + `
-  offset 0
+     and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` + where
+	}
+	const kinds = `unnest((select $3::text[]), (select $4::float8[])) a(kind, r) where a.r `
+	return `
+with sources as materialized (
+  select coalesce(array_agg(c.feed_key), '{}')::text[] keys from feed_checks c
+   where c.feed_key = any((` + openFamilies("(select $11::text[])") + `)::text[])
+     and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null))
+),
+near as (
+  (` + near(`w.geom && (select st_expand(`+point+`, (select max(a.r) from `+kinds+`<= `+contextWideM+`)`+degree+`))
+     and w.kind = any(array(select a.kind from `+kinds+`<= `+contextWideM+`))`) + `
+  offset 0)
+  union all
+  (select n.ord, n.source_feed, n.feature_id, n.variant, n.name, n.props, n.geom from (select distinct a.kind from ` + kinds + `> ` + contextWideM + `) k cross join lateral (` + near(`w.kind = k.kind and w.source_feed = any((select $11::text[])::text[])`) + `
+  offset 0) n)
 ),
 measured as (
   select r.ord, r.source_feed, r.feature_id, r.variant, r.name, r.props, r.geom, ` + of("$4::float8[]") + ` as radius_m, st_distance(r.geom::geography, (select ` + point + `::geography)) as distance_m
@@ -157,6 +187,22 @@ select k.kind, x.source_feed, x.feature_id, x.variant, w.name, w.ref, w.detail_t
   ) w
  order by k.ord, (x.variant is not distinct from k.prefer) desc, x.distance_m, x.source_feed, x.feature_id`
 }
+
+// planeBendM is how far, in metres, the shortest line on the ellipsoid
+// between two points of the geometry geom may lie from the straight one in
+// degrees at most: by the widths a and b of its box in degrees of longitude
+// and latitude, an eighth of the Earth's radius times (a^2 / 2 + 2ab) in
+// radians. It is 40 metres for a line 40 km to the east and 3 km for one
+// across a Land; the box is stored with the geometry, its points are not read.
+func planeBendM(geom string) string {
+	b := `box2d(` + geom + `)::box3d`
+	a, h := `(st_xmax(`+b+`) - st_xmin(`+b+`))`, `(st_ymax(`+b+`) - st_ymin(`+b+`))`
+	return `242.6 * (` + a + ` * ` + a + ` / 2 + 2 * ` + a + ` * ` + h + `)`
+}
+
+// contextWideM is the radius, in metres, past which a kind is read by its
+// name, not by the place (roadContextSQL).
+const contextWideM = "10000"
 
 // contextArgs are roadContextNear's arguments for the rules at a position.
 func contextArgs(at geo.Point, now time.Time, rules []parking.ContextRule, families []string) []any {

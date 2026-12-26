@@ -149,6 +149,14 @@ type Store struct {
 	// path at its own cadence (WithMotorwayKeeper, motorwayKeptRead); nil
 	// when off.
 	motorwayKept *kept[keptValue[any]]
+	// rulingsKept keeps what the source rules say of each family
+	// (WithFamilyRulings, rulings); nil when off.
+	rulingsKept *kept[keptValue[keptRulings]]
+	// sweepsKept keeps where the rows of the newest Autobahn sweeps lie
+	// (sweepRoadsNear), alertNamesKept what the open service alerts name
+	// (StationAlerts); nil when off (WithNearLists).
+	sweepsKept     *kept[keptValue[nearList[[]sweepPlace]]]
+	alertNamesKept *kept[keptValue[nearList[alertNames]]]
 
 	refs  references
 	facts schemaFacts
@@ -1066,7 +1074,7 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	// Parallel query is off (ReadSettings).
 	tx, err := s.poolOf(ctx).BeginTx(ctx, pgx.TxOptions{
 		BeginQuery: "begin transaction isolation level repeatable read read only; " + ReadSettings + "; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
-			"; set local " + ownKeySetting + " = " + ownKey(ctx) + "; set local " + strategiesSetting + " = '" + strategies() + "'",
+			"; set local " + ownKeySetting + " = " + ownKey(ctx) + "; set local " + strategiesSetting + " = '" + strategies() + "'; set local " + rulingsSetting + " = '" + s.rulings(ctx) + "'",
 	})
 	if err != nil {
 		return v, begun, classify(ctx, err)

@@ -55,10 +55,7 @@ var speedColumns = speedColumnsOf("$4")
 // speedFamiliesOf are the families of the parameter fams their source rule
 // gives the key.
 func speedFamiliesOf(fams string) string {
-	return `any((` + "select coalesce(array_agg(x.f), '{}') f from unnest(" + fams + "::text[]) x(f) where " + `
-  coalesce((select not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold'
-      and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `)
-    from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1), true))::text[])`
+	return `any((` + ruledFamilies(fams+"::text[]") + `)::text[])`
 }
 
 // speedFamilies are the circle's families, $5.

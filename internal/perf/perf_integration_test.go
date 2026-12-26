@@ -1268,7 +1268,22 @@ func relations(plan any, parts map[string]bool) (scanned, seq []string) {
 func TestThePlacePagesStatementsArePreparedAsAConnectionOpens(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	r := open(t)
+	// As the service runs: the rulings and the near lists kept, which are read
+	// at the clock's time and answer the questions of now alone.
+	r.now = time.Now()
+	r.key.Key.ExpiresAt = r.now.Add(24 * time.Hour)
+	kept := wire.KeptSettings(r.cfg)
+	r.st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt)
 	h := r.handler(t, false)
+	if _, err := r.st.FreshnessVersions(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := call(h, r.targetsOf("listPlaceCards")[0], ""); code != http.StatusOK {
+		t.Fatalf("the first page answered %d", code)
+	}
+	if cold := r.st.WarmKept(t.Context()); len(cold) > 0 {
+		t.Fatalf("not kept: %v", cold)
+	}
 	ran := func() map[string]int64 {
 		r.sql.mu.Lock()
 		defer r.sql.mu.Unlock()
@@ -1286,8 +1301,13 @@ func TestThePlacePagesStatementsArePreparedAsAConnectionOpens(t *testing.T) {
 			t.Fatalf("%s answered %d", target, code)
 		}
 	}
-	hot := store.PlacePageStatements()
-	for name, n := range ran() {
+	hot, after := store.PlacePageStatements(), ran()
+	for _, name := range []string{"api_area_situations_sweeps", "api_area_messages_sweeps"} {
+		if after[name] == before[name] {
+			t.Errorf("no page ran %s: the check proves nothing of the kept sweeps", name)
+		}
+	}
+	for name, n := range after {
 		if n > before[name] && !slices.Contains(hot, name) {
 			t.Errorf("a place page runs %s, which a new connection does not prepare", name)
 		}

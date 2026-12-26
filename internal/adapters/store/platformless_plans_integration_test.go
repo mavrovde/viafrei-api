@@ -38,6 +38,12 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		return [][]any{{fuelBoardAt, int64(1800)}, {fuelBoardAt, int64(86400 * 30)}, {fuelBoardAt.Add(720 * time.Hour), int64(1800)}}
 	},
 	"api_schema_facts": casesOf(`select`),
+	// The reads near a point with every road of the sweeps, and with none.
+	"api_area_situations_sweeps": sweptCases(areaSituationCases),
+	"api_area_messages_sweeps":   sweptCases(areaMessageCases),
+	"api_sweep_places":           casesOf(`select max(observed_at), 90::float8 from public.autobahn_sweeps`),
+	"api_open_alert_names":       casesOf(`select now(), w.s from (values (90::float8), (900)) w(s)`),
+	"api_family_rulings":         casesOf(`select`),
 	// The first twenty trips of the timetable, and trips it holds none of.
 	"api_line_colours": casesOf(`select array_agg(t.gtfs_feed_key::int order by t.gtfs_feed_key, t.id), array_agg(t.id order by t.gtfs_feed_key, t.id)
 	                               from (select gtfs_feed_key, id from public.trips where deleted_at is null order by gtfs_feed_key, id limit 20) t
@@ -772,6 +778,7 @@ func platformlessCopy(rows ...string) func(t *testing.T) string {
 // not hold, each with its reason; any other answers a row in some case.
 var platformlessNoRows = map[string]string{
 	"api_area_punctuality_snapshot": "the shared fixture keeps no punctuality snapshot; a planted one is read in TestTheSnapshotAnswersAsTheDefinitionAtItsInstant",
+	"api_sweep_places":              "the shared fixture's motorway rows are of no sweep that is listed; planted ones are read in TestTheSituationsNearAreTheSameFromTheKeptSweeps",
 	"api_stop_stations":             "the shared fixture's stops lie near no station page",
 	"api_register_unlisted":         "every source of the shared fixture's places is in the list of sources; one that is missing is read in TestAPlacesSourceMissingFromTheListCostsItsFactsAlone",
 	"api_recommendation_ids":        "the shared fixture may hold no recommendation; planted ones are read in TestASwitchedStrategyIsARecommendation",
@@ -842,7 +849,7 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 			// Under the public audience and under the key's own, as the
 			// parity replays each run under its own (rowRule).
 			for _, own := range []string{"off", "on"} {
-				t.Run("own key "+own, func(t *testing.T) {
+				inParts(t, "own key "+own, argSets, func(t *testing.T, argSets [][]any) {
 					if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
 						t.Fatal(err)
 					}
@@ -873,6 +880,45 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 		if _, ok := byName[name]; !ok {
 			t.Errorf("platformlessNoRows names %s, no platformless statement", name)
 		}
+	}
+}
+
+// casesATest is how many cases one test compares: a statement with more of
+// them has a test for each part of them, none near the bound on one test
+// (TST-012; 240 cases took 2.2 s on a runner).
+const casesATest = 60
+
+// inParts runs compare over cases as the test name, or a test within it for
+// each casesATest of them when they are more.
+func inParts(t *testing.T, name string, cases [][]any, compare func(*testing.T, [][]any)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) {
+		if len(cases) <= casesATest {
+			compare(t, cases)
+			return
+		}
+		from := 1
+		for part := range slices.Chunk(cases, casesATest) {
+			t.Run(fmt.Sprintf("cases %d to %d", from, from+len(part)-1), func(t *testing.T) { compare(t, part) })
+			from += len(part)
+		}
+	})
+}
+
+// sweptCases are the cases of a read near a point with the roads of the
+// kept sweeps beside them: every road the fixture holds a row of, and none.
+func sweptCases(of func(*testing.T, context.Context, *pgx.Conn) [][]any) func(*testing.T, context.Context, *pgx.Conn) [][]any {
+	return func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		t.Helper()
+		var every []string
+		if err := c.QueryRow(ctx, `select array_agg(distinct road order by road) from public.autobahn_events`).Scan(&every); err != nil {
+			t.Fatal(err)
+		}
+		var out [][]any
+		for _, a := range of(t, ctx, c) {
+			out = append(out, with(a, every), with(a, []string{}))
+		}
+		return out
 	}
 }
 

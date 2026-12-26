@@ -1339,7 +1339,10 @@ var (
 	situationsOnRoad        = roadSituations("api_road_situations", "")
 	situationsOnRoadStretch = roadSituations("api_road_situations_stretch", `
     and `+inStretch("e.location", 16), "float8[]", "float8[]", "int4", "int4")
-	situationsNear        = areaSituations("api_area_situations", areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"))
+	situationsNear = areaSituations("api_area_situations", trafficEventsOf("", "$2::timestamptz"), areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"))
+	// situationsNearSweeps is situationsNear with the Autobahn rows of the
+	// roads $25 alone (sweepRoadsNear).
+	situationsNearSweeps  = areaSituations("api_area_situations_sweeps", ofSweepRoads(trafficEventsOf("", "$2::timestamptz"), "$25"), areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"), "text[]")
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRowKind(stateKind)+`
@@ -1475,6 +1478,15 @@ b as (`, `
 b as (`)
 }
 
+// areaMessages is the lamp's view sel (messagesSelect) near the point $3, $4
+// (latitude, longitude), within $5 metres.
+func areaMessages(sel string) string {
+	const at = "st_setsrid(st_makepoint($4, $3), 4326)::geography"
+	return motorwayNear(sel, at, "$5") + `
+  and e.location is not null
+  and st_dwithin(e.location::geography, ` + at + `, $5)`
+}
+
 // areaCityRows are the city roadworks rel (cityWorksNear, domainWorksNear)
 // the list near a point keeps, each with its distance, then the columns more.
 func areaCityRows(rel, more string) string {
@@ -1486,7 +1498,8 @@ func areaCityRows(rel, more string) string {
 }
 
 // areaSituations is the statement name of the situations near a point
-// (situationsNear's arguments), the traffic situations with the rows of city
+// (situationsNear's arguments, then those of the types more), the traffic
+// situations traffic (trafficEventsOf) with the rows of city
 // (cityWorksNear) and those of domain (domainWorksNear), counted and
 // ordered as one list. A work of domain that a situation of the others states
 // too (domainTwins) is listed once, as the stricter of the two, which carries
@@ -1500,12 +1513,12 @@ func areaCityRows(rel, more string) string {
 // would be materialised and that index lost.
 //
 //nolint:misspell // materialized is the SQL keyword
-func areaSituations(name, city, domain string) stmt {
+func areaSituations(name, traffic, city, domain string, more ...string) stmt {
 	return opaqueNamed(name, `
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
 listed as materialized (
   select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist, null::geometry reach
-  from `+motorwayNear(trafficEventsOf("", "$2::timestamptz"), "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
+  from `+motorwayNear(traffic, "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
   where `+situationFilter(15)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
@@ -1529,8 +1542,8 @@ answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_
        case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
-		"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8")
+		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
+			"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8"}, more...)...)
 }
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
@@ -1549,10 +1562,11 @@ var (
   and `+inStretch("e.location", 6), "text[]", "timestamptz", "text", "text", "text[]", "float8[]", "float8[]", "int4", "int4")
 	// The motorway rows near the point are narrowed before their situations
 	// are built, as the list's are (motorwayNear).
-	messagesNear = opaqueNamed("api_area_messages", motorwayNear(messagesSelect(""), "st_setsrid(st_makepoint($4, $3), 4326)::geography", "$5")+`
-  and e.location is not null
-  and st_dwithin(e.location::geography, st_setsrid(st_makepoint($4, $3), 4326)::geography, $5)`, "text[]", "timestamptz", "float8", "float8", "float8")
-	messagesInState = opaqueNamed("api_state_messages", messagesSelect("$3")+`
+	messagesNear = opaqueNamed("api_area_messages", areaMessages(messagesSelect("")), "text[]", "timestamptz", "float8", "float8", "float8")
+	// messagesNearSweeps is messagesNear with the Autobahn rows of the roads
+	// $6 alone (sweepRoadsNear).
+	messagesNearSweeps = opaqueNamed("api_area_messages_sweeps", areaMessages(ofSweepRoads(messagesSelect(""), "$6")), "text[]", "timestamptz", "float8", "float8", "float8", "text[]")
+	messagesInState    = opaqueNamed("api_state_messages", messagesSelect("$3")+`
   and ($3 = 'de' or e.state_code = $3)`, "text[]", "timestamptz", "text")
 	// placedInState are the families that placed the Land's situations in
 	// it (over the messages' arguments), none for de.
@@ -1718,9 +1732,14 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	start, end := q.Window(now)
 	parties, works := answers.Current().Parties(), answers.Current().Works()
 	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property, float64(q.SectionsM))
-	return s.read(ctx, situationsNear, args, q.Limit, fams, now, scope{
-		messages: messagesNear,
-		args:     []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM},
+	list, messages, messageArgs := situationsNear, messagesNear, []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM}
+	if swept, ok := s.sweepRoadsNear(ctx, q.At, float64(q.RadiusM), now); ok {
+		list, messages = situationsNearSweeps, messagesNearSweeps
+		args, messageArgs = append(args, swept), append(messageArgs, swept)
+	}
+	return s.read(ctx, list, args, q.Limit, fams, now, scope{
+		messages: messages,
+		args:     messageArgs,
 		// A warning is near when its own area reaches within the radius, as
 		// the platform's warnings at a point test the warning's area.
 		warnings:    warningsNear,

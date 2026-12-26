@@ -269,11 +269,17 @@ func worksName(rec string) string {
 // now always does.
 func situationFilter(w int) string { return situationFilterKind(w, "e.event_kind") }
 
+// eventOfFamilies is whether the situation e is of the families $1. It is
+// written "is true" so that it is no index condition: the index of the traffic
+// messages by source holds the closed ones too, and a read of the open ones
+// passed the 168 000 entries of all to find 11 000.
+const eventOfFamilies = `(e.source_ref = any($1::text[])) is true`
+
 // situationFilterKind is situationFilter with the kinds judged on kind, an
 // expression over e.
 func situationFilterKind(w int, kind string) string {
 	return fmt.Sprintf(`e.withdrawn_at is null
-  and e.source_ref = any($1)
+  and `+eventOfFamilies+`
   and `+eventPermitted+`
   and (e.valid_from < $%[2]d or e.valid_from <= $2::timestamptz) and (e.valid_to is null or e.valid_to > $%[1]d)
   and (`+kind+` = any($3) or ($4 and not `+kind+` = any($5)))
@@ -439,7 +445,11 @@ const trafficShownFrom = `coalesce(case when e.valid_windows is not null and not
 // the family that placed it there. The Land is the one stored when the
 // situation was written (land_code); an Autobahn row written before the
 // column was stored has none, and its Land is looked up by the same rule.
-// Without in, the Land is not read.
+// Without in, the Land is not read. A Land's traffic messages are read from
+// the index of the open ones by Land (road_events_open_land) and de's all, in
+// two branches of which one runs: one condition for both, that the Land is de
+// or the row's, no index answers, so each Land read the 11 000 open messages
+// of the country for its few hundred.
 //
 // at is the read's clock, as the statement spells it ($2::timestamptz,
 // say): the newest sweep's 30 minutes, whether an Autobahn message is in
@@ -449,20 +459,30 @@ func trafficEvents(in, at string) string {
 	return strings.ReplaceAll(trafficEventsNow(in), "now()", at)
 }
 
+// messageColumns are the columns of a traffic message r that trafficEvents
+// reads.
+const messageColumns = `r.id, r.source_id, r.publication_id, r.source_feed, r.event_type, r.payload, r.road_number, r.geom, r.overall_start, r.overall_end, r.first_seen_at, r.feed_ts, r.updated_at, r.closed_at, r.deleted_at, r.confidentiality, r.land_code, r.valid_windows, r.referent_from, r.referent_to`
+
+// landMessages are the traffic messages of the Land in, or of every Land for
+// de, as a relation trafficEvents reads in place of the table: one branch for
+// each, of which one runs.
+func landMessages(in string) string {
+	return `(select ` + messageColumns + ` from road_events r where ` + in + ` = 'de' union all select ` + messageColumns + ` from road_events r where ` + in + ` <> 'de' and r.land_code = ` + in + `)`
+}
+
 // trafficEventsNow is trafficEvents at the server's clock, now(), the one
 // word trafficEvents puts the read's clock for.
 func trafficEventsNow(in string) string {
 	// Outside a Land's read the Land is the one stored with the row, never
 	// looked up: an Autobahn row's and a traffic message's land_code.
 	state, landA, landR := `b.land_code state_code, null::text placement_source_ref`, `e.land_code`, `e.land_code`
-	inLand, inLandRE := ``, ``
+	inLand, messages := ``, `road_events`
 	if in != "" {
 		state = `b.land_code state_code, case when b.land_code is not null then 'bkg_gvisys' end placement_source_ref`
 		landA, landR = autobahnLand, `e.land_code`
 		inLand = `
   where ` + in + ` = 'de' or ` + autobahnLand + ` = ` + in
-		inLandRE = `
-    and (` + in + ` = 'de' or e.land_code = ` + in + `)`
+		messages = landMessages(in)
 	}
 	return `(with newest as (
   select x.road, x.kind, x.at from (
@@ -540,8 +560,8 @@ b as (
          ` + trafficShownFrom + `, null::text,
          e.event_type, e.referent_from, e.referent_to,
          st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)), e.id
-  from road_events e
-  where e.deleted_at is null` + inLandRE + `)
+  from ` + messages + ` e
+  where e.deleted_at is null)
 select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location,
        b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline,
        b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at,
@@ -688,7 +708,7 @@ cross join lateral (select e.valid_from, e.valid_to,
                            (select min(b.at) from unnest(e.valid_windows) w(r)
                             cross join lateral (values (lower(w.r)), (upper(w.r))) b(at) where b.at > $2) window_change) x
 where e.withdrawn_at is null
-  and e.source_ref = any($1::text[])
+  and ` + eventOfFamilies + `
   and ` + eventPermitted + `
   and (e.valid_to is null or e.valid_to > $2::timestamptz)`
 }
@@ -741,7 +761,10 @@ from (`+junctions+`) j`, types...)
 // The Länder of a scope. On a road those of its junctions (a motorway
 // point's reference is A and digits, as written, its canonical form); near a
 // point those of the junctions within $3 metres of ($2, $1), else that of the
-// nearest junction; in a state the state itself, or for de every Land of
+// junction nearest on the plane, in degrees (looked for no farther than the
+// one nearest in metres lies on the plane: a degree is nowhere longer than
+// 112 000 metres, so none nearer on the plane lies outside; without it every
+// junction of the country was sorted); in a state the state itself, or for de every Land of
 // the region register. A junction's Land is the platform's
 // (contract_junction_land: the Land of the nearest municipality).
 var (
@@ -757,6 +780,10 @@ near as (select contract_junction_land(t.geom) state_code from tmc_locations t, 
 select state_code from near
 union all
 select (select contract_junction_land(t.geom) from tmc_locations t, here where `+motorwayJunctions+`
+          and st_dwithin(t.geom::geometry(Point,4326)::geography, here.g::geography, (
+            select n.reach from here h cross join lateral (
+              select 1 + 112000 * (k.geom::geometry(Point,4326) <-> h.g) reach from tmc_locations k where `+strings.ReplaceAll(motorwayJunctions, "t.", "k.")+`
+              order by k.geom::geometry(Point,4326)::geography <-> h.g::geography limit 1) n))
         order by t.geom::geometry(Point,4326) <-> here.g, t.cid || ':' || t.tabcd || ':' || t.lcd limit 1)
 where not exists (select 1 from near)`, "float8", "float8", "float8")
 	statesInState = named("api_states_state", `select case when (select $1::text) = 'de'

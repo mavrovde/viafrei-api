@@ -75,7 +75,9 @@ func withoutTrafficEvents(sql string) string {
 		// the live map's frame rows, which derive fields from the payload as the platform does
 		motorwayFrameRows,
 		// an Autobahn row's site key, computed from the payload where its writer stored none, never answered
-		autobahnSiteKey}
+		autobahnSiteKey,
+		// a Land's traffic messages, handed whole to the traffic events relation around them
+		landMessages("$3"), landMessages("$8")}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
 		sql = strings.ReplaceAll(sql, part, "")
 	}
@@ -391,6 +393,8 @@ var messageReads = []struct {
 }{
 	{why: "the traffic events, their restriction in the columns", needs: carriedRule,
 		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from road_events e\s`)},
+	{why: "the traffic events of a Land or of de, their restriction in the columns", needs: carriedRule,
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from \(select [a-z_., ]+ from road_events r where [^;=]{1,60} = 'de' union all select [a-z_., ]+ from road_events r where [^;]{1,60} <> 'de' and r\.land_code = [^;=]{1,60}\) e\s`)},
 	{why: "the platform's relation of the traffic events, its restriction in the columns", needs: carriedRule,
 		is: regexp.MustCompile(`e\.confidentiality(?:,\s+e\.land_code,\s+NULL::text AS site_key)?\s+FROM road_events e\s`)},
 	{why: "the keys were decided before, in cur", needs: keysRuled,
@@ -482,6 +486,8 @@ func TestAReadWithoutTheRuleIsFound(t *testing.T) {
 		"the table whole":             {`select e.id from (select * from road_events where deleted_at is null) e`, true},
 		"a carried rule not asked":    {`select e.event_id from ` + trafficEventsOf("", "$2::timestamptz") + ` e where e.source_ref = any($1)`, true},
 		"a carried rule asked":        {`select e.event_id from ` + trafficEventsOf("", "$2::timestamptz") + ` e where ` + eventPermitted, false},
+		"a Land's rule not asked":     {`select e.event_id from ` + trafficEventsOf("$3", "$2::timestamptz") + ` e where e.source_ref = any($1) and e.state_code = $3`, true},
+		"a Land's rule asked":         {`select e.event_id from ` + trafficEventsOf("$3", "$2::timestamptz") + ` e where ` + eventPermitted + ` and e.state_code = $3`, false},
 		"by the id of an unruled row": {`select (select 1 from road_events e where e.id = k.id) from k`, true},
 	} {
 		if got := unruledMessages(c.sql, func(int) {}); (got != "") != c.bad {

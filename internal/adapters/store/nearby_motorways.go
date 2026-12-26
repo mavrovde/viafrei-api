@@ -16,23 +16,58 @@ import (
 // junctions alone), one a motorway (its nearest, then by location code),
 // nearest first, then by road, at most $4. The location column is read as
 // stored (geography), which keeps the nearest-first order on the index.
+//
+// The few roads asked lie among the nearest points nearly always (within the
+// first 42 at every place looked at), so those are read first (near, first)
+// and answer when no point after them can change it: the last road is nearer
+// than the farthest point read, by one in a hundred, which covers the
+// sphere's distance the points are walked in against the spheroid's the
+// roads are ordered by (at most 0.6 in a hundred), or the list ended before
+// it was filled. Otherwise all $3 are read, as before.
+//
+//nolint:misspell // materialized is the SQL keyword
 var nearestMotorways = named("api_nearby_motorways", `
+with near as materialized (`+motorwayPointsNear(`least($3::int, `+firstMotorwayPoints+`)`)+`),
+first as materialized (`+roadsOfPoints("near")+`),
+answer as (
+  select (select count(*) from near) < `+firstMotorwayPoints+`
+      or (select count(*) = $4::int and max(f.metres) < 0.99 * (select max(k.walked) from near k) from first f) done)
 select n.road, n.lcd, n.junction_no, n.name, n.lat, n.lon, round(n.metres)::int
   from (
-    select distinct on (k.road) k.road, k.lcd, k.junction_no, k.name, k.lat, k.lon, k.metres
-      from (
+    select f.road, f.lcd, f.junction_no, f.name, f.lat, f.lon, f.metres from first f where (select a.done from answer a)
+    union all
+    select f.road, f.lcd, f.junction_no, f.name, f.lat, f.lon, f.metres from (`+roadsOfPoints("("+motorwayPointsNear(`$3::int`)+")")+`) f where not (select a.done from answer a)
+  ) n
+ order by n.metres, n.road`, "float8", "float8", "int", "int")
+
+// firstMotorwayPoints is how many of the nearest points nearestMotorways
+// reads before it reads them all.
+const firstMotorwayPoints = "64"
+
+// motorwayPointsNear are the most (an int expression) motorway points
+// nearest ($1, $2), nearest first on the sphere (walked).
+func motorwayPointsNear(most string) string {
+	return `
         select t.road_number road, t.lcd, t.junction_no, t.name,
                st_y(t.geom::geometry) lat, st_x(t.geom::geometry) lon,
-               st_distance(t.geom, st_point($1::float8, $2::float8)::geography) metres
+               st_distance(t.geom, st_point($1::float8, $2::float8)::geography) metres,
+               t.geom <-> st_point($1::float8, $2::float8)::geography walked
           from tmc_locations t
          where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.tcd = 1
          order by t.geom <-> st_point($1::float8, $2::float8)::geography
-         limit $3::int
-      ) k
-     order by k.road, k.metres, k.lcd
-  ) n
- order by n.metres, n.road
- limit $4::int`, "float8", "float8", "int", "int")
+         limit ` + most
+}
+
+// roadsOfPoints are the $4 nearest roads of points, each at its nearest point.
+func roadsOfPoints(points string) string {
+	return `
+      select r.road, r.lcd, r.junction_no, r.name, r.lat, r.lon, r.metres from (
+        select distinct on (k.road) k.road, k.lcd, k.junction_no, k.name, k.lat, k.lon, k.metres
+          from ` + points + ` k
+         order by k.road, k.metres, k.lcd) r
+       order by r.metres, r.road
+       limit $4::int`
+}
 
 // NearestMotorways reads the motorways nearest at (nearestMotorways), at
 // most limit, when the location code list is among families; none when

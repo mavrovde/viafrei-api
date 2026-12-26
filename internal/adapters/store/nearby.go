@@ -111,16 +111,33 @@ order by s.knn, s.id`, "float8", "float8", "float8", "text[]", "int8")
 
 // junctionsOSM reads OpenStreetMap's motorway junction nodes within $3
 // metres of ($1, $2), of the families $4, nearest first, at most $5, as
-// today's JUNCTIONS_OSM_NEAR.
+// today's JUNCTIONS_OSM_NEAR. No more than the first $5 of the index's own
+// walk (k) and what lies as near are read: those are $5 nodes within d metres,
+// so none farther than d is among the nearest $5. The walk measures on the
+// sphere and the answer on the spheroid, so d is measured as the answer is,
+// and a metre is added for the test at its very edge. Every node of the
+// radius, 574 around a city, was measured before.
+//
+//nolint:misspell // materialized is the SQL keyword
 var junctionsOSM = named("api_nearby_junctions_osm", `
+with k as materialized (
+  select st_distance(o.geom, `+atPosition+`) d
+  from osm_pois o
+  where `+junctionNodes+`
+  order by o.geom <-> `+atPosition+`
+  limit (select $5::int8))
 select 'osm:' || o.osm_type || o.osm_id, coalesce(o.name, ''), st_y(o.geom::geometry), st_x(o.geom::geometry),
        round(st_distance(o.geom, `+atPosition+`))::int, o.source_id
 from osm_pois o
-where o.closed_at is null and o.category = 'highway' and o.category_value = 'motorway_junction'
-  and `+ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")+`
+where `+junctionNodes+`
   and st_dwithin(o.geom, `+atPosition+`, (select $3::float8))
+  and st_dwithin(o.geom, `+atPosition+`, (select least($3::float8, max(k.d) + 1) from k))
 order by st_distance(o.geom, `+atPosition+`), o.id
 limit (select $5::int8)`, "float8", "float8", "float8", "text[]", "int8")
+
+// junctionNodes are the open motorway junction nodes o of the families $4.
+var junctionNodes = `o.closed_at is null and o.category = 'highway' and o.category_value = 'motorway_junction'
+  and ` + ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")
 
 // junctionRoads reads, for each node ($1 longitudes, $2 latitudes), the
 // five nearest LCL motorway points within places.LCLReachM, of the family

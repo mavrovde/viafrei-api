@@ -123,55 +123,69 @@ func atJunction(ref, g, reach string) string {
 // nearest within $5 metres), as the road lamp reads a road's
 // (api_road_lamp_messages); a junction with none is absent. The lamp's own
 // filter (in force at $2) is applied before the placing, so only the
-// messages the lamp reads are placed; and only a situation within $5 metres
-// of the junction's own point is placed (one placed at it lies that near
-// it), so the nearest-junction search runs for the few near it, not for
-// every situation of the road. Each branch keeps only the rows within $5
-// metres of one of the junctions $4 before it builds a situation
+// messages the lamp reads are placed. Each branch keeps only the rows within
+// $5 metres of one of the junctions $4 before it builds a situation
 // (trafficEventsNearJunctions), so the validity of a situation far from
-// every junction asked is never worked out.
+// every junction asked is never worked out. Each situation is placed once
+// (at, kept a read of its own by offset 0), then its junction is looked for
+// among those asked: the nearest-junction search ran for each pair of a
+// situation and an asked junction near it, ten times a situation around a
+// city.
 var crossingMessages = opaqueNamed("api_crossing_lamp_messages", `select q.ref, q.lcd, `+messagesAgg+`
 from `+trafficEventsNearJunctions("$3::text[]", "$2::timestamptz", "$4::int4[]", "$5::float8")+` e
-join (select q.ref, q.lcd, j.geom from unnest($3::text[], $4::int4[]) q(ref, lcd)
-      join tmc_locations j on j.cid = 58 and j.tabcd = 1 and j.lcd = q.lcd offset 0) q on q.ref = `+fmt.Sprintf(canonicalRef, "e.road_ref")+`
+cross join lateral (select `+atJunction(fmt.Sprintf(canonicalRef, "e.road_ref"), "e.location::geography", "$5::float8")+` lcd offset 0) at
+join unnest($3::text[], $4::int4[]) q(ref, lcd) on q.ref = `+fmt.Sprintf(canonicalRef, "e.road_ref")+` and q.lcd = at.lcd
 where e.withdrawn_at is null
   and e.source_ref = any($1::text[])
   and `+eventPermitted+`
   and (e.valid_to is null or e.valid_to > $2::timestamptz)
   and e.location is not null
   and e.valid_from <= $2 and e.in_force and (e.valid_windows is null or e.valid_windows @> $2::timestamptz)
-  and st_dwithin(q.geom, e.location::geography, $5::float8)
-  and q.lcd = `+atJunction("q.ref", "e.location::geography", "$5::float8")+`
 group by 1, 2`, "text[]", "timestamptz", "text[]", "int4[]", "float8")
 
 // crossingWarnings are, for each junction ($3 roads, $4 location codes, in
 // pairs), the weather warnings of the families $1 in force at $2 whose area
 // holds a point of that junction's road placed at it (its nearest junction
 // within $5 metres), as the platform's page judges a one-junction view, each
-// warning once, with its family and level. The road's points within reach
-// of the junction are found first (a lateral read, kept one by offset 0),
-// so the nearest-junction search runs for those few, not for every point of
-// the road: 981 searches for five points on prod (2026-12-15).
+// warning once, with its family and level. The road's points near the
+// junctions asked are found first, each once (pts: near their collection, by
+// its box first; the reach is widened by one in a hundred, as
+// trafficEventsNearJunctions widens it, and the nearest junction decides),
+// and only those a warning holds are placed, each once (placed): the
+// nearest-junction search ran for each pair of a point and an asked junction
+// near it, 420 searches for 31 junctions, most often with no warning in
+// force there.
+//
+//nolint:misspell // materialized is the SQL keyword
 var crossingWarnings = named("api_crossing_lamp_warnings", `
-with q as (select q.ref, q.lcd from unnest((select $3::text[])::text[], (select $4::int4[])::int4[]) q(ref, lcd)),
-pts as (
-  select q.ref, q.lcd, p.geom
+with q as materialized (select q.ref, q.lcd from unnest((select $3::text[])::text[], (select $4::int4[])::int4[]) q(ref, lcd)),
+near as materialized (
+  select q.ref, st_collect(j.geom::geometry)::geography at
   from q
   join tmc_locations j on j.cid = 58 and j.tabcd = 1 and j.lcd = q.lcd and j.geom is not null
-  cross join lateral (
-    select p.geom from tmc_locations p
-    where p.cid = 58 and p.tabcd = 1 and p.road_number = q.ref and p.geom is not null
-      and st_dwithin(p.geom, j.geom, (select $5::float8))
-    offset 0) p
-  where q.lcd = `+atJunction("q.ref", "p.geom", "(select $5::float8)")+`)
-select distinct on (pts.ref, pts.lcd, w.id) pts.ref, pts.lcd, `+warningFamily("w", "$6")+`, w.level::int
-from pts
-join domains.weather_warnings w on st_intersects(w.geom, pts.geom::geometry(Point,4326))
-  and w.valid_from is not null and w.closed_at is null
-  and coalesce(w.closed_reason, '') <> 'withdrawn'
-  and `+warningOfFamilies("w", "$1", "$6")+`
-  and (w.valid_to is null or w.valid_to > (select $2::timestamptz)) and w.valid_from <= (select $2::timestamptz)
-order by pts.ref, pts.lcd, w.id`, "text[]", "timestamptz", "text[]", "int4[]", "float8", "jsonb")
+  group by q.ref),
+pts as materialized (
+  select n.ref, p.lcd, p.geom
+  from near n
+  join tmc_locations p on p.cid = 58 and p.tabcd = 1 and p.road_number = n.ref and p.geom is not null
+    and p.geom && _st_expand(n.at, 1.01 * (select $5::float8))
+    and st_dwithin(p.geom, n.at, 1.01 * (select $5::float8))),
+held as materialized (
+  select pts.ref, pts.lcd, pts.geom, w.id, `+warningFamily("w", "$6")+` family, w.level::int level
+  from pts
+  join domains.weather_warnings w on st_intersects(w.geom, pts.geom::geometry(Point,4326))
+    and w.valid_from is not null and w.closed_at is null
+    and coalesce(w.closed_reason, '') <> 'withdrawn'
+    and `+warningOfFamilies("w", "$1", "$6")+`
+    and (w.valid_to is null or w.valid_to > (select $2::timestamptz)) and w.valid_from <= (select $2::timestamptz)),
+placed as materialized (
+  select h.ref, h.lcd, `+atJunction("h.ref", "h.geom", "(select $5::float8)")+` at
+  from (select distinct on (h.ref, h.lcd) h.ref, h.lcd, h.geom from held h order by h.ref, h.lcd) h)
+select distinct on (q.ref, q.lcd, h.id) q.ref, q.lcd, h.family, h.level
+from q
+join placed p on p.ref = q.ref and p.at = q.lcd
+join held h on h.ref = p.ref and h.lcd = p.lcd
+order by q.ref, q.lcd, h.id`, "text[]", "timestamptz", "text[]", "int4[]", "float8", "jsonb")
 
 // MotorwayCrossings reads the crossings of the motorway road (a canonical
 // reference) in its register's order, and the lamp page of every other

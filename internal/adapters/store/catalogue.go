@@ -210,6 +210,16 @@ func summaryCounts(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, families
 // the query keeps, from the same read of the situations: one row with no
 // road carries them when no road is kept.
 //
+// The register is the platform's motorway register (motorway_register_live,
+// read on its base tables): every motorway number of the LCL's German roads
+// together with the Autobahn GmbH road list. The site's motorway index and
+// sitemap list exactly these roads; Autobahn GmbH's list alone misses a road
+// only the LCL holds (the A280, viafrei-api#357). It is read once (register),
+// with the junctions of each of its roads, and the situations of its roads
+// alone (es): the count of each road's junctions was a read of its own, and
+// the situations of every other road of the country were read, matched to
+// their rules and counted for no row.
+//
 //nolint:misspell // materialized is the SQL keyword
 func motorwaysOf(name string, liveLand bool) stmt {
 	inLand := ``
@@ -219,21 +229,28 @@ func motorwaysOf(name string, liveLand bool) stmt {
                   and contract_junction_land(t.geom) = $2::text)`
 	}
 	return opaqueNamed(name, `
-with es as materialized (
+with register as materialized (
+  select g.road, sum(g.junctions)::int junctions, bool_or(g.operated) operated
+  from (select t.road_number as road, count(*) filter (where `+motorwayJunctions+`) junctions, false operated from tmc_locations t
+        where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' group by t.road_number
+        union all
+        select a.road, 0, true from autobahn_roads a where a.road ~ '^A[1-9][0-9]{0,2}$') g
+  group by g.road),
+es as materialized (
   select e.road_ref, count(*)::int as n, array_agg(distinct e.source_ref order by e.source_ref) as sources
   from `+trafficEventsOf("", "$5::timestamptz")+` e
-  where e.source_ref = any($1) and `+eventPermitted+`
+  where `+eventOfFamilies+` and `+eventPermitted+`
+    and e.road_ref = any((array(select g.road from register g))::text[])
     and e.withdrawn_at is null and e.valid_from <= $5 and (e.valid_to is null or e.valid_to > $5)
   group by e.road_ref),
 counted as (
   select coalesce(array_agg(distinct f.f order by f.f), '{}') families
-  from es join `+motorwayRegister+` r on r.road = es.road_ref cross join unnest(es.sources) f(f)),
+  from es cross join unnest(es.sources) f(f)),
 m as (
-  select r.road, jc.n junctions, coalesce(es.n, 0) situations, coalesce(es.sources, '{}') sources,
-         case when jc.n > 0 then array['bast_lcl'] else '{}'::text[] end registers,
-         case when exists (select 1 from autobahn_roads a where a.road = r.road) then 'autobahn' else 'bast_lcl' end family
-  from `+motorwayRegister+` r
-  cross join lateral (select count(*)::int n from tmc_locations t where t.road_number = r.road and `+motorwayJunctions+`) jc
+  select r.road, r.junctions, coalesce(es.n, 0) situations, coalesce(es.sources, '{}') sources,
+         case when r.junctions > 0 then array['bast_lcl'] else '{}'::text[] end registers,
+         case when r.operated then 'autobahn' else 'bast_lcl' end family
+  from register r
   left join es on es.road_ref = r.road
   where ($2::text = '' or r.road = any($6::text[])`+inLand+`)
     and ($3::text = '' or r.road = $3::text)
@@ -260,17 +277,6 @@ var roadLampMessages = opaqueNamed("api_road_lamp_messages", `select `+fmt.Sprin
 `+messagesFrom("")+`
   and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any($3) and `+roadKeyIn("e.road_ref", "$3")+`
 group by 1`, "text[]", "timestamptz", "text[]")
-
-// motorwayRegister is the platform's motorway register, aliased by the
-// caller: every motorway number of the LCL's German roads together with the
-// Autobahn GmbH road list (the platform's motorway_register_live, read on its
-// base tables). The site's motorway index and sitemap list exactly these
-// roads; Autobahn GmbH's list alone misses a road only the LCL holds (the
-// A280, viafrei-api#357).
-const motorwayRegister = `(select t.road_number as road from tmc_locations t
-   where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$'
-   union
-   select a.road from autobahn_roads a where a.road ~ '^A[1-9][0-9]{0,2}$')`
 
 // motorwayJunctions are the LCL's German motorway points with a name, the
 // junctions of a motorway page, aliased t.

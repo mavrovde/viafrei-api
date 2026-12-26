@@ -77,6 +77,15 @@ Every family that could answer needs its terms accepted first.
 Status `404` · Not found · not retryable.
 Nothing exists at this path, or the item asked for does not exist.
 
+### gone
+Status `410` · Gone · not retryable.
+The page this address named is gone: the railway station, or the charging
+site a former page address named, has been closed for longer than
+`pages.gone_after`, 14 days by default. Closed for a shorter time the
+address answers `404`, and open again it answers its page. A former address
+of a charging site that is open answers `200` with the site under its
+present address.
+
 ### feature-disabled
 Status `404` · Feature disabled · not retryable.
 The operation is switched off on this instance.

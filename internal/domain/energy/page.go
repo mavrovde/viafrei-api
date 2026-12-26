@@ -3,11 +3,24 @@ package energy
 import (
 	"errors"
 	"regexp"
+	"time"
 )
 
 // ErrNotFound is a filling station or charging site no permitted family
 // holds, or one withdrawn.
 var ErrNotFound = errors.New("energy: no such station or site")
+
+// ErrGone is the former page slug of a charging site a permitted family
+// held and has closed for longer than pages.gone_after.
+var ErrGone = errors.New("energy: the charging site is closed")
+
+// Former is the charging site a page slug named before it was retired: its
+// id, "" for a slug nobody had and for a site that is not the asker's to
+// know, and when it was closed, nil while it is open.
+type Former struct {
+	ID       string
+	ClosedAt *time.Time
+}
 
 // Address is a station's published postal address; each part nil when not
 // published.

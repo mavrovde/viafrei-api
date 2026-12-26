@@ -40,6 +40,9 @@ type Transit interface {
 	// slug, current or from before a rename, is slug; transit.ErrNotFound
 	// when none.
 	StationOfSlug(ctx context.Context, slug string) (string, error)
+	// StationClosedAt returns when the station numbered no of the given
+	// families was closed; nil when it is open or none of them holds it.
+	StationClosedAt(ctx context.Context, no string, families []string) (*time.Time, error)
 	// StationSlugs returns the page slug of each stop place of ids that
 	// DB's register of the given families holds a station of.
 	StationSlugs(ctx context.Context, stops []transit.SlugAsk, families []string) ([]transit.StationSlug, error)

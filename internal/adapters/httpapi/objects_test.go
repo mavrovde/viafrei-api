@@ -146,6 +146,7 @@ func TestChargingSiteByID(t *testing.T) {
 		t.Errorf("no plugs %s", got)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrNotFound}, nil), http.MethodGet, "/v1/charging-options/nope", bearer), 404, "not-found")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrGone}, nil), http.MethodGet, "/v1/charging-options/tanke-alt", bearer), 410, "gone")
 	if data["town"] != nil || data["nearestExit"] != nil || f.objects.gotPlaces == nil || f.objects.gotPlaces.ID != f.charging.Items[0].ID {
 		t.Fatalf("no places: %v, asked %+v", data, f.objects.gotPlaces)
 	}

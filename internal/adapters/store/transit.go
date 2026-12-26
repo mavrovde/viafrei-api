@@ -1994,6 +1994,30 @@ where s.closed_at is null and s.source_id = any((select $2::text[])::text[])
 order by (s.station_no = (select $1::text)) desc, (s.eva_no = (select $1::text)) desc, (s.source_id = 'db_stada') desc, s.station_no
 limit 1`, "text", "text[]")
 
+// stationClosedAt is when the register closed the station numbered $1, one
+// primary-key read, told to who would have read it open ($2 the families). A
+// closed station's OpenStreetMap match may be gone with it, so whether the
+// match alone decided a timetable station (stationRecord) can not be told
+// any more: every closed one is told only to the match's family.
+var stationClosedAt = named("api_station_closed_at", `
+select s.closed_at
+from db_stations s
+where s.station_no = (select $1::text) and s.closed_at is not null and s.source_id = any((select $2::text[])::text[])
+  and (s.source_id <> 'delfi_static' or '`+transit.OSMStationsFamily+`' = any((select $2::text[])::text[]))`, "text", "text[]")
+
+// StationClosedAt reads when the station numbered no was closed
+// (features.Transit); nil when it is open or no family of families holds it.
+func (s *Store) StationClosedAt(ctx context.Context, no string, families []string) (*time.Time, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (*time.Time, error) {
+		var at *time.Time
+		err := runRow(ctx, tx, stationClosedAt, no, families).Scan(&at)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = nil // open, or not held by these families: an answer
+		}
+		return at, err
+	})
+}
+
 // StationRecord reads DB's register row of the station id names
 // (features.Transit); transit.ErrNotFound when none.
 func (s *Store) StationRecord(ctx context.Context, id string, families []string) (transit.StationRecord, error) {

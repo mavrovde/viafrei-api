@@ -372,6 +372,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.StationOfSlug(ctx, slug)
 			return err
 		},
+		"StationClosedAt": func(ctx context.Context, s *store.Store) error {
+			_, err := s.StationClosedAt(ctx, "99001", every)
+			return err
+		},
 		"Station slugs": func(ctx context.Context, s *store.Store) error {
 			// a stop of no register station with a name and a point, so the
 			// read runs to the near named stations
@@ -457,6 +461,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			if errors.Is(err, places.ErrNotFound) {
 				return nil
 			}
+			return err
+		},
+		"FormerChargingSite": func(ctx context.Context, s *store.Store) error {
+			_, err := s.FormerChargingSite(ctx, "no-such-page", every)
 			return err
 		},
 		"FuelStationOfSlug": func(ctx context.Context, s *store.Store) error {

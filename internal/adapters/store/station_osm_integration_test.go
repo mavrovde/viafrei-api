@@ -49,3 +49,51 @@ func TestAStationTheOSMMatchDecidedIsMarked(t *testing.T) {
 		}
 	}
 }
+
+// TestAClosedStationSaysWhenItClosedToWhoReadItOpen: the closing time of a
+// closed station is told to the families that would have read it open, by
+// its register number alone: not one of another family, nor one of the
+// timetable without the OpenStreetMap match's family, whether its match is
+// still held or gone with it; an open station, one open again and a number
+// nobody has tell none.
+func TestAClosedStationSaysWhenItClosedToWhoReadItOpen(t *testing.T) {
+	var rows []string
+	rows = append(rows, regStation("0000021", "db_stada", "de:99999:21", "vfc-a", false)...)
+	rows = append(rows, regStation("de:99999:22", "delfi_static", "de:99999:22", "vfc-b", false)...)
+	rows = append(rows, regStation("de:99999:23", "delfi_static", "de:99999:23", "vfc-c", false)...)
+	rows = append(rows, metroMatch("de:99999:22", 22, true),
+		`update public.db_stations set closed_at = '2026-01-02T03:04:05Z' where station_no in ('0000021', 'de:99999:22')`)
+	st, pdb := private(t, rows...)
+	with := []string{"db_stada", "delfi_static", transit.OSMStationsFamily}
+	without := []string{"db_stada", "delfi_static"}
+	when := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	ask := func(no string, fams []string, closed bool) {
+		t.Helper()
+		at, err := st.StationClosedAt(bounded(t), no, fams)
+		if err != nil || (at != nil) != closed || (closed && !at.Equal(when)) {
+			t.Errorf("%s of %v: closed %v, %v; want closed %v", no, fams, at, err, closed)
+		}
+	}
+	ask("0000021", without, true)
+	ask("0000021", []string{"delfi_static"}, false)
+	ask("de:99999:22", with, true)
+	ask("de:99999:22", without, false)
+	ownerExec(t, pdb, `delete from public.station_metro_osm where dhid = 'de:99999:22'`)
+	ask("de:99999:22", with, true)
+	ask("de:99999:22", without, false)
+	ask("de:99999:23", with, false)
+	ask("nobody", with, false)
+	ask("vfc-a", with, false)
+	// Its slug still names it, and it has no record until it is open again.
+	if no, err := st.StationOfSlug(bounded(t), "vfc-a"); err != nil || no != "0000021" {
+		t.Errorf("the slug names %q, %v", no, err)
+	}
+	if _, err := st.StationRecord(bounded(t), "0000021", with); !errors.Is(err, transit.ErrNotFound) {
+		t.Errorf("closed: %v", err)
+	}
+	ownerExec(t, pdb, `update public.db_stations set closed_at = null where station_no = '0000021'`)
+	ask("0000021", with, false)
+	if r, err := st.StationRecord(bounded(t), "0000021", with); err != nil || r.StationNo != "0000021" {
+		t.Errorf("open again: %+v %v", r, err)
+	}
+}

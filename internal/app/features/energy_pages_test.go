@@ -146,6 +146,73 @@ func TestChargingSiteByIDReadsOneSite(t *testing.T) {
 	}
 }
 
+// TestAFormerChargingSlugAnswersItsSiteOrIsGone: a slug no site carries now
+// is looked up among the retired ones, of the families the key may read. Its
+// site is answered with the slug it has now; closed for longer than
+// pages.gone_after it is gone, closed for a shorter time, with no page now,
+// or a slug nobody had, not found. A present slug and an id never ask, and a
+// failed read surfaces.
+func TestAFormerChargingSlugAnswersItsSiteOrIsGone(t *testing.T) {
+	const after = 14 * 24 * time.Hour
+	present := "new-street-1"
+	site := key("commercial", append(slices.Clone(allScopes), access.ScopeSite), everything...)
+	plain := key("commercial", allScopes, everything...)
+	ago := func(d time.Duration) *time.Time { t := now.Add(-d); return &t }
+	open := energy.Site{ID: "e1:s1", Family: "e1", Slug: &present}
+	bare := energy.Site{ID: "e1:s1", Family: "e1"}
+	past := func(at *time.Time) map[string]energy.Former {
+		return map[string]energy.Former{"old-street-1": {ID: "e1:s1", ClosedAt: at}}
+	}
+	ask := func(f *fake, k access.Record, id string) (features.Answer[energy.Site], error) {
+		s := features.New(features.Repositories{Register: f, Charging: f}, features.Settings{Language: "en", GoneAfter: after}, func() time.Time { return now })
+		return s.ChargingSite(context.Background(), k, id, time.Hour)
+	}
+	for name, c := range map[string]struct {
+		f    *fake
+		key  access.Record
+		want error
+	}{
+		"open":                     {&fake{sites: []energy.Site{open}, formers: past(nil)}, site, nil},
+		"open, a key of no slugs":  {&fake{sites: []energy.Site{bare}, formers: past(nil)}, plain, nil},
+		"open, with no page":       {&fake{sites: []energy.Site{bare}, formers: past(nil)}, site, energy.ErrNotFound},
+		"closed longer":            {&fake{formers: past(ago(after + time.Second))}, site, energy.ErrGone},
+		"closed exactly as long":   {&fake{formers: past(ago(after))}, site, energy.ErrNotFound},
+		"closed, its place's open": {&fake{sites: []energy.Site{open}, formers: past(ago(2 * after))}, site, nil},
+		"nobody's, or not theirs":  {&fake{}, site, energy.ErrNotFound},
+		"a failed read":            {&fake{formerErr: errStore}, site, errStore},
+		"the site's read fails":    {&fake{formers: past(nil), chErr: errStore}, site, errStore},
+	} {
+		a, err := ask(c.f, c.key, "old-street-1")
+		if !errors.Is(err, c.want) || !slices.Equal(c.f.formerAsked, []string{"old-street-1"}) || !slices.Contains(c.f.formerFams, "e1") {
+			t.Errorf("%s: %v, want %v; asked %v of %v", name, err, c.want, c.f.formerAsked, c.f.formerFams)
+		}
+		if c.want == nil && (len(a.Items) != 1 || a.Items[0].ID != "e1:s1") {
+			t.Errorf("%s: %+v", name, a.Items)
+		}
+	}
+	f := &fake{sites: []energy.Site{open}, slugs: map[string]string{present: "e1:s1"}}
+	for _, id := range []string{present, "e1:s1"} {
+		if _, err := ask(f, site, id); err != nil || f.formerAsked != nil {
+			t.Errorf("%s: %v, asked %v", id, err, f.formerAsked)
+		}
+	}
+	// Only the energy families the key may read are asked of; with none, the
+	// slug is as one nobody had and nothing is asked.
+	f = &fake{formers: past(ago(2 * after))}
+	if _, err := ask(f, site, "old-street-1"); !errors.Is(err, energy.ErrGone) || !slices.Equal(f.formerFams, f.gotFamilies) || len(f.gotFamilies) == 0 {
+		t.Errorf("asked of %v, the open read of %v: %v", f.formerFams, f.gotFamilies, err)
+	}
+	f = &fake{formers: past(ago(2 * after))}
+	if _, err := ask(f, key("commercial", allScopes, "p1"), "old-street-1"); !errors.Is(err, energy.ErrNotFound) || f.formerAsked != nil {
+		t.Errorf("a key of no energy family: %v, asked %v", err, f.formerAsked)
+	}
+	// A present slug whose site is not given is not found and asks no more.
+	f = &fake{slugs: map[string]string{present: "e1:s1"}}
+	if _, err := ask(f, site, present); !errors.Is(err, energy.ErrNotFound) || f.formerAsked != nil {
+		t.Errorf("a present slug of no site: %v, asked %v", err, f.formerAsked)
+	}
+}
+
 func TestAChargingSitesPageNamesItsTownAndNearestExit(t *testing.T) {
 	ctx := context.Background()
 	slug, no := "koeln", "25"

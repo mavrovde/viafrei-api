@@ -76,6 +76,11 @@ type trFake struct {
 	surveyErr   error
 	gotDHIDs    []string
 	gotSurFams  []string
+	// closedAt is when StationClosedAt says the station closed.
+	closedAt    *time.Time
+	closedErr   error
+	closedAsked []string
+	closedFams  []string
 }
 
 func (f *trFake) StationRecord(_ context.Context, id string, _ []string) (transit.StationRecord, error) {
@@ -93,6 +98,12 @@ func (f *trFake) StationOfSlug(_ context.Context, slug string) (string, error) {
 		return no, nil
 	}
 	return "", transit.ErrNotFound
+}
+
+func (f *trFake) StationClosedAt(_ context.Context, no string, fams []string) (*time.Time, error) {
+	f.closedAsked = append(f.closedAsked, no)
+	f.closedFams = fams
+	return f.closedAt, f.closedErr
 }
 
 func (f *trFake) StationSlugs(_ context.Context, stops []transit.SlugAsk, fams []string) ([]transit.StationSlug, error) {

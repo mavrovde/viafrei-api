@@ -51,6 +51,11 @@ type fake struct {
 	gotCarRoad                           string
 	gotCarFams                           []string
 	regErr, provErr, chErr, pkErr, plErr error
+	// formers are what FormerChargingSite says a retired slug named.
+	formers     map[string]energy.Former
+	formerErr   error
+	formerAsked []string
+	formerFams  []string
 	// slugs are the site ids of ChargingSiteOfSlug; slugErr fails it;
 	// gotSiteID is the site id ChargingNear was asked.
 	slugs   map[string]string
@@ -237,6 +242,12 @@ func (f *fake) ChargingInRadius(_ context.Context, q energy.Query, fams []string
 
 func (f *fake) ChargingSiteOfSlug(_ context.Context, slug string) (string, error) {
 	return f.slugs[slug], f.slugErr
+}
+
+func (f *fake) FormerChargingSite(_ context.Context, slug string, fams []string) (energy.Former, error) {
+	f.formerAsked = append(f.formerAsked, slug)
+	f.formerFams = fams
+	return f.formers[slug], f.formerErr
 }
 
 func (f *fake) ChargingSiteContext(_ context.Context, _ geo.Point, towns, exits []string) ([]energy.TownCandidate, *energy.SiteExit, error) {

@@ -333,6 +333,14 @@ union all select '99999999'`)
 	"api_fuel_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'fuel' order by c.slug limit 3)
 union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
 union all select 'none', ''`),
+	// The planted closed station, an open one and none; every family and none.
+	"api_station_closed_at": casesOf(`select n.n, f.f from (select '0000031' n union all select 'none'
+  union all (select s.station_no from public.db_stations s where s.closed_at is null order by s.station_no limit 1)) n
+  cross join (values (` + platformlessFamilies + `), ('{}'::text[])) f(f)`),
+	// The planted former addresses, of a closed site and of an open one, and
+	// one nobody had; the planted sites' family and none.
+	"api_charging_slug_former": casesOf(`select s.s, f.f from (values ('vf-was-closed'), ('vf-was-open'), ('none')) s(s)
+  cross join (values ('{vf_retired}'::text[]), ('{}'::text[])) f(f)`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
 	// An exit's summary row: a road with a row, one without.
@@ -643,6 +651,20 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_town_slugs": func(t *testing.T) string {
 		_, pdb := private(t)
 		ownerExec(t, pdb, `insert into public.place_slugs (ags, slug, name, assigned_at) values ('99000021', 'vfr-fuel-town', 'x', now())`)
+		return pdb.ReaderURL
+	},
+	// A station the register closed.
+	"api_station_closed_at": func(t *testing.T) string {
+		_, pdb := private(t, regStation("0000031", "db_stada", "de:99999:31", "vfc-plan", true)...)
+		return pdb.ReaderURL
+	},
+	// Former addresses of a closed charging site and of an open one.
+	"api_charging_slug_former": func(t *testing.T) string {
+		_, pdb := private(t,
+			`insert into public.charging_sites (source_feed, site_id, name, geom, closed_at) values
+  ('vf_retired', 'closed', 'x', 'SRID=4326;POINT(10.01 53.5)', now()), ('vf_retired', 'open', 'x', 'SRID=4326;POINT(10.02 53.5)', null)`,
+			`insert into public.energy_page_slug_history (kind, slug, source_feed, item_id, retired_at)
+select 'charging', 'vf-was-' || v, 'vf_retired', v, now() from unnest(array['closed', 'open']) v`)
 		return pdb.ReaderURL
 	},
 	// The statement statistics on a copy no other test reads, so the

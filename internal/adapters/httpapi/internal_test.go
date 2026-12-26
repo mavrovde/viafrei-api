@@ -107,6 +107,15 @@ func TestProblemImplementsHumaErrors(t *testing.T) {
 	}
 }
 
+// TestANotFoundWithARetryKeepsBothHeaders: the problem's Retry-After stands
+// beside its Cache-Control, never in its place.
+func TestANotFoundWithARetryKeepsBothHeaders(t *testing.T) {
+	h := newProblem(context.Background(), SlugNotFound, "x", 3).GetHeaders()
+	if h.Get("Cache-Control") != noStore || h.Get("Retry-After") != "3" {
+		t.Fatalf("headers = %v", h)
+	}
+}
+
 func TestUnknownSlugIsInternal(t *testing.T) {
 	req.Covers(t, "ERR-001")
 	if p := newProblem(context.Background(), "no-such-slug", "x", 0); p.Status != http.StatusInternalServerError || !strings.HasSuffix(p.Type, "/internal") {

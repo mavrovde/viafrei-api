@@ -391,6 +391,10 @@ func TestStationRecordAndAlerts(t *testing.T) {
 	if _, err := st.StationRecord(bounded(t), "99001", []string{"x"}); !errors.Is(err, transit.ErrNotFound) {
 		t.Errorf("another family: %v", err)
 	}
+	// An open station has no closing time.
+	if at, err := st.StationClosedAt(bounded(t), "99001", fams); err != nil || at != nil {
+		t.Errorf("an open station closed at %v, %v", at, err)
+	}
 	// A page slug names its station, the one it had before a rename too; a
 	// slug no station has had names none, of any case or shape.
 	for slug, want := range map[string]string{"teststadt-hbf": "99001", "teststadt-alt": "99001", "teststadt": "", "Teststadt-hbf": "", "99001": ""} {

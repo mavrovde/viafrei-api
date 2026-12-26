@@ -191,28 +191,47 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 // ChargingSite answers one charging site by its id for key, with its points
 // and their last reported availability (the site's own page). An id
 // without a colon is a page slug: it answers the site its place's page
-// stands for (ChargingSiteOfSlug), whose slug the answer carries. A family
-// the key may not read makes it not found.
+// stands for (ChargingSiteOfSlug), whose slug the answer carries. A slug no
+// site carries now is looked up among the retired ones (FormerChargingSite):
+// its site is answered under its present slug, or is energy.ErrGone once it
+// has been closed for long enough (gone). A family the key may not read makes
+// it not found.
 func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (Answer[energy.Site], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	if !strings.Contains(id, ":") {
-		if id, err = s.repos.Charging.ChargingSiteOfSlug(ctx, id); err != nil {
+	var past energy.Former
+	if slug := id; !strings.Contains(slug, ":") {
+		if id, err = s.repos.Charging.ChargingSiteOfSlug(ctx, slug); err != nil {
 			return Answer[energy.Site]{}, err
 		}
 		if id == "" {
-			return Answer[energy.Site]{}, energy.ErrNotFound
+			permitted, _, err := gate.Answer(access.Answering(reg, "energy"))
+			if err != nil {
+				// a key that may read no site is told of none: not found,
+				// as for a slug nobody had, not refused
+				return Answer[energy.Site]{}, energy.ErrNotFound
+			}
+			if past, err = s.repos.Charging.FormerChargingSite(ctx, slug, permitted); err != nil {
+				return Answer[energy.Site]{}, err
+			}
+			if id = past.ID; id == "" {
+				return Answer[energy.Site]{}, energy.ErrNotFound
+			}
 		}
 	}
-	a, err := s.charging(ctx, reg, gate, energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge},
-		PageSlugs: key.Plan.Has(access.ScopeSite)})
-	if err == nil && len(a.Items) == 0 {
-		err = energy.ErrNotFound
-	}
+	q := energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge}, PageSlugs: key.Plan.Has(access.ScopeSite)}
+	a, err := s.charging(ctx, reg, gate, q)
 	if err != nil {
 		return Answer[energy.Site]{}, err
+	}
+	switch {
+	case len(a.Items) == 0 && s.gone(past.ClosedAt, s.now()):
+		return Answer[energy.Site]{}, energy.ErrGone
+	case len(a.Items) == 0, past.ID != "" && q.PageSlugs && a.Items[0].Slug == nil:
+		// none, or a former address of a site with no page
+		return Answer[energy.Site]{}, energy.ErrNotFound
 	}
 	a.HasMore, a.Partial = false, false
 	return a, nil

@@ -1109,8 +1109,8 @@ func chargingPlaceRecord(feed, geom, self string) string {
 // key is $2 (a keyed address, its operator or street since renamed; "" for
 // none). Two records under one key answer both, and the caller names
 // neither. The record answered is its place's (chargingPageSlug's record).
-// A retired slug without a key is not read: the API's role may not read
-// the slug history.
+// A retired slug is not read here but by chargingSlugFormer, once this names
+// no site.
 var chargingSlugOwner = named("api_charging_slug_owner", `
 with owner as (
   select c.source_feed, c.item_id from energy_page_slugs c where c.kind = 'charging' and c.slug = $1::text),
@@ -1124,6 +1124,35 @@ found as (select o.source_feed, o.item_id from owner o union all select k.source
 select f.source_feed, coalesce((select `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`
                                   from charging_sites s where s.source_feed = f.source_feed and s.site_id = f.item_id), f.item_id)
 from found f`, "text", "text")
+
+// chargingSlugFormer is the record the retired charging page slug $1 named
+// (one primary-key read of the slug history, then of its site): its place's
+// record, as chargingSlugOwner answers it, and when the site was closed. A
+// site the reads of the families $2 would not give open, by its source's rule
+// or its own terms (chargingSiteRows), is no row, as a slug nobody had.
+var chargingSlugFormer = named("api_charging_slug_former", `
+select s.source_feed || ':' || `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`, coalesce(s.closed_at, s.deleted_at)
+from energy_page_slug_history h
+join charging_sites s on s.source_feed = h.source_feed and s.site_id = h.item_id
+where h.kind = 'charging' and h.slug = $1::text
+  and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true
+  and s.source_feed = any((select $2::text[])::text[]) and `+sourceRuled("s.source_feed"), "text", "text[]")
+
+// FormerChargingSite is the charging site slug named before it was retired
+// (features.Charging, chargingSlugFormer).
+func (s *Store) FormerChargingSite(ctx context.Context, slug string, families []string) (energy.Former, error) {
+	if !energy.IsPageSlug(slug) {
+		return energy.Former{}, nil
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (energy.Former, error) {
+		var v energy.Former
+		err := runRow(ctx, tx, chargingSlugFormer, slug, families).Scan(&v.ID, &v.ClosedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = nil // a slug nobody had, or not theirs to know: an answer
+		}
+		return v, err
+	})
+}
 
 // chargeFamilies is the families $3 that may be shown, as every charging
 // read's filters take them; chargeFamiliesOnce is the same array read from

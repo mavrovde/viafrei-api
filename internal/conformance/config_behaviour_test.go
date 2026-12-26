@@ -600,6 +600,9 @@ func behaviours() map[string]behaviour {
 		"transit.page_board_limit": {"200", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PageBoardLimit)
 		}},
+		"pages.gone_after": {"48h", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).GoneAfter)
+		}},
 		"parking.coverage_scan": {"50", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).CoverageScan)
 		}},

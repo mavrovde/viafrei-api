@@ -126,8 +126,8 @@ that states nothing now may say something, and a departure enters the window
 with the clock.
 
 A source's own facts (`source_facts`: whether it may be shown, to whom, for
-which uses) are part of the register's fingerprint and of the probe that
-decides whether it is read again, so a source held back ends every answer
+which uses, in which domain and with which notes) are part of the register's
+fingerprint and of the probe that decides whether it is read again, so a source held back ends every answer
 read before, of every operation.
 
 The versions and the register fingerprint are read in one snapshot,

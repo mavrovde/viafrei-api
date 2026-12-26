@@ -99,20 +99,51 @@ else is denied:
    plan, for any other key or beside another name, `*` is the name of no
    family and grants nothing;
 5. the plan's use class (`consumer`, `non_commercial`, `commercial`) is one
-   the family's terms permit. The terms are the source register's and those
-   the source's own configuration states in the database (`source_facts`):
-   either alone is enough, where they differ the stricter one is applied and
-   the difference is logged, and a family with neither permits no use;
+   the family's terms permit: those the source's own configuration states in
+   the database (`source_facts`), else those of the source register. A family
+   with neither permits no use ([below](#what-a-sources-settings-decide));
 6. when the terms require acceptance, the request accepted the current terms
    (`accept_terms`, the family's terms gate such as `sid-terms-1`). Acceptance
    is never a property of the key (owner decision 2026-11-16): the caller's
    end user accepts the terms, and each request says so; see
    [attribution](attribution.md).
 
+### What a source's settings decide
+
+A source's settings are its row of `source_facts`, written by whatever reads
+the source. A change of them changes the answers without a release of the API
+or of the database; the source register and the name patterns stand for a
+source that has none.
+
+| Fact | Decides | Without it |
+|---|---|---|
+| `topic` | the domain the source answers for: any of `accessibility` (lifts, escalators, step-free stops), `energy`, `parking`, `places`, `roads`, `transit`, `weather`, `rules`, `service` | the first pattern of `contract_source_domains` its key matches |
+| `licence.use_classes` | the uses it may be given for | the register's, for a source without facts |
+| `licence.credit` | the credit line | the register's |
+| `licence.changes` | the statement that the data was changed | the register's |
+| `notes` | the notes shown word for word, each `{"kind": "condition" or "purpose", "lang": "de", "body": "…"}` | the register's note of that kind in that language, so a note the settings leave out is still shown |
+
+- `accessibility` is a part of `transit`: a source of the topic `transit`
+  whose key matches the pattern of `accessibility` stays there. Any other
+  topic that is a domain counts before the pattern.
+- A topic that is no domain holds a source without a register row; one with a
+  row is answered under its pattern's domain.
+- Of every other term (audience, class, hold, terms gate, share-alike, no
+  redistribution) that both the settings and the register or its rule state,
+  the stricter one is applied, and what a source rule holds back stays held
+  whatever the settings say.
+- A source whose settings lack a topic, the use classes or the list of notes,
+  or state one in another form, a note without its language or text among
+  them, is held.
+
+The log names each source whose settings and register row differ and in what,
+and, once for each version of the register, the sources that have neither a
+topic that is a domain nor a pattern but the last, which every key matches.
+
 A figure of a family whose terms a person must accept is given only beside
-its register notes: when the register states no condition note or no purpose
-note for the family, a parking answer gives no report of it (no state, no
-percentage), does not credit it, and says that a source's data is unavailable
+its notes: when neither its settings nor the register state a condition note
+or a purpose note for the family, a parking
+answer gives no report of it (no state, no percentage), does not credit it, and says that a source's data is unavailable
 because a register note is missing, which is neither "no data" nor a source
 switched off (data steward 2026-12-22). The condition note is read in the
 answer's language. The purpose note is the provider's own German clause: it

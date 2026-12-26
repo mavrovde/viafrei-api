@@ -282,8 +282,9 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 // TestASourceIsReadByItsOwnFacts: a source known by its facts alone (no
 // register row, named nowhere in the code) has the terms and the domain they
 // state; one that is held, for own keys, or without facts is not opened by
-// a plan of every source. A source with a register row too has the stricter
-// terms of the two, and the log says which differ.
+// a plan of every source. A source with a register row too has the uses of
+// its facts and else the stricter terms of the two, and the log says which
+// differ.
 func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 	store.UnknownToThePlatform(t)
 	req.Covers(t, "SEC-030")
@@ -448,15 +449,15 @@ func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 				values = append(values, "null")
 			}
 		}
-		// Restricting for a source without a register row alone: the row
-		// holds its notes, and its domain has a pattern.
-		if f.Path == "notes" || f.Path == "topic" {
+		// Restricting for a source without a register row alone: any other is
+		// answered under its pattern's domain.
+		if f.Path == "topic" {
 			alone[f.Path] = values
 		} else {
 			restricting[f.Path] = values
 		}
 	}
-	if len(also) > 0 || len(restricting) < 11 || len(alone) != 2 || len(stated) == 0 {
+	if len(also) > 0 || len(restricting) < 12 || len(alone) != 1 || len(stated) == 0 {
 		t.Fatalf("the walk covers %d restricting facts, %d alone, %d stated; of no fact: %v", len(restricting), len(alone), len(stated), also)
 	}
 

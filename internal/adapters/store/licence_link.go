@@ -17,8 +17,9 @@ import (
 // licence_texts), not hidden here.
 
 // The family's domain and attribution text are read as nullable for the same
-// reason: the domain is the first contract_source_domains pattern its key
-// matches (none when the register's patterns leave the key out), and the
+// reason: the domain is its topic, else that of the first
+// contract_source_domains pattern its key matches (sourceDomain; none when the
+// patterns leave the key out), and the
 // attribution text is its register row's, else its source catalogue row's, both
 // nullable. Such a family is answered with the field empty, and every read
 // of it says so at warn, one line per missing field.
@@ -38,11 +39,12 @@ func (s *Store) warnGaps(read string, v access.Source) {
 	}
 }
 
-// warnNoDomain logs family at warn when no contract_source_domains pattern
-// gave it a domain, with the read that found it.
+// warnNoDomain logs family at warn when neither its topic nor a
+// contract_source_domains pattern gave it a domain, with the read that found
+// it.
 func (s *Store) warnNoDomain(read, family, domain string) {
 	if domain == "" {
-		s.log.Warn("store: a family has no domain (no contract_source_domains pattern matches its key); it is answered under none",
+		s.log.Warn("store: a family has no domain (its facts state no topic that is one and no contract_source_domains pattern matches its key); it is answered under none",
 			slog.String("read", read), slog.String("family", family))
 	}
 }

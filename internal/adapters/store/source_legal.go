@@ -12,14 +12,15 @@ import (
 // beside their credit (provenance.Legal): the names the source's own facts
 // give, else none (the register row holds no clean name); the licence text's
 // link and what it leads to, by the licence of the register row, else of the
-// facts; and the notes to be shown word for word, in every language.
+// facts; and the source's notes (notesRows), to be shown word for word, in
+// every language.
 var sourceLegalRead = named("api_source_legal", `
 select s.source_ref, `+factTextOf("name")+`, `+factTextOf("publisher")+`,
        case when t.url_kind = 'licence_text' then t.url end, t.url_kind,
-       coalesce(nullif(g.changes_statement, ''), nullif(`+factTextOf("licence,changes")+`, '')),
+       `+statedChanges+`,
        coalesce(g.no_redistribution, false) or `+factIs("licence,no_redistribution", "true")+`, g.verified_on::timestamptz,
        coalesce((select jsonb_agg(jsonb_build_object('Kind', n.note_kind, 'Lang', n.lang, 'Body', n.body) order by n.note_kind, n.lang)
-                   from source_register_notes n where n.source_id = s.register_id and n.note_kind in ('condition', 'purpose')), '[]')
+                   from `+notesRows("s.register_id", factOf("x", "notes"))+` n), '[]')
 from contract_sources s
 left join source_register g on g.source_id = s.register_id
 left join public.source_facts x on x.source_id = s.source_ref

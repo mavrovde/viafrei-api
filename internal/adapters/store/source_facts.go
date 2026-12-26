@@ -22,6 +22,13 @@ type factField struct{ path, stated string }
 const (
 	factFlag = `jsonb_typeof(v) = 'boolean'`
 	factText = `jsonb_typeof(v) in ('null', 'string')`
+
+	// factNotesForm is a list of notes, each an object with its kind (the
+	// register's two), its language and its text: a note that cannot be told
+	// holds its source, as an answer without it would break the source's terms.
+	factNotesForm = `jsonb_typeof(v) = 'array' and not jsonb_path_exists(v, '$[*] ? (!(@.type() == "object")
+                 || !(@.kind == "condition" || @.kind == "purpose") || !(@.lang.type() == "string") || !(@.body.type() == "string")
+                 || @.body like_regex "^\\s*$")')`
 )
 
 var factFields = []factField{
@@ -36,7 +43,7 @@ var factFields = []factField{
 	{"licence,no_redistribution", factFlag},
 	{"licence,share_alike", factFlag},
 	{"licence,share_alike_database", factFlag},
-	{"notes", `jsonb_typeof(v) = 'array'`},
+	{"notes", factNotesForm},
 	{"topic", `jsonb_typeof(v) = 'string'`},
 	{"licence,url", ""},
 	{"licence,changes", ""},
@@ -82,16 +89,21 @@ func factUnclear() string {
 // The terms the facts of a source state (x, its source_facts row or nulls):
 // it is held when they do not say that it is shown, give it a hold, a
 // restriction of its origin or the class withhold, or leave a restricting
-// fact unclear, and, without a register row (g), which holds the notes an
-// answer states, when they state a note; it is for ViaFrei's own keys when
-// they say so or that it may not be passed on; and for consumers alone when
-// they give it a class of its own or say that no other answer may state it.
+// fact unclear; it is for ViaFrei's own keys when they say so or that it may
+// not be passed on; and for consumers alone when they give it a class of its
+// own or say that no other answer may state it.
 var (
-	// factDomain is whether the domain d is the topic the facts of a source
-	// without a register row state: it answers for that domain, whatever its
-	// name looks like. One whose topic is no domain is held.
-	factDomain   = `(g.source_id is null and coalesce(` + factTextOf("topic") + ` = d.domain, false))`
-	factNoDomain = `(x.source_id is not null and g.source_id is null and ` + factTextOf("topic") + ` is distinct from d.domain)`
+	// factNoDomain is a source without a register row whose topic (domainJoins)
+	// is no domain: it is held.
+	factNoDomain = `(x.source_id is not null and g.source_id is null and t.domain is null)`
+
+	// statedUses are the use classes of the source x, g: its facts' where it
+	// has facts, else its register row's.
+	statedUses = `case when x.source_id is null then coalesce(g.use_classes, '{}') else ` + factUses + ` end`
+
+	// statedChanges is the statement that the data was changed: the facts',
+	// else the register row's.
+	statedChanges = `coalesce(nullif(btrim(` + factTextOf("licence,changes") + `), ''), nullif(g.changes_statement, ''))`
 
 	factUses = `array(select f.u from jsonb_array_elements_text(case when jsonb_typeof(` + factOf("x", "licence,use_classes") + `) = 'array' then ` +
 		factOf("x", "licence,use_classes") + ` else '[]' end) f(u))`
@@ -109,9 +121,40 @@ var (
               when ` + factTextOf("display,hold_reason") + ` is not null then ` + factTextOf("display,hold_reason") + `
               when not ` + factIs("display,shown", "true") + ` then 'not_shown'
               when ` + factIs("display,class", `"withhold"`) + ` then 'withheld'
-              when ` + factOrigin + ` then 'origin_restricted'
-              when g.source_id is null and not ` + factIs("notes", "[]") + ` then 'notes_unread' end`
+              when ` + factOrigin + ` then 'origin_restricted' end`
 )
+
+// The domain of a source, the area of the answers it is read for: its topic,
+// which its facts state and which may be any domain of
+// contract_source_domains, accessibility (lifts, escalators, step-free stops)
+// among them; else that of the first pattern its key matches (p), for a source
+// without facts. One topic is no statement against a pattern: accessibility
+// is a part of transit, and a source of that topic whose key says
+// accessibility stays there.
+//
+// domainJoins join p and the topic's own domain (t) to the source s and its
+// facts x, sourceDomain is the domain, and domainUnstated whether nothing but
+// the last pattern, which every key matches, gave it one.
+var (
+	domainJoins = `
+  left join lateral (select d.domain, d.priority = (select max(l.priority) from contract_source_domains l) is_last
+                       from contract_source_domains d where s.source_ref ~ d.pattern order by d.priority limit 1) p on true
+  left join lateral (select d.domain from contract_source_domains d where d.domain = ` + factTextOf("topic") + ` limit 1) t on true`
+	sourceDomain   = `case when t.domain = 'transit' and p.domain = 'accessibility' then p.domain else coalesce(t.domain, p.domain) end`
+	domainUnstated = `(t.domain is null and coalesce(p.is_last, false))`
+)
+
+// notesRows are the notes of a source as rows (note_kind, lang, body): those
+// its facts state (notes, an expression), and of its register row id each
+// whose kind the facts do not state in its language, so a note is told once
+// and none is lost to facts that say nothing of it.
+func notesRows(id, notes string) string {
+	return `(select f.n ->> 'kind' note_kind, f.n ->> 'lang' lang, f.n ->> 'body' body
+             from jsonb_array_elements(case when jsonb_typeof(` + notes + `) = 'array' then ` + notes + ` else '[]' end) f(n)
+            union all
+            select r.note_kind, r.lang, r.body from source_register_notes r
+             where r.source_id = ` + id + ` and not coalesce(` + notes + ` @> jsonb_build_array(jsonb_build_object('kind', r.note_kind, 'lang', r.lang)), false))`
+}
 
 // factsVersions says, of every source, whether the facts answers rest on are
 // the ones read before: a hash of the groups factFields lies in. factsDigest

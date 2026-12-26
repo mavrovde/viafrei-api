@@ -54,15 +54,16 @@ func noteKept(lang string) string {
 	return `(n.lang = (select ` + lang + `) and n.note_kind <> 'purpose' or n.lang = 'de' and n.note_kind = 'purpose')`
 }
 
-// noteArrays are the kinds and the texts of family s's register notes for
+// noteArrays are the kinds and the texts of family s's notes (notesRows) for
 // an answer in lang (noteKept), as two arrays in the same order: by the id
-// src holds, as the view of the sources read again for each family was half
-// of the statement.
+// and the facts' notes src holds, as the view of the sources read again for
+// each family was half of the statement.
 func noteArrays(lang string) string {
-	return `array(select n.note_kind from source_register_notes n
-             where n.source_id = s.register_id and ` + noteKept(lang) + ` order by n.note_kind, n.body),
-       array(select n.body from source_register_notes n
-             where n.source_id = s.register_id and ` + noteKept(lang) + ` order by n.note_kind, n.body)`
+	notes := notesRows("s.register_id", "s.fact_notes")
+	return `array(select n.note_kind from ` + notes + ` n
+             where ` + noteKept(lang) + ` order by n.note_kind, n.body),
+       array(select n.body from ` + notes + ` n
+             where ` + noteKept(lang) + ` order by n.note_kind, n.body)`
 }
 
 // provenanceRead is the provenance of the families $1, the notes in $2.

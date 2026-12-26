@@ -84,7 +84,8 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 // the list of the kinds, so no box.
 // A row in its box is looked at on the plane before it is measured on the
 // ellipsoid: a cycle route of 30 000 points whose box holds the point passes
-// far from it, and its distance took 40 ms. The plane's reach is a hundredth
+// far from it, and its distance took 40 ms. A point is measured at once: that
+// costs no more than the look. The plane's reach is a hundredth
 // and 50 metres longer, and for a row past that whose lines may bend farther
 // away from the plane's (planeBendM), as much as they may. The sources are asked
 // once whether they are open and checked, not once a row. The rows are
@@ -114,7 +115,8 @@ func roadContextSQL(outer, inner, where string) string {
      and ` + found + `
      and (w.source_feed = any((select f.keys from sources f)::text[])) is true
      and (w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[array_position((select $3::text[]), w.kind)]) is true
-     and case when st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + 50)` + degree + `) then true
+     and case when st_geometrytype(w.geom) = 'ST_Point' then true
+              when st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + 50)` + degree + `) then true
               when ` + planeBendM("w.geom") + ` <= 50 then false
               else st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + ` + planeBendM("w.geom") + `)` + degree + `) end
      and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))

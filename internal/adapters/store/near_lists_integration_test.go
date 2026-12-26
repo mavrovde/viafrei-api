@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -49,26 +50,28 @@ func TestTheSituationsNearAreTheSameFromTheKeptSweeps(t *testing.T) {
 	kept, _ := nearKept(t, cp)
 	now, fams, rows, empty := time.Now(), roads.Families{Roads: every(t)}, 0, 0
 	for _, radius := range []int{1200, 5000, 20000} {
-		for i := range 16 {
-			// Northwards from a row of the seed, to three times the radius.
-			q := roads.AreaQuery{At: geo.Point{Lat: 47.6 + float64(i)*float64(radius)/111195/5, Lon: 7.7}, RadiusM: radius,
-				Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 50}
-			want, err := st.SituationsNear(bounded(t), q, fams, now)
-			if err != nil {
-				t.Fatal(err)
+		t.Run(fmt.Sprintf("within %d m", radius), func(t *testing.T) {
+			for i := range 16 {
+				// Northwards from a row of the seed, to three times the radius.
+				q := roads.AreaQuery{At: geo.Point{Lat: 47.6 + float64(i)*float64(radius)/111195/5, Lon: 7.7}, RadiusM: radius,
+					Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 50}
+				want, err := st.SituationsNear(bounded(t), q, fams, now)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := kept.SituationsNear(bounded(t), q, fams, now)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("%d m around %v: %+v, want %+v", radius, q.At, got, want)
+				}
+				rows += len(want.Items)
+				if len(want.Items) == 0 {
+					empty++
+				}
 			}
-			got, err := kept.SituationsNear(bounded(t), q, fams, now)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("%d m around %v: %+v, want %+v", radius, q.At, got, want)
-			}
-			rows += len(want.Items)
-			if len(want.Items) == 0 {
-				empty++
-			}
-		}
+		})
 	}
 	if rows == 0 || empty == 0 {
 		t.Errorf("%d rows, %d places without any: the check proves nothing", rows, empty)

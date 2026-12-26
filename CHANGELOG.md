@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.31.0](https://github.com/mavrovde/viafrei-api/compare/v2.30.1...v2.31.0) (2026-12-26)
+
+
+### Added
+
+* **pages:** a former page address answers 410, not 404 ([#593](https://github.com/mavrovde/viafrei-api/issues/593)) ([18feba8](https://github.com/mavrovde/viafrei-api/commit/18feba832e1afdc04517e4f269e1adc09659ee5b)), refs [#589](https://github.com/mavrovde/viafrei-api/issues/589)
+
 ## [2.30.1](https://github.com/mavrovde/viafrei-api/compare/v2.30.0...v2.30.1) (2026-12-26)
 
 

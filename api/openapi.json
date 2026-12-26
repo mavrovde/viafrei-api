@@ -64228,7 +64228,7 @@
     },
     "/v1/stations/{stationId}/page": {
       "get": {
-        "description": "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found. Needs the scope transit.",
+        "description": "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found; the page slug of a station closed for more than 14 days answers 410 gone, one closed for a shorter time 404. Needs the scope transit.",
         "operationId": "getStationPage",
         "parameters": [
           {
@@ -64555,6 +64555,24 @@
               }
             },
             "description": "No station with this id (not-found), or the operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The page slug of a station that has been closed for more than 14 days (gone): the address names no page any more. A station open again answers its page.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"

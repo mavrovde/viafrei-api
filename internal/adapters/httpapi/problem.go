@@ -60,8 +60,11 @@ type problemKind struct {
 
 // Problem type slugs used by this release.
 const (
-	SlugInvalidParameter     = "invalid-parameter"
-	SlugNotFound             = "not-found"
+	SlugInvalidParameter = "invalid-parameter"
+	SlugNotFound         = "not-found"
+	// SlugGone is an address that named a page once and names none now: what
+	// it named has been closed for long enough.
+	SlugGone                 = "gone"
 	SlugFeatureDisabled      = "feature-disabled"
 	SlugMethodNotAllowed     = "method-not-allowed"
 	SlugNotAcceptable        = "not-acceptable"
@@ -91,6 +94,7 @@ const (
 var catalogue = map[string]problemKind{
 	SlugInvalidParameter:     {http.StatusBadRequest, "Invalid parameter", false},
 	SlugNotFound:             {http.StatusNotFound, "Not found", false},
+	SlugGone:                 {http.StatusGone, "Gone", false},
 	SlugFeatureDisabled:      {http.StatusNotFound, "Feature disabled", false},
 	SlugMethodNotAllowed:     {http.StatusMethodNotAllowed, "Method not allowed", false},
 	SlugNotAcceptable:        {http.StatusNotAcceptable, "Not acceptable", false},
@@ -131,6 +135,11 @@ func newProblem(ctx context.Context, slug, detail string, retryAfter int) *Probl
 		Instance:  rc.path,
 		RequestID: rc.id,
 		Retryable: kind.retryable,
+	}
+	if slug == SlugNotFound || slug == SlugGone {
+		// A cache may keep a 404 or a 410 that says nothing of it: what was
+		// not found can be there at the next ask (a station open again).
+		p.headers = http.Header{"Cache-Control": {noStore}}
 	}
 	if retryAfter > 0 {
 		p.RetryAfter = &retryAfter

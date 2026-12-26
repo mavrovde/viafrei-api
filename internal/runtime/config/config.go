@@ -60,6 +60,7 @@ type Config struct {
 	Callers     Callers     `koanf:"callers"`
 	Clock       Clock       `koanf:"clock"`
 	Spot        Spot        `koanf:"spot"`
+	Pages       Pages       `koanf:"pages"`
 }
 
 // Server holds the public HTTP listener settings.
@@ -369,6 +370,11 @@ type Transit struct {
 	SharingLimit        int           `koanf:"sharing_limit" default:"8" validate:"min=1,max=20" desc:"Most bike-sharing stations listed, nearest first, when no limit is asked: listSharingOptions without limit, listStopBoards with include=sharing, and so the place page's stops card (listPlaceCards). 8 by default, as the platform's sharing search lists them."`
 	PageLiftLimit       int           `koanf:"page_lift_limit" default:"500" validate:"min=50,max=5000" desc:"Most lift and escalator units one station page (getStationPage) lists: every unit of a station, the largest listing a few dozen, so the default is a bound that never cuts."`
 	PageBoardLimit      int           `koanf:"page_board_limit" default:"1000" validate:"min=100,max=10000" desc:"Most departures one station page (getStationPage) reads for its lamp: every departure of the hour ahead, so the default is a bound that never cuts at Germany's largest stations."`
+}
+
+// Pages holds the settings of the answers read by a page's address.
+type Pages struct {
+	GoneAfter time.Duration `koanf:"gone_after" default:"336h" validate:"min=24h,max=8760h" desc:"How long a station must have been closed before the address of its page answers 410 gone (getStationPage by a page slug); closed for a shorter time it answers 404 not-found, and open again its page. 14 days by default: a source that leaves a station out for a week often lists it again, and a search engine drops an address answered 410 sooner than one answered 404."`
 }
 
 // Weather holds the settings of the weather answers.

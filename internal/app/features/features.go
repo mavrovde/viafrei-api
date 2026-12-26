@@ -277,6 +277,9 @@ type Settings struct {
 	// lift units and of its hour's departures (transit.page_lift_limit,
 	// transit.page_board_limit).
 	PageLiftLimit, PageBoardLimit int
+	// GoneAfter is how long what a page slug names must have been closed
+	// for the slug to be gone, not only not found (pages.gone_after).
+	GoneAfter time.Duration
 	// CoverageScan is how many sites a parking coverage read takes
 	// (parking.coverage_scan).
 	CoverageScan int

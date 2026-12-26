@@ -233,6 +233,10 @@ func strip(r rune) string {
 // ErrNotFound is returned for a station id no permitted family holds.
 var ErrNotFound = errors.New("transit: no such station")
 
+// ErrGone is returned for the page slug of a station a permitted family held
+// and has closed for longer than pages.gone_after.
+var ErrGone = errors.New("transit: the station is closed")
+
 // FamilyOf is the family a station's board reads, as the platform's
 // departure board states stop.stopIds: the station, then each of its stop
 // points once, in their order (a stop that is its own stop point is listed

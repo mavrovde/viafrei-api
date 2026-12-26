@@ -201,6 +201,57 @@ func TestAStationPageIsAskedByItsSlug(t *testing.T) {
 	}
 }
 
+// TestTheSlugOfAClosedStationIsGoneOnceItHasBeenClosedLongEnough: a slug
+// whose station's record is not found is gone when the register closed the
+// station longer than pages.gone_after ago, not found up to then and when no
+// permitted family holds it closed; a station found, an unknown slug and an
+// id that is no slug never ask, and a failed read surfaces.
+func TestTheSlugOfAClosedStationIsGoneOnceItHasBeenClosedLongEnough(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002")
+	const after = 14 * 24 * time.Hour
+	page := func(f *trFake, id string) error {
+		s := features.New(features.Repositories{Register: f, Transit: f},
+			features.Settings{Language: "en", AlertsRead: 12, PageLiftLimit: 500, PageBoardLimit: 1000, GoneAfter: after}, func() time.Time { return now })
+		_, err := s.StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: id, Departures: 10})
+		return err
+	}
+	ago := func(d time.Duration) *time.Time { t := now.Add(-d); return &t }
+	for name, c := range map[string]struct {
+		closed *time.Time
+		want   error
+	}{
+		"longer":             {ago(after + time.Second), transit.ErrGone},
+		"exactly as long":    {ago(after), transit.ErrNotFound},
+		"a week":             {ago(7 * 24 * time.Hour), transit.ErrNotFound},
+		"later than now":     {ago(-time.Hour), transit.ErrNotFound},
+		"open, or not given": {nil, transit.ErrNotFound},
+	} {
+		f := koeln()
+		f.recErr, f.closedAt = transit.ErrNotFound, c.closed
+		if err := page(f, "koeln-hauptbahnhof"); !errors.Is(err, c.want) || !slices.Equal(f.closedAsked, []string{"8000207"}) || len(f.closedFams) == 0 {
+			t.Errorf("%s: %v, want %v; asked %v of %v", name, err, c.want, f.closedAsked, f.closedFams)
+		}
+	}
+	f := koeln()
+	f.recErr, f.closedErr = transit.ErrNotFound, errStore
+	if err := page(f, "koeln-hbf"); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
+	}
+	// Found, or naming no station: nothing more is read.
+	f = koeln()
+	f.closedAt = ago(2 * after)
+	if err := page(f, "koeln-hbf"); err != nil || f.closedAsked != nil {
+		t.Errorf("a station found: %v, asked %v", err, f.closedAsked)
+	}
+	if err := page(f, "nirgendwo"); !errors.Is(err, transit.ErrNotFound) || f.closedAsked != nil {
+		t.Errorf("a slug nobody had: %v, asked %v", err, f.closedAsked)
+	}
+	f.recErr, f.stErr = transit.ErrNotFound, transit.ErrNotFound
+	if err := page(f, "8000207"); !errors.Is(err, transit.ErrNotFound) || f.closedAsked != nil {
+		t.Errorf("a number: %v, asked %v", err, f.closedAsked)
+	}
+}
+
 // TestABoardAndFacilitiesAreAskedByARegisterOrEVANumber: DB's register
 // number and an EVA number ask the board and the facilities of the register
 // station's stop place, as the station page resolves them; a number no

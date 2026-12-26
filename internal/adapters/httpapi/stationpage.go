@@ -153,8 +153,9 @@ const stationPageOrigin = "https://viafrei.de/"
 
 func registerStationPage(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "A station's page"
-	op.Description = "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found. Needs the scope transit."
+	op.Description = "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found; the page slug of a station closed for more than 14 days answers 410 gone, one closed for a shorter time 404. Needs the scope transit."
 	featureResponses(api, &op, "No station with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
+	goneResponse(&op, "The page slug of a station that has been closed for more than 14 days (gone): the address names no page any more. A station open again answers its page.")
 	op.Extensions[counterpartExtension] = "station page"
 	huma.Register(api, op, func(ctx context.Context, in *StationPageInput) (*StationPageOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

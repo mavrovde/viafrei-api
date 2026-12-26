@@ -626,6 +626,8 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		gateViolations.Add(1)
 		s.log.ErrorContext(ctx, "licence gate post-check aborted an answer", "requestId", RequestIDFrom(ctx), "error", err)
 		return newProblem(ctx, SlugInternal, "An unexpected fault occurred; quote the request id.", 0)
+	case errors.Is(err, transit.ErrGone):
+		return newProblem(ctx, SlugGone, "The station of this page is closed.", 0)
 	case errors.Is(err, transit.ErrNotFound):
 		return newProblem(ctx, SlugNotFound, "No station with this id.", 0)
 	case errors.Is(err, energy.ErrNotFound):
@@ -675,6 +677,12 @@ func featureResponses(api huma.API, op *huma.Operation, notFound string) {
 		Headers:     map[string]*huma.Param{"Retry-After": {Schema: &huma.Schema{Type: huma.TypeInteger}}},
 		Content:     problem,
 	}
+}
+
+// goneResponse adds the answer to a page slug whose page is gone to op,
+// after featureResponses: gone says when it is given.
+func goneResponse(op *huma.Operation, gone string) {
+	op.Responses["410"] = &huma.Response{Description: gone, Content: op.Responses["404"].Content}
 }
 
 const featureOffDoc = "The operation is switched off on this instance (feature-disabled)."

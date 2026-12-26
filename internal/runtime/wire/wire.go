@@ -66,6 +66,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		AlertsRead:           cfg.Transit.AlertsRead,
 		PageLiftLimit:        cfg.Transit.PageLiftLimit,
 		PageBoardLimit:       cfg.Transit.PageBoardLimit,
+		GoneAfter:            cfg.Pages.GoneAfter,
 		CoverageScan:         cfg.Parking.CoverageScan,
 		ContextOthers:        httpapi.ContextOthers(cfg.Roads),
 		MotorwaySearch: roads.SearchLimits{

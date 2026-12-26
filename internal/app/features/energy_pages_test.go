@@ -180,6 +180,7 @@ func TestAFormerChargingSlugAnswersItsSiteOrIsGone(t *testing.T) {
 		"closed, its place's open": {&fake{sites: []energy.Site{open}, formers: past(ago(2 * after))}, site, nil},
 		"nobody's, or not theirs":  {&fake{}, site, energy.ErrNotFound},
 		"a failed read":            {&fake{formerErr: errStore}, site, errStore},
+		"the site's read fails":    {&fake{formers: past(nil), chErr: errStore}, site, errStore},
 	} {
 		a, err := ask(c.f, c.key, "old-street-1")
 		if !errors.Is(err, c.want) || !slices.Equal(c.f.formerAsked, []string{"old-street-1"}) || !slices.Contains(c.f.formerFams, "e1") {

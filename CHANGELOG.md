@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.31.1](https://github.com/mavrovde/viafrei-api/compare/v2.31.0...v2.31.1) (2026-12-26)
+
+
+### Build and CI
+
+* **release:** time limits that a slow runner keeps ([#595](https://github.com/mavrovde/viafrei-api/issues/595)) ([6cffd4e](https://github.com/mavrovde/viafrei-api/commit/6cffd4e0b0f6d10f7f4747ec163b938c20f2fb3c))
+
 ## [2.31.0](https://github.com/mavrovde/viafrei-api/compare/v2.30.1...v2.31.0) (2026-12-26)
 
 

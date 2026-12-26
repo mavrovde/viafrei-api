@@ -86,8 +86,8 @@ type keptRulings struct {
 
 // WithFamilyRulings keeps what the source rules say of each family for the
 // reads (db.kept_family_rulings), one kept read an audience, read again every
-// db.kept_refresh_at and at once when the rows they were decided from moved. A no-op without
-// WithKeeper; call it before WithKeptRoom.
+// db.kept_refresh_at and at once when the rows they were decided from moved.
+// A no-op without WithKeeper; call it before WithKeptRoom.
 func (s *Store) WithFamilyRulings(on bool) *Store {
 	if s.landKept == nil || !on {
 		return s

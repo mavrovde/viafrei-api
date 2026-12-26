@@ -1116,3 +1116,13 @@ func ReadRulings(ctx context.Context, s *Store) {
 	}, true)
 	s.rulingsKept.step(ctx, time.Minute)
 }
+
+// VersionsBegan reads the versions with a clock that counts the statements
+// sent, and reports how many were when the read took its beginning.
+func VersionsBegan(ctx context.Context, s *Store, sent func() int) (int, error) {
+	was, base := s.nowFn, time.Now()
+	s.nowFn = func() time.Time { return base.Add(time.Duration(sent()) * time.Microsecond) }
+	defer func() { s.nowFn = was }()
+	_, err := s.FreshnessVersions(ctx)
+	return int(s.refs.seenAt.Sub(base) / time.Microsecond), err
+}

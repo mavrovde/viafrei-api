@@ -241,3 +241,17 @@ func TestARestrictedSourceIsRefusedWhileTheFingerprintsFail(t *testing.T) {
 		t.Error("the open source is refused by its rulings read again")
 	}
 }
+
+// A versions read begins before its transaction does: before it waits for
+// the connection and the slot its snapshot may be taken long after or before.
+func TestAVersionsReadBeginsBeforeItsTransaction(t *testing.T) {
+	st, f := faulty(t)
+	if _, err := st.FreshnessVersions(bounded(t)); err != nil {
+		t.Fatal(err)
+	}
+	f.arm(-1)
+	began, err := store.VersionsBegan(bounded(t), st, f.counted)
+	if err != nil || began != 0 || f.counted() < 2 {
+		t.Errorf("begun after %d of %d statements, %v", began, f.counted(), err)
+	}
+}

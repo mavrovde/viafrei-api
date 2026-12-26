@@ -359,12 +359,16 @@ func TestTheFuelBoardMaxAgeIsCappedAtAMinute(t *testing.T) {
 }
 
 // A near list read less often than the keepers look would end before it is
-// read again: refused, unless it is off.
+// read again: refused, unless it or the keepers are off.
 func TestTheNearListsAreReadNoFasterThanTheKeepersLook(t *testing.T) {
-	for env, ok := range map[string]bool{"5s": false, "10s": true, "0s": true, "31s": false} {
-		_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_NEAR_REFRESH_AT=" + env}})
-		if (err == nil) != ok || (!ok && !strings.Contains(err.Error(), "db.kept_near_refresh_at")) {
-			t.Errorf("%s: %v", env, err)
+	for _, env := range [][]string{{"VFAPI_DB_KEPT_NEAR_REFRESH_AT=5s"}, {"VFAPI_DB_KEPT_TICK=31s"}} {
+		_, err := config.Load(config.Options{Environ: env})
+		assertRefused(t, err, "db.kept_near_refresh_at:")
+	}
+	for _, env := range [][]string{{"VFAPI_DB_KEPT_NEAR_REFRESH_AT=10s"}, {"VFAPI_DB_KEPT_NEAR_REFRESH_AT=0s"},
+		{"VFAPI_DB_KEPT_TICK=31s", "VFAPI_DB_KEPT_REFRESH_AT=0s"}} {
+		if _, err := config.Load(config.Options{Environ: env}); err != nil {
+			t.Errorf("%v: %v", env, err)
 		}
 	}
 }

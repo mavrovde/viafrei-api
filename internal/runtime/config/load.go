@@ -305,10 +305,6 @@ const MinPepperBytes = 32
 func validate(cfg *Config, known map[string]Field) Errors {
 	err := newValidator().Struct(cfg)
 	if err == nil {
-		// A list read less often than it ends is no list.
-		if near := cfg.DB.KeptNearRefreshAt; near > 0 && near < cfg.DB.KeptTick {
-			return Errors{fmt.Sprintf("db.kept_near_refresh_at: %s is shorter than db.kept_tick, %s (0s keeps no list)", near, cfg.DB.KeptTick)}
-		}
 		return nil
 	}
 	// Struct on a *Config fails only with ValidationErrors; anything else
@@ -390,6 +386,11 @@ func crossField(c *Config) Errors {
 	// current: a fresh one that is not current would be neither.
 	if c.Fuel.PriceFresh > c.Fuel.PriceCurrent {
 		out = append(out, fmt.Sprintf("fuel.price_fresh: %s is longer than fuel.price_current %s", c.Fuel.PriceFresh, c.Fuel.PriceCurrent))
+	}
+	// A near list read again less often than it ends is no list; without the
+	// keepers (db.kept_refresh_at 0s) none is kept.
+	if near := c.DB.KeptNearRefreshAt; c.DB.KeptRefreshAt > 0 && near > 0 && near < c.DB.KeptTick {
+		out = append(out, fmt.Sprintf("db.kept_near_refresh_at: %s is shorter than db.kept_tick %s (0s keeps no list)", near, c.DB.KeptTick))
 	}
 	out = append(out, crossFieldAuth(c)...)
 	out = append(out, crossFieldCache(c)...)

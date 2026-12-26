@@ -114,9 +114,10 @@ func TestTheKeptRulingsNeedAConfirmedRegister(t *testing.T) {
 		{"found again", "a", 6 * time.Second, 6 * time.Second, "kept"},
 		{"changed", "b", 7 * time.Second, 7 * time.Second, noRulings},
 		{"an older read ending late", "a", 6 * time.Second, 7 * time.Second, noRulings},
+		{"the next read", "a", 8 * time.Second, 8 * time.Second, "kept"},
 	} {
 		if c.see != "" {
-			s.refs.see(c.see, start.Add(c.at))
+			s.refs.see(c.see, start.Add(c.at), start.Add(c.after))
 		}
 		now = start.Add(c.after)
 		if got := s.rulings(t.Context()); got != c.want {
@@ -125,5 +126,36 @@ func TestTheKeptRulingsNeedAConfirmedRegister(t *testing.T) {
 	}
 	if !s.rulingsKept.entries["public"].due {
 		t.Error("rulings of rows that changed are not due")
+	}
+}
+
+// Of two versions reads at one time that found different rows neither is
+// taken for the newer one, whichever began first and whichever ends first: a
+// read may have waited before its snapshot, or after it. A read begun after
+// both had answered is.
+func TestTwoVersionsReadsAtOneTimeConfirmNothing(t *testing.T) {
+	at := func(s int) time.Time { return time.Date(2026, 12, 1, 12, 0, s, 0, time.UTC) }
+	type read struct {
+		probe     string
+		began, by int
+	}
+	for name, c := range map[string]struct {
+		reads []read
+		want  string
+	}{
+		"the first waited for its snapshot": {[]read{{"old", 1, 2}, {"new", 0, 3}}, ""},
+		"the second ends first":             {[]read{{"new", 1, 2}, {"old", 0, 4}}, ""},
+		"begun inside":                      {[]read{{"new", 0, 3}, {"old", 1, 4}}, ""},
+		"a third that overlaps":             {[]read{{"old", 0, 3}, {"new", 1, 4}, {"new", 2, 5}}, ""},
+		"they agree":                        {[]read{{"new", 0, 3}, {"new", 1, 4}}, "new"},
+		"the next one":                      {[]read{{"old", 0, 3}, {"new", 1, 4}, {"new", 5, 6}}, "new"},
+	} {
+		var r references
+		for _, v := range c.reads {
+			r.see(v.probe, at(v.began), at(v.by))
+		}
+		if got := r.confirmed(at(6), time.Minute); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
 	}
 }

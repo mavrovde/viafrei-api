@@ -232,24 +232,38 @@ type references struct {
 	lamp     string
 	rules    string
 
-	// seenProbe is the probe of the newest versions read and seenAt when that
-	// read began, whether or not the fingerprints were read after it.
-	seenProbe string
-	seenAt    time.Time
+	// seenProbe is the probe of the newest versions read, seenAt when that
+	// read began and seenBy when it had answered, whether or not the
+	// fingerprints were read after it. It is empty after two reads at one
+	// time found different ones, until the next: which snapshot is the newer
+	// one is not known.
+	seenProbe      string
+	seenAt, seenBy time.Time
 }
 
-// see notes the probe a versions read begun at at read, before the
-// fingerprints it may still fail to read.
-func (r *references) see(probe string, at time.Time) {
+// see notes the probe a versions read found that began at at, before it
+// waited for anything, and answered at by, before the fingerprints it may
+// still fail to read.
+func (r *references) see(probe string, at, by time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !at.Before(r.seenAt) {
-		r.seenProbe, r.seenAt = probe, at
+	switch {
+	case probe == r.seenProbe:
+	case at.After(r.seenBy):
+		r.seenProbe = probe
+	default:
+		r.seenProbe = ""
+	}
+	if at.After(r.seenAt) {
+		r.seenAt = at
+	}
+	if by.After(r.seenBy) {
+		r.seenBy = by
 	}
 }
 
 // confirmed is the probe of the newest versions read, empty when that read
-// began more than within before now, or there was none.
+// began more than within before now, there was none, or it is not known.
 func (r *references) confirmed(now time.Time, within time.Duration) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -273,12 +287,14 @@ func (s *Store) ReferenceVersions() time.Duration { return s.refs.ttl }
 // (Performance-and-Caching). It runs on the status reads' own connections
 // (onStatus, db.status_pool_max).
 func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, error) {
+	// Before any wait for a connection or a slot: the read is never taken for
+	// newer than its snapshot.
+	began := s.nowFn()
 	return ReadValue(onStatus(ctx), s, func(ctx context.Context, tx pgx.Tx) (provenance.Versions, error) {
 		// Built inside the read and handed back only to a caller still
 		// waiting: nothing the caller holds is written past its deadline.
 		out := provenance.Versions{Families: map[string]string{}, Confirmations: map[string]string{}, Statuses: map[string]string{}}
 		var kind, family, version, probe string
-		began := s.nowFn()
 		// A failed query surfaces through ForEachRow.
 		rows, _ := run(ctx, tx, freshnessVersions)
 		_, err := pgx.ForEachRow(rows, []any{&kind, &family, &version}, func() error {
@@ -297,9 +313,9 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 		if err != nil {
 			return out, err
 		}
-		s.refs.see(probe, began)
-		s.cells.noteVersions(maps.Clone(out.Families))
 		at := s.nowFn()
+		s.refs.see(probe, began, at)
+		s.cells.noteVersions(maps.Clone(out.Families))
 		// The data status as of this read answers the reads of no answer
 		// for db.provenance_status_ttl (freshHeld.latest).
 		s.freshHeld.noteVersions(out, at)

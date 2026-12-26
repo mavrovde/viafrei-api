@@ -1,12 +1,15 @@
 package store
 
 import (
+	"context"
+	"errors"
 	"math"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
 // The box a kept place is looked for in holds every point within the radius,
@@ -157,5 +160,31 @@ func TestTwoVersionsReadsAtOneTimeConfirmNothing(t *testing.T) {
 		if got := r.confirmed(at(6), time.Minute); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
+	}
+}
+
+// Before the first versions read a list answers nothing, and rulings that
+// cannot be read are an error, never a kept setting: both leave the reader to
+// ask as without them.
+func TestNothingIsKeptBeforeTheStorageAnswered(t *testing.T) {
+	// Nothing listens on port 1, so the read is refused at once.
+	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=postgres://reader:pw@127.0.0.1:1/contract?sslmode=disable"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	read := func(context.Context) (alertNames, error) {
+		t.Error("a list was read without the versions it is held at")
+		return alertNames{}, nil
+	}
+	if _, ok := nearListOf(context.Background(), s, &kept[keptValue[nearList[alertNames]]]{}, []string{"delfi_rt"}, read); ok {
+		t.Error("a list answers without a versions read")
+	}
+	if got, err := s.readRulings(context.Background()); !errors.Is(err, ErrUnavailable) || got.v.setting != "" {
+		t.Errorf("rulings of an unreachable storage = %q, %v; want none and ErrUnavailable", got.v.setting, err)
 	}
 }

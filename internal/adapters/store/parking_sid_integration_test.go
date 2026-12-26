@@ -261,7 +261,7 @@ func TestARoadOfTheSIDsSitesAloneIsAnsweredOnceAccepted(t *testing.T) {
 	fams := append(families(t, st, "parking"), features.CorridorFamily)
 	k := access.Record{Audience: access.AudienceOwn, Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: fams, Scopes: []access.Scope{"parking"}}}
 	svc := features.New(features.Repositories{Register: st, Parking: st}, wire.FeatureSettings(readerConfig(t)), time.Now)
-	ask := func(q parking.Query, gates ...string) features.Answer[parking.Site] {
+	askOf := func(t *testing.T, q parking.Query, gates ...string) features.Answer[parking.Site] {
 		t.Helper()
 		a, err := svc.Parking(access.WithAccepted(bounded(t), gates), k, q)
 		if err != nil {
@@ -278,53 +278,59 @@ func TestARoadOfTheSIDsSitesAloneIsAnsweredOnceAccepted(t *testing.T) {
 		return nil
 	}
 	for _, nearest := range []bool{false, true} {
-		alone, both, none := parking.Query{Road: "A97", Nearest: nearest, Limit: 50}, parking.Query{Road: "A96", Nearest: nearest, Limit: 50}, parking.Query{Road: "A95", Nearest: nearest, Limit: 50}
-		a := ask(alone)
-		if len(a.Items) != 0 || *a.Scope != (parking.Scope{}) || len(a.Terms) == 0 || slices.Contains(credited(a.Families), sidFamily) {
-			t.Fatalf("before the acceptance, nearest %v: %+v, scope %+v, terms %+v, credited %v", nearest, a.Items, a.Scope, a.Terms, credited(a.Families))
-		}
-		var gates []string
-		for _, x := range a.Terms {
-			gates = append(gates, x.Gate)
-		}
-		free := alone
-		free.FreeMin = 1
-		if a = ask(free); len(a.Items) != 0 || len(a.Terms) != len(gates) {
-			t.Errorf("free spaces asked before the acceptance: %+v, terms %+v", a.Items, a.Terms)
-		}
-		a = ask(alone, gates...)
-		if s := at(a, "sid:970010"); len(a.Items) != 2 || s == nil || s.Occupancy == nil || s.Occupancy.Percent == nil || *s.Occupancy.Percent != 75 || *a.Scope != (parking.Scope{Sites: 2, WithoutOccupancy: 2}) {
-			t.Fatalf("after the acceptance, nearest %v: %+v, scope %+v", nearest, a.Items, a.Scope)
-		}
-		for _, f := range a.Families {
-			if f.Source.Family == sidFamily && len(provenance.Notes([]provenance.Family{f}, provenance.Condition)) == 0 {
-				t.Errorf("the figure has no condition note: %+v", f)
+		t.Run(fmt.Sprintf("nearest %v", nearest), func(t *testing.T) {
+			ask := func(q parking.Query, gates ...string) features.Answer[parking.Site] {
+				t.Helper()
+				return askOf(t, q, gates...)
 			}
-		}
-		if !slices.Contains(credited(a.Families), sidFamily) || a.Terms != nil {
-			t.Errorf("after the acceptance: credited %v, terms %+v", credited(a.Families), a.Terms)
-		}
-		if a = ask(both); at(a, sidSite) == nil || at(a, "sid:970011") != nil {
-			t.Errorf("a road of both kinds before the acceptance: %+v", a.Items)
-		}
-		if a = ask(both, gates...); at(a, sidSite) == nil || at(a, "sid:970011") == nil {
-			t.Errorf("a road of both kinds after the acceptance: %+v", a.Items)
-		}
-		if a = ask(none); len(a.Items) != 0 || a.Terms != nil {
-			t.Errorf("a road without a site offers terms: %+v %+v", a.Items, a.Terms)
-		}
-		// The sites behind the terms take no place of the page: with a
-		// limit of 1 the open one, though it comes last, and no word of
-		// more; none and no more where there is no open one.
-		for _, x := range []struct {
-			q    parking.Query
-			open bool
-		}{{both, true}, {alone, false}, {parking.Query{At: sidAt, RadiusM: 2000, Kind: "truck"}, true}, {parking.Query{At: geo.Point{Lat: 49.5, Lon: 10}, RadiusM: 2000, Kind: "truck"}, false}} {
-			x.q.Limit = 1
-			if a = ask(x.q); a.HasMore || (at(a, sidSite) != nil) != x.open || len(a.Terms) != len(gates) {
-				t.Errorf("a page of one, %+v: %+v, more %v, terms %+v", x.q, a.Items, a.HasMore, a.Terms)
+			alone, both, none := parking.Query{Road: "A97", Nearest: nearest, Limit: 50}, parking.Query{Road: "A96", Nearest: nearest, Limit: 50}, parking.Query{Road: "A95", Nearest: nearest, Limit: 50}
+			a := ask(alone)
+			if len(a.Items) != 0 || *a.Scope != (parking.Scope{}) || len(a.Terms) == 0 || slices.Contains(credited(a.Families), sidFamily) {
+				t.Fatalf("before the acceptance, nearest %v: %+v, scope %+v, terms %+v, credited %v", nearest, a.Items, a.Scope, a.Terms, credited(a.Families))
 			}
-		}
+			var gates []string
+			for _, x := range a.Terms {
+				gates = append(gates, x.Gate)
+			}
+			free := alone
+			free.FreeMin = 1
+			if a = ask(free); len(a.Items) != 0 || len(a.Terms) != len(gates) {
+				t.Errorf("free spaces asked before the acceptance: %+v, terms %+v", a.Items, a.Terms)
+			}
+			a = ask(alone, gates...)
+			if s := at(a, "sid:970010"); len(a.Items) != 2 || s == nil || s.Occupancy == nil || s.Occupancy.Percent == nil || *s.Occupancy.Percent != 75 || *a.Scope != (parking.Scope{Sites: 2, WithoutOccupancy: 2}) {
+				t.Fatalf("after the acceptance, nearest %v: %+v, scope %+v", nearest, a.Items, a.Scope)
+			}
+			for _, f := range a.Families {
+				if f.Source.Family == sidFamily && len(provenance.Notes([]provenance.Family{f}, provenance.Condition)) == 0 {
+					t.Errorf("the figure has no condition note: %+v", f)
+				}
+			}
+			if !slices.Contains(credited(a.Families), sidFamily) || a.Terms != nil {
+				t.Errorf("after the acceptance: credited %v, terms %+v", credited(a.Families), a.Terms)
+			}
+			if a = ask(both); at(a, sidSite) == nil || at(a, "sid:970011") != nil {
+				t.Errorf("a road of both kinds before the acceptance: %+v", a.Items)
+			}
+			if a = ask(both, gates...); at(a, sidSite) == nil || at(a, "sid:970011") == nil {
+				t.Errorf("a road of both kinds after the acceptance: %+v", a.Items)
+			}
+			if a = ask(none); len(a.Items) != 0 || a.Terms != nil {
+				t.Errorf("a road without a site offers terms: %+v %+v", a.Items, a.Terms)
+			}
+			// The sites behind the terms take no place of the page: with a
+			// limit of 1 the open one, though it comes last, and no word of
+			// more; none and no more where there is no open one.
+			for _, x := range []struct {
+				q    parking.Query
+				open bool
+			}{{both, true}, {alone, false}, {parking.Query{At: sidAt, RadiusM: 2000, Kind: "truck"}, true}, {parking.Query{At: geo.Point{Lat: 49.5, Lon: 10}, RadiusM: 2000, Kind: "truck"}, false}} {
+				x.q.Limit = 1
+				if a = ask(x.q); a.HasMore || (at(a, sidSite) != nil) != x.open || len(a.Terms) != len(gates) {
+					t.Errorf("a page of one, %+v: %+v, more %v, terms %+v", x.q, a.Items, a.HasMore, a.Terms)
+				}
+			}
+		})
 	}
 }
 

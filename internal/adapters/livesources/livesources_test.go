@@ -215,6 +215,8 @@ func TestParseRefuses(t *testing.T) {
 		"twice":               `{"schema":1,"sources":[{"id":"s",` + obj + `,` + key + `},{"id":"s",` + obj + `,` + key + `}]}`,
 		"no subject":          src(key),
 		"not an object":       src(`"subject":{"type":"string"},` + key),
+		"bad pattern":         src(`"subject":{"type":"object","properties":{"a":{"pattern":"("}}},` + key),
+		"subject twice":       src(`"subject":{"properties":{"a":{"pattern":"("}}},"subject":{},` + key),
 		"ref":                 src(`"subject":{"type":"object","properties":{"a":{"$ref":"#/x"}}},` + key),
 		"unknown keyword":     src(`"subject":{"type":"object","properties":{"a":{"type":"string","patern":"x"}}},` + key),
 		"nested ref":          src(`"subject":{"type":"object","oneOf":[{"$ref":"#/x"}]},` + key),

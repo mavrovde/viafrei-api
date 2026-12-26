@@ -33,7 +33,10 @@ func TestAUnitIsToldOnceWhicheverTableHoldsIt(t *testing.T) {
 		 values ('diid:9990070', 'elevator', '9990070', 'de:09998:970', now(), now(), 'openstation_netex', 'DB')`,
 		`insert into public.station_equipment_state (equipment_id, status, state, status_since, last_seen_at, known_equipment, source_feed, source_publisher)
 		 values ('diid:9990070', 'notavailable', 'inactive', now(), now(), true, 'openstation_siri_fm', 'DB')`)
-	ctx := bounded(t)
+	// Not compared with the frozen views (WithTest): they read the DB facilities
+	// alone and know nothing of the move this test plants; the rows are asserted here.
+	ctx, cancel := context.WithTimeout(context.Background(), testBound)
+	defer cancel()
 	conn, err := pgx.Connect(ctx, pdb.OwnerURL)
 	if err != nil {
 		t.Fatal(err)

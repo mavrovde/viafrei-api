@@ -10,6 +10,24 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.30.0](https://github.com/mavrovde/viafrei-api/compare/v2.29.0...v2.30.0) (2026-12-25)
+
+
+### Added
+
+* **ops:** plan-check judges every statement and ships with the release ([#582](https://github.com/mavrovde/viafrei-api/issues/582)) ([58954b7](https://github.com/mavrovde/viafrei-api/commit/58954b7ecabfbb68f1ab2844f664350d8a4378f8))
+
+
+### Fixed
+
+* current fuel prices first, closures by section, a lift told once ([#587](https://github.com/mavrovde/viafrei-api/issues/587)) ([9b919e4](https://github.com/mavrovde/viafrei-api/commit/9b919e44e3653f419790b344b94a85ffb9cc5e73))
+* **live:** a registry that states a subject twice is refused, not a panic ([#588](https://github.com/mavrovde/viafrei-api/issues/588)) ([9ad67c8](https://github.com/mavrovde/viafrei-api/commit/9ad67c8b6b425ef9e041322e12faa9c131942b70))
+
+
+### Build and CI
+
+* the full mutation run goes every night, not at the release ([#585](https://github.com/mavrovde/viafrei-api/issues/585)) ([09cba02](https://github.com/mavrovde/viafrei-api/commit/09cba0235ae7b2c68bb72650968efb20267143eb))
+
 ## [2.29.0](https://github.com/mavrovde/viafrei-api/compare/v2.28.0...v2.29.0) (2026-12-25)
 
 

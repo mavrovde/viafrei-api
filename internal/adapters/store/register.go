@@ -440,6 +440,9 @@ type registerKept struct {
 	probe string
 	at    time.Time
 	items []access.Terms
+	// unstated are the families of items nothing but the last pattern gave a
+	// domain; nil before the first read.
+	unstated []string
 }
 
 // readRegister reads the register, about 40 to 70 ms on prod (2026-11-25),
@@ -462,9 +465,9 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 			k.mu.Unlock()
 			return items, nil
 		}
-		changed := k.probe != probe
+		changed, before := k.probe != probe, k.unstated
 		k.mu.Unlock()
-		items, err := s.readRegisterRows(ctx, tx, changed)
+		items, unstated, err := s.readRegisterRows(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -477,20 +480,37 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 		if err := s.readAnswers(ctx, tx, items, changed); err != nil {
 			return nil, err
 		}
+		if changed {
+			s.sayUnstated(unstated, before)
+		}
 		s.regRead.Store(true)
 		k.mu.Lock()
-		k.probe, k.at, k.items = probe, at, slices.Clone(items)
+		k.probe, k.at, k.items, k.unstated = probe, at, slices.Clone(items), unstated
 		k.mu.Unlock()
 		return items, nil
 	})
 }
 
+// sayUnstated counts, once for each version of the register, the families
+// nothing but the last pattern gave a domain, and names those that were not
+// among them before. The first read of a process has no before (nil) and
+// names none: most of them are sources of the last pattern's own domain.
+func (s *Store) sayUnstated(unstated, before []string) {
+	joined := []string{}
+	if before != nil {
+		joined = slices.DeleteFunc(slices.Clone(unstated), func(f string) bool { return slices.Contains(before, f) })
+	}
+	if len(unstated) > 0 {
+		s.log.Warn("store: sources are answered under the domain of the last pattern, which every key matches: their facts state no topic that is a domain and no other contract_source_domains pattern matches their key; new are those not among them at the register read before",
+			slog.Int("count", len(unstated)), slog.Any("new", joined))
+	}
+}
+
 // readRegisterRows reads every published family's licence terms and
-// envelope (registerRead). The families nothing but the last pattern gave a
-// domain are named in one line of the log when say, which the caller sets
-// once for each version of the register.
-func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx, say bool) ([]access.Terms, error) {
-	var unstated []string
+// envelope (registerRead), and which of them nothing but the last pattern
+// gave a domain (never nil without an error).
+func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms, []string, error) {
+	unstated := []string{}
 	// A failed query surfaces through CollectRows (pgx returns it from
 	// rows.Err as well).
 	rows, _ := run(ctx, tx, registerRead)
@@ -517,11 +537,7 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx, say bool) ([]ac
 		return t, err
 	})
 	if err != nil {
-		return nil, err
-	}
-	if say && len(unstated) > 0 {
-		s.log.Warn("store: sources are answered under the domain of the last pattern, which every key matches: their facts state no topic that is a domain and no other contract_source_domains pattern matches their key",
-			slog.Any("families", unstated))
+		return nil, nil, err
 	}
 	rows, _ = run(ctx, tx, registerDiffers)
 	var (
@@ -533,7 +549,7 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx, say bool) ([]ac
 			slog.String("family", family), slog.Any("terms", terms))
 		return nil
 	})
-	return items, err
+	return items, unstated, err
 }
 
 // Sources reads the attribution of the given families only: the allowed set

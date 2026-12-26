@@ -181,9 +181,34 @@ func TestTheSettingsOfASourceDecideItsTerms(t *testing.T) {
 		if got, _ := v.terms(t); got.HoldReason != "" || !slices.Equal(got.UseClasses, open) {
 			t.Errorf("held %q, uses %v", got.HoldReason, got.UseClasses)
 		}
-		if told, _ := v.notes(t, "de"); !slices.Equal(told, []string{"condition: Bedingung"}) {
-			t.Errorf("told %q", told)
+		const de, en, bg, cs = `{"kind": "condition", "lang": "de", "body": "Bedingung"}`, `{"kind": "condition", "lang": "en", "body": "Condition"}`,
+			`{"kind": "condition", "lang": "bg", "body": "Uslovie"}`, `{"kind": "condition", "lang": "cs", "body": "Podminka"}`
+		for _, c := range []struct {
+			name, facts string
+			told        map[string]string
+		}{
+			{"German alone", de, map[string]string{"en": "Bedingung", "ru": "Bedingung", "de": "Bedingung"}},
+			{"German and English", de + "," + en, map[string]string{"tr": "Bedingung", "en": "Condition", "de": "Bedingung"}},
+			{"no German", bg + "," + en, map[string]string{"de": "Condition", "bg": "Uslovie", "tr": "Condition"}},
+			{"neither", cs + "," + bg, map[string]string{"de": "Uslovie", "en": "Uslovie", "cs": "Podminka"}},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				v.state(t, "{notes}", "["+c.facts+"]")
+				for lang, want := range c.told {
+					if told, _ := v.notes(t, lang); !slices.Equal(told, []string{"condition: " + want}) {
+						t.Errorf("in %s told %q, want %q once", lang, told, want)
+					}
+				}
+			})
 		}
+		t.Run("a purpose without a German text", func(t *testing.T) {
+			v.state(t, "{notes}", `[{"kind": "purpose", "lang": "en", "body": "Purpose"}, {"kind": "purpose", "lang": "bg", "body": "Cel"}]`)
+			for _, lang := range []string{"de", "bg"} {
+				if told, _ := v.notes(t, lang); !slices.Equal(told, []string{"purpose: Purpose"}) {
+					t.Errorf("in %s told %q", lang, told)
+				}
+			}
+		})
 	})
 	t.Run("held by its rule", func(t *testing.T) {
 		v.exec(t, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+v.source+`$', false, 'public', 'consumer_only')`)
@@ -203,8 +228,8 @@ func TestTheSettingsOfASourceDecideItsTerms(t *testing.T) {
 // topic names, any domain there is, by a change of its facts alone: a
 // station's escalators are told once it says accessibility, each once. A
 // topic of transit takes no source out of accessibility that its key puts
-// there. One with neither topic nor pattern is named in the log, once for
-// each version of the register.
+// there. Those with neither topic nor pattern are counted in the log, once for
+// each version of the register, and named when they are new among them.
 func TestTheTopicOfASourceDecidesItsDomain(t *testing.T) {
 	const list, says = "invented_moving_stairs", "invented_aufzug_list"
 	unit := func(id, kind, source string) []string {
@@ -256,7 +281,7 @@ func TestTheTopicOfASourceDecidesItsDomain(t *testing.T) {
 		if got := told(t); !slices.Equal(got, []string{lift, stairs}) {
 			t.Errorf("told %q", got)
 		}
-		if got := strings.Split(v.logs.String(), "\n"); slices.ContainsFunc(got, named) || slices.ContainsFunc(got, differs) {
+		if got := strings.Split(v.logs.String(), "\n"); slices.ContainsFunc(got, named) || slices.ContainsFunc(got, differs) || !strings.Contains(v.logs.String(), "count=") {
 			t.Errorf("a stated domain is logged: %s", v.logs)
 		}
 	})
@@ -273,6 +298,12 @@ func TestTheTopicOfASourceDecidesItsDomain(t *testing.T) {
 		v.terms(t)
 		if slices.ContainsFunc(strings.Split(v.logs.String(), "\n"), named) {
 			t.Errorf("named again for the same register: %s", v.logs)
+		}
+		v.state(t, "{licence,credit}", `"Other"`)
+		v.logs.Reset()
+		v.terms(t)
+		if got := strings.Split(v.logs.String(), "\n"); slices.ContainsFunc(got, named) || !strings.Contains(v.logs.String(), "last pattern") {
+			t.Errorf("no longer new, it is counted alone: %s", v.logs)
 		}
 	})
 }

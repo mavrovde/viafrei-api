@@ -97,7 +97,7 @@ func TestTheOccupancyPercentageIsGatedWithItsReport(t *testing.T) {
 func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 	req.Covers(t, "FR-PARK-003", "SEC-030", "ENV-003")
 	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition"}
-	purpose := provenance.Note{Kind: provenance.Purpose, Text: "p2 Zweck"}
+	purpose := provenance.Note{Kind: provenance.Purpose, Text: "p2 Zweck", Lang: "de"}
 	ask := func(lang string, notes ...provenance.Note) features.Answer[parking.Site] {
 		t.Helper()
 		f := &fake{parks: []parking.Site{{ID: "a", Family: "p1", Occupancy: free(3, "p1")}, {ID: "b", Family: "p1", Occupancy: percentOf(85, "p2")}},
@@ -124,7 +124,7 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 			t.Errorf("%s: the condition note %q", lang, got)
 		}
 	}
-	for name, notes := range map[string][]provenance.Note{"no purpose note": {cond}, "no condition note": {purpose}, "no note": nil} {
+	for name, notes := range map[string][]provenance.Note{"no purpose note": {cond}, "no German purpose note": {cond, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "en"}}, "no condition note": {purpose}, "no note": nil} {
 		a := ask("en", notes...)
 		if a.Items[1].Occupancy != nil || a.Items[1].TermsRequired {
 			t.Errorf("%s: the report is given: %+v", name, a.Items[1])

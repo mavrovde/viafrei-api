@@ -61,6 +61,11 @@ func TestFilledDatesAConditionByItsOldestRead(t *testing.T) {
 			t.Errorf("%s: %+v, %v", lang, got, err)
 		}
 	}
+	// A note told in German for want of the answer's language is dated in German.
+	german := provenance.Family{Notes: []provenance.Note{{Kind: provenance.Condition, Text: note.Text, Lang: "de"}}, ReadAt: fams[1].ReadAt}
+	if got, err := provenance.Filled([]provenance.Family{german}, at, "en"); err != nil || got[0].Notes[0].Text != "gelesen am 22.11.2026" {
+		t.Errorf("a German note in an English answer: %+v, %v", got, err)
+	}
 	if fams[0].Notes[0].Text != note.Text {
 		t.Errorf("the given notes changed: %q", fams[0].Notes[0].Text)
 	}

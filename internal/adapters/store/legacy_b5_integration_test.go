@@ -5,9 +5,13 @@ package store
 // The frozen view statements of the register reads (legacyReads).
 
 func init() {
+	// carried on purpose: whether nothing but the last pattern gives the
+	// family its domain (#584), which the view does not say.
 	legacyReads["api_register"] = `
 select source_ref, domain, use_classes, acceptance_required,
-       coalesce(terms_gate, register_version::text, ''), audience, coalesce(hold_reason, '')
+       coalesce(terms_gate, register_version::text, ''), audience, coalesce(hold_reason, ''),
+       (select count(*) = 1 and bool_and(d.priority = (select max(l.priority) from public.contract_source_domains l))
+          from public.contract_source_domains d where source_ref ~ d.pattern)
 from contract.source order by source_ref`
 	// carried on purpose: a family is share-alike by the register's one
 	// predicate, its own word or its licence code, exactly when its offer is

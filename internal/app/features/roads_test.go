@@ -861,7 +861,7 @@ func catService(f *catFake) *features.Service {
 // situation anywhere, the families consulted, carrying no condition.
 func TestMotorwayCatalogueCredits(t *testing.T) {
 	req.Covers(t, "SEC-030")
-	cond := []provenance.Note{{Kind: provenance.Condition, Text: "c"}, {Kind: provenance.Purpose, Text: "p"}}
+	cond := []provenance.Note{{Kind: provenance.Condition, Text: "c"}, {Kind: provenance.Purpose, Text: "p", Lang: "de"}}
 	f := &catFake{roadFake: &roadFake{fake: &fake{reg: roadRegister, notes: map[string][]provenance.Note{"r1": cond}}}, ms: []roads.Motorway{
 		{Road: "A1", Family: "ref", Registers: []string{"r2"}, Sources: []string{"r1"}},
 		{Road: "A2", Family: "ref"},

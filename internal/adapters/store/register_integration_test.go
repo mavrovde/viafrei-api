@@ -101,43 +101,63 @@ func TestRegisterAndSourcesReportStorageFaults(t *testing.T) {
 	}
 }
 
+// TestTheRegisterFingerprintMovesWithEveryLicenceInput: whatever decides a
+// source's terms, in its register row, its notes or its own facts (#584),
+// moves the version an answer is cached under when it changes, and puts it
+// back when it is as it was.
 func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 	req.Covers(t, "NFR-PERF-005", "SEC-030")
-	st := seeded(t)
-	seedChanges(t, "source.register_version", "source.use_classes", "source.attribution_text", "source_note.body")
-	ctx := bounded(t)
-	conn, err := db.Owner(ctx)
-	if err != nil {
-		t.Fatal(err)
+	v := settingsOf(t, "invented_town_list")
+	row := func(set string) string {
+		return "update public.source_register set " + set + " where source_id = '" + v.source + "'"
 	}
-	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	base, err := st.FreshnessVersions(ctx)
-	if err != nil || base.Register == "" || len(base.Families) == 0 {
-		t.Fatalf("versions %+v, %v", base, err)
+	note := func(set string) string {
+		return "update public.source_register_notes set " + set + " where source_id = '" + v.source + "' and lang = 'de'"
 	}
+	fact := func(path, value string) string {
+		return "update public.source_facts set facts = jsonb_set(facts, '" + path + "', '" + value + "') where source_id = '" + v.source + "'"
+	}
+	v.exec(t, fact("{licence,use_classes}", `["consumer"]`), fact("{licence,credit}", `"Town"`), fact("{licence,changes}", `"changed"`), fact("{topic}", `"roads"`), fact("{notes}", `[]`))
+	version := func(t *testing.T) string {
+		t.Helper()
+		got, err := v.st.FreshnessVersions(bounded(t))
+		if err != nil || got.Register == "" || len(got.Families) == 0 {
+			t.Fatalf("versions %+v, %v", got, err)
+		}
+		return got.Register
+	}
+	moves := func(t *testing.T, base, do, undo string) {
+		t.Helper()
+		v.exec(t, do)
+		moved := version(t)
+		v.exec(t, undo)
+		if moved == base {
+			t.Error("it changed and the fingerprint did not")
+		}
+		if back := version(t); back != base {
+			t.Errorf("undone, the fingerprint is %q, want %q", back, base)
+		}
+	}
+	base := version(t)
 	for _, change := range []struct{ name, do, undo string }{
-		{"register_version", `update contract.source set register_version = register_version + 1 where source_ref = 'truckpark_sid_static'`,
-			`update contract.source set register_version = register_version - 1 where source_ref = 'truckpark_sid_static'`},
-		{"use_classes", `update contract.source set use_classes = array_remove(use_classes, 'commercial') where source_ref = 'charge_alpha'`,
-			`update contract.source set use_classes = use_classes || '{commercial}' where source_ref = 'charge_alpha'`},
-		{"a note", `update contract.source_note set body = body || ' (probe)' where source_ref = 'chargepool_gamma'`,
-			`update contract.source_note set body = left(body, -8) where source_ref = 'chargepool_gamma'`},
-		{"an attribution", `update contract.source set attribution_text = attribution_text || ' (probe)' where source_ref = 'charge_beta'`,
-			`update contract.source set attribution_text = left(attribution_text, -8) where source_ref = 'charge_beta'`},
+		{"the register's version", row("register_version = register_version + 1"), row("register_version = register_version - 1")},
+		{"the register's note", note("body = body || ' (probe)'"), note("body = left(body, -8)")},
+		{"the uses of its facts", fact("{licence,use_classes}", `["consumer", "commercial"]`), fact("{licence,use_classes}", `["consumer"]`)},
+		{"the credit of its facts", fact("{licence,credit}", `"Other town"`), fact("{licence,credit}", `"Town"`)},
+		{"the changes of its facts", fact("{licence,changes}", `"summed up"`), fact("{licence,changes}", `"changed"`)},
+		{"the topic of its facts", fact("{topic}", `"transit"`), fact("{topic}", `"roads"`)},
+		{"a note of its facts", fact("{notes}", `[{"kind": "condition", "lang": "de", "body": "x"}]`), fact("{notes}", `[]`)},
 	} {
-		if _, err := conn.Exec(ctx, change.do); err != nil {
-			t.Fatal(err)
-		}
-		got, err := st.FreshnessVersions(ctx)
-		if _, uerr := conn.Exec(ctx, change.undo); uerr != nil {
-			t.Fatal(uerr)
-		}
-		if err != nil || got.Register == base.Register {
-			t.Errorf("%s changed and the fingerprint did not: %v", change.name, err)
-		}
-		if back, err := st.FreshnessVersions(ctx); err != nil || back.Register != base.Register {
-			t.Errorf("after undoing %s the fingerprint is %q, want %q (%v)", change.name, back.Register, base.Register, err)
-		}
+		t.Run(change.name, func(t *testing.T) { moves(t, base, change.do, change.undo) })
+	}
+	// What the facts state too counts from the register once they are gone.
+	v.exec(t, "delete from public.source_facts where source_id = '"+v.source+"'")
+	base = version(t)
+	for name, change := range map[string][2]string{
+		"the register's uses":        {row("use_classes = '{consumer,commercial}'"), row("use_classes = '{consumer}'")},
+		"the register's attribution": {row("attribution_text = 'Other'"), row("attribution_text = 'As registered'")},
+	} {
+		t.Run(name, func(t *testing.T) { moves(t, base, change[0], change[1]) })
 	}
 }
 

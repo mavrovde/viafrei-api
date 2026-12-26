@@ -121,7 +121,7 @@ source that has none.
 | `licence.use_classes` | the uses it may be given for | the register's, for a source without facts |
 | `licence.credit` | the credit line | the register's |
 | `licence.changes` | the statement that the data was changed | the register's |
-| `notes` | the notes shown word for word, each `{"kind": "condition" or "purpose", "lang": "de", "body": "…"}` | the register's note of that kind in that language, so a note the settings leave out is still shown |
+| `notes` | the notes shown word for word, each `{"kind": "condition" or "purpose", "lang": "de", "body": "…"}` | the register's note of that kind in that language, so a note the settings leave out is still shown. An answer tells each kind once: in its language, else in German, else in English, else in the language there is; a purpose note always in German where there is one |
 
 - `accessibility` is a part of `transit`: a source of the topic `transit`
   whose key matches the pattern of `accessibility` stays there. Any other
@@ -137,8 +137,10 @@ source that has none.
   them, is held.
 
 The log names each source whose settings and register row differ and in what,
-and, once for each version of the register, the sources that have neither a
-topic that is a domain nor a pattern but the last, which every key matches.
+and, once for each version of the register, how many sources have neither a
+topic that is a domain nor a pattern but the last, which every key matches,
+with the names of those that were not among them before (none at the first read
+after a start).
 
 A figure of a family whose terms a person must accept is given only beside
 its notes: when neither its settings nor the register state a condition note
@@ -146,9 +148,10 @@ or a purpose note for the family, a parking
 answer gives no report of it (no state, no percentage), does not credit it, and says that a source's data is unavailable
 because a register note is missing, which is neither "no data" nor a source
 switched off (data steward 2026-12-22). The condition note is read in the
-answer's language. The purpose note is the provider's own German clause: it
-is read from the register's German row whatever language is asked, so it is
-the same text in every language and never a translation.
+answer's language, or in the one there is. The purpose note is the provider's own German clause: it
+is read in German whatever language is asked, so it is
+the same text in every language and never a translation, and a purpose stated
+in another language alone does not release the figure.
 
 Deploy order: the viafrei-database release that carries the two purpose rows
 of the Toll Collect SID must be on production before an API release with this

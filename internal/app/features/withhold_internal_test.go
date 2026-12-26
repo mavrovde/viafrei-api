@@ -11,7 +11,7 @@ import (
 // family shown keeps its condition.
 func TestWithholdConditionsDropsOnlyTheWithheldFamilysCondition(t *testing.T) {
 	cond := provenance.Note{Kind: provenance.Condition, Text: "c"}
-	purpose := provenance.Note{Kind: provenance.Purpose, Text: "p"}
+	purpose := provenance.Note{Kind: provenance.Purpose, Text: "p", Lang: "de"}
 	got := withholdConditions([]provenance.Family{
 		{Source: access.Source{Family: "shown"}, Notes: []provenance.Note{cond}},
 		{Source: access.Source{Family: "held"}, Notes: []provenance.Note{cond, purpose}},

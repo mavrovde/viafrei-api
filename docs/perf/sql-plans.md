@@ -1047,3 +1047,23 @@ holds, are read in the order of the stop's departures' index, and trips, days,
 routes and operators are looked up for those (coachDue); where no coach stop
 lies within the radius nothing is read (db.covered_snapshot_ttl). The rows are
 the same (TestCoachDeparturesAreThoseOfTheReadThatJoinsThemAll).
+
+## The road context at a crowded place (2026-12-27)
+
+The read of a place with 18 kinds of 5 000 rows each within its widest radius
+(`TestTheRoadContextOfACrowdedPlaceIsReadInTime`) took 425 to 579 ms on a
+laptop, its limit being 500. The plan spent most of it on work repeated for
+each of the 90 000 rows found: comparing a row's kind with the asked kinds one
+by one, up to four times over (70 to 105 ms for one of them), and measuring
+points as geographies (252 ms for 90 000, 149 ms by `st_distancespheroid`, the
+same geodesic without the conversion). A row's kind is looked up once since, in
+one object of the kinds asked (about 30 ms), and a point's distance is taken
+with `st_distancespheroid`, rounded to the 1e-8 m `st_distance` rounds to, so
+the rows are the same to the last digit (one checksum over the whole answer).
+
+On one throwaway database, the two texts alternating on a busy laptop, the
+generic plan (3 generic, 5 custom): 430 to 870 ms before, 303 to 560 ms after;
+reading and choosing the rows in reach 264 ms before, 73 to 80 ms after. The
+places' index is still read once. Production's plan (plain `EXPLAIN`) reads
+the same indexes: `road_context_features_answerable_geom`,
+`road_context_features_feed_kind_open` for a kind asked farther, and the key.

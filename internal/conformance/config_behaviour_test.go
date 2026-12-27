@@ -523,6 +523,7 @@ func behaviours() map[string]behaviour {
 		"roads.related_leaves_along_m":       {"12000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.related_bridge_m":             {"1800", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"fuel.motorway_per_anchor":           {"3", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"fuel.near_max":                      {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.situations_default": {"30", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(httpapi.RoadSituationsLimit(c.Roads, 0))
 		}},

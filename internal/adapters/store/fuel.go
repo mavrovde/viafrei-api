@@ -123,7 +123,7 @@ func fuelPrices(products []string, prices []float64, observed []time.Time, open 
 // FuelNear reads the filling stations within q's radius (features.Fuel).
 func (s *Store) FuelNear(ctx context.Context, q energy.FuelQuery, families []string) ([]energy.FuelStation, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.FuelStation, error) {
-		rows, _ := run(ctx, tx, fuelNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, energy.MaxFuelScan)
+		rows, _ := run(ctx, tx, fuelNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, s.reach.FuelNear)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.FuelStation, error) {
 			var (
 				v        energy.FuelStation

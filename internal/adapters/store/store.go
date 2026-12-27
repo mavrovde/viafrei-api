@@ -437,6 +437,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 			PlaceMaxM: float64(cfg.Roads.SituationsPlaceMaxM),
 			Fuel:      roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},
 			PerAnchor: cfg.Fuel.MotorwayPerAnchor,
+			FuelNear:  cfg.Fuel.NearMax,
 			Related: roads.RelatedReach{BranchM: float64(cfg.Roads.RelatedBranchM), LeavesM: float64(cfg.Roads.RelatedLeavesM),
 				LeavesAlongM: float64(cfg.Roads.RelatedLeavesAlongM), BridgeM: float64(cfg.Roads.RelatedBridgeM)},
 		},
@@ -453,12 +454,14 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 // looked for (roads.situations_place_max_m); Fuel how far around its
 // anchors the motorway fuel card looks (roads.motorway_fuel_*) and
 // PerAnchor how many stations it reads around each (fuel.
-// motorway_per_anchor); Related the related motorways' rule
+// motorway_per_anchor); FuelNear the most stations a search around a
+// position reads (fuel.near_max); Related the related motorways' rule
 // (roads.related_*).
 type Reach struct {
 	PlaceMaxM float64
 	Fuel      roads.FuelReach
 	PerAnchor int
+	FuelNear  int
 	Related   roads.RelatedReach
 }
 

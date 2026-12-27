@@ -15,7 +15,7 @@ import (
 // Fuel is the filling-station port.
 type Fuel interface {
 	// FuelNear returns the filling stations of the given families within
-	// q's radius, nearest first, at most energy.MaxFuelScan, each with its newest
+	// q's radius, nearest first, at most fuel.near_max, each with its newest
 	// price per grade.
 	FuelNear(ctx context.Context, q energy.FuelQuery, families []string) ([]energy.FuelStation, error)
 	OSMFuelNear(ctx context.Context, q energy.FuelQuery, families []string, limit int) ([]energy.OSMFuelStation, error)

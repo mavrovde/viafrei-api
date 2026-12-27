@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 	fams := []string{"ctx_near", "hh_verkehrskameras"}
 	// check reads the versions as the service does, asks kept twice, and
 	// holds its answers to a read's; ran is how often each statement runs.
-	check := func(what string, ran ...int64) {
+	check := func(t *testing.T, ran ...int64) {
 		t.Helper()
 		vs, err := kept.FreshnessVersions(bounded(t))
 		if err != nil {
@@ -46,20 +47,20 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		before := count.read()
 		for range 2 {
 			if got, err := kept.ParkingAround(provenance.WithVersions(bounded(t), vs), around); err != nil || !reflect.DeepEqual(got, wantAround) {
-				t.Errorf("%s: around %+v, %v, want %+v", what, got, err, wantAround)
+				t.Errorf("around %+v, %v, want %+v", got, err, wantAround)
 			}
 			if got, err := kept.RoadContext(provenance.WithVersions(bounded(t), vs), contextQuery(now), fams); err != nil || !reflect.DeepEqual(got, wantContext) {
-				t.Errorf("%s: context %+v, %v, want %+v", what, got, err, wantContext)
+				t.Errorf("context %+v, %v, want %+v", got, err, wantContext)
 			}
 		}
 		runs := since(before, count.read())
 		for i, name := range names {
 			if runs[name].calls != ran[i] {
-				t.Errorf("%s: %s ran %d times, want %d", what, name, runs[name].calls, ran[i])
+				t.Errorf("%s ran %d times, want %d", name, runs[name].calls, ran[i])
 			}
 		}
 	}
-	exec := func(sql string) {
+	exec := func(t *testing.T, sql string) {
 		t.Helper()
 		conn, err := cp.Owner(bounded(t))
 		if err != nil {
@@ -70,13 +71,65 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 			t.Fatalf("%s: %v, %v", sql, tag, err)
 		}
 	}
-	check("first", 1, 1, 1, 1)
-	check("unchanged", 0, 0, 0, 0)
-	exec(`update control.feed_state set last_success_at = last_success_at + interval '1 second' where key = 'ctx_now'`)
-	check("a source checked again", 0, 0, 1, 0)
-	exec(`update public.road_context_features set name = 'Neu' where feature_id = 'w1'`)
-	exec(`update control.feed_state set last_changed_at = now() where key = 'ctx_near'`)
-	check("a source's data changed", 0, 0, 0, 1)
-	exec(`insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) select min(priority) - 1, '^ctx_now$', false, 'partner', 'open' from public.contract_source_rules`)
-	check("a source restricted", 1, 1, 1, 1)
+	for _, c := range []struct {
+		name string
+		do   []string
+		ran  []int64
+	}{
+		{"first", nil, []int64{1, 1, 1, 1}},
+		{"unchanged", nil, []int64{0, 0, 0, 0}},
+		{"a source checked again", []string{`update control.feed_state set last_success_at = last_success_at + interval '1 second' where key = 'ctx_now'`}, []int64{0, 0, 1, 0}},
+		{"a source's data changed", []string{`update public.road_context_features set name = 'Neu' where feature_id = 'w1'`,
+			`update control.feed_state set last_changed_at = now() where key = 'ctx_near'`}, []int64{0, 0, 0, 1}},
+		{"a source restricted", []string{`insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) select min(priority) - 1, '^ctx_now$', false, 'partner', 'open' from public.contract_source_rules`},
+			[]int64{1, 1, 1, 1}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			for _, sql := range c.do {
+				exec(t, sql)
+			}
+			check(t, c.ran...)
+		})
+	}
+	// Every language's request for a place nobody asked before, at one moment.
+	t.Run("at one moment", func(t *testing.T) {
+		vs, err := kept.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		around, near := around, contextQuery(now)
+		around.At.Lat += 0.0001
+		around.Sites = []geo.Point{around.At}
+		near.At.Lat += 0.0001
+		wantAround, err := st.ParkingAround(bounded(t), around)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantContext, err := st.RoadContext(bounded(t), near, fams)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := count.read()
+		var wg sync.WaitGroup
+		for range 22 {
+			ctx := provenance.WithVersions(bounded(t), vs)
+			wg.Go(func() {
+				if got, err := kept.ParkingAround(ctx, around); err != nil || !reflect.DeepEqual(got, wantAround) {
+					t.Errorf("around %+v, %v, want %+v", got, err, wantAround)
+				}
+			})
+			wg.Go(func() {
+				if got, err := kept.RoadContext(ctx, near, fams); err != nil || !reflect.DeepEqual(got.Rows, wantContext.Rows) {
+					t.Errorf("context %+v, %v, want %+v", got, err, wantContext)
+				}
+			})
+		}
+		wg.Wait()
+		runs := since(before, count.read())
+		for _, name := range names {
+			if runs[name].calls != 1 {
+				t.Errorf("%s ran %d times for 22 requests, want 1", name, runs[name].calls)
+			}
+		}
+	})
 }

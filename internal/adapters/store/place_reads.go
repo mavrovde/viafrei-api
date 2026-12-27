@@ -12,7 +12,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -26,8 +29,9 @@ import (
 // asks and by its key's audience, never by a language, a caller's key or a
 // header.
 //
-// Unlike a keeper's (kept), an entry is read by the request that misses it
-// and never again off the request path: there are more places than a keeper
+// Unlike a keeper's (kept), an entry is read by the request that misses it,
+// for every other that asks it meanwhile (placeFlight), and never again off the
+// request path: there are more places than a keeper
 // could go round.
 //
 // Rows answer a request while a read of them would find the same: under the
@@ -52,6 +56,8 @@ type placeReads struct {
 	bytes   int64
 	dropped int
 	counts  map[string]*placeCount
+	// flights are the reads running now.
+	flights map[placeStampKey]*placeFlight
 }
 
 type placeKey [sha256.Size]byte
@@ -74,9 +80,9 @@ type placeRead struct {
 	elem      *list.Element
 }
 
-// placeCount is how often a read was asked, and answered from its held rows,
-// since the last report.
-type placeCount struct{ asked, held int }
+// placeCount is how often a read was asked, and answered from its held rows
+// or by another request's read at the same moment, since the last report.
+type placeCount struct{ asked, held, joined int }
 
 // WithPlaceReads holds the reads around a place (placeReads): at most
 // maxEntries of them and maxBytes bytes, which count in the keepers' room
@@ -91,7 +97,7 @@ func (s *Store) WithPlaceReads(maxEntries int, maxBytes int64, keepFor time.Dura
 		log = slog.New(slog.DiscardHandler)
 	}
 	s.placesKept = &placeReads{maxEntries: maxEntries, maxBytes: maxBytes, keepFor: keepFor, now: s.nowFn, log: log,
-		entries: map[placeKey]*placeRead{}, counts: map[string]*placeCount{}}
+		entries: map[placeKey]*placeRead{}, counts: map[string]*placeCount{}, flights: map[placeStampKey]*placeFlight{}}
 	return s
 }
 
@@ -113,43 +119,158 @@ type placeAsk struct {
 	now      time.Time
 }
 
-// heldRows are the rows of ask: the held ones while they answer it, else
-// read's, which are then held. family names the source of a row that states
-// when it was last read; nil when none does. The slice is the caller's own;
-// what its rows point to is shared and is never written.
-func heldRows[T any](ctx context.Context, s *Store, ask placeAsk, family func(T) string, read func() ([]T, error)) ([]T, error) {
+// heldAsk is one read around a place on its way: claimed before the
+// request's transaction opens (askHeld), so its versions are never newer than
+// the snapshot its rows are read in, and then held already, read by this
+// request, or read by another request at this moment, which this one waits
+// for (wait) without a transaction or a storage permit. A nil one is a read
+// nobody asked.
+type heldAsk[T any] struct {
+	// p is nil when nothing tells that a read would find the same: the rows
+	// are then read and not held.
+	p         *placeReads
+	name      string
+	stamp     placeStampKey
+	confirmed map[string]string
+	at        time.Time
+	family    func(T) string
+	// flight is the read of these rows running now; lead, that it is this
+	// request's own.
+	flight *placeFlight
+	lead   bool
+	rows   []T
+	ready  bool
+}
+
+// placeStampKey is a read under what its rows rest on.
+type placeStampKey struct{ key, stamp placeKey }
+
+// placeFlight is a read running for every request that asks the same under
+// the same versions. e is set before done is closed: nil when it answered
+// nothing.
+type placeFlight struct {
+	done chan struct{}
+	e    *placeRead
+}
+
+// askHeld claims the read ask. family names the source of a row that states
+// when it was last read; nil when none does. Call it before the transaction
+// opens, and end it (end) whatever becomes of the read.
+func askHeld[T any](ctx context.Context, s *Store, ask placeAsk, family func(T) string) *heldAsk[T] {
 	p := s.placesKept
 	if p == nil {
-		return read()
+		return &heldAsk[T]{}
 	}
 	vs, ok := s.versionsFor(ctx)
 	// The probe of the newest versions read, which may have failed at the
 	// fingerprints: a source restricted since is not answered (rulings).
 	probe := s.refs.confirmed(s.nowFn(), s.reg.staleFor)
 	if !ok || vs.Register == "" || probe == "" {
-		return read()
+		return &heldAsk[T]{}
 	}
 	key, err := json.Marshal([]any{ask.name, access.AudienceOf(ctx), ask.now.In(berlinZone).Format(time.DateOnly), ask.asked})
 	if err != nil {
-		return read()
+		return &heldAsk[T]{}
 	}
-	k, stamp := placeKey(sha256.Sum256(key)), placeStamp(probe, vs, ask.families, ask.now)
-	if rows, ok := p.get(ask.name, k, stamp, vs.Confirmations); ok {
-		return slices.Clone(rows.([]T)), nil
+	h := &heldAsk[T]{p: p, name: ask.name, confirmed: vs.Confirmations, at: p.now(), family: family,
+		stamp: placeStampKey{sha256.Sum256(key), placeStamp(probe, vs, ask.families, ask.now)}}
+	var e *placeRead
+	if e, h.flight, h.lead = p.claim(h.name, h.stamp, h.confirmed); e != nil {
+		h.take(slices.Clone(e.rows.([]T)))
 	}
-	at := p.now()
+	return h
+}
+
+// take makes rows the answer of h. The slice is the caller's own; what its
+// rows point to is shared and is never written.
+func (h *heldAsk[T]) take(rows []T) { h.rows, h.ready = rows, true }
+
+// got are the rows h answers with.
+func (h *heldAsk[T]) got() []T {
+	if h == nil {
+		return nil
+	}
+	return h.rows
+}
+
+// toRead is whether this request reads the rows itself.
+func (h *heldAsk[T]) toRead() bool { return h != nil && !h.ready && (h.flight == nil || h.lead) }
+
+// read are read's rows, which are then held and answer every request waiting
+// for them. It runs in the read's own goroutine, which may outlive the
+// request: it writes nothing of h.
+func (h *heldAsk[T]) read(read func() ([]T, error)) ([]T, error) {
 	rows, err := read()
-	if err != nil {
+	if err != nil || h.p == nil {
 		return rows, err
 	}
-	e := &placeRead{key: k, stamp: stamp, confirmed: map[string]string{}, at: at, rows: slices.Clone(rows)}
-	if family != nil {
+	e := &placeRead{key: h.stamp.key, stamp: h.stamp.stamp, confirmed: map[string]string{}, at: h.at, rows: slices.Clone(rows)}
+	if h.family != nil {
 		for _, r := range rows {
-			e.confirmed[family(r)] = vs.Confirmations[family(r)]
+			e.confirmed[h.family(r)] = h.confirmed[h.family(r)]
 		}
 	}
-	p.put(e)
+	h.p.put(e)
+	h.land(e)
 	return rows, nil
+}
+
+// end ends the read h leads, if any still runs: whoever waits for it reads
+// for itself.
+func (h *heldAsk[T]) end() {
+	if h != nil {
+		h.land(nil)
+	}
+}
+
+func (h *heldAsk[T]) land(e *placeRead) {
+	if h.lead {
+		h.p.land(h.stamp, h.flight, e)
+	}
+}
+
+// wait waits for the read another request runs, for as long as this one could
+// still start a read of its own. Where that read answered nothing, or not what
+// this request's versions ask, the rows are left to read (toRead). The error is
+// the request's own end.
+func (h *heldAsk[T]) wait(ctx context.Context, s *Store) error {
+	if h == nil || h.ready || h.flight == nil || h.lead {
+		return nil
+	}
+	budget, _ := s.Budget(ctx)
+	t := time.NewTimer(budget)
+	defer t.Stop()
+	select {
+	case <-h.flight.done:
+	case <-t.C:
+		return ErrDeadlineExhausted
+	case <-ctx.Done():
+		return ended(ctx, ctx.Err())
+	}
+	e := h.flight.e
+	h.flight = nil
+	if e != nil && e.confirmedBy(h.confirmed) {
+		h.p.joined(h.name)
+		h.take(slices.Clone(e.rows.([]T)))
+	}
+	return nil
+}
+
+// inFlights runs read, one transaction of the reads that end lands, and ends
+// them: at once when it never began, else when the transaction itself is over,
+// which a request whose client left does not wait for.
+func inFlights[T any](ctx context.Context, s *Store, end func(), read func(context.Context, pgx.Tx) (T, error)) (T, error) {
+	var began atomic.Bool
+	defer func() {
+		if !began.Load() {
+			end()
+		}
+	}()
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (T, error) {
+		began.Store(true)
+		defer end()
+		return read(ctx, tx)
+	})
 }
 
 // placeStamp is what rows of the families rest on at now under vs: the
@@ -181,39 +302,71 @@ func checkedInTime(confirmation string, now time.Time) bool {
 	return paused == "true" || checked > float64(now.UnixMicro())/1e6-3*cadence
 }
 
-// get answers the rows held under k while they still answer under stamp and
-// confirmed, and counts the question.
-func (p *placeReads) get(name string, k, stamp placeKey, confirmed map[string]string) (any, bool) {
+// claim answers the rows held under k while they still answer under its stamp
+// and confirmed, else the read of them that runs now, or a new one the caller
+// leads; and counts the question.
+func (p *placeReads) claim(name string, k placeStampKey, confirmed map[string]string) (e *placeRead, f *placeFlight, lead bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	c := p.countLocked(name)
+	c.asked++
+	if e := p.entries[k.key]; e != nil && e.stamp == k.stamp && p.now().Sub(e.at) < p.keepFor && e.confirmedBy(confirmed) {
+		c.held++
+		p.byAge.MoveToFront(e.elem)
+		return e, nil, false
+	}
+	if f := p.flights[k]; f != nil {
+		return nil, f, false
+	}
+	f = &placeFlight{done: make(chan struct{})}
+	p.flights[k] = f
+	return nil, f, true
+}
+
+// land ends the flight f of k with the rows e; a second end changes nothing.
+func (p *placeReads) land(k placeStampKey, f *placeFlight, e *placeRead) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.flights[k] == f {
+		delete(p.flights, k)
+		f.e = e
+		close(f.done)
+	}
+}
+
+// joined counts a question answered by another request's read.
+func (p *placeReads) joined(name string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.countLocked(name).joined++
+}
+
+// countLocked are the counts of the read name. p.mu is held.
+func (p *placeReads) countLocked(name string) *placeCount {
 	c := p.counts[name]
 	if c == nil {
 		c = &placeCount{}
 		p.counts[name] = c
 	}
-	c.asked++
-	e := p.entries[k]
-	if e == nil {
-		return nil, false
-	}
-	if e.stamp != stamp || p.now().Sub(e.at) >= p.keepFor {
-		return nil, false
-	}
+	return c
+}
+
+// confirmedBy is whether every source that gave a row is at the check it was
+// read under.
+func (e *placeRead) confirmedBy(confirmed map[string]string) bool {
 	for f, v := range e.confirmed {
 		if confirmed[f] != v {
-			return nil, false
+			return false
 		}
 	}
-	c.held++
-	p.byAge.MoveToFront(e.elem)
-	return e.rows, true
+	return true
 }
 
 // put holds e in place of its key's rows before, and drops the entries asked
 // longest ago until p is within its own bounds and the room's: e itself when
 // it does not fit alone.
 func (p *placeReads) put(e *placeRead) {
-	e.size = keptSize(e.rows) + keptSize(e.confirmed) + typeSize(placeReadType)
+	e.size = heapSize(e.rows) + heapSize(e.confirmed) + typeSize(placeReadType)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if old := p.entries[e.key]; old != nil {
@@ -251,7 +404,7 @@ func (p *placeReads) report() {
 	p.mu.Unlock()
 	for _, name := range slices.Sorted(maps.Keys(counts)) {
 		c := counts[name]
-		p.log.Info("kept: place reads", "read", name, "asked", c.asked, "held", c.held, "entries", entries, "bytes", bytes, "dropped", dropped)
+		p.log.Info("kept: place reads", "read", name, "asked", c.asked, "held", c.held, "joined", c.joined, "entries", entries, "bytes", bytes, "dropped", dropped)
 	}
 }
 
@@ -291,13 +444,13 @@ func (s *Store) contextFamilies(families []string) ([]string, bool) {
 	return out, true
 }
 
-// contextRows are the road context's rows of a read (heldRows) of the
-// families: asked is what it asks beside them and the clock.
-func (s *Store) contextRows(ctx context.Context, name string, asked any, families []string, now time.Time, read func() ([]parking.ContextRow, error)) ([]parking.ContextRow, error) {
+// askContext claims a read of the road context (askHeld) of the families:
+// asked is what it asks beside them and the clock.
+func (s *Store) askContext(ctx context.Context, name string, asked any, families []string, now time.Time) *heldAsk[parking.ContextRow] {
 	holders, ok := s.contextFamilies(families)
 	if !ok {
-		return read()
+		return &heldAsk[parking.ContextRow]{}
 	}
 	ask := placeAsk{name: name, asked: []any{asked, slices.Sorted(slices.Values(families))}, families: holders, now: now}
-	return heldRows(ctx, s, ask, func(r parking.ContextRow) string { return r.Family }, read)
+	return askHeld(ctx, s, ask, func(r parking.ContextRow) string { return r.Family })
 }

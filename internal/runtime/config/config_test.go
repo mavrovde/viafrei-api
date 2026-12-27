@@ -374,11 +374,23 @@ func TestTheNearListsAreReadNoFasterThanTheKeepersLook(t *testing.T) {
 }
 
 // The reads held around a place are held in the keepers' room: a bound of
-// their own past the room's is refused.
+// their own past the room's is refused, unless none is held, and one nobody
+// set is the room's where that is smaller.
 func TestTheReadsAroundAPlaceFitTheKeepersRoom(t *testing.T) {
-	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_PLACES_MAX_BYTES=2097153", "VFAPI_DB_KEPT_MAX_BYTES=2097152"}})
+	const small = "VFAPI_DB_KEPT_MAX_BYTES=2097152"
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_PLACES_MAX_BYTES=33554432", small}})
 	assertRefused(t, err, "db.kept_places_max_bytes:")
-	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_PLACES_MAX_BYTES=2097152", "VFAPI_DB_KEPT_MAX_BYTES=2097152"}}); err != nil {
-		t.Error(err)
+	for _, c := range []struct {
+		env  []string
+		want int
+	}{
+		{nil, 32 << 20},
+		{[]string{small}, 2 << 20},
+		{[]string{small, "VFAPI_DB_KEPT_PLACES_MAX_BYTES=2097152"}, 2 << 20},
+		{[]string{small, "VFAPI_DB_KEPT_PLACES_MAX_BYTES=33554432", "VFAPI_DB_KEPT_PLACES_MAX_ENTRIES=0"}, 32 << 20},
+	} {
+		if cfg, err := config.Load(config.Options{Environ: c.env}); err != nil || cfg.DB.KeptPlacesMaxBytes != c.want {
+			t.Errorf("%v: %v, want %d bytes", c.env, err, c.want)
+		}
 	}
 }

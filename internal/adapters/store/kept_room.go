@@ -1,6 +1,7 @@
 package store
 
 import (
+	"math/bits"
 	"reflect"
 	"sync"
 	"time"
@@ -250,59 +251,103 @@ func keptSize(v any) int64 {
 		return 0
 	}
 	rv := reflect.ValueOf(v)
-	return typeSize(rv.Type()) + sizeBelow(rv, map[uintptr]bool{})
+	return typeSize(rv.Type()) + sizeBelow(rv, sizing{seen: map[uintptr]bool{}})
+}
+
+// heapSize is keptSize with each allocation as large as the heap makes it: for
+// many small answers of short texts and small maps, whose rounding and free
+// places come to as much as their content.
+func heapSize(v any) int64 {
+	rv := reflect.ValueOf(v)
+	return typeSize(rv.Type()) + sizeBelow(rv, sizing{seen: map[uintptr]bool{}, heap: true})
+}
+
+// sizing is one count: what it has seen, and whether it counts what the heap
+// takes.
+type sizing struct {
+	seen map[uintptr]bool
+	heap bool
+}
+
+// allocated is the bytes an allocation of n takes: the allocator's sizes are 8
+// bytes apart up to 32, 16 up to 128 and then an eighth of theirs or less.
+func (z sizing) allocated(n int64) int64 {
+	step := int64(8)
+	switch {
+	case !z.heap || n == 0:
+		return n
+	case n > 128:
+		step = int64(1) << (bits.Len64(uint64(n)) - 4)
+	case n > 32:
+		step = 16
+	}
+	return (n + step - 1) / step * step
+}
+
+// table is the bytes of a map of n entries of size bytes each: on the heap, a
+// header and groups of eight places, at most seven of eight taken once there is
+// more than one group.
+func (z sizing) table(n, size int64) int64 {
+	if !z.heap {
+		return n * (size + mapEntryOverhead)
+	}
+	groups := int64(1)
+	for n > 8 && groups*7 < n {
+		groups *= 2
+	}
+	return 48 + z.allocated(groups*8*(size+1))
 }
 
 // sizeBelow is the bytes v reaches beyond its own size.
-func sizeBelow(v reflect.Value, seen map[uintptr]bool) int64 {
+func sizeBelow(v reflect.Value, z sizing) int64 {
 	switch v.Kind() {
 	case reflect.String:
-		return int64(v.Len())
+		return z.allocated(int64(v.Len()))
 	case reflect.Pointer:
-		if v.IsNil() || seen[v.Pointer()] {
+		if v.IsNil() || z.seen[v.Pointer()] {
 			return 0
 		}
-		seen[v.Pointer()] = true
-		return typeSize(v.Type().Elem()) + sizeBelow(v.Elem(), seen)
+		z.seen[v.Pointer()] = true
+		return z.allocated(typeSize(v.Type().Elem())) + sizeBelow(v.Elem(), z)
 	case reflect.Interface:
 		if v.IsNil() {
 			return 0
 		}
 		e := v.Elem()
-		return typeSize(e.Type()) + sizeBelow(e, seen)
+		return z.allocated(typeSize(e.Type())) + sizeBelow(e, z)
 	case reflect.Slice:
-		if v.IsNil() || seen[v.Pointer()] {
+		if v.IsNil() || z.seen[v.Pointer()] {
 			return 0
 		}
-		seen[v.Pointer()] = true
-		n := int64(v.Cap()) * typeSize(v.Type().Elem())
+		z.seen[v.Pointer()] = true
+		n := z.allocated(int64(v.Cap()) * typeSize(v.Type().Elem()))
 		if flat(v.Type().Elem()) {
 			return n
 		}
 		for i := range v.Len() {
-			n += sizeBelow(v.Index(i), seen)
+			n += sizeBelow(v.Index(i), z)
 		}
 		return n
 	case reflect.Array:
 		var n int64
 		for i := range v.Len() {
-			n += sizeBelow(v.Index(i), seen)
+			n += sizeBelow(v.Index(i), z)
 		}
 		return n
 	case reflect.Map:
-		if v.IsNil() || seen[v.Pointer()] {
+		if v.IsNil() || z.seen[v.Pointer()] {
 			return 0
 		}
-		seen[v.Pointer()] = true
-		n := int64(v.Len()) * (typeSize(v.Type().Key()) + typeSize(v.Type().Elem()) + mapEntryOverhead)
+		z.seen[v.Pointer()] = true
+		n := z.table(int64(v.Len()), typeSize(v.Type().Key())+typeSize(v.Type().Elem()))
 		for it := v.MapRange(); it.Next(); {
-			n += sizeBelow(it.Key(), seen) + sizeBelow(it.Value(), seen)
+			n += sizeBelow(it.Key(), z) + sizeBelow(it.Value(), z)
 		}
 		return n
 	case reflect.Struct:
 		var n int64
 		for i := range v.NumField() {
-			n += sizeBelow(v.Field(i), seen)
+			n += sizeBelow(v.Field(i), z)
 		}
 		return n
 	default:

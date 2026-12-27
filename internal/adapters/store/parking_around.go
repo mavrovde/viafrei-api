@@ -237,66 +237,120 @@ func contextRowWith(r pgx.CollectableRow, more ...any) (parking.ContextRow, erro
 	return v, err
 }
 
-// ParkingAround reads what q asks beside a parking list, in one snapshot:
-// each read is issued only when asked, and a failed read fails the whole.
+// ParkingAround reads what q asks beside a parking list: each read is issued
+// only when asked and not held (placeReads), those issued together in one
+// snapshot, and a failed read fails the whole.
 func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parking.AroundRead, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.AroundRead, error) {
+	a := aroundReads{q: q, charging: len(q.ChargingSites) > 0 && len(q.ChargingFamilies) > 0}
+	if len(q.Sites) > 0 && len(q.OSMFamilies) > 0 {
+		lons, lats := lonsLats(q.Sites)
+		a.nearbyArgs = []any{lons, lats, q.Radii, q.OSMFamilies}
+		a.nearby = askHeld[parking.NearbyRow](ctx, s, placeAsk{name: parkingNearbyOSM.Name, asked: a.nearbyArgs, families: q.OSMFamilies, now: q.Now}, nil)
+	}
+	if q.CarParks && len(q.OSMFamilies) > 0 {
+		a.carParksArgs = []any{q.At.Lon, q.At.Lat, q.CarParkRadiusM, q.Pattern, q.CarParkFetch, parking.OSMRestrictedNamePattern, q.OSMFamilies}
+		a.carParks = askHeld[parking.OSMCarPark](ctx, s, placeAsk{name: parkingOSMNear.Name, asked: a.carParksArgs, families: q.OSMFamilies, now: q.Now}, nil)
+	}
+	if q.Context && len(q.ContextFamilies) > 0 {
+		rules := slices.Concat(parking.ContextRules, q.ContextOthers)
+		a.contextArgs = contextArgs(q.At, q.Now, rules, q.ContextFamilies)
+		a.context = s.askContext(ctx, roadContextNear.Name, []any{q.At, rules}, q.ContextFamilies, q.Now)
+	}
+	// What this request reads itself comes first; only then does it wait for
+	// what others read, so that no two wait for each other.
+	charging, err := a.readNow(ctx, s)
+	if err != nil {
+		return parking.AroundRead{}, err
+	}
+	a.charging = false
+	if err := errors.Join(a.nearby.wait(ctx, s), a.carParks.wait(ctx, s), a.context.wait(ctx, s)); err != nil {
+		return parking.AroundRead{}, err
+	}
+	if _, err = a.readNow(ctx, s); err != nil {
+		return parking.AroundRead{}, err
+	}
+	return parking.AroundRead{Nearby: a.nearby.got(), CarParks: a.carParks.got(), Context: a.context.got(), Charging: charging}, nil
+}
+
+// lonsLats are the points as the statements take them.
+func lonsLats(points []geo.Point) (lons, lats []float64) {
+	lons, lats = make([]float64, len(points)), make([]float64, len(points))
+	for i, p := range points {
+		lons[i], lats[i] = p.Lon, p.Lat
+	}
+	return lons, lats
+}
+
+// aroundReads are the reads of one ParkingAround.
+type aroundReads struct {
+	q                                     parking.AroundQuery
+	nearbyArgs, carParksArgs, contextArgs []any
+	nearby                                *heldAsk[parking.NearbyRow]
+	carParks                              *heldAsk[parking.OSMCarPark]
+	context                               *heldAsk[parking.ContextRow]
+	// charging is whether the charging sites are still to be read.
+	charging bool
+}
+
+// readNow reads what is left to read in one snapshot, nothing when nothing is,
+// and answers the charging sites.
+func (a *aroundReads) readNow(ctx context.Context, s *Store) ([]parking.ChargingRow, error) {
+	nearby, carParks, roadContext, charging, q := a.nearby.toRead(), a.carParks.toRead(), a.context.toRead(), a.charging, a.q
+	if !nearby && !carParks && !roadContext && !charging {
+		return nil, nil
+	}
+	end := func() { a.nearby.end(); a.carParks.end(); a.context.end() }
+	got, err := inFlights(ctx, s, end, func(ctx context.Context, tx pgx.Tx) (parking.AroundRead, error) {
 		var out parking.AroundRead
-		var errs []error
-		if len(q.Sites) > 0 && len(q.OSMFamilies) > 0 {
-			lons, lats := make([]float64, len(q.Sites)), make([]float64, len(q.Sites))
-			for i, p := range q.Sites {
-				lons[i], lats[i] = p.Lon, p.Lat
-			}
-			ask := placeAsk{name: parkingNearbyOSM.Name, asked: []any{lons, lats, q.Radii, q.OSMFamilies}, families: q.OSMFamilies, now: q.Now}
-			var err error
-			out.Nearby, err = heldRows(ctx, s, ask, nil, func() ([]parking.NearbyRow, error) {
-				rows, _ := run(ctx, tx, parkingNearbyOSM, lons, lats, q.Radii, q.OSMFamilies)
+		var errs [4]error
+		if nearby {
+			out.Nearby, errs[0] = a.nearby.read(func() ([]parking.NearbyRow, error) {
+				rows, _ := run(ctx, tx, parkingNearbyOSM, a.nearbyArgs...)
 				return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.NearbyRow, error) {
 					var v parking.NearbyRow
 					err := r.Scan(&v.Site, &v.Amenity, &v.Name, &v.Metres, &v.At.Lat, &v.At.Lon, &v.ExtractDate)
 					return v, err
 				})
 			})
-			errs = append(errs, err)
 		}
-		if q.CarParks && len(q.OSMFamilies) > 0 {
-			args := []any{q.At.Lon, q.At.Lat, q.CarParkRadiusM, q.Pattern, q.CarParkFetch, parking.OSMRestrictedNamePattern, q.OSMFamilies}
-			ask := placeAsk{name: parkingOSMNear.Name, asked: args, families: q.OSMFamilies, now: q.Now}
-			var err error
-			out.CarParks, err = heldRows(ctx, s, ask, nil, func() ([]parking.OSMCarPark, error) {
-				rows, _ := run(ctx, tx, parkingOSMNear, args...)
+		if carParks {
+			out.CarParks, errs[1] = a.carParks.read(func() ([]parking.OSMCarPark, error) {
+				rows, _ := run(ctx, tx, parkingOSMNear, a.carParksArgs...)
 				return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.OSMCarPark, error) {
 					var v parking.OSMCarPark
 					err := r.Scan(&v.ID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.DistanceM)
 					return v, err
 				})
 			})
-			errs = append(errs, err)
 		}
-		if q.Context && len(q.ContextFamilies) > 0 {
-			rules := slices.Concat(parking.ContextRules, q.ContextOthers)
-			var err error
-			out.Context, err = s.contextRows(ctx, roadContextNear.Name, []any{q.At, rules}, q.ContextFamilies, q.Now, func() ([]parking.ContextRow, error) {
-				rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, rules, q.ContextFamilies)...)
+		if roadContext {
+			out.Context, errs[2] = a.context.read(func() ([]parking.ContextRow, error) {
+				rows, _ := run(ctx, tx, roadContextNear, a.contextArgs...)
 				return pgx.CollectRows(rows, contextRow)
 			})
-			errs = append(errs, err)
 		}
-		if len(q.ChargingSites) > 0 && len(q.ChargingFamilies) > 0 {
-			lons, lats := make([]float64, len(q.ChargingSites)), make([]float64, len(q.ChargingSites))
-			for i, p := range q.ChargingSites {
-				lons[i], lats[i] = p.Lon, p.Lat
-			}
+		if charging {
+			lons, lats := lonsLats(q.ChargingSites)
 			rows, _ := run(ctx, tx, parkingNearestCharging, lons, lats, q.ChargingRadiusM, q.ChargingFamilies)
-			var err error
-			out.Charging, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ChargingRow, error) {
+			out.Charging, errs[3] = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ChargingRow, error) {
 				var v parking.ChargingRow
 				err := r.Scan(&v.Site, &v.Name, &v.Operator, &v.Family, &v.At.Lat, &v.At.Lon, &v.Metres, &v.MaxPowerKw)
 				return v, err
 			})
-			errs = append(errs, err)
 		}
-		return out, errors.Join(errs...)
+		return out, errors.Join(errs[:]...)
 	})
+	if err != nil {
+		return nil, err
+	}
+	if nearby {
+		a.nearby.take(got.Nearby)
+	}
+	if carParks {
+		a.carParks.take(got.CarParks)
+	}
+	if roadContext {
+		a.context.take(got.Context)
+	}
+	return got.Charging, nil
 }

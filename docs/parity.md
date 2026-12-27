@@ -309,7 +309,7 @@ nothing, so that family contributed nothing and neither side credits it.
   id, by the id it names or by the location register's node), the copy is left
   out of the list and its counts while the original is in the same answer, now
   and over a window ahead, and the original names the copy's source in
-  `alsoFrom`. A copy whose original the key may not read, or which lies outside
+  `alsoFrom`; where the two sources state different ends, the original's counts. A copy whose original the key may not read, or which lies outside
   the circle, the window or the filter, is listed itself.
 - **A window ahead reads the planned works alone.** A road-conditions
   answer over a window ahead (`horizon_days`, or `from` and `to`) reads only

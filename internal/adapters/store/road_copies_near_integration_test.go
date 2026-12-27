@@ -5,6 +5,7 @@ package store_test
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,11 +15,11 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// planned is a row of a motorway planning feed, on a point near kiel.
-func planned(feed, id, kind string, lat float64, until string) string {
+// planned is a row of a motorway planning source, on a point near kiel.
+func planned(source, id, kind string, lat float64, until string) string {
 	return fmt.Sprintf(`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at)
 		 values ('%[1]s', '%[1]s', '%[2]s', 1, '{"situationRecord": [{}]}', '%[3]s', 'A215', st_setsrid(st_makepoint(10.1200, %[4]g), 4326),
-		         now() - interval '1 day', now() + interval '%[5]s', '%[1]s', now(), now(), now())`, feed, id, kind, lat, until)
+		         now() - interval '1 day', now() + interval '%[5]s', '%[1]s', now(), now(), now())`, source, id, kind, lat, until)
 }
 
 // TestAWorkTwoListsPlanIsListedOnceNearAPlace: a motorway's planned work that
@@ -87,6 +88,46 @@ func TestAWorkTwoListsPlanIsListedOnceNearAPlace(t *testing.T) {
 			}
 			if fmt.Sprint(p.Counts) != fmt.Sprint(c.counts) {
 				t.Errorf("counted %v, want %v", p.Counts, c.counts)
+			}
+		})
+	}
+}
+
+// TestARestrictedTwinIsNotNamedNearAPlace: a key that may not read the original
+// gets the copy, and one that may not read the copy gets the original without
+// the copy's source; ViaFrei's own key gets the original, which names it.
+func TestARestrictedTwinIsNotNamedNearAPlace(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003", "SEC-030")
+	const original, repeat = "roadworks_bast", "ald_14d"
+	ruled := func(source, audience string) string {
+		return `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class)
+		 select min(priority) - 1, '^` + source + `$', false, '` + audience + `', 'open' from public.contract_source_rules`
+	}
+	for _, c := range []struct {
+		name, original, repeat string
+		public                 string
+	}{
+		{"a restricted original", "own", "public", "copy by " + repeat},
+		{"a restricted copy", "public", "own", "work by " + original},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st, _ := private(t, ruled(original, c.original), ruled(repeat, c.repeat),
+				planned(original, "work", "MaintenanceWorks", 54.3250, "3 days"), planned(repeat, "copy", "MaintenanceWorks", 54.3251, "3 days"),
+				`insert into public.road_event_twins (twin_id, origin_id, rule, score)
+				 select c.id, o.id, 'asb_node', 3 from public.road_events c, public.road_events o where c.publication_id = 'copy' and o.publication_id = 'work'`)
+			for audience, want := range map[access.Audience]string{access.AudiencePublic: c.public, access.AudienceOwn: "work by " + original + " and " + repeat} {
+				p, err := st.SituationsNear(access.WithAudience(bounded(t), audience), roads.AreaQuery{At: geo.Point{Lat: 54.3250, Lon: 10.1200}, RadiusM: 3000,
+					Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 50}, roads.Families{Roads: []string{original, repeat}}, time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got []string
+				for _, v := range p.Items {
+					got = append(got, v.OriginKey+" by "+strings.Join(append([]string{v.Family}, v.AlsoFrom...), " and "))
+				}
+				if !slices.Equal(got, []string{want}) {
+					t.Errorf("%s: listed %q, want %q", audience, got, want)
+				}
 			}
 		})
 	}

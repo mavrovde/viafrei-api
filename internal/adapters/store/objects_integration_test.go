@@ -88,7 +88,8 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 	}
 	t.Cleanup(func() { change(t, freshDelaysGone) })
 	plantParkingCapacities(t)
-	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	// Each read has a bound of its own.
+	own := func() context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
 	var fams []string
 	owner(t, `select array_agg(distinct source_ref order by source_ref) from contract.source`, &fams)
 	// The Trip Updates' figures are read under their source's key, the family
@@ -100,7 +101,7 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 	seen := map[string]bool{}
 	var parked, motorways, situations, spaces int
 	for _, d := range national.Domains {
-		read, err := st.National(ctx, d, fams, at, 72*time.Hour)
+		read, err := st.National(own(), d, fams, at, 72*time.Hour)
 		rows := read.Rows
 		if err != nil {
 			t.Fatalf("%s: %v", d, err)
@@ -164,10 +165,10 @@ and (e.valid_to is null or e.valid_to > '`+at.Format(time.RFC3339Nano)+`'::times
 			t.Errorf("the fixture fills %s, the read gave none (%v)", s, seen)
 		}
 	}
-	if read, err := st.National(ctx, "places", fams, at, time.Hour); err != nil || read.Rows != nil {
+	if read, err := st.National(own(), "places", fams, at, time.Hour); err != nil || read.Rows != nil {
 		t.Errorf("a domain with no part: %v %v", read.Rows, err)
 	}
-	if read, err := st.National(ctx, "roads", []string{"no-such-family"}, at, time.Hour); err != nil || len(read.Rows) != 0 {
+	if read, err := st.National(own(), "roads", []string{"no-such-family"}, at, time.Hour); err != nil || len(read.Rows) != 0 {
 		t.Errorf("no family: %v %v", read.Rows, err)
 	}
 }

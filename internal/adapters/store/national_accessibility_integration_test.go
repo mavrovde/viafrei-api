@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -80,6 +81,19 @@ func TestTheNationalAccessibilityCountsEachFacilityAtItsStationsStopPlace(t *tes
 		n1, m1 := accessibilityOf(after, c.key, c.family)
 		if n1-n0 != 3 || m1-m0 != 1 {
 			t.Errorf("%s of %s: %d facilities at %d stop places, then %d at %d; want three more at one more", c.key, c.family, n0, m0, n1, m1)
+		}
+	}
+	// Each figure names every list it was counted from: its units', their
+	// stations' where a unit has a station's number alone, and the
+	// timetable's, whose stops are the stations counted.
+	for _, c := range []struct {
+		key   string
+		lists []string
+	}{{"elevator/inactive", []string{"db_fasta", "db_stada", "delfi_static"}}, {"escalator/inactive", []string{"openstation_netex", "delfi_static"}}} {
+		for _, r := range after {
+			if r.Key == c.key && (r.Family == "db_fasta" || r.Family == "openstation_siri_fm") && r.N >= 3 && !slices.Equal(r.Lists, c.lists) {
+				t.Errorf("%s of %s was counted from %v, want %v", r.Key, r.Family, r.Lists, c.lists)
+			}
 		}
 	}
 }

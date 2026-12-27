@@ -115,7 +115,7 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 	// The national picture's families are the same on every page: their
 	// provenance may come from a kept read, as its rows do (#402).
 	pctx := provenance.WithKept(ctx)
-	fams, err := s.provenanceOf(pctx, national.Families(rows), consulted)
+	fams, err := s.provenanceOf(pctx, national.Credits(rows, gate.Permits), consulted)
 	if err != nil {
 		return NationalAnswer{}, err
 	}

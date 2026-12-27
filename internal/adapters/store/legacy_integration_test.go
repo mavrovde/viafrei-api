@@ -277,8 +277,19 @@ where case when p.source_ref = 'delfi_rt_tu' then 'tripupdates' else p.source_re
 order by 1, 2, 4`,
 	"api_national_accessibility": `
 select 'facilities', f.facility_kind || '/' || coalesce(f.facility_status, 'unknown'), null::text, f.source_ref,
-       count(*)::int, count(distinct f.stop_place_id)::int, null::float8, null::float8
+       count(*)::int, count(distinct f.stop_place_id)::int, null::float8, null::float8,
+       -- the lists the units and their stations are read from, which the view
+       -- never named: the unit's row, by its id, and its station's
+       array_remove(array_agg(distinct u.list order by u.list) || array_agg(distinct u.stations order by u.stations), null)
 from contract.station_facility f
+left join lateral (
+  select e.source_feed as list, case when e.stop_place_id is null then d.source_id end as stations
+  from public.station_equipment e left join public.db_stations d on d.station_no = e.station_no
+  where f.facility_id = 'equipment:' || e.equipment_id
+  union all
+  select x.source_feed, d.source_id
+  from public.db_facilities x left join public.db_stations d on d.station_no = x.station_no
+  where f.facility_id = 'fasta:' || x.equipment_no) u on true
 where f.source_ref = any($1) and ` + permitted("f") + ` and $2::timestamptz is not null
 group by 2, 4
 order by 1, 2, 4`,

@@ -106,15 +106,17 @@ func scanStation(scan func(...any) error, before ...any) (transit.Station, error
 // limit; $7 a station code, empty for none; $8 railway stations only; $9 an
 // official region key the district code starts with, empty for any (a
 // station with no district then left out); $10 the main-station spellings of
-// the text (stationStarts), empty for none. A station stored with no
-// position is left out: an answer places every station it lists. The folded
+// the text (stationSpellingsOf), empty for none; $11, $12 the operators'
+// forms of the text and those spellings (transit.OperatorForms). A station
+// stored with no position is left out: an answer places every station it
+// lists. The folded
 // text holds letters and digits only, so it carries no LIKE wildcard.
 //
 // Each search shape (which of position, text, code, railway and region it
 // asks) is a statement of its own, holding only its own filters, so each
 // settles on a generic plan that fits it: one statement with every filter
 // optional ran past 15 s on prod under its generic plan, where the asked
-// plan took 7 ms. Every shape takes all ten parameters (the unused ones in
+// plan took 7 ms. Every shape takes all twelve parameters (the unused ones in
 // a CTE the planner drops), so a caller sends the same arguments to each.
 //
 // Each shape has a twin of the same text over the stops' stored search fold
@@ -125,7 +127,7 @@ var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[statio
 		where := ""
 		staged := m&shapeText != 0 && m&shapeNear == 0
 		if m&shapeText != 0 && !staged {
-			where += "\n  and " + stationHolds
+			where += "\n  and " + searchWords.holds()
 		}
 		if m&shapeNear != 0 {
 			where += "\n  and st_dwithin(s.location::geography, here.g, $5::double precision)"
@@ -212,41 +214,19 @@ where s.withdrawn_at is null
   and ` + permitted("s") + match + where + `
 order by dist, s.name, s.stop_place_id`
 			}
-			keys := func(match string) string { return keysOf(match, "") }
-			body = `,` + keyed("page", keys(""), "$6") + `
-` + keyedPage("page", "k.dist, k.name", "$6")
 			if staged {
-				// A text with no position answers the names that start with
-				// it before those holding it as a part, so the part matches
-				// can be among the answers only while the starting ones
-				// leave the page short, and only then are they read:
-				// "Berlin" is held by about 21 000 stop places and starts
-				// about 1 000, and reading and sorting all of them took 0.6
-				// to 1.1 s a search on prod (2026-11-24). Each part is
-				// collapsed on its own, before the two are put together.
-				// The holding ones are read only where every starting one
-				// of a station of its own is in first, so they leave out
-				// first's rows and not every starting name: the name's fold
-				// is then worked out once a stop, not three times (a stop
-				// that held "strasse" cost 34 µs a fold on prod, 79 601
-				// held it).
-				// Of the starting ones, those whose name is the text come
-				// first (stationIs, worked out on the same rows), before the
-				// page's cut.
-				body = `,` + keyedExact("first", keysOf("\n  and "+stationStarts, ",\n       "+stationIs+" x"), "$6") + `,` +
-					keyed("rest", keys("\n  and (select count(*) from first) < $6::bigint\n  and "+stationHolds+
-						"\n  and not exists (select 1 from first f where f.stop_place_id = s.stop_place_id)"), "$6") + `,
-arms as (select case when f.x then 0 else 1 end o, f.stop_place_id, f.name, f.dist from first f
-         union all select 2 o, r.stop_place_id, r.name, r.dist from rest r)
-` + keyedPage("arms", "k.o, k.dist, k.name", "$6")
+				body = `,` + namedPage(keysOf, searchWords, "$6")
+			} else {
+				body = `,` + keyed("page", keysOf("", ""), "$6") + `
+` + keyedPage("page", "k.dist, k.name", stationTies("p"), "$6")
 			}
 		}
 		text := `
-with args as (select $1::text[], $2::double precision, $3::double precision, $4::text, $5::double precision, $6::bigint, $7::text, $8::boolean, $9::text, $10::text[]),
+with args as (select $1::text[], $2::double precision, $3::double precision, $4::text, $5::double precision, $6::bigint, $7::text, $8::boolean, $9::text, $10::text[], $11::text[], $12::text[]),
 here as (
   select case when $2::double precision is null then null
               else st_setsrid(st_makepoint($3::double precision, $2::double precision), 4326)::geography end g)` + body
-		types := []string{"text[]", "double precision", "double precision", "text", "double precision", "bigint", "text", "boolean", "text", "text[]"}
+		types := []string{"text[]", "double precision", "double precision", "text", "double precision", "bigint", "text", "boolean", "text", "text[]", "text[]", "text[]"}
 		out[m] = namedOpaque(fmt.Sprintf("api_stations_page_%02d", m), text, types...)
 		folded[m] = namedOpaque(fmt.Sprintf("api_stations_page_%02d_folded", m), foldedStops(text), types...)
 	}
@@ -375,32 +355,26 @@ func spellingsOf(text string) []string {
 // text: the main station's (spellingsOf), and the text's river form with
 // its own main-station spellings, where it joins a town to its river
 // ("Frankfurt am Main" finds "Frankfurt (Main) Hbf", "Frankfurt am Main
-// Hauptbahnhof" finds it too).
+// Hauptbahnhof" finds it too), each without the letters of an operator the
+// text starts with as well ("S München Ost" finds "München Ost").
 func stationSpellingsOf(text string) []string {
 	sp := spellingsOf(text)
-	if r := transit.RiverForm(text); r != "" {
-		for _, v := range append([]string{transit.Fold(r)}, spellingsOf(r)...) {
+	add := func(form string) {
+		for _, v := range append([]string{transit.Fold(form)}, spellingsOf(form)...) {
 			if !slices.Contains(sp, v) {
 				sp = append(sp, v)
 			}
 		}
 	}
+	bare := transit.WithoutOperator(text)
+	if bare != text {
+		add(bare)
+	}
+	if r := transit.RiverForm(bare); r != "" {
+		add(r)
+	}
 	return sp
 }
-
-// stationStarts and stationHolds are a stop place s whose name starts with
-// or holds the folded text $4, or one of the main-station spellings $10 the
-// text gives (transit.MainStationSpellings): "Berlin Hbf" finds "S+U Berlin
-// Hauptbahnhof", the timetable's name of the station, as the platform's
-// station search does (#526). stationIs is one whose name is the text or one
-// of those spellings: it leads a search with no position, so "Leipzig Hbf"
-// answers the station of that name before the six "Leipzig, Hauptbahnhof/
-// ..." stops its name sorts after (#308).
-const (
-	stationIs     = `(s.search_fold = $4::text or s.search_fold = any($10::text[]))`
-	stationStarts = `(s.search_fold like $4::text || '%' or s.search_fold like any(array(select x || '%' from unnest($10::text[]) x)))`
-	stationHolds  = `(s.search_fold like '%' || $4::text || '%' or s.search_fold like any(array(select '%' || x || '%' from unnest($10::text[]) x)))`
-)
 
 // keyed is the CTE name: the keys (stop_place_id, name, dist) the ordered
 // select sel reads, without the stops of another station, in sel's order,
@@ -432,17 +406,6 @@ const (
 // in a total order (id last). Ordering the keys here by stationTies would
 // read the DB record and the calls of every key the text finds, which is
 // what keyed is there to avoid.
-// keyedExact is keyed over a select sel that also reads x, whether the
-// stop's name is the text (stationIs): those come first, before the cut.
-func keyedExact(name, sel, limit string) string {
-	return `
-` + name + ` as (select w.stop_place_id, w.name, w.dist, w.x from (
-  select k.stop_place_id, k.name, k.dist, k.x, rank() over (order by k.x desc, k.dist, k.name) r from (` + sel + `
-offset 0) k
-  where ` + ownStation("k.stop_place_id") + `) w
-where w.r <= ` + limit + `::bigint)`
-}
-
 func keyed(name, sel, limit string) string {
 	return `
 ` + name + ` as (select w.stop_place_id, w.name, w.dist from (
@@ -469,18 +432,21 @@ func stationTies(a string) string {
 // stationServed is whether a call of a live trip is planned at a stop of
 // the family of the station id (stationFamily), as the platform's stop
 // resolver's familyHasTimes reads it: one index probe a member, up to the
-// first that has one.
+// first that has one. Each member's calls, and each call's trip, are read on
+// their own (the offset): joined, the planner may count thousands of members
+// where there are a handful, and read every call of the timetable for them.
 func stationServed(id string) string {
 	return `exists (
     select 1 from (` + stationFamily(id) + `) sf(id)
-      join stop_times sst on sst.gtfs_feed_key = split_part(sf.id, ':', 1)::smallint
-                         and sst.stop_id = substr(sf.id, strpos(sf.id, ':') + 1) and sst.deleted_at is null
-      join trips stt on stt.gtfs_feed_key = sst.gtfs_feed_key and stt.id = sst.trip_id and stt.deleted_at is null)`
+      cross join lateral (select 1 from stop_times sst
+        where sst.gtfs_feed_key = split_part(sf.id, ':', 1)::smallint and sst.stop_id = substr(sf.id, strpos(sf.id, ':') + 1) and sst.deleted_at is null
+          and exists (select 1 from trips stt where stt.gtfs_feed_key = sst.gtfs_feed_key and stt.id = sst.trip_id and stt.deleted_at is null offset 0)
+        limit 1) c)`
 }
 
 // keyedPage answers the stations of the keys of the CTE name, in the order
-// order, then stationTies, then id, limit at most, each read by its key.
-func keyedPage(name, order, limit string) string {
+// order, then ties (stationTies), then id, limit at most, each read by its key.
+func keyedPage(name, order, ties, limit string) string {
 	return `select p.stop_place_id, p.name, st_y(p.location) lat, st_x(p.location) lon, p.national_stop_code, p.region_code,
        coalesce(p.modes, '{}') modes, p.source_ref, k.dist, p.placement_source_ref, p.eva_no, p.eva_numbers,
        p.register_name, p.register_ref
@@ -490,7 +456,7 @@ cross join lateral (select s.stop_place_id, s.name, s.location, s.national_stop_
                       from (` + relStopPlace + `) s
                      where s.stop_place_id = k.stop_place_id
                      limit 1) p
-order by ` + order + `, ` + stationTies("p") + `, k.stop_place_id
+order by ` + order + `, ` + ties + `, k.stop_place_id
 limit ` + limit + `::bigint`
 }
 
@@ -614,7 +580,9 @@ func (s *Store) Stations(ctx context.Context, q transit.Query, families []string
 		if err != nil {
 			return nil, err
 		}
-		rows, _ := run(ctx, tx, page, families, lat, lon, text, q.RadiusM, q.Limit+1, q.Code, q.Railway, q.Area, stationSpellingsOf(q.Text))
+		spelled := stationSpellingsOf(q.Text)
+		forms, prefixes := transit.OperatorForms(append([]string{text}, spelled...))
+		rows, _ := run(ctx, tx, page, families, lat, lon, text, q.RadiusM, q.Limit+1, q.Code, q.Railway, q.Area, spelled, forms, prefixes)
 		return pgx.CollectRows(rows, stationRow)
 	})
 	if err == nil && len(out) == 0 && q.Code == "" && q.Area == "" {
@@ -656,8 +624,9 @@ order by k.exact desc, k.ags, k.run, k.via nulls first
 limit 60`, "text[]", "text[]")
 
 // stationsInTowns are the stations of the districts $4 whose name holds the
-// stop name $2 or a spelling $3 of it, by name then id, the other stations'
-// stops left out (collapsed), $5 at most: one statement over every district
+// stop name $2 or a spelling $3 of it (or an operator's form of them, $6 and
+// $7), the best fit first (namedPage), the other stations' stops left out
+// (collapsed), $5 at most: one statement over every district
 // the town named; railwayInTowns the same of the DB stations only, kept
 // before the limit so the stops that are none cannot fill it.
 var (
@@ -670,18 +639,19 @@ func stationsInTownsOf(name string, railway bool) stmt {
 	if railway {
 		db = "\n  and s.eva_no is not null"
 	}
-	return namedOpaque(name, `
-with`+keyed("page", `
-select s.stop_place_id, s.name, null::integer dist
-from (`+stationKeys(railway)+`) s
+	keysOf := func(match, cols string) string {
+		return `
+select s.stop_place_id, s.name, null::integer dist` + cols + `
+from (` + stationKeys(railway) + `) s
 where s.withdrawn_at is null
   and s.location is not null
   and s.source_ref = any($1::text[])
-  and `+permitted("s")+`
-  and left(s.area_key, 5) = any($4::text[]) and s.region_code is not null
-  and `+strings.NewReplacer("$4", "$2", "$10", "$3").Replace(stationHolds)+db+`
-order by s.name, s.stop_place_id`, "$5")+`
-`+keyedPage("page", "k.name", "$5"), "text[]", "text", "text[]", "text[]", "bigint")
+  and ` + permitted("s") + `
+  and left(s.area_key, 5) = any($4::text[]) and s.region_code is not null` + match + db + `
+order by s.name, s.stop_place_id`
+	}
+	return namedOpaque(name, `
+with`+namedPage(keysOf, townWords, "$5"), "text[]", "text", "text[]", "text[]", "bigint", "text[]", "text[]")
 }
 
 // stationsInTown reads a text no station's name holds as a town and a stop
@@ -693,6 +663,7 @@ order by s.name, s.stop_place_id`, "$5")+`
 // named the town is credited to the gazetteer (TownBy), as today's resolver
 // credits BKG's map when it took part.
 func (s *Store) stationsInTown(ctx context.Context, q transit.Query, families []string) ([]transit.Station, error) {
+	q.Text = transit.WithoutOperator(q.Text)
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Station, error) {
 		rows, _ := run(ctx, tx, stationTownKreise, transit.TownRuns(q.Text), transit.TownPrefixes(q.Text))
 		towns, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (townRow, error) {
@@ -723,7 +694,9 @@ func (s *Store) stationsInTown(ctx context.Context, q transit.Query, families []
 		if q.Railway {
 			read = railwayInTowns
 		}
-		rows, _ = run(ctx, tx, read, families, transit.Fold(rest), townSpellings(rest), kreise, q.Limit+1)
+		fold, spelled := transit.Fold(rest), townSpellings(rest)
+		forms, prefixes := transit.OperatorForms(append([]string{fold}, spelled...))
+		rows, _ = run(ctx, tx, read, families, fold, spelled, kreise, q.Limit+1, forms, prefixes)
 		out, err := pgx.CollectRows(rows, inTown)
 		for i := range out {
 			out[i].TownBy = via

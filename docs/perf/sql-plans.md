@@ -371,6 +371,30 @@ read 00_folded 1 731 against 2 573 ms and 08_folded 1 797 against 1 626 ms.
   alone for the index to serve them (same rows, same order). Not
   measured: prod has no hypothetical-index extension.
 
+## Station text search: by the fit of the name (#598)
+
+A name search reads its stations in the order of how well their names fit:
+of that name, starting with it, holding it, and in each fit the ones a call
+of a live trip is planned at first (`stations_named.go`). Each fit is a CTE
+of keys that is read only while those before it leave the page short, and
+each is cut with `fetch first ... with ties` over its keys in the names'
+order, so whether a stop is a station of its own and whether anything leaves
+from it is asked of as many stops as the page needs, where both were asked of
+every stop the text starts. `stationServed` probes `stop_times_stop` and then
+`trips_pkey` once a member of the station: joined, the planner counted 3 004
+members where there was one and read every call.
+
+The generic plan (15 generic, 5 custom) on a throwaway database with 300 000
+stops, 270 000 calls and 5 400 DB stations, limit 1, execution in ms before
+and after: Berlin 127 and 7.6 (1 000 stops start with it, 20 000 hold it),
+Potsdam Hbf 133 and 6.8, ber 176 and 8.6, Teststrasse 5 194 and 50, strasse
+583 and 590 (80 000 hold it, and all of them are sorted by name), a name
+nothing holds 0.4 and 1.1. About 5 ms of a main station's are the DB register's
+130 names that say so, folded. Production's plan (plain `EXPLAIN`, 2026-12-27)
+reads `stops_search_fold_trgm`, `stops_contract_stop_point`, `stops_id_prefix`,
+`stops_parent`, `stop_times_stop` and `trips_pkey`; the one table read whole is
+the register of the DB stations, and only for a text that names a main station.
+
 ## Station text search: the ties of one name (#229 B)
 
 With a text and no position every key's distance is null, so the key

@@ -1516,13 +1516,20 @@ func areaMessages(sel string) string {
 
 // areaCityRows are the city roadworks rel (cityWorksNear, domainWorksNear)
 // the list near a point keeps, each with its distance, then the columns more.
+//
+// A work that closes its road is told as a closure; where $3 names
+// closingWorks it is kept too (roads.Filter.ClosingWorks decides).
 func areaCityRows(rel, more string) string {
 	return `
   select ` + eventRow + `, round(st_distance(e.reach::geography, ` + cityPoint + `::geography))::int dist` + more + `
   from ` + rel + ` e
-  where ` + situationFilter(15) + `
+  where ` + situationFilterKind(15, `case when e.event_kind = 'closure' and '`+closingWorks+`' = any($3) then '`+closingWorks+`' else e.event_kind end`) + `
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`
 }
+
+// closingWorks is, among the kinds a list keeps, the city roadworks that close
+// their road.
+const closingWorks = "closing_works"
 
 // areaSituations is the statement name of the situations near a point
 // (situationsNear's arguments, then those of the types more), the traffic
@@ -1754,7 +1761,11 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 		return s.situationsInState(ctx, q, fams, now)
 	}
 	classes, other := q.KnownClasses()
-	args := append(filterArgs(q.Filter, fams.Roads, now), q.At.Lat, q.At.Lon, q.RadiusM,
+	filter := filterArgs(q.Filter, fams.Roads, now)
+	if q.ClosingWorks() {
+		filter[2] = append(filter[2].([]string), closingWorks)
+	}
+	args := append(filter, q.At.Lat, q.At.Lon, q.RadiusM,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
 	parties, works := answers.Current().Parties(), answers.Current().Works()

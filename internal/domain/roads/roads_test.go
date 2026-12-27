@@ -394,3 +394,17 @@ func TestAPageChangesAtItsEarliestClockInstant(t *testing.T) {
 		}
 	}
 }
+
+// The works that close a road are roadworks ahead, not a second listing of the
+// closures: only over a window, and only where closures are not asked beside.
+func TestAWindowOfRoadworksKeepsTheWorksThatClose(t *testing.T) {
+	works, closure := []roads.Kind{roads.KindRoadworks}, []roads.Kind{roads.KindRoadworks, roads.KindClosure}
+	for _, c := range []struct {
+		f    roads.Filter
+		want bool
+	}{{roads.Filter{Ahead: true, Kinds: works}, true}, {roads.Filter{Kinds: works}, false}, {roads.Filter{Ahead: true, Kinds: closure}, false}, {roads.Filter{Ahead: true}, false}} {
+		if got := c.f.ClosingWorks(); got != c.want {
+			t.Errorf("%+v keeps the closing works: %t", c.f, got)
+		}
+	}
+}

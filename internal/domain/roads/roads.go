@@ -784,6 +784,15 @@ func (f Filter) KnownKinds() ([]Kind, bool) {
 	return slices.DeleteFunc(known, func(k Kind) bool { return !slices.Contains(f.Listed, k) }), false
 }
 
+// ClosingWorks is whether the filter keeps a city's work that closes its road
+// among the roadworks. Its kind is closure, and a list of closures and
+// roadworks tells it once, as one; but over a window ahead the question is the
+// planned works, and the works that close a road are the first of them
+// (viafrei-api#599). Situations in force keep the kind alone.
+func (f Filter) ClosingWorks() bool {
+	return f.Ahead && slices.Contains(f.Kinds, KindRoadworks) && !slices.Contains(f.Kinds, KindClosure)
+}
+
 // split separates the mapped values of a filter list from its other, the
 // last value of every. An empty list keeps everything.
 func split[T comparable](list, every []T) ([]T, bool) {

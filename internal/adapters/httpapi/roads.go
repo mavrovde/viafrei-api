@@ -381,7 +381,7 @@ func lampReason(r *roads.Reason) *string {
 
 // SituationFilters are the filters of the conditions operations.
 type SituationFilters struct {
-	Kinds       []string `query:"kinds" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,recommendation,other" doc:"Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind."`
+	Kinds       []string `query:"kinds" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,recommendation,other" doc:"Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them."`
 	MinSeverity string   `query:"min_severity" enum:"info,minor,lane_closed,major,road_closed" default:"info" doc:"Only situations at or above this severity; info also keeps those that cannot be graded."`
 }
 

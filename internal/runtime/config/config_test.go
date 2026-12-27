@@ -372,3 +372,13 @@ func TestTheNearListsAreReadNoFasterThanTheKeepersLook(t *testing.T) {
 		}
 	}
 }
+
+// The reads held around a place are held in the keepers' room: a bound of
+// their own past the room's is refused.
+func TestTheReadsAroundAPlaceFitTheKeepersRoom(t *testing.T) {
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_PLACES_MAX_BYTES=2097153", "VFAPI_DB_KEPT_MAX_BYTES=2097152"}})
+	assertRefused(t, err, "db.kept_places_max_bytes:")
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_PLACES_MAX_BYTES=2097152", "VFAPI_DB_KEPT_MAX_BYTES=2097152"}}); err != nil {
+		t.Error(err)
+	}
+}

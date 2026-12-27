@@ -147,6 +147,9 @@ func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int
 	for _, k := range keepers {
 		k.setRoom(room.share())
 	}
+	if s.placesKept != nil {
+		s.placesKept.setRoom(room)
+	}
 	return s
 }
 

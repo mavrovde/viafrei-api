@@ -81,17 +81,20 @@ func (s *Store) RoadContext(ctx context.Context, q roads.ContextQuery, families 
 		for _, r := range q.Rules {
 			byName[r.Kind] = r.CountNamed
 		}
-		rows, _ := run(ctx, tx, roadContextNamed, append(contextArgs(q.At, q.Now, contextNearRules(q), families), streetAsked(q.Street))...)
-		read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ContextRow, error) {
-			var (
-				total    int
-				variants map[string]int
-			)
-			v, err := contextRowWith(r, &total, &variants)
-			if byName[v.Kind] {
-				v.Total, v.Variants = total, variants
-			}
-			return v, err
+		street := streetAsked(q.Street)
+		read, err := s.contextRows(ctx, roadContextNamed.Name, []any{q.At, q.Rules, q.Limit, street}, families, q.Now, func() ([]parking.ContextRow, error) {
+			rows, _ := run(ctx, tx, roadContextNamed, append(contextArgs(q.At, q.Now, contextNearRules(q), families), street)...)
+			return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ContextRow, error) {
+				var (
+					total    int
+					variants map[string]int
+				)
+				v, err := contextRowWith(r, &total, &variants)
+				if byName[v.Kind] {
+					v.Total, v.Variants = total, variants
+				}
+				return v, err
+			})
 		})
 		if err != nil {
 			return out, err
@@ -103,7 +106,7 @@ func (s *Store) RoadContext(ctx context.Context, q roads.ContextQuery, families 
 		if q.CameraM <= 0 {
 			return out, nil
 		}
-		rows, _ = run(ctx, tx, trafficCamerasNear, q.At.Lon, q.At.Lat, q.CameraM, q.Limit, families, q.Now)
+		rows, _ := run(ctx, tx, trafficCamerasNear, q.At.Lon, q.At.Lat, q.CameraM, q.Limit, families, q.Now)
 		out.Cameras, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.TrafficCamera, error) {
 			var v roads.TrafficCamera
 			err := r.Scan(&v.ID, &v.Family, &v.Label, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.SeenAt, &v.ProviderUpdatedAt, &v.ReadAt, &out.CamerasTotal)

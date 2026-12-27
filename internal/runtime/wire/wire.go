@@ -149,6 +149,11 @@ type Kept struct {
 	// NearRefreshAt the cadence of the kept near lists.
 	FamilyRulings bool
 	NearRefreshAt time.Duration
+	// PlacesMaxEntries, PlacesMaxBytes and PlacesFor bound the held reads
+	// around a place.
+	PlacesMaxEntries int
+	PlacesMaxBytes   int64
+	PlacesFor        time.Duration
 	// MaxEntries and MaxBytes are what the keepers hold together at most,
 	// ReservedPercent the part of them reserved, split over the keepers.
 	MaxEntries      int
@@ -163,6 +168,7 @@ func KeptSettings(cfg *config.Config) Kept {
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: cfg.DB.KeptStopsRefreshAt, StopsStaleFor: cfg.DB.KeptStopsStaleFor, StopsTimeout: cfg.DB.KeptStopsTimeout,
 		FamilyRulings: cfg.DB.KeptFamilyRulings, NearRefreshAt: cfg.DB.KeptNearRefreshAt,
+		PlacesMaxEntries: cfg.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(cfg.DB.KeptPlacesMaxBytes), PlacesFor: cfg.DB.KeptPlacesFor,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}
 }
 

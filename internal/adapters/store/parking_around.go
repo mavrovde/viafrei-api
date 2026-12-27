@@ -248,29 +248,39 @@ func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parki
 			for i, p := range q.Sites {
 				lons[i], lats[i] = p.Lon, p.Lat
 			}
-			rows, _ := run(ctx, tx, parkingNearbyOSM, lons, lats, q.Radii, q.OSMFamilies)
+			ask := placeAsk{name: parkingNearbyOSM.Name, asked: []any{lons, lats, q.Radii, q.OSMFamilies}, families: q.OSMFamilies, now: q.Now}
 			var err error
-			out.Nearby, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.NearbyRow, error) {
-				var v parking.NearbyRow
-				err := r.Scan(&v.Site, &v.Amenity, &v.Name, &v.Metres, &v.At.Lat, &v.At.Lon, &v.ExtractDate)
-				return v, err
+			out.Nearby, err = heldRows(ctx, s, ask, nil, func() ([]parking.NearbyRow, error) {
+				rows, _ := run(ctx, tx, parkingNearbyOSM, lons, lats, q.Radii, q.OSMFamilies)
+				return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.NearbyRow, error) {
+					var v parking.NearbyRow
+					err := r.Scan(&v.Site, &v.Amenity, &v.Name, &v.Metres, &v.At.Lat, &v.At.Lon, &v.ExtractDate)
+					return v, err
+				})
 			})
 			errs = append(errs, err)
 		}
 		if q.CarParks && len(q.OSMFamilies) > 0 {
-			rows, _ := run(ctx, tx, parkingOSMNear, q.At.Lon, q.At.Lat, q.CarParkRadiusM, q.Pattern, q.CarParkFetch, parking.OSMRestrictedNamePattern, q.OSMFamilies)
+			args := []any{q.At.Lon, q.At.Lat, q.CarParkRadiusM, q.Pattern, q.CarParkFetch, parking.OSMRestrictedNamePattern, q.OSMFamilies}
+			ask := placeAsk{name: parkingOSMNear.Name, asked: args, families: q.OSMFamilies, now: q.Now}
 			var err error
-			out.CarParks, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.OSMCarPark, error) {
-				var v parking.OSMCarPark
-				err := r.Scan(&v.ID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.DistanceM)
-				return v, err
+			out.CarParks, err = heldRows(ctx, s, ask, nil, func() ([]parking.OSMCarPark, error) {
+				rows, _ := run(ctx, tx, parkingOSMNear, args...)
+				return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.OSMCarPark, error) {
+					var v parking.OSMCarPark
+					err := r.Scan(&v.ID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.DistanceM)
+					return v, err
+				})
 			})
 			errs = append(errs, err)
 		}
 		if q.Context && len(q.ContextFamilies) > 0 {
-			rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, slices.Concat(parking.ContextRules, q.ContextOthers), q.ContextFamilies)...)
+			rules := slices.Concat(parking.ContextRules, q.ContextOthers)
 			var err error
-			out.Context, err = pgx.CollectRows(rows, contextRow)
+			out.Context, err = s.contextRows(ctx, roadContextNear.Name, []any{q.At, rules}, q.ContextFamilies, q.Now, func() ([]parking.ContextRow, error) {
+				rows, _ := run(ctx, tx, roadContextNear, contextArgs(q.At, q.Now, rules, q.ContextFamilies)...)
+				return pgx.CollectRows(rows, contextRow)
+			})
 			errs = append(errs, err)
 		}
 		if len(q.ChargingSites) > 0 && len(q.ChargingFamilies) > 0 {

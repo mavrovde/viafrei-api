@@ -67,6 +67,8 @@ func Load(opts Options) (*Config, error) {
 	// A map provider without a parser cannot fail.
 	invariant.Check(k.Load(confmap.Provider(defaults, "."), nil))
 
+	// stated are the keys the file or the environment sets.
+	stated := map[string]bool{}
 	env := parseEnviron(opts.Environ)
 	path := opts.File
 	if path == "" {
@@ -86,6 +88,7 @@ func Load(opts Options) (*Config, error) {
 					errs = append(errs, fmt.Sprintf("%s: is a secret and may not be set in the config file; use %s or %s_FILE", key, f.Env, f.Env))
 				default:
 					_ = k.Set(key, kf.Get(key))
+					stated[key] = true
 				}
 			}
 		}
@@ -107,6 +110,7 @@ func Load(opts Options) (*Config, error) {
 				secrets[f.Key] = value
 			} else {
 				_ = k.Set(f.Key, value)
+				stated[f.Key] = true
 			}
 			continue
 		}
@@ -151,6 +155,10 @@ func Load(opts Options) (*Config, error) {
 		}
 	}
 	if len(unparsed) == 0 {
+		// Nobody set it: it is no more than the room it counts in.
+		if !stated["db.kept_places_max_bytes"] {
+			cfg.DB.KeptPlacesMaxBytes = min(cfg.DB.KeptPlacesMaxBytes, cfg.DB.KeptMaxBytes)
+		}
 		errs = append(errs, crossField(cfg)...)
 	}
 	if opts.RequireSecrets && !cfg.DB.URL.IsSet() {
@@ -391,6 +399,9 @@ func crossField(c *Config) Errors {
 	// keepers (db.kept_refresh_at 0s) none is kept.
 	if near := c.DB.KeptNearRefreshAt; c.DB.KeptRefreshAt > 0 && near > 0 && near < c.DB.KeptTick {
 		out = append(out, fmt.Sprintf("db.kept_near_refresh_at: %s is shorter than db.kept_tick %s (0s keeps no list)", near, c.DB.KeptTick))
+	}
+	if c.DB.KeptPlacesMaxEntries > 0 && c.DB.KeptPlacesMaxBytes > c.DB.KeptMaxBytes {
+		out = append(out, fmt.Sprintf("db.kept_places_max_bytes: %d is more than db.kept_max_bytes %d", c.DB.KeptPlacesMaxBytes, c.DB.KeptMaxBytes))
 	}
 	out = append(out, crossFieldAuth(c)...)
 	out = append(out, crossFieldCache(c)...)

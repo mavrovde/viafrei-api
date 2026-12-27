@@ -1273,7 +1273,8 @@ func TestThePlacePagesStatementsArePreparedAsAConnectionOpens(t *testing.T) {
 	r.now = time.Now()
 	r.key.Key.ExpiresAt = r.now.Add(24 * time.Hour)
 	kept := wire.KeptSettings(r.cfg)
-	r.st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt)
+	r.st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).
+		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor)
 	h := r.handler(t, false)
 	if _, err := r.st.FreshnessVersions(t.Context()); err != nil {
 		t.Fatal(err)
@@ -1310,6 +1311,59 @@ func TestThePlacePagesStatementsArePreparedAsAConnectionOpens(t *testing.T) {
 	for name, n := range after {
 		if n > before[name] && !slices.Contains(hot, name) {
 			t.Errorf("a place page runs %s, which a new connection does not prepare", name)
+		}
+	}
+}
+
+// A place's cards asked in every site language read what is around the place
+// from storage once, and answer as without the held rows, byte for byte.
+func TestAPlacesCardsInEveryLanguageReadItsSurroundingsOnce(t *testing.T) {
+	r := open(t)
+	kept := wire.KeptSettings(r.cfg)
+	if _, err := r.st.FreshnessVersions(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	statements := []string{"api_parking_road_context", "api_parking_osm_near", "api_road_context_near"}
+	ran := func() map[string]int64 {
+		r.sql.mu.Lock()
+		defer r.sql.mu.Unlock()
+		m := map[string]int64{}
+		for _, name := range statements {
+			if c := r.sql.count[name]; c != nil {
+				m[name] = c.Load()
+			}
+		}
+		return m
+	}
+	page, _, _ := strings.Cut(r.targetsOf("listPlaceCards")[0], "&lang=")
+	pages := func() (bodies []string, reads map[string]int64) {
+		h, before := r.handler(t, true), ran()
+		for _, l := range features.SiteLanguages {
+			code, body := send(t.Context(), h, page+"&lang="+l)
+			if code != http.StatusOK {
+				t.Fatalf("%s in %s answered %d", page, l, code)
+			}
+			bodies = append(bodies, body)
+		}
+		reads = ran()
+		for name := range reads {
+			reads[name] -= before[name]
+		}
+		return bodies, reads
+	}
+	want, without := pages()
+	r.st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).
+		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
+	got, with := pages()
+	t.Logf("%d languages: %v without the held rows, %v with them", len(features.SiteLanguages), without, with)
+	for i, l := range features.SiteLanguages {
+		if got[i] != want[i] {
+			t.Errorf("%s in %s answers otherwise from the held rows", page, l)
+		}
+	}
+	for _, name := range statements {
+		if without[name] == 0 || with[name] > 1 {
+			t.Errorf("%s ran %d times without the held rows and %d with them, want some and at most 1", name, without[name], with[name])
 		}
 	}
 }

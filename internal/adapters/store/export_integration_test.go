@@ -1129,3 +1129,17 @@ func VersionsBegan(ctx context.Context, s *Store, sent func() int) (int, error) 
 	_, err := s.FreshnessVersions(ctx)
 	return int(s.refs.seenAt.Sub(base) / time.Microsecond), err
 }
+
+// PlaceFlights is how many reads around a place run now, and PlaceReadsAsked how
+// often the one called name was asked since the last report.
+func PlaceFlights(s *Store) int {
+	s.placesKept.mu.Lock()
+	defer s.placesKept.mu.Unlock()
+	return len(s.placesKept.flights)
+}
+
+func PlaceReadsAsked(s *Store, name string) int {
+	s.placesKept.mu.Lock()
+	defer s.placesKept.mu.Unlock()
+	return s.placesKept.countLocked(name).asked
+}

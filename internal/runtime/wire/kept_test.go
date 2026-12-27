@@ -21,7 +21,9 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 		MotorwayRefreshAt: c.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: c.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: c.DB.KeptStopsRefreshAt, StopsStaleFor: c.DB.KeptStopsStaleFor, StopsTimeout: c.DB.KeptStopsTimeout,
 		MaxEntries: c.DB.KeptMaxEntries, MaxBytes: int64(c.DB.KeptMaxBytes), ReservedPercent: c.DB.KeptReservedPercent,
-		FamilyRulings: c.DB.KeptFamilyRulings, NearRefreshAt: c.DB.KeptNearRefreshAt}) || !k.FamilyRulings || k.NearRefreshAt != 30*time.Second || k.ReadsAtOnce != 2 ||
+		FamilyRulings: c.DB.KeptFamilyRulings, NearRefreshAt: c.DB.KeptNearRefreshAt,
+		PlacesMaxEntries: c.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(c.DB.KeptPlacesMaxBytes), PlacesFor: c.DB.KeptPlacesFor}) ||
+		k.PlacesMaxEntries != 10000 || k.PlacesMaxBytes != 32<<20 || k.PlacesFor != time.Hour || !k.FamilyRulings || k.NearRefreshAt != 30*time.Second || k.ReadsAtOnce != 2 ||
 		k.MaxEntries != 4000 || k.MaxBytes != 128<<20 || k.ReservedPercent != 50 ||
 		// A motorway's page is kept at the platform's own cadence: the
 		// road operator's sweep, answered through two of them.

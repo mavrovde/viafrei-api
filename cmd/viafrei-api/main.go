@@ -127,7 +127,8 @@ func serve(environ []string, stderr io.Writer) int {
 	// is set up whole before its first background read, which reads its settings.
 	kept := wire.KeptSettings(cfg)
 	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor).WithStopsKeeper(kept.StopsRefreshAt, kept.StopsStaleFor, kept.StopsTimeout).
-		WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
+		WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).
+		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
 	go st.KeepRegister(ctx)
 	go st.KeepProvenance(ctx)
 	// The versions are read in the background, so no request waits on

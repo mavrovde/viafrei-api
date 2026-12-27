@@ -160,6 +160,9 @@ type Store struct {
 	// (StationAlerts); nil when off (WithNearLists).
 	sweepsKept     *kept[keptValue[nearList[[]sweepPlace]]]
 	alertNamesKept *kept[keptValue[nearList[alertNames]]]
+	// placesKept holds the reads around a place that change with their
+	// sources alone (WithPlaceReads); nil when off.
+	placesKept *placeReads
 
 	refs  references
 	facts schemaFacts

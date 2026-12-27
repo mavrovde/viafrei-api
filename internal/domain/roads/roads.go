@@ -241,7 +241,8 @@ type Situation struct {
 	Family   string
 	// AlsoFrom are the other families that state this same situation, each
 	// credited beside Family: a city's work a road administration publishes
-	// too is listed once. Empty for a situation one family states.
+	// too, or a planned work two lists of the motorways hold, is listed once.
+	// Empty for a situation one family states.
 	AlsoFrom []string
 	// PlaceText is a city roadwork's place in its publisher's words
 	// (WorksPlace); nil for any other situation and where none is published.
@@ -631,9 +632,9 @@ type Families struct {
 	Roads   []string
 	Weather []string
 	// MotorwayPlans are the motorway planning families: in a Land's list of
-	// what starts, a row of theirs is a works whatever its record type, as
-	// the platform's week of a Land reads the motorway plans
-	// (viafrei-api#382). Empty elsewhere.
+	// what starts and in a place's over a window ahead, a row of theirs is a
+	// works whatever its record type, as the platform's week of a Land reads
+	// the motorway plans (viafrei-api#382, #599). Empty elsewhere.
 	MotorwayPlans []string
 }
 

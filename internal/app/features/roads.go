@@ -495,7 +495,7 @@ func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads
 		planned, at = func([]access.Terms) []string { return works.InLand(q.Classes) }, nil
 	}
 	return s.conditions(ctx, key, q.Ahead, planned, q.Place, at, func(fams roads.Families, now time.Time) (roads.Page, error) {
-		if q.State != "" {
+		if q.State != "" || q.Ahead {
 			fams.MotorwayPlans = works.Motorway
 		}
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)

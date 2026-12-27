@@ -452,11 +452,10 @@ func TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass(t *testing.T) {
 		if _, err := roadService(f).RoadConditions(context.Background(), k, c.q); err != nil || !slices.Equal(f.gotFams.Roads, c.want) {
 			t.Errorf("%+v over a window ahead read %+v: %v", c.q, f.gotFams, err)
 		}
-		// A Land's list is told the motorway planning families, whose rows
-		// count as works when it lists what starts, whatever the class
-		// asked; a place's is not.
-		if want := c.q.State != ""; (len(f.gotFams.MotorwayPlans) > 0) != want ||
-			(want && !slices.Equal(f.gotFams.MotorwayPlans, features.PlannedWorksOf(answers.Current()).Motorway)) {
+		// A Land's list and a place's over a window are told the motorway
+		// planning families, whose rows count as works whatever the class
+		// asked.
+		if !slices.Equal(f.gotFams.MotorwayPlans, features.PlannedWorksOf(answers.Current()).Motorway) {
 			t.Errorf("%+v: motorway plans %v", c.q, f.gotFams.MotorwayPlans)
 		}
 	}
@@ -492,6 +491,12 @@ func TestALandWindowReadsTheMotorwayPlanningFamilies(t *testing.T) {
 	p.Place = []string{"roadworks_ald_sn", "ald_14d"}
 	if got = p.Around([]access.Terms{{Family: "a-new-town", Rows: []string{access.RowsCityWorks}}}); !slices.Equal(got, []string{"roadworks_ald_sn", "ald_14d", "roadworks_bast", "roadworks_akd", "a-new-town"}) {
 		t.Errorf("around a position a window reads %v", got)
+	}
+	// A place asked for what is in force is told none: every row is of its
+	// own kind.
+	inForce := &roadFake{}
+	if _, err := roadService(inForce).RoadConditions(context.Background(), key("consumer", weatherScope, "r1", "r2", "w1"), roads.AreaQuery{RadiusM: 900}); err != nil || len(inForce.gotFams.MotorwayPlans) != 0 {
+		t.Errorf("a place now: motorway plans %v, %v", inForce.gotFams.MotorwayPlans, err)
 	}
 	// The rows counted as works whatever their type are the motorway
 	// plans alone, whatever the class asked.

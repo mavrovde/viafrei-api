@@ -437,6 +437,7 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
   (values (now()), (now() - interval '1 day')) v(t), (values ('{autobahn,roadworks_bast,ald_14d,nms_events,bab_messages}'::text[]), ('{}'::text[])) m(m)`),
 	// every family and none, now
 	"api_national_parking": casesOf(`select f.f, now() from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
+	"api_code_points":      func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
 	"api_road_points":      func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
 	// the connection's own statements, none drifted on a fresh one
 	"api_plan_drifted": func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },

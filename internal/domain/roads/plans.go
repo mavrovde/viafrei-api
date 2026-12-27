@@ -370,7 +370,10 @@ type Plan struct {
 	Now              bool
 	EventType, Title *string
 	At               *LatLon
-	Facts            *EntryFacts
+	// ByCode is true when At is the point of the location code the publisher
+	// gives, not a place it states.
+	ByCode bool
+	Facts  *EntryFacts
 	// WordsPhase is the phase of the works its record is of (WordsPhase).
 	WordsPhase  *WordsPhase
 	MoreWindows int
@@ -419,7 +422,7 @@ func MotorwayPlansOf(rows []StrategyRow, stale []SourceCheck, reg *Register) Mot
 		p := Plan{Road: r.Road, Family: r.Family, Origins: RelayedFrom(r.Family, r.PublicationID), ID: r.SourceID + "#" + r.PublicationID, Where: PlanWhereOf(r.Section, r.Name, r.Road),
 			From: r.WindowFrom, To: r.WindowTo, Now: r.NowInForce, EventType: r.EventType, Title: r.Name, Facts: EntryFactsOf(r.Facts), WordsPhase: r.WordsPhase}
 		if r.Lat != nil && r.Lon != nil {
-			p.At = &LatLon{Lat: *r.Lat, Lon: *r.Lon}
+			p.At, p.ByCode = &LatLon{Lat: *r.Lat, Lon: *r.Lon}, r.ByCode
 		}
 		if r.Windows != nil {
 			p.MoreWindows = max(0, *r.Windows-1)

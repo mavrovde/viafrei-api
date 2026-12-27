@@ -268,7 +268,10 @@ type Situation struct {
 	// (the road operator's from its subtitle, OperatorTowards).
 	Towards  *string
 	Location *geo.Point
-	From     time.Time
+	// ByCode is true when Location is the point of the location code the
+	// publisher gives, not a place it states.
+	ByCode bool
+	From   time.Time
 	// Until is nil when the situation is open-ended.
 	Until       *time.Time
 	LanesClosed *int

@@ -131,6 +131,7 @@ type NowReport struct {
 	SourceFamily        string              `json:"sourceFamily"`
 	AlsoSourceFamilies  []string            `json:"alsoSourceFamilies" doc:"The other families that publish the same event, credited beside sourceFamily."`
 	Location            *NowPoint           `json:"location" doc:"Where it is; null when the publisher sends no point."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
 }
 
 // NowPoint is a report's point.
@@ -367,7 +368,7 @@ func nowReports(f now.ReportsFigures, at time.Time) *NowReports {
 			item.Direction = &NowDirection{From: r.Direction.From, To: r.Direction.To}
 		}
 		if r.Lat != nil && r.Lon != nil {
-			item.Location = &NowPoint{Lat: *r.Lat, Lon: *r.Lon}
+			item.Location, item.PositionApproximate = &NowPoint{Lat: *r.Lat, Lon: *r.Lon}, r.ByCode
 		}
 		out.Items = append(out.Items, item)
 	}

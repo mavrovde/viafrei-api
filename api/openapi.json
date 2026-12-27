@@ -355,6 +355,10 @@
             ],
             "type": "string"
           },
+          "positionApproximate": {
+            "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -627,6 +631,10 @@
           "placeTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
             "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
+          "positionApproximate": {
+            "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "sourceFamily": {
             "type": "string"
@@ -1300,6 +1308,10 @@
           "placeTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
             "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
+          "positionApproximate": {
+            "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "since": {
             "format": "date-time",
@@ -2299,6 +2311,10 @@
             ],
             "type": "string"
           },
+          "positionApproximate": {
+            "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "side": {
             "description": "null at the anchor.",
             "enum": [
@@ -2655,6 +2671,10 @@
                   "object",
                   "null"
                 ]
+              },
+              "positionApproximate": {
+                "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+                "type": "boolean"
               },
               "precedence": {
                 "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
@@ -14874,6 +14894,10 @@
               "null"
             ]
           },
+          "positionApproximate": {
+            "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -17687,6 +17711,10 @@
           },
           "place": {
             "$ref": "#/components/schemas/NowPlace"
+          },
+          "positionApproximate": {
+            "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "rank": {
             "description": "Its place in the ranking, 1 first.",
@@ -23372,6 +23400,10 @@
               "null"
             ]
           },
+          "positionApproximate": {
+            "description": "true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "precedence": {
             "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
             "format": "int64",
@@ -23693,6 +23725,10 @@
           "placeTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
             "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
+          "positionApproximate": {
+            "description": "true when lat and lon are the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "publicationId": {
             "description": "The publisher's id of the situation: one publication read by two sources is two readings, which a client folds by it.",

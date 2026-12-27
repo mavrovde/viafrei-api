@@ -178,7 +178,7 @@ func AroundMessageRows(m Messages, b Bridges) []AroundRow {
 			d := float64(*x.DelayS)
 			delay = &d
 		}
-		row := AroundRow{Kind: AroundMessage, Name: refOf(x.Title), Points: []LatLon{pointOf(*x.At)}, Credits: x.Credits}
+		row := AroundRow{Kind: AroundMessage, Name: refOf(x.Title), Points: []LatLon{pointOf(*x.At)}, ByCode: x.ByCode, Credits: x.Credits}
 		if Kind(x.Kind) != KindRecommendation {
 			row.Signal = refOf(ampel.MessageSignal(ampel.Message{Kind: x.Kind, What: x.Title, PlaceText: x.Place, DetailText: x.Detail, DelayS: delay}))
 		}
@@ -188,7 +188,7 @@ func AroundMessageRows(m Messages, b Bridges) []AroundRow {
 		if x.At == nil {
 			continue
 		}
-		row := AroundRow{Kind: AroundBridge, Name: refOf(x.Name), NameBy: x.NameBy, Points: []LatLon{pointOf(*x.At)}, Credits: []string{x.Family}}
+		row := AroundRow{Kind: AroundBridge, Name: refOf(x.Name), NameBy: x.NameBy, Points: []LatLon{pointOf(*x.At)}, ByCode: x.ByCode, Credits: []string{x.Family}}
 		if sig, ok := ampel.BridgeSignal(ampel.BridgeState(x.State)); ok {
 			row.Signal = &sig
 		}

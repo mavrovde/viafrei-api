@@ -64,9 +64,12 @@ type RoadSituationRow struct {
 	Start, End, ClosedAt, EndedAt   *time.Time
 	FirstSeen, LastSeen             time.Time
 	Lat, Lon                        *float64
-	InForce, Fresh, Closes          bool
-	PlaceText, DetailText           *string
-	DetourVia                       *string
+	// ByCode is true when Lat and Lon are the point of the location code the
+	// publisher gives, not a place it states.
+	ByCode                 bool
+	InForce, Fresh, Closes bool
+	PlaceText, DetailText  *string
+	DetourVia              *string
 	// WordsPhase is the phase of the works DetailText is of.
 	WordsPhase *roads.WordsPhase
 	// The Gemeinde nearest its point within roads.situations_place_max_m,

@@ -339,6 +339,13 @@ func (s *Store) MotorwayMessages(ctx context.Context, road string, families []st
 				return out, err
 			}
 		}
+		var points []placed
+		for i := range out.Rows {
+			points = append(points, reportPlace(&out.Rows[i].ReportRow)...)
+		}
+		if err := s.markCodePlaces(ctx, tx, points); err != nil {
+			return out, err
+		}
 		events, _ := roads.MessageEventsOf(out.Rows)
 		if mlons, mlats, ok := roads.RelayMuniAsk(events); ok {
 			rows, _ := run(ctx, tx, relayMunis, mlons, mlats, relayMuniReachM)

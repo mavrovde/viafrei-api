@@ -48,7 +48,7 @@ func (s *Store) MotorwayPlans(ctx context.Context, road string, families []strin
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.MotorwayPlansRead, error) {
 		out := out
 		if !kept {
-			byRoad, stale, err := plansIn(ctx, tx, []string{road}, families, now)
+			byRoad, stale, err := s.plansIn(ctx, tx, []string{road}, families, now)
 			out = roads.MotorwayPlansRead{Rows: byRoad[road], Stale: stale}
 			// Without a current source nothing is placed.
 			if err != nil || !place || byRoad == nil {
@@ -64,7 +64,7 @@ func (s *Store) MotorwayPlans(ctx context.Context, road string, families []strin
 // plansIn reads the strategies and plans of the current ones of families at
 // now, by road of list in the statement's order, and the sources that are
 // not current; no map when none is.
-func plansIn(ctx context.Context, tx pgx.Tx, list, families []string, now time.Time) (map[string][]roads.StrategyRow, []roads.SourceCheck, error) {
+func (s *Store) plansIn(ctx context.Context, tx pgx.Tx, list, families []string, now time.Time) (map[string][]roads.StrategyRow, []roads.SourceCheck, error) {
 	rows, _ := run(ctx, tx, roadStatusChecks, families)
 	checks, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.SourceCheck, error) {
 		var v roads.SourceCheck
@@ -80,11 +80,23 @@ func plansIn(ctx context.Context, tx pgx.Tx, list, families []string, now time.T
 	rows, _ = run(ctx, tx, roadStatusStrategy, current, list, now, now.Add(roads.StrategyPlanDays*24*time.Hour),
 		roads.StrategyPlanMax, roads.StrategyFamilies())
 	all, err := pgx.CollectRows(rows, scanStrategyRow)
+	if err != nil {
+		return nil, stale, err
+	}
+	var points []placed
+	for i := range all {
+		if v := &all[i]; v.Lon != nil && v.Lat != nil {
+			points = append(points, placed{*v.Lon, *v.Lat, &v.ByCode})
+		}
+	}
+	if err := s.markCodePlaces(ctx, tx, points); err != nil {
+		return nil, stale, err
+	}
 	byRoad := map[string][]roads.StrategyRow{}
 	for _, r := range all {
 		byRoad[r.Road] = append(byRoad[r.Road], r)
 	}
-	return byRoad, stale, err
+	return byRoad, stale, nil
 }
 
 // roadPlans is one read of every motorway's plans: the roads it read, their
@@ -119,7 +131,7 @@ func (s *Store) keptPlans(ctx context.Context, road string, families []string) (
 			}
 			list := slices.Sorted(maps.Keys(shapes))
 			v, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roadPlans, error) {
-				byRoad, stale, err := plansIn(ctx, tx, list, families, now)
+				byRoad, stale, err := s.plansIn(ctx, tx, list, families, now)
 				return roadPlans{byRoad: byRoad, stale: stale}, err
 			})
 			v.read = make(map[string]bool, len(list))

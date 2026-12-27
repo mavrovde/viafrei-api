@@ -92,7 +92,7 @@ select k.feed_key, k.source_id, k.publication_id, k.event_type, k.road_number,
 func (s *Store) RoadSituations(ctx context.Context, p catalogue.RoadPage, families []string, at time.Time, limit int) ([]catalogue.RoadSituationRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]catalogue.RoadSituationRow, error) {
 		rs, _ := run(ctx, tx, roadPageReadings, p.Key, families, at, catalogue.RoadRecentDays, limit, roadFreshCadences, s.reach.PlaceMaxM)
-		return pgx.CollectRows(rs, func(r pgx.CollectableRow) (catalogue.RoadSituationRow, error) {
+		out, err := pgx.CollectRows(rs, func(r pgx.CollectableRow) (catalogue.RoadSituationRow, error) {
 			var (
 				v                      catalogue.RoadSituationRow
 				road                   *string
@@ -104,6 +104,16 @@ func (s *Store) RoadSituations(ctx context.Context, p catalogue.RoadPage, famili
 			v.InForce, v.Fresh, v.Closes = isSet(inForce), isSet(fresh), isSet(closes)
 			return v, err
 		})
+		if err != nil {
+			return nil, err
+		}
+		var points []placed
+		for i := range out {
+			if v := &out[i]; v.Lon != nil && v.Lat != nil {
+				points = append(points, placed{*v.Lon, *v.Lat, &v.ByCode})
+			}
+		}
+		return out, s.markCodePlaces(ctx, tx, points)
 	})
 }
 

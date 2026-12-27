@@ -45,38 +45,40 @@ type AlongWebcams struct {
 // AlongMessage is one police or Land message along the motorway, the
 // messages of one site folded into it.
 type AlongMessage struct {
-	Kind              string              `json:"kind" doc:"The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration."`
-	SourceFamily      string              `json:"sourceFamily" doc:"The family of the message shown."`
-	AuthorFamily      string              `json:"authorFamily" doc:"Who wrote it: the police office a relayed message names, else sourceFamily."`
-	CreditedFamilies  []string            `json:"creditedFamilies" doc:"The families credited on it: every folded message's family, the families that carry it, the police office a relay names, and the location register for a message placed by its location codes."`
-	Title             *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
-	Place             *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words, its internal references taken out; null when none."`
-	Detail            *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
-	WordsPhase        *WordsPhase         `json:"wordsPhase,omitempty" doc:"The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then since and until are its times."`
-	DelaySeconds      *int                `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
-	Since             *time.Time          `json:"since" nullable:"true"`
-	Until             *time.Time          `json:"until" nullable:"true"`
-	BothDirections    bool                `json:"bothDirections" doc:"Whether the messages folded into it tell both directions: two directions stated, or one text told once a direction with the ends of its stretch swapped."`
-	Copies            int                 `json:"copies" doc:"How many messages of one site it folds (works, closures and restrictions in the same words within 3 km, 250 m off a road), 1 for one."`
-	Location          *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
-	Junction          *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
-	DetailTranslation *MessageTranslation `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."`
-	TitleTranslation  *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
-	PlaceTranslation  *MessageTranslation `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	Kind                string              `json:"kind" doc:"The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration."`
+	SourceFamily        string              `json:"sourceFamily" doc:"The family of the message shown."`
+	AuthorFamily        string              `json:"authorFamily" doc:"Who wrote it: the police office a relayed message names, else sourceFamily."`
+	CreditedFamilies    []string            `json:"creditedFamilies" doc:"The families credited on it: every folded message's family, the families that carry it, the police office a relay names, and the location register for a message placed by its location codes."`
+	Title               *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
+	Place               *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words, its internal references taken out; null when none."`
+	Detail              *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
+	WordsPhase          *WordsPhase         `json:"wordsPhase,omitempty" doc:"The phase of the works detail is of, when the publisher tells the works in phases with their own times: its start and end, and whether it is in force. Absent when detail is of the whole works: then since and until are its times."`
+	DelaySeconds        *int                `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
+	Since               *time.Time          `json:"since" nullable:"true"`
+	Until               *time.Time          `json:"until" nullable:"true"`
+	BothDirections      bool                `json:"bothDirections" doc:"Whether the messages folded into it tell both directions: two directions stated, or one text told once a direction with the ends of its stretch swapped."`
+	Copies              int                 `json:"copies" doc:"How many messages of one site it folds (works, closures and restrictions in the same words within 3 km, 250 m off a road), 1 for one."`
+	Location            *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	Junction            *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
+	DetailTranslation   *MessageTranslation `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."`
+	TitleTranslation    *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	PlaceTranslation    *MessageTranslation `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
 }
 
 // AlongDetour is a signed detour named along the motorway.
 type AlongDetour struct {
-	SourceFamily     string              `json:"sourceFamily"`
-	Title            *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
-	Place            *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words; null when none."`
-	Via              *string             `json:"via" nullable:"true" doc:"The roads the detour runs over, in the publisher's words; null when it names none."`
-	VehiclesOnly     bool                `json:"vehiclesOnly" doc:"Whether it is signed for some vehicles only."`
-	Location         *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
-	Junction         *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
-	TitleTranslation *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
-	PlaceTranslation *MessageTranslation `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
-	ViaTranslation   *MessageTranslation `json:"viaTranslation,omitempty" doc:"via in the language asked (lang), as placeTranslation; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	SourceFamily        string              `json:"sourceFamily"`
+	Title               *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
+	Place               *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words; null when none."`
+	Via                 *string             `json:"via" nullable:"true" doc:"The roads the detour runs over, in the publisher's words; null when it names none."`
+	VehiclesOnly        bool                `json:"vehiclesOnly" doc:"Whether it is signed for some vehicles only."`
+	Location            *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	Junction            *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
+	TitleTranslation    *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	PlaceTranslation    *MessageTranslation `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
+	ViaTranslation      *MessageTranslation `json:"viaTranslation,omitempty" doc:"via in the language asked (lang), as placeTranslation; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
 }
 
 // AlongPoliceSight is how current the police messages of one Land along
@@ -99,14 +101,15 @@ type AlongMessages struct {
 
 // AlongBridge is one bridge's state along the motorway.
 type AlongBridge struct {
-	SourceFamily    string              `json:"sourceFamily"`
-	Name            string              `json:"name" doc:"The bridge, in the publisher's words; or, with nameBy viafrei, ViaFrei's own word."`
-	NameBy          *string             `json:"nameBy,omitempty" enum:"viafrei" doc:"viafrei: the name is ViaFrei's own word for a bridge, for the publisher gives none or its name carried a raw exchange-format code and is left out. Absent for the publisher's own."`
-	State           string              `json:"state" enum:"closed,restricted" doc:"closed: its words close it and lift no closure; restricted: a wind warning, a speed, weight or vehicle limit."`
-	Text            string              `json:"text" doc:"The publisher's state text, its internal references taken out."`
-	Location        *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
-	Junction        *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
-	TextTranslation *MessageTranslation `json:"textTranslation,omitempty" doc:"The state text in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
+	SourceFamily        string              `json:"sourceFamily"`
+	Name                string              `json:"name" doc:"The bridge, in the publisher's words; or, with nameBy viafrei, ViaFrei's own word."`
+	NameBy              *string             `json:"nameBy,omitempty" enum:"viafrei" doc:"viafrei: the name is ViaFrei's own word for a bridge, for the publisher gives none or its name carried a raw exchange-format code and is left out. Absent for the publisher's own."`
+	State               string              `json:"state" enum:"closed,restricted" doc:"closed: its words close it and lift no closure; restricted: a wind warning, a speed, weight or vehicle limit."`
+	Text                string              `json:"text" doc:"The publisher's state text, its internal references taken out."`
+	Location            *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	Junction            *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
+	TextTranslation     *MessageTranslation `json:"textTranslation,omitempty" doc:"The state text in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 }
 
 // AlongBridges is the bridges part: the bridge states along the motorway.
@@ -321,12 +324,12 @@ func alongMessages(m *roads.Messages) *AlongMessages {
 		loc, j := alongPlace(x.At, x.Junction)
 		out.Items[i] = AlongMessage{Kind: x.Kind, SourceFamily: x.Family, AuthorFamily: x.Author, CreditedFamilies: x.Credits, Title: titleOf(x.Title),
 			Place: x.Place, Detail: x.Detail, WordsPhase: wordsPhase(x.WordsPhase), DelaySeconds: x.DelayS, Since: utcOf(x.Since), Until: utcOf(x.Until), BothDirections: x.BothDirections,
-			Copies: x.Copies, Location: loc, Junction: j, DetailTranslation: messageTranslation(x.Translation),
+			Copies: x.Copies, Location: loc, PositionApproximate: x.ByCode, Junction: j, DetailTranslation: messageTranslation(x.Translation),
 			TitleTranslation: messageTranslation(x.TitleTranslation), PlaceTranslation: messageTranslation(x.PlaceTranslation)}
 	}
 	for i, d := range m.Detours {
 		loc, j := alongPlace(d.At, d.Junction)
-		out.Detours[i] = AlongDetour{SourceFamily: d.Family, Title: titleOf(d.Title), Place: d.Place, Via: d.Via, VehiclesOnly: d.VehiclesOnly, Location: loc, Junction: j,
+		out.Detours[i] = AlongDetour{SourceFamily: d.Family, Title: titleOf(d.Title), Place: d.Place, Via: d.Via, VehiclesOnly: d.VehiclesOnly, Location: loc, PositionApproximate: d.ByCode, Junction: j,
 			TitleTranslation: messageTranslation(d.TitleTranslation), PlaceTranslation: messageTranslation(d.PlaceTranslation), ViaTranslation: messageTranslation(d.ViaTranslation)}
 	}
 	for i, s := range m.Sight {
@@ -427,7 +430,7 @@ func alongBridges(b *roads.Bridges) *AlongBridges {
 	out := &AlongBridges{Outcome: b.Outcome, Items: make([]AlongBridge, len(b.Items))}
 	for i, x := range b.Items {
 		loc, j := alongPlace(x.At, x.Junction)
-		out.Items[i] = AlongBridge{SourceFamily: x.Family, Name: x.Name, NameBy: optional(x.NameBy), State: x.State, Text: x.Text, Location: loc, Junction: j, TextTranslation: messageTranslation(x.Translation)}
+		out.Items[i] = AlongBridge{SourceFamily: x.Family, Name: x.Name, NameBy: optional(x.NameBy), State: x.State, Text: x.Text, Location: loc, PositionApproximate: x.ByCode, Junction: j, TextTranslation: messageTranslation(x.Translation)}
 	}
 	return out
 }

@@ -105,6 +105,9 @@ type Store struct {
 	// related is the last read of every road's related motorways, renewed
 	// with the road shapes (KeepRoads).
 	related snapshot[roadRelated]
+	// codes is the last read of the location code list's points, one set,
+	// renewed with the road shapes (KeepRoads).
+	codes snapshot[codePointSet]
 	// frames keeps the live map's settled past frames (MotorwayFrame).
 	frames frameCache
 	// jamChunk is how many jams one placement read asks
@@ -421,6 +424,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		// (readRoadsAndLands); only how long they answer is their own.
 		mapLines:    snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		related:     snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		codes:       snapshot[codePointSet]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		holders:     feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		covers:      snapshot[coveredCell]{ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
 		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL},

@@ -20,7 +20,9 @@ func (s *Store) StationRowsOf(ctx context.Context, q transit.Query, families []s
 			lat, lon = &q.At.Lat, &q.At.Lon
 		}
 		text := transit.Fold(q.Text)
-		rows, _ := run(ctx, tx, stationsPage[shapeOf(q, text)], families, lat, lon, text, q.RadiusM, q.Limit, q.Code, q.Railway, q.Area, stationSpellingsOf(q.Text))
+		spelled := stationSpellingsOf(q.Text)
+		forms, prefixes := transit.OperatorForms(append([]string{text}, spelled...))
+		rows, _ := run(ctx, tx, stationsPage[shapeOf(q, text)], families, lat, lon, text, q.RadiusM, q.Limit, q.Code, q.Railway, q.Area, spelled, forms, prefixes)
 		n := 0
 		for rows.Next() {
 			n++

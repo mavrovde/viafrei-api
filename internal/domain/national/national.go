@@ -3,7 +3,10 @@
 // of Germany, each read from the families of one domain.
 package national
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // The sections of the national picture.
 const (
@@ -46,6 +49,24 @@ type Row struct {
 	// place page's slug (the Gemeinde of its Kreis key and 000); nil on
 	// every other row and section.
 	Slug *string
+	// Lists are, on a figure of lifts and escalators, the families of the
+	// lists it was counted from (its units', their stations'), beside Family,
+	// the source of their state: each is credited where it may be read.
+	Lists []string
+}
+
+// Credits are Families and the families of the rows' Lists that permits lets
+// through, each once.
+func Credits(rows []Row, permits func(family string) bool) []string {
+	out := Families(rows)
+	for _, r := range rows {
+		for _, f := range r.Lists {
+			if permits(f) && !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
 }
 
 // Families are the families of rows, each once, in order of first

@@ -20,6 +20,8 @@ import (
 var natRegister = []access.Terms{
 	{Family: "r1", Domain: "roads", UseClasses: all, Version: "v1"},
 	{Family: "e1", Domain: "energy", UseClasses: all, Version: "v1"},
+	{Family: "l1", Domain: "accessibility", UseClasses: all, Version: "v1"},
+	{Family: "l2", Domain: "accessibility", UseClasses: all, Version: "v1"},
 	{Family: "w1", Domain: "weather", UseClasses: []access.UseClass{"consumer"}, Version: "v1"},
 }
 
@@ -414,5 +416,15 @@ func TestNationalParkingReadsThePermittedWritersOfEveryDomain(t *testing.T) {
 	}
 	if got := f.gotFams["parking"]; !slices.Equal(got, []string{"p1", "autobahn"}) {
 		t.Errorf("the parking part read %v, want the parking family and the permitted roads family", got)
+	}
+}
+
+// The count of lifts credits every list it was counted from beside the source
+// of their state (#586), but none the key may not read.
+func TestTheNationalLiftCountCreditsItsLists(t *testing.T) {
+	f := &natFake{rows: map[string][]national.Row{"accessibility": {{Section: national.SectionFacilities, Key: "elevator/inactive", Family: "l1", N: 2, Lists: []string{"l2", "w1"}}}}}
+	a, err := natService(f).National(context.Background(), key("commercial", []access.Scope{"accessibility"}, "l1", "l2", "w1"), time.Hour)
+	if err != nil || !slices.Equal(names(a.Meta.Families), []string{"l1", "l2"}) {
+		t.Fatalf("credited %v, want the state's source and the units' list: %v", names(a.Meta.Families), err)
 	}
 }

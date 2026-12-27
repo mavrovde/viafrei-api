@@ -300,6 +300,7 @@ vocabulary	internal/adapters/store/platformless_plans_integration_test.go	gtfs	o
 vocabulary	internal/adapters/store/catalogue_rules_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word
 denylist	internal/adapters/store/platformless_plans_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/roads_city.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_ahead_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
 denylist	internal/adapters/store/road_city_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
 denylist	internal/adapters/store/area_situations_plan_integration_test.go	-	owner decision 2026-11-23: the plan test of the list near a point plants the platform table it reads and names that table's location index
 denylist	internal/adapters/store/catalogue_rules_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
@@ -363,6 +364,7 @@ denylist	internal/adapters/store/legacy_lorry_integration_test.go	-	owner decisi
 vocabulary	internal/adapters/store/legacy_lorry_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/parity_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 column	api/openapi.json	poiId	path parameter of getPoi, the id listPois answers for a place of interest (data[].id); the resource vocabulary, not a storage name
+denylist	internal/adapters/store/fuel_near_max_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/fuel_national_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them runs the platform's own statement on those tables
 denylist	internal/adapters/store/poi_pick_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
 denylist	internal/adapters/store/fuel_slug_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
@@ -449,3 +451,14 @@ denylist	internal/adapters/store/road_sections_integration_test.go	-	owner decis
 denylist	internal/adapters/store/road_work_facts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/plancheck/statements.json	-	the accepted scans of the plan check name the relations GET /v1/ops/statements reports (scope ops) and production's plans of them; the check matches them by that name, and no answer of the API carries the file
 denylist	internal/adapters/store/whole_table_plans_integration_test.go	-	the store's statements read the platform's tables directly, and this test of their plans names those tables
+denylist	internal/adapters/store/stations_named.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+vocabulary	internal/adapters/store/stations_named.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/stations_named.go	feeds	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/stations_named.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/stations_named_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/stations_named_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/code_points.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/code_points_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/code_points_integration_test.go	datex	the prefix of a traffic message's id in the API's answers, which this test asks by
+denylist	internal/fixtures/planted_crowd.go	-	owner decision 2026-11-23: the platform's road context table, its feed catalogue and status ledger are planted at the most crowded place its read is planned and timed at (CrowdedContext); no relation of the read contract carries them
+vocabulary	internal/fixtures/planted_crowd.go	feed	the platform's road context table, its feed catalogue and status ledger are planted at the most crowded place its read is planned and timed at (CrowdedContext); no relation of the read contract carries them

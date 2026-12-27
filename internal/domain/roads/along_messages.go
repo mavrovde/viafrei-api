@@ -707,7 +707,10 @@ type AlongMessage struct {
 	BothDirections bool
 	Copies         int
 	At             *geo.Point
-	Junction       *Junction
+	// ByCode is true when At is the point of a location
+	// code (TMC).
+	ByCode   bool
+	Junction *Junction
 	// Translation is Detail in the message language asked; nil when none
 	// is asked, the language is German, or the message may not be
 	// translated.
@@ -730,8 +733,10 @@ type Bridge struct {
 	Family, Name, State, Text string
 	NameBy                    string
 	// Origins are its other authors, as a message's.
-	Origins  []string
-	At       *geo.Point
+	Origins []string
+	At      *geo.Point
+	// ByCode is a message's.
+	ByCode   bool
 	Junction *Junction
 	// Translation is Text in the message language asked, as a message's.
 	Translation *translation.Result
@@ -753,7 +758,9 @@ type Detour struct {
 	Place, Via     *string
 	VehiclesOnly   bool
 	At             *geo.Point
-	Junction       *Junction
+	// ByCode is a message's.
+	ByCode   bool
+	Junction *Junction
 	// Title and Place in the message language asked, as a message's.
 	TitleTranslation, PlaceTranslation *translation.Result
 }
@@ -902,14 +909,14 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 			}
 			credit(&b.Credits, creditsOf(e))
 			p, j := place(e)
-			b.Items = append(b.Items, Bridge{Family: e.Source, Origins: authorsOf(e), Name: name, NameBy: by, State: string(state), Text: *text, At: p, Junction: j})
+			b.Items = append(b.Items, Bridge{Family: e.Source, Origins: authorsOf(e), Name: name, NameBy: by, State: string(state), Text: *text, At: p, ByCode: e.ByCode, Junction: j})
 		case isDetours(e.Source) || e.Detour != nil:
 			if !namesMotorway(road, e) && (e.Detour == nil || e.Detour.Via == nil || !strings.Contains(*e.Detour.Via, road)) {
 				continue
 			}
 			credit(&m.Credits, creditsOf(e))
 			p, j := place(e)
-			d := Detour{Family: e.Source, Origins: authorsOf(e), Title: now.EventTitle(e.Event), Place: CleanRoadEntryText(e.PlaceText, ""), At: p, Junction: j}
+			d := Detour{Family: e.Source, Origins: authorsOf(e), Title: now.EventTitle(e.Event), Place: CleanRoadEntryText(e.PlaceText, ""), At: p, ByCode: e.ByCode, Junction: j}
 			if e.Detour != nil {
 				d.Via, d.VehiclesOnly = e.Detour.Via, e.Detour.VehiclesOnly
 			}
@@ -933,7 +940,7 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 		p, j := place(e)
 		m.Items = append(m.Items, AlongMessage{Kind: e.Kind, Family: e.Source, Author: author, Origins: authorsOf(e), Credits: lines, Title: now.EventTitle(e.Event),
 			Place: CleanRoadEntryText(e.PlaceText, ""), Detail: e.DetailText, DetailLines: e.DetailLines, WordsPhase: e.WordsPhase, DelayS: e.DelayS, Since: e.Since, Until: e.Until,
-			BothDirections: s.bothDirections, Copies: len(s.members), At: p, Junction: j,
+			BothDirections: s.bothDirections, Copies: len(s.members), At: p, ByCode: e.ByCode, Junction: j,
 			NoteRow: NoteRowOf(e.Event, e.PlaceText, "", "", s.bothDirections), StreetAt: StreetAsk(e.Event, e.PlaceText)})
 	}
 	order := func(j *Junction) int {

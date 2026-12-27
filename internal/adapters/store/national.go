@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // sourceRules are the families whose rows a reader may see, by the
@@ -119,21 +120,24 @@ order by 1, 2, 4`, "text[]", "timestamp with time zone"),
 	// A unit both the DB facilities and the station equipment hold is
 	// counted once, from the one that saw it last (facilityHeld,
 	// equipmentHeld). A unit of the station equipment with no stop place is
-	// at its station's, looked up by the station's number: few or none have
-	// none until such a list stands there. The DB facilities' stations are joined (a station number is one
-	// station), not looked up per facility, and a stop place is looked up
+	// at its station's, by the station's number. The stations are joined (a
+	// station number is one station), not looked up per unit, and a stop place is looked up
 	// once per DHID (stopPlaceOfKey), not per reference: on prod 2 725
 	// references name 1 423 DHIDs. The DHID is read once per reference: the
-	// pattern costs about 7 µs a call.
+	// pattern costs about 7 µs a call. Each figure names the lists its units
+	// and their stations were read from: they are credited beside the source of
+	// the units' state.
 	"accessibility": namedOpaque("api_national_accessibility", `
 with f as (
   select e.kind as facility_kind, coalesce(st.state, 'unknown') as facility_status,
-         coalesce(st.source_feed, e.source_feed) as source_ref, coalesce(e.stop_place_id, (select d.ifopt from db_stations d where d.station_no = e.station_no)) as station_ref
+         coalesce(st.source_feed, e.source_feed) as source_ref, coalesce(e.stop_place_id, d.ifopt) as station_ref,
+         e.source_feed as unit_list, case when e.stop_place_id is null then d.source_id end as station_list
   from station_equipment e
   left join station_equipment_state st on st.equipment_id = e.equipment_id
+  left join db_stations d on d.station_no = e.station_no
   where e.closed_at is null and `+equipmentHeld+`
   union all
-  select x.kind, x.state, x.source_feed, d.ifopt
+  select x.kind, x.state, x.source_feed, d.ifopt, x.source_feed, d.source_id
   from db_facilities x
   left join db_stations d on d.station_no = x.station_no
   where `+facilityHeld+`
@@ -148,7 +152,8 @@ with f as (
              left join lateral (`+stopPlaceOfKey("q.dhid")+`) sp on true) k on k.dhid = r.dhid
 )
 select 'facilities', f.facility_kind || '/' || coalesce(f.facility_status, 'unknown'), null::text, f.source_ref,
-       count(*)::int, count(distinct p.stop_place_id)::int, null::float8, null::float8
+       count(*)::int, count(distinct p.stop_place_id)::int, null::float8, null::float8,
+       array_remove(array_agg(distinct f.unit_list order by f.unit_list) || array_agg(distinct f.station_list order by f.station_list), null)
 from f
 left join places p on p.station_ref = f.station_ref
 where f.source_ref = any($1) and $2::timestamptz is not null
@@ -337,7 +342,14 @@ func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, familie
 				// the transit rows carry a city's place slug (nationalSQL)
 				dest = append(dest, &v.Slug)
 			}
+			if domain == "accessibility" {
+				dest = append(dest, &v.Lists)
+			}
 			err := r.Scan(dest...)
+			if domain == "accessibility" && v.M != nil && *v.M > 0 {
+				// the stations are counted as the timetable's stops
+				v.Lists = append(v.Lists, transit.InterchangeFamily)
+			}
 			return v, err
 		})
 	})

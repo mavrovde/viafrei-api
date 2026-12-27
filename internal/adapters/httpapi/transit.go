@@ -384,7 +384,7 @@ type StationsOutput struct {
 
 func registerStations(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Find stations by name or near a position"
-	op.Description = "The stations whose name contains q, those that start with it first, then by name; or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit."
+	op.Description = "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter; or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *StationsInput) (*StationsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -80,6 +81,20 @@ func TestAUnitIsToldOnceWhicheverTableHoldsIt(t *testing.T) {
 		inactive, _ = accessibilityOf(r.Rows, "elevator/inactive", "db_fasta")
 		return active, inactive
 	}
+	// lists are the source lists named beside the operator's lifts in service.
+	lists := func() []string {
+		t.Helper()
+		r, err := st.National(ctx, "accessibility", all, time.Now(), time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range r.Rows {
+			if row.Section == "facilities" && row.Key == "elevator/active" && row.Family == "db_fasta" {
+				return row.Lists
+			}
+		}
+		return nil
+	}
 	board := func() int {
 		t.Helper()
 		var n int
@@ -140,6 +155,14 @@ func TestAUnitIsToldOnceWhicheverTableHoldsIt(t *testing.T) {
 		if n := board(); n != c.board {
 			t.Errorf("%s: %d out of service on the board, want %d", c.name, n, c.board)
 		}
+	}
+	// The station of a unit with no stop place is found in the stations' list,
+	// so that list is named beside the unit's own and the stop places'. No
+	// other row of the figure brings it: the DB facilities, whose stations
+	// come from the same list, are gone.
+	exec(`delete from public.db_facilities`)
+	if got, want := lists(), []string{"db_fasta", "db_stada", "delfi_static"}; !slices.Equal(slices.Sorted(slices.Values(got)), want) {
+		t.Errorf("a unit without a stop place is read from the lists %v, want %v", got, want)
 	}
 	// a key that may not read the operator's family is told the other list's row
 	if got := units(all[1:]); !maps.Equal(got, other) {

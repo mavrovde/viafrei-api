@@ -96,6 +96,7 @@ type RoadSituation struct {
 	Direction              string              `json:"direction" enum:"north,east,south,west,both,unknown" doc:"The affected carriageway."`
 	DirectionText          *string             `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -> Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed."`
 	Location               *Position           `json:"location" doc:"Where it is; null when not published."`
+	PositionApproximate    bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 	Validity               TimeWindow          `json:"validity"`
 	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
 	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
@@ -229,7 +230,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description, WordsPhase: wordsPhase(v.WordsPhase),
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), WorkFacts: workFacts(v.WorkFacts), Sections: roadSections(v.Sections), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
+		PositionApproximate: v.ByCode, DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), WorkFacts: workFacts(v.WorkFacts), Sections: roadSections(v.Sections), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
 	}
 	how := answers.Of(v.Family)
 	out.Scope, out.Precedence, out.MotorwayOperator, out.PlannedOnly = how.Scope, how.DuplicateRank, how.MotorwayOperator, how.Plan == answers.PlansOnly
@@ -380,7 +381,7 @@ func lampReason(r *roads.Reason) *string {
 
 // SituationFilters are the filters of the conditions operations.
 type SituationFilters struct {
-	Kinds       []string `query:"kinds" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,recommendation,other" doc:"Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind."`
+	Kinds       []string `query:"kinds" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,recommendation,other" doc:"Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them."`
 	MinSeverity string   `query:"min_severity" enum:"info,minor,lane_closed,major,road_closed" default:"info" doc:"Only situations at or above this severity; info also keeps those that cannot be graded."`
 }
 

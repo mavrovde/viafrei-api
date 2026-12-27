@@ -82,10 +82,14 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 // of a region for the entries of 1 500 metres. A row outside its own kind's box is
 // dropped before its facts are read; a kind that is not asked has no place in
 // the list of the kinds, so no box.
+// That place (ord) is worked out once a row, in one object of the kinds asked:
+// compared one by one, for the row, its box and its radius, the kinds were a
+// third of the read of a crowded place.
 // A row in its box is looked at on the plane before it is measured on the
 // ellipsoid: a cycle route of 30 000 points whose box holds the point passes
 // far from it, and its distance took 40 ms. A point is measured at once: that
-// costs no more than the look. The plane's reach is a hundredth
+// costs no more than the look. It is measured without turning it into a
+// geography, and rounded as st_distance rounds. The plane's reach is a hundredth
 // and 50 metres longer, and for a row past that whose lines may bend farther
 // away from the plane's (planeBendM), as much as they may. The sources are asked
 // once whether they are open and checked, not once a row. The rows are
@@ -106,15 +110,18 @@ func roadContextSQL(outer, inner, where string) string {
 	// own kind and near the point on the plane, among those found finds.
 	// Whether a source is open and checked is asked once a row is found, not to
 	// find one (is true: no index condition).
-	const ofKind = `((select $4::float8[]))[array_position((select $3::text[]), w.kind)]`
-	near := func(found string) string {
+	const ofKind = `((select $4::float8[]))[w.ord]`
+	near := func(ord, found string) string {
 		return `
-  select array_position((select $3::text[]), w.kind) as ord, w.source_feed, w.feature_id, w.variant, w.name, w.props, w.geom
-    from road_context_features w
-   where w.closed_at is null and w.answerable
-     and ` + found + `
-     and (w.source_feed = any((select f.keys from sources f)::text[])) is true
-     and (w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[array_position((select $3::text[]), w.kind)]) is true
+  select w.ord, w.source_feed, w.feature_id, w.variant, w.name, w.props, w.geom
+    from (select ` + ord + ` as ord, w.source_feed, w.feature_id, w.variant, w.name, w.props, w.geom
+            from road_context_features w
+           where w.closed_at is null and w.answerable
+             and ` + found + `
+             and (w.source_feed = any((select f.keys from sources f)::text[])) is true
+          offset 0) w
+   where w.ord is not null
+     and (w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[w.ord]) is true
      and case when st_geometrytype(w.geom) = 'ST_Point' then true
               when st_dwithin(w.geom, ` + point + `, (1.01 * ` + ofKind + ` + 50)` + degree + `) then true
               when ` + planeBendM("w.geom") + ` <= 50 then false
@@ -122,7 +129,7 @@ func roadContextSQL(outer, inner, where string) string {
      and (w.props->>'valid_from' is null or w.props->>'valid_from' <= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
      and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))` + where
 	}
-	const kinds = `unnest((select $3::text[]), (select $4::float8[])) a(kind, r) where a.r `
+	const kinds = `unnest((select $3::text[]), (select $4::float8[])) with ordinality a(kind, r, ord) where a.r `
 	return `
 with sources as materialized (
   select coalesce(array_agg(c.feed_key), '{}')::text[] keys from feed_checks c
@@ -130,15 +137,15 @@ with sources as materialized (
      and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null))
 ),
 near as (
-  (` + near(`w.geom && (select st_expand(`+point+`, (select max(a.r) from `+kinds+`<= `+contextWideM+`)`+degree+`))
-     and w.kind = any(array(select a.kind from `+kinds+`<= `+contextWideM+`))`) + `
+  (` + near(`((select jsonb_object_agg(a.kind, a.ord) from `+kinds+`<= `+contextWideM+`) ->> w.kind)::int`, `w.geom && (select st_expand(`+point+`, (select max(a.r) from `+kinds+`<= `+contextWideM+`)`+degree+`))`) + `
   offset 0)
   union all
-  (select n.ord, n.source_feed, n.feature_id, n.variant, n.name, n.props, n.geom from (select distinct a.kind from ` + kinds + `> ` + contextWideM + `) k cross join lateral (` + near(`w.kind = k.kind and w.source_feed = any((select $11::text[])::text[])`) + `
+  (select n.ord, n.source_feed, n.feature_id, n.variant, n.name, n.props, n.geom from (select a.kind, a.ord::int as ord from ` + kinds + `> ` + contextWideM + `) k cross join lateral (` + near("k.ord", `w.kind = k.kind and w.source_feed = any((select $11::text[])::text[])`) + `
   offset 0) n)
 ),
 measured as (
-  select r.ord, r.source_feed, r.feature_id, r.variant, r.name, r.props, r.geom, ` + of("$4::float8[]") + ` as radius_m, st_distance(r.geom::geography, (select ` + point + `::geography)) as distance_m
+  select r.ord, r.source_feed, r.feature_id, r.variant, r.name, r.props, r.geom, ` + of("$4::float8[]") + ` as radius_m,
+         case when st_geometrytype(r.geom) = 'ST_Point' then round(st_distancespheroid(r.geom, (select ` + point + `)) * 1e8) / 1e8 else st_distance(r.geom::geography, (select ` + point + `::geography)) end as distance_m
     from near r
   offset 0
 ),

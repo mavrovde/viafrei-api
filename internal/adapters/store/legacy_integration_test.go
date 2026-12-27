@@ -277,8 +277,19 @@ where case when p.source_ref = 'delfi_rt_tu' then 'tripupdates' else p.source_re
 order by 1, 2, 4`,
 	"api_national_accessibility": `
 select 'facilities', f.facility_kind || '/' || coalesce(f.facility_status, 'unknown'), null::text, f.source_ref,
-       count(*)::int, count(distinct f.stop_place_id)::int, null::float8, null::float8
+       count(*)::int, count(distinct f.stop_place_id)::int, null::float8, null::float8,
+       -- the lists the units and their stations are read from, which the view
+       -- never named: the unit's row, by its id, and its station's
+       array_remove(array_agg(distinct u.list order by u.list) || array_agg(distinct u.stations order by u.stations), null)
 from contract.station_facility f
+left join lateral (
+  select e.source_feed as list, case when e.stop_place_id is null then d.source_id end as stations
+  from public.station_equipment e left join public.db_stations d on d.station_no = e.station_no
+  where f.facility_id = 'equipment:' || e.equipment_id
+  union all
+  select x.source_feed, d.source_id
+  from public.db_facilities x left join public.db_stations d on d.station_no = x.station_no
+  where f.facility_id = 'fasta:' || x.equipment_no) u on true
 where f.source_ref = any($1) and ` + permitted("f") + ` and $2::timestamptz is not null
 group by 2, 4
 order by 1, 2, 4`,
@@ -333,15 +344,27 @@ where s.withdrawn_at is null
   and s.source_ref = any($1)
   and ` + permitted("s") + `
   and left(s.region_code, 5) = any($4::text[])
-  and (s.search_fold like '%' || $2::text || '%' or s.search_fold like any(array(select '%' || x || '%' from unnest($3::text[]) x)))
+  and (s.search_fold like '%' || $2::text || '%' or s.search_fold like any(array(select '%' || x || '%' from unnest($3::text[]) x))
+       or ` + townWords.isRegistered() + `)
   and not exists (
         select 1 from contract.stop_place r
          where r.withdrawn_at is null and r.stop_place_id <> s.stop_place_id
            and (r.stop_place_id = split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `')
                 or (r.stop_place_id like split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `') || ':%'
                     and r.stop_place_id ~<~ s.stop_place_id)))
-order by s.name, ` + legacyStationTies + `, s.stop_place_id
+order by ` + legacyStationFit(townWords) + `, s.name, ` + legacyStationTies + `, s.stop_place_id
 limit $5`
+
+// legacyStationFit is a deliberate rule change carried into the frozen
+// station searches by name (#598): the stations of the name itself first (an
+// operator's letters before it no matter, or by DB's register), then the
+// ones that start with it, then the ones that hold it; of each the ones
+// something leaves from first; and those of the name itself with an EVA
+// number, then with a DHID, before the others.
+func legacyStationFit(w stationWords) string {
+	fit := `(case when ` + w.is() + ` or ` + w.isRegistered() + ` then 0 when ` + w.starts() + ` then 1 else 2 end)`
+	return `array[` + fit + `, (not ` + stationServed("s.stop_place_id") + `)::int, (` + fit + ` = 0 and s.eva_no is null)::int, (` + fit + ` = 0 and s.national_stop_code is null)::int]`
+}
 
 // legacyStationTies is a deliberate rule change carried into the frozen
 // station searches (#229 B, #191 A3): the stops of one name a text finds
@@ -360,7 +383,7 @@ var (
 
 func init() {
 	legacyReads["api_stations_in_towns"] = legacyStationsInTowns
-	legacyReads["api_stations_in_towns_railway"] = replaceOnce(legacyStationsInTowns, "order by s.name", "and s.eva_no is not null\norder by s.name")
+	legacyReads["api_stations_in_towns_railway"] = replaceOnce(legacyStationsInTowns, "\norder by array[", "\n  and s.eva_no is not null\norder by array[")
 	for m := range 1 << 5 {
 		legacyReads[fmt.Sprintf("api_stations_page_%02d", m)] = legacyStationsPage
 	}
@@ -368,8 +391,9 @@ func init() {
 
 // legacyStationsPage is the station search as it read the view, every
 // filter optional, for each of its shapes; with the main-station spellings
-// ($10) carried from the platform's station search on purpose (#526), empty
-// for none, where the statement reads as the view did.
+// ($10) carried from the platform's station search on purpose (#526) and the
+// operators' forms ($11, $12, #598), empty for none, where the statement
+// reads as the view did.
 var legacyStationsPage = `
 with here as (
   select case when $2::float8 is null then null
@@ -384,7 +408,8 @@ where s.withdrawn_at is null
   and s.location is not null
   and s.source_ref = any($1)
   and ` + permitted("s") + `
-  and ($4::text = '' or s.search_fold like '%' || $4::text || '%' or s.search_fold like any(array(select '%' || x || '%' from unnest($10::text[]) x)))
+  and ($4::text = '' or s.search_fold like '%' || $4::text || '%' or s.search_fold like any(array(select '%' || x || '%' from unnest($10::text[]) x))
+       or here.g is null and ` + searchWords.isRegistered() + `)
   and (here.g is null or st_dwithin(s.location::geography, here.g, $5))
   and ($7::text = '' or s.eva_no = $7::text or s.national_stop_code = $7::text)
   and (not $8::bool or s.eva_no is not null)
@@ -395,9 +420,7 @@ where s.withdrawn_at is null
            and (r.stop_place_id = split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `')
                 or (r.stop_place_id like split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `') || ':%'
                     and r.stop_place_id ~<~ s.stop_place_id))))
-order by case when here.g is null and $4::text <> '' and (s.search_fold = $4::text or s.search_fold = any($10::text[])) then 0
-              when here.g is null and not (s.search_fold like $4::text || '%' or s.search_fold like any(array(select x || '%' from unnest($10::text[]) x))) then 2 else 1 end,
-         dist, s.name, ` + legacyTextTies + `, s.stop_place_id
+order by case when here.g is null and $4::text <> '' then ` + legacyStationFit(searchWords) + ` end, dist, s.name, ` + legacyTextTies + `, s.stop_place_id
 limit $6`
 
 // LegacyRead is the frozen view statement the named statement name replaced.

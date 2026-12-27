@@ -47,6 +47,7 @@ func (s *Store) WithRoadSnapshot(ttl, staleFor time.Duration) *Store {
 	s.roads.ttl, s.roads.staleFor = ttl, max(ttl, staleFor)
 	s.mapLines.staleFor = s.roads.staleFor
 	s.related.staleFor = s.roads.staleFor
+	s.codes.staleFor = s.roads.staleFor
 	return s
 }
 
@@ -144,9 +145,13 @@ order by 1`, "text", "float8", "int4")
 //
 // With the snapshot on, the live map's lines are drawn from the same
 // points and kept beside the shapes (MotorwayLines): the map draws every
-// road of the location code list, the register's or not.
+// road of the location code list, the register's or not. So are the
+// list's points (codes).
 func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
-	var lines []roads.MapLine
+	var (
+		lines  []roads.MapLine
+		listed codePointSet
+	)
 	shapes, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roadShape, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).
@@ -166,6 +171,9 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 		}
 		if s.roads.ttl > 0 {
 			lines = roads.MapLinesOf(points)
+			if listed, err = readCodePoints(ctx, tx); err != nil {
+				return nil, err
+			}
 		}
 		for i := range shapes {
 			shapes[i].ends = roads.EndsOf(points[shapes[i].ref])
@@ -181,6 +189,7 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 	// A read of the lines in flight (a request's) is not stacked beside:
 	// refresh is a no-op then, and the read from storage cannot fail.
 	_ = s.mapLines.refresh(ctx, s.nowFn, func(context.Context) ([]roads.MapLine, error) { return lines, nil })
+	s.keepCodePoints(ctx, listed)
 	return shapes, nil
 }
 

@@ -355,6 +355,10 @@
             ],
             "type": "string"
           },
+          "positionApproximate": {
+            "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -627,6 +631,10 @@
           "placeTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
             "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
+          "positionApproximate": {
+            "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "sourceFamily": {
             "type": "string"
@@ -1300,6 +1308,10 @@
           "placeTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
             "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
+          "positionApproximate": {
+            "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "since": {
             "format": "date-time",
@@ -2299,6 +2311,10 @@
             ],
             "type": "string"
           },
+          "positionApproximate": {
+            "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "side": {
             "description": "null at the anchor.",
             "enum": [
@@ -2655,6 +2671,10 @@
                   "object",
                   "null"
                 ]
+              },
+              "positionApproximate": {
+                "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+                "type": "boolean"
               },
               "precedence": {
                 "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
@@ -14874,6 +14894,10 @@
               "null"
             ]
           },
+          "positionApproximate": {
+            "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -17687,6 +17711,10 @@
           },
           "place": {
             "$ref": "#/components/schemas/NowPlace"
+          },
+          "positionApproximate": {
+            "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "rank": {
             "description": "Its place in the ranking, 1 first.",
@@ -23372,6 +23400,10 @@
               "null"
             ]
           },
+          "positionApproximate": {
+            "description": "true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
+          },
           "precedence": {
             "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
             "format": "int64",
@@ -23693,6 +23725,10 @@
           "placeTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
             "description": "The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."
+          },
+          "positionApproximate": {
+            "description": "true when lat and lon are the point of a location code (TMC): the position is approximate. Absent otherwise. Additive.",
+            "type": "boolean"
           },
           "publicationId": {
             "description": "The publisher's id of the situation: one publication read by two sources is two readings, which a client folds by it.",
@@ -41851,6 +41887,7 @@
                                 "lat": 50.840925,
                                 "lon": 12.273215
                               },
+                              "positionApproximate": true,
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -41880,6 +41917,7 @@
                                 "lat": 50.840925,
                                 "lon": 12.273215
                               },
+                              "positionApproximate": true,
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -41925,6 +41963,7 @@
                                 "lat": 50.840925,
                                 "lon": 12.273215
                               },
+                              "positionApproximate": true,
                               "junction": {
                                 "id": "58:1:1001",
                                 "number": "1",
@@ -43919,12 +43958,12 @@
             }
           },
           {
-            "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind.",
+            "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them.",
             "explode": false,
             "in": "query",
             "name": "kinds",
             "schema": {
-              "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind.",
+              "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them.",
               "items": {
                 "enum": [
                   "closure",
@@ -57346,12 +57385,12 @@
             }
           },
           {
-            "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind.",
+            "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them.",
             "explode": false,
             "in": "query",
             "name": "kinds",
             "schema": {
-              "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind.",
+              "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them.",
               "items": {
                 "enum": [
                   "closure",
@@ -58850,6 +58889,7 @@
                             "group": "soon",
                             "lat": 50.840925,
                             "lon": 12.273215,
+                            "positionApproximate": true,
                             "place": null,
                             "detail": null,
                             "detourVia": null,
@@ -58877,6 +58917,7 @@
                             "group": "now",
                             "lat": 50.840925,
                             "lon": 12.273215,
+                            "positionApproximate": true,
                             "place": null,
                             "detail": "Die Fahrbahn ist voll gesperrt.",
                             "detourVia": null,
@@ -58904,6 +58945,7 @@
                             "group": "ended",
                             "lat": 50.840925,
                             "lon": 12.273215,
+                            "positionApproximate": true,
                             "place": null,
                             "detail": null,
                             "detourVia": null,
@@ -61031,12 +61073,12 @@
             }
           },
           {
-            "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind.",
+            "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them.",
             "explode": false,
             "in": "query",
             "name": "kinds",
             "schema": {
-              "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind.",
+              "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind. A work that closes its road is a closure; around a position and over a window ahead, roadworks alone keeps a city's works that close their road too, each under its own kind, closure. A city's events and notices that close no road are no roadworks: ask restriction or other for them.",
               "items": {
                 "enum": [
                   "closure",
@@ -62827,7 +62869,7 @@
     },
     "/v1/stations": {
       "get": {
-        "description": "The stations whose name contains q, those that start with it first, then by name; or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit.",
+        "description": "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter; or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit.",
         "operationId": "listStations",
         "parameters": [
           {
@@ -63065,6 +63107,22 @@
                     "value": {
                       "data": [
                         {
+                          "id": "1:de:01002:2",
+                          "name": "Schömpingbach Mitte",
+                          "location": {
+                            "lat": 48.366697,
+                            "lon": 7.522947
+                          },
+                          "stopCode": "de:01002:2",
+                          "eva": null,
+                          "evaNumbers": [],
+                          "districtCode": "01002",
+                          "modes": [],
+                          "distanceM": null,
+                          "sourceFamily": "delfi_static",
+                          "slug": null
+                        },
+                        {
                           "id": "1:de:01002:9001",
                           "name": "Schömpingbach Hbf",
                           "location": {
@@ -63078,22 +63136,6 @@
                             "8001002",
                             "8001003"
                           ],
-                          "districtCode": "01002",
-                          "modes": [],
-                          "distanceM": null,
-                          "sourceFamily": "delfi_static",
-                          "slug": null
-                        },
-                        {
-                          "id": "1:de:01002:2",
-                          "name": "Schömpingbach Mitte",
-                          "location": {
-                            "lat": 48.366697,
-                            "lon": 7.522947
-                          },
-                          "stopCode": "de:01002:2",
-                          "eva": null,
-                          "evaNumbers": [],
                           "districtCode": "01002",
                           "modes": [],
                           "distanceM": null,

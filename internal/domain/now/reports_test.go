@@ -342,12 +342,12 @@ func TestExitSlugsFollowTheNamedJunctions(t *testing.T) {
 func TestBuildReportsMakesTheTile(t *testing.T) {
 	top := []Event{
 		{Key: "a", Source: "autobahn", Kind: "closure", What: "A1 | Holz - Kamp", Road: s("A1"), Subtitle: s("Nord -> Süd"),
-			Lon: f(9), Lat: f(50), LastSeen: t0.Add(-time.Minute), Also: []string{"nms_events"}},
+			Lon: f(9), Lat: f(50), ByCode: true, LastSeen: t0.Add(-time.Minute), Also: []string{"nms_events"}},
 		{Key: "b", Source: "nms_events", Kind: "jam", What: "Stau", Road: s("A2"), LastSeen: t0},
 	}
 	x := ExitIndexOf([]Junction{{Road: "A1", No: "1", Name: "Holz", Subtype: 3}}, func(no, name string) string { return no + name })
 	fig, seen := BuildReports(top, PlacesNear{Read: true}, &x, time.Hour)
-	if len(fig.Items) != 2 || fig.Items[0].Rank != 1 || fig.Items[0].Direction == nil || fig.Items[0].Lat == nil || fig.Items[1].Lat != nil ||
+	if len(fig.Items) != 2 || !fig.Items[0].ByCode || fig.Items[1].ByCode || fig.Items[0].Rank != 1 || fig.Items[0].Direction == nil || fig.Items[0].Lat == nil || fig.Items[1].Lat != nil ||
 		len(fig.Items[0].Place.ExitSlugs) != 2 || str(fig.Items[0].Place.ExitSlugs[0]) != "1Holz" || fig.Items[1].Also == nil ||
 		!seen.At.Equal(t0) || seen.StaleAfter != time.Hour || !fig.ExitSlugsShown() ||
 		!slices.Equal(fig.ReportFamiliesShown(), []string{"autobahn", "nms_events"}) || str(fig.Items[1].What) != "Stau" {

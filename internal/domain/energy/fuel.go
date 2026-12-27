@@ -17,10 +17,6 @@ import (
 // Fuels are the grades a fuel answer asks for.
 var Fuels = []string{"e5", "e10", "diesel"}
 
-// MaxFuelScan bounds the stations a fuel search reads, nearest first,
-// before its filters: the platform's scan.
-const MaxFuelScan = 200
-
 // MaxFuelRadiusM is the provider's ceiling on a fuel search's radius: the
 // circle in which a coverage read looks for the nearest priced station.
 const MaxFuelRadiusM = 25000

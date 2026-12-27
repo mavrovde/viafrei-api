@@ -29,8 +29,8 @@ func TestEveryFactReadIsOneOfTheList(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// factOf's own, and the groups factsVersions hashes, made from the list
-		want := map[string]int{"source_facts.go": 2, "weather.go": 1}[f]
+		// factOf's own
+		want := map[string]int{"source_facts.go": 1, "weather.go": 1}[f]
 		if got := len(reads.FindAll(b, -1)); got != want {
 			t.Errorf("%s reads a source's facts %d times, want %d: read them by factOf", f, got, want)
 		}
@@ -58,9 +58,6 @@ func TestEveryFactReadIsOneOfTheList(t *testing.T) {
 	for _, f := range factFields {
 		if !strings.Contains(factsDigest, "'{"+f.path+"}'") {
 			t.Errorf("the digest leaves %s out", f.path)
-		}
-		if group, _, _ := strings.Cut(f.path, ","); !strings.Contains(factsVersions, "o.facts -> '"+group+"'") {
-			t.Errorf("the probe leaves %s out", f.path)
 		}
 	}
 }

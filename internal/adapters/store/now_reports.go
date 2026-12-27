@@ -231,13 +231,30 @@ func (s *Store) nowReportsAt(ctx context.Context, families []string, at time.Tim
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.ReportRow, error) {
 		c := answers.Current().Copies()
 		rows, _ := run(ctx, tx, nowReports, at, families, now.ReportsAutobahnFreshS, now.ReportRows, float64(now.ReportsCheckedIntervals), c.Placed, c.Linked)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.ReportRow, error) {
+		out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.ReportRow, error) {
 			var x now.ReportRow
 			err := r.Scan(&x.Origin, &x.Source, &x.SourceID, &x.SourceKey, &x.EventType, &x.AbnormalTrafficType, &x.Title, &x.Subtitle, &x.Road,
 				&x.ReferentFrom, &x.ReferentTo, &x.Extent, &x.Lon, &x.Lat, &x.Since, &x.Until, &x.DelayS, &x.LastSeen, &x.JamRecord, &x.WorksText)
 			return x, err
 		})
+		if err != nil {
+			return nil, err
+		}
+		var points []placed
+		for i := range out {
+			points = append(points, reportPlace(&out[i])...)
+		}
+		return out, s.markCodePlaces(ctx, tx, points)
 	})
+}
+
+// reportPlace is the point of a road message's report, none for one without a
+// point and for the road operator's, whose points are its own.
+func reportPlace(r *now.ReportRow) []placed {
+	if r.Origin != "road_event" || r.Lon == nil || r.Lat == nil {
+		return nil
+	}
+	return []placed{{*r.Lon, *r.Lat, &r.ByCode}}
 }
 
 // NowReportPlaces looks up the nearest named junction of each located

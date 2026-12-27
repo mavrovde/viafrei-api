@@ -61,6 +61,8 @@ type ReportRow struct {
 	DelayS                                                *int
 	LastSeen                                              time.Time
 	JamRecord, WorksText                                  *bool
+	// ByCode is true when the point is that of a location code (TMC).
+	ByCode bool
 }
 
 // Event is one report as the ranking reads it.
@@ -81,7 +83,9 @@ type Event struct {
 	DelayS                   *int
 	LastSeen                 time.Time
 	Band                     int
-	Also                     []string
+	// ByCode is ReportRow's.
+	ByCode bool
+	Also   []string
 }
 
 // Located says whether the event has a road and a point to look a
@@ -198,7 +202,7 @@ func EventOf(r ReportRow) Event {
 		Key: r.Source + ":" + r.SourceID + "#" + r.SourceKey, Source: r.Source, SourceKey: r.SourceKey, Kind: kind, What: what, Untitled: r.Title == nil, EventType: r.EventType,
 		Road: normalRoad(r.Road), Lon: r.Lon, Lat: r.Lat, Subtitle: r.Subtitle, Extent: r.Extent,
 		ReferentFrom: r.ReferentFrom, ReferentTo: r.ReferentTo, Since: r.Since, Until: r.Until, DelayS: r.DelayS,
-		LastSeen: r.LastSeen, Band: bandOf(kind, r.DelayS),
+		LastSeen: r.LastSeen, Band: bandOf(kind, r.DelayS), ByCode: r.ByCode,
 	}
 }
 
@@ -710,6 +714,8 @@ type Report struct {
 	Family                            string
 	Also                              []string
 	Lat, Lon                          *float64
+	// ByCode is ReportRow's.
+	ByCode bool
 }
 
 // ReportsFigures are the reports tile's figures.
@@ -744,7 +750,7 @@ func BuildReports(top []Event, near PlacesNear, exits *ExitIndex, staleAfter tim
 			Seen: Seen{At: e.LastSeen, StaleAfter: staleAfter}, Family: e.Source, SourceKey: e.SourceKey, Also: also,
 		}
 		if e.Lat != nil && e.Lon != nil {
-			r.Lat, r.Lon = e.Lat, e.Lon
+			r.Lat, r.Lon, r.ByCode = e.Lat, e.Lon, e.ByCode
 		}
 		f.Items = append(f.Items, r)
 		at := e.LastSeen

@@ -101,8 +101,10 @@ type AroundRow struct {
 	ID   *string
 	Name *string
 	// NameBy is HeadlineByViaFrei for a name of ViaFrei's own; empty else.
-	NameBy     string
-	Points     []LatLon
+	NameBy string
+	Points []LatLon
+	// ByCode is a message's (AlongMessage).
+	ByCode     bool
 	Directions []string
 	Jam        *AroundJamFacts
 	Signal     *ampel.Signal

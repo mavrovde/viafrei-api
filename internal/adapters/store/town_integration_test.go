@@ -87,8 +87,9 @@ func TestAStationIsFoundAsAStopInTheTownTheTextNames(t *testing.T) {
 	if ss, _, err := st.Stations(bounded(t), transit.Query{Text: "Rosenstadt Dornen", Limit: 5}, []string{fam}); err != nil || !slices.Equal(ids(ss), []string{"1:de:09998:901", "1:de:09998:904"}) {
 		t.Errorf("two stations in the town: %v, %v", ids(ss), err)
 	}
-	// The town's main station, by the main-station words alone.
-	for _, asked := range []string{"Rosenstadt Hbf", "Rosenstadt Hauptbahnhof"} {
+	// The town's main station, by the main-station words alone: under its own
+	// name in the register, or in the district of a town that has none.
+	for _, asked := range []string{"Rosenstadt Hbf", "Rosenstadt Hauptbahnhof", "Kleinrosen Hbf"} {
 		if ss, _, err := st.Stations(bounded(t), transit.Query{Text: asked, Limit: 5}, []string{fam}); err != nil || !slices.Equal(ids(ss), []string{"1:de:09998:903"}) {
 			t.Errorf("%q: %v, %v", asked, ids(ss), err)
 		}

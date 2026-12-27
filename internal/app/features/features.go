@@ -209,11 +209,18 @@ func (p PlannedWorks) OnRoad(c roads.Class) []string {
 	return p.Motorway
 }
 
-// Around are the families of planned works read around a position: Place's
-// and every other source of register whose rows are the cities' roadworks,
-// which are works alone, so a new city need not state it.
+// Around are the families of planned works read around a position: Place's,
+// Motorway's, whose works lie near a place as any other (viafrei-api#599), and
+// every other source of register whose rows are the cities' roadworks, which
+// are works alone, so a new city need not state it.
 func (p PlannedWorks) Around(register []access.Terms) []string {
-	return access.WithRows(p.Place, register, access.RowsCityWorks)
+	named := slices.Clone(p.Place)
+	for _, f := range p.Motorway {
+		if !slices.Contains(named, f) {
+			named = append(named, f)
+		}
+	}
+	return access.WithRows(named, register, access.RowsCityWorks)
 }
 
 // InLand are the families of planned works read in a Land over a window

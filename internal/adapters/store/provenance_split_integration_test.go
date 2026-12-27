@@ -241,29 +241,29 @@ func TestTheSplitProvenanceReadsTheDataStatusLive(t *testing.T) {
 // A change of a family's register rows reaches answers once the snapshot is
 // db.provenance_snapshot_ttl old: the keeper renews it off the request path,
 // and past db.provenance_stale_for without a renewal a request reads it. Each
-// way is a subtest with a bound of its own, over the same copy.
+// way is a subtest over the same copy, each read with a bound of its own.
 func TestTheSplitProvenanceReadsTheRegisterPerSnapshot(t *testing.T) {
 	req.Covers(t, "ENV-003")
 	p := besideProvenance(t)
 	var changed provenance.Family
 	t.Run("the keeper renews it", func(t *testing.T) {
-		ctx := bounded(t)
-		first := p.halves(t, ctx)
+		first := p.halves(t, bounded(t))
 		p.note(t, "changed")
 		var kept provenance.Family
-		if kept, changed = p.both(t, ctx); !reflect.DeepEqual(kept, first) {
+		if kept, changed = p.both(t, bounded(t)); !reflect.DeepEqual(kept, first) {
 			t.Errorf("within the snapshot's lifetime: %+v, want the kept notes %+v", kept, first)
 		}
 		if reflect.DeepEqual(changed.Notes, first.Notes) {
 			t.Fatal("the note did not change")
 		}
 		// The keeper's first step is at once.
-		keep, stop := context.WithCancel(ctx)
+		keep, stop := context.WithCancel(lapped(t))
+		defer stop()
 		ended := make(chan struct{})
 		go func() { p.split.KeepProvenance(keep); close(ended) }()
-		for end := time.Now().Add(5 * time.Second); !reflect.DeepEqual(p.halves(t, ctx), changed); {
+		for end := time.Now().Add(5 * time.Second); !reflect.DeepEqual(p.halves(t, bounded(t)), changed); {
 			if time.Now().After(end) {
-				t.Fatalf("the keeper did not renew: %+v, want %+v", p.halves(t, ctx), changed)
+				t.Fatalf("the keeper did not renew: %+v, want %+v", p.halves(t, bounded(t)), changed)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}

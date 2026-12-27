@@ -1368,8 +1368,8 @@ var (
     and `+inStretch("e.location", 16), "float8[]", "float8[]", "int4", "int4")
 	situationsNear = areaSituations("api_area_situations", trafficEventsOf("", "$2::timestamptz"), areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"))
 	// situationsNearSweeps is situationsNear with the Autobahn rows of the
-	// roads $25 alone (sweepRoadsNear).
-	situationsNearSweeps  = areaSituations("api_area_situations_sweeps", ofSweepRoads(trafficEventsOf("", "$2::timestamptz"), "$25"), areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"), "text[]")
+	// roads $29 alone (sweepRoadsNear).
+	situationsNearSweeps  = areaSituations("api_area_situations_sweeps", ofSweepRoads(trafficEventsOf("", "$2::timestamptz"), "$29"), areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"), "text[]")
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRowKind(stateKind)+`
@@ -1535,8 +1535,9 @@ const closingWorks = "closing_works"
 // (situationsNear's arguments, then those of the types more), the traffic
 // situations traffic (trafficEventsOf) with the rows of city
 // (cityWorksNear) and those of domain (domainWorksNear), counted and
-// ordered as one list. A work of domain that a situation of the others states
-// too (domainTwins) is listed once, as the stricter of the two, which carries
+// ordered as one list. A message that repeats another of the list (areaCopies)
+// is left out of it, and the other carries its family (x4). A work of domain
+// that a situation of the others states too (domainTwins) is listed once, as the stricter of the two, which carries
 // the other's family (x4) so both are credited. The sections of one work are
 // listed and counted as one (workGroups), with each section beside it
 // (worksListed). A city roadwork carries its
@@ -1550,16 +1551,24 @@ const closingWorks = "closing_works"
 func areaSituations(name, traffic, city, domain string, more ...string) stmt {
 	return opaqueNamed(name, `
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
-listed as materialized (
-  select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist, null::geometry reach
+asked as materialized (
+  select `+eventRowKind(planKind)+`, round(st_distance(e.location::geography, here.g))::int dist, null::geometry reach
   from `+motorwayNear(traffic, "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
-  where `+situationFilter(15)+`
+  where `+situationFilterKind(15, planKindAsked)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))
   union all`+city+`),
+repeats as materialized (`+areaCopies+`),
+copies as materialized (select r.copy, r.family, r.original from repeats r where not exists (select from repeats q where q.copy = r.original)),
+listed as materialized (select `+eventRow+`, e.dist, e.reach from asked e where not exists (select from copies c where c.copy = e.event_id)),
 works as materialized (`+domain+`),
 twins as materialized (`+domainTwins+`),
+stood as (select case when t.stricter then t.work else t.twin end shown, case when t.stricter then t.twin else t.work end folded,
+                 case when t.stricter then t.twin_family else t.family end family from twins t),
+also as (select s.shown, s.family from stood s
+  union all
+  select coalesce(s.shown, c.original), c.family from copies c left join stood s on s.folded = c.original),
 told as (
   select `+eventRow+`, e.dist, e.reach from listed e where not exists (select from twins t where t.twin = e.event_id and t.stricter)
   union all
@@ -1571,14 +1580,45 @@ several as materialized (select e.event_id, e.source_ref, e.event_kind, e.severi
 answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_id)
 `+situationSelectListed("$2::timestamptz", `null::float8 x1, e.dist x2,
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
-       (select array_agg(distinct case when t.stricter then t.twin_family else t.family end)
-          from twins t join parts f on f.event_id = case when t.stricter then t.work else t.twin end where f.stands = e.event_id) x4,
+       (select array_agg(distinct a.family) from also a join parts f on f.event_id = a.shown where f.stands = e.event_id) x4,
        case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
-			"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8"}, more...)...)
+			"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8", "text[]", "text[]", "text[]", "text[]"}, more...)...)
 }
+
+// planKind is the kind of a traffic situation in the list near a point: a row
+// of a motorway planning family ($25, given over a window ahead alone) is a
+// works whatever its record type, as in a Land's list (stateKind); one that
+// closes its road stays a closure, as a city's.
+const planKind = `case when e.source_ref = any($25::text[]) and e.event_kind <> 'closure' then 'roadworks' else e.event_kind end`
+
+// planKindAsked is planKind as the asked kinds are judged on it: a planned
+// closure is kept where closingWorks are.
+const planKindAsked = `case when e.source_ref = any($25::text[]) and e.event_kind = 'closure' and '` + closingWorks + `' = any($3) then '` + closingWorks + `' else ` + planKind + ` end`
+
+// areaCopies are the situations of the list near a point (asked) that repeat
+// another of it, as the register states whose copies a source publishes
+// (answers.Copies: $26 the copying sources, $27 of whom, $28 how it is told):
+// by the same id, by the id the row's payload names, or by the location
+// register's node (road_event_twins). An original the list does not hold, for
+// the key may not read it or it lies outside the circle, the window or the
+// filter, folds nothing; nor does one that is itself a copy.
+var areaCopies = `
+  select c.event_id copy, c.source_ref family, o.event_id original
+  from asked c join unnest($26::text[], $27::text[], $28::text[]) k(f, o, b) on k.f = c.source_ref and k.b <> 'place'
+  join asked o on o.source_ref = k.o and o.origin_key = c.origin_key
+  union
+  select c.event_id, c.source_ref, o.event_id
+  from asked c join unnest($26::text[], $27::text[], $28::text[]) k(f, o, b) on k.f = c.source_ref and k.b = 'place'
+  join road_events e on e.id = c.note_ref and ` + messagesGiven("e", "$1") + `
+  join asked o on o.source_ref = k.o and o.origin_key = e.payload ->> 'twinOf'
+  union
+  select c.event_id, c.source_ref, o.event_id
+  from asked c join unnest($26::text[], $27::text[], $28::text[]) k(f, o, b) on k.f = c.source_ref and k.b = 'node'
+  join road_event_twins t on t.twin_id = c.note_ref
+  join asked o on o.source_ref = k.o and o.note_ref = t.origin_id`
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
 // $2 now): on a road $3 the road, $4 the direction, $5 the compass
@@ -1768,8 +1808,9 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	args := append(filter, q.At.Lat, q.At.Lon, q.RadiusM,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	parties, works := answers.Current().Parties(), answers.Current().Works()
-	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property, float64(q.SectionsM))
+	parties, works, copies := answers.Current().Parties(), answers.Current().Works(), answers.Current().Copies()
+	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property, float64(q.SectionsM),
+		fams.MotorwayPlans, copies.Source, copies.Of, copies.By)
 	list, messages, messageArgs := situationsNear, messagesNear, []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM}
 	if swept, ok := s.sweepRoadsNear(ctx, q.At, float64(q.RadiusM), now); ok {
 		list, messages = situationsNearSweeps, messagesNearSweeps

@@ -304,6 +304,13 @@ nothing, so that family contributed nothing and neither side credits it.
   A priority route is the nearest street of its stretch.
 - **Station facilities** name the station only and state no report
   instant per unit, as the platform's facilities check states them.
+- **A message two sources publish is listed once around a position.** Where the
+  register states that a source repeats another's messages (`copies`: by the same
+  id, by the id it names or by the location register's node), the copy is left
+  out of the list and its counts while the original is in the same answer, now
+  and over a window ahead, and the original names the copy's source in
+  `alsoFrom`; where the two sources state different ends, the original's counts. A copy whose original the key may not read, or which lies outside
+  the circle, the window or the filter, is listed itself.
 - **A window ahead reads the planned works alone.** A road-conditions
   answer over a window ahead (`horizon_days`, or `from` and `to`) reads only
   the families of planned works of what it asks about, and no weather
@@ -313,19 +320,21 @@ nothing, so that family contributed nothing and neither side credits it.
   roadworks families together (`planned_for` federal and state), since a federal road crosses Länder and
   each Land publishes its own stretch, and a road of any other class as a
   motorway. Around a position it reads the Land road administrations'
-  roadworks placed by a point and the city roadworks around it
-  (`planned_for` place, and every other source the key may read
+  roadworks placed by a point, the motorway planning data and the city roadworks around it
+  (`planned_for` place or motorway, and every other source the key may read
   that has rows in the store of the cities' roadworks); for a Land it reads the same Land
   road administrations' roadworks without the city roadworks
   (`planned_for` land), since a Land's list reads no city
   roadworks, together with the planning data of each road class it asks
   (all three when it asks none), as the platform's week of a Land lists the
-  motorway planning families' plans in it (viafrei-api#382). With `starting`,
-  a row of the motorway planning data counts as
-  a works whatever its record type, in the list and in its counts
-  elsewhere, so a plan typed as lane management is listed as a works,
-  shown from its next window's start. The lamp of such an answer sees those families alone, and only
-  a family of them the key may not read leaves it partial: the weather, the
+  motorway planning families' plans in it (viafrei-api#382). A key without
+  consumer use may not read every motorway planning source, so its answer around
+  a position over a window ahead is partial. Around a position, and in a Land
+  with `starting`, a row of the motorway planning data counts as a works
+  whatever its record type, in the list and in its counts, a Land's elsewhere
+  too, so a plan typed as lane management is listed as a works, shown from its
+  next window's start. The lamp of such an answer sees those families alone, and
+  only a family of them the key may not read leaves it partial: the weather, the
   traffic messages and the other roads families it does not read are no
   limited sight of its question.
 - **A place reads the city roadworks.** An answer around a position, with a

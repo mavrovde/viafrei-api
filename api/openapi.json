@@ -2332,7 +2332,7 @@
             "description": "A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held.",
             "properties": {
               "alsoFrom": {
-                "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
+                "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too, or a motorway's works two planning lists hold. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
                 "items": {
                   "type": "string"
                 },
@@ -23060,7 +23060,7 @@
         "additionalProperties": false,
         "properties": {
           "alsoFrom": {
-            "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
+            "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too, or a motorway's works two planning lists hold. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
             "items": {
               "type": "string"
             },

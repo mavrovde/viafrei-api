@@ -417,12 +417,17 @@ func TestAWaitEndsWithItsRequest(t *testing.T) {
 			if c.cancel {
 				cancel()
 			}
-			if c.landed {
-				time.AfterFunc(10*time.Millisecond, func() { parks.end(); entries.end() })
+			// The other read ends while this request waits for it.
+			landing := func(end func()) {
+				if c.landed {
+					time.AfterFunc(10*time.Millisecond, end)
+				}
 			}
+			landing(parks.end)
 			if _, err := s.ParkingAround(ctx, around); !errors.Is(err, c.want) {
 				t.Errorf("around: %v, want %v", err, c.want)
 			}
+			landing(entries.end)
 			if _, err := s.RoadContext(ctx, near, []string{"a"}); !errors.Is(err, c.want) {
 				t.Errorf("context: %v, want %v", err, c.want)
 			}

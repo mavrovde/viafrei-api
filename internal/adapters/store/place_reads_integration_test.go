@@ -3,14 +3,18 @@
 package store_test
 
 import (
+	"context"
+	"errors"
 	"reflect"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // What is around a place is read once and answers as a read does, until its
@@ -132,4 +136,77 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 			}
 		}
 	})
+	// The request that reads leaves while its transaction runs, held up by a
+	// lock: the read goes on, and those who wait for it get its rows.
+	t.Run("the reading request leaves", func(t *testing.T) {
+		vs, err := kept.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		near := contextQuery(now)
+		near.At.Lat += 0.0002
+		want, err := st.RoadContext(bounded(t), near, fams)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, err := cp.Owner(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close(bounded(t)) }()
+		lock, err := conn.Begin(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = lock.Rollback(bounded(t)) }()
+		if _, err := lock.Exec(bounded(t), `lock table public.road_context_features in access exclusive mode`); err != nil {
+			t.Fatal(err)
+		}
+		before, asked := count.read(), store.PlaceReadsAsked(kept, "api_road_context_near")
+		ask := func(ctx context.Context) (roads.ContextNear, error) {
+			return kept.RoadContext(provenance.WithVersions(ctx, vs), near, fams)
+		}
+		leading, leave := context.WithCancel(bounded(t))
+		defer leave()
+		left := make(chan error, 1)
+		go func() { _, err := ask(leading); left <- err }()
+		until(t, "the read waits for the lock", func() bool {
+			var n int
+			if err := lock.QueryRow(bounded(t), `select count(*) from pg_locks where relation = 'public.road_context_features'::regclass and not granted`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n > 0
+		})
+		var wg sync.WaitGroup
+		for range 3 {
+			ctx := bounded(t)
+			wg.Go(func() {
+				if got, err := ask(ctx); err != nil || !reflect.DeepEqual(got.Rows, want.Rows) {
+					t.Errorf("%+v, %v, want %+v", got, err, want)
+				}
+			})
+		}
+		until(t, "the others wait", func() bool { return store.PlaceReadsAsked(kept, "api_road_context_near") >= asked+4 })
+		leave()
+		if err := <-left; !errors.Is(err, store.ErrClientGone) {
+			t.Errorf("the request that left: %v", err)
+		}
+		if err := lock.Rollback(bounded(t)); err != nil {
+			t.Fatal(err)
+		}
+		wg.Wait()
+		if runs := since(before, count.read())["api_road_context_near"].calls; runs != 1 || store.PlaceFlights(kept) != 0 {
+			t.Errorf("%d reads, want 1; %d still run", runs, store.PlaceFlights(kept))
+		}
+	})
+}
+
+// until waits for ok, a second at most.
+func until(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("not within a second: %s", what)
+		}
+	}
 }

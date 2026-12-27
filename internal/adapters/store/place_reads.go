@@ -237,6 +237,7 @@ func (h *heldAsk[T]) wait(ctx context.Context, s *Store) error {
 	if h == nil || h.ready || h.flight == nil || h.lead {
 		return nil
 	}
+	// A context without a deadline waits no longer than deadline.request.
 	budget, _ := s.Budget(ctx)
 	t := time.NewTimer(budget)
 	defer t.Stop()

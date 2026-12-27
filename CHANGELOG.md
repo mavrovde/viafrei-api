@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.33.0](https://github.com/mavrovde/viafrei-api/compare/v2.32.0...v2.33.0) (2026-12-27)
+
+
+### Added
+
+* stations by name, approximate places and works that close a road ([#600](https://github.com/mavrovde/viafrei-api/issues/600)) ([de1306c](https://github.com/mavrovde/viafrei-api/commit/de1306ca465adcbdc8289541569409836f1e936c)), refs [#598](https://github.com/mavrovde/viafrei-api/issues/598) [#599](https://github.com/mavrovde/viafrei-api/issues/599) [#586](https://github.com/mavrovde/viafrei-api/issues/586)
+
 ## [2.32.0](https://github.com/mavrovde/viafrei-api/compare/v2.31.0...v2.32.0) (2026-12-27)
 
 

@@ -211,8 +211,10 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 // part of the register's fingerprint and of both of its probes, so an
 // answer read before a source was held back, or let go, is current no more.
 // What the facts say beside that ends nothing: a new commit, hash or cadence
-// of the configuration, or the same facts again. A rule changed alone moves
-// both too.
+// of the configuration leaves the register's fingerprint, though the probe has
+// the register read once more, and the same facts again leave both. A rule
+// changed alone moves both too. The probe sees facts changed under the time
+// they had, and two flags that swap, whichever two.
 func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
@@ -236,11 +238,15 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	stateFacts(t, cp, source, "{display,shown}", "true")
 	open, openProbe := register(), probe()
 	stateFacts(t, cp, source, "{display,shown}", "true")
+	if register() != open || probe() != openProbe {
+		t.Error("the same facts again moved the register")
+	}
 	ownerExec(t, cp, `update public.source_facts set config_commit = repeat('c', 40), config_sha256 = repeat('9', 64), updated_at = now(),
 	   facts = facts || '{"config_commit": "cccc", "config_sha256": "9999", "unit": "u", "cadence_s": 60, "enabled": true}' where source_id = '`+source+`'`)
-	if register() != open || probe() != openProbe {
+	if register() != open {
 		t.Error("a new commit and hash of the configuration moved the register")
 	}
+	openProbe = probe()
 	for _, c := range [][2]string{{"{display,audience}", `"own"`}, {"{licence,use_classes}", `["consumer"]`}, {"{licence,consumer_answers_only}", "true"}, {"{licence,no_redistribution}", "true"}} {
 		stateFacts(t, cp, source, c[0], c[1])
 		if register() == open || probe() == openProbe {
@@ -250,6 +256,18 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	stateFacts(t, cp, source, "{display,shown}", "false")
 	if register() == open || probe() == openProbe {
 		t.Error("a source held back left the register as it was")
+	}
+	// The hash of a document turns by one bit a value, 32 to the round, so two
+	// flags 32 values apart that swap leave it as it was: the time of the write
+	// tells them. Facts of 40 flags hold such pairs wherever they lie.
+	flags := func(set string) string {
+		t.Helper()
+		ownerExec(t, cp, `update public.source_facts set updated_at = clock_timestamp(), facts = facts || jsonb_build_object('probe',
+		   (select jsonb_agg(i = `+set+`) from generate_series(1, 40) i)) where source_id = '`+source+`'`)
+		return probe()
+	}
+	if flags("1") == flags("33") {
+		t.Error("two flags of a source swapped and left the probe as it was")
 	}
 	ownerExec(t, cp, `delete from public.source_facts where source_id = '`+source+`'`)
 	if v := register(); v == open {

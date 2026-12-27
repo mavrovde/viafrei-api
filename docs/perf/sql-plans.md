@@ -1067,3 +1067,17 @@ reading and choosing the rows in reach 264 ms before, 73 to 80 ms after. The
 places' index is still read once. Production's plan (plain `EXPLAIN`) reads
 the same indexes: `road_context_features_answerable_geom`,
 `road_context_features_feed_kind_open` for a kind asked farther, and the key.
+
+## The register's probe (2026-12-27)
+
+`api_register_probe` and `api_provenance_static_probe` took 6.1 and 6.2 ms a
+call on production since the sources' own facts are in them (#584), the
+shortest 1.4. Measured by its parts on copies of production's sizes (the
+fastest of 200): the facts 3.32 ms, of which taking the eight groups answers
+rest on out of each source's document was all but 0.8; the row versions of 440
+rows 0.11 ms; the views' definitions 0.14 ms. The facts are hashed whole since,
+seeded with the time they were written: 0.92 ms, so about 1.4 ms for the probe
+where it was 3.8. Every change it saw before it still sees
+(TestASourceHeldByItsFactsEndsTheAnswersBefore,
+TestTheRegisterFingerprintMovesWithEveryLicenceInput). The plan is the same:
+one pass of `source_facts`, 325 rows on 95 pages.

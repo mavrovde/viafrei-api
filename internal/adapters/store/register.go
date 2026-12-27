@@ -447,7 +447,7 @@ type registerKept struct {
 
 // readRegister reads the register, about 40 to 70 ms on prod (2026-11-25),
 // once a second (db.register_snapshot_ttl) in the background: the probe of
-// the rows it is read from (about 1 ms) decides first, and while it stays
+// the rows it is read from (docs/perf/sql-plans.md) decides first, and while it stays
 // and the last read is younger than db.reference_versions_ttl the last read
 // is the answer, as a read would return the same rows. It runs on the pool
 // ctx names: the keeper's on the status connection (refreshRegister).

@@ -2,7 +2,6 @@ package store
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -156,28 +155,19 @@ func notesRows(id, notes string) string {
              where r.source_id = ` + id + ` and not coalesce(` + notes + ` @> jsonb_build_array(jsonb_build_object('kind', r.note_kind, 'lang', r.lang)), false))`
 }
 
-// factsVersions says, of every source, whether the facts answers rest on are
-// the ones read before: a hash of the groups factFields lies in. factsDigest
-// takes each fact out of each source, measured too dear for a probe
-// asked several times a second; this was measured far cheaper, and the sum
-// of the sources' hashes cheaper than their list (#566). A source's hash is
-// its name's, seeded with that of its facts: PostgreSQL's hash of a row is
-// linear in its fields, so a sum of those stays as it was when two sources
-// swap a group, a licence say. As
-// there, what else the facts hold (the commit, the cadence) moves nothing, and
-// it does not rest on updated_at, which a writer may leave as it was. No
-// column the service's role may read moves with every write of the facts, so
-// they are hashed at every probe.
-var factsVersions = func() string {
-	var groups []string
-	for _, f := range factFields {
-		group, _, _ := strings.Cut(f.path, ",")
-		if v := `coalesce(o.facts -> '` + group + `', '"-"')`; !slices.Contains(groups, v) {
-			groups = append(groups, v)
-		}
-	}
-	return `(select count(*)::text || ':' || coalesce(sum(hashtextextended(o.source_id, jsonb_hash_extended(jsonb_build_array(` + strings.Join(groups, ", ") + `), 0))), 0)::text from public.source_facts o)`
-}()
+// factsVersions says, of every source, whether what it states is what was read
+// before: a hash of its facts whole, seeded with the time they were written.
+// Taking the groups answers rest on out of the facts first was five sixths of
+// a probe asked several times a second (docs/perf/sql-plans.md), so a fact no
+// answer rests on (the commit, the cadence) moves the probe too: the register
+// is read once more then, and its fingerprint (factsDigest) stays as it was.
+// Both parts are needed. The facts are hashed since a writer may leave
+// updated_at as it was; updated_at is the seed since PostgreSQL's hash of a
+// document can come out the same when two of its flags swap their values. A
+// source's hash is its name's, seeded with that of its facts, so the sum is
+// another when two sources swap theirs, a licence say (#566).
+const factsVersions = `(select count(*)::text || ':' || coalesce(sum(hashtextextended(o.source_id,
+     jsonb_hash_extended(o.facts, (extract(epoch from o.updated_at) * 1000000)::bigint))), 0)::text from public.source_facts o)`
 
 // factsDigest is a digest of every fact of every source that sourceCTE and
 // openFamilies ask for (factFields): a source they hold back, or let go,

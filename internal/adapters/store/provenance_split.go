@@ -343,17 +343,17 @@ func readProvenanceStaticRows(ctx context.Context, tx pgx.Tx, lang string) ([]st
 	rows, _ := run(ctx, tx, provenanceStaticRead, lang)
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (staticFamily, error) {
 		var (
-			st           staticFamily
-			v            access.Source
-			kinds, texts []string
-			link, domain *string
-			attribution  *string
+			st                  staticFamily
+			v                   access.Source
+			kinds, texts, langs []string
+			link, domain        *string
+			attribution         *string
 		)
 		err := r.Scan(&v.Family, &domain, &v.Publisher, &attribution, &v.Licence, &link,
-			&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &st.cadence, &kinds, &texts)
+			&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &st.cadence, &kinds, &texts, &langs)
 		v.LicenceURL, v.Domain, v.AttributionText = textOf(link), textOf(domain), textOf(attribution)
 		st.fam.Source = v
-		st.fam.Notes = notesOf(kinds, texts)
+		st.fam.Notes = notesOf(kinds, texts, langs)
 		return st, err
 	})
 }
@@ -420,12 +420,12 @@ func (s *Store) readProvenanceFreshNow(ctx context.Context, refs []string) (map[
 	return out, err
 }
 
-// notesOf are the register notes of a family from their kinds and texts,
-// in order.
-func notesOf(kinds, texts []string) []provenance.Note {
+// notesOf are the notes of a family from their kinds, texts and languages, in
+// order.
+func notesOf(kinds, texts, langs []string) []provenance.Note {
 	var out []provenance.Note
-	for i := range min(len(kinds), len(texts)) {
-		out = append(out, provenance.Note{Kind: provenance.MapNoteKind(kinds[i]), Text: texts[i]})
+	for i := range min(len(kinds), len(texts), len(langs)) {
+		out = append(out, provenance.Note{Kind: provenance.MapNoteKind(kinds[i]), Text: texts[i], Lang: langs[i]})
 	}
 	return out
 }

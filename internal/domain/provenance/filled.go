@@ -1,6 +1,7 @@
 package provenance
 
 import (
+	"cmp"
 	"errors"
 	"strings"
 	"time"
@@ -30,8 +31,9 @@ var berlin, _ = time.LoadLocation("Europe/Berlin")
 //     being true;
 //   - a date placeholder in a note is the Europe/Berlin day of the oldest
 //     read among the families whose notes carry it (the older file of the
-//     answer decides), dd.mm.yyyy in German, yyyy-mm-dd otherwise. Without
-//     any such read it is ErrUndated.
+//     answer decides), dd.mm.yyyy in a German note, yyyy-mm-dd otherwise
+//     (a note that names no language is in lang). Without any such read it
+//     is ErrUndated.
 //
 // fams is not changed.
 func Filled(fams []Family, at time.Time, lang string) ([]Family, error) {
@@ -53,10 +55,6 @@ func Filled(fams []Family, at time.Time, lang string) ([]Family, error) {
 	local := at.In(berlin)
 	year := local.Format("2006")
 	nextYear := time.Date(local.Year()+1, time.January, 1, 0, 0, 0, 0, berlin).UTC()
-	var day string
-	if oldest != nil {
-		day = oldest.In(berlin).Format(dayLayout(lang))
-	}
 	out := make([]Family, len(fams))
 	for i, f := range fams {
 		if strings.Contains(f.Source.AttributionText, YearPlaceholder) {
@@ -66,7 +64,7 @@ func Filled(fams []Family, at time.Time, lang string) ([]Family, error) {
 		if dated {
 			notes := make([]Note, len(f.Notes))
 			for j, n := range f.Notes {
-				n.Text = strings.ReplaceAll(n.Text, DatePlaceholder, day)
+				n.Text = strings.ReplaceAll(n.Text, DatePlaceholder, oldest.In(berlin).Format(dayLayout(cmp.Or(n.Lang, lang))))
 				notes[j] = n
 			}
 			f.Notes = notes

@@ -162,12 +162,12 @@ where source_ref = 'charge_alpha_stale'`, &staleAfterS, &asOf, &readAt)
 	// text whatever language is asked (api#111 K5 B5); a register whose rows
 	// differ is read in the lorry parks' tests (sidPurposeRows). A condition
 	// note is in the language asked.
-	germanPurpose := provenance.Note{Kind: provenance.Purpose, Text: "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."}
+	germanPurpose := provenance.Note{Kind: provenance.Purpose, Text: "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch).", Lang: "de"}
 	if !slices.Equal(gamma.Notes, []provenance.Note{germanPurpose}) {
 		t.Errorf("purpose notes %+v", gamma.Notes)
 	}
-	deltaPurpose := provenance.Note{Kind: provenance.Purpose, Text: "Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch)."}
-	if !slices.Equal(delta.Notes, []provenance.Note{{Kind: provenance.Condition, Text: "Use only after accepting the terms (synthetic)."}, deltaPurpose}) || delta.Source.TermsURL == nil {
+	deltaPurpose := provenance.Note{Kind: provenance.Purpose, Text: "Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch).", Lang: "de"}
+	if !slices.Equal(delta.Notes, []provenance.Note{{Kind: provenance.Condition, Text: "Use only after accepting the terms (synthetic).", Lang: "en"}, deltaPurpose}) || delta.Source.TermsURL == nil {
 		t.Errorf("condition and purpose notes %+v", delta)
 	}
 	for _, lang := range []string{"de", "xx"} {
@@ -176,13 +176,12 @@ where source_ref = 'charge_alpha_stale'`, &staleAfterS, &asOf, &readAt)
 			t.Errorf("the purpose note in %s: %+v, %v", lang, got, err)
 		}
 	}
-	de, err := st.Provenance(bounded(t), []string{"truckpark_sid_static"}, "de")
-	if err != nil || len(de) != 1 || !slices.Equal(de[0].Notes, []provenance.Note{{Kind: provenance.Condition, Text: "Nutzung nur nach Annahme der Bedingungen (synthetisch)."}, deltaPurpose}) {
-		t.Errorf("German notes %+v, %v", de, err)
-	}
-	none, err := st.Provenance(bounded(t), []string{"truckpark_sid_static"}, "xx")
-	if err != nil || len(none) != 1 || !slices.Equal(none[0].Notes, []provenance.Note{deltaPurpose}) {
-		t.Errorf("a language without a condition note %+v, %v", none, err)
+	// A language the source has no text in gets the German condition (#584).
+	for _, lang := range []string{"de", "xx"} {
+		got, err := st.Provenance(bounded(t), []string{"truckpark_sid_static"}, lang)
+		if err != nil || len(got) != 1 || !slices.Equal(got[0].Notes, []provenance.Note{{Kind: provenance.Condition, Text: "Nutzung nur nach Annahme der Bedingungen (synthetisch).", Lang: "de"}, deltaPurpose}) {
+			t.Errorf("the notes in %s: %+v, %v", lang, got, err)
+		}
 	}
 }
 

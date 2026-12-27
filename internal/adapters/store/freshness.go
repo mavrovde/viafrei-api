@@ -170,7 +170,8 @@ const freshnessRows = `select d.key source_ref, d.last_changed_at data_as_of,
                       and not exists (select from contract_source_rules j where j.priority < k.priority and d.key ~ j.pattern))`
 
 // sourceNotes are the register notes of every family its rule does not
-// exclude, as rows (family, kind, language, text).
+// exclude, as rows (family, kind, language, text); those its own facts state
+// (notesRows) are in factsDigest.
 const sourceNotes = `select row(s.source_ref, n.note_kind, n.lang, n.body) t
   from contract_sources s
   join source_register_notes n on n.source_id = s.register_id

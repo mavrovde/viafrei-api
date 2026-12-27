@@ -25,9 +25,16 @@ import (
 // roads are ordered by (at most 0.6 in a hundred), or the list ended before
 // it was filled. Otherwise all $3 are read, as before.
 //
+// The point and the two limits are read through one-row subqueries: a limit
+// that is a parameter is planned as a tenth of all points when it is not known
+// and as itself when it is, and the plan for the values asked then looks the
+// cheaper one at every call, so the server planned the statement anew at each
+// (production 2026-12-26: 69 058 plans in 68 957 calls, 1.8 ms beside 1.6 ms
+// run). So read, the values say nothing to the planner and one plan is kept.
+//
 //nolint:misspell // materialized is the SQL keyword
 var nearestMotorways = named("api_nearby_motorways", `
-with near as materialized (`+motorwayPointsNear(`least($3::int, `+firstMotorwayPoints+`)`)+`),
+with near as materialized (`+motorwayPointsNear(`(select least($3::int, `+firstMotorwayPoints+`))`)+`),
 first as materialized (`+roadsOfPoints("near")+`),
 answer as (
   select (select count(*) from near) < `+firstMotorwayPoints+`
@@ -36,7 +43,7 @@ select n.road, n.lcd, n.junction_no, n.name, n.lat, n.lon, round(n.metres)::int
   from (
     select f.road, f.lcd, f.junction_no, f.name, f.lat, f.lon, f.metres from first f where (select a.done from answer a)
     union all
-    select f.road, f.lcd, f.junction_no, f.name, f.lat, f.lon, f.metres from (`+roadsOfPoints("("+motorwayPointsNear(`$3::int`)+")")+`) f where not (select a.done from answer a)
+    select f.road, f.lcd, f.junction_no, f.name, f.lat, f.lon, f.metres from (`+roadsOfPoints("("+motorwayPointsNear(`(select $3::int)`)+")")+`) f where not (select a.done from answer a)
   ) n
  order by n.metres, n.road`, "float8", "float8", "int", "int")
 
@@ -47,14 +54,15 @@ const firstMotorwayPoints = "64"
 // motorwayPointsNear are the most (an int expression) motorway points
 // nearest ($1, $2), nearest first on the sphere (walked).
 func motorwayPointsNear(most string) string {
+	const at = `(select st_point($1::float8, $2::float8)::geography)`
 	return `
         select t.road_number road, t.lcd, t.junction_no, t.name,
                st_y(t.geom::geometry) lat, st_x(t.geom::geometry) lon,
-               st_distance(t.geom, st_point($1::float8, $2::float8)::geography) metres,
-               t.geom <-> st_point($1::float8, $2::float8)::geography walked
+               st_distance(t.geom, ` + at + `) metres,
+               t.geom <-> ` + at + ` walked
           from tmc_locations t
          where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.tcd = 1
-         order by t.geom <-> st_point($1::float8, $2::float8)::geography
+         order by t.geom <-> ` + at + `
          limit ` + most
 }
 
@@ -66,7 +74,7 @@ func roadsOfPoints(points string) string {
           from ` + points + ` k
          order by k.road, k.metres, k.lcd) r
        order by r.metres, r.road
-       limit $4::int`
+       limit (select $4::int)`
 }
 
 // NearestMotorways reads the motorways nearest at (nearestMotorways), at

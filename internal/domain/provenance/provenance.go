@@ -58,9 +58,9 @@ func MapNoteKind(raw string) NoteKind {
 	return Condition
 }
 
-// Note is one licence note, verbatim, in the answer's language. A Statement
-// also says which language Text is in and the official key of the area it
-// speaks of, empty when it is of none.
+// Note is one licence note, verbatim, with the language Text is in: the
+// answer's, or the one the source states it in. A Statement also says the
+// official key of the area it speaks of, empty when it is of none.
 type Note struct {
 	Kind NoteKind
 	Text string

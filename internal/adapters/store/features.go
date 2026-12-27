@@ -39,30 +39,30 @@ where ` + filter + `s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`
 }
 
-// noteKept keeps the register notes n an answer in lang states. A condition
-// note is the platform's own text, read in lang. A purpose note is the
-// provider's own clause, which exists in German alone: it is read from the
-// German row whatever language is asked, so it is the same bytes in every
-// language and never a translation (data steward 2026-12-22, api#111 K5
-// B5). It is spelt as two equalities on the language, as the one equality
-// it replaced was, not as a case over the note's kind: under the case the
-// planner estimates one note in all and joins the register to each note in
-// a loop (on the test database, 2026-12-22: 270 to 300 ms against 37 ms,
-// and the attribution's renewal ran out of its deadline); under the two
-// equalities the plan and its time are the ones before the rule.
-func noteKept(lang string) string {
-	return `(n.lang = (select ` + lang + `) and n.note_kind <> 'purpose' or n.lang = 'de' and n.note_kind = 'purpose')`
+// notesTold are the notes among notes (notesRows) that an answer in lang
+// states, of each kind those in one language: the one asked; where the source
+// has no text in it, German; where it has no German one, English, else the
+// first other language there is. So a note is told once and never left out,
+// whatever languages the source states it in. It is the one place that
+// chooses a note's language (the list of sources tells every language). A
+// purpose note is the provider's own clause and exists in German: it starts
+// at German whatever language is asked, so it is the same bytes in every
+// language and never a translation (data steward 2026-12-22, api#111 K5 B5).
+func notesTold(notes, lang string) string {
+	return `(select a.note_kind, a.lang, a.body, rank() over (partition by a.note_kind order by
+                      case when a.lang = (select ` + lang + `) and a.note_kind <> 'purpose' then 0 when a.lang = 'de' then 1 when a.lang = 'en' then 2 else 3 end, a.lang) nth
+                 from ` + notes + ` a)`
 }
 
-// noteArrays are the kinds and the texts of family s's register notes for
-// an answer in lang (noteKept), as two arrays in the same order: by the id
-// src holds, as the view of the sources read again for each family was half
-// of the statement.
+// noteArrays are the kinds, the texts and the languages of family s's notes (notesRows) for
+// an answer in lang (notesTold), as three arrays in the same order: by the id
+// and the facts' notes src holds, as the view of the sources read again for
+// each family was half of the statement.
 func noteArrays(lang string) string {
-	return `array(select n.note_kind from source_register_notes n
-             where n.source_id = s.register_id and ` + noteKept(lang) + ` order by n.note_kind, n.body),
-       array(select n.body from source_register_notes n
-             where n.source_id = s.register_id and ` + noteKept(lang) + ` order by n.note_kind, n.body)`
+	told := notesTold(notesRows("s.register_id", "s.fact_notes"), lang)
+	return `array(select n.note_kind from ` + told + ` n where n.nth = 1 order by n.note_kind, n.body),
+       array(select n.body from ` + told + ` n where n.nth = 1 order by n.note_kind, n.body),
+       array(select n.lang from ` + told + ` n where n.nth = 1 order by n.note_kind, n.body)`
 }
 
 // provenanceRead is the provenance of the families $1, the notes in $2.
@@ -122,22 +122,22 @@ func (s *Store) readProvenance(ctx context.Context, st stmt, args ...any) ([]pro
 		rows, _ := run(ctx, tx, st, args...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (provenance.Family, error) {
 			var (
-				f            provenance.Family
-				v            access.Source
-				staleAfter   *int64
-				kinds, texts []string
-				link, domain *string
-				attribution  *string
+				f                   provenance.Family
+				v                   access.Source
+				staleAfter          *int64
+				kinds, texts, langs []string
+				link, domain        *string
+				attribution         *string
 			)
 			err := r.Scan(&v.Family, &domain, &v.Publisher, &attribution, &v.Licence, &link,
-				&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &staleAfter, &f.DataAsOf, &f.ReadAt, &f.Version, &kinds, &texts)
+				&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &staleAfter, &f.DataAsOf, &f.ReadAt, &f.Version, &kinds, &texts, &langs)
 			v.LicenceURL, v.Domain, v.AttributionText = textOf(link), textOf(domain), textOf(attribution)
 			if err == nil {
 				s.warnGaps(st.Name, v)
 			}
 			f.Source = v
 			f.StaleAfter, f.NeverStale = threshold(staleAfter)
-			f.Notes = notesOf(kinds, texts)
+			f.Notes = notesOf(kinds, texts, langs)
 			return f, err
 		})
 	})

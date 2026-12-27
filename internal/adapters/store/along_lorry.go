@@ -27,7 +27,11 @@ import (
 // category and section. The points are walked by their subscripts, not
 // unnested: an unnested parameter array is sized by a default in a generic
 // plan and by its length in a custom one, by subscript both plans size the
-// walk alike.
+// walk alike. The families are unnested (ruledFamilies), so they are read
+// through a one-row subquery, whose length neither plan knows: known, the few
+// families made the plan for the values asked look cheaper by the rules read
+// for the others, and the server planned the statement at every call (about
+// 1.2 ms beside the 0.4 ms the ivm network's ran, production 2026-12-26).
 //
 //nolint:misspell // materialized is the SQL keyword
 func lorryAlong(relation string) string {
@@ -44,7 +48,7 @@ func lorryAlong(relation string) string {
           from ` + relation + ` r
          where ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint(($1::float8[])[c.k], ($2::float8[])[c.k]), 4326)::geography, ` + strconv.Itoa(roads.LorryAlongM) + `::float8)
            and r.layer in ('restriction', 'priority_route')
-           and r.source_feed = any((` + ruledFamilies("$3::text[]") + `)::text[])
+           and r.source_feed = any((` + ruledFamilies("(select $3::text[])") + `)::text[])
       ) r
   ),
   y as materialized (select distinct on (h.id) h.id, h.layer, h.kind, h.source_feed, h.feature, h.category, h.route from h order by h.id, h.k),

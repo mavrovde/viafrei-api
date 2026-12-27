@@ -998,9 +998,11 @@ var termsNotes = []provenance.NoteKind{provenance.Condition, provenance.Purpose}
 
 // withholdUnnoted takes the report off every site whose newest report is of
 // a family whose terms a person must accept (gated) and has accepted (not
-// pending), when the register states no condition or no purpose note for
-// that family in the answer's language (api#111 K5, B5; the steward's
-// ruling of 2026-12-22): a figure never goes out without both notes beside
+// pending), when its source states no condition in the answer's language or
+// no German purpose note (api#111 K5, B5; the steward's ruling of
+// 2026-12-22: the purpose is the provider's own German clause). The text of
+// another language, which the answer to an open family tells in its place,
+// does not stand in here: a figure never goes out without both notes beside
 // it, so a missing note refuses the figure rather than leaving the answer
 // without the note. The families refused are returned, for the answer to
 // say that their data is unavailable for want of a register note, which is
@@ -1022,10 +1024,13 @@ func (s *Service) withholdUnnoted(ctx context.Context, sites []parking.Site, gat
 	if err != nil {
 		return nil, nil, err
 	}
+	in := map[provenance.NoteKind]string{provenance.Condition: s.lang(ctx), provenance.Purpose: "de"}
 	unnoted := slices.DeleteFunc(fams, func(fam string) bool {
 		i := slices.IndexFunc(read, func(f provenance.Family) bool { return f.Source.Family == fam })
 		return i >= 0 && !slices.ContainsFunc(termsNotes, func(kind provenance.NoteKind) bool {
-			return len(provenance.Notes(read[i:i+1], kind)) == 0
+			return !slices.ContainsFunc(read[i].Notes, func(n provenance.Note) bool {
+				return n.Kind == kind && n.Lang == in[kind]
+			})
 		})
 	})
 	for i, site := range sites {

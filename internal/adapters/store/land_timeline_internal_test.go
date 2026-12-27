@@ -46,3 +46,19 @@ func TestOneReadPlacesJamsAtATime(t *testing.T) {
 	}
 	again()
 }
+
+// A read whose time ends while it waits for its turn to place jams ends with
+// that error.
+func TestPlacingJamsEndsWithTheTimeOfItsRead(t *testing.T) {
+	var s Store
+	done, err := s.jamPlaces.place(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got, err := s.placedJams(ctx, time.Time{}, nil, 0); got != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("%v, %v", got, err)
+	}
+}

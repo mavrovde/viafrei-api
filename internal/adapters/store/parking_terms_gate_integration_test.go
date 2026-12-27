@@ -680,6 +680,44 @@ func TestWithoutItsPurposeNoteTheSIDGivesNoFigure(t *testing.T) {
 	})
 }
 
+// TestAConditionInGermanAloneGivesNoFigureInEnglish (#584): the register
+// states the condition for the SID in German alone. An English answer gives
+// no figure of it, as the steward's ruling of 2026-12-22 asks the condition
+// in the answer's language; a German one does. The note itself is told in
+// German where the answer is English, as every source's is.
+func TestAConditionInGermanAloneGivesNoFigureInEnglish(t *testing.T) {
+	r := newTermsGateRigOn(t, []string{`delete from public.source_register_notes n using public.contract_sources c
+	  where c.source_ref = '` + sidFamily + `' and n.source_id = c.register_id and n.note_kind = 'condition' and n.lang <> 'de'`})
+	accept := "&accept_terms=" + r.gate
+	t.Run("in English no figure, in German the figure", func(t *testing.T) {
+		req.Covers(t, "FR-PARK-003", "SEC-030")
+		for _, target := range []string{lorryRoad, lorryNear} {
+			a, w := r.answer(t, keyOwn, target+accept+"&lang=en")
+			tellsNoSIDFigure(t, target+" in en", w)
+			if !a.saysUnavailable() || !strings.Contains(w.Body.String(), unnotedSaid) {
+				t.Errorf("%s: the answer does not say that a source is unavailable for want of a note: %+v", target, a.Meta.Warnings)
+			}
+			a, w = r.answer(t, keyOwn, target+accept+"&lang=de")
+			if p := a.park(t, sidSite); p.Occupancy == nil || p.Occupancy.Percent == nil {
+				t.Errorf("%s in de: no figure: %s", target, w.Body)
+			}
+		}
+	})
+	t.Run("the note is told", func(t *testing.T) {
+		told := map[string][]provenance.Note{}
+		for _, lang := range []string{"de", "en"} {
+			p, err := r.st.Provenance(bounded(t), []string{sidFamily}, lang)
+			if err != nil || len(p) != 1 {
+				t.Fatalf("%d sources, %v", len(p), err)
+			}
+			told[lang] = p[0].Notes
+		}
+		if len(provenance.Notes([]provenance.Family{{Notes: told["en"]}}, provenance.Condition)) != 1 || !slices.Equal(told["en"], told["de"]) {
+			t.Errorf("in English %+v, in German %+v", told["en"], told["de"])
+		}
+	})
+}
+
 // TestTheSwitchTurnsTheSIDOffForEveryKey is K5 B9 over the database: with
 // sources.terms_gated_off set, no key gets a figure, whatever
 // its audience, plan and acceptance; the site keeps the report of another

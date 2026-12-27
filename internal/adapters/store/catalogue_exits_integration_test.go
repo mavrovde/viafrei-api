@@ -354,16 +354,17 @@ func exitParkOf(id, family, attribution, lon string) string {
 // licence code), and its row's attribution source, when registered, neither
 // pending nor share-alike.
 func TestExitFacilitiesKeepTheRegistersLicence(t *testing.T) {
-	st, _ := private(t,
+	st, _ := private(t, append(factsOf("vfr_facts", "{display,shown}", "true"), // share-alike by its own facts
 		exitRegister("vfr_open", "CC BY 4.0", false), exitRegister("vfr_sa", "CC BY-SA 4.0", false),
 		exitRegister("vfr_odbl", "ODbL 1.0", false), exitRegister("vfr_regsa", "Custom terms", true),
-		exitRegister("vfr_pend", "pending review", false),
+		exitRegister("vfr_pend", "pending review", false), exitRegister("vfr_facts", "Custom terms", false),
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
 			strings.Join([]string{
 				exitPoint("A88", "3", "880001", "'1'", "Eins", "12.00"), exitPoint("A88", "3", "880002", "'2'", "Zwei", "12.10"),
 				exitPoint("A88", "3", "880003", "'3'", "Drei", "12.20"), exitPoint("A88", "3", "880004", "'4'", "Vier", "12.30"),
 				exitPoint("A88", "3", "880005", "'5'", "Fuenf", "12.40"), exitPoint("A88", "3", "880006", "'6'", "Sechs", "12.50"),
 				exitPoint("A88", "3", "880007", "'7'", "Sieben", "12.60"), exitPoint("A88", "3", "880008", "'8'", "Acht", "12.70"),
+				exitPoint("A88", "3", "880009", "'9'", "Neun", "12.80"), exitPoint("A88", "3", "880010", "'10'", "Zehn", "12.90"),
 			}, ", "),
 		exitParkOf("880001", "vfr_sa", "vfr_sa", "12.001"),
 		exitParkOf("880002", "vfr_open", "vfr_sa", "12.101"),
@@ -372,8 +373,10 @@ func TestExitFacilitiesKeepTheRegistersLicence(t *testing.T) {
 		exitParkOf("880005", "vfr_unregistered", "vfr_unregistered", "12.401"),
 		exitParkOf("880006", "vfr_odbl", "vfr_odbl", "12.501"),
 		exitParkOf("880007", "vfr_open", "vfr_open", "12.601"),
-		exitParkOf("880008", "vfr_open", "vfr_pend", "12.701"))
-	fams := []string{"bast_lcl", "vfr_open", "vfr_sa", "vfr_odbl", "vfr_regsa", "vfr_pend", "vfr_unregistered"}
+		exitParkOf("880008", "vfr_open", "vfr_pend", "12.701"),
+		exitParkOf("880009", "vfr_facts", "vfr_facts", "12.801"),
+		exitParkOf("880010", "vfr_open", "vfr_facts", "12.901"))...)
+	fams := []string{"bast_lcl", "vfr_open", "vfr_sa", "vfr_odbl", "vfr_regsa", "vfr_pend", "vfr_unregistered", "vfr_facts"}
 	var got []string
 	for _, e := range readAs(t, st, access.AudienceOwn, catalogue.Exits, fams, exitNow).Items {
 		if strings.HasPrefix(e.Slug, "a88/") {

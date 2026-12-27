@@ -18,7 +18,7 @@ import (
 //
 //   - a facility is at it: a parking site of a permitted family whose
 //     licence the map may draw (registered, not pending and not
-//     share-alike by the register's predicate, nor its row's own
+//     share-alike by the register's predicate or its own facts, nor its row's own
 //     attribution source when that is registered), open,
 //     unrestricted, not one for bicycles or sharing by its name, filed
 //     under the motorway or within 1 500 m of one of its location points,
@@ -183,11 +183,13 @@ live as materialized (
                         order by t.geom <-> w.geom limit 1) x0
    cross join lateral (select coalesce((select min(k.spur) from sp k where k.road = w.road and k.lcd = x0.lcd), x0.lcd) as lcd) x),
 fp as materialized (
-  select array(select x.f from unnest((`+ruledFamilies("$1::text[]")+`)::text[]) x(f)
+  select array(select a.f from unnest((`+ruledFamilies("$1::text[]")+`)::text[]) a(f)
                 where exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
-                               where k.source_ref = x.f and coalesce(k.licence_code, '') !~* '^pending' and not `+shareAlike("k", "g")+`))::text[] as fams,
+                               left join public.source_facts x on x.source_id = k.source_ref
+                               where k.source_ref = a.f and coalesce(k.licence_code, '') !~* '^pending' and not (`+shareAlike("k", "g")+` or `+factShareAlike+`)))::text[] as fams,
          array(select k.source_ref from contract_sources k left join source_register g on g.source_id = k.register_id
-                where k.source_ref is not null and (coalesce(k.licence_code, '') ~* '^pending' or `+shareAlike("k", "g")+`))::text[] as barred),
+                left join public.source_facts x on x.source_id = k.source_ref
+                where k.source_ref is not null and (coalesce(k.licence_code, '') ~* '^pending' or `+shareAlike("k", "g")+` or `+factShareAlike+`))::text[] as barred),
 fac as materialized (
   select distinct c.road, x.lcd, f.source_feed as family
     from fp

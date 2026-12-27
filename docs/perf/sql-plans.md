@@ -744,6 +744,17 @@ the cached plan.
 | api_nearby_motorways | 21.1 exec, 14.8 plan (Berlin Mitte) | the location code list's motorway junctions, nearest first, three roads |
 | api_line_colours | 0.58 | each departure's trip and route by their keys |
 
+The nearest motorways were planned at every call (production 2026-12-26:
+69 058 plans in 68 957 calls, 1.8 ms each beside 1.6 ms run), as a limit that
+is a parameter is planned as a tenth of all points and the plan for the value
+asked looked cheaper each time. The two lorry networks along a motorway were
+too, by the number of families asked. Their values are read through one-row
+subqueries since, so the server keeps one plan. On the location code list's
+2 938 junctions in a throwaway database, planning and running in ms, before
+and after: Berlin 0.69 + 0.39 and 0.01 + 0.38, Köln 0.64 + 0.39 and
+0.01 + 0.40, the Uckermark 0.64 + 0.38 and 0.01 + 0.42, the Eifel 0.68 + 0.42
+and 0.01 + 0.43; the plan's shape is the same.
+
 Of 36,566 routes, 995 state a colour and 833 a text colour; a line of no
 stated colour answers null. A departure board reads the colours once for
 all its departures (+1 statement), none when no trip is named.

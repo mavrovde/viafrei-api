@@ -264,3 +264,24 @@ func TestARequestWaitingForTheStatusReadEndsWithItsContext(t *testing.T) {
 		t.Errorf("the waiter: %v after %d reads, want the held read", err, st.reads["a"])
 	}
 }
+
+// TestAWaitingReadTakesWhatTheOneBeforeItHeld: what was read while a request
+// waited for its turn is its answer, without a read of its own. The clock is
+// asked before each look at the held rows, so the second time is its turn.
+func TestAWaitingReadTakesWhatTheOneBeforeItHeld(t *testing.T) {
+	at := time.Date(2026, 12, 27, 6, 0, 0, 0, time.UTC)
+	st := newHeldStorage()
+	h := newFreshHeld(2 * time.Second)
+	vs := st.versions("r")
+	looks := 0
+	now := func() time.Time {
+		if looks++; looks == 2 {
+			h.keep([]string{"a"}, map[string][]freshRow{"a": {st.rows["a"]}}, at, "r")
+		}
+		return at
+	}
+	got, err := h.get(context.Background(), []string{"a"}, vs, now, st.read)
+	if err != nil || len(got["a"]) != 1 || got["a"][0] != st.rows["a"] || st.calls != 0 {
+		t.Errorf("%+v, %v after %d reads", got, err, st.calls)
+	}
+}

@@ -289,16 +289,18 @@ const (
 
 // sourceCTE is the source families the read contract publishes, as its
 // source register held them: each registered source (contract_sources) with
-// its register row, its domain (contract_source_domains) and its source rule
+// its register row, its domain (domainJoins) and its source rule
 // (contract_source_rules, the first by priority); an excluded family and
-// one whose licence is pending are not published. A family's use classes
-// are its register's, only consumer when its rule does not give it openly.
-// What a source's own configuration states of it (source_facts) counts beside
-// both: it gives the terms of a source without a register row, and where the
-// two differ the stricter one is taken (factUses and the terms after it). A
-// source with neither permits no use, so the gate refuses it.
-// The credit line is the configuration's, which its licence ruling changes
-// first; a register row's stands only where the facts state none.
+// one whose licence is pending are not published.
+// What a source's own configuration states of it (source_facts) decides its
+// use classes, its credit, the statement that its data was changed and its
+// notes, where a licence ruling is written first; the register row stands for
+// a source without facts, and for a credit, a statement or a note the facts
+// leave out (statedUses, factCredit, statedChanges, notesRows). Of every other
+// term that both state the stricter one is taken, and a source rule holds back
+// what it names whatever the facts say: a family it does not give openly is
+// for consumers alone. A source with neither permits no use, so the gate
+// refuses it.
 // A family's terms page is its own terms link, else its register row's
 // source page, as today's credit line links it (the FlixBus and FlixTrain
 // parts link the dataset's page, the register row they share).
@@ -313,7 +315,7 @@ func sourceCTE(with srcColumns) string {
 	cols, joins := "", ""
 	if with >= srcAttribution {
 		cols = `,
-         coalesce(g.changes_statement, case when g.source_id is null then ` + factTextOf("licence,changes") + ` end) changes_statement,
+         ` + statedChanges + ` changes_statement, ` + factOf("x", "notes") + ` fact_notes,
          g.verified_on review_signed_on, coalesce(k.display_class, 'open') display_class, k.origin_restriction,
          coalesce(g.source_url, s.terms_url) website, s.cadence_s register_cadence_s, s.register_id`
 	}
@@ -324,13 +326,12 @@ func sourceCTE(with srcColumns) string {
   left join lateral (select max(x.cadence_s) cadence_s from control.data_status x where x.key = s.source_ref) f on true`
 	}
 	return `src as (
-  select s.source_ref, d.domain, s.licence_code, ` + factCredit + ` attribution_text, s.terms_url, s.publisher_name,
+  select s.source_ref, ` + sourceDomain + ` as domain, ` + domainUnstated + ` domain_unstated, s.licence_code, ` + factCredit + ` attribution_text, s.terms_url, s.publisher_name,
          coalesce(nullif(s.terms_url, ''), g.source_url) terms_page,
          case when ` + shareAlike("s", "g") + ` or ` + factShareAlike + ` then 'https://viafrei.de/impressum' end share_alike_offer_url,
          s.acceptance_required or coalesce(k.terms_gate, ` + factTextOf("display,terms_gate") + `) is not null acceptance_required,
-         array(select u.u from unnest(case when g.source_id is null then ` + factUses + ` else coalesce(g.use_classes, '{}') end) with ordinality u(u, n)
-                where (x.source_id is null or u.u = any(` + factUses + `))
-                  and (u.u = 'consumer' or coalesce(k.display_class, 'open') = 'open' and not ` + factConsumerOnly + `)
+         array(select u.u from unnest(` + statedUses + `) with ordinality u(u, n)
+                where (u.u = 'consumer' or coalesce(k.display_class, 'open') = 'open' and not ` + factConsumerOnly + `)
                 order by u.n) use_classes,
          coalesce(g.register_version, (select max(v.register_version) from source_register v)) register_version,
          case when coalesce(k.audience, 'public') <> 'public' then k.audience when ` + factOwnOnly + ` then 'own' else 'public' end audience,
@@ -339,10 +340,7 @@ func sourceCTE(with srcColumns) string {
          ` + factTextOf("licence,url") + ` fact_licence_url` + cols + `
   from contract_sources s
   left join source_register g on g.source_id = s.register_id
-  left join public.source_facts x on x.source_id = s.source_ref` + joins + `
-  left join lateral (select d.domain from contract_source_domains d
-                      where s.source_ref ~ d.pattern or ` + factDomain + `
-                      order by ` + factDomain + ` desc, d.priority limit 1) d on true
+  left join public.source_facts x on x.source_id = s.source_ref` + joins + domainJoins + `
   left join lateral (select k.excluded, k.display_class, k.audience, k.terms_gate, k.hold_reason, k.origin_restriction
                        from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
   where not coalesce(k.excluded, false) and coalesce(s.licence_code, '') !~* '^pending')`
@@ -384,13 +382,13 @@ func licenceURL(code string) string {
 var registerRead = named("api_register", `
 with `+sourceRows+`
 select src.source_ref, src.domain, src.use_classes, src.acceptance_required,
-       coalesce(src.terms_gate, src.register_version::text, ''), src.audience, coalesce(src.hold_reason, '')
+       coalesce(src.terms_gate, src.register_version::text, ''), src.audience, coalesce(src.hold_reason, ''), src.domain_unstated
 from src order by src.source_ref`)
 
 // registerDiffers names the terms on which a source's own facts and its
 // register row with its rule do not agree, of every published source that has
-// both: the register read takes the stricter of the two (sourceCTE), and
-// readRegisterRows says so in the log.
+// both, and "topic" where its topic is not the domain it is answered for: what
+// the register read takes then (sourceCTE) readRegisterRows says in the log.
 var registerDiffers = named("api_register_differences", `
 select d.source_ref, d.terms from (
   select s.source_ref, array_remove(array[
@@ -400,10 +398,11 @@ select d.source_ref, d.terms from (
            case when (coalesce(k.display_class, 'open') <> 'open') <> `+factConsumerOnly+` then 'display_class' end,
            case when (k.hold_reason is not null) <> (`+factHold+` is not null) then 'hold' end,
            case when (k.origin_restriction is not null) <> `+factOrigin+` then 'origin_restriction' end,
-           case when k.terms_gate is distinct from `+factTextOf("display,terms_gate")+` then 'terms_gate' end], null) terms
+           case when k.terms_gate is distinct from `+factTextOf("display,terms_gate")+` then 'terms_gate' end,
+           case when `+factTextOf("topic")+` is distinct from `+sourceDomain+` then 'topic' end], null) terms
     from contract_sources s
     join source_register g on g.source_id = s.register_id
-    join public.source_facts x on x.source_id = s.source_ref
+    join public.source_facts x on x.source_id = s.source_ref`+domainJoins+`
     left join lateral (select k.excluded, k.display_class, k.audience, k.terms_gate, k.hold_reason, k.origin_restriction
                          from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
    where not coalesce(k.excluded, false)) d
@@ -441,6 +440,9 @@ type registerKept struct {
 	probe string
 	at    time.Time
 	items []access.Terms
+	// unstated are the families of items nothing but the last pattern gave a
+	// domain; nil before the first read.
+	unstated []string
 }
 
 // readRegister reads the register, about 40 to 70 ms on prod (2026-11-25),
@@ -463,9 +465,9 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 			k.mu.Unlock()
 			return items, nil
 		}
-		changed := k.probe != probe
+		changed, before := k.probe != probe, k.unstated
 		k.mu.Unlock()
-		items, err := s.readRegisterRows(ctx, tx)
+		items, unstated, err := s.readRegisterRows(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -478,17 +480,37 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 		if err := s.readAnswers(ctx, tx, items, changed); err != nil {
 			return nil, err
 		}
+		if changed {
+			s.sayUnstated(unstated, before)
+		}
 		s.regRead.Store(true)
 		k.mu.Lock()
-		k.probe, k.at, k.items = probe, at, slices.Clone(items)
+		k.probe, k.at, k.items, k.unstated = probe, at, slices.Clone(items), unstated
 		k.mu.Unlock()
 		return items, nil
 	})
 }
 
+// sayUnstated counts, once for each version of the register, the families
+// nothing but the last pattern gave a domain, and names those that were not
+// among them before. The first read of a process has no before (nil) and
+// names none: most of them are sources of the last pattern's own domain.
+func (s *Store) sayUnstated(unstated, before []string) {
+	joined := []string{}
+	if before != nil {
+		joined = slices.DeleteFunc(slices.Clone(unstated), func(f string) bool { return slices.Contains(before, f) })
+	}
+	if len(unstated) > 0 {
+		s.log.Warn("store: sources are answered under the domain of the last pattern, which every key matches: their facts state no topic that is a domain and no other contract_source_domains pattern matches their key; new are those not among them at the register read before",
+			slog.Int("count", len(unstated)), slog.Any("new", joined))
+	}
+}
+
 // readRegisterRows reads every published family's licence terms and
-// envelope (registerRead).
-func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms, error) {
+// envelope (registerRead), and which of them nothing but the last pattern
+// gave a domain (never nil without an error).
+func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms, []string, error) {
+	unstated := []string{}
 	// A failed query surfaces through CollectRows (pgx returns it from
 	// rows.Err as well).
 	rows, _ := run(ctx, tx, registerRead)
@@ -497,12 +519,16 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 			t       access.Terms
 			classes []string
 			domain  *string
+			byLast  bool
 		)
 		var audience string
-		err := r.Scan(&t.Family, &domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason)
+		err := r.Scan(&t.Family, &domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason, &byLast)
 		t.Domain = textOf(domain)
 		if err == nil {
 			s.warnNoDomain(registerRead.Name, t.Family, t.Domain)
+		}
+		if byLast {
+			unstated = append(unstated, t.Family)
 		}
 		t.Audience = access.Audience(audience)
 		for _, c := range classes {
@@ -511,7 +537,7 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 		return t, err
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	rows, _ = run(ctx, tx, registerDiffers)
 	var (
@@ -519,11 +545,11 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 		terms  []string
 	)
 	_, err = pgx.ForEachRow(rows, []any{&family, &terms}, func() error {
-		s.log.Warn("store: a source's own facts and its register row state different terms; the stricter ones are applied",
+		s.log.Warn("store: a source's own facts and its register row state different terms: its facts decide its use classes, its topic its domain unless it is no domain or its key names a part of it, and of every other term the stricter one is applied",
 			slog.String("family", family), slog.Any("terms", terms))
 		return nil
 	})
-	return items, err
+	return items, unstated, err
 }
 
 // Sources reads the attribution of the given families only: the allowed set

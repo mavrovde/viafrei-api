@@ -169,8 +169,8 @@ type RoadStatusPlannedRow struct {
 // StrategyRow is one row of the switched strategies' statement.
 type StrategyRow struct {
 	Family, SourceID, PublicationID, Road string
-	// ByCode is true when Lat and Lon are the point of the location code the
-	// publisher gives, not a place it states.
+	// ByCode is true when Lat and Lon are the point of a location
+	// code (TMC).
 	ByCode                                  bool
 	EventType, From, To, Name, Section, Via *string
 	Words                                   *string

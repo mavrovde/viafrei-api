@@ -131,7 +131,7 @@ type NowReport struct {
 	SourceFamily        string              `json:"sourceFamily"`
 	AlsoSourceFamilies  []string            `json:"alsoSourceFamilies" doc:"The other families that publish the same event, credited beside sourceFamily."`
 	Location            *NowPoint           `json:"location" doc:"Where it is; null when the publisher sends no point."`
-	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 }
 
 // NowPoint is a report's point.

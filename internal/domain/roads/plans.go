@@ -370,8 +370,8 @@ type Plan struct {
 	Now              bool
 	EventType, Title *string
 	At               *LatLon
-	// ByCode is true when At is the point of the location code the publisher
-	// gives, not a place it states.
+	// ByCode is true when At is the point of a location
+	// code (TMC).
 	ByCode bool
 	Facts  *EntryFacts
 	// WordsPhase is the phase of the works its record is of (WordsPhase).

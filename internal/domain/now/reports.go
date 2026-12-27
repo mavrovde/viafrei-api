@@ -61,8 +61,7 @@ type ReportRow struct {
 	DelayS                                                *int
 	LastSeen                                              time.Time
 	JamRecord, WorksText                                  *bool
-	// ByCode is true when the point is that of the location code the
-	// publisher gives, not a place it states.
+	// ByCode is true when the point is that of a location code (TMC).
 	ByCode bool
 }
 

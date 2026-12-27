@@ -141,3 +141,40 @@ func TestARoadWorkPlacedByACodeSaysSo(t *testing.T) {
 	}
 	f.arm(0)
 }
+
+// TestTheRoadOperatorsPointsAreItsOwn: a work of the motorway operator that
+// lies at the very point of a location code is not marked, for the operator
+// gives its points itself; a publisher's work at the same point, in the same
+// answer, is.
+func TestTheRoadOperatorsPointsAreItsOwn(t *testing.T) {
+	req.Covers(t, "FR-ROAD-002")
+	st, _ := private(t, append(codePlacedSeed(), `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source)
+		 select now() - interval '1 minute', 'A101', 'roadworks', 'operators', 'A101 | AS Eins - AS Zwei', 'Nord -> Süd', geom, 'autobahn'
+		   from public.tmc_locations where cid = 58 and tabcd = 1 and lcd = 1001`)...)
+	fams := []string{"traffic_sh", roads.MotorwayFamily}
+	want := map[string]bool{"traffic_sh": true, roads.MotorwayFamily: false}
+	t.Run("situations near a point", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-002")
+		p, err := st.SituationsNear(access.WithAudience(bounded(t), access.AudienceOwn), roads.AreaQuery{At: geo.Point{Lat: 50.840925, Lon: 12.273215}, RadiusM: 10, Limit: 50}, roads.Families{Roads: fams}, time.Now())
+		got := map[string]bool{}
+		for _, v := range p.Items {
+			got[v.Family] = v.ByCode
+		}
+		if err != nil || !maps.Equal(got, want) {
+			t.Errorf("by a code %v, want %v (%v)", got, want, err)
+		}
+	})
+	t.Run("reports now", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-002")
+		list, err := st.NowReports(access.WithAudience(bounded(t), access.AudienceOwn), fams, time.Now())
+		got := map[string]bool{}
+		for _, v := range list {
+			if v.SourceKey == "coded" || v.Road != nil && *v.Road == "A101" && v.Origin == "autobahn" {
+				got[v.Source] = v.ByCode
+			}
+		}
+		if err != nil || !maps.Equal(got, want) {
+			t.Errorf("by a code %v, want %v (%v)", got, want, err)
+		}
+	})
+}

@@ -84,7 +84,7 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 // the list of the kinds, so no box.
 // That place (ord) is worked out once a row, in one object of the kinds asked:
 // compared one by one, for the row, its box and its radius, the kinds were a
-// third of the read of a crowded place. A kind asked twice has its first place.
+// third of the read of a crowded place.
 // A row in its box is looked at on the plane before it is measured on the
 // ellipsoid: a cycle route of 30 000 points whose box holds the point passes
 // far from it, and its distance took 40 ms. A point is measured at once: that
@@ -137,10 +137,10 @@ with sources as materialized (
      and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null))
 ),
 near as (
-  (` + near(`((select jsonb_object_agg(a.kind, a.ord order by a.ord desc) from `+kinds+`<= `+contextWideM+`) ->> w.kind)::int`, `w.geom && (select st_expand(`+point+`, (select max(a.r) from `+kinds+`<= `+contextWideM+`)`+degree+`))`) + `
+  (` + near(`((select jsonb_object_agg(a.kind, a.ord) from `+kinds+`<= `+contextWideM+`) ->> w.kind)::int`, `w.geom && (select st_expand(`+point+`, (select max(a.r) from `+kinds+`<= `+contextWideM+`)`+degree+`))`) + `
   offset 0)
   union all
-  (select n.ord, n.source_feed, n.feature_id, n.variant, n.name, n.props, n.geom from (select a.kind, min(a.ord)::int as ord from ` + kinds + `> ` + contextWideM + ` group by a.kind) k cross join lateral (` + near("k.ord", `w.kind = k.kind and w.source_feed = any((select $11::text[])::text[])`) + `
+  (select n.ord, n.source_feed, n.feature_id, n.variant, n.name, n.props, n.geom from (select a.kind, a.ord::int as ord from ` + kinds + `> ` + contextWideM + `) k cross join lateral (` + near("k.ord", `w.kind = k.kind and w.source_feed = any((select $11::text[])::text[])`) + `
   offset 0) n)
 ),
 measured as (

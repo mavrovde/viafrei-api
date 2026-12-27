@@ -135,7 +135,7 @@ type AroundItemOut struct {
 	Side                *string        `json:"side" nullable:"true" enum:"pos,neg" doc:"null at the anchor."`
 	ExitID              *string        `json:"exitId" nullable:"true" doc:"Its nearest junction within 15 km."`
 	Location            Position       `json:"location" doc:"The row's own point (of a folded row's copies, the one nearest the anchor); a jam at its end."`
-	PositionApproximate bool           `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	PositionApproximate bool           `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 	Jam                 *AroundJam     `json:"jam"`
 	Situation           *RoadSituation `json:"situation" doc:"A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held."`
 }

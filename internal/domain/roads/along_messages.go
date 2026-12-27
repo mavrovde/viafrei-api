@@ -707,8 +707,8 @@ type AlongMessage struct {
 	BothDirections bool
 	Copies         int
 	At             *geo.Point
-	// ByCode is true when At is the point of the location code the publisher
-	// gives, not a place it states.
+	// ByCode is true when At is the point of a location
+	// code (TMC).
 	ByCode   bool
 	Junction *Junction
 	// Translation is Detail in the message language asked; nil when none

@@ -64,8 +64,8 @@ type RoadSituationRow struct {
 	Start, End, ClosedAt, EndedAt   *time.Time
 	FirstSeen, LastSeen             time.Time
 	Lat, Lon                        *float64
-	// ByCode is true when Lat and Lon are the point of the location code the
-	// publisher gives, not a place it states.
+	// ByCode is true when Lat and Lon are the point of a location
+	// code (TMC).
 	ByCode                 bool
 	InForce, Fresh, Closes bool
 	PlaceText, DetailText  *string

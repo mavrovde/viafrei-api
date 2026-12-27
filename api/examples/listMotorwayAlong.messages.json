@@ -38,6 +38,7 @@
               "lat": 50.840925,
               "lon": 12.273215
             },
+            "positionApproximate": true,
             "junction": {
               "id": "58:1:1001",
               "number": "1",
@@ -67,6 +68,7 @@
               "lat": 50.840925,
               "lon": 12.273215
             },
+            "positionApproximate": true,
             "junction": {
               "id": "58:1:1001",
               "number": "1",
@@ -112,6 +114,7 @@
               "lat": 50.840925,
               "lon": 12.273215
             },
+            "positionApproximate": true,
             "junction": {
               "id": "58:1:1001",
               "number": "1",

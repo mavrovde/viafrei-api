@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func TestTheRoadworksAheadHoldEveryWorkTheRoadStatusNames(t *testing.T) {
 	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: fams, Scopes: []access.Scope{"roads", "weather"}}}
 	svc := features.New(features.Repositories{Register: st, Roads: st}, wire.FeatureSettings(readerConfig(t)), time.Now)
 	now := time.Now()
-	read := func(ahead bool, kinds ...roads.Kind) map[string]roads.Kind {
+	read := func(t *testing.T, ahead bool, kinds ...roads.Kind) map[string]roads.Kind {
 		t.Helper()
 		f := roads.Filter{MinSeverity: roads.SeverityInfo, Kinds: kinds}
 		if ahead {
@@ -61,30 +62,30 @@ func TestTheRoadworksAheadHoldEveryWorkTheRoadStatusNames(t *testing.T) {
 		}
 		return out
 	}
-	status, ahead := read(true), read(true, roads.KindRoadworks)
-	for _, id := range []string{"kiel-closure", "kiel-race", "kiel-domain-closed"} {
-		if ahead[id] != roads.KindClosure {
-			t.Errorf("the roadworks ahead tell %s as %q, want the closure it is: %v", id, ahead[id], ahead)
+	t.Run("over the coming days", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-003", "FR-ROAD-006")
+		status, ahead := read(t, true), read(t, true, roads.KindRoadworks)
+		if want := map[string]roads.Kind{"kiel-closure": roads.KindClosure, "kiel-race": roads.KindClosure, "kiel-domain-closed": roads.KindClosure,
+			"kiel-works": roads.KindRoadworks, "kiel-domain-open": roads.KindRoadworks}; !maps.Equal(ahead, want) {
+			t.Errorf("the roadworks ahead are %v, want %v", ahead, want)
 		}
-	}
-	for _, id := range []string{"kiel-works", "kiel-domain-open"} {
-		if ahead[id] != roads.KindRoadworks {
-			t.Errorf("the roadworks ahead tell %s as %q: %v", id, ahead[id], ahead)
+		var alone []string
+		for id := range status {
+			if _, ok := ahead[id]; !ok {
+				alone = append(alone, id)
+			}
 		}
-	}
-	var alone []string
-	for id := range status {
-		if _, ok := ahead[id]; !ok {
-			alone = append(alone, id)
+		if slices.Sort(alone); len(status) != 7 || !slices.Equal(alone, []string{"kiel-market", "kiel-notice"}) {
+			t.Errorf("the road status alone names %v of %v, want the event that closes no road and the notice", alone, status)
 		}
-	}
-	if slices.Sort(alone); len(status) != 7 || !slices.Equal(alone, []string{"kiel-market", "kiel-notice"}) {
-		t.Errorf("the road status alone names %v of %v, want the event that closes no road and the notice", alone, status)
-	}
-	if inForce := read(false, roads.KindRoadworks); len(inForce) != 2 || inForce["kiel-works"] == "" || inForce["kiel-domain-open"] == "" {
-		t.Errorf("the roadworks in force: %v", inForce)
-	}
-	if closed := read(true, roads.KindClosure); len(closed) != 3 {
-		t.Errorf("the closures ahead: %v", closed)
-	}
+	})
+	t.Run("one kind asked", func(t *testing.T) {
+		req.Covers(t, "FR-ROAD-003", "FR-ROAD-006")
+		if inForce := read(t, false, roads.KindRoadworks); len(inForce) != 2 || inForce["kiel-works"] == "" || inForce["kiel-domain-open"] == "" {
+			t.Errorf("the roadworks in force: %v", inForce)
+		}
+		if closed := read(t, true, roads.KindClosure); len(closed) != 3 {
+			t.Errorf("the closures ahead: %v", closed)
+		}
+	})
 }

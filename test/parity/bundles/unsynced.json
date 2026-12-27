@@ -19897,6 +19897,10 @@
           "value": "chargepool_gamma"
         },
         {
+          "name": "meta.attribution[delfi_static].family",
+          "value": "delfi_static"
+        },
+        {
           "name": "meta.attribution[dwd_alpha].family",
           "value": "dwd_alpha"
         },

@@ -96,7 +96,7 @@ type RoadSituation struct {
 	Direction              string              `json:"direction" enum:"north,east,south,west,both,unknown" doc:"The affected carriageway."`
 	DirectionText          *string             `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -> Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed."`
 	Location               *Position           `json:"location" doc:"Where it is; null when not published."`
-	PositionApproximate    bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	PositionApproximate    bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 	Validity               TimeWindow          `json:"validity"`
 	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
 	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`

@@ -59,7 +59,7 @@ type AlongMessage struct {
 	BothDirections      bool                `json:"bothDirections" doc:"Whether the messages folded into it tell both directions: two directions stated, or one text told once a direction with the ends of its stretch swapped."`
 	Copies              int                 `json:"copies" doc:"How many messages of one site it folds (works, closures and restrictions in the same words within 3 km, 250 m off a road), 1 for one."`
 	Location            *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
-	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 	Junction            *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
 	DetailTranslation   *MessageTranslation `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."`
 	TitleTranslation    *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
@@ -74,7 +74,7 @@ type AlongDetour struct {
 	Via                 *string             `json:"via" nullable:"true" doc:"The roads the detour runs over, in the publisher's words; null when it names none."`
 	VehiclesOnly        bool                `json:"vehiclesOnly" doc:"Whether it is signed for some vehicles only."`
 	Location            *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
-	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 	Junction            *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
 	TitleTranslation    *MessageTranslation `json:"titleTranslation,omitempty" doc:"The title in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 	PlaceTranslation    *MessageTranslation `json:"placeTranslation,omitempty" doc:"The place in the language asked (lang): the connecting words translated, every name as published; absent when it holds names alone, lang is German or not asked, or the source may not be translated: show it as published."`
@@ -107,7 +107,7 @@ type AlongBridge struct {
 	State               string              `json:"state" enum:"closed,restricted" doc:"closed: its words close it and lift no closure; restricted: a wind warning, a speed, weight or vehicle limit."`
 	Text                string              `json:"text" doc:"The publisher's state text, its internal references taken out."`
 	Location            *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
-	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of the location code (TMC) the publisher gives, not a place it states: the position is approximate. Absent otherwise. Additive."`
+	PositionApproximate bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 	Junction            *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
 	TextTranslation     *MessageTranslation `json:"textTranslation,omitempty" doc:"The state text in the language asked (lang), as a road situation's descriptionTranslation: done, pending or none; absent when lang is German or not asked, or the source may not be translated."`
 }

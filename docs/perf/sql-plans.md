@@ -1051,7 +1051,7 @@ the same (TestCoachDeparturesAreThoseOfTheReadThatJoinsThemAll).
 ## The road context at a crowded place (2026-12-27)
 
 The read of a place with 18 kinds of 5 000 rows each within its widest radius
-(`TestTheRoadContextOfACrowdedPlaceIsReadInTime`) took 425 to 579 ms on a
+(`TestTheRoadContextOfACrowdedPlaceIsReadInTime`, internal/perf) took 425 to 579 ms on a
 laptop, its limit being 500. The plan spent most of it on work repeated for
 each of the 90 000 rows found: comparing a row's kind with the asked kinds one
 by one, up to four times over (70 to 105 ms for one of them), and measuring
@@ -1059,7 +1059,7 @@ points as geographies (252 ms for 90 000, 149 ms by `st_distancespheroid`, the
 same geodesic without the conversion). A row's kind is looked up once since, in
 one object of the kinds asked (about 30 ms), and a point's distance is taken
 with `st_distancespheroid`, rounded to the 1e-8 m `st_distance` rounds to, so
-the rows are the same to the last digit (one checksum over the whole answer).
+the rows are the same and their distances agree to that 1e-8 m.
 
 On one throwaway database, the two texts alternating on a busy laptop, the
 generic plan (3 generic, 5 custom): 430 to 870 ms before, 303 to 560 ms after;

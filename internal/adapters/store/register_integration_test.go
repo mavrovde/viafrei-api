@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
@@ -104,7 +105,9 @@ func TestRegisterAndSourcesReportStorageFaults(t *testing.T) {
 // TestTheRegisterFingerprintMovesWithEveryLicenceInput: whatever decides a
 // source's terms, in its register row, its notes or its own facts (#584),
 // moves the version an answer is cached under when it changes, and puts it
-// back when it is as it was.
+// back when it is as it was. It does so in a store that reads the fingerprint
+// every time and in one that keeps it for minutes while the probe of its rows
+// (referenceProbe) stays, so an input the probe leaves out is found too.
 func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 	req.Covers(t, "NFR-PERF-005", "SEC-030")
 	v := settingsOf(t, "invented_town_list")
@@ -118,27 +121,35 @@ func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 		return "update public.source_facts set facts = jsonb_set(facts, '" + path + "', '" + value + "') where source_id = '" + v.source + "'"
 	}
 	v.exec(t, fact("{licence,use_classes}", `["consumer"]`), fact("{licence,credit}", `"Town"`), fact("{licence,changes}", `"changed"`), fact("{topic}", `"roads"`), fact("{notes}", `[]`))
-	version := func(t *testing.T) string {
+	keeps := storeWith(t, v.cp.ReaderURL).WithReferenceVersions(5 * time.Minute)
+	version := func(t *testing.T) (read, kept string) {
 		t.Helper()
-		got, err := v.st.FreshnessVersions(bounded(t))
-		if err != nil || got.Register == "" || len(got.Families) == 0 {
-			t.Fatalf("versions %+v, %v", got, err)
+		var of [2]string
+		for i, st := range []*store.Store{v.st, keeps} {
+			got, err := st.FreshnessVersions(bounded(t))
+			if err != nil || got.Register == "" || len(got.Families) == 0 {
+				t.Fatalf("versions %+v, %v", got, err)
+			}
+			of[i] = got.Register
 		}
-		return got.Register
+		return of[0], of[1]
 	}
 	moves := func(t *testing.T, base, do, undo string) {
 		t.Helper()
 		v.exec(t, do)
-		moved := version(t)
+		read, kept := version(t)
 		v.exec(t, undo)
-		if moved == base {
+		if read == base {
 			t.Error("it changed and the fingerprint did not")
 		}
-		if back := version(t); back != base {
-			t.Errorf("undone, the fingerprint is %q, want %q", back, base)
+		if kept != read {
+			t.Error("it changed and the probe did not: the kept fingerprint is still told")
+		}
+		if read, kept := version(t); read != base || kept != base {
+			t.Errorf("undone, the fingerprint is %q read and %q kept, want %q", read, kept, base)
 		}
 	}
-	base := version(t)
+	base, _ := version(t)
 	for _, change := range []struct{ name, do, undo string }{
 		{"the register's version", row("register_version = register_version + 1"), row("register_version = register_version - 1")},
 		{"the register's note", note("body = body || ' (probe)'"), note("body = left(body, -8)")},
@@ -152,7 +163,7 @@ func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 	}
 	// What the facts state too counts from the register once they are gone.
 	v.exec(t, "delete from public.source_facts where source_id = '"+v.source+"'")
-	base = version(t)
+	base, _ = version(t)
 	for name, change := range map[string][2]string{
 		"the register's uses":        {row("use_classes = '{consumer,commercial}'"), row("use_classes = '{consumer}'")},
 		"the register's attribution": {row("attribution_text = 'Other'"), row("attribution_text = 'As registered'")},

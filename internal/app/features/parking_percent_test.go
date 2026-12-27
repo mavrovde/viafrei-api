@@ -87,7 +87,8 @@ func TestTheOccupancyPercentageIsGatedWithItsReport(t *testing.T) {
 
 // TestAGatedFigureIsGivenOnlyBesideItsNotes (api#111 K5, B5, the steward's
 // ruling of 2026-12-22): a figure of the family whose terms need accepting
-// is given only beside its condition and its purpose note. With both in the
+// is given only beside its condition, in the answer's language, and its German
+// purpose note. With both in the
 // register the answer carries the report and both notes, whatever language
 // is asked; with either missing the report is taken off (no state, no
 // percentage), the family is not credited, and the answer names it as a
@@ -96,7 +97,10 @@ func TestTheOccupancyPercentageIsGatedWithItsReport(t *testing.T) {
 // report beside it stay.
 func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 	req.Covers(t, "FR-PARK-003", "SEC-030", "ENV-003")
-	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition"}
+	condIn := func(lang string) provenance.Note {
+		return provenance.Note{Kind: provenance.Condition, Text: "p2 condition", Lang: lang}
+	}
+	cond := condIn("en")
 	purpose := provenance.Note{Kind: provenance.Purpose, Text: "p2 Zweck", Lang: "de"}
 	ask := func(lang string, notes ...provenance.Note) features.Answer[parking.Site] {
 		t.Helper()
@@ -113,7 +117,7 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 		return a
 	}
 	for _, lang := range []string{"de", "en"} {
-		a := ask(lang, cond, purpose)
+		a := ask(lang, condIn(lang), purpose)
 		if o := a.Items[1].Occupancy; o == nil || o.Percent == nil || *o.Percent != 85 || len(a.Unavailable)+len(a.Unnoted) != 0 || a.Partial {
 			t.Errorf("%s, both notes: report %+v, unavailable %v, unnoted %v, partial %v", lang, o, a.Unavailable, a.Unnoted, a.Partial)
 		}
@@ -124,7 +128,7 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 			t.Errorf("%s: the condition note %q", lang, got)
 		}
 	}
-	for name, notes := range map[string][]provenance.Note{"no purpose note": {cond}, "no German purpose note": {cond, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "en"}}, "no condition note": {purpose}, "no note": nil} {
+	for name, notes := range map[string][]provenance.Note{"no purpose note": {cond}, "no German purpose note": {cond, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "en"}}, "no condition note": {purpose}, "a condition in German alone": {condIn("de"), purpose}, "no note": nil} {
 		a := ask("en", notes...)
 		if a.Items[1].Occupancy != nil || a.Items[1].TermsRequired {
 			t.Errorf("%s: the report is given: %+v", name, a.Items[1])

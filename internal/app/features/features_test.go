@@ -223,7 +223,7 @@ func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]pr
 
 // gatedNotes are the register notes of p2, the family whose terms need
 // accepting: a figure of it is given only beside both.
-var gatedNotes = map[string][]provenance.Note{"p2": {{Kind: provenance.Condition, Text: "p2 condition"}, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "de"}}}
+var gatedNotes = map[string][]provenance.Note{"p2": {{Kind: provenance.Condition, Text: "p2 condition", Lang: "en"}, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "de"}}}
 
 func (f *fake) ChargingNear(ctx context.Context, q energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
 	f.gotFamilies, f.gotNow, f.gotSiteID, f.gotSlugs = fams, at, q.SiteID, q.PageSlugs
@@ -564,7 +564,7 @@ func TestParkingDoesNotListPendingFamilies(t *testing.T) {
 
 func TestParkingStatesAPendingFamilysConditionOnlyOnceAccepted(t *testing.T) {
 	req.Covers(t, "FR-PARK-003", "SEC-030")
-	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition"}
+	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition", Lang: "en"}
 	purpose := provenance.Note{Kind: provenance.Purpose, Text: "p2 purpose", Lang: "de"}
 	other := provenance.Note{Kind: provenance.Condition, Text: "p1 condition"}
 	notes := map[string][]provenance.Note{"p1": {other}, "p2": {cond, purpose}}
@@ -653,7 +653,7 @@ func TestParkingListsAKeyWhoseFamiliesAreAllPending(t *testing.T) {
 // stands in for it. Accepted, the report is shown and credited.
 func TestParkingWithholdsAPendingFamilysReport(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
-	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition"}
+	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition", Lang: "en"}
 	notes := map[string][]provenance.Note{"p2": {cond, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "de"}}}
 	parks := func() []parking.Site {
 		return []parking.Site{{ID: "a", Family: "p1", Occupancy: free(3, "p1")}, {ID: "s", Family: "p1", Occupancy: free(7, "p2")}}
@@ -814,7 +814,7 @@ func TestOverviewOpensAStationOfTheSearch(t *testing.T) {
 func TestOverviewStatesAPendingFamilysConditionOnlyOnceAccepted(t *testing.T) {
 	req.Covers(t, "FR-BRIEF-008", "SEC-030")
 	notes := map[string][]provenance.Note{
-		"p2": {{Kind: provenance.Condition, Text: "p2 condition"}, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "de"}},
+		"p2": {{Kind: provenance.Condition, Text: "p2 condition", Lang: "en"}, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "de"}},
 		"pl": {{Kind: provenance.Condition, Text: "pl condition"}},
 	}
 	ask := func(ctx context.Context) features.Overview {

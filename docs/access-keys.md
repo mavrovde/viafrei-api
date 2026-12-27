@@ -147,11 +147,12 @@ its notes: when neither its settings nor the register state a condition note
 or a purpose note for the family, a parking
 answer gives no report of it (no state, no percentage), does not credit it, and says that a source's data is unavailable
 because a register note is missing, which is neither "no data" nor a source
-switched off (data steward 2026-12-22). The condition note is read in the
-answer's language, or in the one there is. The purpose note is the provider's own German clause: it
+switched off (data steward 2026-12-22). The condition note must be there in
+the answer's language. The purpose note is the provider's own German clause: it
 is read in German whatever language is asked, so it is
 the same text in every language and never a translation, and a purpose stated
-in another language alone does not release the figure.
+in another language alone does not release the figure, nor does a condition the
+answer can only tell in another language than its own.
 
 Deploy order: the viafrei-database release that carries the two purpose rows
 of the Toll Collect SID must be on production before an API release with this

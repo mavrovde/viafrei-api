@@ -246,6 +246,7 @@ func TestDirectionAndWhereReadThePublisher(t *testing.T) {
 	}{
 		{Event{Extent: s("3 km")}, "3 km"},
 		{Event{Extent: s(" "), ReferentFrom: s("a"), ReferentTo: s("b")}, "a → b"},
+		{Event{ReferentFrom: s("a"), ReferentTo: s(" a")}, "a"},
 		{Event{ReferentFrom: s("a")}, "a"},
 		{Event{ReferentTo: s("b")}, "b"},
 		{Event{}, "<nil>"},

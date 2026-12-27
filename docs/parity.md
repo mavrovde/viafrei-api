@@ -313,8 +313,8 @@ nothing, so that family contributed nothing and neither side credits it.
   roadworks families together (`planned_for` federal and state), since a federal road crosses Länder and
   each Land publishes its own stretch, and a road of any other class as a
   motorway. Around a position it reads the Land road administrations'
-  roadworks placed by a point and the city roadworks around it
-  (`planned_for` place, and every other source the key may read
+  roadworks placed by a point, the motorway planning data and the city roadworks around it
+  (`planned_for` place or motorway, and every other source the key may read
   that has rows in the store of the cities' roadworks); for a Land it reads the same Land
   road administrations' roadworks without the city roadworks
   (`planned_for` land), since a Land's list reads no city

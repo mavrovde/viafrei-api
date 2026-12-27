@@ -464,12 +464,12 @@ func directionOf(subtitle *string) *Direction {
 }
 
 // whereText is where the event is in the publisher's raw words: its extent,
-// or its referents.
+// or its referents, one that is both ends once.
 func whereText(e Event) *string {
 	if e.Extent != nil && jsTrim(*e.Extent) != "" {
 		return e.Extent
 	}
-	if e.ReferentFrom != nil && e.ReferentTo != nil {
+	if e.ReferentFrom != nil && e.ReferentTo != nil && jsTrim(*e.ReferentFrom) != jsTrim(*e.ReferentTo) {
 		s := *e.ReferentFrom + " → " + *e.ReferentTo
 		return &s
 	}

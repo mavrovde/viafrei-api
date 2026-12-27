@@ -487,6 +487,12 @@ func TestALandWindowReadsTheMotorwayPlanningFamilies(t *testing.T) {
 	if got = p.InLand(nil); !slices.Equal(got, []string{"roadworks_ald_sn", "roadworks_nrw_lvz", "detours_nrw", "roadworks_bast", "ald_14d", "roadworks_akd", "roadworks_he", "roadworks_mv"}) {
 		t.Errorf("a Land window of every class reads %v", got)
 	}
+	// Around a position the motorway's works are works too (viafrei-api#599),
+	// each source once, and then the cities'.
+	p.Place = []string{"roadworks_ald_sn", "ald_14d"}
+	if got = p.Around([]access.Terms{{Family: "a-new-town", Rows: []string{access.RowsCityWorks}}}); !slices.Equal(got, []string{"roadworks_ald_sn", "ald_14d", "roadworks_bast", "roadworks_akd", "a-new-town"}) {
+		t.Errorf("around a position a window reads %v", got)
+	}
 	// The rows counted as works whatever their type are the motorway
 	// plans alone, whatever the class asked.
 	for _, cl := range [][]roads.Class{nil, {roads.ClassMotorway}, {roads.ClassFederal}} {

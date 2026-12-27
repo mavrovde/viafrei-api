@@ -458,6 +458,7 @@ vocabulary	internal/adapters/store/stations_named.go	gtfs	owner decision 2026-11
 denylist	internal/adapters/store/stations_named_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/stations_named_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/code_points.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/place_reads_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test changes rows of those tables to see the held ones end
 denylist	internal/adapters/store/code_points_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/code_points_integration_test.go	datex	the prefix of a traffic message's id in the API's answers, which this test asks by
 denylist	internal/fixtures/planted_crowd.go	-	owner decision 2026-11-23: the platform's road context table, its feed catalogue and status ledger are planted at the most crowded place its read is planned and timed at (CrowdedContext); no relation of the read contract carries them

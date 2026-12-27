@@ -71,45 +71,82 @@ func contextNearRules(q roads.ContextQuery) []parking.ContextRule {
 	return out
 }
 
-// RoadContext reads the road context and the traffic cameras q asks for, in
-// one snapshot (features.RoadContext). A kind counted by name (CountNamed)
+// RoadContext reads the road context and the traffic cameras q asks for
+// (features.RoadContext), in one snapshot unless the road context is held or
+// read by another request (placeReads). A kind counted by name (CountNamed)
 // has its streets or routes as its total, any other each of its entries.
 func (s *Store) RoadContext(ctx context.Context, q roads.ContextQuery, families []string) (roads.ContextNear, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.ContextNear, error) {
-		var out roads.ContextNear
-		byName := map[string]bool{}
-		for _, r := range q.Rules {
-			byName[r.Kind] = r.CountNamed
-		}
-		rows, _ := run(ctx, tx, roadContextNamed, append(contextArgs(q.At, q.Now, contextNearRules(q), families), streetAsked(q.Street))...)
-		read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ContextRow, error) {
-			var (
-				total    int
-				variants map[string]int
-			)
-			v, err := contextRowWith(r, &total, &variants)
-			if byName[v.Kind] {
-				v.Total, v.Variants = total, variants
+	h := s.askContext(ctx, roadContextNamed.Name, []any{q.At, q.Rules, q.Limit, streetAsked(q.Street)}, families, q.Now)
+	// As ParkingAround: what this request reads itself comes before any wait.
+	out, err := s.contextNow(ctx, q, families, h, q.CameraM > 0)
+	if err != nil {
+		return roads.ContextNear{}, err
+	}
+	if err = h.wait(ctx, s); err != nil {
+		return roads.ContextNear{}, err
+	}
+	if _, err = s.contextNow(ctx, q, families, h, false); err != nil {
+		return roads.ContextNear{}, err
+	}
+	for _, r := range h.got() {
+		out.Rows = append(out.Rows, roads.ContextEntry{Kind: r.Kind, Family: r.Family, ID: r.ID, Variant: r.Variant, Name: r.Name, Ref: r.Ref,
+			Detail: r.Detail, Facts: r.Facts, At: r.At, DistanceM: r.DistanceM, SeenAt: r.LastSeenAt, ProviderUpdatedAt: r.ProviderUpdatedAt, ReadAt: r.ReadAt, Total: r.Total, Variants: r.Variants})
+	}
+	return out, nil
+}
+
+// contextNow reads what is left to read of q in one snapshot, nothing when
+// nothing is: h's rows, which it takes, and with cameras the traffic cameras,
+// which it answers.
+func (s *Store) contextNow(ctx context.Context, q roads.ContextQuery, families []string, h *heldAsk[parking.ContextRow], cameras bool) (roads.ContextNear, error) {
+	entries := h.toRead()
+	if !entries && !cameras {
+		return roads.ContextNear{}, nil
+	}
+	type both struct {
+		rows []parking.ContextRow
+		near roads.ContextNear
+	}
+	got, err := inFlights(ctx, s, h.end, func(ctx context.Context, tx pgx.Tx) (out both, err error) {
+		if entries {
+			if out.rows, err = h.read(func() ([]parking.ContextRow, error) { return readContextNamed(ctx, tx, q, families) }); err != nil {
+				return out, err
 			}
-			return v, err
-		})
-		if err != nil {
-			return out, err
 		}
-		for _, r := range read {
-			out.Rows = append(out.Rows, roads.ContextEntry{Kind: r.Kind, Family: r.Family, ID: r.ID, Variant: r.Variant, Name: r.Name, Ref: r.Ref,
-				Detail: r.Detail, Facts: r.Facts, At: r.At, DistanceM: r.DistanceM, SeenAt: r.LastSeenAt, ProviderUpdatedAt: r.ProviderUpdatedAt, ReadAt: r.ReadAt, Total: r.Total, Variants: r.Variants})
-		}
-		if q.CameraM <= 0 {
+		if !cameras {
 			return out, nil
 		}
-		rows, _ = run(ctx, tx, trafficCamerasNear, q.At.Lon, q.At.Lat, q.CameraM, q.Limit, families, q.Now)
-		out.Cameras, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.TrafficCamera, error) {
+		rows, _ := run(ctx, tx, trafficCamerasNear, q.At.Lon, q.At.Lat, q.CameraM, q.Limit, families, q.Now)
+		out.near.Cameras, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.TrafficCamera, error) {
 			var v roads.TrafficCamera
-			err := r.Scan(&v.ID, &v.Family, &v.Label, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.SeenAt, &v.ProviderUpdatedAt, &v.ReadAt, &out.CamerasTotal)
+			err := r.Scan(&v.ID, &v.Family, &v.Label, &v.At.Lat, &v.At.Lon, &v.DistanceM, &v.SeenAt, &v.ProviderUpdatedAt, &v.ReadAt, &out.near.CamerasTotal)
 			v.SeenAt = v.SeenAt.UTC()
 			return v, err
 		})
 		return out, err
+	})
+	if err == nil && entries {
+		h.take(got.rows)
+	}
+	return got.near, err
+}
+
+// readContextNamed reads the road context q asks for.
+func readContextNamed(ctx context.Context, tx pgx.Tx, q roads.ContextQuery, families []string) ([]parking.ContextRow, error) {
+	byName := map[string]bool{}
+	for _, r := range q.Rules {
+		byName[r.Kind] = r.CountNamed
+	}
+	rows, _ := run(ctx, tx, roadContextNamed, append(contextArgs(q.At, q.Now, contextNearRules(q), families), streetAsked(q.Street))...)
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ContextRow, error) {
+		var (
+			total    int
+			variants map[string]int
+		)
+		v, err := contextRowWith(r, &total, &variants)
+		if byName[v.Kind] {
+			v.Total, v.Variants = total, variants
+		}
+		return v, err
 	})
 }

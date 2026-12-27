@@ -47,6 +47,8 @@ const (
 	// of these kinds.
 	RowsBorderCrossing = "border_crossing"
 	RowsMotorwayDetour = "motorway_detour"
+	// RowsRoadContext are the road context's rows of any kind.
+	RowsRoadContext = "road_context"
 	// RowsWebcam, RowsMeasured, RowsMeasuredLanes and RowsPlatform are traffic
 	// cameras, measured traffic at a cross-section and per lane, and the
 	// platforms of stations.

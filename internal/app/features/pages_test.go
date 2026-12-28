@@ -19,6 +19,7 @@ type pagesFake struct {
 	asked []string
 	q     catalogue.Query
 	items []catalogue.Entry
+	lastingRead
 }
 
 func (f *pagesFake) Catalogue(_ context.Context, q catalogue.Query, families []string, _ time.Time) (catalogue.Page, error) {

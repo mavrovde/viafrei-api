@@ -398,7 +398,19 @@ func (g *gen) plantRoadPage(at time.Time) {
 		"               ('" + RoadPageSource + "', 'ex-r2', '{}', 'roadworks', " + t(24) + ", " + t(72) + ", null),\n" +
 		"               ('" + RoadPageSource + "', 'ex-r3', '{}', 'accident', " + t(-50) + ", null, " + t(-48) + ")) r(feed, pub, payload, et, s, e, c),\n" +
 		"       (select geom from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 1) t;\n")
+	g.w.write(roadCourseRows)
 }
+
+// roadCourseRows are three junctions of RoadPageRoad in the location-code
+// list, 100 m south of the first three of RoadWeatherRoad, so the road facts
+// example meets the motorway and the charging site at the first of them: the
+// generated set holds the junctions of motorways alone.
+var roadCourseRows = "-- The course of " + RoadPageRoad + " (fixtures.roadCourseRows).\n" +
+	"insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, road_lcd, pos_off_lcd, geom)\n" +
+	"select 58, 1, 990700 + t.n, t.lcl_version, 'P', 1, 11, " + str(RoadPageRoad) + ", null, (array['Nordkreuzung', 'Marktplatz', 'Südkreuzung'])[t.n], 990700,\n" +
+	"       case when t.n < 3 then 990701 + t.n end, st_setsrid(st_makepoint(st_x(t.geom::geometry), st_y(t.geom::geometry) - 0.0009), 4326)::geography\n" +
+	"  from (select lcl_version, geom, (row_number() over (order by lcd))::int n from public.tmc_locations\n" +
+	"         where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 3) t;\n"
 
 // WebcamsSource is the camera list of Hamburg's traffic-view cameras,
 // under its real key: a list of locations, never an image.

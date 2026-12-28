@@ -198,6 +198,12 @@ func behaviours() map[string]behaviour {
 		"db.kept_stops_refresh_at":    {"2h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsRefreshAt.String() }},
 		"db.kept_stops_stale_for":     {"5h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsStaleFor.String() }},
 		"db.kept_stops_timeout":       {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsTimeout.String() }},
+		"db.kept_roads_refresh_at":    {"12h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RoadsRefreshAt.String() }},
+		"db.kept_roads_stale_for":     {"200h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RoadsStaleFor.String() }},
+		"db.kept_roads_timeout":       {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RoadsTimeout.String() }},
+		"db.kept_roads_least_percent": {"70", func(t *testing.T, c *config.Config) string {
+			return strconv.Itoa(wire.KeptSettings(c).RoadsLeastPercent)
+		}},
 		"db.kept_family_rulings": {"false", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatBool(wire.KeptSettings(c).FamilyRulings)
 		}},
@@ -522,6 +528,11 @@ func behaviours() map[string]behaviour {
 		"roads.around_vg250_below_km": {"30", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).Around.VG250BelowKm)
 		}},
+		"roads.lasting_junctions":            {"4", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.lasting_towns":                {"6", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.lasting_motorway_m":           {"900", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.lasting_near_m":               {"300", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.lasting_nearest":              {"7", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.situations_place_max_m":       {"9000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.motorway_fuel_service_area_m": {"500", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"roads.motorway_fuel_junction_m":     {"2000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},

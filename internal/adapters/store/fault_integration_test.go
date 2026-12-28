@@ -404,6 +404,14 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
 			return err
 		},
+		"LastingRoads": func(ctx context.Context, s *store.Store) error {
+			_, err := s.LastingRoads(ctx, every)
+			return err
+		},
+		"RoadFacts": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.RoadFacts(ctx, catalogue.RoadPage{Key: "B1"}, every)
+			return err
+		},
 		"RoadSituations": func(ctx context.Context, s *store.Store) error {
 			_, err := s.RoadSituations(ctx, catalogue.RoadPage{Key: "B1"}, every, time.Now(), 40)
 			return err

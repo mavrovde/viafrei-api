@@ -127,6 +127,14 @@ type Store struct {
 	// stopsKept keeps the stop catalogue's pages off the request path: one
 	// read asks the stops around every station page.
 	stopsKept *kept[keptValue[[]stopPage]]
+	// lastingKept keeps the roads that hold something lasting, one read a
+	// kind of road, and lastingBy the families the next read decides by
+	// (WithRoadsKeeper).
+	lastingKept *kept[keptValue[lastingPart]]
+	lastingBy   atomic.Pointer[[]string]
+	// lastingLeast is how many percent of the roads held a read must give to
+	// replace them (lastingRead).
+	lastingLeast int
 	// motorwaysKept, lampsKept and alertsKept keep the motorway catalogue,
 	// its lamps and the Länder's service alerts off the request path (#402).
 	motorwaysKept *kept[keptValue[motorwayList]]
@@ -447,6 +455,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 			FuelNear:  cfg.Fuel.NearMax,
 			Related: roads.RelatedReach{BranchM: float64(cfg.Roads.RelatedBranchM), LeavesM: float64(cfg.Roads.RelatedLeavesM),
 				LeavesAlongM: float64(cfg.Roads.RelatedLeavesAlongM), BridgeM: float64(cfg.Roads.RelatedBridgeM)},
+			Lasting: catalogue.LastingRule{Junctions: cfg.Roads.LastingJunctions, Towns: cfg.Roads.LastingTowns,
+				MotorwayM: float64(cfg.Roads.LastingMotorwayM), NearM: float64(cfg.Roads.LastingNearM), Nearest: cfg.Roads.LastingNearest},
 		},
 	}
 	if hot, err := warmStatements(cfg.DB.WarmStatements); err == nil {
@@ -470,6 +480,7 @@ type Reach struct {
 	PerAnchor int
 	FuelNear  int
 	Related   roads.RelatedReach
+	Lasting   catalogue.LastingRule
 }
 
 // Reach answers the store's read settings.

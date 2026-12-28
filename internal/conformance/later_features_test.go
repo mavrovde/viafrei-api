@@ -156,6 +156,10 @@ func (laterFeatures) FuelBoard(context.Context, access.Record, time.Duration) (e
 	return energy.FuelBoard{}, nil
 }
 
+func (laterFeatures) RoadFacts(context.Context, access.Record, catalogue.RoadPage) (features.RoadFactsAnswer, error) {
+	return features.RoadFactsAnswer{}, nil
+}
+
 func (laterFeatures) RoadSituations(context.Context, access.Record, catalogue.RoadPage, int) (features.RoadSituationsAnswer, error) {
 	return features.RoadSituationsAnswer{}, nil
 }

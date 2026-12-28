@@ -358,6 +358,16 @@ func TestTheFuelBoardMaxAgeIsCappedAtAMinute(t *testing.T) {
 	assertRefused(t, err, "cache.fuel_board: above the maximum 60s")
 }
 
+// The lasting roads must answer until they are read again: a stale bound
+// shorter than their cadence is refused.
+func TestTheLastingRoadsAnswerUntilTheyAreReadAgain(t *testing.T) {
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_ROADS_STALE_FOR=23h"}})
+	assertRefused(t, err, "db.kept_roads_stale_for:")
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_ROADS_STALE_FOR=24h"}}); err != nil {
+		t.Error(err)
+	}
+}
+
 // A near list read less often than the keepers look would end before it is
 // read again: refused, unless it or the keepers are off.
 func TestTheNearListsAreReadNoFasterThanTheKeepersLook(t *testing.T) {

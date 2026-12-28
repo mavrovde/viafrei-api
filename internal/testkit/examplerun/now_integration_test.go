@@ -5,6 +5,7 @@ package examplerun_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/api"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/fixtures"
+	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -105,6 +107,16 @@ func TestEveryCatalogueKindAnswersOnTheFixture(t *testing.T) {
 	key := &api.Key{UseClass: "consumer", Audience: "own", Scopes: []string{"site", "transit", "places", "roads", "energy", "parking", "weather", "rules"}}
 	for _, s := range reg {
 		key.Sources = append(key.Sources, s.Family)
+	}
+	// The lasting roads are kept, as in service: no request reads them.
+	k := wire.KeptSettings(cfg)
+	st.WithKeeper(k.RefreshAt, k.StaleFor, k.Idle, k.Timeout, k.ReadsAtOnce).WithRoadsKeeper(k.RoadsRefreshAt, k.RoadsStaleFor, k.RoadsTimeout, k.RoadsLeastPercent).
+		WithKeptRoom(k.MaxEntries, k.MaxBytes, k.ReservedPercent)
+	if _, err := st.LastingRoads(context.Background(), []string{catalogue.ExitRegisterFamily, catalogue.GazetteerFamily}); !errors.Is(err, catalogue.ErrNotComputed) {
+		t.Fatalf("the lasting roads before they are read: %v", err)
+	}
+	if cold := st.WarmKept(context.Background()); len(cold) > 0 {
+		t.Fatalf("not read: %v", cold)
 	}
 	listed := []catalogue.Kind{catalogue.Stations, catalogue.Places, catalogue.States, catalogue.Exits}
 	for _, k := range catalogue.Kinds {

@@ -28462,6 +28462,19 @@
               "null"
             ]
           },
+          "otherNames": {
+            "description": "The further names of a train the board lists under several numbers, as DB lists each group of through coaches of a night train: one departure, told once. Absent for every other train.",
+            "examples": [
+              [
+                "NJ 493",
+                "NJ 40421"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "plannedAt": {
             "format": "date-time",
             "type": "string"

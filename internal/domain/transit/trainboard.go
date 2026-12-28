@@ -52,6 +52,9 @@ type TrainDeparture struct {
 	// when the board states it; neither the recorded nor the stored board
 	// does yet.
 	StationPart *string
+	// OtherNames are the further names of a train the board lists under
+	// several numbers (oneTrainOnce); none for every other.
+	OtherNames []string
 }
 
 // ExpectedAt is the time the board expects the departure at: the changed
@@ -165,7 +168,8 @@ type BoardCap struct {
 
 // BoardWindow is the board the MCP server shows: the departures whose
 // board time is within [from, from+duration] (and, for a stored board,
-// before what it covers), the next to leave first, at most limit, then in
+// before what it covers), a train of several numbers once (oneTrainOnce), the
+// next to leave first, at most limit, then in
 // planned order; and what the limit cut, nil when nothing was.
 func BoardWindow(b TrainBoard, from time.Time, durationMin, limit int) ([]TrainDeparture, *BoardCap) {
 	until := from.Add(time.Duration(durationMin) * time.Minute)
@@ -177,6 +181,7 @@ func BoardWindow(b TrainBoard, from time.Time, durationMin, limit int) ([]TrainD
 		}
 		held = append(held, d)
 	}
+	held = oneTrainOnce(held)
 	byTime := func(x, y TrainDeparture) int { return x.boardTime().Compare(y.boardTime()) }
 	slices.SortStableFunc(held, byTime)
 	shown := slices.Clone(held[:min(limit, len(held))])

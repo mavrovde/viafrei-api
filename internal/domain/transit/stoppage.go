@@ -5,34 +5,23 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 )
 
 // A stop's own page on the platform is one of the stops around a station
-// page (/<lang>/station/<slug>/stop/<key>): the bus, tram and U-Bahn stop
-// families within StationAroundM of the station's point, StationAroundPerMode
-// of each mode, the station's own left out, picked as the stops around a
-// position are (PickStops) and at most StationStopsMax of them.
-const (
-	StationAroundM       = 400
-	StationAroundPerMode = 8
-	StationStopsMax      = 8
-	// StationDHIDRadiusM is how far a zHV stop may lie from a StaDa point of
-	// the station's EVA numbers and still be the station's own.
-	StationDHIDRadiusM = 300
-)
+// page (/<lang>/station/<slug>/stop/<key>), within StationAroundM of the
+// station's point (StationStops).
+const StationAroundM = 400
 
-// StationAroundModes are the modes of the stops around a station page, in
-// its order.
-var StationAroundModes = []string{"subway", "tram", "bus"}
-
-// StationAround is a station page near a stop: its slug, its own DHIDs and
-// the families its point's probe found, in the probe's order, with each
-// family's stop ids by root.
+// StationAround is a station page near a stop: its slug, its name, its
+// point, the DHIDs of its own stop and the families its point's probe found,
+// in the probe's order.
 type StationAround struct {
-	Slug  string
-	Own   []string
-	Near  []StopNear
-	Stops map[string][]string
+	Slug, Name string
+	At         geo.Point
+	Own        []string
+	Near       []StopNear
 }
 
 // StopLink is a stop's page under a station page: the station's slug and
@@ -59,23 +48,66 @@ func StopKey(id string) string {
 	return strings.ReplaceAll(id, ":", "-")
 }
 
-// StationStops are the stop families listed around the station page st:
-// its near families less the station's own (by its DHIDs, at the station
-// level too), picked as the stops around a position are (PickStops), at
-// most StationStopsMax: the stop pages under that station page.
-func StationStops(st StationAround) []NearStop {
-	own := map[string]bool{}
-	for _, d := range st.Own {
-		own[cmp.Or(StationDHID(d), d)] = true
+// StationStops are the stops around the station page st that have a page
+// under it: every stop around its point (foldStops) less the station's own,
+// nearest first. The page lists the nearest of them; the page of a farther one
+// answers too (StopOfKey), so none leaves the catalogue when a nearer stop
+// comes. stations are the stations beside st, st among them or not.
+func StationStops(st StationAround, stations []StationAround) []NearStop {
+	return slices.DeleteFunc(foldStops(st.Near, StationAroundM), func(s NearStop) bool {
+		return ownStop(s, st, stations)
+	})
+}
+
+// ownStop is whether s is the station's own stop, the one the page gives the
+// station's page: the stop of its DHID, else one that is of no other station's
+// DHID and whose name names st before any nearer station (NearestNamed), as
+// a stop board finds its station's slug.
+func ownStop(s NearStop, st StationAround, stations []StationAround) bool {
+	_, id := cutTimetable(s.Root)
+	dhid := StationDHID(id)
+	holds := func(x StationAround) bool {
+		return dhid != "" && slices.ContainsFunc(x.Own, func(o string) bool { return StationDHID(o) == dhid })
 	}
-	isOwn := func(id string) bool { return own[id] || own[StationDHID(id)] }
-	var rows []StopNear
-	for _, r := range st.Near {
-		if !isOwn(r.Root) && !slices.ContainsFunc(st.Stops[r.Root], isOwn) {
-			rows = append(rows, r)
+	if holds(st) {
+		return true
+	}
+	near := func(x StationAround) StationNear {
+		return StationNear{Name: x.Name, Slug: x.Slug, DistanceM: geo.MetresBetween(s.At, x.At)}
+	}
+	named := []StationNear{near(st)}
+	for _, x := range stations {
+		if x.Slug == st.Slug {
+			continue
 		}
+		if holds(x) {
+			return false
+		}
+		named = append(named, near(x))
 	}
-	return PickStops(rows, StationStopsMax)
+	slices.SortStableFunc(named, func(a, b StationNear) int { return cmp.Compare(a.DistanceM, b.DistanceM) })
+	n, ok := NearestNamed(s.Name, named)
+	return ok && n.Slug == st.Slug
+}
+
+// timetablePrefix is the timetable's key before a stop's id ("1:de:05315:11201").
+var timetablePrefix = regexp.MustCompile(`^\d+:`)
+
+// cutTimetable is root's timetable prefix, "" when it has none, and its id.
+func cutTimetable(root string) (timetable, id string) {
+	n := len(timetablePrefix.FindString(root))
+	return root[:n], root[n:]
+}
+
+// StopPlaceOf is the stop place of a stop family's root, with or without
+// its timetable's prefix (de:05913:766 of 1:de:05913:766:3:03): what a stop
+// is wherever stops are picked (PickStops); "" when it names none.
+func StopPlaceOf(root string) string {
+	_, id := cutTimetable(root)
+	if m := stopPlace.FindStringSubmatch(id); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 // stopPlace is the stop place of a stop family's root as the site reads it
@@ -90,23 +122,24 @@ var stopPlace = regexp.MustCompile(`^([a-z]{2}:\d{5}:[A-Za-z0-9_.-]{1,60})(?:$|[
 // that is gone (viafrei-web#358). A root without a stop place is listed on
 // the station page but never linked; its key is its id, folded.
 func StopPageKey(root string) (string, bool) {
-	if m := stopPlace.FindStringSubmatch(root); m != nil {
-		return StopKey(m[1]), true
+	if p := StopPlaceOf(root); p != "" {
+		return StopKey(p), true
 	}
 	return StopKey(root), false
 }
 
-// ListedStop is the page of stop (a stop id, without its source prefix) under the
-// nearest of stations (nearest first) that lists it among the stops around
-// it, keyed by the family that holds it; nil when none lists it.
+// ListedStop is the page of stop (a stop id, without its source prefix) under
+// the nearest of stations (nearest first) that lists it among the stops
+// around it, keyed by the stop that holds it; nil when none lists it, or the
+// stop it is of has no page (StopPageKey).
 func ListedStop(stations []StationAround, stop string) *StopLink {
 	for _, st := range stations {
-		for _, f := range StationStops(st) {
-			for _, root := range f.Roots {
-				if root == stop || slices.Contains(st.Stops[root], stop) {
-					key, _ := StopPageKey(f.Root)
+		for _, f := range StationStops(st, stations) {
+			if slices.Contains(f.Roots, stop) || slices.Contains(f.StopIDs, stop) {
+				if key, ok := StopPageKey(f.Root); ok {
 					return &StopLink{Slug: st.Slug, Key: key}
 				}
+				return nil
 			}
 		}
 	}

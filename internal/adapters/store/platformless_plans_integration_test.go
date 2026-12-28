@@ -115,7 +115,7 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		for _, id := range append(ids, "0:none") {
 			for _, f := range [][]string{fams, {}} {
-				out = append(out, []any{id, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode, float64(transit.StationDHIDRadiusM), f})
+				out = append(out, []any{id, float64(transit.StationAroundM), transit.StopModes, 48, f})
 			}
 		}
 		return out
@@ -244,7 +244,7 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
   (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
 	"api_catalogue_fuel": casesOf(`select f.f, v.l, v.o from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
-	"api_catalogue_stop_stations": casesOf(`select f.f, 400.0::float8, '{subway,tram,bus}'::text[], 8, 300.0::float8
+	"api_catalogue_stop_stations": casesOf(`select f.f, 400.0::float8, '{rail,sbahn,subway,tram,bus}'::text[], 48
   from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
 	"api_catalogue_exits": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		fams := platformlessFamilyList(t, ctx, c)

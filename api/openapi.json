@@ -27746,7 +27746,7 @@
             "description": "With include=facilities: the stop's lifts and escalators and its platforms, as listStationFacilities answers them by default; absent otherwise, and for a stop the key may read no facility family of."
           },
           "id": {
-            "description": "The stop family's id, as listStations answers a station's.",
+            "description": "The stop's id, as listStations answers a station's: of a stop the timetable gives platform by platform, that of its platform nearest the position. listStationDepartures and listStationFacilities take it as stationId and answer for the whole stop.",
             "type": "string"
           },
           "lines": {
@@ -27761,6 +27761,18 @@
           },
           "name": {
             "type": "string"
+          },
+          "pageKeys": {
+            "description": "The keys of the stop places the stop holds, each its id with the colons folded: the stop's own first (its page under a station page), then those of the stop places folded into it, whose pages it answers for. A stop place around the position is in the keys of exactly one stop. Empty for a stop whose id names no stop place.",
+            "examples": [
+              [
+                "de-05315-11211"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "slug": {
             "description": "The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station.",
@@ -27785,6 +27797,7 @@
           "id",
           "name",
           "stopId",
+          "pageKeys",
           "distanceM",
           "location",
           "departures",
@@ -27812,7 +27825,7 @@
             "description": "With include=sharing: the sharing stations and vehicles around the position, as listSharingOptions answers them by default (within transit.sharing_radius_m, at most transit.sharing_limit stations); absent otherwise, and for a key that may read no sharing family."
           },
           "stops": {
-            "description": "The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius.",
+            "description": "The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once, and the platforms a timetable gives one by one (the same stop place in their ids) one stop with the lines, departures and alerts of all of them. Empty when no stop lies in the radius.",
             "items": {
               "$ref": "#/components/schemas/StopBoard"
             },
@@ -65576,6 +65589,20 @@
               "maximum": 5000,
               "minimum": 100,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Answer the one stop within the radius that holds this page key (stops[].pageKeys) in place of the list, however far down the list it is; limit is then not used. An empty list when no stop there holds it.",
+            "explode": false,
+            "in": "query",
+            "name": "stop_key",
+            "schema": {
+              "description": "Answer the one stop within the radius that holds this page key (stops[].pageKeys) in place of the list, however far down the list it is; limit is then not used. An empty list when no stop there holds it.",
+              "examples": [
+                "de-05315-11211"
+              ],
+              "pattern": "^[a-z]{2}-[0-9]{5}-[A-Za-z0-9_.-]{1,60}$",
+              "type": "string"
             }
           },
           {

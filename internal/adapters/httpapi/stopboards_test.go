@@ -22,7 +22,8 @@ func TestStopBoardsAnswer(t *testing.T) {
 	until := time.Date(2026, 3, 30, 2, 0, 0, 0, time.FixedZone("CEST", 7200))
 	f := everyAnswer()
 	f.stops = features.StopBoards{Answer: features.Answer[transit.StopBoard]{Items: []transit.StopBoard{
-		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:11201", Name: "Köln Hbf", Metres: 612.4, At: geo.Point{Lat: 50.943, Lon: 6.959}, Family: "src-alpha-transit"}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:11201", Name: "Köln Hbf", Metres: 612.4, At: geo.Point{Lat: 50.943, Lon: 6.959}, Family: "src-alpha-transit"},
+			Roots: []string{"1:de:05315:11201", "1:de:05315:11201:1:2", "1:de:05315:11299"}},
 			Board:  transit.BoardAnswer{Rows: []transit.Departure{{JourneyID: "t1@2026-03-29", Mode: "rail", PlannedAt: fixedNow, Family: "src-alpha-transit"}}},
 			Lines:  []transit.StopLine{{Line: "RE1", Mode: "rail"}},
 			Alerts: []transit.StationAlert{{Header: "Aufzug defekt", AtStation: true, Until: &until}, {Header: "Umleitung", Lines: []string{"RE1"}, CarriedBy: []string{"src-alpha-transit"}}}},
@@ -46,6 +47,13 @@ func TestStopBoardsAnswer(t *testing.T) {
 		len(s0["departures"].([]any)) != 1 || s1["departures"] == nil || len(s1["departures"].([]any)) != 0 || win["until"] != "2026-03-30T01:00:00Z" {
 		t.Errorf("data %v", data)
 	}
+	// The keys of the stop places each holds, its own first; none an empty list.
+	if k0, _ := s0["pageKeys"].([]any); len(k0) != 2 || k0[0] != "de-05315-11201" || k0[1] != "de-05315-11299" || s1["pageKeys"] == nil || len(s1["pageKeys"].([]any)) != 0 {
+		t.Errorf("page keys %v / %v", s0["pageKeys"], s1["pageKeys"])
+	}
+	if g.Key != "" {
+		t.Errorf("asked by the key %q", g.Key)
+	}
 	// Each stop's lines and the alerts naming it; none is an empty list.
 	l0, _ := s0["lines"].([]any)
 	a0, _ := s0["alerts"].([]any)
@@ -63,13 +71,16 @@ func TestStopBoardsAnswer(t *testing.T) {
 		y["sourceFamilies"].([]any)[0] != "src-alpha-transit" || data["alertsTotal"] != 7.0 {
 		t.Errorf("alert shapes %v %v total %v", x, y, data["alertsTotal"])
 	}
+	if w := do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&stop_key=de-05315-11299", bearer); w.Code != http.StatusOK || f.gotStops.Key != "de-05315-11299" {
+		t.Errorf("by its key: %d %+v", w.Code, f.gotStops)
+	}
 	// Defaults: 5 km, eight stops, four each, the next hour from now.
 	w = do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96", bearer)
 	if g := f.gotStops; w.Code != http.StatusOK || g.RadiusM != 5000 || g.Limit != 8 || g.PerStop != 4 || g.Window != time.Hour || !g.From.Equal(fixedNow) {
 		t.Errorf("defaults %d %+v", w.Code, g)
 	}
 	for _, q := range []string{"", "?at=50.94,6.96&radius_m=99", "?at=50.94,6.96&radius_m=5001", "?at=50.94,6.96&duration_min=4",
-		"?at=50.94,6.96&duration_min=1441", "?at=50.94,6.96&modes=rail,bike", "?at=x"} {
+		"?at=50.94,6.96&duration_min=1441", "?at=50.94,6.96&modes=rail,bike", "?at=50.94,6.96&stop_key=de:05315:1", "?at=x"} {
 		if w := do(t, h, http.MethodGet, "/v1/stop-boards"+q, bearer); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d", q, w.Code)
 		}

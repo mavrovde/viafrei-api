@@ -613,6 +613,9 @@ func behaviours() map[string]behaviour {
 		"transit.alerts_read": {"5", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).AlertsRead)
 		}},
+		"transit.stop_candidates": {"24", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(store.New(nil, c).StopCandidates())
+		}},
 		"transit.page_lift_limit": {"60", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PageLiftLimit)
 		}},

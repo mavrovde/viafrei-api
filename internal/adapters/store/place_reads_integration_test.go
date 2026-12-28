@@ -29,16 +29,7 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 	around := parking.AroundQuery{At: aroundAt, Now: now, Sites: []geo.Point{aroundAt}, Radii: []float64{500}, OSMFamilies: []string{parking.OSMFamily},
 		CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 8, Context: true, ContextFamilies: []string{"ctx_now", "ctx_old"}}
 	fams := []string{"ctx_near", "hh_verkehrskameras"}
-	// ask is the context of a read. Once a source is restricted it is one
-	// without the parity check: the statements judge the families asked by
-	// the rules, the frozen views do not, and the service never asks a
-	// restricted one.
-	ask := bounded
-	unchecked := func(t *testing.T) context.Context {
-		ctx, cancel := context.WithTimeout(context.Background(), testBound)
-		t.Cleanup(cancel)
-		return ctx
-	}
+	ask := bounded // the context of check's reads
 	// check reads the versions as the service does, asks kept twice, and
 	// holds its answers to a read's; ran is how often each statement runs.
 	check := func(t *testing.T, ran ...int64) {
@@ -95,13 +86,8 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		{"a source checked again", []string{`update control.feed_state set last_success_at = last_success_at + interval '1 second' where key = 'ctx_now'`}, []int64{0, 0, 1, 0}},
 		{"a source's data changed", []string{`update public.road_context_features set name = 'Neu' where feature_id = 'w1'`,
 			`update control.feed_state set last_changed_at = now() where key = 'ctx_near'`}, []int64{0, 0, 0, 1}},
-		{"a source restricted", []string{`insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) select min(priority) - 1, '^ctx_now$', false, 'partner', 'open' from public.contract_source_rules`},
-			[]int64{1, 1, 1, 1}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if c.name == "a source restricted" {
-				ask = unchecked
-			}
 			for _, sql := range c.do {
 				exec(t, sql)
 			}
@@ -118,18 +104,18 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		around.At.Lat += 0.0001
 		around.Sites = []geo.Point{around.At}
 		near.At.Lat += 0.0001
-		wantAround, err := st.ParkingAround(ask(t), around)
+		wantAround, err := st.ParkingAround(bounded(t), around)
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantContext, err := st.RoadContext(ask(t), near, fams)
+		wantContext, err := st.RoadContext(bounded(t), near, fams)
 		if err != nil {
 			t.Fatal(err)
 		}
 		before := count.read()
 		var wg sync.WaitGroup
 		for range 22 {
-			ctx := provenance.WithVersions(ask(t), vs)
+			ctx := provenance.WithVersions(bounded(t), vs)
 			wg.Go(func() {
 				if got, err := kept.ParkingAround(ctx, around); err != nil || !reflect.DeepEqual(got, wantAround) {
 					t.Errorf("around %+v, %v, want %+v", got, err, wantAround)
@@ -158,7 +144,7 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		}
 		near := contextQuery(now)
 		near.At.Lat += 0.0002
-		want, err := st.RoadContext(ask(t), near, fams)
+		want, err := st.RoadContext(bounded(t), near, fams)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -211,6 +197,18 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		if runs := since(before, count.read())["api_road_context_near"].calls; runs != 1 || store.PlaceFlights(kept) != 0 {
 			t.Errorf("%d reads, want 1; %d still run", runs, store.PlaceFlights(kept))
 		}
+	})
+	// Last, since a restricted source is read without the parity check: the
+	// statements judge the families asked by the rules, the frozen views do
+	// not, and the service never asks a restricted one.
+	t.Run("a source restricted", func(t *testing.T) {
+		ask = func(t *testing.T) context.Context {
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			t.Cleanup(cancel)
+			return ctx
+		}
+		exec(t, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) select min(priority) - 1, '^ctx_now$', false, 'partner', 'open' from public.contract_source_rules`)
+		check(t, 1, 1, 1, 1)
 	})
 }
 

@@ -228,6 +228,39 @@ nothing, so that family contributed nothing and neither side credits it.
   filters.
 - **Speed cameras.** An answer listing nothing credits no family, and every
   answer carries the §23 StVO notice as a condition.
+- **What a stop is.** A stop is a stop place, never one of its platforms:
+  the country, the Kreis and the stop of a DHID (`de:05913:766` of
+  `de:05913:766:3:03`), the key of the site's stop pages. A timetable without
+  parent stations lists every platform as a stop; those of one stop place are
+  one stop wherever stops are picked (`listStopBoards`, the stops around a
+  station page, a stop's link to its page, the stop catalogue), and so are
+  stops of one name within 300 m of each other, as before. They are folded
+  first and cut to a number of stops after. The platform nearest the position
+  gives the stop its `id`, `stopId`, name, point and distance; its modes,
+  lines, alerts and departures are those of all its platforms. The `id` stays
+  a stop's id of the timetable: `listStationDepartures` and
+  `listStationFacilities` answer for the whole stop from any platform's id.
+  An id that names no stop place is a stop of its own and has no page. The
+  platform's own list counts platforms, so near a bus station it names fewer
+  stops than the API.
+- **A stop place's name** is the one most of its platforms carry, the longer
+  where names tie, a track's name ("Magdeburg Gl. 6") only where no platform
+  has another, and stops of one name are folded by it: one platform named
+  like the railway station does not make a bus station the railway station's.
+- **`pageKeys`** of a stop are the page keys of the stop places it holds: its
+  own first, then those folded into it. Every stop place around a position is
+  in the `pageKeys` of exactly one stop, so an address under any of them leads
+  to one page: the stop's own, or the station's when the stop is the station's
+  own. `stop_key` asks the one stop that holds a key, however far down the list
+  it is.
+- **Two stop places of one station** (`de:08212:1003` and `de:08212:1003_G`)
+  stay two stops. A departure is told to the one its stop point names, in the
+  list and when one is asked by its key, never to the other.
+- **A station's own stop.** The stops around a station page leave out the
+  station's own: the stop of its DHID, else the stop of no other station's DHID
+  whose name names this station before any nearer one ("Aplerbeck Bf" at
+  Dortmund-Aplerbeck). The catalogue lists every other stop within 400 m of the
+  station, the ones past the page's eight too: each answers under its key.
 - **Sharing.** No station beyond the radius is named.
 - **Hydrogen.** A station has no id: the platform names it by name and
   position. The vehicle filter matches the AFIR solution's ending (`Car`,

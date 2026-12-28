@@ -1,6 +1,7 @@
 package transit_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -16,44 +17,39 @@ func TestStationDHIDAndStopKey(t *testing.T) {
 	}
 }
 
-// The nearest station that lists the stop names its page: a station whose
-// own DHIDs hold the stop leaves it out, a family is matched by any of its
-// stop ids or a merged twin's, and the key is the listed family's.
+// The nearest station that lists the stop names its page: the station whose
+// own DHID is the stop's leaves it out, a stop is matched by any of its
+// platforms' ids or a merged twin's, and the key is the listed stop's; a stop
+// whose id names no stop place is listed and has no page.
 func TestListedStopIsTheNearestStationListingIt(t *testing.T) {
 	at := geo.Point{Lat: 53.55, Lon: 9.99}
-	fam := func(root, name string, m float64) transit.StopNear {
-		return transit.StopNear{Root: root, Name: name, Modes: []string{"bus"}, Metres: m, At: at}
+	fam := func(root, name string, m float64, ids ...string) transit.StopNear {
+		return transit.StopNear{Root: root, Name: name, Modes: []string{"bus"}, Metres: m, At: at, StopIDs: ids}
 	}
-	own := transit.StationAround{Slug: "jungfernstieg", Own: []string{"de:02000:11003"},
-		Near:  []transit.StopNear{fam("de:02000:11003:2:110032", "Rathausmarkt", 118), fam("de:02000:11950:1:119004", "Jungfernstieg", 28)},
-		Stops: map[string][]string{"de:02000:11003:2:110032": {"de:02000:11003:2:110032"}, "de:02000:11950:1:119004": {"de:02000:11950:1:119004"}}}
-	if l := transit.ListedStop([]transit.StationAround{own}, "de:02000:11003:2:110032"); l != nil {
+	quay := "de:02000:11003:2:110032"
+	own := transit.StationAround{Slug: "jungfernstieg", Name: "Jungfernstieg", At: at, Own: []string{"de:02000:11003"},
+		Near: []transit.StopNear{fam(quay, "Rathausmarkt", 118, quay)}}
+	if l := transit.ListedStop([]transit.StationAround{own}, quay); l != nil {
 		t.Errorf("an own stop is listed: %+v", l)
 	}
-	ownByStop := own
-	ownByStop.Own = []string{"de:09162:1:2"}
-	ownByStop.Stops = map[string][]string{"de:02000:11003:2:110032": {"de:09162:1:1"}}
-	if l := transit.ListedStop([]transit.StationAround{ownByStop}, "de:02000:11003:2:110032"); l != nil {
-		t.Errorf("a family with an own stop id is listed: %+v", l)
+	next := transit.StationAround{Slug: "hbf", Name: "Hamburg Hbf", At: at, Near: []transit.StopNear{fam("de:02000:101:9:9", "S1", 5, "de:02000:101:9:9"), fam("000123", "Ohne", 6, "000123:1"),
+		fam("de:02000:900", "S1", 7, "de:02000:900::1")}}
+	for i := 1; i < 12; i++ {
+		root := fmt.Sprintf("de:02000:1%02d", i)
+		next.Near = append(next.Near, fam(root, fmt.Sprintf("S%d", i), float64(10*i), root+":1:1"))
 	}
-	far := make([]transit.StopNear, 0, 9)
-	stops := map[string][]string{}
-	for i, r := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"} {
-		far = append(far, fam("de:1:"+r, "S"+r, float64(10*i)))
-		stops["de:1:"+r] = []string{"de:1:" + r + ":p"}
-	}
-	twin := fam("de:1:twin", "Sa", 5)
-	stops["de:1:twin"] = []string{"de:1:twin:p"}
-	next := transit.StationAround{Slug: "hbf", Near: append(far, twin), Stops: stops}
-	for stop, want := range map[string]string{"de:1:b:p": "de-1-b", "de:1:a": "de-1-a", "de:1:twin:p": "de-1-a"} {
+	for stop, want := range map[string]string{"de:02000:102:1:1": "de-02000-102", "de:02000:101": "de-02000-101", "de:02000:900::1": "de-02000-101",
+		"de:02000:111:1:1": "de-02000-111"} { // past the page's list, its page answers
 		if l := transit.ListedStop([]transit.StationAround{own, next}, stop); l == nil || *l != (transit.StopLink{Slug: "hbf", Key: want}) {
 			t.Errorf("%s: %+v, want hbf %s", stop, l, want)
 		}
 	}
-	if l := transit.ListedStop([]transit.StationAround{own, next}, "de:1:i:p"); l != nil {
-		t.Errorf("the ninth stop is listed: %+v", l)
+	for _, stop := range []string{"000123", "000123:1"} {
+		if l := transit.ListedStop([]transit.StationAround{own, next}, stop); l != nil {
+			t.Errorf("a stop without a stop place has a page: %+v", l)
+		}
 	}
-	if l := transit.ListedStop(nil, "de:1:a"); l != nil {
+	if l := transit.ListedStop(nil, "de:02000:101"); l != nil {
 		t.Errorf("no station: %+v", l)
 	}
 }
@@ -67,7 +63,7 @@ func TestStopPageKeyIsTheSitesShape(t *testing.T) {
 	x60 := strings.Repeat("x", 60)
 	for root, want := range map[string]string{
 		"de:05315:11211": "de-05315-11211", "de:05315:11211_G": "de-05315-11211_G", "de:05315:a.b-c": "de-05315-a.b-c",
-		"de:05913:766:3:03": "de-05913-766", "de:11000:900040102::1": "de-11000-900040102", "de:05315:a b": "de-05315-a",
+		"de:05913:766:3:03": "de-05913-766", "de:11000:900040102::1": "de-11000-900040102", "1:de:05913:766:3:03": "de-05913-766", "de:05315:a b": "de-05315-a",
 		"de:05315:" + x60: "de-05315-" + x60, "de:05315:" + x60 + ":1": "de-05315-" + x60,
 	} {
 		if k, ok := transit.StopPageKey(root); !ok || k != want {
@@ -85,32 +81,45 @@ func TestStopPageKeyIsTheSitesShape(t *testing.T) {
 // platform is linked by its stop place, the only address with a page.
 func TestAPlatformsLinkIsItsStopsPage(t *testing.T) {
 	root := "de:05913:766:3:03"
-	st := transit.StationAround{Slug: "hbf", Near: []transit.StopNear{{Root: root, Name: "S", Modes: []string{"bus"}, Metres: 10}}, Stops: map[string][]string{root: {root}}}
+	st := transit.StationAround{Slug: "hbf", Near: []transit.StopNear{{Root: root, Name: "S", Modes: []string{"bus"}, Metres: 10}}}
 	if l := transit.ListedStop([]transit.StationAround{st}, root); l == nil || *l != (transit.StopLink{Slug: "hbf", Key: "de-05913-766"}) {
 		t.Errorf("%+v", l)
 	}
 }
 
-// TestStationStopsArePickedAsTheStationPageLists: the station's own
-// families (by its DHIDs, at the station level, or by a stop id of the
-// family) are left out, and at most StationStopsMax are kept, nearest first.
-func TestStationStopsArePickedAsTheStationPageLists(t *testing.T) {
-	var near []transit.StopNear
-	stops := map[string][]string{}
-	for i, r := range []string{"own", "a", "b", "c", "d", "e", "f", "g", "h", "i"} {
-		near = append(near, transit.StopNear{Root: "de:05315:" + r, Name: "S" + r, Metres: float64(10 * i), Modes: []string{"bus"}})
-		stops["de:05315:"+r] = []string{"de:05315:" + r + ":1"}
+// TestStationStopsAreEveryOtherStopWithAPage: every stop within the walk but
+// the station's own: the stop of its DHID (at the station level), and the one
+// whose name names the station, unless the stop is another station's by its
+// DHID or a nearer station bears the name too.
+func TestStationStopsAreEveryOtherStopWithAPage(t *testing.T) {
+	at := func(m float64) geo.Point { return geo.Point{Lat: 51.5 + m/111_195, Lon: 7.5} }
+	stop := func(id, name string, m float64) transit.StopNear {
+		return transit.StopNear{Root: "de:05913:" + id, Name: name, Metres: m, At: at(m), Modes: []string{"bus"}}
 	}
-	stops["de:05315:a"] = []string{"de:05315:own2:1"}
-	got := transit.StationStops(transit.StationAround{Slug: "hbf", Own: []string{"de:05315:own:1:2", "de:05315:own2"}, Near: near, Stops: stops})
-	var roots []string
-	for _, f := range got {
-		roots = append(roots, f.Root)
+	st := transit.StationAround{Slug: "aplerbeck", Name: "Dortmund-Aplerbeck", At: at(0), Own: []string{"de:05913:1"}, Near: []transit.StopNear{
+		stop("1_G", "Markt", 5), stop("2:1:1", "Aplerbeck Bf", 100), stop("3", "Schule", 200), stop("4", "Weit", 401)}}
+	for i := range 9 {
+		st.Near = append(st.Near, stop(fmt.Sprintf("5%d", i), fmt.Sprintf("H%d", i), float64(210+i)))
 	}
-	if want := []string{"de:05315:b", "de:05315:c", "de:05315:d", "de:05315:e", "de:05315:f", "de:05315:g", "de:05315:h", "de:05315:i"}; !slices.Equal(roots, want) {
-		t.Errorf("%v, want %v", roots, want)
+	rest := []string{"3", "50", "51", "52", "53", "54", "55", "56", "57", "58"}
+	for name, c := range map[string]struct {
+		beside []transit.StationAround
+		want   []string
+	}{
+		"alone":                       {nil, rest},
+		"beside a farther namesake":   {[]transit.StationAround{st, {Slug: "bf", Name: "Aplerbeck", At: at(300)}}, rest},
+		"beside a nearer namesake":    {[]transit.StationAround{{Slug: "bf", Name: "Aplerbeck", At: at(120)}, st}, append([]string{"2:1:1"}, rest...)},
+		"beside the station it is of": {[]transit.StationAround{st, {Slug: "u", Name: "U", At: at(350), Own: []string{"de:05913:2"}}}, append([]string{"2:1:1"}, rest...)},
+	} {
+		var got []string
+		for _, f := range transit.StationStops(st, c.beside) {
+			got = append(got, strings.TrimPrefix(f.Root, "de:05913:"))
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
 	}
-	if got := transit.StationStops(transit.StationAround{Slug: "x"}); len(got) != 0 {
+	if got := transit.StationStops(transit.StationAround{Slug: "x"}, nil); len(got) != 0 {
 		t.Errorf("no family around: %v", got)
 	}
 }

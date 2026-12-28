@@ -75,15 +75,18 @@ func TestThePagesOfASourceThatAnswersNoMoreAreGone(t *testing.T) {
 		source energy.SiteSource
 		regErr error
 		want   error
+		failOn int
 	}{
-		"ended now":           {slug, energy.SiteSource{Key: "op", AnswersUntil: &now}, nil, energy.ErrGone},
-		"still in its window": {slug, energy.SiteSource{Key: "op", AnswersUntil: &later}, nil, nil},
-		"not ended":           {slug, energy.SiteSource{Key: "op"}, nil, nil},
-		"another ended":       {slug, energy.SiteSource{Key: "else", AnswersUntil: &now}, nil, nil},
-		"by its id":           {"op:s1", energy.SiteSource{Key: "op", AnswersUntil: &now}, nil, nil},
-		"a failed read":       {slug, energy.SiteSource{Key: "op"}, errStore, errStore},
+		"ended now":           {slug, energy.SiteSource{Key: "op", AnswersUntil: &now}, nil, energy.ErrGone, 0},
+		"still in its window": {slug, energy.SiteSource{Key: "op", AnswersUntil: &later}, nil, nil, 0},
+		"not ended":           {slug, energy.SiteSource{Key: "op"}, nil, nil, 0},
+		"another ended":       {slug, energy.SiteSource{Key: "else", AnswersUntil: &now}, nil, nil, 0},
+		"by its id":           {"op:s1", energy.SiteSource{Key: "op", AnswersUntil: &now}, nil, nil, 0},
+		"a failed read":       {slug, energy.SiteSource{Key: "op"}, errStore, errStore, 1},
+		// the site was read, whether its source has ended was not
+		"a failed read of the end": {slug, energy.SiteSource{Key: "op"}, errStore, errStore, 2},
 	} {
-		f := &cpFake{fake: &fake{reg: cpTerms, slugs: map[string]string{slug: "op:s1"}, sites: []energy.Site{{ID: "op:s1", Family: "op", Slug: &slug}}}, register: &energy.SourceRegister{Sites: []energy.SiteSource{c.source}}, regErr: c.regErr}
+		f := &cpFake{fake: &fake{reg: cpTerms, slugs: map[string]string{slug: "op:s1"}, sites: []energy.Site{{ID: "op:s1", Family: "op", Slug: &slug}}}, register: &energy.SourceRegister{Sites: []energy.SiteSource{c.source}}, regErr: c.regErr, regErrOn: c.failOn}
 		s := features.New(features.Repositories{Register: f, Charging: f, ChargingPlaces: f}, features.Settings{Language: "en", GoneAfter: goneAfter}, func() time.Time { return now })
 		if _, err := s.ChargingSite(context.Background(), site, c.id, time.Hour); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)

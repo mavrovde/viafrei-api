@@ -31,8 +31,13 @@ type Fuel interface {
 	FuelStationOfSlug(ctx context.Context, slug string) (string, error)
 	// FormerFuelStation is what a fuel page slug named before, or still
 	// names, as far as one of the given families holds it: whether it ended
-	// and an open station's present slug, no datum of the station.
+	// and the station's present slug, no datum of the station.
 	FormerFuelStation(ctx context.Context, slug string, families []string) (energy.Former, error)
+	// WithdrawnFuelStation returns the last facts of the withdrawn filling
+	// station with this id of the given families and when it was last
+	// reported, with no price, opening state or hours; energy.ErrNotFound
+	// when there is none, or its source lists it.
+	WithdrawnFuelStation(ctx context.Context, id string, families []string) (energy.FuelStationPage, error)
 	// FuelCoverage reads what the given families hold around q's position
 	// (energy.FuelCoverage), its fresh window ending at now.
 	FuelCoverage(ctx context.Context, q energy.FuelQuery, families []string, now time.Time) (energy.FuelCoverage, error)
@@ -206,12 +211,9 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 // has no page now. A slug that never was an address stays what it was
 // answered as: st, notFound.
 //
-// The exception to the owner's rule of 2026-12-28 that a page answers its last
-// facts for pages.gone_after: a withdrawn filling station answers ErrUnsure
-// (503) in that time. The data-steward's conditions of the same day let a
-// former address give the present address and nothing else of the station, and
-// no name or price of a station its source took back is kept for show. Nothing
-// marks a filling station withdrawn today, so no page answers so yet.
+// While a withdrawn station is in the wait (Settings.GoneAfter) its address
+// answers its last facts and when it was last reported, with no price, opening
+// state or hours (ruling 2026-12-28, F3, F4, F6).
 func (s *Service) formerFuel(ctx context.Context, slug string, families []string, now time.Time, st energy.FuelStationPage, notFound error) (energy.FuelStationPage, error) {
 	past, err := s.repos.Fuel.FormerFuelStation(ctx, slug, families)
 	switch {
@@ -221,12 +223,22 @@ func (s *Service) formerFuel(ctx context.Context, slug string, families []string
 		return st, notFound
 	case past.Family == "":
 		return energy.FuelStationPage{}, ErrUnsure // its row is missing: a station is withdrawn, never deleted
-	case past.ClosedAt != nil:
+	case past.ClosedAt != nil && !s.inWait(*past.ClosedAt, now):
 		return energy.FuelStationPage{}, s.ended(ctx, past.Family, closing{onDemand: true}, *past.ClosedAt, now, energy.ErrGone)
-	case past.LastSlug == nil || *past.LastSlug == slug:
+	case past.LastSlug != nil && *past.LastSlug != slug:
+		return energy.FuelStationPage{FuelStation: energy.FuelStation{Family: past.Family, Slug: past.LastSlug}}, nil
+	case past.ClosedAt == nil:
 		return energy.FuelStationPage{}, energy.ErrNotFound
 	}
-	return energy.FuelStationPage{FuelStation: energy.FuelStation{Family: past.Family, Slug: past.LastSlug}}, nil
+	last, err := s.repos.Fuel.WithdrawnFuelStation(ctx, past.ID, families)
+	if errors.Is(err, energy.ErrNotFound) {
+		return energy.FuelStationPage{}, ErrUnsure // listed again since: the next read answers it
+	}
+	if err != nil {
+		return energy.FuelStationPage{}, err
+	}
+	last.Slug = &slug
+	return last, nil
 }
 
 // ChargingSite answers one charging site by its id for key, with its points

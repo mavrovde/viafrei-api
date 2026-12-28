@@ -26,6 +26,7 @@ func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 			"old-abcdefghij": {ID: "a", Family: "f1", LastSlug: &present},
 			"closed":         {ID: "b", Family: "f1", ClosedAt: &past},
 			"just-closed":    {ID: "b", Family: "f1", ClosedAt: &recent},
+			"closed-old":     {ID: "b", Family: "f1", ClosedAt: &past, LastSlug: &present},
 			"no-row":         {ID: "c"},
 			"no-page":        {ID: "d", Family: "f1"},
 			"old-of-no-page": {ID: "n", Family: "f1"},
@@ -48,7 +49,7 @@ func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 		t.Errorf("keyed: %+v %v", st, err)
 	}
 	for slug, want := range map[string]error{
-		"closed": energy.ErrGone, "just-closed": features.ErrUnsure, "no-row": features.ErrUnsure,
+		"closed": energy.ErrGone, "just-closed": features.ErrUnsure, "closed-old": energy.ErrGone, "no-row": features.ErrUnsure,
 		"no-page": energy.ErrNotFound, "old-of-no-page": energy.ErrNotFound, "itself": energy.ErrNotFound, "nobody": energy.ErrNotFound,
 	} {
 		if st, _, err := s.FuelStation(context.Background(), k, slug, time.Hour); !errors.Is(err, want) || st.ID != "" || st.Slug != nil {
@@ -102,6 +103,57 @@ func TestAClosedFuelPageIsJudgedByTheLastReadNotItsAge(t *testing.T) {
 		if _, _, err := s.FuelStation(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), "closed", time.Hour); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
+	}
+}
+
+// A withdrawn station's address answers its last facts for the whole wait and
+// not a moment longer; an address it had before leads to the present one, with
+// nothing else of the station (ruling 2026-12-28, F3, F8, C2).
+func TestAWithdrawnFuelStationAnswersItsLastFactsInTheWait(t *testing.T) {
+	const wait = 14 * 24 * time.Hour
+	name, seen := "Aral", now.Add(-20*24*time.Hour)
+	last := energy.FuelStationPage{FuelStation: energy.FuelStation{ID: "b", Name: &name, Family: "f1"}, LastReported: &seen}
+	read := func(slug string, closed time.Time, present *string, change func(*fuFake)) (energy.FuelStationPage, features.Answer[struct{}], *fuFake, error) {
+		f := &fuFake{fake: &fake{neverStale: true, readAt: &now}, owners: map[string]string{"now": "b"}, withdrawn: map[string]energy.FuelStationPage{"b": last},
+			former: map[string]energy.Former{slug: {ID: "b", Family: "f1", ClosedAt: &closed, LastSlug: present}}}
+		f.reg = fuRegister
+		if change != nil {
+			change(f)
+		}
+		s := features.New(features.Repositories{Register: f, Fuel: f}, features.Settings{Language: "en", GoneAfter: wait}, func() time.Time { return now })
+		st, a, err := s.FuelStation(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), slug, time.Hour)
+		return st, a, f, err
+	}
+	for name, c := range map[string]struct {
+		slug    string
+		closed  time.Time
+		present *string
+	}{
+		"just now, its present address":           {"now", now, ptrTo("now")},
+		"at the end of the wait":                  {"now", now.Add(-wait), ptrTo("now")},
+		"its address already among the past ones": {"past", now.Add(-time.Hour), nil},
+	} {
+		want := last
+		want.Slug = &c.slug
+		st, a, f, err := read(c.slug, c.closed, c.present, nil)
+		if err != nil || !reflect.DeepEqual(st, want) || !slices.Equal(names(a.Families), []string{"f1"}) || !slices.Equal(f.withFams, []string{"f1"}) {
+			t.Errorf("%s: %+v %+v %v", name, st, a, err)
+		}
+	}
+	if st, _, f, err := read("now", now.Add(-wait-time.Nanosecond), ptrTo("now"), nil); !errors.Is(err, energy.ErrGone) || !reflect.DeepEqual(st, energy.FuelStationPage{}) || f.withFams != nil {
+		t.Errorf("after the wait: %+v %v, read %v", st, err, f.withFams)
+	}
+	alone := energy.FuelStationPage{FuelStation: energy.FuelStation{Family: "f1", Slug: ptrTo("now")}}
+	if st, _, f, err := read("past", now, ptrTo("now"), nil); err != nil || !reflect.DeepEqual(st, alone) || f.withFams != nil {
+		t.Errorf("a former address: %+v %v, read %v", st, err, f.withFams)
+	}
+	// Listed again between the two reads: told by the next one.
+	if st, _, _, err := read("now", now, ptrTo("now"), func(f *fuFake) { f.withdrawn = nil }); !errors.Is(err, features.ErrUnsure) || st.Slug != nil {
+		t.Errorf("listed again: %+v %v", st, err)
+	}
+	boom := errors.New("boom")
+	if st, _, _, err := read("now", now, ptrTo("now"), func(f *fuFake) { f.withErr = boom }); !errors.Is(err, boom) || st.Slug != nil {
+		t.Errorf("read error: %+v %v", st, err)
 	}
 }
 

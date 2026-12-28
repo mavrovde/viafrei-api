@@ -23,7 +23,7 @@ var ErrGone = errors.New("energy: the charging site is closed")
 //
 // Of a fuel page slug (FormerFuelStation) ID is "" for a slug nobody had or
 // that is not the asker's to know, Family is "" when the station's row is
-// missing, and LastSlug is the present page slug of an open one: nothing else
+// missing, and LastSlug is its present page slug, open or withdrawn: nothing else
 // of the station leaves the read.
 type Former struct {
 	ID       string
@@ -43,9 +43,14 @@ type Address struct {
 // FuelStationPage is one filling station read by its id, as the site's
 // station page and its price block state it: the station with its address
 // and its newest price per grade inside the held window (fuel.price_held).
+//
+// LastReported is set for a station its source lists no more, while its page
+// answers its last facts: when the source last reported it. Such a station has
+// no price, opening state or hours.
 type FuelStationPage struct {
 	FuelStation
-	Address Address
+	Address      Address
+	LastReported *time.Time
 }
 
 // SlugMax is the longest page slug.

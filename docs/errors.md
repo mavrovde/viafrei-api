@@ -90,8 +90,11 @@ ever. A former address of a charging site that is open answers `200` with
 the site, `meta.page.state` `moved` and the present address in
 `meta.page.slug`. A page is said to be gone only when its source was read
 after the closing and is not stale: else the answer is `503` `not-ready`.
-A filling station's page is gone by the same rule, but its source, read only
-when a person asks, is judged by its last successful read after the closing,
+A filling station's page follows the same rule: while its source has listed it
+no more for less than `pages.gone_after` it answers its last facts (name,
+brand, address, position), with no price, `openingState` `unknown` and
+`meta.page.lastReportedAt`; then it is gone. Its source is read only when a
+person asks, so it is judged by its last successful read after the closing,
 not by that read's age. An address it had before is
 answered with the present address in `meta.page.slug` alone, with `data` null.
 

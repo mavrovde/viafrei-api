@@ -19,6 +19,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -485,6 +486,13 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		},
 		"FormerFuelStation": func(ctx context.Context, s *store.Store) error {
 			_, err := s.FormerFuelStation(ctx, "no-such-page", every)
+			return err
+		},
+		"WithdrawnFuelStation": func(ctx context.Context, s *store.Store) error {
+			_, err := s.WithdrawnFuelStation(ctx, "no-such-station", every)
+			if errors.Is(err, energy.ErrNotFound) {
+				return nil
+			}
 			return err
 		},
 		"FuelStationOfSlug": func(ctx context.Context, s *store.Store) error {

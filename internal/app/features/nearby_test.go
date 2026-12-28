@@ -225,6 +225,10 @@ func (f *nbFake) FormerFuelStation(context.Context, string, []string) (energy.Fo
 	panic("not used")
 }
 
+func (f *nbFake) WithdrawnFuelStation(context.Context, string, []string) (energy.FuelStationPage, error) {
+	panic("not used")
+}
+
 func (f *nbFake) FuelStationOfSlug(context.Context, string) (string, error) {
 	panic("not used")
 }

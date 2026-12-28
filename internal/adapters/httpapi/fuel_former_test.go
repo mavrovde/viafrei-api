@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
@@ -87,4 +88,39 @@ func TestAFormerFuelAddressGivesThePresentAddressAlone(t *testing.T) {
 	}
 	f.err = features.ErrUnsure
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/fuel-options/tanke-alt", bearer), http.StatusServiceUnavailable, "not-ready")
+}
+
+// The page of a station its source lists no more: its last facts, when it was
+// last reported, the credit and the purpose note, and no price, opening state
+// or refresh (ruling 2026-12-28, F3, F4, F6, F7).
+func TestAWithdrawnFuelStationAnswersItsLastFactsAndWhenItWasReported(t *testing.T) {
+	slug, name, street, seen := "tanke-koeln", "Tanke", "Ring", fixedNow.Add(-72*time.Hour)
+	f := everyAnswer()
+	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{purpose}, At: fixedNow}
+	f.objects.fuel = energy.FuelStationPage{FuelStation: energy.FuelStation{ID: "fuel-1", Name: &name, Family: "src-gamma-energy", Slug: &slug},
+		Address: energy.Address{Street: &street}, LastReported: &seen}
+	h := featureHandler(t, config.Defaults(), f, &bytes.Buffer{})
+	w := do(t, h, http.MethodGet, "/v1/fuel-options/tanke-koeln", bearer)
+	body := decode(t, w)
+	data, _ := body["data"].(map[string]any)
+	prices, _ := data["prices"].([]any)
+	address, _ := data["address"].(map[string]any)
+	if w.Code != http.StatusOK || data["name"] != name || address["street"] != street || data["slug"] != slug ||
+		prices == nil || len(prices) != 0 || data["openingState"] != "unknown" || data["aroundTheClock"] != false {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	meta, _ := body["meta"].(map[string]any)
+	page, _ := meta["page"].(map[string]any)
+	if page["state"] != "current" || page["slug"] != slug || page["lastReportedAt"] != seen.Format(time.RFC3339) {
+		t.Errorf("page %v", page)
+	}
+	credits, _ := meta["attribution"].([]any)
+	notes, _ := meta["notes"].(map[string]any)
+	said, _ := notes["purpose"].([]any)
+	if len(credits) != 1 || len(said) != 1 || said[0] != purpose.Notes[0].Text {
+		t.Errorf("credits %v, notes %v", credits, notes)
+	}
+	if f.gotRefresh.Source != "" {
+		t.Errorf("a refresh was asked: %+v", f.gotRefresh)
+	}
 }

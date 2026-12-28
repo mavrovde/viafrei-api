@@ -3,7 +3,10 @@
 package store_test
 
 import (
+	"errors"
+	"reflect"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 )
@@ -39,7 +42,7 @@ func TestAFormerFuelSlugNamesThePresentOneOfAnOpenStationWithAnAddressAsThePageL
 		}
 	}
 	for _, slug := range []string{"vff-closed", "vff-closed-now"} {
-		if v, err := st.FormerFuelStation(bounded(t), slug, fams); err != nil || v.ID != "vff-2" || v.ClosedAt == nil || v.LastSlug != nil {
+		if v, err := st.FormerFuelStation(bounded(t), slug, fams); err != nil || v.ID != "vff-2" || v.ClosedAt == nil || v.LastSlug == nil || *v.LastSlug != "vff-closed-now" {
 			t.Errorf("%s: %+v %v", slug, v, err)
 		}
 	}
@@ -61,5 +64,64 @@ func TestAFormerFuelSlugNamesThePresentOneOfAnOpenStationWithAnAddressAsThePageL
 	}
 	if v, err := st.FormerFuelStation(bounded(t), "vff-no-row", nil); err != nil || v != (energy.Former{}) {
 		t.Errorf("no row, no family: %+v %v", v, err)
+	}
+}
+
+// withdrawnFuel gives the withdrawn station of formerFuel its facts, a listing,
+// a later price answer, one another source gave later and one taken back.
+var withdrawnFuel = append(append([]string{}, formerFuel...),
+	`update public.fuel_stations set brand = 'Marke', street = 'Ring', house_no = '1a', postcode = '20095', city = 'Hamburg',
+  whole_day = true, detail_refreshed_at = now(), last_seen_at = '2026-01-01T01:00:00Z' where id in ('vff-1', 'vff-2')`,
+	`insert into public.fuel_price_latest (station_id, product, price, is_open, observed_at, source_feed, deleted_at) values
+  ('vff-2', 'e5', 1.799, true, '2026-01-01T02:00:00Z', 'vff_feed', null),
+  ('vff-2', 'e10', null, false, '2026-01-01T03:00:00Z', 'vff_feed', null),
+  ('vff-2', 'diesel', 1.6, true, '2026-01-01T05:00:00Z', 'vff_other', null)`)
+
+// TestAWithdrawnFuelStationGivesItsLastFactsAlone: the last facts without a
+// price, an opening state or hours, reported last by its newest price answer
+// or listing (ruling 2026-12-28, F3, F4, F6), to a family that may read it; an
+// open station gives none, and no other read has the withdrawn one (F8).
+func TestAWithdrawnFuelStationGivesItsLastFactsAlone(t *testing.T) {
+	st, cp := private(t, withdrawnFuel...)
+	fams := []string{"vff_feed"}
+	at := time.Date(2026, 1, 1, 3, 0, 0, 0, time.UTC)
+	v, err := st.WithdrawnFuelStation(bounded(t), "vff-2", fams)
+	if err != nil || v.LastReported == nil || !v.LastReported.Equal(at) {
+		t.Fatalf("%+v %v", v, err)
+	}
+	v.LastReported = nil
+	text := func(s string) *string { return &s }
+	want := energy.FuelStationPage{Address: energy.Address{Street: text("Ring"), HouseNumber: text("1a"), Postcode: text("20095"), City: text("Hamburg")}}
+	want.ID, want.Name, want.Brand, want.Family, want.Location.Lat, want.Location.Lon = "vff-2", text("Zu"), text("Marke"), "vff_feed", 53.1, 10.2
+	if !reflect.DeepEqual(v, want) {
+		t.Errorf("%+v, want %+v", v, want)
+	}
+	for id, fams := range map[string][]string{"vff-1": fams, "vff-4": fams, "vff-2": {"vff_other"}} {
+		if v, err := st.WithdrawnFuelStation(bounded(t), id, fams); !errors.Is(err, energy.ErrNotFound) || v.ID != "" {
+			t.Errorf("%s of %v: %+v %v", id, fams, v, err)
+		}
+	}
+	conn, err := cp.Owner(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(bounded(t)) }()
+	if _, err := conn.Exec(bounded(t), `update public.fuel_stations set last_seen_at = '2026-01-01T04:00:00Z' where id = 'vff-2'`); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := st.WithdrawnFuelStation(bounded(t), "vff-2", fams); err != nil || !v.LastReported.Equal(at.Add(time.Hour)) {
+		t.Errorf("listed later: %+v %v", v, err)
+	}
+
+	near, err := st.FuelNear(bounded(t), energy.FuelQuery{At: want.Location, RadiusM: 20000}, fams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, n := range near {
+		got[n.ID] = true
+	}
+	if !got["vff-1"] || !got["vff-3"] || got["vff-2"] {
+		t.Errorf("near: %v", got)
 	}
 }

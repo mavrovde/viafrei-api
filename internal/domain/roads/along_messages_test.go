@@ -158,6 +158,40 @@ func TestApplyRelayRule(t *testing.T) {
 	}
 }
 
+// A relay that repeats several Länder's messages by their id (#599) folds each
+// into the row of whichever it repeats, not the first named alone, and keeps
+// the author it names; a message whose Land's row is not in the answer, a jam
+// too, stays the relay's.
+func TestARelayMayRepeatSeveralSources(t *testing.T) {
+	before := answers.Use(answerseed.Set(answers.Registered{Source: "invented_relay", Answers: []byte(`{"police": "relay", "scope": "national", "reads": ["motorway_messages"],
+		"copies": [{"by": "id", "source": "invented_a"}, {"by": "id", "source": "invented_b"}], "relayed": [{"id_pattern": "^b-", "credit": "invented_author", "land": "07"}]}`)}))
+	defer answers.Use(before)
+	out, told := applyRelayRule(eventsOf(
+		msgRow("invented_a", "a-1", "accident", 52, 13), msgRow("invented_b", "b-1", "accident", 48, 9),
+		msgRow("invented_relay", "a-1", "accident", 52, 13), msgRow("invented_relay", "b-1", "accident", 48, 9),
+		msgRow("invented_relay", "b-2", "accident", 48, 9), msgRow("invented_relay", "a-3", "abnormalTraffic", 52, 13)), nil)
+	got := map[string]MessageEvent{}
+	for _, e := range out {
+		got[e.Source+":"+e.publication()] = e
+	}
+	if len(out) != 4 || told != 0 {
+		t.Fatalf("%d rows, %d told: %v", len(out), told, got)
+	}
+	for _, k := range []string{"invented_a:a-1", "invented_b:b-1"} {
+		if !slices.Equal(got[k].Also, []string{"invented_relay"}) {
+			t.Errorf("%s is also of %v", k, got[k].Also)
+		}
+	}
+	if !slices.Equal(got["invented_b:b-1"].Origins, []string{"invented_author"}) || got["invented_a:a-1"].Origins != nil {
+		t.Errorf("authors %v and %v", got["invented_b:b-1"].Origins, got["invented_a:a-1"].Origins)
+	}
+	for _, k := range []string{"invented_relay:b-2", "invented_relay:a-3"} {
+		if _, kept := got[k]; !kept {
+			t.Errorf("%s is gone: %v", k, got)
+		}
+	}
+}
+
 // What the relay rule asks of the gazetteer: the relayed messages' points
 // when a Land answers and one relayed message names no Land.
 func TestRelayMuniAsk(t *testing.T) {

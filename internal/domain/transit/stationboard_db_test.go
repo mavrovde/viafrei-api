@@ -8,6 +8,47 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
+// A night train DB's board lists under several numbers is one row of the
+// station page (#599), whether the timetable lists none of them, one or each;
+// a train of another platform stays beside it, and so do departures that
+// state none.
+func TestWithTrainBoardTellsATrainOfSeveralNumbersOnce(t *testing.T) {
+	at := time.Date(2026, 3, 30, 18, 0, 0, 0, time.UTC)
+	s := func(v string) *string { return &v }
+	night := func(number string, platform *string) transit.TrainDeparture {
+		return transit.TrainDeparture{PlannedAt: at, Category: s("NJ"), Number: s(number), Destination: s("Altdorf Hbf"), Platform: platform}
+	}
+	b := &transit.TrainBoard{Departures: []transit.TrainDeparture{night("40421", s("5")), night("493", s("5")), night("421", s("5")),
+		night("8", s("6")), night("77", nil), night("78", nil)}}
+	row := func(id, number string) transit.Departure {
+		return transit.Departure{JourneyID: id, PlannedAt: at, Line: s("NJ " + number), RouteType: 102, Destination: s("Altdorf"), Family: "t"}
+	}
+	for name, rows := range map[string][]transit.Departure{
+		"none": nil,
+		"one":  {row("a", "493")},
+		"each": {row("a", "40421"), row("b", "421"), row("c", "493")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, spoke := transit.WithTrainBoard(rows, b, at, at.Add(time.Hour))
+			if !spoke || len(out) != 4 {
+				t.Fatalf("%v, %d rows: %+v", spoke, len(out), out)
+			}
+			lines := map[string]transit.Departure{}
+			for _, d := range out {
+				lines[*d.Line] = d
+			}
+			if d := lines["NJ 421"]; !slices.Equal(d.OtherNames, []string{"NJ 493", "NJ 40421"}) || (d.JourneyID == "a") != (rows != nil) {
+				t.Errorf("the night train %+v", d)
+			}
+			for _, l := range []string{"NJ 8", "NJ 77", "NJ 78"} {
+				if d, there := lines[l]; !there || d.OtherNames != nil {
+					t.Errorf("%s: %v %+v", l, there, d)
+				}
+			}
+		})
+	}
+}
+
 func TestWithTrainBoardSpeaksForTheTrainsItLists(t *testing.T) {
 	at := time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC)
 	s := func(v string) *string { return &v }

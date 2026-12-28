@@ -240,7 +240,8 @@ func WithNames(name string, args []any) []any {
 // frozenParams are how many parameters the frozen statement of a named one
 // has, where the named one takes, behind them, the sources the frozen one
 // names in its text or looks for in its table.
-var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13, "api_lorry_place_city": 6}
+var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13, "api_lorry_place_city": 6,
+	"api_parking_near": 12, "api_parking_near_own": 12, "api_parking_near_share_alike": 12, "api_parking_road": 13, "api_parking_circles": 9}
 
 // unknownToPlatform are the tests, by name, that answer from sources the
 // platform never knew.

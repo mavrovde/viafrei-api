@@ -27,7 +27,7 @@ pt as (select st_y(st_pointonsurface(geom::geometry)) lat, st_x(st_pointonsurfac
 
 func init() {
 	namedCases["api_parking_circles"] = casesOf(circlesFrom + `, t as (select now() t union select max(observed_at) - interval '1 second' from public.parking_occupancy union select min(observed_at) from public.parking_occupancy)
-select pt.lat, pt.lon, v.fs, v.occ, a.r, a.k, a.l, t.t, v.w
+select pt.lat, pt.lon, v.fs, v.occ, a.r, a.k, a.l, t.t, v.w, '{}'::text[], '{}'::bigint[], '{}'::bigint[]
 from pt, t, fam, occ,
   lateral (values (fam.f, occ.f, '{}'::text[]), (fam.f, occ.f, occ.f), ('{}'::text[], '{}'::text[], '{}'::text[])) v(fs, occ, w),
   lateral (values ('{5000,15000,15000}'::float8[], '{"",truck,""}'::text[], '{41,7,7}'::int[]), ('{50000,50000}', '{car_park,truck}', '{2,21}'), ('{50000}', '{""}', '{1}')) a(r, k, l)`)

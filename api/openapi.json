@@ -6851,6 +6851,18 @@
               "null"
             ]
           },
+          "otherNames": {
+            "description": "The further names of a train DB lists under several numbers: coupled trains (ICE 843 and ICE 853), and the groups of through coaches of a night train. One departure, told once; two of one line are told apart by category and number (S 6947 beside S 1). Absent for every other train.",
+            "examples": [
+              [
+                "ICE 853"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "plannedAt": {
             "description": "The planned departure.",
             "format": "date-time",
@@ -19399,7 +19411,7 @@
                 ]
               },
               "observedAt": {
-                "description": "When the occupancy was reported.",
+                "description": "When the occupancy was reported, as its publisher states it, else when the service received it, and never later: a figure the source only repeats keeps its age.",
                 "format": "date-time",
                 "type": "string"
               },
@@ -19435,6 +19447,11 @@
                   "integer",
                   "null"
                 ]
+              },
+              "unchangedSince": {
+                "description": "The publisher's last stamp, from a source that stamps its changes alone: the figure is the same at least since then, and observedAt is the last reading of the source. Absent for every other report.",
+                "format": "date-time",
+                "type": "string"
               }
             },
             "required": [
@@ -19800,7 +19817,7 @@
                 ]
               },
               "observedAt": {
-                "description": "When the occupancy was reported.",
+                "description": "When the occupancy was reported, as its publisher states it, else when the service received it, and never later: a figure the source only repeats keeps its age.",
                 "format": "date-time",
                 "type": "string"
               },
@@ -19836,6 +19853,11 @@
                   "integer",
                   "null"
                 ]
+              },
+              "unchangedSince": {
+                "description": "The publisher's last stamp, from a source that stamps its changes alone: the figure is the same at least since then, and observedAt is the last reading of the source. Absent for every other report.",
+                "format": "date-time",
+                "type": "string"
               }
             },
             "required": [
@@ -28461,6 +28483,18 @@
               "string",
               "null"
             ]
+          },
+          "otherNames": {
+            "description": "The further names of a train DB lists under several numbers: coupled trains (ICE 843 and ICE 853), and the groups of through coaches of a night train. One departure, told once; two of one line are told apart by category and number (S 6947 beside S 1). Absent for every other train.",
+            "examples": [
+              [
+                "ICE 853"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "plannedAt": {
             "format": "date-time",

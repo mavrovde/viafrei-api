@@ -68,14 +68,9 @@ func isLocalMessages(family string) bool {
 // isRelay reports whether the source is the national police relay itself.
 func isRelay(family string) bool { return answers.Of(family).Police == answers.PoliceRelay }
 
-// copyOf is the source this one repeats and how a copy is told; false for a
-// source that repeats none.
-func copyOf(family string) (answers.Copy, bool) {
-	if c := answers.Of(family).Copies; len(c) > 0 {
-		return c[0], true
-	}
-	return answers.Copy{}, false
-}
+// copiesOf are the sources this one repeats and how a copy of each is told,
+// in the order its facts name them; none for a source that repeats none.
+func copiesOf(family string) []answers.Copy { return answers.Of(family).Copies }
 
 var (
 	// policeRelayLands are the Länder the national relay carries
@@ -223,8 +218,7 @@ var (
 
 // isNmsRelay says whether the source is the national relay or a failover.
 func isNmsRelay(family string) bool {
-	c, copies := copyOf(family)
-	return isRelay(family) || copies && isRelay(c.Source)
+	return isRelay(family) || slices.ContainsFunc(copiesOf(family), func(c answers.Copy) bool { return isRelay(c.Source) })
 }
 
 // relayOriginOf is the family the publisher a relay names by the id of a
@@ -278,8 +272,7 @@ func relayOriginLandOf(family, id string) string {
 
 // told reports whether a copy of family's is told by by.
 func told(family, by string) bool {
-	c, ok := copyOf(family)
-	return ok && c.By == by
+	return slices.ContainsFunc(copiesOf(family), func(c answers.Copy) bool { return c.By == by })
 }
 
 func detourClosureID(family string, id *string) *string {
@@ -384,7 +377,7 @@ func applyRelayRule(events []MessageEvent, munis []RelayMuni) ([]MessageEvent, i
 	originRow := map[string]int{}
 	origins := map[string]bool{}
 	for _, e := range events {
-		if c, ok := copyOf(e.Source); ok {
+		for _, c := range copiesOf(e.Source) {
 			origins[c.Source] = true
 		}
 	}
@@ -395,20 +388,21 @@ func applyRelayRule(events []MessageEvent, munis []RelayMuni) ([]MessageEvent, i
 			}
 		}
 	}
-	originOf := func(relayOf string, keys []string) (int, bool) {
-		for _, k := range keys {
-			if i, ok := originRow[relayOf+"#"+k]; ok {
-				return i, true
+	originOf := func(family string, keys []string) (int, bool) {
+		for _, c := range copiesOf(family) {
+			for _, k := range keys {
+				if i, ok := originRow[c.Source+"#"+k]; ok {
+					return i, true
+				}
 			}
 		}
 		return 0, false
 	}
 	for _, e := range events {
-		origin, ok := copyOf(e.Source)
-		if !ok || e.PublicationID == nil {
+		if e.PublicationID == nil {
 			continue
 		}
-		if o, found := originOf(origin.Source, relayKeysOf(e.Source, e.PublicationID, e.TwinOf)); found {
+		if o, found := originOf(e.Source, relayKeysOf(e.Source, e.PublicationID, e.TwinOf)); found {
 			if l, listed := listers[*e.PublicationID]; listed && events[l].Source == e.Source {
 				listers[*e.PublicationID] = o
 			}
@@ -429,18 +423,17 @@ func applyRelayRule(events []MessageEvent, munis []RelayMuni) ([]MessageEvent, i
 		if e.Detour != nil && detourClosureID(e.Source, e.PublicationID) != nil {
 			continue
 		}
-		relayOf, relaying := copyOf(e.Source)
 		var keys []string
-		if relaying && e.Kind != "jam" {
+		if e.Kind != "jam" {
 			keys = relayKeysOf(e.Source, e.PublicationID, e.TwinOf)
-		}
-		if o, found := originOf(relayOf.Source, keys); found {
-			carry(events[o].Key).add(e.Source, "")
-			continue
 		}
 		own := ""
 		if isNmsRelay(e.Source) && e.PublicationID != nil {
 			own = relayOriginOf(e.Source, *e.PublicationID)
+		}
+		if o, found := originOf(e.Source, keys); found {
+			carry(events[o].Key).add(e.Source, own)
+			continue
 		}
 		if isNmsRelay(e.Source) {
 			id := e.publication()

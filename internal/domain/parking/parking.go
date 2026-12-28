@@ -65,15 +65,22 @@ type Occupancy struct {
 	Free, Total *int
 	// Percent is the occupancy percentage as the source published it,
 	// never computed from the counts; nil where it published none.
-	Percent    *float64
-	State      State
+	Percent *float64
+	State   State
+	// ObservedAt is when the publisher states the report was made, else
+	// when it was received.
 	ObservedAt time.Time
 	// Family is the source family of the report.
 	Family string
-	// Stale is set when the report is older than three of its family's
-	// cadences (ten minutes when the family states none): a past report,
+	// Stale is set when the report is older than its family's own limit
+	// (answers.Readings), else than three of its cadences
+	// (UnknownStaleS when the family states none): a past report,
 	// not the site's state now.
 	Stale bool
+	// UnchangedSince is the publisher's last stamp, for a source that stamps its
+	// changes alone (answers.Readings): the figure is the same at least since
+	// then, and ObservedAt is the receipt. Nil for every other report.
+	UnchangedSince *time.Time
 }
 
 // Site is a parking site near the asked position.

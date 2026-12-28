@@ -155,6 +155,9 @@ func parkingCases(road, list bool) string {
 		cols += `, pt.line`
 	}
 	cols += `, v.w`
+	if list {
+		cols += `, '{}'::text[] qf, '{}'::bigint[] qs, '{}'::bigint[] ql`
+	}
 	return `with fam as (select array_agg(distinct f) f from (select source_feed f from public.parking_facilities union select source_feed from public.parking_facilities_bysa
        union select source_feed from public.parking_facilities_odbl union select source_feed from public.parking_facilities_sid) x),
 occ as (select array_agg(distinct f) f from (select source_feed f from public.parking_occupancy union select source_feed from public.parking_occupancy_odbl

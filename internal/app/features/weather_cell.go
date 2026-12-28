@@ -32,12 +32,15 @@ type CellAnswer struct {
 // no space is a cell key as given; a name is the place it names (the first
 // the gazetteer answers, when the key may read places), the cell that
 // place's point lies in, else a cell held under that name. An area is
-// refused with ErrAreaNotCell; no cell with weather.ErrNoCell.
+// refused with ErrAreaNotCell. The cells held are those a warning was held
+// for, so a position in Germany that none holds is a quiet cell: no warning,
+// keyed by the target asked. The DWD warns all of Germany, and the read after
+// its first warning finds the cell. No cell else is weather.ErrNoCell.
 func (s *Service) WeatherCell(ctx context.Context, key access.Record, target string, at *geo.Point, minLevel int) (CellAnswer, error) {
 	var out CellAnswer
 	q := weather.CellQuery{Cell: target, At: at, MinLevel: minLevel}
 	var placeFams []string
-	area := false
+	area, point := false, at
 	if at == nil && !weather.LooksLikeCell(target) {
 		p, fams, err := s.placeOf(ctx, key, target)
 		if err != nil {
@@ -46,7 +49,8 @@ func (s *Service) WeatherCell(ctx context.Context, key access.Record, target str
 		if p != nil {
 			out.Place, placeFams = p, fams
 			if area = slices.Contains(areaKinds, p.Kind); !area {
-				q.At = &p.Location
+				point = &p.Location
+				q.At = point
 			}
 		}
 	}
@@ -60,6 +64,9 @@ func (s *Service) WeatherCell(ctx context.Context, key access.Record, target str
 		}
 		if errors.Is(err, weather.ErrNoCell) && area {
 			err = ErrAreaNotCell
+		}
+		if errors.Is(err, weather.ErrNoCell) && point != nil {
+			c, err = s.quietCell(ctx, target, *point)
 		}
 		contributed := slices.Clone(placeFams)
 		for _, w := range c.Warnings {
@@ -77,6 +84,16 @@ func (s *Service) WeatherCell(ctx context.Context, key access.Record, target str
 	s.translateTexts(ctx, meta.Families, texts)
 	out.Cell, out.Meta = v, meta
 	return out, err
+}
+
+// quietCell is the cell of a position in Germany that no held cell contains;
+// outside Germany there is none (weather.ErrNoCell).
+func (s *Service) quietCell(ctx context.Context, target string, at geo.Point) (weather.Cell, error) {
+	f, err := s.repos.MapLayers.PositionFacts(ctx, at)
+	if err == nil && !f.InGermany() {
+		err = weather.ErrNoCell
+	}
+	return weather.Cell{Key: target}, err
 }
 
 // placeOf is the first place the gazetteer answers name with, of the places

@@ -185,7 +185,7 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 		"relayed":       {`[{"id_pattern": "(", "credit": "c"}]`, `[{"id_pattern": "", "credit": "c"}]`, `[{"id_pattern": "x"}]`, `[{"id_pattern": "x", "credit": "c", "land": "99"}]`},
 		"parties":       {`{"owner": "x"}`, `{"client": ""}`, `[]`},
 		"works":         {`{"colour": "x"}`, `{"length_m": ""}`, `[]`},
-		"parking_twins": {`[{"source": "x"}]`, `[{"within_m": 5}]`, `[{"source": "x", "within_m": 5, "same_name_within_m": -1}]`}, "yields_within_m": {`-1`, `"3"`}, "reading_max_age_s": {`0`, `"3"`},
+		"parking_twins": {`[{"source": "x"}]`, `[{"within_m": 5}]`, `[{"source": "x", "within_m": 5, "same_name_within_m": -1}]`}, "yields_within_m": {`-1`, `"3"`}, "reading_max_age_s": {`0`, `"3"`}, "reading_unchanged_max_s": {`0`, `"3"`, `172801`, `9000000000000`}, "reading_stale_s": {`0`, `"3"`, `3601`},
 		"live_caveat": {`"x"`}, "database_name": {`""`, `4`}, "list_kind": {`"weekly"`},
 		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "licence_covers_relayed": {`1`, `"yes"`}, "name_is_key": {`1`}, "statement": {`"x"`, `{"text": " "}`, `{"area": "09"}`, `{"text": "x", "area": "17"}`, `{"text": "x", "area": "0916"}`}, "no_such_field": {`1`},
 	} {
@@ -196,7 +196,7 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 			}
 			if on := restricting[field]; on != nil && !on(f) {
 				t.Errorf("%s = %s does not restrict", field, v)
-			} else if on == nil && (f.Rank != answers.DefaultRank || f.LicenceCoversRelayed || f.Plan != answers.PlanNone || f.Strategy || f.CurrentOnly || f.PublicName != "s" || f.Copies != nil || f.ParkingTwins != nil || f.Reads != nil || f.ReadingMaxAgeS != 0) {
+			} else if on == nil && (f.Rank != answers.DefaultRank || f.LicenceCoversRelayed || f.Plan != answers.PlanNone || f.Strategy || f.CurrentOnly || f.PublicName != "s" || f.Copies != nil || f.ParkingTwins != nil || f.Reads != nil || f.ReadingMaxAgeS != 0 || f.ReadingUnchangedMaxS != 0 || f.ReadingStaleS != 0) {
 				t.Errorf("%s = %s: %+v", field, v, f)
 			}
 		}
@@ -236,6 +236,17 @@ func TestUseReplacesTheSetTheProcessAnswersBy(t *testing.T) {
 	}
 	if before.Take(); answers.Current() != before {
 		t.Error("the set before is not taken again")
+	}
+}
+
+// TestTheSourcesOfTheirOwnReadingLimitsAreNamed: each with how long an unchanged
+// figure of it stands and after what its reading is stale, up to the bounds; a
+// value of another form names none, so its figures stay as old as they are stated.
+func TestTheSourcesOfTheirOwnReadingLimitsAreNamed(t *testing.T) {
+	s, _ := answers.NewSet([]answers.Registered{{Source: "b", Answers: []byte(`{"reading_unchanged_max_s": 1}`)}, {Source: "a", Answers: []byte(`{"reading_unchanged_max_s": 172800, "reading_stale_s": 3600}`)},
+		{Source: "c", Answers: []byte(`{"reading_unchanged_max_s": 172801, "reading_stale_s": 3601}`)}, {Source: "d"}, {Source: "e", Answers: []byte(`{"reading_stale_s": 1}`)}})
+	if q := s.Readings(); !slices.Equal(q.Source, []string{"a", "b", "e"}) || !slices.Equal(q.UnchangedMaxS, []int64{172800, 1, 0}) || !slices.Equal(q.StaleS, []int64{3600, 0, 1}) {
+		t.Errorf("named %+v", q)
 	}
 }
 

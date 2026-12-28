@@ -47,6 +47,7 @@ func TestPageReadsNameThePagesAddress(t *testing.T) {
 		"/v1/charging-options/tanke-alt":            "",
 		"/v1/roads/B51/situations":                  "current b51 <nil>",
 		"/v1/states/09/facts":                       "current bayern <nil>",
+		"/v1/motorways/A3/exits/58:1:101":           "current a3/exit-12-koeln-ost <nil>",
 		"/v1/places/100001/overview?needs=charging": "",
 	} {
 		if got := pageOf(t, f, path); got != want {

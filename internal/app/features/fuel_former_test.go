@@ -19,8 +19,8 @@ import (
 func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 	present, past, recent := "aral-koeln-ring-1", now.Add(-30*24*time.Hour), now.Add(-24*time.Hour)
 	name := "Aral"
-	f := &fuFake{stations: []energy.FuelStation{{ID: "a", Name: &name, Family: "f1"}},
-		owners: map[string]string{present: "a", "old-abcdefghij": "a", "keyed-abcdefghij": "a"}, slugs: map[string]string{"a": present},
+	f := &fuFake{stations: []energy.FuelStation{{ID: "a", Name: &name, Family: "f1"}, {ID: "n", Name: &name, Family: "f1"}},
+		owners: map[string]string{present: "a", "old-abcdefghij": "a", "keyed-abcdefghij": "a", "old-of-no-page": "n"}, slugs: map[string]string{"a": present},
 		former: map[string]energy.Former{
 			"old-ring-1":     {ID: "a", Family: "f1", LastSlug: &present},
 			"old-abcdefghij": {ID: "a", Family: "f1", LastSlug: &present},
@@ -28,6 +28,7 @@ func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 			"just-closed":    {ID: "b", Family: "f1", ClosedAt: &recent},
 			"no-row":         {ID: "c"},
 			"no-page":        {ID: "d", Family: "f1"},
+			"old-of-no-page": {ID: "n", Family: "f1"},
 			"itself":         {ID: "e", Family: "f1", LastSlug: ptrTo("itself")},
 		}}
 	f.fake = &fake{neverStale: true}
@@ -48,7 +49,7 @@ func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 	}
 	for slug, want := range map[string]error{
 		"closed": energy.ErrGone, "just-closed": features.ErrUnsure, "no-row": features.ErrUnsure,
-		"no-page": energy.ErrNotFound, "itself": energy.ErrNotFound, "nobody": energy.ErrNotFound,
+		"no-page": energy.ErrNotFound, "old-of-no-page": energy.ErrNotFound, "itself": energy.ErrNotFound, "nobody": energy.ErrNotFound,
 	} {
 		if st, _, err := s.FuelStation(context.Background(), k, slug, time.Hour); !errors.Is(err, want) || st.ID != "" || st.Slug != nil {
 			t.Errorf("%s: %+v %v, want %v", slug, st, err, want)
@@ -58,6 +59,12 @@ func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 	f.formFams, f.formErr = nil, errors.New("boom")
 	if _, _, err := s.FuelStation(context.Background(), k, present, time.Hour); err != nil || f.formFams != nil {
 		t.Errorf("present: %v, asked %v", err, f.formFams)
+	}
+	// Nor does an id, also of a station with another address or with none.
+	for _, id := range []string{"a", "n"} {
+		if st, _, err := s.FuelStation(context.Background(), k, id, time.Hour); err != nil || st.ID != id || f.formFams != nil {
+			t.Errorf("id %s: %+v %v, asked %v", id, st, err, f.formFams)
+		}
 	}
 	if _, _, err := s.FuelStation(context.Background(), k, "old-ring-1", time.Hour); !errors.Is(err, f.formErr) {
 		t.Errorf("read error: %v", err)

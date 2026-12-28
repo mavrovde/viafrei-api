@@ -27,10 +27,12 @@ func TestAPageIsGoneOnlyOnTheWordOfASourceThatIsUpToDate(t *testing.T) {
 	site := key("commercial", append(slices.Clone(allScopes), access.ScopeSite), "op")
 	closed := map[string]energy.Former{"old-street-1": {ID: "op:s1", Family: "op", ClosedAt: ago(2 * goneAfter)}}
 	ended := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "op", AnswersUntil: ago(time.Hour)}}}
+	another := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "else", AnswersUntil: ago(time.Hour)}, {Key: "op"}}}
 	for name, c := range map[string]struct {
 		readAt     *time.Time
 		staleAfter time.Duration
 		never      bool
+		unlisted   bool
 		register   *energy.SourceRegister
 		provErr    error
 		regErr     error
@@ -42,10 +44,12 @@ func TestAPageIsGoneOnlyOnTheWordOfASourceThatIsUpToDate(t *testing.T) {
 		"not stale, no word since":        {readAt: ago(3 * goneAfter), staleAfter: 9 * goneAfter, want: features.ErrUnsure},
 		"no schedule":                     {never: true, want: energy.ErrGone},
 		"stale, and ended itself":         {staleAfter: time.Hour, register: &ended, want: energy.ErrGone},
+		"stale, another ended":            {staleAfter: time.Hour, register: &another, want: features.ErrUnsure},
+		"not in the register of sources":  {unlisted: true, want: features.ErrUnsure},
 		"its freshness is not read":       {provErr: errStore, want: errStore},
 		"the source register is not read": {regErr: errStore, want: errStore},
 	} {
-		f := &cpFake{fake: &fake{reg: cpTerms, formers: closed, readAt: c.readAt, staleAfter: c.staleAfter, neverStale: c.never, provErr: c.provErr}, register: c.register, regErr: c.regErr}
+		f := &cpFake{fake: &fake{reg: cpTerms, formers: closed, readAt: c.readAt, staleAfter: c.staleAfter, neverStale: c.never, unlisted: c.unlisted, provErr: c.provErr}, register: c.register, regErr: c.regErr}
 		s := features.New(features.Repositories{Register: f, Charging: f, ChargingPlaces: f}, features.Settings{Language: "en", GoneAfter: goneAfter}, func() time.Time { return now })
 		if _, err := s.ChargingSite(context.Background(), site, "old-street-1", time.Hour); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
@@ -80,6 +84,12 @@ func TestASiteInTheWaitAnswersItsLastFacts(t *testing.T) {
 	if _, err := read(f, k, "e1:s1"); err != nil || !f.gotSince.IsZero() {
 		t.Errorf("an id reads an open site alone: %v, since %v", err, f.gotSince)
 	}
+	// A former address of an open site that is not to be shown now.
+	f = &fake{formers: map[string]energy.Former{"old-street-1": {ID: "e1:s1", Family: "e1"}}}
+	hidden := features.New(features.Repositories{Register: f, Charging: f}, features.Settings{Language: "en", GoneAfter: goneAfter}, func() time.Time { return now })
+	if _, err := hidden.ChargingSite(context.Background(), k, "old-street-1", time.Hour); !errors.Is(err, energy.ErrNotFound) {
+		t.Errorf("open and not shown: %v", err)
+	}
 	// A present address whose site is closed and not held: asked for then.
 	f = &fake{slugs: map[string]string{address: "e1:s1"}, formerErr: errStore}
 	s := features.New(features.Repositories{Register: f, Charging: f}, features.Settings{Language: "en", GoneAfter: goneAfter}, func() time.Time { return now })
@@ -98,6 +108,11 @@ func TestAStationInTheWaitAnswersItsLastRecord(t *testing.T) {
 	p, err := s.StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hbf", Departures: 10})
 	if err != nil || p.Record.StationNo != "8000207" || p.Record.LastReported == nil {
 		t.Errorf("%+v %v", p.Record, err)
+	}
+	// After the wait a register that is not up to date does not say it ended.
+	f.closedAt, f.readAt, f.staleAfter = ago(2*goneAfter), ago(2*time.Hour), time.Hour
+	if _, err := s.StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hbf", Departures: 10}); !errors.Is(err, features.ErrUnsure) {
+		t.Errorf("a stale register: %v", err)
 	}
 }
 
@@ -130,6 +145,10 @@ func TestAPlaceTheGazetteerListsNoMore(t *testing.T) {
 		o, err := s.Overview(context.Background(), c.key, features.OverviewQuery{PlaceID: c.id, RadiusM: 1000, PerPartLimit: 1})
 		if !errors.Is(err, c.want) || (c.want == nil && o.Place.LastReported == nil) {
 			t.Errorf("%s: %+v %v, want %v", name, o.Place, err, c.want)
+		}
+		f.readAt = ago(2 * time.Hour)
+		if _, err := s.Overview(context.Background(), c.key, features.OverviewQuery{PlaceID: c.id, RadiusM: 1000, PerPartLimit: 1}); name == "after it" && !errors.Is(err, features.ErrUnsure) {
+			t.Errorf("%s, a stale gazetteer: %v", name, err)
 		}
 	}
 }

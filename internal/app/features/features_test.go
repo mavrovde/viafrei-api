@@ -56,6 +56,8 @@ type fake struct {
 	// staleAfter and neverStale are every family's.
 	staleAfter time.Duration
 	neverStale bool
+	// unlisted: no source is in the provenance register.
+	unlisted bool
 	// former is what FormerPlace reads, closed when; formerKnown is false
 	// for a slug nobody has.
 	former       places.Place
@@ -208,6 +210,9 @@ func (f *fake) TermsTexts(_ context.Context, gates []string) ([]access.TermsText
 }
 
 func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]provenance.Family, error) {
+	if f.unlisted {
+		return nil, nil
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.provCalls++

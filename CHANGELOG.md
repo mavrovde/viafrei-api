@@ -10,6 +10,14 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.34.0](https://github.com/mavrovde/viafrei-api/compare/v2.33.1...v2.34.0) (2026-12-28)
+
+
+### Added
+
+* **roads:** the roads that last, and what lies on one ([#607](https://github.com/mavrovde/viafrei-api/issues/607)) ([8439e48](https://github.com/mavrovde/viafrei-api/commit/8439e480b27e765c44b49af3ffee69f3d86f8153))
+* **stops:** a stop is its stop place, and answers by its key ([#609](https://github.com/mavrovde/viafrei-api/issues/609)) ([01ee403](https://github.com/mavrovde/viafrei-api/commit/01ee4033d0f26366d0e161b10131f5cad0581ec1))
+
 ## [2.33.1](https://github.com/mavrovde/viafrei-api/compare/v2.33.0...v2.33.1) (2026-12-28)
 
 

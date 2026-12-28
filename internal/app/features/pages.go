@@ -93,7 +93,7 @@ func (s *Service) CataloguePage(ctx context.Context, key access.Record, q catalo
 	})
 }
 
-// roadFamilies are the families the road pages are listed by: the roads
+// roadPageFamilies are the families the road pages are listed by: the roads
 // families, and those of the lasting roads the key may read, to credit them;
 // one of these it may not read takes no road from the list, so it does not
 // make the page partial.

@@ -148,6 +148,9 @@ type Kept struct {
 	// RoadsRefreshAt, RoadsStaleFor and RoadsTimeout are those of the kept
 	// lasting roads.
 	RoadsRefreshAt, RoadsStaleFor, RoadsTimeout time.Duration
+	// RoadsLeastPercent is how many percent of the roads held a read of them
+	// must give to replace them.
+	RoadsLeastPercent int
 	// FamilyRulings is whether the outcome of the source rules is kept, and
 	// NearRefreshAt the cadence of the kept near lists.
 	FamilyRulings bool
@@ -170,7 +173,7 @@ func KeptSettings(cfg *config.Config) Kept {
 		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax, cfg.DB.KeeperPoolMax),
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: cfg.DB.KeptStopsRefreshAt, StopsStaleFor: cfg.DB.KeptStopsStaleFor, StopsTimeout: cfg.DB.KeptStopsTimeout,
-		RoadsRefreshAt: cfg.DB.KeptRoadsRefreshAt, RoadsStaleFor: cfg.DB.KeptRoadsStaleFor, RoadsTimeout: cfg.DB.KeptRoadsTimeout,
+		RoadsRefreshAt: cfg.DB.KeptRoadsRefreshAt, RoadsStaleFor: cfg.DB.KeptRoadsStaleFor, RoadsTimeout: cfg.DB.KeptRoadsTimeout, RoadsLeastPercent: cfg.DB.KeptRoadsLeastPercent,
 		FamilyRulings: cfg.DB.KeptFamilyRulings, NearRefreshAt: cfg.DB.KeptNearRefreshAt,
 		PlacesMaxEntries: cfg.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(cfg.DB.KeptPlacesMaxBytes), PlacesFor: cfg.DB.KeptPlacesFor,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}

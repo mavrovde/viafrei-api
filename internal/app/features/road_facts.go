@@ -13,14 +13,12 @@ import (
 )
 
 // RoadFactsAnswer are the lasting facts of one road, whether its page holds
-// something lasting (nil: not known yet), and their provenance. Energy and
-// Parking say whether the key's plan asks for what lies at the road of
-// those domains.
+// something lasting (nil: not known yet, or no source may decide it), and their
+// provenance.
 type RoadFactsAnswer struct {
-	Road            catalogue.RoadPage
-	Facts           catalogue.RoadFacts
-	Permanent       *bool
-	Energy, Parking bool
+	Road      catalogue.RoadPage
+	Facts     catalogue.RoadFacts
+	Permanent *bool
 	// Kinds are the stored messages on the road by their kind (now.MessageKind),
 	// the most frequent first.
 	Kinds []RoadMessageKind
@@ -50,17 +48,17 @@ func messageKinds(ms []catalogue.RoadMessage) []RoadMessageKind {
 }
 
 // lastingFamilies are the families that decide which roads hold something
-// lasting: the location-code list, the gazetteer, the sources whose messages
-// the road pages read, and the energy and parking families, each only when every key may read it for every use and no switch
-// of the instance is against it, so the list is the same for every key; none
-// without the first two.
+// lasting: the location-code list, the gazetteer and the sources whose messages
+// the road pages read, each only when every key may read it for every use and
+// no switch of the instance is against it, so the list is the same for every
+// key; none without the first two.
 func lastingFamilies(reg []access.Terms, gate access.Gate) []string {
 	var out []string
 	named := 0
 	for _, t := range reg {
 		register := t.Family == catalogue.ExitRegisterFamily || t.Family == catalogue.GazetteerFamily
 		_, messages := catalogue.RoadPageLand(t.Family)
-		if (!register && !messages && t.Domain != "energy" && t.Domain != "parking") || !t.Open() || gate.Refused(t.Family) == access.Disabled {
+		if (!register && !messages) || !t.Open() || gate.Refused(t.Family) == access.Disabled {
 			continue
 		}
 		if register {
@@ -106,13 +104,14 @@ func (s *Service) RoadFacts(ctx context.Context, key access.Record, p catalogue.
 	if !gate.Permits(catalogue.ExitRegisterFamily) || !gate.Permits(catalogue.GazetteerFamily) {
 		return RoadFactsAnswer{}, access.ErrNonePermitted
 	}
-	out := RoadFactsAnswer{Road: p, Energy: key.Plan.Has("energy"), Parking: key.Plan.Has("parking")}
+	out := RoadFactsAnswer{Road: p}
+	energy, parking := key.Plan.Has("energy"), key.Plan.Has("parking")
 	answering := func(reg []access.Terms) []string {
 		fams := append(p.Families(access.Answering(reg, "roads")), catalogue.ExitRegisterFamily, catalogue.GazetteerFamily)
 		for _, t := range reg {
 			// What nobody may read yet, and what a person must accept first,
 			// is never read here and takes nothing from the answer.
-			if ((t.Domain == "energy" && out.Energy) || (t.Domain == "parking" && out.Parking)) && len(t.UseClasses) > 0 && !t.AcceptanceRequired {
+			if ((t.Domain == "energy" && energy) || (t.Domain == "parking" && parking)) && len(t.UseClasses) > 0 && !t.AcceptanceRequired {
 				fams = append(fams, t.Family)
 			}
 		}

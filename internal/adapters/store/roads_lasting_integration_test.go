@@ -94,23 +94,29 @@ func lastingSlugs(rs []catalogue.LastingRoad) []string {
 }
 
 // TestTheLastingRoadsAreListedWhateverTheirSituations: a road with a course
-// and a motorway junction, a car park or a charging site at it is lasting, a
-// filling station alone or two junctions make none; the road catalogue lists
+// or a placed message is lasting, whatever lies at it and when that closes;
+// two junctions make none. The road catalogue lists
 // it with no situation and says so. The keeper says that the roads are not
 // computed until each kind was read, follows other families, and answers
 // the ones it holds until then.
 func TestTheLastingRoadsAreListedWhateverTheirSituations(t *testing.T) {
-	st, _ := private(t, lastingSeed()...)
-	want := []string{"b9801 by ", "by/l9803 by roadworks_bayern", "mv/l9801 by charge_alpha", "mv/l9804 by roadworks_mv", "sh/l9801 by park_alpha"}
+	st, cp := private(t, lastingSeed()...)
+	want := []string{"b9801 by ", "by/l9803 by roadworks_bayern", "mv/l9801 by ", "mv/l9804 by roadworks_mv", "sh/l9801 by ", "sn/s9801 by "}
 	live, err := st.LastingRoads(lapped(t), lastingFams)
 	if got := lastingSlugs(live); err != nil || !slices.Equal(got, want) {
 		t.Fatalf("live %v, want %v: %v", got, want, err)
 	}
-	if none, err := st.LastingRoads(lapped(t), []string{"bkg_gvisys", "park_alpha", "charge_alpha"}); err != nil || len(none) != 0 {
+	if none, err := st.LastingRoads(lapped(t), []string{"bkg_gvisys"}); err != nil || len(none) != 0 {
 		t.Errorf("without the location-code list: %v %v", none, err)
 	}
+	// The only charging site and the only car parks at two of them close.
+	ownerExec(t, cp, `update public.charging_sites set closed_at = now() where site_id like 'l%' and source_feed = 'charge_alpha'`,
+		`update public.parking_facilities set closed_at = now() where external_id like 'l%'`)
+	if closed, err := st.LastingRoads(lapped(t), lastingFams); err != nil || !slices.Equal(closed, live) {
+		t.Errorf("after the sites closed %v: %v", lastingSlugs(closed), err)
+	}
 	q := catalogue.Query{Kind: catalogue.Roads, Limit: 50000, Lasting: &live}
-	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), q, []string{"bast_lcl", "park_alpha"}, time.Now())
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), q, []string{"bast_lcl", "roadworks_mv"}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,11 +132,11 @@ func TestTheLastingRoadsAreListedWhateverTheirSituations(t *testing.T) {
 			}
 		}
 	}
-	if listed != len(want) || !slices.Contains(p.Families, "bast_lcl") || !slices.Contains(p.Families, "park_alpha") || slices.Contains(p.Families, "charge_alpha") {
+	if listed != len(want) || !slices.Contains(p.Families, "bast_lcl") || !slices.Contains(p.Families, "roadworks_mv") || slices.Contains(p.Families, "roadworks_bayern") {
 		t.Errorf("%d listed, credits %v", listed, p.Families)
 	}
 
-	st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithRoadsKeeper(24*time.Hour, 72*time.Hour, 30*time.Second).WithKeptRoom(4000, 128<<20, 50)
+	st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithRoadsKeeper(24*time.Hour, 72*time.Hour, 30*time.Second, 90).WithKeptRoom(4000, 128<<20, 50)
 	if _, err := st.LastingRoads(bounded(t), lastingFams); !errors.Is(err, catalogue.ErrNotComputed) {
 		t.Fatalf("before the first read: %v", err)
 	}
@@ -141,8 +147,8 @@ func TestTheLastingRoadsAreListedWhateverTheirSituations(t *testing.T) {
 	if err != nil || !slices.Equal(kept, live) {
 		t.Fatalf("kept %v, live %v: %v", lastingSlugs(kept), want, err)
 	}
-	// Without the car parks the kept roads answer until the next step.
-	fewer := []string{"bast_lcl", "bkg_gvisys", "charge_alpha"}
+	// Without one of the message sources the kept roads answer until the next step.
+	fewer := []string{"bast_lcl", "bkg_gvisys", "roadworks_mv"}
 	if held, err := st.LastingRoads(bounded(t), fewer); err != nil || !slices.Equal(held, live) {
 		t.Errorf("other families before the step: %v %v", lastingSlugs(held), err)
 	}
@@ -151,7 +157,7 @@ func TestTheLastingRoadsAreListedWhateverTheirSituations(t *testing.T) {
 	defer stop()
 	for end := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		got, err := st.LastingRoads(bounded(t), fewer)
-		if err == nil && slices.Equal(lastingSlugs(got), []string{"b9801 by ", "mv/l9801 by charge_alpha"}) {
+		if err == nil && slices.Equal(lastingSlugs(got), []string{"b9801 by ", "mv/l9801 by ", "mv/l9804 by roadworks_mv", "sh/l9801 by ", "sn/s9801 by "}) {
 			break
 		}
 		if time.Now().After(end) {
@@ -183,6 +189,12 @@ func TestTheFactsOfARoadAreReadAtItsPoints(t *testing.T) {
 	if !ok || sh.From != "a" || sh.To != "c" || sh.Parking.Total != 1 || len(sh.Parking.Nearest) != 1 || *sh.Parking.Nearest[0].Name != "Parkhaus Hafen" || sh.Parking.Nearest[0].Slug != nil ||
 		!strings.HasPrefix(sh.Parking.Nearest[0].ID, "p:") || !slices.Equal(sh.Parking.Families, []string{"park_alpha"}) || sh.Charging.Total != 0 {
 		t.Errorf("L9801 in Schleswig-Holstein: %t %+v", ok, sh)
+	}
+	if !sh.Fuel.Known || !sh.Charging.Known || !sh.Parking.Known {
+		t.Errorf("kinds the families have: %+v", sh)
+	}
+	if few, _ := read("L9801", "01", "bast_lcl", "bkg_gvisys", "charge_alpha"); few.Fuel.Known || !few.Charging.Known || few.Parking.Known {
+		t.Errorf("kinds one charging source has: %+v", few)
 	}
 	mv, _ := read("L9801", "13", lastingFams...)
 	if c := mv.Charging; c.Total != 1 || c.Nearest[0].ID != "charge_alpha:l1" || *c.Nearest[0].Slug != "ladepark-ostort" || *c.Nearest[0].Operator != "Strom AG" || *c.Nearest[0].Town != "Ostort" ||

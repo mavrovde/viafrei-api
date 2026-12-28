@@ -307,26 +307,41 @@ nothing, so that family contributed nothing and neither side credits it.
 - **The road catalogue lists the lasting roads too.** The platform lists a
   federal or Land road only while a situation on it is in force or ended in the
   last seven days. The catalogue kind `roads` also lists every such road whose
-  page holds something lasting, and says so (`permanent`): at least three named
-  junctions of the location-code list in at least two Gemeinden, and a motorway
-  junction, a car park or a public charging site at it; or a message stored on
-  it, open or ended, however long ago, that gives a place. So a road that was
-  listed for a situation stays listed while its messages are stored. Only sources that every
-  key may read for every use decide it, so it is the same for every key, and
-  filling stations never do. The roads are computed once a day (`db.kept_roads_*`,
-  `roads.lasting_*`); until they are after a start, the kind answers 503
-  `not-ready` with a `Retry-After`. Kreisstraßen have no page: their numbers are
-  given again in each district.
-- **A road is its known points.** `getRoadFacts` knows a
-  federal or Land road by the junctions and landmarks that list names on it, a
-  few kilometres apart, and by the places of the messages stored on it (a road
-  the list does not hold, by these alone). A town of a road is the Gemeinde whose centre is nearest
-  to one of these, within 15 km, so one between two points is not named,
-  and at a border it can be the neighbour. At the road means within 250 m of one
-  of these points as the crow flies (a motorway junction: 800 m), so the totals
-  are lower bounds. The number of a Land's road stands for another road in each
-  Land; each section of it belongs to the Land most of its points lie in. No
-  length is stated, since the list gives none.
+  page holds something lasting, and says so (`permanent`): a road with at least
+  three named junctions of the location-code list in at least two Gemeinden, or
+  one with a message stored on it, open or ended, however long ago, that gives a
+  place. What lies at the road decides nothing, so no site that closes takes a
+  page with it. Only sources that every key may read for every use decide it, so
+  it is the same for every key. The roads are computed once a day
+  (`db.kept_roads_*`, `roads.lasting_*`); until they are after a start, the kind
+  answers 503 `not-ready` with a `Retry-After`. A read that misses many of the
+  roads held does not replace them (`db.kept_roads_least_percent`). Kreisstraßen
+  have no page: their numbers are given again in each district.
+- **What keeps a road permanent.** A road that lasts by its messages lasts as
+  long as they are stored. Ended road messages in the database must therefore
+  never be deleted, pruned or marked `deleted_at`, also when a source is
+  replaced or switched off. A source that no longer answers `road_pages`, or is
+  no longer open to every key for every use, takes the roads only it names with
+  it.
+- **Some listed roads are not permanent.** A road without a course whose
+  messages give no place, or are all of a source kept to some keys, is
+  `permanent: false` (B328, B211 and twelve L roads of Lower Saxony in December
+  2026): it is listed for its situations alone, and comes and goes
+  with them. The site's sitemap lists the permanent roads only, so no address it
+  lists drops out.
+- **A road is its known points.** `getRoadFacts` knows a federal or Land road by
+  the junctions and landmarks the location-code list names on it, a few
+  kilometres apart, and by the places of the messages stored on it (a road the
+  list does not hold, by these alone). A town of a road is the Gemeinde whose
+  centre is nearest to one of these, within 15 km, so one between two of them is
+  not named, and at a border it can be the neighbour. At the road means within
+  250 m of one of them as the crow flies (a motorway junction: 800 m), so the
+  totals are lower bounds. Filling stations, charging sites and car parks are
+  each `null`, not 0, for a key that may read no source of the kind. The number
+  of a Land's road stands for another road in each Land; each section of it
+  belongs to the Land most of its points lie in. No length is stated, since the
+  list gives none. The answer lists filling stations, so it is never stored and
+  carries no ETag.
 - **A message two sources publish is listed once around a position.** Where the
   register states that a source repeats another's messages (`copies`: by the same
   id, by the id it names or by the location register's node), the copy is left

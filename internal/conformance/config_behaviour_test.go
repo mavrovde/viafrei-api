@@ -201,6 +201,9 @@ func behaviours() map[string]behaviour {
 		"db.kept_roads_refresh_at":    {"12h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RoadsRefreshAt.String() }},
 		"db.kept_roads_stale_for":     {"200h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RoadsStaleFor.String() }},
 		"db.kept_roads_timeout":       {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RoadsTimeout.String() }},
+		"db.kept_roads_least_percent": {"70", func(t *testing.T, c *config.Config) string {
+			return strconv.Itoa(wire.KeptSettings(c).RoadsLeastPercent)
+		}},
 		"db.kept_family_rulings": {"false", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatBool(wire.KeptSettings(c).FamilyRulings)
 		}},

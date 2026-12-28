@@ -132,6 +132,9 @@ type Store struct {
 	// (WithRoadsKeeper).
 	lastingKept *kept[keptValue[lastingPart]]
 	lastingBy   atomic.Pointer[[]string]
+	// lastingLeast is how many percent of the roads held a read must give to
+	// replace them (lastingRead).
+	lastingLeast int
 	// motorwaysKept, lampsKept and alertsKept keep the motorway catalogue,
 	// its lamps and the Länder's service alerts off the request path (#402).
 	motorwaysKept *kept[keptValue[motorwayList]]

@@ -11,6 +11,7 @@ import (
 	pagecat "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
 func (f *fakeFeatures) RoadFacts(_ context.Context, key access.Record, p pagecat.RoadPage) (features.RoadFactsAnswer, error) {
@@ -20,21 +21,22 @@ func (f *fakeFeatures) RoadFacts(_ context.Context, key access.Record, p pagecat
 
 // A road's facts are answered as read: its towns, its first and last
 // junction, the motorway junctions with their exit pages, and what lies at it
-// of the domains asked, null for one that is not.
+// of the kinds a source the key may read has, null for the others. It lists
+// filling stations, so it is sent private, no-store.
 func TestRoadFactsAreAnsweredAsRead(t *testing.T) {
 	f := everyAnswer()
 	yes, name, slug := true, "Tankstelle Nord", "tankstelle-nord"
-	f.roadFacts = features.RoadFactsAnswer{Road: pagecat.RoadPage{Key: "L249", Land: "05"}, Permanent: &yes, Energy: true,
+	f.roadFacts = features.RoadFactsAnswer{Road: pagecat.RoadPage{Key: "L249", Land: "05"}, Permanent: &yes,
 		Meta: features.Answer[struct{}]{At: fixedNow},
 		Facts: pagecat.RoadFacts{Lands: []string{"05"}, Towns: []pagecat.RoadTown{{AGS: "05515000", Name: "Münster", Slug: "muenster"}}, Junctions: 2, From: "Anfang", To: "Ende",
 			Motorways: []pagecat.RoadMotorway{{Road: "A1", No: "77", Name: "Münster-Süd"}, {Road: "A43", Name: "Münster"}},
-			Fuel:      pagecat.RoadObjects{Total: 7, Nearest: []pagecat.RoadObject{{ID: "f1", Family: "fuel", Name: &name, Slug: &slug, Lat: 52, Lon: 7.5, Metres: 41.6}}},
-			Parking:   pagecat.RoadObjects{Total: 3},
+			Fuel:      pagecat.RoadObjects{Known: true, Total: 7, Nearest: []pagecat.RoadObject{{ID: "f1", Family: "fuel", Name: &name, Slug: &slug, Lat: 52, Lon: 7.5, Metres: 41.6}}},
+			Charging:  pagecat.RoadObjects{Known: true},
 			Messages:  []pagecat.RoadMessage{{Total: 2, First: fixedNow.Add(-time.Hour), Last: fixedNow}, {Total: 1, First: fixedNow.Add(-2 * time.Hour), Last: fixedNow.Add(-time.Hour)}}},
 		Kinds: []features.RoadMessageKind{{Kind: "roadworks", Total: 3}}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/roads/l249/facts?state=05", bearer)
-	if w.Code != http.StatusOK || f.gotRoadPage != (pagecat.RoadPage{Key: "L249", Land: "05"}) || w.Header().Get("Cache-Control") != "no-store" {
+	if w.Code != http.StatusOK || f.gotRoadPage != (pagecat.RoadPage{Key: "L249", Land: "05"}) || w.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatalf("%d %v %s", w.Code, f.gotRoadPage, w.Body.String())
 	}
 	data, _ := decode(t, w)["data"].(map[string]any)
@@ -44,7 +46,7 @@ func TestRoadFactsAreAnsweredAsRead(t *testing.T) {
 	ms, _ := data["motorwayJunctions"].([]any)
 	towns, _ := data["towns"].([]any)
 	if data["road"] != "L249" || data["state"] != "05" || data["permanent"] != true || data["junctionCount"] != 2.0 || data["firstJunction"] != "Anfang" || data["lastJunction"] != "Ende" ||
-		len(towns) != 1 || len(ms) != 2 || len(near) != 1 || fuel["total"] != 7.0 || charging["total"] != 0.0 || data["parking"] != nil {
+		len(towns) != 1 || len(ms) != 2 || len(near) != 1 || fuel["total"] != 7.0 || charging["total"] != 0.0 || data["charging"] == nil || data["parking"] != nil {
 		t.Fatalf("data %v", data)
 	}
 	if m, n := ms[0].(map[string]any), ms[1].(map[string]any); m["slug"] != "a1/exit-77-muenster-sued" || m["number"] != "77" || n["number"] != nil {
@@ -58,9 +60,9 @@ func TestRoadFactsAreAnsweredAsRead(t *testing.T) {
 		t.Errorf("fuel %v", o)
 	}
 
-	f.roadFacts = features.RoadFactsAnswer{Road: pagecat.RoadPage{Key: "B1"}, Parking: true, Facts: pagecat.RoadFactsOf(nil, nil), Meta: features.Answer[struct{}]{At: fixedNow}}
+	f.roadFacts = features.RoadFactsAnswer{Road: pagecat.RoadPage{Key: "B1"}, Facts: pagecat.RoadFactsOf(nil, nil), Meta: features.Answer[struct{}]{At: fixedNow}}
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/roads/B1/facts", bearer))["data"].(map[string]any)
-	if data["state"] != nil || data["permanent"] != nil || data["firstJunction"] != nil || data["fuel"] != nil || data["parking"] == nil || data["messages"].(map[string]any)["firstSeen"] != nil {
+	if data["state"] != nil || data["permanent"] != nil || data["firstJunction"] != nil || data["fuel"] != nil || data["charging"] != nil || data["parking"] != nil || data["messages"].(map[string]any)["firstSeen"] != nil {
 		t.Errorf("without anything: %v", data)
 	}
 }
@@ -101,5 +103,50 @@ func TestTheRoadCatalogueSaysWhichRoadsLast(t *testing.T) {
 	assertProblem(t, w, 503, "not-ready")
 	if w.Header().Get("Retry-After") != "10" {
 		t.Errorf("Retry-After %q", w.Header().Get("Retry-After"))
+	}
+}
+
+// The facts of a road list filling stations, which are never kept
+// (api#345): each request reads them, credited with a fuel source or not, and
+// no answer carries a validator.
+func TestRoadFactsAreNeverCached(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005")
+	r := newCacheRig(t, config.Defaults(), "v1")
+	r.features.roadFacts = features.RoadFactsAnswer{Road: pagecat.RoadPage{Key: "B1"}, Meta: features.Answer[struct{}]{Families: r.features.charging.Families, At: fixedNow},
+		Facts: pagecat.RoadFacts{Fuel: pagecat.RoadObjects{Known: true, Total: 1, Families: []string{"src-alpha-energy"}}}}
+	for _, permanent := range []bool{false, true} {
+		r.features.roadFacts.Permanent = &permanent
+		w := do(t, r.h, http.MethodGet, "/v1/roads/B1/facts", http.Header{"Authorization": {"Bearer x"}, "If-None-Match": {"*"}})
+		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "private, no-store" || w.Header().Get("ETag") != "" || w.Header().Get("Last-Modified") != "" {
+			t.Fatalf("%d %v", w.Code, w.Header())
+		}
+		if data, _ := decode(t, w)["data"].(map[string]any); data["permanent"] != permanent {
+			t.Errorf("permanent %v, want %t", data["permanent"], permanent)
+		}
+	}
+}
+
+// The road catalogue's ETag is of what it lists and whom it credits: a road
+// that becomes permanent, or a source credited anew, is told to a client that
+// holds the page, though no source took a new version.
+func TestTheRoadCataloguesValidatorIsOfItsContent(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005")
+	const url = "/v1/catalogue/roads"
+	cfg := config.Defaults()
+	cfg.Cache.MaxEntries = 0
+	r := newCacheRig(t, cfg, "v1")
+	yes, no := true, false
+	r.features.objects.page = pagecat.Page{Total: 1, Items: []pagecat.Entry{{Slug: "b1", Permanent: &no}}}
+	r.features.objects.fuelMeta = features.Answer[struct{}]{Families: r.features.charging.Families, At: fixedNow}
+	first := revalidates(t, r, url)
+	r.features.objects.page.Items = []pagecat.Entry{{Slug: "b1", Permanent: &yes}}
+	w := r.road(t, url, first)
+	if w.Code != http.StatusOK || w.Header().Get("ETag") == first {
+		t.Fatalf("a road that lasts now: %d %q", w.Code, w.Header().Get("ETag"))
+	}
+	second := w.Header().Get("ETag")
+	r.features.objects.fuelMeta.Families = nil
+	if w := r.road(t, url, second); w.Code != http.StatusOK || w.Header().Get("ETag") == second {
+		t.Errorf("another credit: %d %q", w.Code, w.Header().Get("ETag"))
 	}
 }

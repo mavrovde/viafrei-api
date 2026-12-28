@@ -88,7 +88,7 @@ type RoadFactsMessageKind struct {
 type RoadFactsData struct {
 	Road              string                   `json:"road" example:"B51" doc:"The road's key, upper-cased."`
 	State             *string                  `json:"state" nullable:"true" doc:"The Land of an L or S road; null for a B road."`
-	Permanent         *bool                    `json:"permanent" nullable:"true" doc:"Whether the road's page holds something lasting, as the catalogue kind roads says it: the same for every key. null while that is not known (the first minute after a start), never false then."`
+	Permanent         *bool                    `json:"permanent" nullable:"true" doc:"Whether the road's page holds something lasting, as the catalogue kind roads says it: the same for every key. null while that is not known (the first minute after a start), never false then, and when no source may decide it."`
 	States            []string                 `json:"states" doc:"The Länder it passes, by their two-digit keys, in road order."`
 	Towns             []RoadSituationGemeinde  `json:"towns" doc:"The Gemeinden it passes, in road order: of each point the location-code list gives on the road, the Gemeinde whose centre is nearest; then, by name, those nearest the places of its stored messages (messages). A Gemeinde between two points, or one whose centre lies farther off than a neighbour's, is not named."`
 	JunctionCount     int                      `json:"junctionCount" doc:"How many named junctions the location-code list gives on it."`
@@ -96,9 +96,9 @@ type RoadFactsData struct {
 	LastJunction      *string                  `json:"lastJunction" nullable:"true"`
 	MotorwayJunctions []RoadFactsMotorway      `json:"motorwayJunctions" doc:"The motorway junctions within roads.lasting_motorway_m (800 m by default) of a point of the road, in road order."`
 	Messages          RoadFactsMessages        `json:"messages" doc:"What the messages stored on the road sum up to (roadworks, closures, accidents), of the sources the key may read: open or ended, however long ago. listRoadSituations gives those in force or recently ended."`
-	Fuel              NullableRoadFactsObjects `json:"fuel" doc:"The filling stations at the road, without prices: within roads.lasting_near_m (250 m by default) of a point the location-code list gives on it, or of the place of a stored message on it. What lies between two of those points is not found, so it is at least this many. null without the scope energy."`
-	Charging          NullableRoadFactsObjects `json:"charging" doc:"The public charging sites at the road, as fuel: those of the charging site list the site's charging pages are. null without the scope energy."`
-	Parking           NullableRoadFactsObjects `json:"parking" doc:"The car parks at the road, as fuel: lorry parks, park and ride sites and car parks, no bicycle parking; one that two sources name alike at the same point of the road is counted once. null without the scope parking."`
+	Fuel              NullableRoadFactsObjects `json:"fuel" doc:"The filling stations at the road, without prices: within roads.lasting_near_m (250 m by default) of a point the location-code list gives on it, or of the place of a stored message on it. What lies between two of those points is not found, so it is at least this many. null without the scope energy, and when the key may read no source of this kind: it is not known then, never 0."`
+	Charging          NullableRoadFactsObjects `json:"charging" doc:"The public charging sites at the road, as fuel: those of the charging site list the site's charging pages are. null without the scope energy, and when the key may read no source of this kind: it is not known then, never 0."`
+	Parking           NullableRoadFactsObjects `json:"parking" doc:"The car parks at the road, as fuel: lorry parks, park and ride sites and car parks, no bicycle parking; one that two sources name alike at the same point of the road is counted once. null without the scope parking, and when the key may read no source of this kind."`
 }
 
 // RoadFactsEnvelope is the enveloped answer of getRoadFacts.
@@ -157,19 +157,19 @@ func registerRoadFacts(api huma.API, s *server, op huma.Operation) {
 				data.Messages.LastSeen = &last
 			}
 		}
-		if a.Energy {
-			data.Fuel, data.Charging = roadFactsObjects(f.Fuel), roadFactsObjects(f.Charging)
-		}
-		if a.Parking {
-			data.Parking = roadFactsObjects(f.Parking)
-		}
-		return &RoadFactsOutput{CacheControl: noStore, Body: RoadFactsEnvelope{Data: data,
+		data.Fuel, data.Charging, data.Parking = roadFactsObjects(f.Fuel), roadFactsObjects(f.Charging), roadFactsObjects(f.Parking)
+		// It lists filling stations, so it is never stored (uncachedOperations).
+		return &RoadFactsOutput{CacheControl: privateNoStore, Body: RoadFactsEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }
 
-// roadFactsObjects are the objects of one kind of the answer.
+// roadFactsObjects are the objects of one kind of the answer, null when no
+// source the key may read here has any of the kind.
 func roadFactsObjects(o pagecat.RoadObjects) NullableRoadFactsObjects {
+	if !o.Known {
+		return NullableRoadFactsObjects{}
+	}
 	out := &RoadFactsObjects{Total: o.Total, Nearest: make([]RoadFactsObject, len(o.Nearest))}
 	for i, v := range o.Nearest {
 		out.Nearest[i] = RoadFactsObject{ID: v.ID, Name: v.Name, Operator: v.Operator, Town: v.Town, Slug: v.Slug, Lat: v.Lat, Lon: v.Lon, DistanceM: int(v.Metres + 0.5), SourceFamily: v.Family}

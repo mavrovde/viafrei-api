@@ -3822,7 +3822,7 @@
             "type": "array"
           },
           "permanent": {
-            "description": "A road's: whether its page holds something lasting, whatever happens on it: at least three named junctions of the location-code list in at least two Gemeinden, and a motorway junction, a public charging site or a car park near one of its points (roads.lasting_*); or a message ever stored on it that gives a place. The same for every key; listed on its own ground, such a road stays when its situations end. Absent for every other kind, and when no source may decide it.",
+            "description": "A road's: whether its page holds something lasting, whatever happens on it: at least three named junctions of the location-code list in at least two Gemeinden (roads.lasting_junctions, roads.lasting_towns); or a message ever stored on it, of a source every key may read, that gives a place. false for a road whose messages give no place or are of a source kept to some keys: it is listed only for its situations. A sitemap lists the permanent ones alone, so that no address it lists drops out. The same for every key; listed on its own ground, such a road stays when its situations end. Absent for every other kind, and when no source may decide it.",
             "type": "boolean"
           },
           "slug": {
@@ -22423,7 +22423,7 @@
         "properties": {
           "charging": {
             "additionalProperties": false,
-            "description": "The public charging sites at the road, as fuel: those of the charging site list the site's charging pages are. null without the scope energy.",
+            "description": "The public charging sites at the road, as fuel: those of the charging site list the site's charging pages are. null without the scope energy, and when the key may read no source of this kind: it is not known then, never 0.",
             "properties": {
               "nearest": {
                 "description": "The nearest to the road first, roads.lasting_nearest at most (5 by default).",
@@ -22457,7 +22457,7 @@
           },
           "fuel": {
             "additionalProperties": false,
-            "description": "The filling stations at the road, without prices: within roads.lasting_near_m (250 m by default) of a point the location-code list gives on it, or of the place of a stored message on it. What lies between two of those points is not found, so it is at least this many. null without the scope energy.",
+            "description": "The filling stations at the road, without prices: within roads.lasting_near_m (250 m by default) of a point the location-code list gives on it, or of the place of a stored message on it. What lies between two of those points is not found, so it is at least this many. null without the scope energy, and when the key may read no source of this kind: it is not known then, never 0.",
             "properties": {
               "nearest": {
                 "description": "The nearest to the road first, roads.lasting_nearest at most (5 by default).",
@@ -22506,7 +22506,7 @@
           },
           "parking": {
             "additionalProperties": false,
-            "description": "The car parks at the road, as fuel: lorry parks, park and ride sites and car parks, no bicycle parking; one that two sources name alike at the same point of the road is counted once. null without the scope parking.",
+            "description": "The car parks at the road, as fuel: lorry parks, park and ride sites and car parks, no bicycle parking; one that two sources name alike at the same point of the road is counted once. null without the scope parking, and when the key may read no source of this kind.",
             "properties": {
               "nearest": {
                 "description": "The nearest to the road first, roads.lasting_nearest at most (5 by default).",
@@ -22532,7 +22532,7 @@
             ]
           },
           "permanent": {
-            "description": "Whether the road's page holds something lasting, as the catalogue kind roads says it: the same for every key. null while that is not known (the first minute after a start), never false then.",
+            "description": "Whether the road's page holds something lasting, as the catalogue kind roads says it: the same for every key. null while that is not known (the first minute after a start), never false then, and when no source may decide it.",
             "type": [
               "boolean",
               "null"
@@ -59306,10 +59306,7 @@
                           "total": 0,
                           "nearest": []
                         },
-                        "parking": {
-                          "total": 0,
-                          "nearest": []
-                        }
+                        "parking": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -59438,43 +59435,16 @@
             },
             "description": "OK",
             "headers": {
-              "Age": {
-                "$ref": "#/components/headers/Age"
-              },
               "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
+                "schema": {
+                  "type": "string"
+                }
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
-              }
-            }
-          },
-          "304": {
-            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
               }
             }
           },

@@ -71,10 +71,10 @@ func TestTheRoadCatalogueListsTheLastingRoads(t *testing.T) {
 	if err != nil || a.Partial || f.q.Lasting == nil || !slices.Equal(*f.q.Lasting, f.lasting) {
 		t.Fatalf("%v, partial %t, asked %+v", err, a.Partial, f.q)
 	}
-	if want := []string{"bast_lcl", "bkg_gvisys", "charge", "park", "roadworks_bayern", "traffic_bw"}; !slices.Equal(f.decidedBy, want) {
+	if want := []string{"bast_lcl", "bkg_gvisys", "roadworks_bayern", "traffic_bw"}; !slices.Equal(f.decidedBy, want) {
 		t.Errorf("decided by %v, want %v", f.decidedBy, want)
 	}
-	if want := []string{"bast_lcl", "charge", "roadworks_bayern", "traffic_bw"}; !slices.Equal(f.asked, want) {
+	if want := []string{"bast_lcl", "roadworks_bayern", "traffic_bw"}; !slices.Equal(f.asked, want) {
 		t.Errorf("read of %v, want %v", f.asked, want)
 	}
 	f.lastingErr = catalogue.ErrNotComputed
@@ -108,7 +108,7 @@ func TestRoadFactsAreReadOfTheKeysDomains(t *testing.T) {
 	road := catalogue.RoadPage{Key: "L249", Land: "09"}
 	sources := []string{"bast_lcl", "bkg_gvisys", "charge", "park", "park_consumer", "roadworks_bayern"}
 	a, err := s.RoadFacts(ctx, key("consumer", []access.Scope{"roads", "energy", "parking", access.ScopeSite}, sources...), road)
-	if err != nil || a.Road != road || !a.Energy || !a.Parking || a.Permanent == nil || !*a.Permanent || !a.Meta.Partial || a.Facts.Fuel.Nearest[0].Slug != &slug {
+	if err != nil || a.Road != road || a.Permanent == nil || !*a.Permanent || !a.Meta.Partial || a.Facts.Fuel.Nearest[0].Slug != &slug {
 		t.Fatalf("%v %+v", err, a)
 	}
 	if !slices.Equal(f.factsOf, sources) || !slices.Equal(names(a.Meta.Families), []string{"bast_lcl", "bkg_gvisys", "charge", "roadworks_bayern"}) {
@@ -124,12 +124,24 @@ func TestRoadFactsAreReadOfTheKeysDomains(t *testing.T) {
 	if !slices.Equal(f.factsOf, []string{"bast_lcl", "bkg_gvisys"}) {
 		t.Errorf("without the domains read of %v", f.factsOf)
 	}
-	if a.Energy || a.Parking || a.Permanent == nil || *a.Permanent || a.Meta.Partial || a.Facts.Fuel.Nearest[0].Slug != nil {
+	if a.Permanent == nil || *a.Permanent || a.Meta.Partial || a.Facts.Fuel.Nearest[0].Slug != nil {
 		t.Errorf("without the domains and the site: %+v", a)
 	}
 	f.lastingErr = catalogue.ErrNotComputed
 	if a, err := s.RoadFacts(ctx, key("consumer", []access.Scope{"roads"}, sources...), road); err != nil || a.Permanent != nil {
 		t.Errorf("not computed: %v %v", err, a.Permanent)
+	}
+	// A list only some keys may read decides nothing, for no key.
+	reg := slices.Clone(lastingRegister)
+	for i := range reg {
+		if reg[i].Family == "bast_lcl" {
+			reg[i].UseClasses = []access.UseClass{"consumer"}
+		}
+	}
+	s, f = lastingService(reg)
+	set()
+	if a, err := s.RoadFacts(ctx, key("consumer", []access.Scope{"roads"}, sources...), road); err != nil || a.Permanent != nil || f.decidedBy != nil {
+		t.Errorf("no source may decide: %v %v %v", err, a.Permanent, f.decidedBy)
 	}
 }
 

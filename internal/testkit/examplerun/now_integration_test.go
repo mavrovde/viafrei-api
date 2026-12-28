@@ -110,7 +110,7 @@ func TestEveryCatalogueKindAnswersOnTheFixture(t *testing.T) {
 	}
 	// The lasting roads are kept, as in service: no request reads them.
 	k := wire.KeptSettings(cfg)
-	st.WithKeeper(k.RefreshAt, k.StaleFor, k.Idle, k.Timeout, k.ReadsAtOnce).WithRoadsKeeper(k.RoadsRefreshAt, k.RoadsStaleFor, k.RoadsTimeout).
+	st.WithKeeper(k.RefreshAt, k.StaleFor, k.Idle, k.Timeout, k.ReadsAtOnce).WithRoadsKeeper(k.RoadsRefreshAt, k.RoadsStaleFor, k.RoadsTimeout, k.RoadsLeastPercent).
 		WithKeptRoom(k.MaxEntries, k.MaxBytes, k.ReservedPercent)
 	if _, err := st.LastingRoads(context.Background(), []string{catalogue.ExitRegisterFamily, catalogue.GazetteerFamily}); !errors.Is(err, catalogue.ErrNotComputed) {
 		t.Fatalf("the lasting roads before they are read: %v", err)

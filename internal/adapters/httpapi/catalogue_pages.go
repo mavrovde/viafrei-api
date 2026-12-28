@@ -49,7 +49,7 @@ type CatalogueEntry struct {
 	Land          *string    `json:"land" nullable:"true" example:"Nordrhein-Westfalen" doc:"A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind."`
 	Municipality  *string    `json:"municipalityCode" nullable:"true" example:"05315000" doc:"A station's municipality key (AGS), as the station register states it (null when it states none); a place's own municipality key (AGS), the Gemeinde its page stands for; null for every other kind."`
 	SourceFamily  *string    `json:"sourceFamily" nullable:"true" doc:"The source family a station's record is credited to (the central stop register for a station of the timetable's register, which it keys); its attribution is in meta.attribution. null for every other kind."`
-	Permanent     *bool      `json:"permanent,omitempty" doc:"A road's: whether its page holds something lasting, whatever happens on it: at least three named junctions of the location-code list in at least two Gemeinden, and a motorway junction, a public charging site or a car park near one of its points (roads.lasting_*); or a message ever stored on it that gives a place. The same for every key; listed on its own ground, such a road stays when its situations end. Absent for every other kind, and when no source may decide it."`
+	Permanent     *bool      `json:"permanent,omitempty" doc:"A road's: whether its page holds something lasting, whatever happens on it: at least three named junctions of the location-code list in at least two Gemeinden (roads.lasting_junctions, roads.lasting_towns); or a message ever stored on it, of a source every key may read, that gives a place. false for a road whose messages give no place or are of a source kept to some keys: it is listed only for its situations. A sitemap lists the permanent ones alone, so that no address it lists drops out. The same for every key; listed on its own ground, such a road stays when its situations end. Absent for every other kind, and when no source may decide it."`
 	OdblDatabases []string   `json:"odblDatabases" doc:"The ODbL databases the entry is shown by, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (osm_underground_stations, credited in meta.attribution); empty otherwise and for every other kind."`
 }
 
@@ -118,9 +118,15 @@ func registerCatalogue(api huma.API, s *server, op huma.Operation) {
 				items[i].LastModified = &t
 			}
 		}
+		data, meta := CatalogueData{Kind: in.Kind, Total: p.Total, Items: items, OdblOffer: offer}, s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail)
+		if in.Kind == string(refs.Roads) {
+			// Which roads last changes with the kept list, which no family's
+			// version tells: the answer's own content is part of its ETag.
+			noteContent(ctx, []any{data, meta.Attribution})
+		}
 		return &CatalogueOutput{CacheControl: noStore, Body: CatalogueEnvelope{
-			Data: CatalogueData{Kind: in.Kind, Total: p.Total, Items: items, OdblOffer: offer},
-			Meta: CatalogueMeta{DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
+			Data: data,
+			Meta: CatalogueMeta{DataMeta: meta,
 				Page: cursorPage(limit, offset, p.HasMore, len(items))},
 			Links: s.selfLink(ctx)}}, nil
 	})

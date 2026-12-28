@@ -105,10 +105,7 @@
         "total": 0,
         "nearest": []
       },
-      "parking": {
-        "total": 0,
-        "nearest": []
-      }
+      "parking": null
     },
     "meta": {
       "requestId": "example-request-0001",

@@ -44,49 +44,39 @@ func TestARoadPageIsItsRoadInItsLand(t *testing.T) {
 	}
 }
 
-// A road holds something lasting with enough named junctions in enough
-// Gemeinden and something to use at it; a motorway junction decides before
-// a car park, that before a charging site, the first family by name.
-func TestALastingRoadHasACourseAndSomethingToUse(t *testing.T) {
+// A road lasts by its course: enough named junctions in enough Gemeinden.
+func TestALastingRoadHasACourse(t *testing.T) {
 	rule := catalogue.LastingRule{Junctions: 3, Towns: 2}
 	road := func(change func(ps []catalogue.RoadPoint)) []catalogue.RoadPoint {
 		ps := []catalogue.RoadPoint{at(1, "B1", "a", "05111000"), at(2, "B1", "b", "05111000"), at(3, "B1", "c", "05112000")}
 		change(ps)
 		return ps
 	}
-	f1, f2, f3 := "p1", "p2", "c1"
 	for _, c := range []struct {
 		name   string
 		points []catalogue.RoadPoint
-		family string
-		ok     bool
+		want   bool
 	}{
-		{"a motorway", road(func(ps []catalogue.RoadPoint) { ps[0].Motorway, ps[1].Parking = true, &f1 }), "", true},
-		{"a car park", road(func(ps []catalogue.RoadPoint) { ps[0].Parking, ps[1].Parking, ps[2].Charging = &f2, &f1, &f3 }), "p1", true},
-		{"a charging site", road(func(ps []catalogue.RoadPoint) { ps[2].Charging = &f3 }), "c1", true},
-		{"nothing to use", road(func([]catalogue.RoadPoint) {}), "", false},
-		{"two of one name", road(func(ps []catalogue.RoadPoint) { ps[0].Motorway, ps[1].Name = true, "a" }), "", false},
-		{"a landmark", road(func(ps []catalogue.RoadPoint) { ps[0].Motorway, ps[1].Junction = true, false }), "", false},
-		{"no name", road(func(ps []catalogue.RoadPoint) { ps[0].Motorway, ps[1].Name = true, "" }), "", false},
-		{"one Gemeinde", road(func(ps []catalogue.RoadPoint) { ps[0].Motorway, ps[2].AGS = true, ps[0].AGS }), "", false},
+		{"a course", road(func([]catalogue.RoadPoint) {}), true},
+		{"two of one name", road(func(ps []catalogue.RoadPoint) { ps[1].Name = "a" }), false},
+		{"a landmark", road(func(ps []catalogue.RoadPoint) { ps[1].Junction = false }), false},
+		{"no name", road(func(ps []catalogue.RoadPoint) { ps[1].Name = "" }), false},
+		{"one Gemeinde", road(func(ps []catalogue.RoadPoint) { ps[2].AGS = ps[0].AGS }), false},
 	} {
-		if family, ok := rule.Holds(c.points); family != c.family || ok != c.ok {
-			t.Errorf("%s: %q %t, want %q %t", c.name, family, ok, c.family, c.ok)
+		if got := rule.Holds(c.points); got != c.want {
+			t.Errorf("%s: %t", c.name, got)
 		}
 	}
-	all := append(road(func(ps []catalogue.RoadPoint) { ps[0].Motorway = true }), at(9, "B2", "x", "05111000"))
-	for _, p := range road(func(ps []catalogue.RoadPoint) { ps[0].Parking = &f1 }) {
+	all := append(road(func([]catalogue.RoadPoint) {}), at(9, "B2", "x", "05111000"))
+	for _, p := range road(func([]catalogue.RoadPoint) {}) {
 		p.Key, p.Code = "B10", p.Code+20
 		all = append(all, p)
 	}
 	got := rule.LastingRoads(all, nil)
-	if !slices.Equal(got, []catalogue.LastingRoad{{Slug: "b1"}, {Slug: "b10", Family: "p1"}}) {
+	if !slices.Equal(got, []catalogue.LastingRoad{{Slug: "b1"}, {Slug: "b10"}}) {
 		t.Errorf("listed %v", got)
 	}
 	if c := got[0].Credits(); !slices.Equal(c, []string{"bkg_gvisys", "bast_lcl"}) {
-		t.Errorf("credits %v", c)
-	}
-	if c := got[1].Credits(); !slices.Equal(c, []string{"bkg_gvisys", "bast_lcl", "p1"}) {
 		t.Errorf("credits %v", c)
 	}
 }
@@ -99,12 +89,10 @@ func TestAStoredMessageWithAPlaceMakesItsRoadLast(t *testing.T) {
 	on := func(family, key string, ags *string) catalogue.RoadMessage {
 		return catalogue.RoadMessage{Family: family, Key: key, AGS: ags}
 	}
-	course := at(1, "B1", "a", ags)
-	course.Motorway = true
-	got := rule.LastingRoads([]catalogue.RoadPoint{course}, []catalogue.RoadMessage{
+	got := rule.LastingRoads([]catalogue.RoadPoint{at(1, "B1", "a", ags)}, []catalogue.RoadMessage{
 		on("roadworks_bayern", "B1", &ags), on("roadworks_mv", "B2", &ags), on("roadworks_bayern", "B2", &ags), on("roadworks_bayern", "L7", &ags),
 		on("roadworks_bayern", "L8", nil), on("charge", "B3", &ags), on("roadworks_bayern", "A9", &ags)})
-	want := []catalogue.LastingRoad{{Slug: "b1"}, {Slug: "b2", Family: "roadworks_bayern", Told: true}, {Slug: "by/l7", Family: "roadworks_bayern", Told: true}}
+	want := []catalogue.LastingRoad{{Slug: "b1"}, {Slug: "b2", Family: "roadworks_bayern"}, {Slug: "by/l7", Family: "roadworks_bayern"}}
 	if !slices.Equal(got, want) {
 		t.Errorf("%v, want %v", got, want)
 	}

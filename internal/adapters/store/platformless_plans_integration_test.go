@@ -276,8 +276,9 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	// the lasting roads of each kind and a pattern no number has, every
 	// family and none; a federal road, a Land's and one of no number, by the
 	// distances of roads.lasting_*
-	"api_roads_lasting": casesOf(`select f.f, v.p, 15000.0::float8, 800.0::float8, 250.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+	"api_roads_lasting": casesOf(`select f.f, v.p, 15000.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values ('^B[1-9][0-9]{0,3}[A-Za-z]?$'), ('^L[1-9][0-9]{0,3}[A-Za-z]?$'), ('^S[1-9][0-9]{0,3}[A-Za-z]?$'), ('^X$')) v(p)`),
+	"api_road_facts_kinds": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[] union all select '{charge_alpha}'::text[]`),
 	"api_road_facts_points": casesOf(`select f.f, v.n, 15000.0::float8, 800.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values ('{B9801,B9801}'::text[]), ('{L9801,L9801}'::text[]), ('{B9899,B9899}'::text[])) v(n)`),
 	"api_road_facts_objects": casesOf(`select f.f, v.c, 250.0::float8, v.n, v.la, v.lo from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
@@ -780,6 +781,7 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_roads_lasting":       platformlessCopy(lastingSeed()...),
 	"api_road_facts_points":   platformlessCopy(lastingSeed()...),
 	"api_road_facts_objects":  platformlessCopy(lastingSeed()...),
+	"api_road_facts_kinds":    platformlessCopy(lastingSeed()...),
 	"api_roads_messages":      platformlessCopy(lastingSeed()...),
 	"api_road_facts_messages": platformlessCopy(lastingSeed()...),
 	"api_road_page":           platformlessCopy(roadPageSeed()...),

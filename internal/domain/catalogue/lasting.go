@@ -12,9 +12,7 @@ import (
 // Land road: its code, the code of the next one along the road, the road's
 // key, whether it is a junction (not a landmark), the group of its section,
 // and the Gemeinde whose centre is nearest it. Motorways are the motorway
-// junctions near it, nearest first, of a road's own read; Motorway, Parking
-// and Charging say, in the list of roads' read, whether a motorway junction
-// is near it, and else a family of a car park and of a charging site at it.
+// junctions near it, nearest first, of a road's own read alone.
 type RoadPoint struct {
 	Code, Group         int
 	Next                *int
@@ -22,8 +20,6 @@ type RoadPoint struct {
 	Junction            bool
 	AGS, Town, TownSlug *string
 	Motorways           []RoadMotorway
-	Motorway            bool
-	Parking, Charging   *string
 }
 
 // land is the two-digit Land key of the point's Gemeinde, empty without one.
@@ -115,27 +111,20 @@ func (m RoadMessage) Slug() (string, bool) {
 }
 
 // LastingRule is when a road page holds something lasting by its course: at
-// least Junctions named junctions in at least Towns Gemeinden, and something to
-// use at it (a motorway junction within MotorwayM metres of a point of the
-// road, or a car park or a charging site within NearM). Nearest is how many
-// of each kind a road's facts list.
+// least Junctions named junctions in at least Towns Gemeinden. What lies at
+// the road decides nothing: a site that closes would take the page with it.
+// MotorwayM, NearM and Nearest are the page's content: how near a motorway
+// junction and an object lies to be the road's, in metres, and how many of
+// each kind its facts list.
 type LastingRule struct {
 	Junctions, Towns int
 	MotorwayM, NearM float64
 	Nearest          int
 }
 
-// Holds reports whether the road of points holds something lasting, with
-// the family of the car park or charging site that decides it; no family
-// when a motorway junction does.
-func (r LastingRule) Holds(points []RoadPoint) (family string, ok bool) {
+// Holds reports whether the course of points is a lasting road's.
+func (r LastingRule) Holds(points []RoadPoint) bool {
 	names, towns := map[string]bool{}, map[string]bool{}
-	motorway, parking, charging := false, "", ""
-	first := func(into *string, f *string) {
-		if f != nil && (*into == "" || *f < *into) {
-			*into = *f
-		}
-	}
 	for _, p := range points {
 		if p.Junction && p.Name != "" {
 			names[p.Name] = true
@@ -143,40 +132,22 @@ func (r LastingRule) Holds(points []RoadPoint) (family string, ok bool) {
 		if p.AGS != nil {
 			towns[*p.AGS] = true
 		}
-		motorway = motorway || p.Motorway
-		first(&parking, p.Parking)
-		first(&charging, p.Charging)
 	}
-	if len(names) < r.Junctions || len(towns) < r.Towns {
-		return "", false
-	}
-	if motorway {
-		return "", true
-	}
-	family = cmp.Or(parking, charging)
-	return family, family != ""
+	return len(names) >= r.Junctions && len(towns) >= r.Towns
 }
 
-// LastingRoad is a road page that holds something lasting: its slug, the
-// family that decided it (empty: the location-code list alone), and whether
-// that is a source's messages rather than the road's course.
-type LastingRoad struct {
-	Slug, Family string
-	Told         bool
-}
+// LastingRoad is a road page that holds something lasting: its slug, and the
+// source whose messages decide it; none when the road's course does.
+type LastingRoad struct{ Slug, Family string }
 
-// Credits are the families the road is listed by: the location-code list
-// where its course decides, the gazetteer its towns are of, and the family
+// Credits are the families the road is listed by: the gazetteer its towns are
+// of, and the location-code list of its course, or the source of the messages
 // that decided it.
 func (r LastingRoad) Credits() []string {
-	out := []string{GazetteerFamily}
-	if !r.Told {
-		out = append(out, ExitRegisterFamily)
+	if r.Family == "" {
+		return []string{GazetteerFamily, ExitRegisterFamily}
 	}
-	if r.Family != "" {
-		out = append(out, r.Family)
-	}
-	return out
+	return []string{GazetteerFamily, r.Family}
 }
 
 // LastingRoads are the road pages that hold something lasting, by slug: those
@@ -186,8 +157,8 @@ func (r LastingRule) LastingRoads(points []RoadPoint, messages []RoadMessage) []
 	out := []LastingRoad{}
 	course := map[string]bool{}
 	for slug, ps := range RoadsOf(points) {
-		if f, ok := r.Holds(ps); ok {
-			out, course[slug] = append(out, LastingRoad{Slug: slug, Family: f}), true
+		if r.Holds(ps) {
+			out, course[slug] = append(out, LastingRoad{Slug: slug}), true
 		}
 	}
 	told := map[string]string{}
@@ -201,7 +172,7 @@ func (r LastingRule) LastingRoads(points []RoadPoint, messages []RoadMessage) []
 		}
 	}
 	for slug, f := range told {
-		out = append(out, LastingRoad{Slug: slug, Family: f, Told: true})
+		out = append(out, LastingRoad{Slug: slug, Family: f})
 	}
 	slices.SortFunc(out, func(a, b LastingRoad) int { return strings.Compare(a.Slug, b.Slug) })
 	return out
@@ -267,8 +238,10 @@ type RoadObject struct {
 }
 
 // RoadObjects are how many objects of a kind lie at a road, the nearest of
-// them, and the families of all of them.
+// them, and the families of all of them. Known is whether any source asked
+// has objects of the kind at all: without one there is nothing to count.
 type RoadObjects struct {
+	Known    bool
 	Total    int
 	Nearest  []RoadObject
 	Families []string

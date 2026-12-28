@@ -47,11 +47,11 @@ func roadChargingAt(metres string) string {
 // roadPointsOf reads the points of the location-code list (junctions and
 // landmarks with a position) on the roads the condition where keeps, of the
 // families $1 the source rules leave: each with the Gemeinde whose centre is
-// nearest within $3 metres and its page slug, and the columns of more, which
-// read the point p, the families fam.f and the rows join adds.
+// nearest within $3 metres and its page slug, and more: columns that read the
+// point p, each after a comma.
 //
 //nolint:misspell // materialized is the SQL keyword
-func roadPointsOf(where, join, more string) string {
+func roadPointsOf(where, more string) string {
 	return `
 with fam as materialized (select (` + ruledFamilies("$1::text[]") + `)::text[] f),
 p as materialized (
@@ -59,34 +59,28 @@ p as materialized (
     from tmc_locations t
    where t.cid = 58 and t.tabcd = 1 and t.class = 'P' and t.tcd in (1, 3) and t.geom is not null and ` + where + `
      and (select '` + catalogue.ExitRegisterFamily + `' = any(fam.f) from fam))
-select p.lcd, p.grp, p.nxt, p.key, p.name, p.junction, g.admin_code, g.name, (select s.slug from place_slugs s where s.ags = g.admin_code), ` + more + `
+select p.lcd, p.grp, p.nxt, p.key, p.name, p.junction, g.admin_code, g.name, (select s.slug from place_slugs s where s.ags = g.admin_code)` + more + `
   from p
   cross join fam
   left join lateral (
     select n.admin_code, n.name from gazetteer_places n
      where n.closed_at is null and n.source_id = '` + catalogue.GazetteerFamily + `' and n.kind = 'city' and n.geom is not null
        and '` + catalogue.GazetteerFamily + `' = any(fam.f) and st_dwithin(n.geom, p.geom, $3::float8)
-     order by n.geom <-> p.geom limit 1) g on true` + join + `
+     order by n.geom <-> p.geom limit 1) g on true
  order by p.grp, p.lcd`
 }
 
 // lastingRoadPoints are the points of every road of one kind ($2: the
-// pattern of its numbers), each with whether a motorway junction lies within
-// $4 metres of it and, when none does, a family of a car park and of a
-// charging site within $5 metres (catalogue.LastingRule).
-var lastingRoadPoints = named("api_roads_lasting", roadPointsOf("t.road_number ~ $2::text", `
-  cross join lateral (select exists (select from tmc_locations m where `+roadMotorwayNear("$4")+`) motorway offset 0) x`,
-	`x.motorway,
-       case when not x.motorway then (select s.source_feed from parking_facilities s where `+roadParkingAt("$5")+` order by s.source_feed limit 1) end,
-       case when not x.motorway then (select s.source_feed from charging_sites s where `+roadChargingAt("$5")+` order by s.source_feed limit 1) end`),
-	"text[]", "text", "float8", "float8", "float8")
+// pattern of its numbers), by which its course decides whether it is lasting
+// (catalogue.LastingRule).
+var lastingRoadPoints = named("api_roads_lasting", roadPointsOf("t.road_number ~ $2::text", ""), "text[]", "text", "float8")
 
 // roadFactPoints are the points of one road ($2: its number as the list
 // writes it), each with the motorway junctions within $4 metres of it,
 // nearest first. The number is read opaque, so a custom plan sees no more
 // than the generic one and the statement keeps that.
-var roadFactPoints = named("api_road_facts_points", roadPointsOf("t.road_number = any((select $2::text[])::text[])", "",
-	`(select jsonb_agg(jsonb_build_object('road', m.road_number, 'no', coalesce(m.junction_no, ''), 'name', btrim(m.name)) order by m.geom <-> p.geom, m.lcd)
+var roadFactPoints = named("api_road_facts_points", roadPointsOf("t.road_number = any((select $2::text[])::text[])",
+	`, (select jsonb_agg(jsonb_build_object('road', m.road_number, 'no', coalesce(m.junction_no, ''), 'name', btrim(m.name)) order by m.geom <-> p.geom, m.lcd)
            from tmc_locations m where `+roadMotorwayNear("$4")+`)`), "text[]", "text[]", "float8", "float8")
 
 // roadMessagesOf reads the stored messages of the families $1 (the source
@@ -184,6 +178,16 @@ select n.kind, n.total, (select array_agg(distinct x.family order by x.family) f
  where n.rn <= $4::int4
  order by n.kind, n.rn`, "text[]", "int4[]", "float8", "int4", "float8[]", "float8[]")
 
+// roadFactKinds are whether any of the families $1 has filling stations, has
+// charging sites and has car parks at all, wherever they are.
+//
+//nolint:misspell // materialized is the SQL keyword
+var roadFactKinds = named("api_road_facts_kinds", `
+with fam as materialized (select (`+ruledFamilies("$1::text[]")+`)::text[] f)
+select exists (select from fuel_stations s cross join fam where coalesce(s.source_feed, s.source) = any(fam.f)),
+       exists (select from charging_sites s cross join fam where s.source_feed = any(fam.f)),
+       exists (select from parking_facilities s cross join fam where s.source_feed = any(fam.f))`, "text[]")
+
 // lastingKinds are the kinds of road the list of the lasting roads is read
 // in, each by the pattern of its numbers in the location-code list: a
 // kind's read is bounded, where one of every road took longest.
@@ -202,17 +206,19 @@ type lastingPart struct {
 
 // WithRoadsKeeper reads the lasting roads (LastingRoads) again every
 // refreshAt, each kind bound by timeout, and answers them until staleFor (at
-// least refreshAt): they change with the road network and the lists of car
-// parks and charging sites, not with the traffic. They are never dropped as
+// least refreshAt): they change with the road network and with the roads a
+// message is first stored on. A read of fewer than leastPercent of the roads
+// held does not replace them (lastingRead). They are never dropped as
 // idle, since without them the road list cannot be answered. It shares
 // WithKeeper's slots; call it after WithKeeper and before WithKeptRoom. A
 // no-op without WithKeeper or with refreshAt 0.
-func (s *Store) WithRoadsKeeper(refreshAt, staleFor, timeout time.Duration) *Store {
+func (s *Store) WithRoadsKeeper(refreshAt, staleFor, timeout time.Duration, leastPercent int) *Store {
 	if s.nowKept == nil || refreshAt <= 0 {
 		return s
 	}
 	set := s.nowKept.set
 	set.refreshAt, set.staleFor, set.idle, set.timeout = refreshAt, max(staleFor, refreshAt), math.MaxInt64, timeout
+	s.lastingLeast = leastPercent
 	s.lastingKept = newKept[keptValue[lastingPart]]("lasting_roads", set, s.nowFn, s.log)
 	return s
 }
@@ -242,7 +248,7 @@ func (s *Store) LastingRoads(ctx context.Context, families []string) ([]catalogu
 		read := func(ctx context.Context) (keptValue[lastingPart], error) {
 			at := s.nowFn()
 			part, err := s.lastingOf(ctx, kind, *s.lastingBy.Load())
-			return keptValue[lastingPart]{at: at, v: part}, err
+			return keptValue[lastingPart]{at: at, v: s.lastingRead(kind, part, err)}, err
 		}
 		r, _, ok := s.lastingKept.lookup(kind, read, false)
 		if ok && r.v.families != key {
@@ -257,14 +263,30 @@ func (s *Store) LastingRoads(ctx context.Context, families []string) ([]catalogu
 	return out, nil
 }
 
+// lastingRead is the part a read of kind keeps: the one read, or the one held
+// when the same families now give fewer than lastingLeast percent of its roads.
+// A read can succeed and miss most of a table that is being replaced, and
+// every road it misses would leave the sitemaps; the last good list goes on
+// being served, and the error is logged at every read until the roads are back.
+// Other families than the held ones may take any number of roads with them: a
+// source's terms come before the list.
+func (s *Store) lastingRead(kind string, part lastingPart, err error) lastingPart {
+	held, ok := s.lastingKept.held(kind)
+	if err != nil || !ok || held.v.families != part.families || len(part.roads)*100 >= len(held.v.roads)*s.lastingLeast {
+		return part
+	}
+	s.lastingKept.log.Error("kept: lasting roads missing, the last list stays", "key", kind, "held", len(held.v.roads), "read", len(part.roads), "least_percent", s.lastingLeast)
+	return held.v
+}
+
 // lastingOf reads one kind's lasting roads as the public audience: the points
 // and the stored messages of its roads.
 func (s *Store) lastingOf(ctx context.Context, kind string, families []string) (lastingPart, error) {
 	rule := s.reach.Lasting
 	roads, err := ReadValue(access.WithAudience(ctx, access.AudiencePublic), s, func(ctx context.Context, tx pgx.Tx) ([]catalogue.LastingRoad, error) {
-		rows, _ := run(ctx, tx, lastingRoadPoints, families, lastingPattern(kind), s.reach.PlaceMaxM, rule.MotorwayM, rule.NearM)
+		rows, _ := run(ctx, tx, lastingRoadPoints, families, lastingPattern(kind), s.reach.PlaceMaxM)
 		points, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (p catalogue.RoadPoint, err error) {
-			return p, r.Scan(append(roadPointInto(&p), &p.Motorway, &p.Parking, &p.Charging)...)
+			return p, r.Scan(roadPointInto(&p)...)
 		})
 		if err != nil {
 			return nil, err
@@ -344,6 +366,10 @@ func (s *Store) RoadFacts(ctx context.Context, p catalogue.RoadPage, families []
 			fams   []string
 			object catalogue.RoadObject
 		)
+		rows, _ = run(ctx, tx, roadFactKinds, families)
+		if _, err := pgx.ForEachRow(rows, []any{&out.Fuel.Known, &out.Charging.Known, &out.Parking.Known}, func() error { return nil }); err != nil {
+			return out, err
+		}
 		of := map[string]*catalogue.RoadObjects{"fuel": &out.Fuel, "charging": &out.Charging, "parking": &out.Parking}
 		rows, _ = run(ctx, tx, roadFactObjects, families, codes, rule.NearM, rule.Nearest, lats, lons)
 		_, err = pgx.ForEachRow(rows, []any{&kind, &total, &fams, &object.Family, &object.Metres, &object.ID, &object.Name, &object.Operator, &object.Town, &object.Slug, &object.Lat, &object.Lon}, func() error {

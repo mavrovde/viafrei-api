@@ -133,6 +133,16 @@ func (k *kept[V]) lookup(key string, read func(context.Context) (V, error), due 
 	return zero, time.Time{}, false
 }
 
+// held is key's last good answer, however old, without asking for it.
+func (k *kept[V]) held(key string) (v V, ok bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if e := k.entries[key]; e != nil && e.has {
+		return e.value, true
+	}
+	return v, false
+}
+
 // readInstant is an answer that knows the instant its rows were read at:
 // a kept answer's age, and what it answers as of, are that instant's, not
 // the one its read started at (#365 review, Should 3).

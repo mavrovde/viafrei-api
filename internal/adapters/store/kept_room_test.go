@@ -174,7 +174,7 @@ func TestWithKeptRoomBoundsEveryKeeper(t *testing.T) {
 // list fails here rather than holding answers outside the room.
 func TestTheKeepersListEveryKeptFieldOfTheStore(t *testing.T) {
 	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).
-		WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithRoadsKeeper(24*time.Hour, 72*time.Hour, 30*time.Second).WithFamilyRulings(true).WithNearLists(30 * time.Second)
+		WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithRoadsKeeper(24*time.Hour, 72*time.Hour, 30*time.Second, 90).WithFamilyRulings(true).WithNearLists(30 * time.Second)
 	listed := map[uintptr]int{}
 	for _, k := range s.keepers() {
 		listed[reflect.ValueOf(k).Pointer()]++

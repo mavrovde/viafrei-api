@@ -67,7 +67,7 @@ func TestTheChargingStatusFromTheNewestReportsIsTheTicksStatus(t *testing.T) {
 	fams := []string{"charge_alpha", "charge_zeta", "charge_beta"}
 	now := time.Now()
 	ring := func(at time.Time, id string, slugs bool) []any {
-		return []any{70.0, -30.0, fams, 10000.0, nil, 0.0, int64(50), at, nil, 0.0, nil, false, nil, id, slugs}
+		return []any{70.0, -30.0, fams, 10000.0, nil, 0.0, int64(50), at, nil, 0.0, nil, false, nil, id, slugs, nil}
 	}
 	var statuses, nexts int
 	for _, at := range []time.Time{now.Add(-5 * time.Minute), now.Add(-15 * time.Minute), now, now.Add(-30 * time.Minute)} {

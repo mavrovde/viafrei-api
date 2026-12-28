@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -115,6 +116,42 @@ func (s *Store) RoadSituations(ctx context.Context, p catalogue.RoadPage, famili
 		}
 		return out, s.markCodePlaces(ctx, tx, points)
 	})
+}
+
+// roadHeld tells of a road page ($1 its road_ref_key, $2 its numbers as the
+// location-code list writes them, $3 its Land's two digits, "" for a federal
+// road) whether the list has a point on it (in the Land: whose nearest
+// Gemeinde within $5 metres is of it), whether a message of the families $4 is
+// stored on it, open or ended, and whether the list is loaded at all. The
+// list and the messages are what getRoadFacts knows a road by.
+var roadHeld = named("api_road_held", `
+select exists (
+         select 1 from tmc_locations t
+         where t.cid = 58 and t.tabcd = 1 and t.class = 'P' and t.tcd in (1, 3) and t.geom is not null and t.road_number = any((select $2::text[])::text[])
+           and ((select $3::text) = '' or (select left(n.admin_code, 2) from gazetteer_places n
+                 where n.closed_at is null and n.source_id = '`+catalogue.GazetteerFamily+`' and n.kind = 'city' and n.geom is not null and st_dwithin(n.geom, t.geom, (select $5::float8))
+                 order by n.geom <-> t.geom limit 1) = (select $3::text))),
+       exists (
+         select 1 from road_events e
+         where e.road_number is not null and road_ref_key(e.road_number) = (select $1::text) and e.deleted_at is null and `+messagesGiven("e", "$4::text[]")+`),
+       exists (select 1 from tmc_locations t where t.cid = 58 and t.tabcd = 1)`, "text", "text[]", "text", "text[]", "float8")
+
+// RoadHeld tells whether the road of page p exists, as far as the location-code
+// list and the stored messages of families know it, and whether the list is
+// loaded, without which it cannot be told (features.Pages).
+func (s *Store) RoadHeld(ctx context.Context, p catalogue.RoadPage, families []string) (held, loaded bool, err error) {
+	held, err = ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (bool, error) {
+		var listed, told bool
+		err := runRow(ctx, tx, roadHeld, p.Key, listNumbers(p), p.Land, families, s.reach.PlaceMaxM).Scan(&listed, &told, &loaded)
+		return listed || told, err
+	})
+	return held, loaded, err
+}
+
+// listNumbers are the ways the location-code list writes the road's number:
+// its letter in either case (B96a, B96N).
+func listNumbers(p catalogue.RoadPage) []string {
+	return []string{p.Key, p.Key[:1] + strings.ToLower(p.Key[1:])}
 }
 
 // isSet is a nullable truth: null is false.

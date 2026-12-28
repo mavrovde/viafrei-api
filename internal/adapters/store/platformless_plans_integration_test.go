@@ -346,7 +346,12 @@ union all select '99999999'`)
 union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
 union all select 'none', ''`),
 	// The planted closed station, an open one and none; every family and none.
-	"api_station_closed_at": casesOf(`select n.n, f.f from (select '0000031' n union all select 'none'
+	// The planted Gemeinde the gazetteer lists no more, and none.
+	"api_former_place": casesOf(`select 'vfg-altstadt' union all select 'none'`),
+	// A road the list holds or not, in a Land or in none; every family.
+	"api_road_held": casesOf(`select v.k, array[v.k], v.l, ` + platformlessFamilies + `, 15000::float8
+  from (values ('B51', ''), ('B9999', ''), ('L249', '05')) v(k, l)`),
+	"api_closed_station": casesOf(`select n.n, f.f from (select '0000031' n union all select 'none'
   union all (select s.station_no from public.db_stations s where s.closed_at is null order by s.station_no limit 1)) n
   cross join (values (` + platformlessFamilies + `), ('{}'::text[])) f(f)`),
 	// The planted former addresses, of a closed site and of an open one, and
@@ -667,7 +672,12 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		return pdb.ReaderURL
 	},
 	// A station the register closed.
-	"api_station_closed_at": func(t *testing.T) string {
+	// A Gemeinde the gazetteer lists no more.
+	"api_former_place": func(t *testing.T) string {
+		_, pdb := private(t, closedGemeinde...)
+		return pdb.ReaderURL
+	},
+	"api_closed_station": func(t *testing.T) string {
 		_, pdb := private(t, regStation("0000031", "db_stada", "de:99999:31", "vfc-plan", true)...)
 		return pdb.ReaderURL
 	},

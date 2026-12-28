@@ -56,8 +56,8 @@ type Charging interface {
 	// the record its place's page stands for; "" when it names none.
 	ChargingSiteOfSlug(ctx context.Context, slug string) (string, error)
 	// FormerChargingSite is the site of the given families slug named before
-	// it was retired, the record its place's page stands for, with its
-	// closing time; none when nobody had the slug, or when the site is one
+	// it was retired, or names, the record its place's page stands for, with
+	// its closing time; none when nobody had the slug, or when the site is one
 	// no read of these families may give.
 	FormerChargingSite(ctx context.Context, slug string, families []string) (energy.Former, error)
 	// ChargingSiteContext reads what a charging site's page names beside
@@ -106,6 +106,10 @@ type Places interface {
 	// Place returns the place of one of the given families, or
 	// places.ErrNotFound.
 	Place(ctx context.Context, id string, families, stops []string) (places.Place, error)
+	// FormerPlace returns the Gemeinde a place page slug is stored for that
+	// the gazetteer lists no more, and when it was closed; known is false for
+	// a slug nobody has, and the place has no id when no row of it is held.
+	FormerPlace(ctx context.Context, slug string) (place places.Place, closed *time.Time, known bool, err error)
 	// Places returns the places of the given families and the stops of the
 	// stop families and the motorway places of the roads families that answer
 	// q, best match first, and whether more answer.

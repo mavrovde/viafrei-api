@@ -1,0 +1,66 @@
+//go:build integration
+
+package store_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
+)
+
+// closedGemeinde is a Gemeinde the gazetteer lists no more, twice (its newest
+// row is the later closed one), under a place page slug; and a slug of a key
+// the gazetteer has no row of.
+var closedGemeinde = []string{
+	`insert into public.gazetteer_places (source_id, external_id, kind, name, name_norm, admin_code, geom, closed_at) values
+  ('bkg_gvisys', 'vfg-1', 'city', 'Altstadt', 'altstadt', '99000031', 'SRID=4326;POINT(10.1 53.1)', '2026-01-02T03:04:05Z'),
+  ('bkg_gvisys', 'vfg-2', 'city', 'Altstadt (alt)', 'altstadt alt', '99000031', 'SRID=4326;POINT(10.2 53.2)', '2025-01-02T03:04:05Z')`,
+	`insert into public.place_slugs (ags, slug, name, assigned_at) values ('99000031', 'vfg-altstadt', 'x', now()), ('99000032', 'vfg-nowhere', 'x', now())`,
+}
+
+// TestAPlaceTheGazetteerListsNoMoreIsReadByItsSlug: its newest closed row,
+// with when it was closed; a slug of a key with no row is known and has no
+// place; one nobody has is not known.
+func TestAPlaceTheGazetteerListsNoMoreIsReadByItsSlug(t *testing.T) {
+	st, _ := private(t, closedGemeinde...)
+	p, closed, known, err := st.FormerPlace(bounded(t), "vfg-altstadt")
+	if err != nil || !known || closed == nil || !closed.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) || p.Name != "Altstadt" ||
+		p.Family != places.KreisFamily || p.Slug == nil || *p.Slug != "vfg-altstadt" || p.LastReported == nil || p.Location.Lat < 53 {
+		t.Errorf("%+v closed %v known %v %v", p, closed, known, err)
+	}
+	if p, closed, known, err := st.FormerPlace(bounded(t), "vfg-nowhere"); err != nil || !known || closed != nil || p.ID != "" {
+		t.Errorf("no row: %+v %v %v %v", p, closed, known, err)
+	}
+	if _, _, known, err := st.FormerPlace(bounded(t), "vfg-nobody"); err != nil || known {
+		t.Errorf("nobody's: %v %v", known, err)
+	}
+}
+
+// TestARoadIsHeldByTheListOrByAMessage: a federal road by a point of the
+// list, a Land's road by one in its Land, either by a message stored on it, of
+// a family asked; and without the list nothing is said of a road it would hold.
+func TestARoadIsHeldByTheListOrByAMessage(t *testing.T) {
+	st, pdb := private(t,
+		`insert into public.gazetteer_places (source_id, external_id, kind, name, name_norm, admin_code, geom) values
+  ('bkg_gvisys', 'vfr-1', 'city', 'Dorf', 'dorf', '05990001', 'SRID=4326;POINT(3.1 57.1)')`,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, name, geom) values
+  (58, 1, 990001, 'x', 'P', 1, 3, 'B9901', 'Mitte', 'SRID=4326;POINT(3.1 57.1)'),
+  (58, 1, 990002, 'x', 'P', 1, 3, 'L9902', 'Mitte', 'SRID=4326;POINT(3.1 57.1)')`)
+	ask := func(key, land string, held bool) {
+		t.Helper()
+		got, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: key, Land: land}, []string{"x"})
+		if err != nil || !loaded || got != held {
+			t.Errorf("%s in %q: held %v loaded %v, %v; want %v", key, land, got, loaded, err, held)
+		}
+	}
+	ask("B9901", "", true)
+	ask("B9903", "", false)
+	ask("L9902", "05", true)
+	ask("L9902", "09", false)
+	ownerExec(t, pdb, `delete from public.tmc_locations`)
+	if held, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: "B9901"}, []string{"x"}); err != nil || held || loaded {
+		t.Errorf("no list: held %v loaded %v %v", held, loaded, err)
+	}
+}

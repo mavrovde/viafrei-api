@@ -69,8 +69,8 @@ func TestAClosedStationSaysWhenItClosedToWhoReadItOpen(t *testing.T) {
 	when := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	ask := func(no string, fams []string, closed bool) {
 		t.Helper()
-		at, err := st.StationClosedAt(bounded(t), no, fams)
-		if err != nil || (at != nil) != closed || (closed && !at.Equal(when)) {
+		rec, at, err := st.ClosedStation(bounded(t), no, fams)
+		if err != nil || (at != nil) != closed || (closed && (!at.Equal(when) || rec.StationNo != no || rec.Slug == nil || rec.LastReported == nil || !rec.LastReported.Equal(rec.SeenAt))) {
 			t.Errorf("%s of %v: closed %v, %v; want closed %v", no, fams, at, err, closed)
 		}
 	}

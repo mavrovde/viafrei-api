@@ -3,6 +3,7 @@ package features
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -75,6 +76,9 @@ type OverviewQuery struct {
 	PerPartLimit int
 }
 
+// placeID is a gazetteer id, which is no place page's slug.
+var placeID = regexp.MustCompile(`^[0-9]+$`)
+
 // Overview answers "what is around this place" for key (FR-BRIEF-008): the
 // place is read from the places store, then each asked part from its own
 // store, one after the other in the order of Parts, each under the licence
@@ -100,6 +104,9 @@ func (s *Service) Overview(ctx context.Context, key access.Record, q OverviewQue
 		stops = nil
 	}
 	place, err := s.repos.Places.Place(ctx, q.PlaceID, permitted, stops)
+	if errors.Is(err, places.ErrNotFound) && !placeID.MatchString(q.PlaceID) && gate.Permits(places.KreisFamily) {
+		place, err = s.closedPlace(ctx, q.PlaceID, s.now())
+	}
 	if err != nil {
 		return Overview{}, err
 	}

@@ -372,8 +372,16 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.StationOfSlug(ctx, slug)
 			return err
 		},
-		"StationClosedAt": func(ctx context.Context, s *store.Store) error {
-			_, err := s.StationClosedAt(ctx, "99001", every)
+		"RoadHeld": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.RoadHeld(ctx, catalogue.RoadPage{Key: "B51"}, every)
+			return err
+		},
+		"FormerPlace": func(ctx context.Context, s *store.Store) error {
+			_, _, _, err := s.FormerPlace(ctx, "no-such-place")
+			return err
+		},
+		"ClosedStation": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.ClosedStation(ctx, "99001", every)
 			return err
 		},
 		"Station slugs": func(ctx context.Context, s *store.Store) error {

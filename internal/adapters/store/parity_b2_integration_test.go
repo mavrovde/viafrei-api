@@ -120,7 +120,7 @@ op as (select coalesce((select ` + energy.OperatorKeySQL("operator") + ` from pu
 pt as (` + pt + `),
 t as (select now() t union select max(observed_at) - interval '1 second' from public.charging_point_status
       union select min(observed_at) from public.charging_point_status)
-select pt.lat, pt.lon, v.fs, v.r, v.acc, v.kw, v.l, t.t, v.plug, v.mx, v.op, v.pf, v.terms, pt.id, sl.sl
+select pt.lat, pt.lon, v.fs, v.r, v.acc, v.kw, v.l, t.t, v.plug, v.mx, v.op, v.pf, v.terms, pt.id, sl.sl, null::timestamptz
 from pt, fam, op, t, (values (false), (true)) sl(sl), lateral (values
   (fam.f, 5000::float8, null::text[], 0::float8, 11::bigint, null::text, 0::float8, null::text, false, null::text[]),
   (fam.f, 50000, null, 0, 2, null, 0, null, false, null),

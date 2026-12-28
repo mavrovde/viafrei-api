@@ -22,6 +22,15 @@ type roadSituationsRead struct {
 	rsAt    time.Time
 	rsRoad  catalogue.RoadPage
 	rsReads int
+	// heldErr, unheld and unloaded are what RoadHeld says of a road.
+	heldErr          error
+	unheld, unloaded bool
+	heldAsked        []catalogue.RoadPage
+}
+
+func (f *pagesFake) RoadHeld(_ context.Context, p catalogue.RoadPage, _ []string) (held, loaded bool, err error) {
+	f.heldAsked = append(f.heldAsked, p)
+	return !f.unheld, !f.unloaded, f.heldErr
 }
 
 func (f *pagesFake) RoadSituations(_ context.Context, p catalogue.RoadPage, families []string, at time.Time, limit int) ([]catalogue.RoadSituationRow, error) {

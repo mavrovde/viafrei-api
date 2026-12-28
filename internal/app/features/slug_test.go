@@ -203,13 +203,16 @@ func TestAStationPageIsAskedByItsSlug(t *testing.T) {
 
 // TestTheSlugOfAClosedStationIsGoneOnceItHasBeenClosedLongEnough: a slug
 // whose station's record is not found is gone when the register closed the
-// station longer than pages.gone_after ago, not found up to then and when no
+// station longer than pages.gone_after ago, its last record up to then, and not found when no
 // permitted family holds it closed; a station found, an unknown slug and an
 // id that is no slug never ask, and a failed read surfaces.
 func TestTheSlugOfAClosedStationIsGoneOnceItHasBeenClosedLongEnough(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-002")
 	const after = 14 * 24 * time.Hour
 	page := func(f *trFake, id string) error {
+		f.readAt, f.staleAfter = &now, time.Hour
+		f.closedRec = f.record
+		f.closedRec.LastReported = &now
 		s := features.New(features.Repositories{Register: f, Transit: f},
 			features.Settings{Language: "en", AlertsRead: 12, PageLiftLimit: 500, PageBoardLimit: 1000, GoneAfter: after}, func() time.Time { return now })
 		_, err := s.StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: id, Departures: 10})
@@ -221,9 +224,9 @@ func TestTheSlugOfAClosedStationIsGoneOnceItHasBeenClosedLongEnough(t *testing.T
 		want   error
 	}{
 		"longer":             {ago(after + time.Second), transit.ErrGone},
-		"exactly as long":    {ago(after), transit.ErrNotFound},
-		"a week":             {ago(7 * 24 * time.Hour), transit.ErrNotFound},
-		"later than now":     {ago(-time.Hour), transit.ErrNotFound},
+		"exactly as long":    {ago(after), nil},
+		"a week":             {ago(7 * 24 * time.Hour), nil},
+		"later than now":     {ago(-time.Hour), nil},
 		"open, or not given": {nil, transit.ErrNotFound},
 	} {
 		f := koeln()

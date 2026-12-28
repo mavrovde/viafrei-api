@@ -80,8 +80,8 @@ func (f *nbFake) StationRecord(context.Context, string, []string) (transit.Stati
 	return transit.StationRecord{}, nil
 }
 
-func (f *nbFake) StationClosedAt(context.Context, string, []string) (*time.Time, error) {
-	return nil, nil //nolint:nilnil // no station is closed
+func (f *nbFake) ClosedStation(context.Context, string, []string) (transit.StationRecord, *time.Time, error) {
+	return transit.StationRecord{}, nil, nil // no station is closed
 }
 
 func (f *nbFake) StationOfSlug(context.Context, string) (string, error) {

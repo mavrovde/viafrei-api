@@ -627,7 +627,7 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		gateViolations.Add(1)
 		s.log.ErrorContext(ctx, "licence gate post-check aborted an answer", "requestId", RequestIDFrom(ctx), "error", err)
 		return newProblem(ctx, SlugInternal, "An unexpected fault occurred; quote the request id.", 0)
-	case errors.Is(err, features.ErrUnsure):
+	case errors.Is(err, features.ErrUnsure), errors.Is(err, roads.ErrNoRegister):
 		return newProblem(ctx, SlugNotReady, "The address is known, but its source is not up to date: whether the page has ended cannot be told now.", max(1, int(s.cfg.Pages.UnsureRetry.Seconds())))
 	case errors.Is(err, places.ErrGone):
 		return newProblem(ctx, SlugGone, "The place of this page no longer exists.", 0)

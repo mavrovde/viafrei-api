@@ -58,6 +58,9 @@ func (s *Store) Road(ctx context.Context, ref string) (roads.Road, error) {
 		if r, ok := roadOfShapes(shapes, ref); ok {
 			return r, nil
 		}
+		if len(shapes) == 0 { // not loaded: that says of no road that it is unknown
+			return roads.Road{}, roads.ErrNoRegister
+		}
 		return roads.Road{}, roads.ErrUnknownRoad
 	}
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Road, error) {

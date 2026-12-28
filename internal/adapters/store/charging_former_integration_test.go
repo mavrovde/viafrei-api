@@ -41,7 +41,7 @@ from unnest(array['open', 'closed', 'withdrawn', 'moved', 'private', 'private-op
 	ask := func(slug string, fams []string, id string, closed bool) {
 		t.Helper()
 		v, err := st.FormerChargingSite(bounded(t), slug, fams)
-		if err != nil || v.ID != id || (v.ClosedAt != nil) != closed || (closed && !v.ClosedAt.Equal(when)) {
+		if err != nil || v.ID != id || (v.Family == "") != (id == "") || (v.ClosedAt != nil) != closed || (closed && !v.ClosedAt.Equal(when)) {
 			t.Errorf("%q of %v names %+v, %v; want %q, closed %v", slug, fams, v, err, id, closed)
 		}
 	}
@@ -49,8 +49,14 @@ from unnest(array['open', 'closed', 'withdrawn', 'moved', 'private', 'private-op
 	ask("vf-old-closed", both, fam+":closed", true)
 	ask("vf-old-withdrawn", both, fam+":withdrawn", true)
 	ask("vf-old-moved", both, fam+":moved-new", true)
-	for _, slug := range []string{"vf-old-private", "vf-old-private-open", "vf-old-secret", "vf-old-held", "vf-old-deleted", "vf-new", "vf-nobody", "a:b"} {
+	for _, slug := range []string{"vf-old-private", "vf-old-private-open", "vf-old-secret", "vf-old-held", "vf-nobody", "a:b"} {
 		ask(slug, both, "", false)
+	}
+	// A present slug names its site too; one whose site is held no more, its
+	// source and when the address ended.
+	ask("vf-new", both, fam+":open", false)
+	if v, err := st.FormerChargingSite(bounded(t), "vf-old-deleted", both); err != nil || v.ID != "" || v.Family != fam || v.ClosedAt == nil || v.LastSlug != nil {
+		t.Errorf("a site held no more: %+v %v", v, err)
 	}
 	ask("vf-old-open", []string{ruled}, "", false)
 	ask("vf-old-closed", nil, "", false)
@@ -62,6 +68,22 @@ from unnest(array['open', 'closed', 'withdrawn', 'moved', 'private', 'private-op
 	sites, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{SiteID: fam + ":open", Access: energy.FilterAll, Limit: 1, PageSlugs: true}, both, time.Now())
 	if err != nil || len(sites) != 1 || sites[0].Slug == nil || *sites[0].Slug != "vf-new" {
 		t.Errorf("the site: %+v %v", sites, err)
+	}
+	// A closed site is read with its last facts only by who asks for one
+	// closed since then; its last address is the newest it had.
+	one := energy.Query{SiteID: fam + ":closed", Access: energy.FilterAll, Limit: 1, PageSlugs: true}
+	for since, n := range map[time.Time]int{{}: 0, when: 1, when.Add(-time.Hour): 1, when.Add(time.Second): 0} {
+		one.ClosedSince = since
+		sites, _, _, _, err := st.ChargingNear(bounded(t), one, both, time.Now())
+		if err != nil || len(sites) != n || (n == 1 && (sites[0].LastReported == nil || sites[0].Slug != nil)) {
+			t.Errorf("closed since %v: %+v %v, want %d", since, sites, err, n)
+		}
+	}
+	ownerExec(t, pdb, `insert into public.energy_page_slug_history (kind, slug, source_feed, item_id, retired_at) values ('charging', 'vf-older-closed', 'vf_retired', 'closed', now() - interval '9 days')`)
+	for _, slug := range []string{"vf-old-closed", "vf-older-closed"} {
+		if v, err := st.FormerChargingSite(bounded(t), slug, both); err != nil || v.LastSlug == nil || *v.LastSlug != "vf-old-closed" {
+			t.Errorf("the last address of %s: %+v %v", slug, v, err)
+		}
 	}
 	ownerExec(t, pdb, `update public.charging_sites set closed_at = null where source_feed = 'vf_retired' and site_id = 'closed'`)
 	ask("vf-old-closed", both, fam+":closed", false)

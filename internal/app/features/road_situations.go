@@ -82,6 +82,9 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 		slices.Sort(contributed)
 		return out, slices.Compact(contributed), nil
 	})
+	if err == nil && len(a.Items) == 0 {
+		err = s.roadExists(ctx, key, p)
+	}
 	if err != nil {
 		return RoadSituationsAnswer{}, err
 	}
@@ -95,4 +98,23 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 	meta.At = at
 	a.Meta = meta
 	return a, nil
+}
+
+// roadExists tells, for a road nothing is on now, whether there is such a road
+// at all, by the list and the stored messages its facts are read from:
+// roads.ErrUnknownRoad when neither names it, ErrUnsure while the list is not
+// loaded. A key that may not read the list is not told.
+func (s *Service) roadExists(ctx context.Context, key access.Record, p catalogue.RoadPage) error {
+	reg, gate, err := s.gate(ctx, key)
+	if err != nil || !gate.Permits(catalogue.ExitRegisterFamily) {
+		return err
+	}
+	held, loaded, err := s.repos.Pages.RoadHeld(ctx, p, p.Families(access.Answering(reg, "roads")))
+	switch {
+	case err != nil || held:
+		return err
+	case !loaded:
+		return ErrUnsure
+	}
+	return roads.ErrUnknownRoad
 }

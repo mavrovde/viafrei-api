@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -205,7 +206,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 		// there are more), then their points. A failed query surfaces through
 		// CollectRows.
 		res, _ := run(ctx, tx, chargingNear, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
-			connector, f.MaxKw, opKey, pointFiltered, terms, q.SiteID, q.PageSlugs)
+			connector, f.MaxKw, opKey, pointFiltered, terms, q.SiteID, q.PageSlugs, sinceOrNil(q.ClosedSince))
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (row, error) {
 			var (
 				v                       row
@@ -222,7 +223,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
 				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total,
-				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated, &fee, &prices)
+				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated, &fee, &prices, &v.site.LastReported)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
 				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs, Terms: held, TermsSaid: said, FurtherFee: fee, Prices: energy.PricesOf(prices)}
@@ -256,6 +257,14 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 		next = &t
 	}
 	return sites, more, next, inRadius, err
+}
+
+// sinceOrNil is t for a statement, null when it is not set.
+func sinceOrNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 // ChargingSiteOfSlug is the id of the charging site a page slug names
@@ -905,7 +914,8 @@ func scanParkingSite(r pgx.CollectableRow, before ...any) (v parking.Site, liste
 // the place search names it and the catalogue lists it; place slugs are
 // never renamed, so there is no former one to follow.
 var placeByID = named("api_place_by_id", `
-select g.id::text, g.name, `+placeKind+`, st_y(st_pointonsurface(g.geom::geometry)), st_x(st_pointonsurface(g.geom::geometry)), g.source_id
+select g.id::text, g.name, `+placeKind+`, st_y(st_pointonsurface(g.geom::geometry)), st_x(st_pointonsurface(g.geom::geometry)), g.source_id,
+       (select s.slug from place_slugs s where s.ags = g.admin_code and `+keyedGemeinde+` and g.part_type is null)
 from gazetteer_places g
 where g.id = coalesce((select case when $1::text ~ '^[0-9]{1,18}$' then $1::text::bigint end),
                       (select g.id from place_slugs s join gazetteer_places g on g.admin_code = s.ags
@@ -924,7 +934,7 @@ func (s *Store) Place(ctx context.Context, id string, families, stops []string) 
 				v    places.Place
 				kind string
 			)
-			err := r.Scan(&v.ID, &v.Name, &kind, &v.Location.Lat, &v.Location.Lon, &v.Family)
+			err := r.Scan(&v.ID, &v.Name, &kind, &v.Location.Lat, &v.Location.Lon, &v.Family, &v.Slug)
 			v.Kind = places.MapKind(kind)
 			return v, err
 		})
@@ -940,6 +950,46 @@ func (s *Store) Place(ctx context.Context, id string, families, stops []string) 
 	return out, err
 }
 
+// formerPlace is the Gemeinde the place page slug $1 is stored for when the
+// gazetteer lists it no more: its newest closed row, and when it was closed;
+// a row of nulls when the gazetteer has none at all. Asked only once
+// placeByID found no open one.
+var formerPlace = named("api_former_place", `
+select g.id::text, g.name, `+placeKind+`, st_y(st_pointonsurface(g.geom::geometry)), st_x(st_pointonsurface(g.geom::geometry)), g.source_id, s.slug,
+       g.closed_at, g.last_seen_at
+from place_slugs s
+left join lateral (
+  select o.id, o.name, o.kind, o.geom, o.source_id, o.closed_at, o.last_seen_at from gazetteer_places o
+  where o.admin_code = s.ags and o.source_id = '`+places.KreisFamily+`' and o.kind = 'city' and o.part_type is null
+    and o.closed_at is not null and o.geom is not null
+  order by o.closed_at desc, o.id
+  limit 1) g on true
+where s.slug = $1::text`, "text")
+
+// FormerPlace reads the Gemeinde a place page slug is stored for that the
+// gazetteer lists no more, with when it was closed (features.Places); known
+// is false for a slug nobody has, and the place has no id when the gazetteer
+// holds no row of it.
+func (s *Store) FormerPlace(ctx context.Context, slug string) (place places.Place, closed *time.Time, known bool, err error) {
+	place, err = ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (places.Place, error) {
+		var (
+			v                      places.Place
+			id, name, kind, family *string
+			lat, lon               *float64
+		)
+		err := runRow(ctx, tx, formerPlace, slug).Scan(&id, &name, &kind, &lat, &lon, &family, &v.Slug, &closed, &v.LastReported)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return v, nil // a slug nobody has: an answer
+		}
+		known = err == nil
+		if id != nil {
+			v.ID, v.Name, v.Kind, v.Location, v.Family = *id, *name, places.MapKind(*kind), geo.Point{Lat: *lat, Lon: *lon}, *family
+		}
+		return v, err
+	})
+	return place, closed, known, err
+}
+
 // threshold reads a family's stale_after_s: NULL is a family with no fixed
 // interval, never stale.
 func threshold(staleAfterS *int64) (time.Duration, bool) {
@@ -951,8 +1001,9 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 
 // chargingNear is the statement of ChargingNear, one for every key and
 // shape (#337): the sites within the radius ($4) of the position ($1, $2),
-// or, when $14 names a site, that one site; with $15 each kept site carries
-// its place's page slug.
+// or, when $14 names a site, that one site, also one closed since $16 (null:
+// an open one alone), with when its source last reported it; with $15 each
+// kept site carries its place's page slug.
 //
 // The sites kept are those the site's nearest walk keeps (site 2.6.39):
 // nearest first by the walk's own measure, the geography distance operator
@@ -1009,7 +1060,7 @@ ring as materialized (
 near as (
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, (select h.g from here h)))::int dist,
          k.d
@@ -1022,11 +1073,11 @@ near as (
   union all
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, here.g))::int dist,
          c.geom <-> here.g d
-  from ` + chargingSiteRows + ` c, here
+  from ` + chargingSitesWhen("(s.closed_at is null or s.closed_at >= $16)") + ` c, here
   where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
     and $14::text <> '' and c.source_feed = split_part($14::text, ':', 1) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)
     and c.site_id = $14 and $4 >= 0
@@ -1035,7 +1086,7 @@ near as (
   fetch first $7 rows with ties)),
 sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
-         n.street, n.house_number, n.postcode, n.city, n.source_version, n.geom,
+         n.street, n.house_number, n.postcode, n.city, n.source_version, n.geom, n.last_reported,
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
   from near n
   order by rn
@@ -1055,14 +1106,14 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types,
-       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at, coalesce(p.further_fee, false), p.prices
+       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at, coalesce(p.further_fee, false), p.prices, s.last_reported
 from sites s
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
 ` + chargeStatus + `
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	types := []string{"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
-		"timestamptz", "text", "float8", "text", "bool", "text[]", "text", "bool"}
+		"timestamptz", "text", "float8", "text", "bool", "text[]", "text", "bool", "timestamptz"}
 	return named("api_charging_near", opaqued(familiesOnce(q), types...), types...)
 }
 
@@ -1070,13 +1121,21 @@ order by s.rn = $7, s.dist, s.site_id, p.point_id`
 // closed, with a position, and not withheld (a confidentiality other than
 // noRestriction, or a private access). The site's id is its family and the
 // provider's id, joined by a colon.
-const chargingSiteRows = `(
+var chargingSiteRows = chargingSitesWhen("s.closed_at is null")
+
+// chargingSitesWhen are the charging sites a read may list with listed, the
+// condition on a site s's closing, in the place of not closed;
+// last_reported is when the source last listed one it lists no more.
+func chargingSitesWhen(listed string) string {
+	return `(
   select s.source_feed || ':' || s.site_id site_id, s.source_feed, s.site_id origin_key, s.name, s.operator operator_name,
          case when s.access_private then 'restricted' else 'public' end access, s.geom,
-         s.street, s.house_number, s.postcode, s.city, s.source_version
+         s.street, s.house_number, s.postcode, s.city, s.source_version,
+         case when s.closed_at is not null then s.last_seen_at end last_reported
   from charging_sites s
-  where s.deleted_at is null and s.closed_at is null and s.geom is not null
+  where s.deleted_at is null and ` + listed + ` and s.geom is not null
     and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)`
+}
 
 // furtherFee is whether a charge point's source publishes a fee above zero beside
 // its price per kWh: one a minute, one a charging session, or one for the time
@@ -1160,20 +1219,34 @@ select f.source_feed, coalesce((select `+chargingPlaceRecord("s.source_feed", "s
                                   from charging_sites s where s.source_feed = f.source_feed and s.site_id = f.item_id), f.item_id)
 from found f`, "text", "text")
 
-// chargingSlugFormer is the record the retired charging page slug $1 named
-// (one primary-key read of the slug history, then of its site): its place's
-// record, as chargingSlugOwner answers it, and when the site was closed. A
-// site the reads of the families $2 would not give open, by its source's rule
-// or its own terms (chargingSiteRows), is no row, as a slug nobody had.
+// chargingSlugFormer is what the charging page slug $1 named or still names,
+// one primary-key read each of the slug history and of the present slugs,
+// then of its site: its place's record, as chargingSlugOwner answers it, its
+// source, since when it is closed, and the last address of a closed one. A
+// site whose row is missing has no record, and its closing is when the
+// address ended. A site the reads of the families $2 would not give open, by
+// its source's rule or its own terms (chargingSiteRows), is no row, as a slug
+// nobody had.
 var chargingSlugFormer = named("api_charging_slug_former", `
-select s.source_feed || ':' || `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`, coalesce(s.closed_at, s.deleted_at)
-from energy_page_slug_history h
-join charging_sites s on s.source_feed = h.source_feed and s.site_id = h.item_id
-where h.kind = 'charging' and h.slug = $1::text
-  and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true
-  and s.source_feed = any((select $2::text[])::text[]) and `+sourceRuled("s.source_feed"), "text", "text[]")
+with asked as (
+  select h.source_feed, h.item_id, h.retired_at since, 1 rank from energy_page_slug_history h where h.kind = 'charging' and h.slug = $1::text
+  union all
+  select c.source_feed, c.item_id, c.assigned_at, 0 from energy_page_slugs c where c.kind = 'charging' and c.slug = $1::text)
+select coalesce(s.source_feed || ':' || `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`, ''), a.source_feed,
+       coalesce(s.closed_at, s.deleted_at, case when s.site_id is null then a.since end),
+       case when s.closed_at is not null then coalesce(
+         (select c.slug from energy_page_slugs c where c.kind = 'charging' and c.source_feed = a.source_feed and c.item_id = a.item_id),
+         (select l.slug from energy_page_slug_history l where l.kind = 'charging' and l.source_feed = a.source_feed and l.item_id = a.item_id
+           order by l.retired_at desc, l.slug limit 1)) end
+from asked a
+left join charging_sites s on s.source_feed = a.source_feed and s.site_id = a.item_id
+where (s.site_id is null or coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)
+  and a.source_feed = any((select $2::text[])::text[]) and `+sourceRuled("a.source_feed")+`
+order by a.rank
+limit 1`, "text", "text[]")
 
-// FormerChargingSite is the charging site slug named before it was retired
+// FormerChargingSite is the charging site slug named or still names, closed
+// or not
 // (features.Charging, chargingSlugFormer).
 func (s *Store) FormerChargingSite(ctx context.Context, slug string, families []string) (energy.Former, error) {
 	if !energy.IsPageSlug(slug) {
@@ -1181,7 +1254,7 @@ func (s *Store) FormerChargingSite(ctx context.Context, slug string, families []
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (energy.Former, error) {
 		var v energy.Former
-		err := runRow(ctx, tx, chargingSlugFormer, slug, families).Scan(&v.ID, &v.ClosedAt)
+		err := runRow(ctx, tx, chargingSlugFormer, slug, families).Scan(&v.ID, &v.Family, &v.ClosedAt, &v.LastSlug)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = nil // a slug nobody had, or not theirs to know: an answer
 		}

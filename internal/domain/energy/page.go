@@ -14,12 +14,15 @@ var ErrNotFound = errors.New("energy: no such station or site")
 // held and has closed for longer than pages.gone_after.
 var ErrGone = errors.New("energy: the charging site is closed")
 
-// Former is the charging site a page slug named before it was retired: its
-// id, "" for a slug nobody had and for a site that is not the asker's to
-// know, and when it was closed, nil while it is open.
+// Former is what a charging page slug named, or names: the site's id, ""
+// when its row is missing; its source, "" for a slug nobody had and for a site
+// that is not the asker's to know; when it was closed, nil while it is open;
+// and the last page slug of a closed one, nil else.
 type Former struct {
 	ID       string
+	Family   string
 	ClosedAt *time.Time
+	LastSlug *string
 }
 
 // Address is a station's published postal address; each part nil when not

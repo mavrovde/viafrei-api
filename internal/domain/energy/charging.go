@@ -346,4 +346,7 @@ type Query struct {
 	// alone (the scope site), a read of its own, so no other key's read
 	// pays for it.
 	PageSlugs bool
+	// ClosedSince lets the one site of SiteID also be one closed at or after
+	// it, with its last facts (Site.LastReported); zero: an open one alone.
+	ClosedSince time.Time
 }

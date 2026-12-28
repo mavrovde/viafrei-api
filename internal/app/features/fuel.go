@@ -29,6 +29,10 @@ type Fuel interface {
 	// FuelStationOfSlug is the id of the filling station a page slug
 	// names; "" when it names none.
 	FuelStationOfSlug(ctx context.Context, slug string) (string, error)
+	// FormerFuelStation is what a fuel page slug named before, or still
+	// names, as far as one of the given families holds it: whether it ended
+	// and an open station's present slug, no datum of the station.
+	FormerFuelStation(ctx context.Context, slug string, families []string) (energy.Former, error)
 	// FuelCoverage reads what the given families hold around q's position
 	// (energy.FuelCoverage), its fresh window ending at now.
 	FuelCoverage(ctx context.Context, q energy.FuelQuery, families []string, now time.Time) (energy.FuelCoverage, error)
@@ -142,8 +146,10 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 // FuelStation answers one filling station by its id for key (the site's
 // station page and its price block), with its page slug. An id no station
 // carries that is a page slug answers the station the slug names
-// (FuelStationOfSlug), with its current slug. A family the key may not read
-// makes it not found, never a partial answer.
+// (FuelStationOfSlug), with its current slug. A slug its page had before
+// answers the present slug alone, with no ID and no datum of the station
+// (formerFuel). A family the key may not read makes it not found, never a
+// partial answer.
 func (s *Service) FuelStation(ctx context.Context, key access.Record, id string, held time.Duration) (energy.FuelStationPage, Answer[struct{}], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -159,7 +165,8 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 	}
 	now := s.now()
 	st, err := s.repos.Fuel.FuelStation(ctx, id, permitted, now, held)
-	if errors.Is(err, energy.ErrNotFound) && energy.IsPageSlug(id) {
+	bySlug := errors.Is(err, energy.ErrNotFound) && energy.IsPageSlug(id)
+	if bySlug {
 		var owner string
 		if owner, err = s.repos.Fuel.FuelStationOfSlug(ctx, id); err == nil {
 			err = energy.ErrNotFound
@@ -168,15 +175,20 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 			}
 		}
 	}
+	if err == nil {
+		var slugs map[string]string
+		if slugs, err = s.repos.Fuel.FuelSlugs(ctx, []string{st.ID}); err != nil {
+			return energy.FuelStationPage{}, Answer[struct{}]{}, err
+		}
+		if v, ok := slugs[st.ID]; ok {
+			st.Slug = &v
+		}
+	}
+	if bySlug && (errors.Is(err, energy.ErrNotFound) || err == nil && (st.Slug == nil || *st.Slug != id)) {
+		st, err = s.formerFuel(ctx, id, permitted, now, st, err)
+	}
 	if err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
-	}
-	slugs, err := s.repos.Fuel.FuelSlugs(ctx, []string{st.ID})
-	if err != nil {
-		return energy.FuelStationPage{}, Answer[struct{}]{}, err
-	}
-	if v, ok := slugs[st.ID]; ok {
-		st.Slug = &v
 	}
 	if err := gate.Check([]string{st.Family}); err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
@@ -186,6 +198,28 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
 	}
 	return st, Answer[struct{}]{Families: fams, At: now}, nil
+}
+
+// formerFuel is what the fuel page slug answers that is no present address:
+// the present slug alone when it was one (data-steward ruling 2026-12-28),
+// else why its page has ended (ended), or energy.ErrNotFound when its station
+// has no page now. A slug that never was an address stays what it was
+// answered as: st, notFound.
+func (s *Service) formerFuel(ctx context.Context, slug string, families []string, now time.Time, st energy.FuelStationPage, notFound error) (energy.FuelStationPage, error) {
+	past, err := s.repos.Fuel.FormerFuelStation(ctx, slug, families)
+	switch {
+	case err != nil:
+		return energy.FuelStationPage{}, err
+	case past.ID == "":
+		return st, notFound
+	case past.Family == "":
+		return energy.FuelStationPage{}, ErrUnsure // its row is missing: a station is withdrawn, never deleted
+	case past.ClosedAt != nil:
+		return energy.FuelStationPage{}, s.ended(ctx, past.Family, false, *past.ClosedAt, now, energy.ErrGone)
+	case past.LastSlug == nil || *past.LastSlug == slug:
+		return energy.FuelStationPage{}, energy.ErrNotFound
+	}
+	return energy.FuelStationPage{FuelStation: energy.FuelStation{Family: past.Family, Slug: past.LastSlug}}, nil
 }
 
 // ChargingSite answers one charging site by its id for key, with its points

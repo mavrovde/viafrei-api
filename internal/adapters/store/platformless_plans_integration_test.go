@@ -342,6 +342,10 @@ union all select '99999999'`)
 		}
 		return out
 	},
+	// The planted former address, a present one and none; the station's family
+	// and none.
+	"api_fuel_slug_former": casesOf(`select s.s, f.f from (values ('vff-old'), ('vff-now'), ('none')) s(s)
+  cross join (values ('{vff_feed}'::text[]), ('{}'::text[])) f(f)`),
 	"api_fuel_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'fuel' order by c.slug limit 3)
 union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
 union all select 'none', ''`),
@@ -682,6 +686,10 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		return pdb.ReaderURL
 	},
 	// Former addresses of a closed charging site and of an open one.
+	"api_fuel_slug_former": func(t *testing.T) string {
+		_, pdb := private(t, formerFuel...)
+		return pdb.ReaderURL
+	},
 	"api_charging_slug_former": func(t *testing.T) string {
 		_, pdb := private(t,
 			`insert into public.charging_sites (source_feed, site_id, name, geom, closed_at) values

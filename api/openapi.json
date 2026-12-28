@@ -9161,77 +9161,78 @@
         ],
         "type": "object"
       },
-      "FuelStationData": {
-        "additionalProperties": false,
-        "properties": {
-          "address": {
-            "$ref": "#/components/schemas/PostalAddress"
-          },
-          "aroundTheClock": {
-            "description": "True when the provider flags the station as open around the clock.",
-            "type": "boolean"
-          },
-          "brand": {
-            "description": "The brand; null when not published.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "location": {
-            "$ref": "#/components/schemas/Position"
-          },
-          "name": {
-            "description": "The station's name; null when not published.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "openingState": {
-            "description": "open, closed or unknown now, read from the published opening hours: unknown when there are none or they cannot be read. Open enumeration.",
-            "type": "string"
-          },
-          "prices": {
-            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
-            "items": {
-              "$ref": "#/components/schemas/FuelPrice"
-            },
-            "type": "array"
-          },
-          "slug": {
-            "description": "The station's page slug, the key the site's page of the station is addressed by; null when none is assigned.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sourceFamily": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "brand",
-          "address",
-          "location",
-          "openingState",
-          "aroundTheClock",
-          "prices",
-          "sourceFamily",
-          "slug"
-        ],
-        "type": "object"
-      },
       "FuelStationEnvelope": {
         "additionalProperties": false,
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/FuelStationData"
+            "additionalProperties": false,
+            "description": "The station; null when it was asked by an address its page had before: such an answer names the present address in meta.page and gives no datum of the station.",
+            "properties": {
+              "address": {
+                "$ref": "#/components/schemas/PostalAddress"
+              },
+              "aroundTheClock": {
+                "description": "True when the provider flags the station as open around the clock.",
+                "type": "boolean"
+              },
+              "brand": {
+                "description": "The brand; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "location": {
+                "$ref": "#/components/schemas/Position"
+              },
+              "name": {
+                "description": "The station's name; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openingState": {
+                "description": "open, closed or unknown now, read from the published opening hours: unknown when there are none or they cannot be read. Open enumeration.",
+                "type": "string"
+              },
+              "prices": {
+                "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
+                "items": {
+                  "$ref": "#/components/schemas/FuelPrice"
+                },
+                "type": "array"
+              },
+              "slug": {
+                "description": "The station's page slug, the key the site's page of the station is addressed by; null when none is assigned.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceFamily": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "brand",
+              "address",
+              "location",
+              "openingState",
+              "aroundTheClock",
+              "prices",
+              "sourceFamily",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "links": {
             "$ref": "#/components/schemas/Links"
@@ -34135,16 +34136,16 @@
     },
     "/v1/fuel-options/{fuelId}": {
       "get": {
-        "description": "One filling station by its id or its page slug (meta.page says whether that is its page's present address): its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy.",
+        "description": "One filling station by its id or its page slug (meta.page says whether that is its page's present address): its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A page slug the station had before answers the present one alone (meta.page moved, data null); one whose station is withdrawn for good is gone. A withdrawn station asked by its id, or one of a source family the key may not read, is not found. Needs the scope energy.",
         "operationId": "getFuelStation",
         "parameters": [
           {
-            "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug no station carries is not found.",
+            "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug the station's page had before answers the present slug in meta.page alone, with data null. A slug no station's page ever had is not found.",
             "in": "path",
             "name": "fuelId",
             "required": true,
             "schema": {
-              "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug no station carries is not found.",
+              "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug the station's page had before answers the present slug in meta.page alone, with data null. A slug no station's page ever had is not found.",
               "examples": [
                 "tk-000001"
               ],
@@ -34342,6 +34343,24 @@
               }
             }
           },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The page slug of a filling station that is withdrawn for longer than the service waits, 14 days by default (gone).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
           "429": {
             "content": {
               "application/problem+json": {
@@ -34374,7 +34393,7 @@
                 }
               }
             },
-            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age. Also when the address is known but its object is missing while its source is stale or not loaded (not-ready): whether the page has ended cannot be told then, so it is neither 404 nor 410; Retry-After is pages.unsure_retry.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"

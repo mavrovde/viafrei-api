@@ -18,6 +18,11 @@ var ErrGone = errors.New("energy: the charging site is closed")
 // when its row is missing; its source, "" for a slug nobody had and for a site
 // that is not the asker's to know; when it was closed, nil while it is open;
 // and the last page slug of a closed one, nil else.
+//
+// Of a fuel page slug (FormerFuelStation) ID is "" for a slug nobody had or
+// that is not the asker's to know, Family is "" when the station's row is
+// missing, and LastSlug is the present page slug of an open one: nothing else
+// of the station leaves the read.
 type Former struct {
 	ID       string
 	Family   string

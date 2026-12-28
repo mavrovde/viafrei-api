@@ -88,6 +88,45 @@ func (s *Store) FuelStationOfSlug(ctx context.Context, slug string) (string, err
 	return ids[0], nil
 }
 
+// fuelSlugFormer is what the fuel page slug $1 named or names: the station's
+// id and source, when it was withdrawn, and an open one's present page slug,
+// nil without a page. It is the only statement that reads the earlier fuel
+// addresses, one row by the table's primary key (kind, slug), and it gives no
+// datum of the station (data-steward ruling 2026-12-28). A station of no
+// family of $2, by its source's rule (ruledFamilies), is no row, as a slug
+// nobody had; so is one whose row is missing when no family may be shown.
+var fuelSlugFormer = named("api_fuel_slug_former", `
+with fam as (`+ruledFamilies("(select $2::text[])")+`),
+asked as (
+  select h.item_id, 1 rank from energy_page_slug_history h where h.kind = 'fuel' and h.slug = $1::text
+  union all
+  select c.item_id, 0 from energy_page_slugs c where c.kind = 'fuel' and c.source_feed = '' and c.slug = $1::text)
+select a.item_id, coalesce(f.source_feed, f.source, ''), f.deleted_at,
+       case when f.deleted_at is null and f.geom is not null then
+         (select c.slug from energy_page_slugs c where c.kind = 'fuel' and c.source_feed = '' and c.item_id = f.id) end
+from asked a
+cross join fam
+left join fuel_stations f on f.id = a.item_id
+where case when f.id is null then cardinality(fam.f) > 0 else coalesce(f.source_feed, f.source) = any(fam.f) end
+order by a.rank
+limit 1`, "text", "text[]")
+
+// FormerFuelStation is what the fuel page slug named or still names
+// (features.Fuel, fuelSlugFormer).
+func (s *Store) FormerFuelStation(ctx context.Context, slug string, families []string) (energy.Former, error) {
+	if !energy.IsPageSlug(slug) {
+		return energy.Former{}, nil
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (energy.Former, error) {
+		var v energy.Former
+		err := runRow(ctx, tx, fuelSlugFormer, slug, families).Scan(&v.ID, &v.Family, &v.ClosedAt, &v.LastSlug)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = nil // a slug nobody had, or not theirs to know: an answer
+		}
+		return v, err
+	})
+}
+
 // FuelSlugs reads the page slugs of the filling stations ids; a station
 // with none is not in the map.
 func (s *Store) FuelSlugs(ctx context.Context, ids []string) (map[string]string, error) {

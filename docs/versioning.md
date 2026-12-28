@@ -58,6 +58,7 @@ and in the table below, and the changelog names it.
 | `id` of such a situation and of `strategies[]`: a new form, `recommendation:` and a digest (2.27.0) | The old id carried the source's internal name. An id is opaque and stays the same as long as the message does; `GET /v1/road-situations/{situationId}` reads the new form and still reads the old one. |
 | `kind` in `meta.around.roadContext` of `GET /v1/parking-options`: the new values `motorhome_parking` and `bike_parking` (2.27.0) | Cities publish lists of motorhome places and bicycle stands. The enumeration is open: a client that shows coach places and bays alone must choose them by `kind`, and can say any other by its `kindName`. |
 | `publishedSeenAt` and `lastReadAt` of a city's entry may differ (2.27.0) | `lastReadAt` is the last successful check of the source, also when it answered that nothing had changed; it stood still then, which made a list that is checked daily look forgotten. `publishedSeenAt` keeps its old value. |
+| `data` became nullable in `GET /v1/fuel-options/{fuelId}` | An address that a filling station's page had before was answered 404, as if it had never been one. It is now answered with the present address in `meta.page` (`state` `moved`), and `data` is null, because only the address may be given for it. Every id and every present address is answered as before. A client that asks by an old address must read `meta.page.slug`. |
 
 ## Deprecation and sunset
 

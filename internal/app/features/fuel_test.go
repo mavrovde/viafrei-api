@@ -39,6 +39,14 @@ type fuFake struct {
 	owners   map[string]string
 	ownerErr error
 	asked    []string
+	former   map[string]energy.Former
+	formErr  error
+	formFams []string
+}
+
+func (f *fuFake) FormerFuelStation(_ context.Context, slug string, fams []string) (energy.Former, error) {
+	f.formFams = fams
+	return f.former[slug], f.formErr
 }
 
 func (f *fuFake) FuelStationOfSlug(_ context.Context, slug string) (string, error) {

@@ -137,6 +137,7 @@ type Position struct {
 const schemaPrefix = "#/components/schemas/"
 
 var nullableObjects = []struct{ schema, member string }{
+	{"FuelStationEnvelope", "data"},
 	{"ChargePoint", "availability"},
 	{"LorryOutlookData", "now"},
 	{"BoardChoices", "dropped"},

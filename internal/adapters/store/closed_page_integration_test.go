@@ -48,7 +48,7 @@ func TestARoadIsHeldByTheListOrByAMessage(t *testing.T) {
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, name, geom) values
   (58, 1, 990001, '22.0', 'P', 1, 3, 'B9901', 'Mitte', 'SRID=4326;POINT(3.1 57.1)'),
   (58, 1, 990002, '22.0', 'P', 1, 3, 'L9902', 'Mitte', 'SRID=4326;POINT(3.1 57.1)')`)
-	families := []string{"traffic_bw"}
+	families := []string{"roadworks_nlstbv"}
 	ask := func(key, land string, held bool) {
 		t.Helper()
 		got, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: key, Land: land}, families)
@@ -62,7 +62,7 @@ func TestARoadIsHeldByTheListOrByAMessage(t *testing.T) {
 	ask("L9902", "09", false)
 	// By a stored message alone, also one that is over, of a family asked.
 	ownerExec(t, pdb, `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, source_feed, first_seen_at, updated_at, last_seen_at, closed_at)
-  values ('traffic_bw', 'vfr', 'vfr-1', 1, '{}', 'roadworks', 'B 9903', 'traffic_bw', now() - interval '20 days', now(), now(), now())`)
+  values ('roadworks_nlstbv', 'vfr', 'vfr-1', 1, '{}', 'roadworks', 'B 9903', 'roadworks_nlstbv', now() - interval '20 days', now(), now(), now())`)
 	ask("B9903", "", true)
 	families = []string{"another"}
 	ask("B9903", "", false)

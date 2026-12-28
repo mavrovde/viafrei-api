@@ -78,17 +78,22 @@ func StationStops(st StationAround) []NearStop {
 	return PickStops(rows, StationStopsMax)
 }
 
-// stopPageKey is the shape of a stop page's key the site answers: a stop
-// place's DHID (de:05315:11211) with its colons folded, of at most 60
-// characters after the Kreis key.
-var stopPageKey = regexp.MustCompile(`^[a-z]{2}-\d{5}-[A-Za-z0-9_.-]{1,60}$`)
+// stopPlace is the stop place of a stop family's root as the site reads it
+// (de:05315:11211 of de:05315:11211:1:11): of at most 60 characters after
+// the Kreis key, ended by a colon, a blank or the id's end.
+var stopPlace = regexp.MustCompile(`^([a-z]{2}:\d{5}:[A-Za-z0-9_.-]{1,60})(?:$|[:\s])`)
 
-// StopPageKey is the key of the stop family root in its page's address
-// (StopKey), and whether the site answers a page under it: a key of
-// another shape is listed on the station page but never linked.
+// StopPageKey is the key of the stop family root in its page's address,
+// and whether the site answers a page under it. The site keys a stop by its
+// stop place alone (stopPlace), also where a timetable gives each platform
+// as a family of its own: the platform's own id in an address is a page
+// that is gone (viafrei-web#358). A root without a stop place is listed on
+// the station page but never linked; its key is its id, folded.
 func StopPageKey(root string) (string, bool) {
-	k := StopKey(root)
-	return k, stopPageKey.MatchString(k)
+	if m := stopPlace.FindStringSubmatch(root); m != nil {
+		return StopKey(m[1]), true
+	}
+	return StopKey(root), false
 }
 
 // ListedStop is the page of stop (a stop id, without its source prefix) under the
@@ -99,7 +104,8 @@ func ListedStop(stations []StationAround, stop string) *StopLink {
 		for _, f := range StationStops(st) {
 			for _, root := range f.Roots {
 				if root == stop || slices.Contains(st.Stops[root], stop) {
-					return &StopLink{Slug: st.Slug, Key: StopKey(f.Root)}
+					key, _ := StopPageKey(f.Root)
+					return &StopLink{Slug: st.Slug, Key: key}
 				}
 			}
 		}

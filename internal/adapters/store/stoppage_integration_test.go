@@ -66,6 +66,10 @@ func TestStopStationIsTheStationThatListsIt(t *testing.T) {
 		where x.id = '`+id+`' and x.deleted_at is null limit 1`).Scan(&root, &pt.Lat, &pt.Lon); err != nil {
 		t.Fatal(err)
 	}
+	key, ok := transit.StopPageKey(root)
+	if !ok {
+		t.Fatalf("the fixture's stop %s has no page key", root)
+	}
 	if l, err := st.StopStation(bounded(t), stop, fams); err != nil || l != nil {
 		t.Errorf("no station near: %+v %v", l, err)
 	}
@@ -73,7 +77,7 @@ func TestStopStationIsTheStationThatListsIt(t *testing.T) {
 	w.page(t, nil)
 	exec(station("99020", "walk-nord", "db_stada", "null")...)
 	l, err := st.StopStation(bounded(t), stop, fams)
-	if err != nil || l == nil || *l != (transit.StopLink{Slug: "walk-nord", Key: transit.StopKey(root)}) {
+	if err != nil || l == nil || *l != (transit.StopLink{Slug: "walk-nord", Key: key}) {
 		t.Fatalf("%s listed under %+v: %v", stop, l, err)
 	}
 	if l, err := st.StopStation(bounded(t), "1:no-such-stop", fams); err != nil || l != nil {
@@ -87,7 +91,7 @@ func TestStopStationIsTheStationThatListsIt(t *testing.T) {
 			t.Errorf("of %v listed under %+v: %v", less, l, err)
 		}
 	}
-	w.page(t, &transit.StopLink{Slug: "walk-nord", Key: transit.StopKey(root)})
+	w.page(t, &transit.StopLink{Slug: "walk-nord", Key: key})
 	// The timetable station whose own DHID is the stop's level leaves it out.
 	level := transit.StationDHID(id)
 	if level == "" {

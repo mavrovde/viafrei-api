@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 )
@@ -15,6 +16,8 @@ import (
 // it (#599: a car park read "200 of 550 free" for a month), and a size of 0 is
 // no size.
 func TestAParkingReportIsAsOldAsItsPublisherStates(t *testing.T) {
+	// The platform dated a figure by its receipt, also where the publisher states an older time.
+	store.UnknownToThePlatform(t)
 	st, db := private(t,
 		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, geom, attribution_id, first_seen_at, updated_at)
 	 overriding system value select v.id, p.source_feed, 'stated-' || v.id, 'car_park', 'Stated', p.geom, p.attribution_id, now(), now()

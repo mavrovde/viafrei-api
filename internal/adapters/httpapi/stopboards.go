@@ -53,7 +53,7 @@ func (in *StopBoardsInput) Resolve(ctx huma.Context) []error {
 
 // StopBoard is one stop listed around the position with its departures.
 type StopBoard struct {
-	ID         string                 `json:"id" doc:"The stop family's id, as listStations answers a station's."`
+	ID         string                 `json:"id" doc:"The stop's id, as listStations answers a station's: of a stop the timetable gives platform by platform, that of its platform nearest the position. listStationDepartures and listStationFacilities take it as stationId and answer for the whole stop."`
 	Name       string                 `json:"name"`
 	StopID     string                 `json:"stopId" doc:"The stop id as the timetable spells it, without the prefix of the timetable it is read from: listStationDepartures takes id, and the timetable stop id is what a passenger information system prints."`
 	DistanceM  int                    `json:"distanceM"`
@@ -129,7 +129,7 @@ type StopBoardsData struct {
 	Window      StopBoardsWindow `json:"window"`
 	Sharing     *SharingData     `json:"sharing,omitempty" doc:"With include=sharing: the sharing stations and vehicles around the position, as listSharingOptions answers them by default (within transit.sharing_radius_m, at most transit.sharing_limit stations); absent otherwise, and for a key that may read no sharing family."`
 	AlertsTotal int              `json:"alertsTotal" minimum:"0" doc:"How many service-alert messages the stops are told, each once however many stops it is told, before the read's limit (transit.alerts_read): more than the stops list when the limit keeps some."`
-	Stops       []StopBoard      `json:"stops" doc:"The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius."`
+	Stops       []StopBoard      `json:"stops" doc:"The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once, and the platforms a timetable gives one by one (the same stop place in their ids) one stop with the lines, departures and alerts of all of them. Empty when no stop lies in the radius."`
 }
 
 // StopBoardsEnvelope is the enveloped answer of listStopBoards.

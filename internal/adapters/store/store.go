@@ -77,11 +77,15 @@ type Store struct {
 	// punctualityMaxAge is db.punctuality_snapshot_max_age: the oldest snapshot
 	// of the areas' punctuality an answer reads figures from.
 	punctualityMaxAge time.Duration
-	request           time.Duration
-	reserve           time.Duration
-	floor             time.Duration
-	step              time.Duration
-	nowFn             func() time.Time
+	// stopCandidates is how many stop families of each mode a read of the
+	// stops around a point takes, nearest first, before the platforms of a
+	// stop are folded (transit.stop_candidates).
+	stopCandidates int
+	request        time.Duration
+	reserve        time.Duration
+	floor          time.Duration
+	step           time.Duration
+	nowFn          func() time.Time
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
 	warming warming
@@ -422,6 +426,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		request:           cfg.Deadline.Request,
 		rareQueue:         cfg.DB.RareQueueLen,
 		punctualityMaxAge: cfg.DB.PunctualitySnapshotMaxAge,
+		stopCandidates:    cfg.Transit.StopCandidates,
 		reserve:           cfg.Deadline.Reserve,
 		floor:             cfg.DB.StatementTimeoutFloor,
 		step:              cfg.DB.StatementTimeoutStep,

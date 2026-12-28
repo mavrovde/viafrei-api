@@ -1854,26 +1854,31 @@ const freshFeedOfCall = `(EXISTS ( SELECT 1
                    FROM feed_checks k_1
                   WHERE k_1.feed_key = c.source_feed AND k_1.checked_at IS NOT NULL AND (k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision)) OR k_1.paused)))`
 
+// StopCandidates is how many stop families of each mode a read of the stops
+// around a point takes before they are folded (transit.stop_candidates).
+func (s *Store) StopCandidates() int { return s.stopCandidates }
+
 // StopBoards reads the stops around q.At with their departures
-// (features.Transit): today's stop pick (transit.PickStops over stopsNear),
-// then every listed stop's departing calls in one statement, each stop's
-// board by transit.Board.
+// (features.Transit): the stop pick (transit.PickStops over stopsNear, the
+// platforms of a stop read up to transit.StopFoldM beyond the radius), then
+// the listed stops' departing calls in one statement, each stop's
+// board by transit.Board. A stop cut by the pick has no call read.
 func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, families []string) ([]transit.StopBoard, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StopBoard, error) {
-		rows, _ := run(ctx, tx, stopsNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), transit.StopModes, transit.StopsPerMode, families)
+		rows, _ := run(ctx, tx, stopsNear, q.At.Lon, q.At.Lat, float64(q.RadiusM+transit.StopFoldM), transit.StopModes, s.stopCandidates, families)
 		near, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.StopNear, error) {
 			var v transit.StopNear
 			err := r.Scan(&v.Root, &v.Name, &v.Modes, &v.Metres, &v.At.Lat, &v.At.Lon, &v.Family, &v.Lines, &v.StopIDs)
 			return v, err
 		})
-		stops := transit.PickStops(near, q.Limit)
+		stops := transit.PickStops(near, float64(q.RadiusM), q.Limit)
 		if err != nil || len(stops) == 0 {
 			return []transit.StopBoard{}, err
 		}
 		var roots []string
 		var ords []int32
 		for i, st := range stops {
-			for _, r := range st.Roots {
+			for _, r := range transit.StationRoots(st) {
 				roots, ords = append(roots, r), append(ords, int32(i))
 			}
 		}
@@ -2017,7 +2022,8 @@ func (s *Store) StationRecord(ctx context.Context, id string, families []string)
 // first, each with its own DHIDs (the zHV stops within $5 metres of a StaDa
 // point of its EVA numbers, and a timetable station's own DHID: the page's
 // own stops, never listed around it) and, for each mode of $3 in order, the
-// $4 nearest families serving it within $2 metres of its point. It is the
+// $4 nearest families serving it within $2 metres of its point, of which
+// transit.StationStops makes the page's stops. It is the
 // platform's read of the stops around a station page (STOPS_NEAR_SQL at the
 // station's point, with the board's DHID pairing), asked of each station
 // near the stop. Only the stations and the stop families of the
@@ -2039,7 +2045,7 @@ with fam as materialized (
 fs as materialized (select (`+ruledFamilies("$6::text[]")+`)::text[] f),
 fk as materialized (select array(select d.gtfs_feed_key from feeds d cross join fs where d.source_feed = any(fs.f)) k),
 near as materialized (
-  select s.station_no, g.slug, s.geom, s.source_id, s.ifopt, coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}') evas,
+  select s.station_no, g.slug, s.name, s.geom, s.source_id, s.ifopt, coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}') evas,
          row_number() over (order by st_distance(s.geom, f.geom), s.station_no) ord
   from fam f
   cross join fs
@@ -2049,7 +2055,7 @@ near as materialized (
              and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive))
         or 'osm_underground_stations' = any(fs.f))
   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true)
-select n.ord, n.slug,
+select n.ord, n.slug, n.name,
        coalesce((select array_agg(distinct z.external_id order by z.external_id)
                  from gazetteer_places a
                  join gazetteer_places z on z.source_id = 'delfi_zhv' and z.kind = 'stop' and z.closed_at is null and z.geom is not null
@@ -2074,19 +2080,17 @@ order by n.ord, t.mord, t.metres, t.gtfs_feed_key, t.root_id`, "text", "float8",
 func (s *Store) StopStation(ctx context.Context, id string, families []string) (*transit.StopLink, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (*transit.StopLink, error) {
 		type row struct {
-			ord      int64
-			slug     string
-			own      []string
-			near     transit.StopNear
-			stopIDs  []string
-			lat, lon float64
+			ord  int64
+			slug string
+			name string
+			own  []string
+			near transit.StopNear
 		}
-		rows, _ := run(ctx, tx, stopStations, id, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode,
+		rows, _ := run(ctx, tx, stopStations, id, float64(transit.StationAroundM), transit.StopModes, s.stopCandidates,
 			float64(transit.StationDHIDRadiusM), families)
 		got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 			var v row
-			err := r.Scan(&v.ord, &v.slug, &v.own, &v.near.Root, &v.near.Name, &v.near.Modes, &v.stopIDs, &v.near.Metres, &v.lat, &v.lon)
-			v.near.At = geo.Point{Lat: v.lat, Lon: v.lon}
+			err := r.Scan(&v.ord, &v.slug, &v.name, &v.own, &v.near.Root, &v.near.Name, &v.near.Modes, &v.near.StopIDs, &v.near.Metres, &v.near.At.Lat, &v.near.At.Lon)
 			return v, err
 		})
 		if err != nil {
@@ -2095,11 +2099,10 @@ func (s *Store) StopStation(ctx context.Context, id string, families []string) (
 		var stations []transit.StationAround
 		for i, r := range got {
 			if i == 0 || got[i-1].ord != r.ord {
-				stations = append(stations, transit.StationAround{Slug: r.slug, Own: r.own, Stops: map[string][]string{}})
+				stations = append(stations, transit.StationAround{Slug: r.slug, Name: r.name, Own: r.own})
 			}
 			st := &stations[len(stations)-1]
 			st.Near = append(st.Near, r.near)
-			keepFirstStops(st.Stops, r.near.Root, r.stopIDs)
 		}
 		_, stop, _ := strings.Cut(id, ":")
 		return transit.ListedStop(stations, stop), nil

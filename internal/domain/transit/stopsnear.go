@@ -69,6 +69,9 @@ type StopBoardsQuery struct {
 	From    time.Time
 	Window  time.Duration
 	Modes   []Mode
+	// Key asks the one stop that holds this page key (StopOfKey) in place
+	// of the stops listed; "" asks the list.
+	Key string
 	// Survey asks each stop's step-free survey (StopBoard.Survey).
 	Survey bool
 }
@@ -134,16 +137,14 @@ type StopBoard struct {
 	Survey *Survey
 }
 
-// PickStops are the stops listed around a position: the families of rows
-// folded into stops (foldStops), those within radiusM, each mode's
-// StopsPerMode nearest of StopModes, then by distance (then name, German
-// order) at most limit of them, with the nearest stop serving rail or S-Bahn
-// first wherever it lies. The rows are folded before either cut, so the
-// platforms of one bus station are one stop and take one place
-// (viafrei-web#358). A row beyond radiusM (StopFoldM) is a platform of a
-// stop within it, or is dropped.
+// PickStops are the stops listed around a position: the stops of rows within
+// radiusM (foldStops), each mode's StopsPerMode nearest of StopModes, then by
+// distance (then name, German order) at most limit of them, with the nearest
+// stop serving rail or S-Bahn first wherever it lies. The rows are folded
+// before either cut, so the platforms of one bus station are one stop and
+// take one place (viafrei-web#358).
 func PickStops(rows []StopNear, radiusM float64, limit int) []NearStop {
-	stops := foldStops(rows)
+	stops := foldStops(rows, radiusM)
 	german := collate.New(language.German)
 	slices.SortStableFunc(stops, func(a, b NearStop) int {
 		return cmp.Or(cmp.Compare(a.Metres, b.Metres), german.CompareString(a.Name, b.Name))
@@ -152,7 +153,7 @@ func PickStops(rows []StopNear, radiusM float64, limit int) []NearStop {
 	kept := slices.DeleteFunc(stops, func(s NearStop) bool {
 		in := false
 		for _, m := range StopModes {
-			if s.Metres <= radiusM && slices.Contains(s.Modes, m) && taken[m] < StopsPerMode {
+			if slices.Contains(s.Modes, m) && taken[m] < StopsPerMode {
 				taken[m]++
 				in = true
 			}
@@ -169,14 +170,44 @@ func PickStops(rows []StopNear, radiusM float64, limit int) []NearStop {
 	return append([]NearStop{kept[s]}, rest[:min(limit-1, len(rest))]...)
 }
 
-// foldStops are the stops of rows, nearest first: one row per family, a
-// family of a stop place already met merged into that stop, else into the
-// nearest stop of its name within SameStopM, else a stop of its own. A stop
-// place is one stop's alone, so no two stops share a page (StopPageKey).
+// StopOfKey is the stop of rows within radiusM that the page key names, its
+// own or that of a stop place folded into it (NearStop.PageKeys), wherever
+// the cuts of PickStops fall; none when no stop there holds it.
+func StopOfKey(rows []StopNear, radiusM float64, key string) []NearStop {
+	stops := foldStops(rows, radiusM)
+	i := slices.IndexFunc(stops, func(s NearStop) bool { return slices.Contains(s.PageKeys(), key) })
+	if i < 0 {
+		return nil
+	}
+	return stops[i : i+1]
+}
+
+// PageKeys are the page keys of the stop places s holds (StopPageKey), each
+// once: its own first, then those of the places folded into it. Every stop
+// place around a point is in the keys of exactly one stop there.
+func (s NearStop) PageKeys() []string {
+	keys := []string{}
+	for _, r := range s.Roots {
+		if k, ok := StopPageKey(r); ok && !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// foldStops are the stops of rows within radiusM, nearest first. The families
+// of one stop place are one (a family that names none is alone), named as
+// most of its platforms are (placeName): one platform named like the railway
+// station does not make a bus station the railway station's. A stop place is
+// then merged into a nearer one of its name within SameStopM. So a stop place
+// is one stop's alone.
+//
+// Only the rows within radiusM say what the stops are, so that a read which
+// takes rows beyond it (StopFoldM) finds the same stops as one which does
+// not; a row beyond it adds its lines, stops and modes to its stop place.
 // Families equally far keep the order of rows, which every read of the stops
-// around a point gives alike (by mode, then timetable and id): a stop is then
-// the same in each.
-func foldStops(rows []StopNear) []NearStop {
+// around a point gives alike (by mode, then timetable and id).
+func foldStops(rows []StopNear, radiusM float64) []NearStop {
 	var fams []StopNear
 	seen := map[string]bool{}
 	for _, r := range rows {
@@ -188,32 +219,91 @@ func foldStops(rows []StopNear) []NearStop {
 	slices.SortStableFunc(fams, func(a, b StopNear) int {
 		return cmp.Compare(a.Metres, b.Metres)
 	})
-	var stops []NearStop
-	at := map[string]int{} // the stop of each stop place
+	var places [][]StopNear
+	at := map[string]int{}
 	for _, f := range fams {
-		place := StopPlaceOf(f.Root)
+		place := cmp.Or(StopPlaceOf(f.Root), f.Root)
 		i, held := at[place]
-		if !held {
-			i = slices.IndexFunc(stops, func(k NearStop) bool {
-				return k.Name == f.Name && geo.MetresBetween(k.At, f.At) <= SameStopM
-			})
+		switch {
+		case held:
+			places[i] = append(places[i], f)
+		case f.Metres <= radiusM:
+			at[place] = len(places)
+			places = append(places, []StopNear{f})
 		}
+	}
+	var stops []NearStop
+	for _, p := range places {
+		near := p[0]
+		near.Name = placeName(p, radiusM)
+		i := slices.IndexFunc(stops, func(k NearStop) bool {
+			return k.Name == near.Name && geo.MetresBetween(k.At, near.At) <= SameStopM
+		})
 		if i < 0 {
 			i = len(stops)
-			stops = append(stops, NearStop{StopNear: f, Roots: []string{f.Root}, Families: []string{f.Family}})
-		} else {
-			k := &stops[i]
+			stops = append(stops, NearStop{StopNear: near, Families: []string{near.Family}})
+		}
+		k := &stops[i]
+		for _, f := range p {
 			k.Roots = append(k.Roots, f.Root)
 			k.Families = union(k.Families, []string{f.Family})
 			k.Modes = union(k.Modes, f.Modes)
 			k.Lines = union(k.Lines, f.Lines)
 			k.StopIDs = union(k.StopIDs, f.StopIDs)
 		}
-		if place != "" {
-			at[place] = i
-		}
 	}
 	return stops
+}
+
+// placeName is the name most of a stop place's platforms within radiusM
+// carry, of platforms nearest first; where names tie the longer, which says
+// more ("Gößnitz (Thür.), Bahnhof (Bus)" before "Gößnitz"), then the nearest.
+func placeName(platforms []StopNear, radiusM float64) string {
+	name, most, count := "", 0, map[string]int{}
+	for _, f := range platforms {
+		if f.Metres <= radiusM {
+			count[f.Name]++
+		}
+	}
+	for _, f := range platforms {
+		if n := count[f.Name]; n > most || n == most && len(f.Name) > len(name) {
+			name, most = f.Name, n
+		}
+	}
+	return name
+}
+
+// CallStops finds the listed stop of each call: the one that holds the stop
+// place the call's stop point is of; -1 where another stop of rows within
+// radiusM, not listed, holds it; else the one the call was read for, given.
+// The calls of a listed stop are read over its whole station (StationRoots),
+// which may hold two stop places (de:08212:1003 and de:08212:1003_G): each has
+// its own calls, whether both are listed, one is, or one is asked by its key.
+func CallStops(listed []NearStop, rows []StopNear, radiusM float64) func(stopPoint string, given int) int {
+	at := map[string]int{}
+	place := func(id string) string {
+		timetable, _ := cutTimetable(id)
+		return timetable + StopPlaceOf(id)
+	}
+	hold := func(s NearStop, i int) {
+		for _, r := range s.Roots {
+			if StopPlaceOf(r) != "" {
+				at[place(r)] = i
+			}
+		}
+	}
+	for _, s := range foldStops(rows, radiusM) {
+		hold(s, -1)
+	}
+	for i, s := range listed {
+		hold(s, i)
+	}
+	return func(stopPoint string, given int) int {
+		if i, ok := at[place(stopPoint)]; ok {
+			return i
+		}
+		return given
+	}
 }
 
 // StationRoots are the roots of s to read its calls by: one of each station

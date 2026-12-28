@@ -1862,7 +1862,10 @@ func (s *Store) StopCandidates() int { return s.stopCandidates }
 // (features.Transit): the stop pick (transit.PickStops over stopsNear, the
 // platforms of a stop read up to transit.StopFoldM beyond the radius), then
 // the listed stops' departing calls in one statement, each stop's
-// board by transit.Board. A stop cut by the pick has no call read.
+// board by transit.Board. A stop cut by the pick has no call read. With q.Key
+// the one stop that holds the key is read in place of the pick
+// (transit.StopOfKey). A call of a station of two stop places is the
+// one's its stop point names (transit.CallStops).
 func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, families []string) ([]transit.StopBoard, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StopBoard, error) {
 		rows, _ := run(ctx, tx, stopsNear, q.At.Lon, q.At.Lat, float64(q.RadiusM+transit.StopFoldM), transit.StopModes, s.stopCandidates, families)
@@ -1871,7 +1874,12 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 			err := r.Scan(&v.Root, &v.Name, &v.Modes, &v.Metres, &v.At.Lat, &v.At.Lon, &v.Family, &v.Lines, &v.StopIDs)
 			return v, err
 		})
-		stops := transit.PickStops(near, float64(q.RadiusM), q.Limit)
+		var stops []transit.NearStop
+		if q.Key != "" {
+			stops = transit.StopOfKey(near, float64(q.RadiusM), q.Key)
+		} else {
+			stops = transit.PickStops(near, float64(q.RadiusM), q.Limit)
+		}
 		if err != nil || len(stops) == 0 {
 			return []transit.StopBoard{}, err
 		}
@@ -1883,6 +1891,7 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 			}
 		}
 		calls := make([][]transit.Departure, len(stops))
+		stopOf := transit.CallStops(stops, near, float64(q.RadiusM))
 		rows, _ = run(ctx, tx, stopBoardsCalls, roots, ords, q.From, q.From.Add(q.Window), families)
 		var (
 			ord    int32
@@ -1896,7 +1905,9 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 			&v.Family, &v.Families}, func() error {
 			d := v
 			d.DelayMin, d.Mode = transit.DelayMinOf(delayS), transit.MapMode(mode)
-			calls[ord] = append(calls[ord], d)
+			if i := stopOf(d.StopPointID, int(ord)); i >= 0 {
+				calls[i] = append(calls[i], d)
+			}
 			// Each row scans into fresh pointers and slices.
 			v, delayS = transit.Departure{}, nil
 			return nil
@@ -2019,15 +2030,13 @@ func (s *Store) StationRecord(ctx context.Context, id string, families []string)
 // stopStations are the register's stations with a page whose stops around
 // them may list the stop $1 (a stop place id, "<feed>:<stop id>"): every
 // open station with a slug within $2 metres of the stop's family, nearest
-// first, each with its own DHIDs (the zHV stops within $5 metres of a StaDa
-// point of its EVA numbers, and a timetable station's own DHID: the page's
-// own stops, never listed around it) and, for each mode of $3 in order, the
-// $4 nearest families serving it within $2 metres of its point, of which
+// first, each with its point, its own DHID (the page's own stop, never
+// listed around it) and, for each mode of $3 in order, the $4 nearest families serving it within $2 metres of its point, of which
 // transit.StationStops makes the page's stops. It is the
 // platform's read of the stops around a station page (STOPS_NEAR_SQL at the
 // station's point, with the board's DHID pairing), asked of each station
 // near the stop. Only the stations and the stop families of the
-// families $6 are read, by the stop catalogue's rule (catalogueStopStations:
+// families $5 are read, by the stop catalogue's rule (catalogueStopStations:
 // a station whose page an underground OpenStreetMap match decided only with
 // that family), so a stop page is listed under the station the catalogue
 // lists it under. The $4 of a mode are ranked as the catalogue ranks them:
@@ -2042,10 +2051,10 @@ with fam as materialized (
   join transit_stop_modes t on t.gtfs_feed_key = x.gtfs_feed_key and t.root_id = coalesce(x.parent_id, x.id)
   where x.gtfs_feed_key = (select split_part($1::text, ':', 1)::smallint) and x.id = (select substr($1::text, strpos($1::text, ':') + 1))
     and x.deleted_at is null),
-fs as materialized (select (`+ruledFamilies("$6::text[]")+`)::text[] f),
+fs as materialized (select (`+ruledFamilies("$5::text[]")+`)::text[] f),
 fk as materialized (select array(select d.gtfs_feed_key from feeds d cross join fs where d.source_feed = any(fs.f)) k),
 near as materialized (
-  select s.station_no, g.slug, s.name, s.geom, s.source_id, s.ifopt, coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}') evas,
+  select s.station_no, g.slug, s.name, s.geom, s.ifopt,
          row_number() over (order by st_distance(s.geom, f.geom), s.station_no) ord
   from fam f
   cross join fs
@@ -2055,14 +2064,8 @@ near as materialized (
              and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive))
         or 'osm_underground_stations' = any(fs.f))
   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true)
-select n.ord, n.slug, n.name,
-       coalesce((select array_agg(distinct z.external_id order by z.external_id)
-                 from gazetteer_places a
-                 join gazetteer_places z on z.source_id = 'delfi_zhv' and z.kind = 'stop' and z.closed_at is null and z.geom is not null
-                  and st_dwithin(z.geom, a.geom, (select $5::float8))
-                 where a.source_id = 'db_stada' and a.kind = 'station' and a.closed_at is null and a.geom is not null
-                   and a.external_id = any(n.evas)), '{}')
-         || case when n.source_id = 'delfi_static' and n.ifopt is not null then array[n.ifopt] else '{}' end,
+select n.ord, n.slug, n.name, st_y(n.geom::geometry), st_x(n.geom::geometry),
+       case when n.ifopt is not null then array[n.ifopt] else '{}' end,
        t.root_id, t.name, coalesce(t.modes, '{}'), coalesce(t.stop_ids, '{}'), t.metres, st_y(t.geom::geometry), st_x(t.geom::geometry)
 from near n
 join (select n.ord, m.mord, t.root_id, t.name, t.modes, t.stop_ids, t.geom, t.gtfs_feed_key, st_distance(t.geom, n.geom) metres,
@@ -2072,7 +2075,7 @@ join (select n.ord, m.mord, t.root_id, t.name, t.modes, t.stop_ids, t.geom, t.gt
       join transit_stop_modes t on st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
       join unnest((select $3::text[])) with ordinality m(mode, mord) on t.modes @> array[m.mode]) t
   on t.ord = n.ord and t.rn <= (select $4::int)
-order by n.ord, t.mord, t.metres, t.gtfs_feed_key, t.root_id`, "text", "float8", "text[]", "int", "float8", "text[]")
+order by n.ord, t.mord, t.metres, t.gtfs_feed_key, t.root_id`, "text", "float8", "text[]", "int", "text[]")
 
 // StopStation reads the page of the stop id names under the nearest
 // station page of the families that lists it among the stops around it of
@@ -2083,14 +2086,14 @@ func (s *Store) StopStation(ctx context.Context, id string, families []string) (
 			ord  int64
 			slug string
 			name string
+			at   geo.Point
 			own  []string
 			near transit.StopNear
 		}
-		rows, _ := run(ctx, tx, stopStations, id, float64(transit.StationAroundM), transit.StopModes, s.stopCandidates,
-			float64(transit.StationDHIDRadiusM), families)
+		rows, _ := run(ctx, tx, stopStations, id, float64(transit.StationAroundM), transit.StopModes, s.stopCandidates, families)
 		got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 			var v row
-			err := r.Scan(&v.ord, &v.slug, &v.name, &v.own, &v.near.Root, &v.near.Name, &v.near.Modes, &v.near.StopIDs, &v.near.Metres, &v.near.At.Lat, &v.near.At.Lon)
+			err := r.Scan(&v.ord, &v.slug, &v.name, &v.at.Lat, &v.at.Lon, &v.own, &v.near.Root, &v.near.Name, &v.near.Modes, &v.near.StopIDs, &v.near.Metres, &v.near.At.Lat, &v.near.At.Lon)
 			return v, err
 		})
 		if err != nil {
@@ -2099,7 +2102,7 @@ func (s *Store) StopStation(ctx context.Context, id string, families []string) (
 		var stations []transit.StationAround
 		for i, r := range got {
 			if i == 0 || got[i-1].ord != r.ord {
-				stations = append(stations, transit.StationAround{Slug: r.slug, Name: r.name, Own: r.own})
+				stations = append(stations, transit.StationAround{Slug: r.slug, Name: r.name, At: r.at, Own: r.own})
 			}
 			st := &stations[len(stations)-1]
 			st.Near = append(st.Near, r.near)

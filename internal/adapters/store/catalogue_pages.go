@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -107,9 +108,8 @@ order by p.slug collate "C"`, "text[]", "integer", "integer")
 // open station of the families $1 with a page slug and a point (the
 // station catalogue's; one whose page exists only because an underground
 // OpenStreetMap station decided it only when $1 holds that match's
-// family), by slug, with its name, its record's instant and family, its own DHIDs
-// (the zHV stops within $5 metres of a StaDa point of its EVA numbers, and
-// a timetable station's own DHID) and, for each mode of $3 in order, the $4
+// family), by slug, with its name and point, its record's instant and family,
+// its own DHID and, for each mode of $3 in order, the $4
 // nearest stop families of the families $1 serving it within $2 metres of
 // its point, each with its family: stopStations' read of one station's
 // stops around, asked of every station page at once. A station with no
@@ -117,7 +117,7 @@ order by p.slug collate "C"`, "text[]", "integer", "integer")
 //
 // It is set-based (review, prod 2026-12-21: a lateral nearest read per
 // station and mode took 15.4 s for 46,240 rows, past db.kept_timeout): the
-// own DHIDs are read once per station in s, the stops around come from one
+// stations are read once in s, the stops around come from one
 // spatial join ranked per station and mode (nearest first, then the
 // family's key, gtfs_feed_key and root_id: the stops near's rule, #338, so
 // an exact tie, two timetables' copies of a stop too, is taken as the
@@ -131,13 +131,7 @@ with fam as materialized (select (`+ruledFamilies("$1::text[]")+`)::text[] f),
 fk as materialized (select array(select f.gtfs_feed_key from feeds f cross join fam where f.source_feed = any(fam.f)) k),
 s as materialized (
   select s.station_no, g.slug, s.name, s.geom, s.source_id, s.updated_at,
-         coalesce((select array_agg(distinct z.external_id order by z.external_id)
-                   from gazetteer_places a
-                   join gazetteer_places z on z.source_id = 'delfi_zhv' and z.kind = 'stop' and z.closed_at is null and z.geom is not null
-                    and st_dwithin(z.geom, a.geom, (select $5::float8))
-                   where a.source_id = 'db_stada' and a.kind = 'station' and a.closed_at is null and a.geom is not null
-                     and a.external_id = any(coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}'))), '{}')
-           || case when s.source_id = 'delfi_static' and s.ifopt is not null then array[s.ifopt] else '{}' end own
+         case when s.ifopt is not null then array[s.ifopt] else '{}' end own
   from db_stations s
   cross join fam
   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
@@ -152,12 +146,12 @@ near as materialized (
   cross join fk
   join transit_stop_modes t on st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
   join unnest((select $3::text[])) with ordinality m(mode, mord) on t.modes @> array[m.mode])
-select n.slug, n.name, n.updated_at, n.source_id, n.own,
+select n.slug, n.name, st_y(n.geom::geometry), st_x(n.geom::geometry), n.updated_at, n.source_id, n.own,
        r.root_id, r.name, coalesce(r.modes, '{}'), coalesce(r.stop_ids, '{}'), r.metres, st_y(r.geom::geometry), st_x(r.geom::geometry), f.source_feed
 from s n
 join near r on r.station_no = n.station_no and r.rn <= (select $4::int)
 join feeds f on f.gtfs_feed_key = r.gtfs_feed_key
-order by n.slug collate "C", r.mord, r.metres, r.gtfs_feed_key, r.root_id`, "text[]", "float8", "text[]", "int", "float8")
+order by n.slug collate "C", r.mord, r.metres, r.gtfs_feed_key, r.root_id`, "text[]", "float8", "text[]", "int")
 
 // catalogueRoads are, per road key and family of $1, whether a situation is
 // active at $2 (open, in force, and its family checked within $4 of its
@@ -510,12 +504,12 @@ func catalogueStopPages(ctx context.Context, tx pgx.Tx, families []string, candi
 		at                    *time.Time
 		own, modes, stopIDs   []string
 		metres, lat, lon      float64
+		point                 geo.Point // the station's
 	)
-	rows, _ := run(ctx, tx, catalogueStopStations, families, float64(transit.StationAroundM), transit.StopModes, candidates,
-		float64(transit.StationDHIDRadiusM))
-	_, err := pgx.ForEachRow(rows, []any{&slug, &station, &at, &family, &own, &root, &name, &modes, &stopIDs, &metres, &lat, &lon, &rootFam}, func() error {
+	rows, _ := run(ctx, tx, catalogueStopStations, families, float64(transit.StationAroundM), transit.StopModes, candidates)
+	_, err := pgx.ForEachRow(rows, []any{&slug, &station, &point.Lat, &point.Lon, &at, &family, &own, &root, &name, &modes, &stopIDs, &metres, &lat, &lon, &rootFam}, func() error {
 		if len(list) == 0 || list[len(list)-1].around.Slug != slug {
-			list = append(list, &stopStation{around: transit.StationAround{Slug: slug, Name: station, Own: own}, at: at, family: family})
+			list = append(list, &stopStation{around: transit.StationAround{Slug: slug, Name: station, At: point, Own: own}, at: at, family: family})
 		}
 		st := list[len(list)-1]
 		st.around.Near = append(st.around.Near, transit.StopNear{Root: root, Name: name, Modes: modes, Metres: metres, At: geo.Point{Lat: lat, Lon: lon}, Family: rootFam, StopIDs: stopIDs})
@@ -534,14 +528,36 @@ func catalogueStopsPage(all []stopPage, q catalogue.Query) catalogue.Page {
 	return paged(p, q)
 }
 
+// stationsBeside finds the stations of list that a stop around the station at
+// a point may be nearer to: those at most besideLat degrees north or south.
+func stationsBeside(list []*stopStation) func(geo.Point) []transit.StationAround {
+	// a stop lies within StationAroundM of its station and a station names a
+	// stop within StationLinkRadiusM; a degree of latitude is over 111 km
+	const besideLat = float64(transit.StationAroundM+transit.StationLinkRadiusM) / 111_000
+	all := make([]transit.StationAround, len(list))
+	for i, st := range list {
+		all[i] = st.around
+	}
+	slices.SortStableFunc(all, func(a, b transit.StationAround) int { return cmp.Compare(a.At.Lat, b.At.Lat) })
+	from := func(lat float64) int {
+		i, _ := slices.BinarySearchFunc(all, lat, func(s transit.StationAround, lat float64) int { return cmp.Compare(s.At.Lat, lat) })
+		return i
+	}
+	return func(at geo.Point) []transit.StationAround {
+		lo := from(at.Lat - besideLat)
+		return all[lo:max(lo, from(at.Lat+besideLat))]
+	}
+}
+
 // stopPages are the stop pages under the station pages list: each station's
 // stops (transit.StationStops) whose key the site answers
 // (transit.StopPageKey), by slug, each once, which owes the families of all
 // its platforms.
 func stopPages(list []*stopStation) []stopPage {
 	var all []stopPage
+	beside := stationsBeside(list)
 	for _, st := range list {
-		for _, f := range transit.StationStops(st.around) {
+		for _, f := range transit.StationStops(st.around, beside(st.around.At)) {
 			key, ok := transit.StopPageKey(f.Root)
 			if !ok {
 				continue

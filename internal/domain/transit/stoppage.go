@@ -5,25 +5,21 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 )
 
 // A stop's own page on the platform is one of the stops around a station
-// page (/<lang>/station/<slug>/stop/<key>): the stops within StationAroundM
-// of the station's point, picked as the stops around a position are
-// (PickStops), one more than StationStopsMax, the station's own then left
-// out and at most StationStopsMax kept: the steps of the page itself.
-const (
-	StationAroundM  = 400
-	StationStopsMax = 8
-	// StationDHIDRadiusM is how far a zHV stop may lie from a StaDa point of
-	// the station's EVA numbers and still be the station's own.
-	StationDHIDRadiusM = 300
-)
+// page (/<lang>/station/<slug>/stop/<key>), within StationAroundM of the
+// station's point (StationStops).
+const StationAroundM = 400
 
-// StationAround is a station page near a stop: its slug, its name, its own
-// DHIDs and the families its point's probe found, in the probe's order.
+// StationAround is a station page near a stop: its slug, its name, its
+// point, the DHIDs of its own stop and the families its point's probe found,
+// in the probe's order.
 type StationAround struct {
 	Slug, Name string
+	At         geo.Point
 	Own        []string
 	Near       []StopNear
 }
@@ -52,21 +48,46 @@ func StopKey(id string) string {
 	return strings.ReplaceAll(id, ":", "-")
 }
 
-// StationStops are the stops listed around the station page st, the stop
-// pages under it: the stops around its point (PickStops) less the station's
-// own, at most StationStopsMax. Its own is a stop of its DHIDs (at the
-// station level too), and one whose name names the station
-// (NamesSameStation): the page gives such a stop the station's own page.
-func StationStops(st StationAround) []NearStop {
-	own := map[string]bool{}
-	for _, d := range st.Own {
-		own[cmp.Or(StationDHID(d), d)] = true
-	}
-	isOwn := func(id string) bool { return own[id] || own[StationDHID(id)] }
-	stops := slices.DeleteFunc(PickStops(st.Near, StationAroundM, StationStopsMax+1), func(s NearStop) bool {
-		return slices.ContainsFunc(s.Roots, isOwn) || slices.ContainsFunc(s.StopIDs, isOwn) || NamesSameStation(s.Name, st.Name)
+// StationStops are the stops around the station page st that have a page
+// under it: every stop around its point (foldStops) less the station's own,
+// nearest first. The page lists the nearest of them; the page of a farther one
+// answers too (StopOfKey), so none leaves the catalogue when a nearer stop
+// comes. stations are the stations beside st, st among them or not.
+func StationStops(st StationAround, stations []StationAround) []NearStop {
+	return slices.DeleteFunc(foldStops(st.Near, StationAroundM), func(s NearStop) bool {
+		return ownStop(s, st, stations)
 	})
-	return stops[:min(StationStopsMax, len(stops))]
+}
+
+// ownStop is whether s is the station's own stop, the one the page gives the
+// station's page: the stop of its DHID, else one that is of no other station's
+// DHID and whose name names st before any nearer station (NearestNamed), as
+// a stop board finds its station's slug.
+func ownStop(s NearStop, st StationAround, stations []StationAround) bool {
+	_, id := cutTimetable(s.Root)
+	dhid := StationDHID(id)
+	holds := func(x StationAround) bool {
+		return dhid != "" && slices.ContainsFunc(x.Own, func(o string) bool { return StationDHID(o) == dhid })
+	}
+	if holds(st) {
+		return true
+	}
+	near := func(x StationAround) StationNear {
+		return StationNear{Name: x.Name, Slug: x.Slug, DistanceM: geo.MetresBetween(s.At, x.At)}
+	}
+	named := []StationNear{near(st)}
+	for _, x := range stations {
+		if x.Slug == st.Slug {
+			continue
+		}
+		if holds(x) {
+			return false
+		}
+		named = append(named, near(x))
+	}
+	slices.SortStableFunc(named, func(a, b StationNear) int { return cmp.Compare(a.DistanceM, b.DistanceM) })
+	n, ok := NearestNamed(s.Name, named)
+	return ok && n.Slug == st.Slug
 }
 
 // timetablePrefix is the timetable's key before a stop's id ("1:de:05315:11201").
@@ -113,7 +134,7 @@ func StopPageKey(root string) (string, bool) {
 // stop it is of has no page (StopPageKey).
 func ListedStop(stations []StationAround, stop string) *StopLink {
 	for _, st := range stations {
-		for _, f := range StationStops(st) {
+		for _, f := range StationStops(st, stations) {
 			if slices.Contains(f.Roots, stop) || slices.Contains(f.StopIDs, stop) {
 				if key, ok := StopPageKey(f.Root); ok {
 					return &StopLink{Slug: st.Slug, Key: key}

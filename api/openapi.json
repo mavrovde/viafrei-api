@@ -27762,6 +27762,18 @@
           "name": {
             "type": "string"
           },
+          "pageKeys": {
+            "description": "The keys of the stop places the stop holds, each its id with the colons folded: the stop's own first (its page under a station page), then those of the stop places folded into it, whose pages it answers for. A stop place around the position is in the keys of exactly one stop. Empty for a stop whose id names no stop place.",
+            "examples": [
+              [
+                "de-05315-11211"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "slug": {
             "description": "The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station.",
             "examples": [
@@ -27785,6 +27797,7 @@
           "id",
           "name",
           "stopId",
+          "pageKeys",
           "distanceM",
           "location",
           "departures",
@@ -65576,6 +65589,20 @@
               "maximum": 5000,
               "minimum": 100,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Answer the one stop within the radius that holds this page key (stops[].pageKeys) in place of the list, however far down the list it is; limit is then not used. An empty list when no stop there holds it.",
+            "explode": false,
+            "in": "query",
+            "name": "stop_key",
+            "schema": {
+              "description": "Answer the one stop within the radius that holds this page key (stops[].pageKeys) in place of the list, however far down the list it is; limit is then not used. An empty list when no stop there holds it.",
+              "examples": [
+                "de-05315-11211"
+              ],
+              "pattern": "^[a-z]{2}-[0-9]{5}-[A-Za-z0-9_.-]{1,60}$",
+              "type": "string"
             }
           },
           {

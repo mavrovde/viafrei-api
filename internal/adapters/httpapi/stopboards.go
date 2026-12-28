@@ -30,6 +30,7 @@ const (
 type StopBoardsInput struct {
 	AtPosition
 	RadiusM     int       `query:"radius_m" minimum:"100" maximum:"5000" doc:"The radius in metres the stops lie within (100 to 5000); default 5000."`
+	StopKey     string    `query:"stop_key" pattern:"^[a-z]{2}-[0-9]{5}-[A-Za-z0-9_.-]{1,60}$" example:"de-05315-11211" doc:"Answer the one stop within the radius that holds this page key (stops[].pageKeys) in place of the list, however far down the list it is; limit is then not used. An empty list when no stop there holds it."`
 	Limit       int       `query:"limit" minimum:"1" maximum:"20" doc:"Most stops to list; default 8."`
 	PerStop     int       `query:"per_stop" minimum:"1" maximum:"15" doc:"Most departures per stop, earliest first; default 4."`
 	From        time.Time `query:"from" doc:"Start of the window (RFC 3339 with an offset); default: now."`
@@ -56,6 +57,7 @@ type StopBoard struct {
 	ID         string                 `json:"id" doc:"The stop's id, as listStations answers a station's: of a stop the timetable gives platform by platform, that of its platform nearest the position. listStationDepartures and listStationFacilities take it as stationId and answer for the whole stop."`
 	Name       string                 `json:"name"`
 	StopID     string                 `json:"stopId" doc:"The stop id as the timetable spells it, without the prefix of the timetable it is read from: listStationDepartures takes id, and the timetable stop id is what a passenger information system prints."`
+	PageKeys   []string               `json:"pageKeys" example:"[\"de-05315-11211\"]" doc:"The keys of the stop places the stop holds, each its id with the colons folded: the stop's own first (its page under a station page), then those of the stop places folded into it, whose pages it answers for. A stop place around the position is in the keys of exactly one stop. Empty for a stop whose id names no stop place."`
 	DistanceM  int                    `json:"distanceM"`
 	Location   Position               `json:"location"`
 	Departures []Departure            `json:"departures" doc:"Its departures as its board (listStationDepartures) shows them, at most per_stop; empty when none leaves in the window."`
@@ -156,7 +158,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 		}
 		q := transit.StopBoardsQuery{At: in.point, RadiusM: cmp.Or(in.RadiusM, transit.StopsRadiusM), Limit: cmp.Or(in.Limit, stopBoardsDefaultStops),
 			PerStop: cmp.Or(in.PerStop, stopBoardsDefaultPerStop), From: in.From, Window: time.Duration(cmp.Or(in.DurationMin, boardDefaultMinutes)) * time.Minute,
-			Modes: in.modes, Survey: slices.Contains(in.Include, "survey")}
+			Modes: in.modes, Key: in.StopKey, Survey: slices.Contains(in.Include, "survey")}
 		if q.From.IsZero() {
 			q.From = s.at()
 		}
@@ -170,7 +172,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 			Stops:  make([]StopBoard, len(a.Items)), AlertsTotal: a.AlertsTotal}
 		for i, b := range a.Items {
 			st := StopBoard{ID: b.Stop.Root, Name: b.Stop.Name, StopID: b.Stop.Root[strings.Index(b.Stop.Root, ":")+1:],
-				DistanceM: int(math.Round(b.Stop.Metres)), Location: position(b.Stop.At), Departures: make([]Departure, len(b.Board.Rows)), Slug: b.Slug}
+				PageKeys: b.Stop.PageKeys(), DistanceM: int(math.Round(b.Stop.Metres)), Location: position(b.Stop.At), Departures: make([]Departure, len(b.Board.Rows)), Slug: b.Slug}
 			st.Survey = stopSurvey(b.Survey)
 			for j, d := range b.Board.Rows {
 				st.Departures[j] = departureRow(d)

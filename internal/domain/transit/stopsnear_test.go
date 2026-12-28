@@ -91,18 +91,59 @@ func TestThePlatformsOfAStopAreOneStop(t *testing.T) {
 	}
 }
 
-// TestAStopPlaceIsOneStopsAlone: a stop place merged into a stop of its name
-// stays with it, also by a platform of another name, so no two stops listed
-// share a page.
+// TestAStopPlaceIsOneStopsAlone: a stop place is named as most of its
+// platforms are, and merged as a whole into a nearer one of that name; its key
+// is then in that stop's keys alone, and asks for that stop.
 func TestAStopPlaceIsOneStopsAlone(t *testing.T) {
 	at := geo.Point{Lat: 51.53, Lon: 7.45}
 	row := func(root, name string, m float64) transit.StopNear {
 		return transit.StopNear{Root: root, Name: name, Modes: []string{"bus"}, Metres: m, At: at}
 	}
-	got := transit.PickStops([]transit.StopNear{row("1:de:05913:1:1", "Markt", 10), row("1:de:05913:2:1", "Markt", 20),
-		row("1:de:05913:2:2", "Markt Nord", 30), row("1:de:05913:3", "Markt Nord", 40)}, 400, 8)
-	if len(got) != 2 || !slices.Equal(got[0].Roots, []string{"1:de:05913:1:1", "1:de:05913:2:1", "1:de:05913:2:2"}) || got[1].Root != "1:de:05913:3" {
+	rows := []transit.StopNear{row("1:de:05913:1:1", "Markt", 10), row("1:de:05913:2:1", "Markt Nord", 20), row("1:de:05913:2:2", "Markt", 30),
+		row("1:de:05913:2:3", "Markt", 35), row("1:de:05913:3", "Markt Nord", 40), row("1:odd", "Ohne", 45), row("1:de:05913:4", "Weit", 450), row("1:de:05913:3:9", "Markt Nord", 460)}
+	got := transit.PickStops(rows, 400, 8)
+	if len(got) != 3 || !slices.Equal(got[0].Roots, []string{"1:de:05913:1:1", "1:de:05913:2:1", "1:de:05913:2:2", "1:de:05913:2:3"}) ||
+		!slices.Equal(got[0].PageKeys(), []string{"de-05913-1", "de-05913-2"}) || !slices.Equal(got[1].Roots, []string{"1:de:05913:3", "1:de:05913:3:9"}) || len(got[2].PageKeys()) != 0 {
 		t.Errorf("%+v", got)
+	}
+	for key, want := range map[string]string{"de-05913-1": "1:de:05913:1:1", "de-05913-2": "1:de:05913:1:1", "de-05913-3": "1:de:05913:3", "de-05913-4": "", "de-05913-9": ""} {
+		s := transit.StopOfKey(rows, 400, key)
+		if (want == "" && len(s) != 0) || (want != "" && (len(s) != 1 || s[0].Root != want)) {
+			t.Errorf("%s: %+v, want %q", key, s, want)
+		}
+	}
+}
+
+// TestABusStationIsNotTheRailwayStations: the bus stations of Genthin and
+// Gößnitz, of which one platform carries the railway station's name, stay
+// stops of their own under the bus station's name.
+func TestABusStationIsNotTheRailwayStations(t *testing.T) {
+	at := geo.Point{Lat: 52.4, Lon: 12.15}
+	for bus, names := range map[string][]string{
+		"Genthin, Busbahnhof":            {"Genthin", "Genthin, Busbahnhof", "Genthin, Busbahnhof"},
+		"Gößnitz (Thür.), Bahnhof (Bus)": {"Gößnitz", "Gößnitz (Thür.), Bahnhof (Bus)"},
+	} {
+		rows := []transit.StopNear{{Root: "1:de:15086:8010123", Name: names[0], Modes: []string{"rail"}, At: at}}
+		for i, n := range names {
+			rows = append(rows, transit.StopNear{Root: fmt.Sprintf("1:de:15086:6064::0%d", i), Name: n, Modes: []string{"bus"}, Metres: float64(43 + i), At: at})
+		}
+		if got := transit.PickStops(rows, 400, 8); len(got) != 2 || got[1].Name != bus || got[1].Root != "1:de:15086:6064::00" || len(got[0].Roots) != 1 {
+			t.Errorf("%s: %+v", bus, got)
+		}
+	}
+}
+
+// TestACallIsTheStopItsStopPointNames: of two stop places of one station each
+// has its own calls, and those of one not listed are no listed stop's; a stop
+// point of no stop there, or of one without a place, stays with the stop it
+// was read for.
+func TestACallIsTheStopItsStopPointNames(t *testing.T) {
+	stopOf := transit.CallStops([]transit.NearStop{{Roots: []string{"1:de:08212:1003"}}, {Roots: []string{"1:odd"}}, {Roots: []string{"1:de:08212:1003_G:1"}}},
+		[]transit.StopNear{{Root: "1:de:08212:1003"}, {Root: "1:de:08212:1004", Name: "Cut", Metres: 5}, {Root: "1:de:08212:1005", Name: "Far", Metres: 401}}, 400)
+	for point, want := range map[string]int{"1:de:08212:1003:1:2": 0, "1:de:08212:1003_G:1:3": 2, "1:de:08212:1003_X": 1, "1:de:08212:1004:7": -1, "1:de:08212:1005:7": 1, "2:de:08212:1003_G:1": 1, "1:odd": 1} {
+		if got := stopOf(point, 1); got != want {
+			t.Errorf("%s: %d, want %d", point, got, want)
+		}
 	}
 }
 

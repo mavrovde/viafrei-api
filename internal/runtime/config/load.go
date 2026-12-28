@@ -400,6 +400,9 @@ func crossField(c *Config) Errors {
 	if near := c.DB.KeptNearRefreshAt; c.DB.KeptRefreshAt > 0 && near > 0 && near < c.DB.KeptTick {
 		out = append(out, fmt.Sprintf("db.kept_near_refresh_at: %s is shorter than db.kept_tick %s (0s keeps no list)", near, c.DB.KeptTick))
 	}
+	if c.DB.KeptRoadsStaleFor < c.DB.KeptRoadsRefreshAt {
+		out = append(out, fmt.Sprintf("db.kept_roads_stale_for: %s is shorter than db.kept_roads_refresh_at %s", c.DB.KeptRoadsStaleFor, c.DB.KeptRoadsRefreshAt))
+	}
 	if c.DB.KeptPlacesMaxEntries > 0 && c.DB.KeptPlacesMaxBytes > c.DB.KeptMaxBytes {
 		out = append(out, fmt.Sprintf("db.kept_places_max_bytes: %d is more than db.kept_max_bytes %d", c.DB.KeptPlacesMaxBytes, c.DB.KeptMaxBytes))
 	}

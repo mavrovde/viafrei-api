@@ -273,6 +273,17 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
   (values (50, 0, 10000, 3000), (5, 0, 100000, 3000), (5, 100000, 0, 2147483647), (50, 0, 0, 2147483647)) v(l, o, p, c)`),
 	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (now(), 30, 3.0::float8), (now() - interval '1 day', 1, 1.0::float8)) v(t, d, c)`),
+	// the lasting roads of each kind and a pattern no number has, every
+	// family and none; a federal road, a Land's and one of no number, by the
+	// distances of roads.lasting_*
+	"api_roads_lasting": casesOf(`select f.f, v.p, 15000.0::float8, 800.0::float8, 250.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values ('^B[1-9][0-9]{0,3}[A-Za-z]?$'), ('^L[1-9][0-9]{0,3}[A-Za-z]?$'), ('^S[1-9][0-9]{0,3}[A-Za-z]?$'), ('^X$')) v(p)`),
+	"api_road_facts_points": casesOf(`select f.f, v.n, 15000.0::float8, 800.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values ('{B9801,B9801}'::text[]), ('{L9801,L9801}'::text[]), ('{B9899,B9899}'::text[])) v(n)`),
+	"api_road_facts_objects": casesOf(`select f.f, v.c, 250.0::float8, v.n, v.la, v.lo from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values ('{980011,980012,980013,980021,980031}'::int4[], 5, '{}'::float8[], '{}'::float8[]), ('{980011,980021}'::int4[], 1, '{56.021}', '{5.0}'), ('{}'::int4[], 5, '{56.021,55.0}', '{5.0,5.0}')) v(c, n, la, lo)`),
+	"api_roads_messages":        casesOf(`select f.f, 15000.0::float8, v.p from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f, (values ('^\s*B'), ('^\s*L'), ('^\s*S'), ('^X')) v(p)`),
+	"api_road_facts_messages":   casesOf(`select f.f, 15000.0::float8, v.k, 800.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f, (values ('L9803'), ('L9804'), ('B9899')) v(k)`),
 	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	"api_charging_site_towns": casesOf(`select v.lon, v.lat, f.f, 20000.0::float8, 5 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (select st_x(g.geom::geometry) + 0.01 lon, st_y(g.geom::geometry) lat from public.gazetteer_places g
@@ -765,9 +776,14 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_charging_corridor": platformlessCopy(corridorSeed...),
 	// The A95 junctions and car parks TestCarParksAlongReadsTheNearestAtEachJunction plants.
 	// The A94 line and stations TestMotorwayFuelReadsAsThePlatformReads plants.
-	"api_motorway_fuel":      platformlessCopy(motorwayFuelSeed...),
-	"api_road_page":          platformlessCopy(roadPageSeed()...),
-	"api_motorway_car_parks": platformlessCopy(carParksSeed...),
+	"api_motorway_fuel":       platformlessCopy(motorwayFuelSeed...),
+	"api_roads_lasting":       platformlessCopy(lastingSeed()...),
+	"api_road_facts_points":   platformlessCopy(lastingSeed()...),
+	"api_road_facts_objects":  platformlessCopy(lastingSeed()...),
+	"api_roads_messages":      platformlessCopy(lastingSeed()...),
+	"api_road_facts_messages": platformlessCopy(lastingSeed()...),
+	"api_road_page":           platformlessCopy(roadPageSeed()...),
+	"api_motorway_car_parks":  platformlessCopy(carParksSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),
 	"api_speed_osm_along":       platformlessCopy(speedAlongSeed...),

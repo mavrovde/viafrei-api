@@ -20,6 +20,7 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, ReadsAtOnce: c.DB.KeptReadsAtOnce,
 		MotorwayRefreshAt: c.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: c.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: c.DB.KeptStopsRefreshAt, StopsStaleFor: c.DB.KeptStopsStaleFor, StopsTimeout: c.DB.KeptStopsTimeout,
+		RoadsRefreshAt: c.DB.KeptRoadsRefreshAt, RoadsStaleFor: c.DB.KeptRoadsStaleFor, RoadsTimeout: c.DB.KeptRoadsTimeout,
 		MaxEntries: c.DB.KeptMaxEntries, MaxBytes: int64(c.DB.KeptMaxBytes), ReservedPercent: c.DB.KeptReservedPercent,
 		FamilyRulings: c.DB.KeptFamilyRulings, NearRefreshAt: c.DB.KeptNearRefreshAt,
 		PlacesMaxEntries: c.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(c.DB.KeptPlacesMaxBytes), PlacesFor: c.DB.KeptPlacesFor}) ||
@@ -30,7 +31,10 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 		k.MotorwayRefreshAt != 5*time.Minute || k.MotorwayStaleFor != 10*time.Minute ||
 		// The stop catalogue is one whole-list read: hourly, answered
 		// through three of them.
-		k.StopsRefreshAt != time.Hour || k.StopsStaleFor != 3*time.Hour || k.StopsTimeout != 30*time.Second {
+		k.StopsRefreshAt != time.Hour || k.StopsStaleFor != 3*time.Hour || k.StopsTimeout != 30*time.Second ||
+		// The lasting roads change with the network: once a day, answered
+		// through a week of failing reads.
+		k.RoadsRefreshAt != 24*time.Hour || k.RoadsStaleFor != 7*24*time.Hour || k.RoadsTimeout != 30*time.Second {
 		t.Fatalf("kept settings %+v", k)
 	}
 	// #402: without the keepers' own pool the keepers' slots leave the

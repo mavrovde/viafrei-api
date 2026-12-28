@@ -57,6 +57,9 @@ type Entry struct {
 	// OSMDecided marks a station whose page exists only because an
 	// underground OpenStreetMap station decided it (ODbL 1.0).
 	OSMDecided bool
+	// Permanent says whether a road page holds something lasting, whatever
+	// its situations; nil when it is not told, and for every other kind.
+	Permanent *bool
 }
 
 // Page is one page of a kind's records, in slug order, with how many there
@@ -82,6 +85,9 @@ type Query struct {
 	// only; 0 keeps every size, a caller not asked passes
 	// PlacesMinPopulation).
 	MinPopulation int
+	// Lasting are the road pages that hold something lasting (roads only),
+	// listed whatever their situations; nil when they are not told.
+	Lasting *[]LastingRoad
 	// PlacesLargest caps the places listed above a floor of MinPopulation
 	// (the largest first); 0 lists every one. A floor of 0 is never capped.
 	PlacesLargest int

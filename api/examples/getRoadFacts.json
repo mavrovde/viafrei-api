@@ -1,0 +1,231 @@
+{
+  "title": "What lies on a Bundesstraße, whatever happens on it",
+  "request": "/v1/roads/B101/facts",
+  "attribution": "Every answer lists in meta.attribution the location-code list the road's points are of, the gazetteer its towns are of, and each source of a filling station, charging site or car park at it: its publisher, licence, licence URL and the attribution text a client must show wherever it displays them.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "roads",
+      "energy",
+      "parking",
+      "site"
+    ],
+    "sources": [
+      "bast_lcl",
+      "bkg_gvisys",
+      "charge_alpha",
+      "tankerkoenig_gamma",
+      "roadworks_bayern"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "B101",
+      "state": null,
+      "permanent": true,
+      "states": [
+        "07",
+        "10"
+      ],
+      "towns": [
+        {
+          "ags": "07000000",
+          "name": "Gemeinde 07",
+          "slug": "gemeinde-07"
+        },
+        {
+          "ags": "10000000",
+          "name": "Gemeinde 10",
+          "slug": "gemeinde-10"
+        }
+      ],
+      "junctionCount": 3,
+      "firstJunction": "Nordkreuzung",
+      "lastJunction": "Südkreuzung",
+      "motorwayJunctions": [
+        {
+          "motorway": "A101",
+          "number": "1",
+          "name": "Sausneskamp",
+          "slug": "a101/exit-1-sausneskamp"
+        },
+        {
+          "motorway": "A101",
+          "number": "2",
+          "name": "Scheirlauckingen",
+          "slug": "a101/exit-2-scheirlauckingen"
+        },
+        {
+          "motorway": "A101",
+          "number": "3",
+          "name": "Gautminwerder",
+          "slug": "a101/exit-3-gautminwerder"
+        },
+        {
+          "motorway": "A102",
+          "number": null,
+          "name": "Gautminwerder",
+          "slug": "a102/exit-gautminwerder"
+        }
+      ],
+      "messages": {
+        "total": 3,
+        "firstSeen": "2026-03-27T22:00:00Z",
+        "lastSeen": "2026-03-29T23:00:00Z",
+        "kinds": [
+          {
+            "kind": "roadworks",
+            "total": 2
+          },
+          {
+            "kind": "accident",
+            "total": 1
+          }
+        ]
+      },
+      "fuel": {
+        "total": 1,
+        "nearest": [
+          {
+            "id": "fs-a101",
+            "name": "Autobahn Tankstelle",
+            "operator": "Rastbrand",
+            "town": "Autobahngemeinde",
+            "slug": null,
+            "lat": 50.840925,
+            "lon": 12.270215,
+            "distanceM": 196,
+            "sourceFamily": "tankerkoenig_gamma"
+          }
+        ]
+      },
+      "charging": {
+        "total": 0,
+        "nearest": []
+      },
+      "parking": {
+        "total": 0,
+        "nearest": []
+      }
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:57:30Z",
+      "freshness": [
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null,
+          "role": "reference"
+        },
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null,
+          "role": "reference"
+        },
+        {
+          "family": "roadworks_bayern",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 2700,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "source"
+        },
+        {
+          "family": "tankerkoenig_gamma",
+          "dataAsOf": "2026-03-29T23:57:30Z",
+          "ageS": 150,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:57:30Z",
+          "role": "source"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        },
+        {
+          "family": "roadworks_bayern",
+          "domain": "roads",
+          "publisher": "roadworks_bayern",
+          "text": "Synthetic data under the key roadworks_bayern, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://roadworks-bayern.example/terms",
+          "sourceUrl": "https://roadworks-bayern.example/terms"
+        },
+        {
+          "family": "tankerkoenig_gamma",
+          "domain": "energy",
+          "publisher": "Zausklaum Datenwerk",
+          "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": [
+          "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        ]
+      },
+      "notesByFamily": {
+        "tankerkoenig_gamma": {
+          "condition": [],
+          "purpose": [
+            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+          ]
+        }
+      },
+      "warnings": [
+        {
+          "code": "withheld",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/roads/B101/facts"
+    }
+  }
+}

@@ -304,6 +304,29 @@ nothing, so that family contributed nothing and neither side credits it.
   A priority route is the nearest street of its stretch.
 - **Station facilities** name the station only and state no report
   instant per unit, as the platform's facilities check states them.
+- **The road catalogue lists the lasting roads too.** The platform lists a
+  federal or Land road only while a situation on it is in force or ended in the
+  last seven days. The catalogue kind `roads` also lists every such road whose
+  page holds something lasting, and says so (`permanent`): at least three named
+  junctions of the location-code list in at least two Gemeinden, and a motorway
+  junction, a car park or a public charging site at it; or a message stored on
+  it, open or ended, however long ago, that gives a place. So a road that was
+  listed for a situation stays listed while its messages are stored. Only sources that every
+  key may read for every use decide it, so it is the same for every key, and
+  filling stations never do. The roads are computed once a day (`db.kept_roads_*`,
+  `roads.lasting_*`); until they are after a start, the kind answers 503
+  `not-ready` with a `Retry-After`. Kreisstraßen have no page: their numbers are
+  given again in each district.
+- **A road is its known points.** `getRoadFacts` knows a
+  federal or Land road by the junctions and landmarks that list names on it, a
+  few kilometres apart, and by the places of the messages stored on it (a road
+  the list does not hold, by these alone). A town of a road is the Gemeinde whose centre is nearest
+  to one of these, within 15 km, so one between two points is not named,
+  and at a border it can be the neighbour. At the road means within 250 m of one
+  of these points as the crow flies (a motorway junction: 800 m), so the totals
+  are lower bounds. The number of a Land's road stands for another road in each
+  Land; each section of it belongs to the Land most of its points lie in. No
+  length is stated, since the list gives none.
 - **A message two sources publish is listed once around a position.** Where the
   register states that a source repeats another's messages (`copies`: by the same
   id, by the id it names or by the location register's node), the copy is left

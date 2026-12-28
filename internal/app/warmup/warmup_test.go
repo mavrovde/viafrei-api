@@ -39,6 +39,7 @@ type fake struct {
 	motorQ   roads.CatalogueQuery
 	alertsOf string
 	topics   []now.Topic
+	roads    error
 }
 
 func (f *fake) Lookup(_ context.Context, id string) (access.Record, error) {
@@ -67,9 +68,12 @@ func (f *fake) AffectedStations(_ context.Context, _ access.Record, limit int, _
 }
 
 func (f *fake) CataloguePage(ctx context.Context, _ access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
-	f.steps = append(f.steps, "exits")
-	f.page = q
+	f.steps = append(f.steps, string(q.Kind))
 	f.asked = append(f.asked, access.AudienceOf(ctx))
+	if q.Kind == catalogue.Roads && f.roads != nil {
+		return catalogue.Page{}, features.Answer[struct{}]{}, f.roads
+	}
+	f.page = q
 	return catalogue.Page{}, features.Answer[struct{}]{}, f.answer
 }
 
@@ -128,9 +132,10 @@ func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
 // The lap asks every site question with the site's key, as the site does,
 // reads every key they registered under its deadline, and only then opens.
 func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
-	f := &fake{}
+	// The lasting roads are not computed before the lap reads them.
+	f := &fake{roads: catalogue.ErrNotComputed}
 	log, opened := run(t, f, set)
-	want := []string{"lookup", "land", "land", "land", "land", "land", "national", "affected", "exits", "motorways", "alerts", "now", "warm", "open"}
+	want := []string{"lookup", "land", "land", "land", "land", "land", "national", "affected", "exits", "roads", "motorways", "alerts", "now", "warm", "open"}
 	if !opened || !slices.Equal(f.steps, want) {
 		t.Fatalf("steps %v, want %v", f.steps, want)
 	}
@@ -157,7 +162,7 @@ func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
 	if !f.land[0].From.IsZero() {
 		t.Fatal("a question without a horizon was given a window")
 	}
-	if !strings.Contains(log, `msg="kept: start lap done"`) {
+	if !strings.Contains(log, `msg="kept: start lap done"`) || strings.Contains(log, "question failed") {
 		t.Fatalf("no done line: %q", log)
 	}
 }
@@ -185,7 +190,7 @@ func TestAFailedQuestionIsLoggedAndTheLapGoesOn(t *testing.T) {
 	if !opened || !slices.Contains(f.steps, "warm") {
 		t.Fatalf("steps %v", f.steps)
 	}
-	for _, q := range []string{"question=land", "question=national", "question=affected_stations", "question=catalogue_exits", "question=motorways", "question=state_alerts", "question=germany_now"} {
+	for _, q := range []string{"question=land", "question=national", "question=affected_stations", "question=catalogue_exits", "question=catalogue_roads", "question=motorways", "question=state_alerts", "question=germany_now"} {
 		if !strings.Contains(log, q) {
 			t.Fatalf("log %q lacks %q", log, q)
 		}
@@ -214,7 +219,7 @@ func TestNoLapWithoutTheSiteKey(t *testing.T) {
 func TestTheLapAsksForTheSiteKeysAudience(t *testing.T) {
 	f := &fake{audience: access.AudienceOwn}
 	run(t, f, set)
-	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 9)) || f.page.Kind != catalogue.Exits {
+	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 10)) || f.page.Kind != catalogue.Roads {
 		t.Fatalf("asked for %v, want the own audience of the site key", f.asked)
 	}
 	// The lap reads the kept reads on a context of no audience: each runs

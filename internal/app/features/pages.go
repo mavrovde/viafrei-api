@@ -17,6 +17,13 @@ type Pages interface {
 	// RoadSituations returns the readings on the road page p of families
 	// at at, limit + 1 at most, newest first.
 	RoadSituations(ctx context.Context, p catalogue.RoadPage, families []string, at time.Time, limit int) ([]catalogue.RoadSituationRow, error)
+	// LastingRoads returns the road pages that hold something lasting, as
+	// the families decide it for every key; catalogue.ErrNotComputed while
+	// it is not known yet.
+	LastingRoads(ctx context.Context, families []string) ([]catalogue.LastingRoad, error)
+	// RoadFacts returns the lasting facts of the road page p of families,
+	// false when no source holds the road.
+	RoadFacts(ctx context.Context, p catalogue.RoadPage, families []string) (catalogue.RoadFacts, bool, error)
 }
 
 // pageScopes are the scope and register domain each kind is read under:
@@ -56,6 +63,16 @@ func (s *Service) CataloguePage(ctx context.Context, key access.Record, q catalo
 	if q.Kind == catalogue.Exits {
 		answering = func(reg []access.Terms) []string { return exitFamilies(reg, key) }
 	}
+	if q.Kind == catalogue.Roads {
+		reg, gate, err := s.gate(ctx, key)
+		if err != nil {
+			return catalogue.Page{}, Answer[struct{}]{}, err
+		}
+		if q.Lasting, err = s.lastingRoads(ctx, reg, gate); err != nil {
+			return catalogue.Page{}, Answer[struct{}]{}, err
+		}
+		answering = func(reg []access.Terms) []string { return roadPageFamilies(reg, gate) }
+	}
 	var credit func([]string) []string
 	if q.Kind == catalogue.Stations {
 		// a station of the timetable's register is credited to the zHV
@@ -74,6 +91,20 @@ func (s *Service) CataloguePage(ctx context.Context, key access.Record, q catalo
 		}
 		return p, p.Families, err
 	})
+}
+
+// roadFamilies are the families the road pages are listed by: the roads
+// families, and those of the lasting roads the key may read, to credit them;
+// one of these it may not read takes no road from the list, so it does not
+// make the page partial.
+func roadPageFamilies(reg []access.Terms, gate access.Gate) []string {
+	out := access.Answering(reg, "roads")
+	for _, f := range lastingFamilies(reg, gate) {
+		if gate.Permits(f) && !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // exitFamilies are the families the exit pages are read from: the roads

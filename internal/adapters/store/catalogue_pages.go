@@ -347,11 +347,9 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 			read = append(read, f)
 		}
 	}
-	if len(read) == 0 {
-		return catalogue.Page{Items: []catalogue.Entry{}}, nil
-	}
 	type road struct {
 		indexable, active bool
+		lasting           bool
 		ended             *time.Time
 		stamp             time.Time
 		families          []string
@@ -364,6 +362,9 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 		ended, seen, next *time.Time
 		changes           time.Time
 	)
+	if len(read) == 0 && q.Lasting == nil {
+		return catalogue.Page{Items: []catalogue.Entry{}}, nil
+	}
 	rows, _ := run(ctx, tx, catalogueRoads, read, now, catalogue.RoadRecentDays, roadFreshCadences)
 	_, err := pgx.ForEachRow(rows, []any{&key, &family, &active, &ended, &seen, &next}, func() error {
 		// Any road's next clock-only change may add or drop a page, listed
@@ -399,14 +400,25 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 	if err != nil {
 		return catalogue.Page{}, err
 	}
+	if q.Lasting != nil {
+		for _, l := range *q.Lasting {
+			r := byID[l.Slug]
+			if r == nil {
+				r = &road{}
+				byID[l.Slug] = r
+			}
+			r.lasting = true
+			r.families = append(r.families, l.Credits()...)
+		}
+	}
 	var ids []string
 	for id, r := range byID {
-		if r.indexable {
+		if r.indexable || r.lasting {
 			ids = append(ids, id)
 		}
 		// A page listed by an ended situation alone leaves the list when
 		// that end is RoadRecentDays old.
-		if r.indexable && !r.active && r.ended != nil {
+		if r.indexable && !r.lasting && !r.active && r.ended != nil {
 			if t := catalogue.RoadLeavesAt(*r.ended); changes.IsZero() || t.Before(changes) {
 				changes = t
 			}
@@ -417,12 +429,19 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 	for _, id := range ids[min(q.Offset, len(ids)):min(q.Offset+q.Limit, len(ids))] {
 		r := byID[id]
 		e := catalogue.Entry{Slug: id}
+		if q.Lasting != nil {
+			e.Permanent = &r.lasting
+		}
 		if !r.stamp.IsZero() {
 			at := r.stamp
 			e.LastModified = &at
 		}
 		p.Items = append(p.Items, e)
-		p.Families = append(p.Families, r.families...)
+		for _, f := range r.families {
+			if slices.Contains(families, f) {
+				p.Families = append(p.Families, f)
+			}
+		}
 	}
 	return paged(p, q), nil
 }

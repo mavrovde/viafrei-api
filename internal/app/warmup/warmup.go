@@ -7,6 +7,7 @@ package warmup
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -117,6 +118,11 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 	// page of it is cut from.
 	_, _, err = site.CataloguePage(ctx, key, catalogue.Query{Kind: catalogue.Exits, Limit: 1})
 	asked("catalogue_exits", err)
+	// The road catalogue: one page registers the lasting roads' reads, which
+	// are not computed yet at the start.
+	if _, _, err = site.CataloguePage(ctx, key, catalogue.Query{Kind: catalogue.Roads, Limit: 1}); !errors.Is(err, catalogue.ErrNotComputed) {
+		asked("catalogue_roads", err)
+	}
 	// The motorway catalogue every Land page reads (#402): its question
 	// registers the list, and the lamps of the roads it names.
 	_, err = site.Motorways(ctx, key, roads.CatalogueQuery{Limit: set.MotorwaysLimit})

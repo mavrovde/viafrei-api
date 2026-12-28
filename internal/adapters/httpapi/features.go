@@ -87,6 +87,7 @@ type Features interface {
 	MotorwayCharging(ctx context.Context, key access.Record, road string, f energy.HeldFilter) (features.MotorwayChargingAnswer, error)
 	MotorwayFuel(ctx context.Context, key access.Record, road string, q *roads.StretchQuery, window time.Duration) (features.MotorwayFuelAnswer, error)
 	RoadSituations(ctx context.Context, key access.Record, p refs.RoadPage, limit int) (features.RoadSituationsAnswer, error)
+	RoadFacts(ctx context.Context, key access.Record, p refs.RoadPage) (features.RoadFactsAnswer, error)
 	MotorwayExit(ctx context.Context, key access.Record, road, exitID string) (features.MotorwayExitAnswer, error)
 	MotorwayAround(ctx context.Context, key access.Record, q features.AroundQuery) (features.MotorwayAroundAnswer, error)
 	MapMotorways(ctx context.Context, key access.Record) (features.MapMotorwaysAnswer, error)
@@ -640,6 +641,9 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		return newProblem(ctx, SlugNotFound, "No place with this id.", 0)
 	case errors.Is(err, roads.ErrUnknownRoad):
 		return newProblem(ctx, SlugNotFound, "No road with this reference.", 0)
+	case errors.Is(err, refs.ErrNotComputed):
+		// The keeper reads the lasting roads at its next tick.
+		return newProblem(ctx, SlugNotReady, "Which roads hold something lasting is not computed yet after a start.", max(1, int(s.cfg.DB.KeptTick.Seconds())))
 	case errors.Is(err, roads.ErrUnknownExit):
 		return newProblem(ctx, SlugInvalidParameter, "from_exit or to_exit names no junction of this motorway; listMotorways gives a road's exits.", 0)
 	case errors.Is(err, roads.ErrNoSuchHour):

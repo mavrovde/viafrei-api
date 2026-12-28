@@ -74,6 +74,8 @@ type fakeFeatures struct {
 	mwFuel        features.MotorwayFuelAnswer
 	mwFuelErr     error
 	roadSits      features.RoadSituationsAnswer
+	roadFacts     features.RoadFactsAnswer
+	roadFactsErr  error
 	roadSitsErr   error
 	gotRoadPage   pagecat.RoadPage
 	gotLimit      int

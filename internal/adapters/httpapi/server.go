@@ -166,6 +166,7 @@ func operations() []operation {
 		{id: "listMotorwayWeatherWarnings", method: http.MethodGet, path: "/v1/motorways/{road}/weather", tag: "weather", keyed: true, scope: "weather", register: registerMotorwayWeather},
 		{id: "listMotorwayCrossings", method: http.MethodGet, path: "/v1/motorways/{road}/crossings", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayCrossings},
 		{id: "listRoadSituations", method: http.MethodGet, path: "/v1/roads/{road}/situations", tag: "roads", keyed: true, scope: "roads", register: registerRoadSituations},
+		{id: "getRoadFacts", method: http.MethodGet, path: "/v1/roads/{road}/facts", tag: "roads", keyed: true, scope: "roads", register: registerRoadFacts},
 		{id: "listMotorwayPlans", method: http.MethodGet, path: "/v1/motorways/{road}/plans", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayPlans},
 		{id: "listMotorwayAlong", method: http.MethodGet, path: "/v1/motorways/{road}/along", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayAlong},
 		{id: "listMotorwayPlaces", method: http.MethodGet, path: "/v1/motorways/{road}/places", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayPlaces},

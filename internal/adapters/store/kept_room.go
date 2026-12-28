@@ -167,6 +167,9 @@ func (s *Store) keepers() []roomed {
 	if s.motorwayKept != nil {
 		all = append(all, s.motorwayKept)
 	}
+	if s.lastingKept != nil {
+		all = append(all, s.lastingKept)
+	}
 	if s.rulingsKept != nil {
 		all = append(all, s.rulingsKept)
 	}

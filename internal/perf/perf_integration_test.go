@@ -564,6 +564,16 @@ select 58, 1, 990951, t.lcl_version, 'P', 3, 3, t.road_number, null, 'Rastanlage
 on conflict do nothing`); err != nil {
 		t.Fatal(err)
 	}
+	// Three federal roads of up to 40 points each beside those of the
+	// motorways: the generated set holds no other road's points.
+	if _, err := conn.Exec(ctx, `insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, road_lcd, geom)
+select 58, 1, 991000 + t.n, t.lcl_version, 'P', 1, 11, 'B97' || lpad((t.n % 3)::text, 2, '0'), null, 'Kreuzung ' || t.n, 990970 + t.n % 3,
+       st_setsrid(st_makepoint(st_x(t.geom::geometry), st_y(t.geom::geometry) - 0.0009), 4326)::geography
+  from (select lcl_version, geom, (row_number() over (order by lcd))::int n from public.tmc_locations
+         where cid = 58 and tabcd = 1 and tcd = 1 and road_number ~ '^A[1-9][0-9]{0,2}$' and geom is not null order by lcd limit 120) t
+on conflict do nothing`); err != nil {
+		t.Fatal(err)
+	}
 	list("spot", `select json_build_object('lat', round(st_y(p::geometry)::numeric, 6), 'lon', round(st_x(p::geometry)::numeric, 6), 'acc', 5)::text
   from (select s.geom p from public.db_stations s where s.closed_at is null and s.geom is not null
            and exists (select from public.station_slugs g where g.station_no = s.station_no)
@@ -578,6 +588,7 @@ on conflict do nothing`); err != nil {
 	r.targets["fuel-board"] = []string{"/v1/fuel/board"}
 	r.targets["fuel-national"] = []string{"/v1/fuel/national"}
 	r.targets["road-situations"] = []string{"/v1/roads/B1/situations", "/v1/roads/B27/situations?limit=200", "/v1/roads/L249/situations?state=05", "/v1/roads/S84/situations?state=14"}
+	r.targets["road-facts"] = []string{"/v1/roads/B9700/facts", "/v1/roads/B9701/facts", "/v1/roads/B9702/facts"}
 	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station", "/v1/germany/now?needs=reports", "/v1/germany/now?needs=jams"}
 	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100"}
 	r.refreshes(ctx, t, conn)
@@ -798,6 +809,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["motorway-charging"]
 	case "listRoadSituations":
 		return r.targets["road-situations"]
+	case "getRoadFacts":
+		return r.targets["road-facts"]
 	case "listMotorwayFuelOptions":
 		return r.targets["motorway-fuel"]
 	case "getMotorwayExit":

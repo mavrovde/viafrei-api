@@ -46,11 +46,12 @@ func TestARoadIsHeldByTheListOrByAMessage(t *testing.T) {
 		`insert into public.gazetteer_places (source_id, external_id, kind, name, name_norm, admin_code, geom) values
   ('bkg_gvisys', 'vfr-1', 'city', 'Dorf', 'dorf', '05990001', 'SRID=4326;POINT(3.1 57.1)')`,
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, name, geom) values
-  (58, 1, 990001, 'x', 'P', 1, 3, 'B9901', 'Mitte', 'SRID=4326;POINT(3.1 57.1)'),
-  (58, 1, 990002, 'x', 'P', 1, 3, 'L9902', 'Mitte', 'SRID=4326;POINT(3.1 57.1)')`)
+  (58, 1, 990001, '22.0', 'P', 1, 3, 'B9901', 'Mitte', 'SRID=4326;POINT(3.1 57.1)'),
+  (58, 1, 990002, '22.0', 'P', 1, 3, 'L9902', 'Mitte', 'SRID=4326;POINT(3.1 57.1)')`)
+	families := []string{"vfr_roads"}
 	ask := func(key, land string, held bool) {
 		t.Helper()
-		got, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: key, Land: land}, []string{"x"})
+		got, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: key, Land: land}, families)
 		if err != nil || !loaded || got != held {
 			t.Errorf("%s in %q: held %v loaded %v, %v; want %v", key, land, got, loaded, err, held)
 		}
@@ -59,6 +60,12 @@ func TestARoadIsHeldByTheListOrByAMessage(t *testing.T) {
 	ask("B9903", "", false)
 	ask("L9902", "05", true)
 	ask("L9902", "09", false)
+	// By a stored message alone, also one that is over, of a family asked.
+	ownerExec(t, pdb, `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, source_feed, first_seen_at, updated_at, last_seen_at, closed_at)
+  values ('vfr_roads', 'vfr', 'vfr-1', 1, '{}', 'roadworks', 'B 9903', 'vfr_roads', now() - interval '20 days', now(), now(), now())`)
+	ask("B9903", "", true)
+	families = []string{"another"}
+	ask("B9903", "", false)
 	ownerExec(t, pdb, `delete from public.tmc_locations`)
 	if held, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: "B9901"}, []string{"x"}); err != nil || held || loaded {
 		t.Errorf("no list: held %v loaded %v %v", held, loaded, err)

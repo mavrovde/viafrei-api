@@ -10,6 +10,19 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.33.1](https://github.com/mavrovde/viafrei-api/compare/v2.33.0...v2.33.1) (2026-12-28)
+
+
+### Fixed
+
+* **api:** a stop page is listed under the address it has ([#606](https://github.com/mavrovde/viafrei-api/issues/606)) ([ebd6f35](https://github.com/mavrovde/viafrei-api/commit/ebd6f35b2678eb01773158ec19af0b95f473cf38))
+* **api:** works ahead around a place name what the road status names, each once ([#605](https://github.com/mavrovde/viafrei-api/issues/605)) ([5fce4e1](https://github.com/mavrovde/viafrei-api/commit/5fce4e1158dfb4496faf2cc01f115288c3f8f14f)), refs [#599](https://github.com/mavrovde/viafrei-api/issues/599)
+
+
+### Changed
+
+* **api:** what stands around a place is read once, not once per language ([#603](https://github.com/mavrovde/viafrei-api/issues/603)) ([5b0c758](https://github.com/mavrovde/viafrei-api/commit/5b0c7584247c266ad2223e13777d45bceeca7e61)), refs [#581](https://github.com/mavrovde/viafrei-api/issues/581)
+
 ## [2.33.0](https://github.com/mavrovde/viafrei-api/compare/v2.32.0...v2.33.0) (2026-12-27)
 
 

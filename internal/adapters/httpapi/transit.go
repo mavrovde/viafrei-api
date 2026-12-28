@@ -69,6 +69,7 @@ type Departure struct {
 	Mode            string     `json:"mode" doc:"The mode of transport. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other); treat an unknown value as other."`
 	RouteType       int        `json:"routeType" doc:"The timetable's route type code, basic or extended (3 bus, 2 and 100-199 rail, 109 S-Bahn)."`
 	TrainNumber     *string    `json:"trainNumber" nullable:"true" doc:"The train's number; null off the railway or when not published."`
+	OtherNames      []string   `json:"otherNames,omitempty" example:"[\"NJ 493\",\"NJ 40421\"]" doc:"The further names of a train DB lists under several numbers, as it lists each group of through coaches of a night train: one departure, told once. Absent for every other train."`
 	Category        *string    `json:"category" nullable:"true" doc:"The train category (ICE, RE, S) where a live source names it; null otherwise."`
 	Destination     *string    `json:"destination" nullable:"true" doc:"Where the trip goes: its headsign, else its last stop; null when neither is known."`
 	PlannedAt       time.Time  `json:"plannedAt" doc:"The planned departure."`
@@ -450,7 +451,7 @@ func departureRow(d transit.Departure) Departure {
 	return Departure{
 		ID: d.JourneyID + "/" + strconv.Itoa(d.CallOrder), JourneyID: d.JourneyID, Line: d.Line, LineColor: d.LineColor,
 		LineTextColor: d.LineTextColor, Mode: string(d.Mode),
-		RouteType: d.RouteType, TrainNumber: d.TrainNumber, Category: d.Category, Destination: d.Destination,
+		RouteType: d.RouteType, TrainNumber: d.TrainNumber, OtherNames: d.OtherNames, Category: d.Category, Destination: d.Destination,
 		PlannedAt: d.PlannedAt.UTC(), PlannedAtLocal: local(d.PlannedAt), Platform: d.Platform,
 		PlannedPlatform: d.PlannedPlatform, PlatformChanged: d.PlatformChanged, Realtime: d.Live,
 		RealtimeSource: d.Source, Cancelled: d.Cancelled, DelayMin: d.DelayMin, ExpectedAt: utc(d.ExpectedAt),

@@ -391,7 +391,8 @@ nothing, so that family contributed nothing and neither side credits it.
 - **A train of several numbers is one departure.** DB Timetables lists each
   group of through coaches of a night train apart; departures of one category at
   one time from one platform to one destination are told once, with the further
-  names in `otherNames`, before `limit` counts them.
+  names in `otherNames`, before `limit` counts them; so is a station page's row,
+  whichever rows of the timetable the train's departures took.
 - **A weather watch at a place without a warning is quiet, not refused.** The
   warn cells held are those a warning was held for. A position in Germany in
   none of them answers no warnings, and the read after its first one finds the

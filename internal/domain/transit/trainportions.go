@@ -6,6 +6,23 @@ import (
 	"time"
 )
 
+// train is what the departures of one train have in common on DB's board.
+type train struct {
+	planned, expected                              time.Time
+	category, platform, changed, destination, part string
+	cancelled                                      bool
+}
+
+// trainOf is the train of a departure; false when the board states too little
+// of it (its name, category, platform or destination) to tell.
+func trainOf(d TrainDeparture) (train, bool) {
+	if TrainLabel(d) == nil || d.Category == nil || d.Platform == nil || d.Destination == nil {
+		return train{}, false
+	}
+	return train{planned: d.PlannedAt.UTC(), expected: d.ExpectedAt().UTC(), category: *d.Category, platform: *d.Platform,
+		changed: deref(d.ChangedPlatform), destination: *d.Destination, part: deref(d.StationPart), cancelled: d.Cancelled}, true
+}
+
 // oneTrainOnce is the departures with a train the board lists under several
 // numbers told once: DB Timetables lists each group of through coaches of a
 // night train as a departure of its own. Departures of one category, planned
@@ -14,27 +31,18 @@ import (
 // time; its shortest name leads and the others are its OtherNames. The order
 // is kept, a train standing where its first departure stood.
 func oneTrainOnce(ds []TrainDeparture) []TrainDeparture {
-	type train struct {
-		planned, expected                              time.Time
-		category, platform, changed, destination, part string
-		cancelled                                      bool
-	}
 	out := make([]TrainDeparture, 0, len(ds))
 	at := map[train]int{}
 	for _, d := range ds {
-		if TrainLabel(d) == nil || d.Category == nil || d.Platform == nil || d.Destination == nil {
-			out = append(out, d)
+		k, stated := trainOf(d)
+		if i, seen := at[k]; seen {
+			out[i] = joined(out[i], d)
 			continue
 		}
-		k := train{planned: d.PlannedAt.UTC(), expected: d.ExpectedAt().UTC(), category: *d.Category, platform: *d.Platform,
-			changed: deref(d.ChangedPlatform), destination: *d.Destination, part: deref(d.StationPart), cancelled: d.Cancelled}
-		i, seen := at[k]
-		if !seen {
+		if stated {
 			at[k] = len(out)
-			out = append(out, d)
-			continue
 		}
-		out[i] = joined(out[i], d)
+		out = append(out, d)
 	}
 	return out
 }

@@ -24,6 +24,9 @@ type Departure struct {
 	// RouteType is the timetable's route type code.
 	RouteType   int
 	TrainNumber *string
+	// OtherNames are the further names of a train DB's board lists under
+	// several numbers (oneTrainOnce); none for every other.
+	OtherNames []string
 	// Category is the train category (ICE, RE, S); nil off the railway.
 	Category *string
 	// Headsign is the destination the trip is signed for; nil when it is

@@ -18,7 +18,9 @@ var railTravels = []string{TravelLong, TravelRegional, TravelSBahn}
 // timetable it is (the same line, or the train's number, within two
 // minutes, a row to the same town first, then the nearest), and stands in
 // its place with DB's figures and platform; a DB departure no row is is
-// added when it is planned within [from, until]. A board that is degraded
+// added when it is planned within [from, until]. A train the board lists
+// under several numbers is one row, whichever rows its departures took
+// (oneTrainOnce). A board that is degraded
 // or absent speaks for nothing: rows come back as they are and spoke is
 // false. Before what a stored board covers only its departures are read.
 func WithTrainBoard(rows []Departure, b *TrainBoard, from, until time.Time) (out []Departure, spoke bool) {
@@ -67,16 +69,39 @@ func WithTrainBoard(rows []Departure, b *TrainBoard, from, until time.Time) (out
 	if len(spoken) == 0 && len(only) == 0 {
 		return rows, false
 	}
+	var listed []TrainDeparture
+	for i := range rows {
+		if x, ok := spoken[i]; ok {
+			listed = append(listed, x)
+		}
+	}
+	trains := map[train]TrainDeparture{}
+	for _, x := range oneTrainOnce(append(listed, only...)) {
+		if k, stated := trainOf(x); stated {
+			trains[k] = x
+		}
+	}
 	out = make([]Departure, 0, len(rows)+len(only))
+	tell := func(x TrainDeparture, d *Departure) {
+		if k, stated := trainOf(x); stated {
+			whole, untold := trains[k]
+			if !untold {
+				return
+			}
+			x = whole
+			delete(trains, k)
+		}
+		out = append(out, dbRow(x, d))
+	}
 	for i, d := range rows {
 		if x, ok := spoken[i]; ok {
-			out = append(out, dbRow(x, &d))
+			tell(x, &d)
 			continue
 		}
 		out = append(out, d)
 	}
 	for _, x := range only {
-		out = append(out, dbRow(x, nil))
+		tell(x, nil)
 	}
 	slices.SortStableFunc(out, func(x, y Departure) int { return x.PlannedAt.Compare(y.PlannedAt) })
 	return out, true
@@ -111,7 +136,7 @@ func TrainLabel(x TrainDeparture) *string {
 func dbRow(x TrainDeparture, d *Departure) Departure {
 	fam := TrainBoardFamily()
 	src := fam
-	out := Departure{PlannedAt: x.PlannedAt, Line: TrainLabel(x), Category: x.Category, TrainNumber: x.Number, Destination: x.Destination,
+	out := Departure{PlannedAt: x.PlannedAt, Line: TrainLabel(x), Category: x.Category, TrainNumber: x.Number, OtherNames: x.OtherNames, Destination: x.Destination,
 		Headsign: x.Destination, PlannedPlatform: x.Platform, Platform: x.Platform, PlatformChanged: x.PlatformChanged(),
 		Live: true, Source: &src, Cancelled: x.Cancelled, Family: fam, Families: []string{fam}}
 	if x.ChangedPlatform != nil {

@@ -471,3 +471,4 @@ denylist	internal/adapters/store/parking_stated_integration_test.go	-	owner deci
 denylist	internal/adapters/store/parking_quiet_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/closed_page_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
 denylist	internal/adapters/store/fuel_former_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
+denylist	internal/adapters/store/fuel_former_internal_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

@@ -12,18 +12,22 @@ import (
 )
 
 // formerFuel are an open filling station with a present and an earlier page
-// address, a withdrawn one, one without a page, and an earlier address of a
-// station that has no row.
+// address, one its source lists no more, one without a page, an earlier address
+// of a station that has no row, and two the platform took back itself.
 var formerFuel = []string{
-	`insert into public.fuel_stations (id, name, source, source_feed, geom, deleted_at) values
-  ('vff-1', 'Offen', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.1 53.1)', null),
-  ('vff-2', 'Zu', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.2 53.1)', '2026-01-02T03:04:05Z'),
-  ('vff-3', 'Ohne Seite', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.3 53.1)', null)`,
+	`insert into public.fuel_stations (id, name, source, source_feed, geom, deleted_at, deleted_reason) values
+  ('vff-1', 'Offen', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.1 53.1)', null, null),
+  ('vff-2', 'Zu', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.2 53.1)', '2026-01-02T03:04:05Z', 'not_listed_by_source'),
+  ('vff-3', 'Ohne Seite', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.3 53.1)', null, null),
+  ('vff-5', 'Doppelt', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.4 53.1)', '2026-01-02T03:04:05Z', 'duplicate'),
+  ('vff-6', 'Ohne Grund', 'vff_feed', 'vff_feed', 'SRID=4326;POINT(10.5 53.1)', '2026-01-02T03:04:05Z', null)`,
 	`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at) values
-  ('fuel', '', 'vff-1', 'vff-now', now()), ('fuel', '', 'vff-2', 'vff-closed-now', now())`,
+  ('fuel', '', 'vff-1', 'vff-now', now()), ('fuel', '', 'vff-2', 'vff-closed-now', now()),
+  ('fuel', '', 'vff-5', 'vff-double-now', now())`,
 	`insert into public.energy_page_slug_history (kind, source_feed, item_id, slug, retired_at) values
   ('fuel', '', 'vff-1', 'vff-old', now()), ('fuel', '', 'vff-2', 'vff-closed', now()),
   ('fuel', '', 'vff-3', 'vff-no-page', now()), ('fuel', '', 'vff-4', 'vff-no-row', now()),
+  ('fuel', '', 'vff-5', 'vff-double', now()), ('fuel', '', 'vff-6', 'vff-no-reason', now()),
   ('charging', 'vff_feed', 'vff-1', 'vff-charging', now())`,
 }
 
@@ -52,7 +56,9 @@ func TestAFormerFuelSlugNamesThePresentOneOfAnOpenStationWithAnAddressAsThePageL
 	if v, err := st.FormerFuelStation(bounded(t), "vff-no-row", fams); err != nil || v.ID != "vff-4" || v.Family != "" {
 		t.Errorf("no row: %+v %v", v, err)
 	}
-	for _, slug := range []string{"vff-ol", "vff-ol_", "vff-ol%", "vff-*", "vff-old,vff-closed", "vff-old vff-closed", "vff-charging", "vff-nobody", ""} {
+	for _, slug := range []string{"vff-ol", "vff-ol_", "vff-ol%", "vff-*", "vff-old,vff-closed", "vff-old vff-closed", "vff-charging", "vff-nobody", "",
+		// taken back by the platform itself, not ended by its source
+		"vff-double-now", "vff-double", "vff-no-reason"} {
 		if v, err := st.FormerFuelStation(bounded(t), slug, fams); err != nil || v != (energy.Former{}) {
 			t.Errorf("%q: %+v %v", slug, v, err)
 		}
@@ -96,7 +102,7 @@ func TestAWithdrawnFuelStationGivesItsLastFactsAlone(t *testing.T) {
 	if !reflect.DeepEqual(v, want) {
 		t.Errorf("%+v, want %+v", v, want)
 	}
-	for id, fams := range map[string][]string{"vff-1": fams, "vff-4": fams, "vff-2": {"vff_other"}} {
+	for id, fams := range map[string][]string{"vff-1": fams, "vff-4": fams, "vff-5": fams, "vff-6": fams, "vff-2": {"vff_other"}} {
 		if v, err := st.WithdrawnFuelStation(bounded(t), id, fams); !errors.Is(err, energy.ErrNotFound) || v.ID != "" {
 			t.Errorf("%s of %v: %+v %v", id, fams, v, err)
 		}

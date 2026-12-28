@@ -123,7 +123,7 @@ func TestFuelStationsAreRankedGatedAndAttributed(t *testing.T) {
 		t.Errorf("slugs %v %v", f.slugIDs, a.Items[0].Slug)
 	}
 	a, err = fuService(f).FuelStations(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), energy.FuelQuery{Limit: 3})
-	if err != nil || len(a.Items) != 3 || a.Items[2].ID != "c" || a.Items[2].Slug != nil || len(f.slugIDs) != 2 {
+	if err != nil || a.HasMore || len(a.Items) != 3 || a.Items[2].ID != "c" || a.Items[2].Slug != nil || len(f.slugIDs) != 2 {
 		t.Errorf("a station without a slug: %+v %v", a.Items, err)
 	}
 	f.stations = nil

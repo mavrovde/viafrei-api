@@ -88,13 +88,20 @@ func (s *Store) FuelStationOfSlug(ctx context.Context, slug string) (string, err
 	return ids[0], nil
 }
 
+// fuelNotListed is a withdrawn filling station f whose source lists it no more,
+// by the one reason its loader writes. A deleted_at of any other reason is a row
+// the platform took back itself (a duplicate, a wrong parse): no station its
+// source ended, so its address says nothing of one.
+const fuelNotListed = `f.deleted_at is not null and f.deleted_reason = 'not_listed_by_source'`
+
 // fuelSlugFormer is what the fuel page slug $1 named or names: the station's
 // id and source, when it was withdrawn, and its present page slug, nil without
 // a page. It is the only statement that reads the earlier fuel
 // addresses, one row by the table's primary key (kind, slug), and it gives no
 // datum of the station (data-steward ruling 2026-12-28). A station of no
 // family of $2, by its source's rule (ruledFamilies), is no row, as a slug
-// nobody had; so is one whose row is missing when no family may be shown.
+// nobody had; so is one the platform took back itself (fuelNotListed), and one
+// whose row is missing when no family may be shown.
 var fuelSlugFormer = named("api_fuel_slug_former", `
 with fam as (`+ruledFamilies("(select $2::text[])")+`),
 asked as (
@@ -108,6 +115,7 @@ from asked a
 cross join fam
 left join fuel_stations f on f.id = a.item_id
 where case when f.id is null then cardinality(fam.f) > 0 else coalesce(f.source_feed, f.source) = any(fam.f) end
+  and (f.deleted_at is null or `+fuelNotListed+`)
 order by a.rank
 limit 1`, "text", "text[]")
 
@@ -131,7 +139,8 @@ func (s *Store) FormerFuelStation(ctx context.Context, slug string, families []s
 // the families $2 for its page's wait (data-steward ruling 2026-12-28, F3, F4,
 // F6): name, brand, address, position, and when its source last reported it,
 // the later of its last listing and its last price answer. No price, opening
-// state or hours leaves the read. A station its source lists is no row.
+// state or hours leaves the read. A station its source lists is no row, nor one
+// the platform took back itself (fuelNotListed).
 var fuelWithdrawn = named("api_fuel_withdrawn", `
 with fam as (`+ruledFamilies("(select $2::text[])")+`)
 select f.id, f.name, f.brand, st_y(f.geom::geometry), st_x(f.geom::geometry), coalesce(f.source_feed, f.source),
@@ -141,7 +150,7 @@ select f.id, f.name, f.brand, st_y(f.geom::geometry), st_x(f.geom::geometry), co
 from fuel_stations f
 cross join fam
 where f.id = (select $1::text)
-  and f.deleted_at is not null and f.geom is not null
+  and `+fuelNotListed+` and f.geom is not null
   and coalesce(f.source_feed, f.source) = any(fam.f)`, "text", "text[]")
 
 // WithdrawnFuelStation reads the last facts of one withdrawn filling station

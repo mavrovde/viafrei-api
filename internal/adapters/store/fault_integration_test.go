@@ -480,7 +480,7 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"FormerChargingSite": func(ctx context.Context, s *store.Store) error {
-			_, err := s.FormerChargingSite(ctx, "no-such-page", every)
+			_, err := s.FormerChargingSite(ctx, "no-such-page", every, time.Now())
 			return err
 		},
 		"FormerFuelStation": func(ctx context.Context, s *store.Store) error {

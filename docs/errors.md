@@ -82,13 +82,14 @@ Status `410` · Gone · not retryable.
 The page this address named is gone: the railway station, or the charging
 site a former page address named, has been closed for longer than
 `pages.gone_after`, 14 days by default; or the Gemeinde a place page's
-address named no longer exists. Closed for a shorter time the address
+address named no longer exists; or the source of the charging site has ended
+and answers no more, also for a site that was open to the last. Closed for a shorter time the address
 answers its page with the last facts known, and `meta.page.lastReportedAt`
 says when the source last reported it; open again it answers its page as
 ever. A former address of a charging site that is open answers `200` with
 the site, `meta.page.state` `moved` and the present address in
-`meta.page.slug`. A page is said to be gone only while its source is up to
-date: else the answer is `503` `not-ready`.
+`meta.page.slug`. A page is said to be gone only when its source was read
+after the closing and is not stale: else the answer is `503` `not-ready`.
 A filling station's page is gone by the same rule, but its source, read only
 when a person asks, is judged by its last successful read after the closing,
 not by that read's age. An address it had before is

@@ -205,6 +205,13 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 // else why its page has ended (ended), or energy.ErrNotFound when its station
 // has no page now. A slug that never was an address stays what it was
 // answered as: st, notFound.
+//
+// The exception to the owner's rule of 2026-12-28 that a page answers its last
+// facts for pages.gone_after: a withdrawn filling station answers ErrUnsure
+// (503) in that time. The data-steward's conditions of the same day let a
+// former address give the present address and nothing else of the station, and
+// no name or price of a station its source took back is kept for show. Nothing
+// marks a filling station withdrawn today, so no page answers so yet.
 func (s *Service) formerFuel(ctx context.Context, slug string, families []string, now time.Time, st energy.FuelStationPage, notFound error) (energy.FuelStationPage, error) {
 	past, err := s.repos.Fuel.FormerFuelStation(ctx, slug, families)
 	switch {
@@ -230,8 +237,10 @@ func (s *Service) formerFuel(ctx context.Context, slug string, families []string
 // its site is answered with its present slug. A slug whose site its source
 // lists no more answers the site's last facts while it is in the wait
 // (Settings.GoneAfter, Site.LastReported), then energy.ErrGone, or ErrUnsure
-// while its source is not up to date (ended). A family the key may not read
-// makes it not found, never a partial answer.
+// while its source is not up to date (ended). A slug of a site whose source
+// answers no more (SiteSource.AnswersUntil) is energy.ErrGone, open or closed
+// and whether the key may still read the source or not. Else a family the key
+// may not read makes it not found, never a partial answer.
 func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (Answer[energy.Site], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -264,6 +273,15 @@ func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string
 			}
 		}
 		return Answer[energy.Site]{}, s.noSite(ctx, past, s.now())
+	}
+	if slug != "" {
+		over, err := s.sourceEnded(ctx, a.Items[0].Family, s.now())
+		if err != nil {
+			return Answer[energy.Site]{}, err
+		}
+		if over {
+			return Answer[energy.Site]{}, energy.ErrGone
+		}
 	}
 	switch site := &a.Items[0]; {
 	case site.LastReported != nil:

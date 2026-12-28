@@ -53,6 +53,8 @@ type fake struct {
 	regErr, provErr, chErr, pkErr, plErr error
 	// formers are what FormerChargingSite says a retired slug named.
 	formers map[string]energy.Former
+	// formerAt is when it was asked.
+	formerAt time.Time
 	// staleAfter and neverStale are every family's.
 	staleAfter time.Duration
 	neverStale bool
@@ -260,7 +262,8 @@ func (f *fake) ChargingSiteOfSlug(_ context.Context, slug string) (string, error
 	return f.slugs[slug], f.slugErr
 }
 
-func (f *fake) FormerChargingSite(_ context.Context, slug string, fams []string) (energy.Former, error) {
+func (f *fake) FormerChargingSite(_ context.Context, slug string, fams []string, at time.Time) (energy.Former, error) {
+	f.formerAt = at
 	f.formerAsked = append(f.formerAsked, slug)
 	f.formerFams = fams
 	return f.formers[slug], f.formerErr

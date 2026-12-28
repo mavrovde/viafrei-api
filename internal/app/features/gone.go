@@ -20,17 +20,17 @@ var ErrUnsure = errors.New("features: the source of a known address is not up to
 func (s *Service) inWait(closed, now time.Time) bool { return now.Sub(closed) <= s.set.GoneAfter }
 
 // closing says how the word of the source that closed an object is judged
-// (ended).
+// (ended): retired, it delivers no more; onDemand, it is read only when a
+// person asks.
 type closing struct{ retired, onDemand bool }
 
 // ended is what a page address answers whose object of family is closed since
 // closed and is not shown: gone once the wait is over, and only on the word of
-// a source that is up to date and has delivered since the closing. Until then
-// it cannot be told (ErrUnsure). A source with no schedule closes nothing by
-// its silence, so its word stands; so does the end of a source that is ended
-// itself (retired). A source read only when a person asks (onDemand) is judged by
-// its last successful read alone and not by that read's age, which follows the
-// traffic of the moment.
+// a source that was read successfully after the closing and is not stale. Until
+// then it cannot be told (ErrUnsure). Of a source with no schedule, and of one
+// read only when a person asks (onDemand), the age of that read says nothing,
+// so it is not asked; that there was one is. A source that delivers no more
+// (retired) has no such read to wait for.
 func (s *Service) ended(ctx context.Context, family string, by closing, closed, now time.Time, gone error) error {
 	if s.inWait(closed, now) {
 		return ErrUnsure
@@ -46,10 +46,10 @@ func (s *Service) ended(ctx context.Context, family string, by closing, closed, 
 		return ErrUnsure
 	}
 	f := fams[0]
-	if known := f.KnownCurrent(); f.NeverStale || (known != nil && known.After(closed) && (by.onDemand || !f.Assess(now).Stale)) {
-		return gone
+	if known := f.KnownCurrent(); known == nil || !known.After(closed) || (!by.onDemand && f.Assess(now).Stale) {
+		return ErrUnsure
 	}
-	return ErrUnsure
+	return gone
 }
 
 // closedStation is the last record of the station numbered no, whose page
@@ -94,24 +94,29 @@ func (s *Service) formerSite(ctx context.Context, reg []access.Terms, gate acces
 	if err != nil {
 		return energy.Former{}, nil //nolint:nilerr // not refused: not found
 	}
-	return s.repos.Charging.FormerChargingSite(ctx, slug, permitted)
+	return s.repos.Charging.FormerChargingSite(ctx, slug, permitted, s.now())
 }
 
 // noSite is why the page slug that named past answers no site at now.
 func (s *Service) noSite(ctx context.Context, past energy.Former, now time.Time) error {
-	if past.Family == "" || past.ClosedAt == nil {
+	switch {
+	case past.Family == "":
+		return energy.ErrNotFound
+	case past.AnswersUntil != nil && !now.Before(*past.AnswersUntil):
+		return energy.ErrGone
+	case past.ClosedAt == nil && past.ID == "":
+		return ErrUnsure // its row is missing, and nothing says it was closed
+	case past.ClosedAt == nil:
 		return energy.ErrNotFound
 	}
-	retired, err := s.retired(ctx, past.Family)
-	if err != nil {
-		return err
-	}
-	return s.ended(ctx, past.Family, closing{retired: retired}, *past.ClosedAt, now, energy.ErrGone)
+	return s.ended(ctx, past.Family, closing{retired: past.AnswersUntil != nil}, *past.ClosedAt, now, energy.ErrGone)
 }
 
-// retired tells whether the charging source family is ended itself: it
-// delivers no more, whether it still answers or not.
-func (s *Service) retired(ctx context.Context, family string) (bool, error) {
+// sourceEnded tells whether the charging source family answers no more at now,
+// by the source register: the pages of its sites are gone, also of those that
+// were open to the last (owner decision 2026-12-28). It is never inferred from
+// a source being withheld, which may be shown again.
+func (s *Service) sourceEnded(ctx context.Context, family string, now time.Time) (bool, error) {
 	if s.repos.ChargingPlaces == nil {
 		return false, nil
 	}
@@ -120,7 +125,7 @@ func (s *Service) retired(ctx context.Context, family string) (bool, error) {
 		return false, err
 	}
 	for _, f := range reg.Sites {
-		if f.Key == family && f.AnswersUntil != nil {
+		if f.Key == family && f.AnswersUntil != nil && !now.Before(*f.AnswersUntil) {
 			return true, nil
 		}
 	}

@@ -1222,39 +1222,47 @@ from found f`, "text", "text")
 // chargingSlugFormer is what the charging page slug $1 named or still names,
 // one primary-key read each of the slug history and of the present slugs,
 // then of its site: its place's record, as chargingSlugOwner answers it, its
-// source, since when it is closed, and the last address of a closed one. A
-// site whose row is missing has no record, and its closing is when the
-// address ended. A site the reads of the families $2 would not give open, by
-// its source's rule or its own terms (chargingSiteRows), is no row, as a slug
-// nobody had.
+// source, since when it is closed, the last address of a closed one, unless
+// another page has that address now, and when its source stops answering. A site
+// whose row is missing has no record: its closing is when it lost its last
+// address, and cannot be told while it still has one (the day an address was
+// given or changed is no closing). A site the reads of the families $2 would not
+// give open, by its source's rule or its own terms (chargingSiteRows), is no
+// row, as a slug nobody had; but one of a source that answers no more at $3 is
+// told whatever the families and the rule, its own terms kept.
 var chargingSlugFormer = named("api_charging_slug_former", `
 with asked as (
-  select h.source_feed, h.item_id, h.retired_at since, 1 rank from energy_page_slug_history h where h.kind = 'charging' and h.slug = $1::text
+  select h.source_feed, h.item_id, 1 rank from energy_page_slug_history h where h.kind = 'charging' and h.slug = $1::text
   union all
-  select c.source_feed, c.item_id, c.assigned_at, 0 from energy_page_slugs c where c.kind = 'charging' and c.slug = $1::text)
+  select c.source_feed, c.item_id, 0 from energy_page_slugs c where c.kind = 'charging' and c.slug = $1::text)
 select coalesce(s.source_feed || ':' || `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`, ''), a.source_feed,
-       coalesce(s.closed_at, s.deleted_at, case when s.site_id is null then a.since end),
+       coalesce(s.closed_at, s.deleted_at, case when s.site_id is null and not exists (
+           select 1 from energy_page_slugs c where c.kind = 'charging' and c.source_feed = a.source_feed and c.item_id = a.item_id) then
+         (select l.retired_at from energy_page_slug_history l where l.kind = 'charging' and l.source_feed = a.source_feed and l.item_id = a.item_id
+           order by l.retired_at desc limit 1) end),
        case when s.closed_at is not null then coalesce(
          (select c.slug from energy_page_slugs c where c.kind = 'charging' and c.source_feed = a.source_feed and c.item_id = a.item_id),
          (select l.slug from energy_page_slug_history l where l.kind = 'charging' and l.source_feed = a.source_feed and l.item_id = a.item_id
-           order by l.retired_at desc, l.slug limit 1)) end
+             and not exists (select 1 from energy_page_slugs o where o.kind = 'charging' and o.slug = l.slug)
+           order by l.retired_at desc, l.slug limit 1)) end,
+       r.answers_until
 from asked a
 left join charging_sites s on s.source_feed = a.source_feed and s.site_id = a.item_id
+left join charging_feed_register r on r.feed_key = a.source_feed and r.role = 'site'
 where (s.site_id is null or coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)
-  and a.source_feed = any((select $2::text[])::text[]) and `+sourceRuled("a.source_feed")+`
+  and (a.source_feed = any((select $2::text[])::text[]) and `+sourceRuled("a.source_feed")+` or coalesce(r.answers_until <= (select $3::timestamptz), false))
 order by a.rank
-limit 1`, "text", "text[]")
+limit 1`, "text", "text[]", "timestamptz")
 
-// FormerChargingSite is the charging site slug named or still names, closed
-// or not
-// (features.Charging, chargingSlugFormer).
-func (s *Store) FormerChargingSite(ctx context.Context, slug string, families []string) (energy.Former, error) {
+// FormerChargingSite is the charging site slug named or still names,
+// closed or not (features.Charging, chargingSlugFormer).
+func (s *Store) FormerChargingSite(ctx context.Context, slug string, families []string, at time.Time) (energy.Former, error) {
 	if !energy.IsPageSlug(slug) {
 		return energy.Former{}, nil
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (energy.Former, error) {
 		var v energy.Former
-		err := runRow(ctx, tx, chargingSlugFormer, slug, families).Scan(&v.ID, &v.Family, &v.ClosedAt, &v.LastSlug)
+		err := runRow(ctx, tx, chargingSlugFormer, slug, families, at).Scan(&v.ID, &v.Family, &v.ClosedAt, &v.LastSlug, &v.AnswersUntil)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = nil // a slug nobody had, or not theirs to know: an answer
 		}

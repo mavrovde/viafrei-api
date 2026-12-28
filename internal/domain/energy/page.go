@@ -16,8 +16,10 @@ var ErrGone = errors.New("energy: the charging site is closed")
 
 // Former is what a charging page slug named, or names: the site's id, ""
 // when its row is missing; its source, "" for a slug nobody had and for a site
-// that is not the asker's to know; when it was closed, nil while it is open;
-// and the last page slug of a closed one, nil else.
+// that is not the asker's to know; when it was closed, nil while it is open
+// and when its row is missing behind a present address; the last page slug of a
+// closed one, nil else; and when its source stops answering, nil for one that
+// is not ended.
 //
 // Of a fuel page slug (FormerFuelStation) ID is "" for a slug nobody had or
 // that is not the asker's to know, Family is "" when the station's row is
@@ -28,6 +30,8 @@ type Former struct {
 	Family   string
 	ClosedAt *time.Time
 	LastSlug *string
+	// AnswersUntil is SiteSource.AnswersUntil, of a charging site alone.
+	AnswersUntil *time.Time
 }
 
 // Address is a station's published postal address; each part nil when not

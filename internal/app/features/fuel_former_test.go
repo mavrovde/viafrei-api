@@ -31,7 +31,7 @@ func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 			"old-of-no-page": {ID: "n", Family: "f1"},
 			"itself":         {ID: "e", Family: "f1", LastSlug: ptrTo("itself")},
 		}}
-	f.fake = &fake{neverStale: true}
+	f.fake = &fake{neverStale: true, readAt: &now}
 	f.reg = fuRegister
 	s := features.New(features.Repositories{Register: f, Fuel: f}, features.Settings{Language: "en", GoneAfter: 14 * 24 * time.Hour}, func() time.Time { return now })
 	k := key("commercial", []access.Scope{"energy"}, "f1", "f2")

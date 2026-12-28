@@ -163,7 +163,7 @@ func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A page slug the site had before answers it too, with its present slug for a key with the scope site: the address asked is then a former one (meta.page.state moved). A site its source stopped listing answers its page slug with its last facts for the time the service waits, 14 days by default, and meta.page.lastReportedAt says since when; after that the slug answers 410 gone. A withdrawn site asked by its id, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search"
 	featureResponses(api, &op, "No charging site with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
-	pageResponses(&op, "The page slug of a charging site that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more.")
+	pageResponses(&op, "The page slug of a charging site that has been closed for longer than the service waits, 14 days by default, or whose source has ended and answers no more (gone): the address names no page any more.")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingSiteInput) (*ChargingSiteOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err

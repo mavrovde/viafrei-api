@@ -32149,7 +32149,7 @@
                 }
               }
             },
-            "description": "The page slug of a charging site that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more.",
+            "description": "The page slug of a charging site that has been closed for longer than the service waits, 14 days by default, or whose source has ended and answers no more (gone): the address names no page any more.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"

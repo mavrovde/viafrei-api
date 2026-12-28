@@ -21,37 +21,71 @@ const goneAfter = 14 * 24 * time.Hour
 func ago(d time.Duration) *time.Time { t := now.Add(-d); return &t }
 
 // TestAPageIsGoneOnlyOnTheWordOfASourceThatIsUpToDate: a site closed for
-// longer than the wait is gone when its source has delivered since and is not
-// stale, or has no schedule, or is ended itself; else it cannot be told.
+// longer than the wait is gone when its source was read after the closing and
+// is not stale; with no schedule only the read is asked for, and of a source
+// that delivers no more nothing. Else it cannot be told.
 func TestAPageIsGoneOnlyOnTheWordOfASourceThatIsUpToDate(t *testing.T) {
 	site := key("commercial", append(slices.Clone(allScopes), access.ScopeSite), "op")
-	closed := map[string]energy.Former{"old-street-1": {ID: "op:s1", Family: "op", ClosedAt: ago(2 * goneAfter)}}
-	ended := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "op", AnswersUntil: ago(time.Hour)}}}
-	another := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "else", AnswersUntil: ago(time.Hour)}, {Key: "op"}}}
+	closed := energy.Former{ID: "op:s1", Family: "op", ClosedAt: ago(2 * goneAfter)}
+	later := now.Add(time.Hour)
+	until := func(at *time.Time) energy.Former { f := closed; f.AnswersUntil = at; return f }
 	for name, c := range map[string]struct {
+		former     energy.Former
 		readAt     *time.Time
 		staleAfter time.Duration
 		never      bool
 		unlisted   bool
-		register   *energy.SourceRegister
 		provErr    error
-		regErr     error
 		want       error
 	}{
-		"up to date":                      {readAt: &now, staleAfter: time.Hour, want: energy.ErrGone},
-		"stale":                           {readAt: ago(2 * time.Hour), staleAfter: time.Hour, want: features.ErrUnsure},
-		"never read":                      {staleAfter: time.Hour, want: features.ErrUnsure},
-		"not stale, no word since":        {readAt: ago(3 * goneAfter), staleAfter: 9 * goneAfter, want: features.ErrUnsure},
-		"no schedule":                     {never: true, want: energy.ErrGone},
-		"stale, and ended itself":         {staleAfter: time.Hour, register: &ended, want: energy.ErrGone},
-		"stale, another ended":            {staleAfter: time.Hour, register: &another, want: features.ErrUnsure},
-		"not in the register of sources":  {unlisted: true, want: features.ErrUnsure},
-		"its freshness is not read":       {provErr: errStore, want: errStore},
-		"the source register is not read": {regErr: errStore, want: errStore},
+		"up to date":                                     {former: closed, readAt: &now, staleAfter: time.Hour, want: energy.ErrGone},
+		"stale":                                          {former: closed, readAt: ago(2 * time.Hour), staleAfter: time.Hour, want: features.ErrUnsure},
+		"never read":                                     {former: closed, staleAfter: time.Hour, want: features.ErrUnsure},
+		"not stale, no word since":                       {former: closed, readAt: ago(3 * goneAfter), staleAfter: 9 * goneAfter, want: features.ErrUnsure},
+		"no schedule, read since":                        {former: closed, never: true, readAt: ago(goneAfter), want: energy.ErrGone},
+		"no schedule, last read before":                  {former: closed, never: true, readAt: ago(2*goneAfter + time.Second), want: features.ErrUnsure},
+		"no schedule, read as it closed":                 {former: closed, never: true, readAt: closed.ClosedAt, want: features.ErrUnsure},
+		"no schedule, never read":                        {former: closed, never: true, want: features.ErrUnsure},
+		"delivers no more, still answers":                {former: until(&later), staleAfter: time.Hour, want: energy.ErrGone},
+		"answers no more":                                {former: until(&now), staleAfter: time.Hour, want: energy.ErrGone},
+		"answers no more, in the wait":                   {former: energy.Former{ID: "op:s1", Family: "op", ClosedAt: &now, AnswersUntil: &now}, want: energy.ErrGone},
+		"answers no more, open, the key may not read it": {former: energy.Former{ID: "x:s1", Family: "x", AnswersUntil: ago(time.Hour)}, want: energy.ErrGone},
+		"still answers, open, not shown":                 {former: energy.Former{ID: "op:s1", Family: "op", AnswersUntil: &later}, want: energy.ErrNotFound},
+		"no row behind a present address":                {former: energy.Former{Family: "op"}, readAt: &now, staleAfter: time.Hour, want: features.ErrUnsure},
+		"no row behind an earlier address":               {former: energy.Former{Family: "op", ClosedAt: ago(2 * goneAfter)}, readAt: &now, staleAfter: time.Hour, want: energy.ErrGone},
+		"no row, its address ended in the wait":          {former: energy.Former{Family: "op", ClosedAt: ago(goneAfter)}, readAt: &now, staleAfter: time.Hour, want: features.ErrUnsure},
+		"not in the register of sources":                 {former: closed, unlisted: true, want: features.ErrUnsure},
+		"its freshness is not read":                      {former: closed, provErr: errStore, want: errStore},
 	} {
-		f := &cpFake{fake: &fake{reg: cpTerms, formers: closed, readAt: c.readAt, staleAfter: c.staleAfter, neverStale: c.never, unlisted: c.unlisted, provErr: c.provErr}, register: c.register, regErr: c.regErr}
+		f := &fake{reg: cpTerms, formers: map[string]energy.Former{"old-street-1": c.former}, readAt: c.readAt, staleAfter: c.staleAfter, neverStale: c.never, unlisted: c.unlisted, provErr: c.provErr}
+		s := features.New(features.Repositories{Register: f, Charging: f}, features.Settings{Language: "en", GoneAfter: goneAfter}, func() time.Time { return now })
+		if _, err := s.ChargingSite(context.Background(), site, "old-street-1", time.Hour); !errors.Is(err, c.want) || !f.formerAt.Equal(now) {
+			t.Errorf("%s: %v, want %v; asked at %v", name, err, c.want, f.formerAt)
+		}
+	}
+}
+
+// TestThePagesOfASourceThatAnswersNoMoreAreGone: also of a site that was open
+// to the last, by its page's address; an id is answered as the key may read it.
+func TestThePagesOfASourceThatAnswersNoMoreAreGone(t *testing.T) {
+	site := key("commercial", append(slices.Clone(allScopes), access.ScopeSite), "op")
+	slug, later := "street-1", now.Add(time.Second)
+	for name, c := range map[string]struct {
+		id     string
+		source energy.SiteSource
+		regErr error
+		want   error
+	}{
+		"ended now":           {slug, energy.SiteSource{Key: "op", AnswersUntil: &now}, nil, energy.ErrGone},
+		"still in its window": {slug, energy.SiteSource{Key: "op", AnswersUntil: &later}, nil, nil},
+		"not ended":           {slug, energy.SiteSource{Key: "op"}, nil, nil},
+		"another ended":       {slug, energy.SiteSource{Key: "else", AnswersUntil: &now}, nil, nil},
+		"by its id":           {"op:s1", energy.SiteSource{Key: "op", AnswersUntil: &now}, nil, nil},
+		"a failed read":       {slug, energy.SiteSource{Key: "op"}, errStore, errStore},
+	} {
+		f := &cpFake{fake: &fake{reg: cpTerms, slugs: map[string]string{slug: "op:s1"}, sites: []energy.Site{{ID: "op:s1", Family: "op", Slug: &slug}}}, register: &energy.SourceRegister{Sites: []energy.SiteSource{c.source}}, regErr: c.regErr}
 		s := features.New(features.Repositories{Register: f, Charging: f, ChargingPlaces: f}, features.Settings{Language: "en", GoneAfter: goneAfter}, func() time.Time { return now })
-		if _, err := s.ChargingSite(context.Background(), site, "old-street-1", time.Hour); !errors.Is(err, c.want) {
+		if _, err := s.ChargingSite(context.Background(), site, c.id, time.Hour); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 	}
@@ -109,10 +143,19 @@ func TestAStationInTheWaitAnswersItsLastRecord(t *testing.T) {
 	if err != nil || p.Record.StationNo != "8000207" || p.Record.LastReported == nil {
 		t.Errorf("%+v %v", p.Record, err)
 	}
-	// After the wait a register that is not up to date does not say it ended.
+	// After the wait a register that is not up to date does not say it ended,
+	// nor does one with no schedule whose last read was before the closing, as
+	// when a timetable closed stations after the last read on record.
 	f.closedAt, f.readAt, f.staleAfter = ago(2*goneAfter), ago(2*time.Hour), time.Hour
 	if _, err := s.StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hbf", Departures: 10}); !errors.Is(err, features.ErrUnsure) {
 		t.Errorf("a stale register: %v", err)
+	}
+	f.staleAfter, f.neverStale = 0, true
+	for read, want := range map[time.Duration]error{time.Hour: features.ErrUnsure, -time.Hour: transit.ErrGone} {
+		f.readAt = ago(2*goneAfter + read)
+		if _, err := s.StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hbf", Departures: 10}); !errors.Is(err, want) {
+			t.Errorf("no schedule, read %v before the closing: %v, want %v", read, err, want)
+		}
 	}
 }
 

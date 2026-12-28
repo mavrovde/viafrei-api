@@ -57,7 +57,7 @@ func notedPage(ctx context.Context, p *PageAddress) *PageAddress {
 		if p.LastReportedAt != nil {
 			last = p.LastReportedAt.Format(time.RFC3339)
 		}
-		noteShown(ctx, "page "+p.State+" "+last)
+		noteShown(ctx, "page "+p.State+" "+strOr(p.Slug)+" "+last)
 	}
 	return p
 }

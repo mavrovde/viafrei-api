@@ -360,7 +360,7 @@ union all select 'none', ''`),
   cross join (values (` + platformlessFamilies + `), ('{}'::text[])) f(f)`),
 	// The planted former addresses, of a closed site and of an open one, and
 	// one nobody had; the planted sites' family and none.
-	"api_charging_slug_former": casesOf(`select s.s, f.f from (values ('vf-was-closed'), ('vf-was-open'), ('none')) s(s)
+	"api_charging_slug_former": casesOf(`select s.s, f.f, now() from (values ('vf-was-closed'), ('vf-was-open'), ('none')) s(s)
   cross join (values ('{vf_retired}'::text[]), ('{}'::text[])) f(f)`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),

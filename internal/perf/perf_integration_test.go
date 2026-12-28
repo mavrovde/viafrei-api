@@ -574,6 +574,18 @@ select 58, 1, 991000 + t.n, t.lcl_version, 'P', 1, 11, 'B97' || lpad((t.n % 3)::
 on conflict do nothing`); err != nil {
 		t.Fatal(err)
 	}
+	// The four roads of the road situations: the generated set holds neither a
+	// point nor a message of any, and a road nothing names is not found. Each
+	// has a point at a Gemeinde of its Land.
+	if tag, err := conn.Exec(ctx, `insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom)
+select 58, 1, 991200 + r.n, (select max(t.lcl_version) from public.tmc_locations t where t.cid = 58 and t.tabcd = 1), 'P', 1, 11, r.road, null, 'Kreuzung ' || r.road, g.geom
+  from (values (1, 'B1', ''), (2, 'B27', ''), (3, 'L249', '05'), (4, 'S84', '14')) r(n, road, land)
+ cross join lateral (select p.geom from public.gazetteer_places p
+        where p.closed_at is null and p.source_id = 'bkg_gvisys' and p.kind = 'city' and p.geom is not null and (r.land = '' or left(p.admin_code, 2) = r.land)
+        order by p.admin_code limit 1) g
+on conflict (cid, tabcd, lcd) do update set road_number = excluded.road_number`); err != nil || tag.RowsAffected() != 4 {
+		t.Fatalf("the points of the roads of the situations: %d of 4, %v", tag.RowsAffected(), err)
+	}
 	list("spot", `select json_build_object('lat', round(st_y(p::geometry)::numeric, 6), 'lon', round(st_x(p::geometry)::numeric, 6), 'acc', 5)::text
   from (select s.geom p from public.db_stations s where s.closed_at is null and s.geom is not null
            and exists (select from public.station_slugs g where g.station_no = s.station_no)

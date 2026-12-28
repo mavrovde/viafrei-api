@@ -87,7 +87,7 @@ func TestTheChargingStatusIsMatchedByTheProviderPointIDOfTheRegisterPair(t *test
 	fams := []string{"charge_alpha", "charge_gamma", "charge_zeta", "charge_delta", "charge_beta"}
 	now := time.Now()
 	ring := func(at time.Time, fams []string, id string) []any {
-		return []any{70.0, -30.0, fams, 10000.0, nil, 0.0, int64(50), at, nil, 0.0, nil, false, nil, id, false}
+		return []any{70.0, -30.0, fams, 10000.0, nil, 0.0, int64(50), at, nil, 0.0, nil, false, nil, id, false, nil}
 	}
 	at := now.Add(-5 * time.Minute)
 	got, err := store.ChargingRows(ctx, st, false, ring(at, fams, "")...)

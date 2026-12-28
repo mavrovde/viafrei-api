@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // TestRoadSnapshotStore answers road shapes from the snapshot when it is on,
@@ -69,5 +72,17 @@ func TestKeepRoadsEndsWithItsContext(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("KeepRoads did not return after its context ended")
+	}
+}
+
+// TestARoadIsUnknownOnlyToALoadedRegister: a register that holds no road at
+// all is not loaded, which says of no road that it does not exist.
+func TestARoadIsUnknownOnlyToALoadedRegister(t *testing.T) {
+	s := (&Store{nowFn: time.Now}).WithRoadSnapshot(time.Minute, time.Minute)
+	for want, items := range map[error][]roadShape{roads.ErrNoRegister: {}, roads.ErrUnknownRoad: {{ref: "A1"}}} {
+		s.roads.items, s.roads.at = items, time.Now()
+		if r, err := s.Road(t.Context(), "A2"); !errors.Is(err, want) || r.Ref != "" {
+			t.Errorf("%d roads held: %+v %v, want %v", len(items), r, err, want)
+		}
 	}
 }

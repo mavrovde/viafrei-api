@@ -39,6 +39,30 @@ type fuFake struct {
 	owners   map[string]string
 	ownerErr error
 	asked    []string
+	former   map[string]energy.Former
+	formErr  error
+	formFams []string
+
+	withdrawn map[string]energy.FuelStationPage
+	withErr   error
+	withFams  []string
+}
+
+func (f *fuFake) FormerFuelStation(_ context.Context, slug string, fams []string) (energy.Former, error) {
+	f.formFams = fams
+	return f.former[slug], f.formErr
+}
+
+func (f *fuFake) WithdrawnFuelStation(_ context.Context, id string, fams []string) (energy.FuelStationPage, error) {
+	f.withFams = fams
+	if f.withErr != nil {
+		return energy.FuelStationPage{}, f.withErr
+	}
+	st, ok := f.withdrawn[id]
+	if !ok {
+		return st, energy.ErrNotFound
+	}
+	return st, nil
 }
 
 func (f *fuFake) FuelStationOfSlug(_ context.Context, slug string) (string, error) {
@@ -99,7 +123,7 @@ func TestFuelStationsAreRankedGatedAndAttributed(t *testing.T) {
 		t.Errorf("slugs %v %v", f.slugIDs, a.Items[0].Slug)
 	}
 	a, err = fuService(f).FuelStations(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), energy.FuelQuery{Limit: 3})
-	if err != nil || len(a.Items) != 3 || a.Items[2].ID != "c" || a.Items[2].Slug != nil || len(f.slugIDs) != 2 {
+	if err != nil || a.HasMore || len(a.Items) != 3 || a.Items[2].ID != "c" || a.Items[2].Slug != nil || len(f.slugIDs) != 2 {
 		t.Errorf("a station without a slug: %+v %v", a.Items, err)
 	}
 	f.stations = nil

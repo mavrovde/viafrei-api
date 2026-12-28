@@ -65,7 +65,10 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        -- carried on purpose: the view states no time of the source's own.
        (select coalesce(t.feed_ts, t.last_updated) from charging_point_status t
         where t.evse_id = o.point_id and t.observed_at = o.observed_at and t.source_feed = o.source_ref),
-       coalesce(p.further_fee, false), p.prices
+       coalesce(p.further_fee, false), p.prices,
+       -- carried on purpose: the view holds open sites alone, so one the
+       -- source lists no more ($16) is never its answer.
+       $16::timestamptz
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon

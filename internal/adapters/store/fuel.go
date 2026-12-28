@@ -88,6 +88,89 @@ func (s *Store) FuelStationOfSlug(ctx context.Context, slug string) (string, err
 	return ids[0], nil
 }
 
+// fuelNotListed is a withdrawn filling station f whose source lists it no more,
+// by the one reason its loader writes. A deleted_at of any other reason is a row
+// the platform took back itself (a duplicate, a wrong parse): no station its
+// source ended, so its address says nothing of one.
+const fuelNotListed = `f.deleted_at is not null and f.deleted_reason = 'not_listed_by_source'`
+
+// fuelSlugFormer is what the fuel page slug $1 named or names: the station's
+// id and source, when it was withdrawn, and its present page slug, nil without
+// a page. It is the only statement that reads the earlier fuel
+// addresses, one row by the table's primary key (kind, slug), and it gives no
+// datum of the station (data-steward ruling 2026-12-28). A station of no
+// family of $2, by its source's rule (ruledFamilies), is no row, as a slug
+// nobody had; so is one the platform took back itself (fuelNotListed), and one
+// whose row is missing when no family may be shown.
+var fuelSlugFormer = named("api_fuel_slug_former", `
+with fam as (`+ruledFamilies("(select $2::text[])")+`),
+asked as (
+  select h.item_id, 1 rank from energy_page_slug_history h where h.kind = 'fuel' and h.slug = $1::text
+  union all
+  select c.item_id, 0 from energy_page_slugs c where c.kind = 'fuel' and c.source_feed = '' and c.slug = $1::text)
+select a.item_id, coalesce(f.source_feed, f.source, ''), f.deleted_at,
+       case when f.geom is not null then
+         (select c.slug from energy_page_slugs c where c.kind = 'fuel' and c.source_feed = '' and c.item_id = f.id) end
+from asked a
+cross join fam
+left join fuel_stations f on f.id = a.item_id
+where case when f.id is null then cardinality(fam.f) > 0 else coalesce(f.source_feed, f.source) = any(fam.f) end
+  and (f.deleted_at is null or `+fuelNotListed+`)
+order by a.rank
+limit 1`, "text", "text[]")
+
+// FormerFuelStation is what the fuel page slug named or still names
+// (features.Fuel, fuelSlugFormer).
+func (s *Store) FormerFuelStation(ctx context.Context, slug string, families []string) (energy.Former, error) {
+	if !energy.IsPageSlug(slug) {
+		return energy.Former{}, nil
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (energy.Former, error) {
+		var v energy.Former
+		err := runRow(ctx, tx, fuelSlugFormer, slug, families).Scan(&v.ID, &v.Family, &v.ClosedAt, &v.LastSlug)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = nil // a slug nobody had, or not theirs to know: an answer
+		}
+		return v, err
+	})
+}
+
+// fuelWithdrawn reads the last facts of the withdrawn filling station $1 of
+// the families $2 for its page's wait (data-steward ruling 2026-12-28, F3, F4,
+// F6): name, brand, address, position, and when its source last reported it,
+// the later of its last listing and its last price answer. No price, opening
+// state or hours leaves the read. A station its source lists is no row, nor one
+// the platform took back itself (fuelNotListed).
+var fuelWithdrawn = named("api_fuel_withdrawn", `
+with fam as (`+ruledFamilies("(select $2::text[])")+`)
+select f.id, f.name, f.brand, st_y(f.geom::geometry), st_x(f.geom::geometry), coalesce(f.source_feed, f.source),
+       f.street, f.house_no, f.postcode, f.city,
+       greatest(f.last_seen_at, (select max(l.observed_at) from fuel_price_latest l
+                                  where l.station_id = f.id and l.deleted_at is null and l.source_feed = any(fam.f)))
+from fuel_stations f
+cross join fam
+where f.id = (select $1::text)
+  and `+fuelNotListed+` and f.geom is not null
+  and coalesce(f.source_feed, f.source) = any(fam.f)`, "text", "text[]")
+
+// WithdrawnFuelStation reads the last facts of one withdrawn filling station
+// (features.Fuel, fuelWithdrawn), or energy.ErrNotFound.
+func (s *Store) WithdrawnFuelStation(ctx context.Context, id string, families []string) (energy.FuelStationPage, error) {
+	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (energy.FuelStationPage, error) {
+		var v energy.FuelStationPage
+		err := runRow(ctx, tx, fuelWithdrawn, id, families).Scan(&v.ID, &v.Name, &v.Brand, &v.Location.Lat, &v.Location.Lon, &v.Family,
+			&v.Address.Street, &v.Address.HouseNumber, &v.Address.Postcode, &v.Address.City, &v.LastReported)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = nil // listed, or not theirs to know: an answer
+		}
+		return v, err
+	})
+	if err == nil && out.ID == "" {
+		err = energy.ErrNotFound
+	}
+	return out, err
+}
+
 // FuelSlugs reads the page slugs of the filling stations ids; a station
 // with none is not in the map.
 func (s *Store) FuelSlugs(ctx context.Context, ids []string) (map[string]string, error) {

@@ -1947,6 +1947,23 @@ func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]trans
 	})
 }
 
+// stationColumns are the columns of a station's record, of a station s and its
+// newest slug g (stationRecordInto reads them).
+//
+//nolint:misspell // has_travel_center is the column
+const stationColumns = `s.station_no, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
+       s.category::int, s.stepless_access, contract_stop_place_of(s.ifopt), st_y(s.geom::geometry), st_x(s.geom::geometry),
+       s.last_seen_at, s.source_id,
+       (s.source_id = 'delfi_static' and s.ifopt is not null
+        and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)) osm,
+       array_remove(array[case when s.has_parking then 'parking' end, case when s.has_bicycle_parking then 'bicycleParking' end,
+         case when s.has_local_public_transport then 'localPublicTransport' end, case when s.has_public_facilities then 'publicFacilities' end,
+         case when s.has_locker_system then 'lockerSystem' end, case when s.has_taxi_rank then 'taxiRank' end,
+         case when s.has_travel_necessities then 'travelNecessities' end, case when s.has_wifi then 'wifi' end,
+         case when s.has_travel_center then 'travelCentre' end, case when s.has_railway_mission then 'railwayMission' end,
+         case when s.has_db_lounge then 'dbLounge' end, case when s.has_lost_and_found then 'lostAndFound' end,
+         case when s.has_car_rental then 'carRental' end], null)`
+
 // stationRecord is DB's register row (today's STATION_RECORD_SQL over
 // station_index_live, on its tables) of the station $1 names: by register
 // number, by EVA number or by the DHID of a stop place id; $2 the families.
@@ -1961,18 +1978,7 @@ func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]trans
 //nolint:misspell // has_travel_center is the column
 var stationRecord = named("api_station_record", `
 with k as (select substring(regexp_replace((select $1::text), '^[0-9]+:', ''), '`+dhidOf+`') d)
-select s.station_no, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
-       s.category::int, s.stepless_access, contract_stop_place_of(s.ifopt), st_y(s.geom::geometry), st_x(s.geom::geometry),
-       s.last_seen_at, s.source_id,
-       (s.source_id = 'delfi_static' and s.ifopt is not null
-        and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)) osm,
-       array_remove(array[case when s.has_parking then 'parking' end, case when s.has_bicycle_parking then 'bicycleParking' end,
-         case when s.has_local_public_transport then 'localPublicTransport' end, case when s.has_public_facilities then 'publicFacilities' end,
-         case when s.has_locker_system then 'lockerSystem' end, case when s.has_taxi_rank then 'taxiRank' end,
-         case when s.has_travel_necessities then 'travelNecessities' end, case when s.has_wifi then 'wifi' end,
-         case when s.has_travel_center then 'travelCentre' end, case when s.has_railway_mission then 'railwayMission' end,
-         case when s.has_db_lounge then 'dbLounge' end, case when s.has_lost_and_found then 'lostAndFound' end,
-         case when s.has_car_rental then 'carRental' end], null)
+select `+stationColumns+`
 from db_stations s
 join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
 where s.closed_at is null and s.source_id = any((select $2::text[])::text[])
@@ -1983,45 +1989,55 @@ where s.closed_at is null and s.source_id = any((select $2::text[])::text[])
 order by (s.station_no = (select $1::text)) desc, (s.eva_no = (select $1::text)) desc, (s.source_id = 'db_stada') desc, s.station_no
 limit 1`, "text", "text[]")
 
-// stationClosedAt is when the register closed the station numbered $1, one
-// primary-key read, told to who would have read it open ($2 the families). A
-// closed station's OpenStreetMap match may be gone with it, so whether the
-// match alone decided a timetable station (stationRecord) can not be told
-// any more: every closed one is told only to the match's family.
-var stationClosedAt = named("api_station_closed_at", `
-select s.closed_at
+// closedStation is the record of the station numbered $1 that the register
+// lists no more, one primary-key read, and when it closed, told to who would
+// have read it open ($2 the families). A closed station's OpenStreetMap match
+// may be gone with it, so whether the match alone decided a timetable station
+// (stationRecord) can not be told any more: every closed one is told only to
+// the match's family.
+var closedStation = named("api_closed_station", `
+select `+stationColumns+`, s.closed_at
 from db_stations s
+join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
 where s.station_no = (select $1::text) and s.closed_at is not null and s.source_id = any((select $2::text[])::text[])
   and (s.source_id <> 'delfi_static' or '`+transit.OSMStationsFamily+`' = any((select $2::text[])::text[]))`, "text", "text[]")
 
-// StationClosedAt reads when the station numbered no was closed
-// (features.Transit); nil when it is open or no family of families holds it.
-func (s *Store) StationClosedAt(ctx context.Context, no string, families []string) (*time.Time, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (*time.Time, error) {
-		var at *time.Time
-		err := runRow(ctx, tx, stationClosedAt, no, families).Scan(&at)
+// ClosedStation reads the last record of the station numbered no and when it
+// was closed (features.Transit); nil when it is open or no family of families
+// holds it.
+func (s *Store) ClosedStation(ctx context.Context, no string, families []string) (rec transit.StationRecord, closed *time.Time, err error) {
+	rec, err = ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.StationRecord, error) {
+		v, err := stationRecordInto(runRow(ctx, tx, closedStation, no, families), &closed)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = nil // open, or not held by these families: an answer
 		}
-		return at, err
+		v.LastReported = &v.SeenAt
+		return v, err
 	})
+	return rec, closed, err
+}
+
+// stationRecordInto scans one row of stationColumns, and more after them.
+func stationRecordInto(row pgx.Row, more ...any) (transit.StationRecord, error) {
+	var (
+		v        transit.StationRecord
+		lat, lon *float64
+	)
+	err := row.Scan(append([]any{&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.DS100, &v.IFOPT, &v.Slug, &v.Street, &v.Zipcode,
+		&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.OSMDecided, &v.Flags}, more...)...)
+	if lat != nil && lon != nil {
+		v.At = &geo.Point{Lat: *lat, Lon: *lon}
+	}
+	return v, err
 }
 
 // StationRecord reads DB's register row of the station id names
 // (features.Transit); transit.ErrNotFound when none.
 func (s *Store) StationRecord(ctx context.Context, id string, families []string) (transit.StationRecord, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.StationRecord, error) {
-		var (
-			v        transit.StationRecord
-			lat, lon *float64
-		)
-		err := runRow(ctx, tx, stationRecord, id, families).Scan(&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.DS100, &v.IFOPT, &v.Slug, &v.Street, &v.Zipcode,
-			&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.OSMDecided, &v.Flags)
+		v, err := stationRecordInto(runRow(ctx, tx, stationRecord, id, families))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return v, transit.ErrNotFound
-		}
-		if lat != nil && lon != nil {
-			v.At = &geo.Point{Lat: *lat, Lon: *lon}
 		}
 		return v, err
 	})

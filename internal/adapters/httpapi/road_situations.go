@@ -92,7 +92,7 @@ type RoadSituationsData struct {
 // RoadSituationsEnvelope is the enveloped answer of listRoadSituations.
 type RoadSituationsEnvelope struct {
 	Data  RoadSituationsData `json:"data"`
-	Meta  DataMeta           `json:"meta"`
+	Meta  PageMeta           `json:"meta"`
 	Links Links              `json:"links"`
 }
 
@@ -104,8 +104,8 @@ type RoadSituationsOutput struct {
 
 func registerRoadSituations(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Closures and roadworks on a Bundesstraße or a Land's road"
-	op.Description = "Which closures and roadworks are on a federal road (or a Land's road in its Land) now, announced, or ended in the last 7 days, as the platform's road page reads them: every published reading of the road by the road-event sources of the road pages the key may read (all of them for a B road, the Land's own for an L or S road), newest first (open ones first, then by start), at most limit, more saying the read held more. One reading per source: a publication read by two sources is two readings, which a client folds by publicationId. Each with the platform's kind of its type, whether it closes the road, its windows, whether it is in force and its source fresh, the road page's group, its point, the publisher's own words, and the Gemeinde nearest it. A road no reading names is an empty list. Credited are the sources of the readings listed and the gazetteer when a Gemeinde is named. Needs the scope roads."
-	featureResponses(api, &op, featureOffDoc)
+	op.Description = "Which closures and roadworks are on a federal road (or a Land's road in its Land) now, announced, or ended in the last 7 days, as the platform's road page reads them: every published reading of the road by the road-event sources of the road pages the key may read (all of them for a B road, the Land's own for an L or S road), newest first (open ones first, then by start), at most limit, more saying the read held more. One reading per source: a publication read by two sources is two readings, which a client folds by publicationId. Each with the platform's kind of its type, whether it closes the road, its windows, whether it is in force and its source fresh, the road page's group, its point, the publisher's own words, and the Gemeinde nearest it. A road that exists and has none now is an empty list; one that neither the national location-code list holds nor any stored message or city roadwork names is not found (404). Credited are the sources of the readings listed and the gazetteer when a Gemeinde is named. Needs the scope roads."
+	featureResponses(api, &op, "No such road: the national location-code list does not hold it and no stored message or city roadwork names it (not-found); or "+featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *RoadSituationsInput) (*RoadSituationsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
@@ -126,7 +126,7 @@ func registerRoadSituations(api huma.API, s *server, op huma.Operation) {
 			data.Items[i] = roadSituationItem(v)
 		}
 		return &RoadSituationsOutput{CacheControl: noStore, Body: RoadSituationsEnvelope{Data: data,
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: PageMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: fixedPage(a.Road.Slug())}, Links: s.selfLink(ctx)}}, nil
 	})
 }
 

@@ -23,6 +23,10 @@ const Other = "other"
 // ErrUnknownRoad means no road with the asked reference is held.
 var ErrUnknownRoad = errors.New("roads: no such road")
 
+// ErrNoRegister means the register of motorways is not loaded, so whether a
+// road exists cannot be told.
+var ErrNoRegister = errors.New("roads: the register of motorways is not loaded")
+
 // ErrUnknownSituation means no situation with the asked id is held.
 var ErrUnknownSituation = errors.New("roads: no such situation")
 

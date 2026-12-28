@@ -342,16 +342,30 @@ union all select '99999999'`)
 		}
 		return out
 	},
+	// The planted former address, a present one and none; the station's family
+	// and none.
+	"api_fuel_slug_former": casesOf(`select s.s, f.f from (values ('vff-old'), ('vff-now'), ('none')) s(s)
+  cross join (values ('{vff_feed}'::text[]), ('{}'::text[])) f(f)`),
+	// The withdrawn station, an open one and none; its family and none.
+	"api_fuel_withdrawn": casesOf(`select s.s, f.f from (values ('vff-2'), ('vff-1'), ('none')) s(s)
+  cross join (values ('{vff_feed}'::text[]), ('{}'::text[])) f(f)`),
 	"api_fuel_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'fuel' order by c.slug limit 3)
 union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
 union all select 'none', ''`),
 	// The planted closed station, an open one and none; every family and none.
-	"api_station_closed_at": casesOf(`select n.n, f.f from (select '0000031' n union all select 'none'
+	// The planted Gemeinde the gazetteer lists no more, and none.
+	"api_former_place": casesOf(`select 'vfg-altstadt' union all select 'none'`),
+	// The planted works' family, and none.
+	"api_city_work_roads": casesOf(`select f.f, 15000::float8 from (values ('{vfw_works}'::text[]), ('{}'::text[])) f(f)`),
+	// A road the list holds or not, in a Land or in none; every family.
+	"api_road_held": casesOf(`select v.k, array[v.k], v.l, ` + platformlessFamilies + `, 15000::float8
+  from (values ('B51', ''), ('B9999', ''), ('L249', '05')) v(k, l)`),
+	"api_closed_station": casesOf(`select n.n, f.f from (select '0000031' n union all select 'none'
   union all (select s.station_no from public.db_stations s where s.closed_at is null order by s.station_no limit 1)) n
   cross join (values (` + platformlessFamilies + `), ('{}'::text[])) f(f)`),
 	// The planted former addresses, of a closed site and of an open one, and
 	// one nobody had; the planted sites' family and none.
-	"api_charging_slug_former": casesOf(`select s.s, f.f from (values ('vf-was-closed'), ('vf-was-open'), ('none')) s(s)
+	"api_charging_slug_former": casesOf(`select s.s, f.f, now() from (values ('vf-was-closed'), ('vf-was-open'), ('none')) s(s)
   cross join (values ('{vf_retired}'::text[]), ('{}'::text[])) f(f)`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
@@ -667,11 +681,23 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		return pdb.ReaderURL
 	},
 	// A station the register closed.
-	"api_station_closed_at": func(t *testing.T) string {
+	// A Gemeinde the gazetteer lists no more.
+	"api_former_place": func(t *testing.T) string {
+		_, pdb := private(t, closedGemeinde...)
+		return pdb.ReaderURL
+	},
+	"api_closed_station": func(t *testing.T) string {
 		_, pdb := private(t, regStation("0000031", "db_stada", "de:99999:31", "vfc-plan", true)...)
 		return pdb.ReaderURL
 	},
 	// Former addresses of a closed charging site and of an open one.
+	"api_fuel_slug_former": func(t *testing.T) string {
+		_, pdb := private(t, formerFuel...)
+		return pdb.ReaderURL
+	},
+	"api_fuel_withdrawn": platformlessCopy(withdrawnFuel...),
+	// The works of TestARoadIsHeldByACityRoadwork.
+	"api_city_work_roads": platformlessCopy(numberedCityWorks...),
 	"api_charging_slug_former": func(t *testing.T) string {
 		_, pdb := private(t,
 			`insert into public.charging_sites (source_feed, site_id, name, geom, closed_at) values

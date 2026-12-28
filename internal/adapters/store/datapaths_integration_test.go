@@ -392,7 +392,7 @@ func TestStationRecordAndAlerts(t *testing.T) {
 		t.Errorf("another family: %v", err)
 	}
 	// An open station has no closing time.
-	if at, err := st.StationClosedAt(bounded(t), "99001", fams); err != nil || at != nil {
+	if _, at, err := st.ClosedStation(bounded(t), "99001", fams); err != nil || at != nil {
 		t.Errorf("an open station closed at %v, %v", at, err)
 	}
 	// A page slug names its station, the one it had before a rename too; a

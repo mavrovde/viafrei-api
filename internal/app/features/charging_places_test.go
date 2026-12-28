@@ -52,10 +52,12 @@ type cpFake struct {
 	gotTown, gotElsewhere                              []energy.PlaceRecord
 	// register stands for cpReg when set; lastBodies are what
 	// ChargingLastBodies answers, lastErr fails it, gotLast its keys.
-	register   *energy.SourceRegister
-	lastBodies map[string]time.Time
-	lastErr    error
-	gotLast    [][]string
+	register *energy.SourceRegister
+	// regErrOn is the one call of ChargingRegister regErr fails, 0 each.
+	regErrOn, regCalls int
+	lastBodies         map[string]time.Time
+	lastErr            error
+	gotLast            [][]string
 	// exits are what ChargingCorridor answers beside recs, corrErr fails
 	// it, gotCorridor its road, radius and limit.
 	exits       []roads.Junction
@@ -79,10 +81,15 @@ func (f *cpFake) ChargingLastBodies(_ context.Context, keys []string) (map[strin
 
 func (f *cpFake) ChargingRegister(_ context.Context, fams []string) (energy.SourceRegister, error) {
 	f.gotFams = fams
-	if f.register != nil {
-		return *f.register, f.regErr
+	f.regCalls++
+	err := f.regErr
+	if f.regErrOn != 0 && f.regErrOn != f.regCalls {
+		err = nil
 	}
-	return cpReg, f.regErr
+	if f.register != nil {
+		return *f.register, err
+	}
+	return cpReg, err
 }
 
 func (f *cpFake) ChargingPlaceRecords(_ context.Context, q energy.PlaceRead, _ energy.SourceRegister, _ time.Time) ([]energy.PlaceRecord, error) {

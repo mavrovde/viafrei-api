@@ -6,7 +6,10 @@ package store
 
 func init() {
 	legacyReads["api_place_by_id"] = `
-select place_id, name, place_kind, st_y(location), st_x(location), source_ref
+select place_id, name, place_kind, st_y(location), st_x(location), source_ref,
+  -- carried on purpose: the Gemeinde's place page slug, which the view has not
+  (select s.slug from public.gazetteer_places g join public.place_slugs s on s.ags = g.admin_code
+    where g.id::text = place_id and ` + keyedGemeinde + ` and g.part_type is null)
 from contract.place
 where withdrawn_at is null
   -- carried on purpose (#350): a place page's slug names its Gemeinde, as

@@ -149,9 +149,9 @@ func TestChargingSiteByIDReadsOneSite(t *testing.T) {
 // TestAFormerChargingSlugAnswersItsSiteOrIsGone: a slug no site carries now
 // is looked up among the retired ones, of the families the key may read. Its
 // site is answered with the slug it has now; closed for longer than
-// pages.gone_after it is gone, closed for a shorter time, with no page now,
-// or a slug nobody had, not found. A present slug and an id never ask, and a
-// failed read surfaces.
+// pages.gone_after it is gone, on the word of a source that is up to date;
+// with no page now, or a slug nobody had, not found. A present slug and an id
+// never ask, and a failed read surfaces.
 func TestAFormerChargingSlugAnswersItsSiteOrIsGone(t *testing.T) {
 	const after = 14 * 24 * time.Hour
 	present := "new-street-1"
@@ -161,9 +161,10 @@ func TestAFormerChargingSlugAnswersItsSiteOrIsGone(t *testing.T) {
 	open := energy.Site{ID: "e1:s1", Family: "e1", Slug: &present}
 	bare := energy.Site{ID: "e1:s1", Family: "e1"}
 	past := func(at *time.Time) map[string]energy.Former {
-		return map[string]energy.Former{"old-street-1": {ID: "e1:s1", ClosedAt: at}}
+		return map[string]energy.Former{"old-street-1": {ID: "e1:s1", Family: "e1", ClosedAt: at}}
 	}
 	ask := func(f *fake, k access.Record, id string) (features.Answer[energy.Site], error) {
+		f.readAt, f.staleAfter = &now, time.Hour
 		s := features.New(features.Repositories{Register: f, Charging: f}, features.Settings{Language: "en", GoneAfter: after}, func() time.Time { return now })
 		return s.ChargingSite(context.Background(), k, id, time.Hour)
 	}
@@ -176,7 +177,7 @@ func TestAFormerChargingSlugAnswersItsSiteOrIsGone(t *testing.T) {
 		"open, a key of no slugs":  {&fake{sites: []energy.Site{bare}, formers: past(nil)}, plain, nil},
 		"open, with no page":       {&fake{sites: []energy.Site{bare}, formers: past(nil)}, site, energy.ErrNotFound},
 		"closed longer":            {&fake{formers: past(ago(after + time.Second))}, site, energy.ErrGone},
-		"closed exactly as long":   {&fake{formers: past(ago(after))}, site, energy.ErrNotFound},
+		"closed exactly as long":   {&fake{formers: past(ago(after))}, site, features.ErrUnsure}, // held no more, so its last facts are not known
 		"closed, its place's open": {&fake{sites: []energy.Site{open}, formers: past(ago(2 * after))}, site, nil},
 		"nobody's, or not theirs":  {&fake{}, site, energy.ErrNotFound},
 		"a failed read":            {&fake{formerErr: errStore}, site, errStore},
@@ -206,9 +207,10 @@ func TestAFormerChargingSlugAnswersItsSiteOrIsGone(t *testing.T) {
 	if _, err := ask(f, key("commercial", allScopes, "p1"), "old-street-1"); !errors.Is(err, energy.ErrNotFound) || f.formerAsked != nil {
 		t.Errorf("a key of no energy family: %v, asked %v", err, f.formerAsked)
 	}
-	// A present slug whose site is not given is not found and asks no more.
+	// A present slug whose site is not given is not found, once it is known
+	// that the site is not closed either.
 	f = &fake{slugs: map[string]string{present: "e1:s1"}}
-	if _, err := ask(f, site, present); !errors.Is(err, energy.ErrNotFound) || f.formerAsked != nil {
+	if _, err := ask(f, site, present); !errors.Is(err, energy.ErrNotFound) || !slices.Equal(f.formerAsked, []string{present}) {
 		t.Errorf("a present slug of no site: %v, asked %v", err, f.formerAsked)
 	}
 }

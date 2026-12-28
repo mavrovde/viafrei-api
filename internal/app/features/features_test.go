@@ -52,14 +52,28 @@ type fake struct {
 	gotCarFams                           []string
 	regErr, provErr, chErr, pkErr, plErr error
 	// formers are what FormerChargingSite says a retired slug named.
-	formers     map[string]energy.Former
-	formerErr   error
-	formerAsked []string
-	formerFams  []string
+	formers map[string]energy.Former
+	// formerAt is when it was asked.
+	formerAt time.Time
+	// staleAfter and neverStale are every family's.
+	staleAfter time.Duration
+	neverStale bool
+	// unlisted: no source is in the provenance register.
+	unlisted bool
+	// former is what FormerPlace reads, closed when; formerKnown is false
+	// for a slug nobody has.
+	former       places.Place
+	formerClosed *time.Time
+	formerKnown  bool
+	fplErr       error
+	formerErr    error
+	formerAsked  []string
+	formerFams   []string
 	// slugs are the site ids of ChargingSiteOfSlug; slugErr fails it;
 	// gotSiteID is the site id ChargingNear was asked.
-	slugs   map[string]string
-	slugErr error
+	slugs    map[string]string
+	gotSince time.Time // the ClosedSince ChargingNear was asked
+	slugErr  error
 	// siteTowns and siteExit are what ChargingSiteContext reads; siteCtxErr
 	// fails it; gotSiteCtx are its town and exit families.
 	siteTowns  []energy.TownCandidate
@@ -198,6 +212,9 @@ func (f *fake) TermsTexts(_ context.Context, gates []string) ([]access.TermsText
 }
 
 func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]provenance.Family, error) {
+	if f.unlisted {
+		return nil, nil
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.provCalls++
@@ -216,7 +233,7 @@ func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]pr
 	}
 	out := make([]provenance.Family, len(fams))
 	for i, s := range fams {
-		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s], Licence: f.licences[s]}, Notes: notes[s], ReadAt: f.readAt}
+		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s], Licence: f.licences[s]}, Notes: notes[s], ReadAt: f.readAt, StaleAfter: f.staleAfter, NeverStale: f.neverStale}
 	}
 	return out, nil
 }
@@ -226,6 +243,7 @@ func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]pr
 var gatedNotes = map[string][]provenance.Note{"p2": {{Kind: provenance.Condition, Text: "p2 condition", Lang: "en"}, {Kind: provenance.Purpose, Text: "p2 purpose", Lang: "de"}}}
 
 func (f *fake) ChargingNear(ctx context.Context, q energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
+	f.gotSince = q.ClosedSince
 	f.gotFamilies, f.gotNow, f.gotSiteID, f.gotSlugs = fams, at, q.SiteID, q.PageSlugs
 	if f.chDelay {
 		<-ctx.Done()
@@ -244,7 +262,8 @@ func (f *fake) ChargingSiteOfSlug(_ context.Context, slug string) (string, error
 	return f.slugs[slug], f.slugErr
 }
 
-func (f *fake) FormerChargingSite(_ context.Context, slug string, fams []string) (energy.Former, error) {
+func (f *fake) FormerChargingSite(_ context.Context, slug string, fams []string, at time.Time) (energy.Former, error) {
+	f.formerAt = at
 	f.formerAsked = append(f.formerAsked, slug)
 	f.formerFams = fams
 	return f.formers[slug], f.formerErr
@@ -332,6 +351,10 @@ func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.
 func (f *fake) Place(_ context.Context, _ string, fams, stops []string) (places.Place, error) {
 	f.gotPlaceFams, f.gotPlaceStops = fams, stops
 	return f.place, f.plErr
+}
+
+func (f *fake) FormerPlace(context.Context, string) (places.Place, *time.Time, bool, error) {
+	return f.former, f.formerClosed, f.formerKnown, f.fplErr
 }
 
 func (f *fake) GemeindeByAGS(_ context.Context, ags string, fams []string) (places.AgsGemeinde, error) {

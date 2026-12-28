@@ -196,6 +196,9 @@ type Site struct {
 	// Ended is set when its publisher ended its source and it still
 	// answers in the source's grace window; nil else.
 	Ended *SourceEnded
+	// LastReported is when its source last listed it, once it does no longer
+	// and still answers its page (pages.gone_after); nil while it lists it.
+	LastReported *time.Time
 }
 
 // SourceEnded is an ended source's answer: when it last published.
@@ -343,4 +346,7 @@ type Query struct {
 	// alone (the scope site), a read of its own, so no other key's read
 	// pays for it.
 	PageSlugs bool
+	// ClosedSince lets the one site of SiteID also be one closed at or after
+	// it, with its last facts (Site.LastReported); zero: an open one alone.
+	ClosedSince time.Time
 }

@@ -84,7 +84,9 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 	if errors.Is(err, transit.ErrNotFound) && bySlug {
 		// the slug's station is closed, or of a register family the key may
 		// not read
-		return StationPage{}, s.closedStation(ctx, q.StationID, stations, now)
+		if rec, err = s.closedStation(ctx, q.StationID, stations, now); err != nil {
+			return StationPage{}, err
+		}
 	}
 	if errors.Is(err, transit.ErrNotFound) {
 		// A stop the register does not hold: its board names and places it.

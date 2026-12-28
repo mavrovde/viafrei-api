@@ -9,7 +9,6 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
-	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // RoadFactsAnswer are the lasting facts of one road, whether its page holds
@@ -95,8 +94,8 @@ func (s *Service) lastingRoads(ctx context.Context, reg []access.Terms, gate acc
 // road), whatever happens on it" for key: the Länder and Gemeinden it
 // passes, its junctions, the motorway junctions near it, what the stored
 // messages on it sum up to, and the filling stations, charging sites and car
-// parks at it of the domains the key's plan has. A road the location-code list
-// does not hold and no message was stored on is roads.ErrUnknownRoad.
+// parks at it of the domains the key's plan has. A road none of the sources
+// names (roadExists) is roads.ErrUnknownRoad.
 // The page slugs of stations and sites are ViaFrei's own site's.
 func (s *Service) RoadFacts(ctx context.Context, key access.Record, p catalogue.RoadPage) (RoadFactsAnswer, error) {
 	reg, gate, err := s.gate(ctx, key)
@@ -127,7 +126,9 @@ func (s *Service) RoadFacts(ctx context.Context, key access.Record, p catalogue.
 			return f, nil, err
 		}
 		if !ok {
-			return f, nil, roads.ErrUnknownRoad
+			if err := s.roadExists(ctx, key, p); err != nil {
+				return f, nil, err
+			}
 		}
 		credits := slices.Concat([]string{catalogue.ExitRegisterFamily, catalogue.GazetteerFamily}, f.Fuel.Families, f.Charging.Families, f.Parking.Families)
 		for _, m := range f.Messages {

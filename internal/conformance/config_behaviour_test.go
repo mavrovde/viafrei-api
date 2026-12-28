@@ -625,6 +625,9 @@ func behaviours() map[string]behaviour {
 		"pages.gone_after": {"48h", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).GoneAfter)
 		}},
+		"pages.unsure_retry": {"7m", func(t *testing.T, c *config.Config) string {
+			return unsureRetry(t, c)
+		}},
 		"parking.coverage_scan": {"50", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).CoverageScan)
 		}},

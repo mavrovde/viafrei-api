@@ -75,6 +75,26 @@ func featureAsk(target string) func(t *testing.T, c *config.Config) string {
 	}
 }
 
+// unsureFeatures answer a station page as a known address whose source is not
+// up to date.
+type unsureFeatures struct{ askedFeatures }
+
+func (*unsureFeatures) StationPage(context.Context, access.Record, features.StationPageQuery) (features.StationPage, error) {
+	return features.StationPage{}, features.ErrUnsure
+}
+
+// unsureRetry is the Retry-After of such an address.
+func unsureRetry(t *testing.T, c *config.Config) string {
+	t.Helper()
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: everyScope{}, Features: &unsureFeatures{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/stations/koeln-hbf/page", nil))
+	return w.Header().Get("Retry-After")
+}
+
 func (f *askedFeatures) MotorwayConditions(_ context.Context, _ access.Record, q roads.CorridorQuery) (features.Conditions, error) {
 	f.asked = fmt.Sprintf("limit=%d", q.Limit)
 	return features.Conditions{}, roads.ErrUnknownRoad

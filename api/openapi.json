@@ -5436,7 +5436,7 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
@@ -9161,83 +9161,84 @@
         ],
         "type": "object"
       },
-      "FuelStationData": {
-        "additionalProperties": false,
-        "properties": {
-          "address": {
-            "$ref": "#/components/schemas/PostalAddress"
-          },
-          "aroundTheClock": {
-            "description": "True when the provider flags the station as open around the clock.",
-            "type": "boolean"
-          },
-          "brand": {
-            "description": "The brand; null when not published.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "location": {
-            "$ref": "#/components/schemas/Position"
-          },
-          "name": {
-            "description": "The station's name; null when not published.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "openingState": {
-            "description": "open, closed or unknown now, read from the published opening hours: unknown when there are none or they cannot be read. Open enumeration.",
-            "type": "string"
-          },
-          "prices": {
-            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
-            "items": {
-              "$ref": "#/components/schemas/FuelPrice"
-            },
-            "type": "array"
-          },
-          "slug": {
-            "description": "The station's page slug, the key the site's page of the station is addressed by; null when none is assigned.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sourceFamily": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "brand",
-          "address",
-          "location",
-          "openingState",
-          "aroundTheClock",
-          "prices",
-          "sourceFamily",
-          "slug"
-        ],
-        "type": "object"
-      },
       "FuelStationEnvelope": {
         "additionalProperties": false,
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/FuelStationData"
+            "additionalProperties": false,
+            "description": "The station; null when it was asked by an address its page had before: such an answer names the present address in meta.page and gives no datum of the station.",
+            "properties": {
+              "address": {
+                "$ref": "#/components/schemas/PostalAddress"
+              },
+              "aroundTheClock": {
+                "description": "True when the provider flags the station as open around the clock; false while meta.page.lastReportedAt is set, which then says nothing of its hours.",
+                "type": "boolean"
+              },
+              "brand": {
+                "description": "The brand; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "location": {
+                "$ref": "#/components/schemas/Position"
+              },
+              "name": {
+                "description": "The station's name; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openingState": {
+                "description": "open, closed or unknown now, read from the published opening hours: unknown when there are none or they cannot be read, and while meta.page.lastReportedAt is set. Open enumeration.",
+                "type": "string"
+              },
+              "prices": {
+                "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty while meta.page.lastReportedAt is set. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
+                "items": {
+                  "$ref": "#/components/schemas/FuelPrice"
+                },
+                "type": "array"
+              },
+              "slug": {
+                "description": "The station's page slug, the key the site's page of the station is addressed by; null when none is assigned.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceFamily": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "brand",
+              "address",
+              "location",
+              "openingState",
+              "aroundTheClock",
+              "prices",
+              "sourceFamily",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "links": {
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
@@ -13972,7 +13973,7 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
@@ -18153,6 +18154,10 @@
             "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
             "type": "object"
           },
+          "page": {
+            "$ref": "#/components/schemas/PageAddress",
+            "description": "The address of the place's page on viafrei.de; absent when the place has no page."
+          },
           "parts": {
             "description": "One entry per part.",
             "items": {
@@ -18242,6 +18247,40 @@
         "required": [
           "limit",
           "hasMore"
+        ],
+        "type": "object"
+      },
+      "PageAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "lastReportedAt": {
+            "description": "Set while the source of the object no longer lists it but the wait of pages.gone_after (14 days by default) is not over: when the source last reported it. The answer then holds the last facts known. null while the source lists it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "description": "The page's present address, as listCatalogue names it (for a Land's road \u003cland\u003e/\u003croad\u003e, for a junction \u003cmotorway\u003e/\u003cjunction\u003e); null when the page's address is not given to this key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "current: the object was asked by its id or by its page's present address. moved: it was asked by an address its page had before; slug is the present one, always in one step. The other answers to an address are problems: 410 gone (the page has ended), 404 not-found (no page ever had the address) and 503 not-ready (it cannot be told now; ask again after Retry-After).",
+            "enum": [
+              "current",
+              "moved"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "slug",
+          "lastReportedAt"
         ],
         "type": "object"
       },
@@ -18465,6 +18504,93 @@
           "position",
           "state",
           "equipmentNo"
+        ],
+        "type": "object"
+      },
+      "PageMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
+            "type": "object"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageAddress",
+            "description": "The address of the object's page on viafrei.de; absent when it has no page, or none this key is told of."
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "notesByFamily",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
         ],
         "type": "object"
       },
@@ -21296,6 +21422,12 @@
       "PressureData": {
         "additionalProperties": false,
         "properties": {
+          "expectedWaitMs": {
+            "description": "How long a read asked now would wait for a slot, in milliseconds: the reads that wait, at the measured time a read takes now; 0 while a slot is free. A server that answers people can compare it with the time it has for a page.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "state": {
             "description": "saturated while every read slot is taken and a read waits for one; ok otherwise. A client that shows live data can hold back its refreshes while it reads saturated.",
             "enum": [
@@ -21306,7 +21438,8 @@
           }
         },
         "required": [
-          "state"
+          "state",
+          "expectedWaitMs"
         ],
         "type": "object"
       },
@@ -22616,7 +22749,7 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
@@ -24236,7 +24369,7 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
@@ -26689,7 +26822,7 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
@@ -27409,7 +27542,7 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/PageMeta"
           }
         },
         "required": [
@@ -31713,7 +31846,7 @@
     },
     "/v1/charging-options/{chargingId}": {
       "get": {
-        "description": "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A page slug the site had before answers it too, with its present slug for a key with the scope site: the address asked is then a former one. A withdrawn site, or one of a source family the key may not read, is not found; a former page slug of a site closed for longer than the service waits, 14 days by default, answers 410 gone. Needs the scope energy.",
+        "description": "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A page slug the site had before answers it too, with its present slug for a key with the scope site: the address asked is then a former one (meta.page.state moved). A site its source stopped listing answers its page slug with its last facts for the time the service waits, 14 days by default, and meta.page.lastReportedAt says since when; after that the slug answers 410 gone. A withdrawn site asked by its id, or one of a source family the key may not read, is not found. Needs the scope energy.",
         "operationId": "getChargingSite",
         "parameters": [
           {
@@ -32016,7 +32149,7 @@
                 }
               }
             },
-            "description": "The former page slug of a charging site that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more.",
+            "description": "The page slug of a charging site that has been closed for longer than the service waits, 14 days by default, or whose source has ended and answers no more (gone): the address names no page any more.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -32058,7 +32191,7 @@
                 }
               }
             },
-            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age. Also when the address is known but its object is missing while its source is stale or not loaded (not-ready): whether the page has ended cannot be told then, so it is neither 404 nor 410; Retry-After is pages.unsure_retry.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -34003,16 +34136,16 @@
     },
     "/v1/fuel-options/{fuelId}": {
       "get": {
-        "description": "One filling station by its id or its page slug: its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy.",
+        "description": "One filling station by its id or its page slug (meta.page says whether that is its page's present address): its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A page slug the station had before answers the present one alone (meta.page moved, data null); one whose station its source lists no more answers the station's last facts (name, brand, address, position) with meta.page.lastReportedAt, no price, no opening hours and openingState unknown, for as long as the service waits, 14 days by default, and is gone after that. A withdrawn station asked by its id, or one of a source family the key may not read, is not found. Needs the scope energy.",
         "operationId": "getFuelStation",
         "parameters": [
           {
-            "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug no station carries is not found.",
+            "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug the station's page had before answers the present slug in meta.page alone, with data null. A slug no station's page ever had is not found.",
             "in": "path",
             "name": "fuelId",
             "required": true,
             "schema": {
-              "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug no station carries is not found.",
+              "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug the station's page had before answers the present slug in meta.page alone, with data null. A slug no station's page ever had is not found.",
               "examples": [
                 "tk-000001"
               ],
@@ -34210,6 +34343,24 @@
               }
             }
           },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The page slug of a filling station that is withdrawn for longer than the service waits, 14 days by default (gone).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
           "429": {
             "content": {
               "application/problem+json": {
@@ -34242,7 +34393,7 @@
                 }
               }
             },
-            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age. Also when the address is known but its object is missing while its source is stale or not loaded (not-ready): whether the page has ended cannot be told then, so it is neither 404 nor 410; Retry-After is pages.unsure_retry.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -45816,7 +45967,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "a10/exit-27-falkensee",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/motorways/A10/exits/58:1:990002"
@@ -56187,6 +56343,30 @@
               }
             }
           },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The page slug of a Gemeinde that no longer exists, for longer than the service waits, 14 days by default (gone).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "429": {
             "content": {
               "application/problem+json": {
@@ -56225,7 +56405,7 @@
                 }
               }
             },
-            "description": "Storage did not answer in time or is unavailable for the place, or no asked part is ok (deadline-exhausted, upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After.",
+            "description": "Storage did not answer in time or is unavailable for the place, the place of a known page slug is missing while its source is stale or not loaded (not-ready), or no asked part is ok (deadline-exhausted, upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -57003,7 +57183,7 @@
     },
     "/v1/pressure": {
       "get": {
-        "description": "One word: saturated while every read slot is taken and a read waits for one, ok otherwise (the site's pressure word). It counts slots, never a request, an address or a key.",
+        "description": "One word: saturated while every read slot is taken and a read waits for one, ok otherwise (the site's pressure word), and how long a read asked now would wait. It counts slots, never a request, an address or a key.",
         "operationId": "getPressure",
         "responses": {
           "200": {
@@ -57014,7 +57194,8 @@
                     "summary": "Whether the service is saturated now",
                     "value": {
                       "data": {
-                        "state": "ok"
+                        "state": "ok",
+                        "expectedWaitMs": 0
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -59216,7 +59397,7 @@
     },
     "/v1/roads/{road}/facts": {
       "get": {
-        "description": "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road without either is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too.",
+        "description": "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road only a city roadwork names has none of these facts; one nothing names is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too.",
         "operationId": "getRoadFacts",
         "parameters": [
           {
@@ -59467,7 +59648,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "b101",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/roads/B101/facts"
@@ -59538,7 +59724,7 @@
                 }
               }
             },
-            "description": "The list of road points does not hold this road and no message on it is stored, or the feature operations are switched off.",
+            "description": "The list of road points does not hold this road and no stored message or city roadwork names it, or the feature operations are switched off.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -59640,7 +59826,7 @@
     },
     "/v1/roads/{road}/situations": {
       "get": {
-        "description": "Which closures and roadworks are on a federal road (or a Land's road in its Land) now, announced, or ended in the last 7 days, as the platform's road page reads them: every published reading of the road by the road-event sources of the road pages the key may read (all of them for a B road, the Land's own for an L or S road), newest first (open ones first, then by start), at most limit, more saying the read held more. One reading per source: a publication read by two sources is two readings, which a client folds by publicationId. Each with the platform's kind of its type, whether it closes the road, its windows, whether it is in force and its source fresh, the road page's group, its point, the publisher's own words, and the Gemeinde nearest it. A road no reading names is an empty list. Credited are the sources of the readings listed and the gazetteer when a Gemeinde is named. Needs the scope roads.",
+        "description": "Which closures and roadworks are on a federal road (or a Land's road in its Land) now, announced, or ended in the last 7 days, as the platform's road page reads them: every published reading of the road by the road-event sources of the road pages the key may read (all of them for a B road, the Land's own for an L or S road), newest first (open ones first, then by start), at most limit, more saying the read held more. One reading per source: a publication read by two sources is two readings, which a client folds by publicationId. Each with the platform's kind of its type, whether it closes the road, its windows, whether it is in force and its source fresh, the road page's group, its point, the publisher's own words, and the Gemeinde nearest it. A road that exists and has none now is an empty list; one that neither the national location-code list holds nor any stored message or city roadwork names is not found (404). Credited are the sources of the readings listed and the gazetteer when a Gemeinde is named. Needs the scope roads.",
         "operationId": "listRoadSituations",
         "parameters": [
           {
@@ -59878,7 +60064,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "b101",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/roads/B101/situations"
@@ -59976,7 +60167,7 @@
                 }
               }
             },
-            "description": "The operation is switched off on this instance (feature-disabled).",
+            "description": "No such road: the national location-code list does not hold it and no stored message or city roadwork names it (not-found); or The operation is switched off on this instance (feature-disabled).",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -61714,7 +61905,12 @@
                           "autobahn"
                         ],
                         "notesByFamily": {},
-                        "warnings": []
+                        "warnings": [],
+                        "page": {
+                          "state": "current",
+                          "slug": "bayern",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/states/09/facts"
@@ -65147,7 +65343,7 @@
     },
     "/v1/stations/{stationId}/page": {
       "get": {
-        "description": "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found; the page slug of a station closed for longer than the service waits, 14 days by default, answers 410 gone, one closed for a shorter time 404. Needs the scope transit.",
+        "description": "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found; the page slug of a station closed for longer than the service waits, 14 days by default, answers 410 gone, one closed for a shorter time its page with the last facts known, meta.page.lastReportedAt saying since when. Needs the scope transit.",
         "operationId": "getStationPage",
         "parameters": [
           {
@@ -65375,7 +65571,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "seed-ijaijceeccig",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/stations/8001001/page"
@@ -65533,7 +65734,7 @@
                 }
               }
             },
-            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age. Also when the address is known but its object is missing while its source is stale or not loaded (not-ready): whether the page has ended cannot be told then, so it is neither 404 nor 410; Retry-After is pages.unsure_retry.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"

@@ -80,8 +80,8 @@ func (f *nbFake) StationRecord(context.Context, string, []string) (transit.Stati
 	return transit.StationRecord{}, nil
 }
 
-func (f *nbFake) StationClosedAt(context.Context, string, []string) (*time.Time, error) {
-	return nil, nil //nolint:nilnil // no station is closed
+func (f *nbFake) ClosedStation(context.Context, string, []string) (transit.StationRecord, *time.Time, error) {
+	return transit.StationRecord{}, nil, nil // no station is closed
 }
 
 func (f *nbFake) StationOfSlug(context.Context, string) (string, error) {
@@ -219,6 +219,14 @@ func TestNearbyRefusals(t *testing.T) {
 	if _, err := nbService(f).Nearby(context.Background(), k, nbQuery("station")); !errors.Is(err, errStore) {
 		t.Errorf("provenance: %v", err)
 	}
+}
+
+func (f *nbFake) FormerFuelStation(context.Context, string, []string) (energy.Former, error) {
+	panic("not used")
+}
+
+func (f *nbFake) WithdrawnFuelStation(context.Context, string, []string) (energy.FuelStationPage, error) {
+	panic("not used")
 }
 
 func (f *nbFake) FuelStationOfSlug(context.Context, string) (string, error) {

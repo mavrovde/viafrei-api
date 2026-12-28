@@ -771,6 +771,17 @@ func (c *Controller) Snapshot() Snapshot {
 	return s
 }
 
+// ExpectedWait is how long a read asked now would wait for a slot: 0 while
+// one is free, else the time a refusal would name (refusal).
+func (c *Controller) ExpectedWait() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.free > 0 {
+		return 0
+	}
+	return c.refusal(c.now()).RetryAfter
+}
+
 // Saturated reports whether every slot is taken and a read waits for one:
 // the pressure word the site's shell reads (the platform's pressure route).
 func (c *Controller) Saturated() bool {

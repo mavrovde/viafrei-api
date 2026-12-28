@@ -151,7 +151,12 @@
           "code": "withheld",
           "detail": "A source family that could answer was withheld under the key's licence terms."
         }
-      ]
+      ],
+      "page": {
+        "state": "current",
+        "slug": "a10/exit-27-falkensee",
+        "lastReportedAt": null
+      }
     },
     "links": {
       "self": "https://api.viafrei.de/v1/motorways/A10/exits/58:1:990002"

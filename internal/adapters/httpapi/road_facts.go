@@ -104,7 +104,7 @@ type RoadFactsData struct {
 // RoadFactsEnvelope is the enveloped answer of getRoadFacts.
 type RoadFactsEnvelope struct {
 	Data  RoadFactsData `json:"data"`
-	Meta  DataMeta      `json:"meta"`
+	Meta  PageMeta      `json:"meta"`
 	Links Links         `json:"links"`
 }
 
@@ -116,8 +116,8 @@ type RoadFactsOutput struct {
 
 func registerRoadFacts(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What lies on a Bundesstraße or a Land's road, whatever happens on it"
-	op.Description = "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road without either is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too."
-	featureResponses(api, &op, "The list of road points does not hold this road and no message on it is stored, or the feature operations are switched off.")
+	op.Description = "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road only a city roadwork names has none of these facts; one nothing names is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too."
+	featureResponses(api, &op, "The list of road points does not hold this road and no stored message or city roadwork names it, or the feature operations are switched off.")
 	huma.Register(api, op, func(ctx context.Context, in *RoadFactsInput) (*RoadFactsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
@@ -160,7 +160,7 @@ func registerRoadFacts(api huma.API, s *server, op huma.Operation) {
 		data.Fuel, data.Charging, data.Parking = roadFactsObjects(f.Fuel), roadFactsObjects(f.Charging), roadFactsObjects(f.Parking)
 		// It lists filling stations, so it is never stored (uncachedOperations).
 		return &RoadFactsOutput{CacheControl: privateNoStore, Body: RoadFactsEnvelope{Data: data,
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: PageMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: fixedPage(a.Road.Slug())}, Links: s.selfLink(ctx)}}, nil
 	})
 }
 

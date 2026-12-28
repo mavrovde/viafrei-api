@@ -13,7 +13,7 @@ import (
 // the pages are read only under $15.
 func TestOneStatementServesEveryChargingRead(t *testing.T) {
 	st := chargingNear
-	if st.Name != "api_charging_near" || len(st.Types) != 15 || st.Types[13] != "text" || st.Types[14] != "bool" {
+	if st.Name != "api_charging_near" || len(st.Types) != 16 || st.Types[13] != "text" || st.Types[14] != "bool" || st.Types[15] != "timestamptz" {
 		t.Fatalf("%s %v", st.Name, st.Types)
 	}
 	for _, name := range []string{"api_charging_by_id", "api_charging_near_pages", "api_charging_by_id_pages"} {

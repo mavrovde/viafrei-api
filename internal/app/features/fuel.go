@@ -29,6 +29,15 @@ type Fuel interface {
 	// FuelStationOfSlug is the id of the filling station a page slug
 	// names; "" when it names none.
 	FuelStationOfSlug(ctx context.Context, slug string) (string, error)
+	// FormerFuelStation is what a fuel page slug named before, or still
+	// names, as far as one of the given families holds it: whether it ended
+	// and the station's present slug, no datum of the station.
+	FormerFuelStation(ctx context.Context, slug string, families []string) (energy.Former, error)
+	// WithdrawnFuelStation returns the last facts of the withdrawn filling
+	// station with this id of the given families and when it was last
+	// reported, with no price, opening state or hours; energy.ErrNotFound
+	// when there is none, or its source lists it.
+	WithdrawnFuelStation(ctx context.Context, id string, families []string) (energy.FuelStationPage, error)
 	// FuelCoverage reads what the given families hold around q's position
 	// (energy.FuelCoverage), its fresh window ending at now.
 	FuelCoverage(ctx context.Context, q energy.FuelQuery, families []string, now time.Time) (energy.FuelCoverage, error)
@@ -142,8 +151,10 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 // FuelStation answers one filling station by its id for key (the site's
 // station page and its price block), with its page slug. An id no station
 // carries that is a page slug answers the station the slug names
-// (FuelStationOfSlug), with its current slug. A family the key may not read
-// makes it not found, never a partial answer.
+// (FuelStationOfSlug), with its current slug. A slug its page had before
+// answers the present slug alone, with no ID and no datum of the station
+// (formerFuel). A family the key may not read makes it not found, never a
+// partial answer.
 func (s *Service) FuelStation(ctx context.Context, key access.Record, id string, held time.Duration) (energy.FuelStationPage, Answer[struct{}], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -159,7 +170,8 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 	}
 	now := s.now()
 	st, err := s.repos.Fuel.FuelStation(ctx, id, permitted, now, held)
-	if errors.Is(err, energy.ErrNotFound) && energy.IsPageSlug(id) {
+	bySlug := errors.Is(err, energy.ErrNotFound) && energy.IsPageSlug(id)
+	if bySlug {
 		var owner string
 		if owner, err = s.repos.Fuel.FuelStationOfSlug(ctx, id); err == nil {
 			err = energy.ErrNotFound
@@ -168,15 +180,20 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 			}
 		}
 	}
+	if err == nil {
+		var slugs map[string]string
+		if slugs, err = s.repos.Fuel.FuelSlugs(ctx, []string{st.ID}); err != nil {
+			return energy.FuelStationPage{}, Answer[struct{}]{}, err
+		}
+		if v, ok := slugs[st.ID]; ok {
+			st.Slug = &v
+		}
+	}
+	if bySlug && (errors.Is(err, energy.ErrNotFound) || err == nil && (st.Slug == nil || *st.Slug != id)) {
+		st, err = s.formerFuel(ctx, id, permitted, now, st, err)
+	}
 	if err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
-	}
-	slugs, err := s.repos.Fuel.FuelSlugs(ctx, []string{st.ID})
-	if err != nil {
-		return energy.FuelStationPage{}, Answer[struct{}]{}, err
-	}
-	if v, ok := slugs[st.ID]; ok {
-		st.Slug = &v
 	}
 	if err := gate.Check([]string{st.Family}); err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
@@ -188,49 +205,107 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 	return st, Answer[struct{}]{Families: fams, At: now}, nil
 }
 
+// formerFuel is what the fuel page slug answers that is no present address:
+// the present slug alone when it was one (data-steward ruling 2026-12-28),
+// else why its page has ended (ended), or energy.ErrNotFound when its station
+// has no page now. A slug that never was an address stays what it was
+// answered as: st, notFound.
+//
+// While a withdrawn station is in the wait (Settings.GoneAfter) its address
+// answers its last facts and when it was last reported, with no price, opening
+// state or hours (ruling 2026-12-28, F3, F4, F6).
+func (s *Service) formerFuel(ctx context.Context, slug string, families []string, now time.Time, st energy.FuelStationPage, notFound error) (energy.FuelStationPage, error) {
+	past, err := s.repos.Fuel.FormerFuelStation(ctx, slug, families)
+	switch {
+	case err != nil:
+		return energy.FuelStationPage{}, err
+	case past.ID == "":
+		return st, notFound
+	case past.Family == "":
+		return energy.FuelStationPage{}, ErrUnsure // its row is missing: a station is withdrawn, never deleted
+	case past.ClosedAt != nil && !s.inWait(*past.ClosedAt, now):
+		return energy.FuelStationPage{}, s.ended(ctx, past.Family, closing{onDemand: true}, *past.ClosedAt, now, energy.ErrGone)
+	case past.LastSlug != nil && *past.LastSlug != slug:
+		return energy.FuelStationPage{FuelStation: energy.FuelStation{Family: past.Family, Slug: past.LastSlug}}, nil
+	case past.ClosedAt == nil:
+		return energy.FuelStationPage{}, energy.ErrNotFound
+	}
+	last, err := s.repos.Fuel.WithdrawnFuelStation(ctx, past.ID, families)
+	if errors.Is(err, energy.ErrNotFound) {
+		return energy.FuelStationPage{}, ErrUnsure // listed again since: the next read answers it
+	}
+	if err != nil {
+		return energy.FuelStationPage{}, err
+	}
+	last.Slug = &slug
+	return last, nil
+}
+
 // ChargingSite answers one charging site by its id for key, with its points
 // and their last reported availability (the site's own page). An id
 // without a colon is a page slug: it answers the site its place's page
 // stands for (ChargingSiteOfSlug), whose slug the answer carries. A slug no
 // site carries now is looked up among the retired ones (FormerChargingSite):
-// its site is answered under its present slug, or is energy.ErrGone once it
-// has been closed for long enough (gone). A family the key may not read makes
-// it not found.
+// its site is answered with its present slug. A slug whose site its source
+// lists no more answers the site's last facts while it is in the wait
+// (Settings.GoneAfter, Site.LastReported), then energy.ErrGone, or ErrUnsure
+// while its source is not up to date (ended). A slug of a site whose source
+// answers no more (SiteSource.AnswersUntil) is energy.ErrGone, open or closed
+// and whether the key may still read the source or not. Else a family the key
+// may not read makes it not found, never a partial answer.
 func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (Answer[energy.Site], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
 	var past energy.Former
-	if slug := id; !strings.Contains(slug, ":") {
-		if id, err = s.repos.Charging.ChargingSiteOfSlug(ctx, slug); err != nil {
+	slug, q := "", energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge}, PageSlugs: key.Plan.Has(access.ScopeSite)}
+	if !strings.Contains(id, ":") {
+		slug, q.ClosedSince = id, s.now().Add(-s.set.GoneAfter)
+		if q.SiteID, err = s.repos.Charging.ChargingSiteOfSlug(ctx, slug); err != nil {
 			return Answer[energy.Site]{}, err
 		}
-		if id == "" {
-			permitted, _, err := gate.Answer(access.Answering(reg, "energy"))
-			if err != nil {
-				// a key that may read no site is told of none: not found,
-				// as for a slug nobody had, not refused
-				return Answer[energy.Site]{}, energy.ErrNotFound
-			}
-			if past, err = s.repos.Charging.FormerChargingSite(ctx, slug, permitted); err != nil {
+		if q.SiteID == "" {
+			if past, err = s.formerSite(ctx, reg, gate, slug); err != nil {
 				return Answer[energy.Site]{}, err
 			}
-			if id = past.ID; id == "" {
-				return Answer[energy.Site]{}, energy.ErrNotFound
+			if q.SiteID = past.ID; q.SiteID == "" {
+				return Answer[energy.Site]{}, s.noSite(ctx, past, s.now())
 			}
 		}
 	}
-	q := energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge}, PageSlugs: key.Plan.Has(access.ScopeSite)}
 	a, err := s.charging(ctx, reg, gate, q)
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	switch {
-	case len(a.Items) == 0 && s.gone(past.ClosedAt, s.now()):
-		return Answer[energy.Site]{}, energy.ErrGone
-	case len(a.Items) == 0, past.ID != "" && q.PageSlugs && a.Items[0].Slug == nil:
-		// none, or a former address of a site with no page
+	if len(a.Items) == 0 {
+		if slug != "" && past.Family == "" { // a present address of a closed site
+			if past, err = s.formerSite(ctx, reg, gate, slug); err != nil {
+				return Answer[energy.Site]{}, err
+			}
+		}
+		return Answer[energy.Site]{}, s.noSite(ctx, past, s.now())
+	}
+	if slug != "" {
+		over, err := s.sourceEnded(ctx, a.Items[0].Family, s.now())
+		if err != nil {
+			return Answer[energy.Site]{}, err
+		}
+		if over {
+			return Answer[energy.Site]{}, energy.ErrGone
+		}
+	}
+	switch site := &a.Items[0]; {
+	case site.LastReported != nil:
+		// Its last facts: where and what, never whether a point is free now.
+		for i := range site.Points {
+			site.Points[i].Availability = nil
+		}
+		if q.PageSlugs && site.Slug == nil {
+			site.Slug = past.LastSlug
+		}
+	case past.ID != "" && q.PageSlugs && site.Slug == nil:
+		// a former address of a site with no page
 		return Answer[energy.Site]{}, energy.ErrNotFound
 	}
 	a.HasMore, a.Partial = false, false

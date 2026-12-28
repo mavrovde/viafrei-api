@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 )
@@ -76,6 +77,10 @@ type Place struct {
 	// Postcode is, for a postcode (kind postcode), its five digits; nil for
 	// any other place.
 	Postcode *string
+	// LastReported is when its register last listed it, once it does no
+	// longer and still answers its page (pages.gone_after); nil while it
+	// lists it.
+	LastReported *time.Time
 }
 
 // GemeindeKey is the key the place's Kreis is named from: its own official
@@ -124,3 +129,7 @@ type Query struct {
 
 // ErrNotFound means no place of a permitted family has the id.
 var ErrNotFound = errors.New("places: no such place")
+
+// ErrGone is the page slug of a place its register closed longer than
+// pages.gone_after ago.
+var ErrGone = errors.New("places: the place no longer exists")

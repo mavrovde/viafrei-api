@@ -196,6 +196,9 @@ type Site struct {
 	// Ended is set when its publisher ended its source and it still
 	// answers in the source's grace window; nil else.
 	Ended *SourceEnded
+	// LastReported is when its source last listed it, once it does no longer
+	// and still answers its page (pages.gone_after); nil while it lists it.
+	LastReported *time.Time
 }
 
 // SourceEnded is an ended source's answer: when it last published.

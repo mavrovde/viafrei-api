@@ -131,7 +131,7 @@ type StationPageData struct {
 // StationPageEnvelope is the enveloped answer of getStationPage.
 type StationPageEnvelope struct {
 	Data  *StationPageData `json:"data"`
-	Meta  DataMeta         `json:"meta"`
+	Meta  PageMeta         `json:"meta"`
 	Links Links            `json:"links"`
 }
 
@@ -153,9 +153,9 @@ const stationPageOrigin = "https://viafrei.de/"
 
 func registerStationPage(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "A station's page"
-	op.Description = "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found; the page slug of a station closed for longer than the service waits, 14 days by default, answers 410 gone, one closed for a shorter time 404. Needs the scope transit."
+	op.Description = "A station's page as the platform's station page shows it, section by section: the register's record, the rail lamp, the step-free platforms now, the lifts, the platforms, the next departures, the service alerts and DB's facility flags. A stop listStations answers that DB's register does not hold is paged from its own name, point, departures, lifts and alerts, with no register number, slug or facility flags. An id that names neither answers 404 not-found; the page slug of a station closed for longer than the service waits, 14 days by default, answers 410 gone, one closed for a shorter time its page with the last facts known, meta.page.lastReportedAt saying since when. Needs the scope transit."
 	featureResponses(api, &op, "No station with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
-	goneResponse(&op, "The page slug of a station that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more. A station open again answers its page.")
+	pageResponses(&op, "The page slug of a station that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more. A station open again answers its page.")
 	op.Extensions[counterpartExtension] = "station page"
 	huma.Register(api, op, func(ctx context.Context, in *StationPageInput) (*StationPageOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -174,7 +174,9 @@ func registerStationPage(api huma.API, s *server, op huma.Operation) {
 		data := stationPageData(p, lang)
 		data.Whereabouts = w.data
 		return &StationPageOutput{CacheControl: noStore, Body: StationPageEnvelope{Data: data,
-			Meta: w.meta(ctx, s, p.Meta.At), Links: s.selfLink(ctx)}}, nil
+			Meta: PageMeta{DataMeta: w.meta(ctx, s, p.Meta.At),
+				Page: notedPage(ctx, pageAddress(in.StationID, transit.IsStationSlug(in.StationID), p.Record.Slug, p.Record.LastReported))},
+			Links: s.selfLink(ctx)}}, nil
 	})
 }
 

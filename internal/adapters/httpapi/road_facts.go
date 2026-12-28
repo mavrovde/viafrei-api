@@ -104,7 +104,7 @@ type RoadFactsData struct {
 // RoadFactsEnvelope is the enveloped answer of getRoadFacts.
 type RoadFactsEnvelope struct {
 	Data  RoadFactsData `json:"data"`
-	Meta  DataMeta      `json:"meta"`
+	Meta  PageMeta      `json:"meta"`
 	Links Links         `json:"links"`
 }
 
@@ -160,7 +160,7 @@ func registerRoadFacts(api huma.API, s *server, op huma.Operation) {
 		data.Fuel, data.Charging, data.Parking = roadFactsObjects(f.Fuel), roadFactsObjects(f.Charging), roadFactsObjects(f.Parking)
 		// It lists filling stations, so it is never stored (uncachedOperations).
 		return &RoadFactsOutput{CacheControl: privateNoStore, Body: RoadFactsEnvelope{Data: data,
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: PageMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: fixedPage(a.Road.Slug())}, Links: s.selfLink(ctx)}}, nil
 	})
 }
 

@@ -195,18 +195,26 @@ type pressureFake bool
 
 func (p pressureFake) Saturated() bool { return bool(p) }
 
+func (p pressureFake) ExpectedWait() time.Duration {
+	if p {
+		return 1500 * time.Millisecond
+	}
+	return 0
+}
+
 func TestPressureSaysOneWord(t *testing.T) {
 	for _, c := range []struct {
 		p    httpapi.Pressure
 		want string
-	}{{nil, "ok"}, {pressureFake(false), "ok"}, {pressureFake(true), "saturated"}} {
+		wait float64
+	}{{nil, "ok", 0}, {pressureFake(false), "ok", 0}, {pressureFake(true), "saturated", 1500}} {
 		h, err := httpapi.NewHandler(httpapi.Deps{Config: config.Defaults(), ContractVersion: "0.1", Now: func() time.Time { return fixedNow }, Pressure: c.p})
 		if err != nil {
 			t.Fatal(err)
 		}
 		w := do(t, h, http.MethodGet, "/v1/pressure", nil)
 		data, _ := decode(t, w)["data"].(map[string]any)
-		if w.Code != http.StatusOK || data["state"] != c.want || w.Header().Get("Cache-Control") != "no-store" {
+		if w.Code != http.StatusOK || data["state"] != c.want || data["expectedWaitMs"] != c.wait || w.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%v: %d %v %q", c.p, w.Code, data, w.Header().Get("Cache-Control"))
 		}
 	}

@@ -60,7 +60,8 @@ func TestAPermitGrantedAsTheWaitEndsIsKept(t *testing.T) {
 func TestSaturatedOnlyWhileAReadWaits(t *testing.T) {
 	ts := TierSettings{QueueLen: 1, MaxWait: time.Second, MaxInflight: 1}
 	c := New(Settings{Permits: 1, Tiers: [tierCount]TierSettings{ts, ts, ts}, PerKey: 1, AgingAfter: time.Hour, Alpha: 1}, nil)
-	if c.Saturated() {
+	c.ewma = 100 * time.Millisecond
+	if c.Saturated() || c.ExpectedWait() != 0 {
 		t.Fatal("an idle controller is saturated")
 	}
 	release, err := c.AcquireRead(context.Background())
@@ -69,6 +70,9 @@ func TestSaturatedOnlyWhileAReadWaits(t *testing.T) {
 	}
 	if c.Saturated() {
 		t.Fatal("every slot taken and nobody waiting is not saturated")
+	}
+	if w := c.ExpectedWait(); w != 100*time.Millisecond {
+		t.Fatalf("the next read waits %v, want one read's time", w)
 	}
 	got := make(chan func(answered bool), 1)
 	go func() {
@@ -81,6 +85,9 @@ func TestSaturatedOnlyWhileAReadWaits(t *testing.T) {
 			t.Fatal("never saturated with a read waiting")
 		}
 		time.Sleep(time.Millisecond)
+	}
+	if w := c.ExpectedWait(); w != 200*time.Millisecond {
+		t.Fatalf("behind one waiting read %v, want two reads' time", w)
 	}
 	release(true)
 	if r := <-got; r != nil {

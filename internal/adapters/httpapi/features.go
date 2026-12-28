@@ -627,6 +627,10 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		gateViolations.Add(1)
 		s.log.ErrorContext(ctx, "licence gate post-check aborted an answer", "requestId", RequestIDFrom(ctx), "error", err)
 		return newProblem(ctx, SlugInternal, "An unexpected fault occurred; quote the request id.", 0)
+	case errors.Is(err, features.ErrUnsure):
+		return newProblem(ctx, SlugNotReady, "The address is known, but its source is not up to date: whether the page has ended cannot be told now.", max(1, int(s.cfg.Pages.UnsureRetry.Seconds())))
+	case errors.Is(err, places.ErrGone):
+		return newProblem(ctx, SlugGone, "The place of this page no longer exists.", 0)
 	case errors.Is(err, transit.ErrGone):
 		return newProblem(ctx, SlugGone, "The station of this page is closed.", 0)
 	case errors.Is(err, transit.ErrNotFound):
@@ -1575,6 +1579,7 @@ type OverviewQuery struct {
 // OverviewMeta is the meta member of getPlaceOverview.
 type OverviewMeta struct {
 	DataMeta
+	Page  *PageAddress  `json:"page,omitempty" doc:"The address of the place's page on viafrei.de; absent when the place has no page."`
 	Parts []PartStatus  `json:"parts" doc:"One entry per part."`
 	Query OverviewQuery `json:"query"`
 	Terms []TermsOffer  `json:"terms,omitempty" doc:"The terms of the parking sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts."`
@@ -1646,7 +1651,8 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 	op.Description = "A composed answer: the place, then each asked part (charging, parking) around it, each under the licence gate on its own and within its own sub-deadline (compose.part_deadline). A part that is not ok is absent from data and named in meta.parts. 200 when at least one part is ok. Needs the scope places; each part also needs its own scope."
 	featureResponses(api, &op, "No place with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	op.Responses["403"].Description = "The key's plan lacks the scope places (scope-denied), no places family is permitted to it (source-not-permitted, terms-not-accepted), or no asked part is permitted (source-not-permitted)."
-	op.Responses["503"].Description = "Storage did not answer in time or is unavailable for the place, or no asked part is ok (deadline-exhausted, upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After."
+	goneResponse(&op, "The page slug of a Gemeinde that no longer exists, for longer than the service waits, 14 days by default (gone).")
+	op.Responses["503"].Description = "Storage did not answer in time or is unavailable for the place, the place of a known page slug is missing while its source is stale or not loaded (not-ready), or no asked part is ok (deadline-exhausted, upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After."
 	huma.Register(api, op, func(ctx context.Context, in *OverviewInput) (*OverviewOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
@@ -1702,6 +1708,7 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 		}
 		meta := OverviewMeta{
 			DataMeta: unanswered(s.dataMeta(ctx, o.Families, s.at(), len(details) > 0, strings.Join(details, " ")), silent...),
+			Page:     notedPage(ctx, pageAddress(in.PlaceID, in.PlaceID != o.Place.ID, o.Place.Slug, o.Place.LastReported)),
 			Parts:    []PartStatus{},
 			Query:    OverviewQuery{PlaceID: q.PlaceID, RadiusM: q.RadiusM, PerPartLimit: q.PerPartLimit},
 			Terms:    terms,

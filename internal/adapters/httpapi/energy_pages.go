@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -43,7 +44,7 @@ type FuelStationData struct {
 // FuelStationEnvelope is the enveloped answer of getFuelStation.
 type FuelStationEnvelope struct {
 	Data  FuelStationData `json:"data"`
-	Meta  DataMeta        `json:"meta"`
+	Meta  PageMeta        `json:"meta"`
 	Links Links           `json:"links"`
 }
 
@@ -55,7 +56,7 @@ type FuelStationOutput struct {
 
 func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One filling station and its prices"
-	op.Description = "One filling station by its id or its page slug: its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy."
+	op.Description = "One filling station by its id or its page slug (meta.page says whether that is its page's present address): its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "filling station search"
 	featureResponses(api, &op, "No filling station with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *FuelStationInput) (*FuelStationOutput, error) {
@@ -77,7 +78,8 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 			Data: FuelStationData{ID: st.ID, Name: st.Name, Brand: st.Brand, Location: position(st.Location),
 				Address:   PostalAddress{Street: st.Address.Street, Number: st.Address.HouseNumber, Postcode: st.Address.Postcode, Place: st.Address.City},
 				OpenState: state, AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: shownPrices(key.Plan.Has(access.ScopeSite), state, prices), SourceFamily: st.Family, Slug: st.Slug},
-			Meta:  s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
+			Meta: PageMeta{DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
+				Page: notedPage(ctx, pageAddress(in.ID, in.ID != st.ID, st.Slug, nil))},
 			Links: s.selfLink(ctx),
 		}}, nil
 	})
@@ -138,7 +140,7 @@ func chargingSitePage(site ChargingSite, c energy.SiteContext) ChargingSitePage 
 // ChargingSiteEnvelope is the enveloped answer of getChargingSite.
 type ChargingSiteEnvelope struct {
 	Data  ChargingSitePage `json:"data"`
-	Meta  DataMeta         `json:"meta"`
+	Meta  PageMeta         `json:"meta"`
 	Links Links            `json:"links"`
 }
 
@@ -150,10 +152,10 @@ type ChargingSiteOutput struct {
 
 func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One charging site and its points"
-	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A page slug the site had before answers it too, with its present slug for a key with the scope site: the address asked is then a former one. A withdrawn site, or one of a source family the key may not read, is not found; a former page slug of a site closed for longer than the service waits, 14 days by default, answers 410 gone. Needs the scope energy."
+	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A page slug the site had before answers it too, with its present slug for a key with the scope site: the address asked is then a former one (meta.page.state moved). A site its source stopped listing answers its page slug with its last facts for the time the service waits, 14 days by default, and meta.page.lastReportedAt says since when; after that the slug answers 410 gone. A withdrawn site asked by its id, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search"
 	featureResponses(api, &op, "No charging site with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
-	goneResponse(&op, "The former page slug of a charging site that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more.")
+	pageResponses(&op, "The page slug of a charging site that has been closed for longer than the service waits, 14 days by default (gone): the address names no page any more.")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingSiteInput) (*ChargingSiteOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
@@ -172,8 +174,9 @@ func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 		data := chargingSitePage(site, places)
 		data.Whereabouts = w.data
 		return &ChargingSiteOutput{CacheControl: noStore, Body: ChargingSiteEnvelope{
-			Data:  data,
-			Meta:  w.meta(ctx, s, a.At),
+			Data: data,
+			Meta: PageMeta{DataMeta: w.meta(ctx, s, a.At),
+				Page: notedPage(ctx, pageAddress(in.ID, !strings.Contains(in.ID, ":"), a.Items[0].Slug, a.Items[0].LastReported))},
 			Links: s.selfLink(ctx),
 		}}, nil
 	})

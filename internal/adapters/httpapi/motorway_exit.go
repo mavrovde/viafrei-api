@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	pagecat "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -89,7 +90,7 @@ type MotorwayExitData struct {
 // MotorwayExitEnvelope is the enveloped answer of getMotorwayExit.
 type MotorwayExitEnvelope struct {
 	Data  MotorwayExitData `json:"data"`
-	Meta  DataMeta         `json:"meta"`
+	Meta  PageMeta         `json:"meta"`
 	Links Links            `json:"links"`
 }
 
@@ -158,8 +159,14 @@ func registerMotorwayExit(api huma.API, s *server, op huma.Operation) {
 		return &MotorwayExitOutput{CacheControl: noStore, Body: MotorwayExitEnvelope{
 			Data: MotorwayExitData{Road: a.Road, Exit: *exitRef(a.Register, a.Exit), Live: string(a.Ways.Live), AroundM: roads.ExitAroundM, NextWithinM: roads.ExitNextM,
 				Ways: []ExitWay{exitWay(a.Register, a.Ways.Pos), exitWay(a.Register, a.Ways.Neg)}, Whereabouts: w.data, Interchange: exitInterchange(a.Interchange)},
-			Meta: w.meta(ctx, s, a.Meta.At), Links: s.selfLink(ctx)}}, nil
+			Meta: PageMeta{DataMeta: w.meta(ctx, s, a.Meta.At), Page: exitPage(a.Road, a.Register.Junctions[a.Exit])}, Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// exitPage is the address of the page of junction j of road: its number and
+// name as listCatalogue spells them.
+func exitPage(road string, j roads.RegisterJunction) *PageAddress {
+	return fixedPage(pagecat.RoadMotorway{Road: road, No: strOr(j.No), Name: j.Name}.Slug())
 }
 
 // exitInterchange is the interchange as answered; nil for none.

@@ -2,10 +2,15 @@ package features
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
+
+// ErrUnsure is a known page address whose object is missing while its source
+// is stale or not loaded: whether the page has ended cannot be told.
+var ErrUnsure = errors.New("features: the source of a known address is not up to date")
 
 // gone tells whether what closed at closed (nil: it is open, or not known to
 // the key) has been so for longer than Settings.GoneAfter at now.

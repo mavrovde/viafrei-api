@@ -2,8 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	pagecat "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 )
 
 // StateCapital is a capital of a Land.
@@ -48,7 +51,7 @@ type StateFactsData struct {
 // StateFactsEnvelope is the enveloped answer of getStateFacts.
 type StateFactsEnvelope struct {
 	Data  StateFactsData `json:"data"`
-	Meta  DataMeta       `json:"meta"`
+	Meta  PageMeta       `json:"meta"`
 	Links Links          `json:"links"`
 }
 
@@ -91,6 +94,12 @@ func registerStateFacts(api huma.API, s *server, op huma.Operation) {
 			}
 		}
 		return &StateFactsOutput{CacheControl: noStore, Body: StateFactsEnvelope{Data: data,
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: PageMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: statePage(a.State)}, Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// statePage is the address of the page of the Land of code state (01 to 16).
+func statePage(state string) *PageAddress {
+	n, _ := strconv.Atoi(state)
+	return fixedPage(pagecat.LandSlugs[n-1])
 }

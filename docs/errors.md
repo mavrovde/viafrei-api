@@ -81,10 +81,14 @@ Nothing exists at this path, or the item asked for does not exist.
 Status `410` · Gone · not retryable.
 The page this address named is gone: the railway station, or the charging
 site a former page address named, has been closed for longer than
-`pages.gone_after`, 14 days by default. Closed for a shorter time the
-address answers `404`, and open again it answers its page. A former address
-of a charging site that is open answers `200` with the site under its
-present address.
+`pages.gone_after`, 14 days by default; or the Gemeinde a place page's
+address named no longer exists. Closed for a shorter time the address
+answers its page with the last facts known, and `meta.page.lastReportedAt`
+says when the source last reported it; open again it answers its page as
+ever. A former address of a charging site that is open answers `200` with
+the site, `meta.page.state` `moved` and the present address in
+`meta.page.slug`. A page is said to be gone only while its source is up to
+date: else the answer is `503` `not-ready`.
 
 ### feature-disabled
 Status `404` · Feature disabled · not retryable.
@@ -158,4 +162,7 @@ requests are let through, and the first that storage answers ends it
 
 ### not-ready
 Status `503` · Not ready · retryable.
-The instance is not ready to answer.
+The instance is not ready to answer. Or the address of a page is known, but
+its object is missing while its source is stale or not loaded: whether the
+page has ended cannot be told, so it is neither `404` nor `410`. Ask again
+after `Retry-After` (`pages.unsure_retry`, 10 minutes by default).

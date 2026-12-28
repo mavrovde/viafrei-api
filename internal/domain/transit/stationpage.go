@@ -49,6 +49,9 @@ type StationRecord struct {
 	// because of the OpenStreetMap match (OSMStationsFamily); the register
 	// answers such a row only to families holding the match's family.
 	OSMDecided bool
+	// LastReported is when its source last listed it, once it does no longer
+	// and still answers its page (pages.gone_after); nil while it lists it.
+	LastReported *time.Time
 }
 
 // FacilityFlags are DB's facility flags in the page's order, as the

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 )
 
@@ -64,10 +65,10 @@ listed as materialized (
     order by f.metres, f.facility_id
     limit a.most) l),
 reports as materialized (
-  select f.tbl, f.raw_id, o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref, o.occupancy_pct
+  select f.tbl, f.raw_id, o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref, o.occupancy_pct, o.unchanged_since
   from (select distinct l.tbl, l.raw_id from listed l) f
   cross join lateral (
-    select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.stated_at observed_at, o.source_feed source_ref,
+    select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, ` + parkingReadAt("$10", "$11") + `, o.source_feed source_ref,
            o.occupancy_pct::float8 occupancy_pct
     from ` + parkingOccupancy(reported+` and `+parkingReading("t", "$8"), true) + ` o
     order by o.observed_at desc
@@ -87,13 +88,13 @@ select a.n, (select min(x.observed_at) from later x where a.n = any(x.circles)),
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.facilities, f.facilities_absent, coalesce(f.kind, ''), f.external_id, coalesce(f.tbl in ('bysa', 'odbl'), false),
        case when o.observed_at is not null then o.observed_at < $8 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
-       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, o.occupancy_pct
+       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, o.occupancy_pct, o.unchanged_since
 from asked a
 left join listed l on l.n = a.n
 left join ring f on f.tbl = l.tbl and f.raw_id = l.raw_id
 left join reports o on o.tbl = l.tbl and o.raw_id = l.raw_id
 order by a.n, l.place`
-	types := []string{"float8", "float8", "text[]", "text[]", "float8[]", "text[]", "bigint[]", "timestamptz", "text[]"}
+	types := []string{"float8", "float8", "text[]", "text[]", "float8[]", "text[]", "bigint[]", "timestamptz", "text[]", "text[]", "bigint[]"}
 	return named("api_parking_circles", opaqued(sql, types...), types...)
 }()
 
@@ -143,7 +144,8 @@ func (s *Store) ParkingCircles(ctx context.Context, qs []parking.Query, listed, 
 		listed bool
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]parking.Near, error) {
-		rows, _ := run(ctx, tx, parkingCircles, qs[0].At.Lat, qs[0].At.Lon, listed, occupancy, radii, kinds, limits, now, parkingWithheld(qs[0]))
+		quiet := answers.Current().Quiet()
+		rows, _ := run(ctx, tx, parkingCircles, qs[0].At.Lat, qs[0].At.Lon, listed, occupancy, radii, kinds, limits, now, parkingWithheld(qs[0]), quiet.Source, quiet.MaxS)
 		read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (v row, err error) {
 			v.site, v.listed, err = scanParkingSite(r, &v.n, &v.next)
 			return v, err

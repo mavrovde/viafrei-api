@@ -19448,6 +19448,11 @@
                   "integer",
                   "null"
                 ]
+              },
+              "unchangedSince": {
+                "description": "Since when the figure is the same, from a source that states only that time: observedAt is then the last reading of the source. Absent for every other report.",
+                "format": "date-time",
+                "type": "string"
               }
             },
             "required": [
@@ -19849,6 +19854,11 @@
                   "integer",
                   "null"
                 ]
+              },
+              "unchangedSince": {
+                "description": "Since when the figure is the same, from a source that states only that time: observedAt is then the last reading of the source. Absent for every other report.",
+                "format": "date-time",
+                "type": "string"
               }
             },
             "required": [

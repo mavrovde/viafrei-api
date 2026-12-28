@@ -76,6 +76,10 @@ type Occupancy struct {
 	// cadences (ten minutes when the family states none): a past report,
 	// not the site's state now.
 	Stale bool
+	// UnchangedSince is when the report last changed, for a source that states
+	// that time and no other (answers.Quiet), whose ObservedAt is then the
+	// receipt; nil for every other report.
+	UnchangedSince *time.Time
 }
 
 // Site is a parking site near the asked position.

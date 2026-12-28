@@ -143,7 +143,7 @@ select f.facility_id, f.source_ref, f.name, f.operator_name, ` + legacyParkingKi
        ` + legacyParkingDistance(q) + `,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.amenities, f.amenities_absent, ` + legacyParkingTwinFacts + `,
-       ` + legacyParkingPercent + `
+       ` + legacyParkingPercent + `, null::timestamptz
 from contract.parking_facility f
 cross join here
 left join lateral (

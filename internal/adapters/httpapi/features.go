@@ -1159,6 +1159,8 @@ type Occupancy struct {
 	State        string    `json:"state" enum:"free,filling,full,closed,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
 	ObservedAt   time.Time `json:"observedAt" doc:"When the occupancy was reported, as its publisher states it, else when the service received it, and never later: a figure the source only repeats keeps its age."`
 	SourceFamily string    `json:"sourceFamily" doc:"The source family of the report, which may be another than the site's: a city's static list and its live counts are two sources. Its attribution is in meta.attribution."`
+	// UnchangedSince is absent for a source that stamps every reading.
+	UnchangedSince *time.Time `json:"unchangedSince,omitempty" doc:"Since when the figure is the same, from a source that states only that time: observedAt is then the last reading of the source. Absent for every other report."`
 }
 
 // ParkingListing is one parking site as the platform states it, with or
@@ -1275,7 +1277,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 			item.DistanceM = &d
 		}
 		if o := v.Occupancy; o != nil {
-			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, Percent: o.Percent, State: string(o.State), ObservedAt: o.ObservedAt.UTC(), SourceFamily: o.Family}
+			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, Percent: o.Percent, State: string(o.State), ObservedAt: o.ObservedAt.UTC(), SourceFamily: o.Family, UnchangedSince: utc(o.UnchangedSince)}
 		}
 		withheld = withheld || v.TermsRequired
 		out[i] = item

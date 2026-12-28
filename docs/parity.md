@@ -386,8 +386,11 @@ nothing, so that family contributed nothing and neither side credits it.
   is the publisher's own time where it gives one, never later than the receipt,
   and the report is stale by that time: a source read every few minutes repeats
   the last figure of a counter that has been silent for weeks. A stale figure is
-  given with its time and answers no question for free spaces. A total of 0 is
-  no size and is `null`.
+  given with its time and answers no question for free spaces. A source that
+  stamps only its changes (its register's `reading_unchanged_max_s`) is read as
+  it stands: an unchanged figure is the state at its receipt for that long, with
+  the change in `occupancy.unchangedSince`; after it the figure is as old as it
+  is stated. A total of 0 is no size and is `null`.
 - **A train of several numbers is one departure.** DB Timetables lists each
   group of through coaches of a night train apart; departures of one category at
   one time from one platform to one destination are told once, with the further

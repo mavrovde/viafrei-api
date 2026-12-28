@@ -12,6 +12,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -372,6 +373,18 @@ func parkingOccupancy(cond string, newest bool) string {
   ` + branch("parking_occupancy_sid", "p", "sid") + `)`
 }
 
+// parkingReadAt are the instant a report o (parkingOccupancy) says how the site
+// is, and, where that is not the instant it is stated at, since when it says the
+// same. A source of sources (an expression, text[]) stamps a report with its last
+// change, so an unchanged one is the state at its receipt, for at most the
+// seconds maxS (bigint[]) names for the source; every other report, and one
+// unchanged for longer, is as old as it is stated.
+func parkingReadAt(sources, maxS string) string {
+	unchanged := `case when o.stated_at < o.observed_at and o.stated_at >= o.observed_at - make_interval(secs => (
+           select k.s from unnest(` + sources + `, ` + maxS + `) k(f, s) where k.f = o.source_feed)) then o.stated_at end`
+	return `case when (` + unchanged + `) is null then o.stated_at else o.observed_at end observed_at, ` + unchanged + ` unchanged_since`
+}
+
 // parkingCounts are the counts of a report t: a total of 0 is no size of a
 // car park, and 0 free of it no count.
 const parkingCounts = `case when t.spaces_total = 0 and t.spaces_free = 0 then null else t.spaces_free end spaces_free, nullif(t.spaces_total, 0) spaces_total`
@@ -609,6 +622,10 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 	// parameter, after a road read's line.
 	nt, lt = append(nt, "text[]"), append(lt, "text[]")
 	nw, lw := "$"+strconv.Itoa(len(nt)), "$"+strconv.Itoa(len(lt))
+	// Behind them the list reads the sources that stamp changes alone
+	// (parkingReadAt).
+	lt = append(lt, "text[]", "bigint[]")
+	qf, qs := "$"+strconv.Itoa(len(lt)-1), "$"+strconv.Itoa(len(lt))
 	if nearest {
 		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
 		// sites no point of the line ($12) is near first, then the nearest,
@@ -630,12 +647,12 @@ where f.closed_at is null and f.geom is not null
 	// The list's parts that read a site's newest report: the columns, the
 	// read itself and the free-space filter. A sites-only read (sites)
 	// answers the columns null and has neither of the other two.
-	percentCol := `o.occupancy_pct`
+	percentCol := `o.occupancy_pct, o.unchanged_since`
 	reportCols, staleCol := `o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref`,
 		`case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (`+parkingStale+`) s), `+strconv.Itoa(parking.UnknownStaleS)+`)) end`
 	report := `
 left join lateral (
-  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.stated_at observed_at, o.source_feed source_ref,
+  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, ` + parkingReadAt(qf, qs) + `, o.source_feed source_ref,
          o.occupancy_pct::float8 occupancy_pct
   from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
   order by o.observed_at desc
@@ -680,7 +697,7 @@ limit $11`
 			st[i] = lt[n-1]
 		}
 		sitesSQL := renumbered(listOf(parkingHere+parkingCorridorNear(points), listWhere+`
-  and `+around, `null::int, null::int, null::text, null::timestamptz, null::text`, `null::boolean`, `null::float8`, ``, ``), kept)
+  and `+around, `null::int, null::int, null::text, null::timestamptz, null::text`, `null::boolean`, `null::float8, null::timestamptz`, ``, ``), kept)
 		return named("api_parking_corridor_sites", opaqued(sitesSQL, st...), st...), list
 	}
 	return named("api_parking_next_"+name, opaqued(nextSQL, nt...), nt...), list
@@ -714,7 +731,7 @@ select count(*)::int, (count(*) filter (where o.free_spaces is null or not ` + p
 from ` + parkingFacilities + ` f
 cross join here
 left join lateral (
-  select o.spaces_free free_spaces, o.stated_at observed_at, o.source_feed source_ref
+  select o.spaces_free free_spaces, ` + parkingReadAt("$14", "$15") + `, o.source_feed source_ref
   from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
   order by o.observed_at desc
   limit 1) o on true
@@ -724,8 +741,8 @@ where f.closed_at is null and f.geom is not null
   and ($6 <= 0 or (` + parkingDisclosed("$13") + ` and o.free_spaces >= $6 and (
         select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
         from (` + parkingStale + `) s)))`
-	sql = renumbered(sql, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13})
-	t := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "text", "text[]"}
+	sql = renumbered(sql, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15})
+	t := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "text", "text[]", "text[]", "bigint[]"}
 	return named("api_parking_road_scope", opaqued(sql, t...), t...)
 }
 
@@ -741,9 +758,10 @@ func (s *Store) ParkingRoadScope(ctx context.Context, q parking.Query, listed, o
 	}
 	line := shapes[q.Road].line
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Scope, error) {
+		quiet := answers.Current().Quiet()
 		var v parking.Scope
 		err := runRow(ctx, tx, parkingRoadScope, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now,
-			parkingKind(q), parkingAmenities(q), q.Road, line, parkingWithheld(q)).Scan(&v.Sites, &v.WithoutOccupancy)
+			parkingKind(q), parkingAmenities(q), q.Road, line, parkingWithheld(q), quiet.Source, quiet.MaxS).Scan(&v.Sites, &v.WithoutOccupancy)
 		return v, err
 	})
 }
@@ -820,7 +838,8 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 		} else {
 			nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
 			a.next, nextErr = pgx.CollectOneRow(nextRows, pgx.RowTo[*time.Time])
-			rows, _ = run(ctx, tx, list, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now, parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1)...)
+			quiet := answers.Current().Quiet()
+			rows, _ = run(ctx, tx, list, append(parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now, parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1), quiet.Source, quiet.MaxS)...)
 		}
 		var err error
 		a.sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.Site, error) {
@@ -854,16 +873,21 @@ func scanParkingSite(r pgx.CollectableRow, before ...any) (v parking.Site, liste
 		family      *string
 		has, lacks  []string
 		stale       *bool
+		unchanged   *time.Time
 	)
 	err = r.Scan(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent)...)
+		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent, &unchanged)...)
 	if id == nil {
 		return v, false, err
 	}
 	v.ID, v.Kind = *id, parking.MapKind(kind)
 	v.Amenities = parking.StatedOf(has, lacks)
 	if state != nil {
-		v.Occupancy = &parking.Occupancy{Free: free, Total: total, Percent: percent, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
+		if unchanged != nil {
+			t := unchanged.UTC()
+			unchanged = &t
+		}
+		v.Occupancy = &parking.Occupancy{Free: free, Total: total, Percent: percent, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale, UnchangedSince: unchanged}
 	}
 	return v, true, err
 }

@@ -58,19 +58,36 @@ func TestListedStopIsTheNearestStationListingIt(t *testing.T) {
 	}
 }
 
-// TestStopPageKeyIsTheSitesShape: a stop place's DHID folds to a key the
-// site answers; a root of another shape (no Kreis key, a character the
+// TestStopPageKeyIsTheSitesShape: the key is the stop place's, also of a
+// platform's id (with and without an area) and of an id with a blank after
+// the stop place; a root of another shape (no Kreis key, a character the
 // site's key refuses, longer than 60 after the Kreis key) folds but is no
 // page.
 func TestStopPageKeyIsTheSitesShape(t *testing.T) {
-	for root, want := range map[string]bool{
-		"de:05315:11211": true, "de:05315:11211_G": true, "de:05315:a.b-c": true,
-		"de:1:a": false, "000123": false, "de:05315:a b": false, "de:05315:" + strings.Repeat("x", 61): false,
+	x60 := strings.Repeat("x", 60)
+	for root, want := range map[string]string{
+		"de:05315:11211": "de-05315-11211", "de:05315:11211_G": "de-05315-11211_G", "de:05315:a.b-c": "de-05315-a.b-c",
+		"de:05913:766:3:03": "de-05913-766", "de:11000:900040102::1": "de-11000-900040102", "de:05315:a b": "de-05315-a",
+		"de:05315:" + x60: "de-05315-" + x60, "de:05315:" + x60 + ":1": "de-05315-" + x60,
 	} {
-		k, ok := transit.StopPageKey(root)
-		if ok != want || k != transit.StopKey(root) {
-			t.Errorf("%q: %q %v, want %v", root, k, ok, want)
+		if k, ok := transit.StopPageKey(root); !ok || k != want {
+			t.Errorf("%q: %q %v, want %q", root, k, ok, want)
 		}
+	}
+	for _, root := range []string{"de:1:a", "000123", "de:05315:ä", "de:05315:", "de:05315:" + x60 + "x", "x de:05315:1"} {
+		if k, ok := transit.StopPageKey(root); ok || k != transit.StopKey(root) {
+			t.Errorf("%q: %q %v, want no page", root, k, ok)
+		}
+	}
+}
+
+// TestAPlatformsLinkIsItsStopsPage: a stop a timetable gives platform by
+// platform is linked by its stop place, the only address with a page.
+func TestAPlatformsLinkIsItsStopsPage(t *testing.T) {
+	root := "de:05913:766:3:03"
+	st := transit.StationAround{Slug: "hbf", Near: []transit.StopNear{{Root: root, Name: "S", Modes: []string{"bus"}, Metres: 10}}, Stops: map[string][]string{root: {root}}}
+	if l := transit.ListedStop([]transit.StationAround{st}, root); l == nil || *l != (transit.StopLink{Slug: "hbf", Key: "de-05913-766"}) {
+		t.Errorf("%+v", l)
 	}
 }
 

@@ -525,8 +525,8 @@ func catalogueStopsPage(all []stopPage, q catalogue.Query) catalogue.Page {
 
 // stopPages are the stop pages under the station pages list: each station's
 // picked stop families (transit.StationStops) whose key the site answers
-// (transit.StopPageKey), by slug, each once (two roots folding to one key
-// are one page).
+// (transit.StopPageKey), by slug, each once: the platforms a timetable gives
+// one by one are one page, which owes every one's families.
 func stopPages(list []*stopStation) []stopPage {
 	var all []stopPage
 	for _, st := range list {
@@ -540,7 +540,15 @@ func stopPages(list []*stopStation) []stopPage {
 		}
 	}
 	slices.SortFunc(all, func(a, b stopPage) int { return strings.Compare(a.slug, b.slug) })
-	return slices.CompactFunc(all, func(a, b stopPage) bool { return a.slug == b.slug })
+	once := all[:0]
+	for _, p := range all {
+		if n := len(once); n > 0 && once[n-1].slug == p.slug {
+			once[n-1].families = append(once[n-1].families, p.families...)
+			continue
+		}
+		once = append(once, p)
+	}
+	return once
 }
 
 // paged sets whether a page follows, the items never nil, and each family

@@ -29,6 +29,16 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 	around := parking.AroundQuery{At: aroundAt, Now: now, Sites: []geo.Point{aroundAt}, Radii: []float64{500}, OSMFamilies: []string{parking.OSMFamily},
 		CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 8, Context: true, ContextFamilies: []string{"ctx_now", "ctx_old"}}
 	fams := []string{"ctx_near", "hh_verkehrskameras"}
+	// ask is the context of a read. Once a source is restricted it is one
+	// without the parity check: the statements judge the families asked by
+	// the rules, the frozen views do not, and the service never asks a
+	// restricted one.
+	ask := bounded
+	unchecked := func(t *testing.T) context.Context {
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		t.Cleanup(cancel)
+		return ctx
+	}
 	// check reads the versions as the service does, asks kept twice, and
 	// holds its answers to a read's; ran is how often each statement runs.
 	check := func(t *testing.T, ran ...int64) {
@@ -40,20 +50,20 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		if _, err := kept.Register(bounded(t)); err != nil {
 			t.Fatal(err)
 		}
-		wantAround, err := st.ParkingAround(bounded(t), around)
+		wantAround, err := st.ParkingAround(ask(t), around)
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantContext, err := st.RoadContext(bounded(t), contextQuery(now), fams)
+		wantContext, err := st.RoadContext(ask(t), contextQuery(now), fams)
 		if err != nil {
 			t.Fatal(err)
 		}
 		before := count.read()
 		for range 2 {
-			if got, err := kept.ParkingAround(provenance.WithVersions(bounded(t), vs), around); err != nil || !reflect.DeepEqual(got, wantAround) {
+			if got, err := kept.ParkingAround(provenance.WithVersions(ask(t), vs), around); err != nil || !reflect.DeepEqual(got, wantAround) {
 				t.Errorf("around %+v, %v, want %+v", got, err, wantAround)
 			}
-			if got, err := kept.RoadContext(provenance.WithVersions(bounded(t), vs), contextQuery(now), fams); err != nil || !reflect.DeepEqual(got, wantContext) {
+			if got, err := kept.RoadContext(provenance.WithVersions(ask(t), vs), contextQuery(now), fams); err != nil || !reflect.DeepEqual(got, wantContext) {
 				t.Errorf("context %+v, %v, want %+v", got, err, wantContext)
 			}
 		}
@@ -89,6 +99,9 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 			[]int64{1, 1, 1, 1}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			if c.name == "a source restricted" {
+				ask = unchecked
+			}
 			for _, sql := range c.do {
 				exec(t, sql)
 			}
@@ -105,18 +118,18 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		around.At.Lat += 0.0001
 		around.Sites = []geo.Point{around.At}
 		near.At.Lat += 0.0001
-		wantAround, err := st.ParkingAround(bounded(t), around)
+		wantAround, err := st.ParkingAround(ask(t), around)
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantContext, err := st.RoadContext(bounded(t), near, fams)
+		wantContext, err := st.RoadContext(ask(t), near, fams)
 		if err != nil {
 			t.Fatal(err)
 		}
 		before := count.read()
 		var wg sync.WaitGroup
 		for range 22 {
-			ctx := provenance.WithVersions(bounded(t), vs)
+			ctx := provenance.WithVersions(ask(t), vs)
 			wg.Go(func() {
 				if got, err := kept.ParkingAround(ctx, around); err != nil || !reflect.DeepEqual(got, wantAround) {
 					t.Errorf("around %+v, %v, want %+v", got, err, wantAround)
@@ -145,7 +158,7 @@ func TestTheHeldRowsAroundAPlaceAreWhatAReadFinds(t *testing.T) {
 		}
 		near := contextQuery(now)
 		near.At.Lat += 0.0002
-		want, err := st.RoadContext(bounded(t), near, fams)
+		want, err := st.RoadContext(ask(t), near, fams)
 		if err != nil {
 			t.Fatal(err)
 		}

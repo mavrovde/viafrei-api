@@ -342,7 +342,7 @@ func roadPointInto(p *catalogue.RoadPoint) []any {
 
 // RoadFacts reads the lasting facts of the road page p of the families;
 // false when the location-code list gives the road no point and no message on
-// it is stored.
+// it is stored; RoadHeld then tells whether there is such a road.
 func (s *Store) RoadFacts(ctx context.Context, p catalogue.RoadPage, families []string) (catalogue.RoadFacts, bool, error) {
 	rule, held := s.reach.Lasting, false
 	facts, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (catalogue.RoadFacts, error) {

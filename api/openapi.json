@@ -59397,7 +59397,7 @@
     },
     "/v1/roads/{road}/facts": {
       "get": {
-        "description": "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road without either is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too.",
+        "description": "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road only a city roadwork names has none of these facts; one nothing names is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too.",
         "operationId": "getRoadFacts",
         "parameters": [
           {
@@ -59724,7 +59724,7 @@
                 }
               }
             },
-            "description": "The list of road points does not hold this road and no message on it is stored, or the feature operations are switched off.",
+            "description": "The list of road points does not hold this road and no stored message or city roadwork names it, or the feature operations are switched off.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -59826,7 +59826,7 @@
     },
     "/v1/roads/{road}/situations": {
       "get": {
-        "description": "Which closures and roadworks are on a federal road (or a Land's road in its Land) now, announced, or ended in the last 7 days, as the platform's road page reads them: every published reading of the road by the road-event sources of the road pages the key may read (all of them for a B road, the Land's own for an L or S road), newest first (open ones first, then by start), at most limit, more saying the read held more. One reading per source: a publication read by two sources is two readings, which a client folds by publicationId. Each with the platform's kind of its type, whether it closes the road, its windows, whether it is in force and its source fresh, the road page's group, its point, the publisher's own words, and the Gemeinde nearest it. A road that exists and has none now is an empty list; one that neither the national location-code list holds nor any stored message names is not found (404). Credited are the sources of the readings listed and the gazetteer when a Gemeinde is named. Needs the scope roads.",
+        "description": "Which closures and roadworks are on a federal road (or a Land's road in its Land) now, announced, or ended in the last 7 days, as the platform's road page reads them: every published reading of the road by the road-event sources of the road pages the key may read (all of them for a B road, the Land's own for an L or S road), newest first (open ones first, then by start), at most limit, more saying the read held more. One reading per source: a publication read by two sources is two readings, which a client folds by publicationId. Each with the platform's kind of its type, whether it closes the road, its windows, whether it is in force and its source fresh, the road page's group, its point, the publisher's own words, and the Gemeinde nearest it. A road that exists and has none now is an empty list; one that neither the national location-code list holds nor any stored message or city roadwork names is not found (404). Credited are the sources of the readings listed and the gazetteer when a Gemeinde is named. Needs the scope roads.",
         "operationId": "listRoadSituations",
         "parameters": [
           {
@@ -60167,7 +60167,7 @@
                 }
               }
             },
-            "description": "No such road: the national location-code list does not hold it and no stored message names it (not-found); or The operation is switched off on this instance (feature-disabled).",
+            "description": "No such road: the national location-code list does not hold it and no stored message or city roadwork names it (not-found); or The operation is switched off on this instance (feature-disabled).",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"

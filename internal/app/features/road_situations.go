@@ -100,16 +100,16 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 	return a, nil
 }
 
-// roadExists tells, for a road nothing is on now, whether there is such a road
-// at all, by the list and the stored messages its facts are read from:
-// roads.ErrUnknownRoad when neither names it, ErrUnsure while the list is not
-// loaded. A key that may not read the list is not told.
+// roadExists tells, for a road nothing is on now or no fact is held of,
+// whether there is such a road at all, by the location-code list, the stored
+// messages and the city roadworks: roads.ErrUnknownRoad when none of them names
+// it, ErrUnsure while the list is not loaded. A key that may not read the list is not told.
 func (s *Service) roadExists(ctx context.Context, key access.Record, p catalogue.RoadPage) error {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil || !gate.Permits(catalogue.ExitRegisterFamily) {
 		return err
 	}
-	held, loaded, err := s.repos.Pages.RoadHeld(ctx, p, p.Families(access.Answering(reg, "roads")))
+	held, loaded, err := s.repos.Pages.RoadHeld(ctx, p, access.Answering(reg, "roads"))
 	switch {
 	case err != nil || held:
 		return err

@@ -166,7 +166,9 @@ func TestRoadFactsRefusals(t *testing.T) {
 	}{
 		{"no list", key("consumer", []access.Scope{"roads"}, "bkg_gvisys"), func(*pagesFake) {}, access.ErrNonePermitted},
 		{"no gazetteer", key("consumer", []access.Scope{"roads"}, "bast_lcl"), func(*pagesFake) {}, access.ErrNonePermitted},
-		{"no such road", k, func(f *pagesFake) { f.noRoad = true }, roads.ErrUnknownRoad},
+		{"no such road", k, func(f *pagesFake) { f.noRoad, f.unheld = true, true }, roads.ErrUnknownRoad},
+		{"no list loaded", k, func(f *pagesFake) { f.noRoad, f.unheld, f.unloaded = true, true, true }, features.ErrUnsure},
+		{"a road without a fact", k, func(f *pagesFake) { f.noRoad = true }, nil},
 		{"the read", k, func(f *pagesFake) { f.factsErr = boom }, boom},
 		{"the lasting roads", k, func(f *pagesFake) { f.lastingErr = boom }, boom},
 		{"the register", k, func(f *pagesFake) { f.regErr = boom }, boom},

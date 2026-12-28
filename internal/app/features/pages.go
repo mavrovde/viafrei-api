@@ -18,8 +18,9 @@ type Pages interface {
 	// at at, limit + 1 at most, newest first.
 	RoadSituations(ctx context.Context, p catalogue.RoadPage, families []string, at time.Time, limit int) ([]catalogue.RoadSituationRow, error)
 	// RoadHeld tells whether the road of p exists, as far as the
-	// location-code list and the stored messages of families know it, and
-	// whether that list is loaded, without which it cannot be told.
+	// location-code list, the stored messages and the city roadworks of
+	// families know it, and whether that list is loaded, without which it
+	// cannot be told.
 	RoadHeld(ctx context.Context, p catalogue.RoadPage, families []string) (held, loaded bool, err error)
 	// LastingRoads returns the road pages that hold something lasting, as
 	// the families decide it for every key; catalogue.ErrNotComputed while

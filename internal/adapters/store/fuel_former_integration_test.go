@@ -24,11 +24,12 @@ var formerFuel = []string{
   ('charging', 'vff_feed', 'vff-1', 'vff-charging', now())`,
 }
 
-// TestAFormerFuelSlugNamesThePresentOneAlone: one address in full, of a family
+// TestAFormerFuelSlugNamesThePresentOneOfAnOpenStationWithAnAddressAsThePageListDoes: one address in full, of a family
 // the key may read, answers the present one; a prefix, a wildcard, two
 // addresses and another kind's address answer nothing (ruling 2026-12-28,
-// C1, C4, C5).
-func TestAFormerFuelSlugNamesThePresentOneAlone(t *testing.T) {
+// C1, C4, C5). An open station with a present address is the page list's own
+// condition; the list itself is closed to the API's role for fuel.
+func TestAFormerFuelSlugNamesThePresentOneOfAnOpenStationWithAnAddressAsThePageListDoes(t *testing.T) {
 	st, _ := private(t, formerFuel...)
 	fams := []string{"vff_feed"}
 	for _, slug := range []string{"vff-old", "vff-now"} {

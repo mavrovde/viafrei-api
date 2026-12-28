@@ -215,7 +215,7 @@ func (s *Service) formerFuel(ctx context.Context, slug string, families []string
 	case past.Family == "":
 		return energy.FuelStationPage{}, ErrUnsure // its row is missing: a station is withdrawn, never deleted
 	case past.ClosedAt != nil:
-		return energy.FuelStationPage{}, s.ended(ctx, past.Family, false, *past.ClosedAt, now, energy.ErrGone)
+		return energy.FuelStationPage{}, s.ended(ctx, past.Family, closing{onDemand: true}, *past.ClosedAt, now, energy.ErrGone)
 	case past.LastSlug == nil || *past.LastSlug == slug:
 		return energy.FuelStationPage{}, energy.ErrNotFound
 	}

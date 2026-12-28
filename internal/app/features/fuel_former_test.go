@@ -73,4 +73,29 @@ func TestAFormerFuelAddressAnswersThePresentOneAlone(t *testing.T) {
 	}
 }
 
+// A withdrawn station's page does not switch between 410 and 503 with the
+// traffic of the moment: its source is read when a person asks, so its last
+// read after the closing counts whatever its age.
+func TestAClosedFuelPageIsJudgedByTheLastReadNotItsAge(t *testing.T) {
+	closed := now.Add(-30 * 24 * time.Hour)
+	after, before := closed.Add(time.Second), closed.Add(-time.Second)
+	for name, c := range map[string]struct {
+		readAt *time.Time
+		want   error
+	}{
+		"read now":                  {&now, energy.ErrGone},
+		"stale, read since closing": {&after, energy.ErrGone},
+		"read as it closed":         {&closed, features.ErrUnsure},
+		"not read since":            {&before, features.ErrUnsure},
+		"never read":                {nil, features.ErrUnsure},
+	} {
+		f := &fuFake{fake: &fake{readAt: c.readAt, staleAfter: 15 * time.Minute}, former: map[string]energy.Former{"closed": {ID: "b", Family: "f1", ClosedAt: &closed}}}
+		f.reg = fuRegister
+		s := features.New(features.Repositories{Register: f, Fuel: f}, features.Settings{Language: "en", GoneAfter: 14 * 24 * time.Hour}, func() time.Time { return now })
+		if _, _, err := s.FuelStation(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), "closed", time.Hour); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+}
+
 func ptrTo(s string) *string { return &s }

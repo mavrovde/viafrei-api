@@ -89,7 +89,9 @@ ever. A former address of a charging site that is open answers `200` with
 the site, `meta.page.state` `moved` and the present address in
 `meta.page.slug`. A page is said to be gone only while its source is up to
 date: else the answer is `503` `not-ready`.
-A filling station's page is gone by the same rule. An address it had before is
+A filling station's page is gone by the same rule, but its source, read only
+when a person asks, is judged by its last successful read after the closing,
+not by that read's age. An address it had before is
 answered with the present address in `meta.page.slug` alone, with `data` null.
 
 ### feature-disabled

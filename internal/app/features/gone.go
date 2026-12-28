@@ -19,17 +19,23 @@ var ErrUnsure = errors.New("features: the source of a known address is not up to
 // Settings.GoneAfter at now, in which its page answers its last facts.
 func (s *Service) inWait(closed, now time.Time) bool { return now.Sub(closed) <= s.set.GoneAfter }
 
+// closing says how the word of the source that closed an object is judged
+// (ended).
+type closing struct{ retired, onDemand bool }
+
 // ended is what a page address answers whose object of family is closed since
 // closed and is not shown: gone once the wait is over, and only on the word of
 // a source that is up to date and has delivered since the closing. Until then
 // it cannot be told (ErrUnsure). A source with no schedule closes nothing by
 // its silence, so its word stands; so does the end of a source that is ended
-// itself (retired).
-func (s *Service) ended(ctx context.Context, family string, retired bool, closed, now time.Time, gone error) error {
+// itself (retired). A source read only when a person asks (onDemand) is judged by
+// its last successful read alone and not by that read's age, which follows the
+// traffic of the moment.
+func (s *Service) ended(ctx context.Context, family string, by closing, closed, now time.Time, gone error) error {
 	if s.inWait(closed, now) {
 		return ErrUnsure
 	}
-	if retired {
+	if by.retired {
 		return gone
 	}
 	fams, err := s.repos.Register.Provenance(ctx, []string{family}, s.lang(ctx))
@@ -40,7 +46,7 @@ func (s *Service) ended(ctx context.Context, family string, retired bool, closed
 		return ErrUnsure
 	}
 	f := fams[0]
-	if known := f.KnownCurrent(); f.NeverStale || (known != nil && known.After(closed) && !f.Assess(now).Stale) {
+	if known := f.KnownCurrent(); f.NeverStale || (known != nil && known.After(closed) && (by.onDemand || !f.Assess(now).Stale)) {
 		return gone
 	}
 	return ErrUnsure
@@ -59,7 +65,7 @@ func (s *Service) closedStation(ctx context.Context, no string, families []strin
 	case s.inWait(*closed, now):
 		return rec, nil
 	}
-	return rec, s.ended(ctx, rec.Family, false, *closed, now, transit.ErrGone)
+	return rec, s.ended(ctx, rec.Family, closing{}, *closed, now, transit.ErrGone)
 }
 
 // closedPlace is the last row of the Gemeinde whose page slug was asked and
@@ -78,7 +84,7 @@ func (s *Service) closedPlace(ctx context.Context, slug string, now time.Time) (
 	case s.inWait(*closed, now):
 		return p, nil
 	}
-	return p, s.ended(ctx, p.Family, false, *closed, now, places.ErrGone)
+	return p, s.ended(ctx, p.Family, closing{}, *closed, now, places.ErrGone)
 }
 
 // formerSite is what slug named or names, of the energy families the key may
@@ -100,7 +106,7 @@ func (s *Service) noSite(ctx context.Context, past energy.Former, now time.Time)
 	if err != nil {
 		return err
 	}
-	return s.ended(ctx, past.Family, retired, *past.ClosedAt, now, energy.ErrGone)
+	return s.ended(ctx, past.Family, closing{retired: retired}, *past.ClosedAt, now, energy.ErrGone)
 }
 
 // retired tells whether the charging source family is ended itself: it

@@ -1157,7 +1157,7 @@ type Occupancy struct {
 	Total        *int      `json:"total" nullable:"true" doc:"Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source."`
 	Percent      *float64  `json:"percent" nullable:"true" minimum:"0" doc:"The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted."`
 	State        string    `json:"state" enum:"free,filling,full,closed,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
-	ObservedAt   time.Time `json:"observedAt" doc:"When the occupancy was reported."`
+	ObservedAt   time.Time `json:"observedAt" doc:"When the occupancy was reported, as its publisher states it, else when the service received it, and never later: a figure the source only repeats keeps its age."`
 	SourceFamily string    `json:"sourceFamily" doc:"The source family of the report, which may be another than the site's: a city's static list and its live counts are two sources. Its attribution is in meta.attribution."`
 }
 

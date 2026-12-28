@@ -65,8 +65,10 @@ type Occupancy struct {
 	Free, Total *int
 	// Percent is the occupancy percentage as the source published it,
 	// never computed from the counts; nil where it published none.
-	Percent    *float64
-	State      State
+	Percent *float64
+	State   State
+	// ObservedAt is when the publisher states the report was made, else
+	// when it was received.
 	ObservedAt time.Time
 	// Family is the source family of the report.
 	Family string

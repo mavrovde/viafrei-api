@@ -19399,7 +19399,7 @@
                 ]
               },
               "observedAt": {
-                "description": "When the occupancy was reported.",
+                "description": "When the occupancy was reported, as its publisher states it, else when the service received it, and never later: a figure the source only repeats keeps its age.",
                 "format": "date-time",
                 "type": "string"
               },
@@ -19800,7 +19800,7 @@
                 ]
               },
               "observedAt": {
-                "description": "When the occupancy was reported.",
+                "description": "When the occupancy was reported, as its publisher states it, else when the service received it, and never later: a figure the source only repeats keeps its age.",
                 "format": "date-time",
                 "type": "string"
               },

@@ -382,6 +382,20 @@ nothing, so that family contributed nothing and neither side credits it.
   and over a window ahead, and the original names the copy's source in
   `alsoFrom`; where the two sources state different ends, the original's counts. A copy whose original the key may not read, or which lies outside
   the circle, the window or the filter, is listed itself.
+- **A parking report is as old as its publisher states.** `occupancy.observedAt`
+  is the publisher's own time where it gives one, never later than the receipt,
+  and the report is stale by that time: a source read every few minutes repeats
+  the last figure of a counter that has been silent for weeks. A stale figure is
+  given with its time and answers no question for free spaces. A total of 0 is
+  no size and is `null`.
+- **A train of several numbers is one departure.** DB Timetables lists each
+  group of through coaches of a night train apart; departures of one category at
+  one time from one platform to one destination are told once, with the further
+  names in `otherNames`, before `limit` counts them.
+- **A weather watch at a place without a warning is quiet, not refused.** The
+  warn cells held are those a warning was held for. A position in Germany in
+  none of them answers no warnings, and the read after its first one finds the
+  cell; outside Germany the watch is refused.
 - **A window ahead reads the planned works alone.** A road-conditions
   answer over a window ahead (`horizon_days`, or `from` and `to`) reads only
   the families of planned works of what it asks about, and no weather

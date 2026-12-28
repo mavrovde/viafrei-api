@@ -67,7 +67,7 @@ reports as materialized (
   select f.tbl, f.raw_id, o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref, o.occupancy_pct
   from (select distinct l.tbl, l.raw_id from listed l) f
   cross join lateral (
-    select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref,
+    select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.stated_at observed_at, o.source_feed source_ref,
            o.occupancy_pct::float8 occupancy_pct
     from ` + parkingOccupancy(reported+` and `+parkingReading("t", "$8"), true) + ` o
     order by o.observed_at desc

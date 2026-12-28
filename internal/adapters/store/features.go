@@ -352,10 +352,12 @@ var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 // sequence, so a report's id names one site, and a facility of either table
 // reads them. Which report is the site's is the caller's order over all of
 // them (the newest, whatever its family); the report's own family is its
-// gate (source_feed under cond).
+// gate (source_feed under cond). stated_at is the instant its publisher
+// states, else its receipt, and never later: a feed read every few minutes
+// repeats the figure of a counter that has been silent for weeks.
 func parkingOccupancy(cond string, newest bool) string {
 	branch := func(table string, tbls ...string) string {
-		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.occupancy_pct, t.status, t.source_feed, t.confidentiality
+		b := `select t.observed_at, least(t.feed_ts, t.observed_at) stated_at, ` + parkingCounts + `, t.occupancy_pct, t.status, t.source_feed, t.confidentiality
   from ` + table + ` t where f.tbl in ('` + strings.Join(tbls, `', '`) + `') and t.facility_id = f.raw_id and ` + cond
 		if newest {
 			b = `(` + b + ` order by t.observed_at desc limit 1)`
@@ -369,6 +371,10 @@ func parkingOccupancy(cond string, newest bool) string {
   union all
   ` + branch("parking_occupancy_sid", "p", "sid") + `)`
 }
+
+// parkingCounts are the counts of a report t: a total of 0 is no size of a
+// car park, and 0 free of it no count.
+const parkingCounts = `case when t.spaces_total = 0 and t.spaces_free = 0 then null else t.spaces_free end spaces_free, nullif(t.spaces_total, 0) spaces_total`
 
 // heldFamilies are the families of expr (a text[] expression) their
 // source rule gives the key and holds nothing back from: as ruledFamilies,
@@ -629,7 +635,7 @@ where f.closed_at is null and f.geom is not null
 		`case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (`+parkingStale+`) s), `+strconv.Itoa(parking.UnknownStaleS)+`)) end`
 	report := `
 left join lateral (
-  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref,
+  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.stated_at observed_at, o.source_feed source_ref,
          o.occupancy_pct::float8 occupancy_pct
   from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
   order by o.observed_at desc
@@ -708,7 +714,7 @@ select count(*)::int, (count(*) filter (where o.free_spaces is null or not ` + p
 from ` + parkingFacilities + ` f
 cross join here
 left join lateral (
-  select o.spaces_free free_spaces, o.observed_at, o.source_feed source_ref
+  select o.spaces_free free_spaces, o.stated_at observed_at, o.source_feed source_ref
   from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
   order by o.observed_at desc
   limit 1) o on true

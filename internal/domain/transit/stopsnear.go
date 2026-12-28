@@ -2,6 +2,8 @@ package transit
 
 import (
 	"cmp"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -255,15 +257,24 @@ func foldStops(rows []StopNear, radiusM float64) []NearStop {
 	return stops
 }
 
+// trackName is a platform's name that ends in its track.
+var trackName = regexp.MustCompile(` Gl\. \d+$`)
+
 // placeName is the name most of a stop place's platforms within radiusM
 // carry, of platforms nearest first; where names tie the longer, which says
 // more ("Gößnitz (Thür.), Bahnhof (Bus)" before "Gößnitz"), then the nearest.
+// A track's name ("Magdeburg Gl. 6") is no stop's where a platform has another.
 func placeName(platforms []StopNear, radiusM float64) string {
 	name, most, count := "", 0, map[string]int{}
 	for _, f := range platforms {
 		if f.Metres <= radiusM {
 			count[f.Name]++
 		}
+	}
+	named := maps.Clone(count)
+	maps.DeleteFunc(named, func(n string, _ int) bool { return trackName.MatchString(n) })
+	if len(named) > 0 {
+		count = named
 	}
 	for _, f := range platforms {
 		if n := count[f.Name]; n > most || n == most && len(f.Name) > len(name) {

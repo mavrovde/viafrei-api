@@ -244,7 +244,8 @@ nothing, so that family contributed nothing and neither side credits it.
   platform's own list counts platforms, so near a bus station it names fewer
   stops than the API.
 - **A stop place's name** is the one most of its platforms carry, the longer
-  where names tie, and stops of one name are folded by it: one platform named
+  where names tie, a track's name ("Magdeburg Gl. 6") only where no platform
+  has another, and stops of one name are folded by it: one platform named
   like the railway station does not make a bus station the railway station's.
 - **`pageKeys`** of a stop are the page keys of the stop places it holds: its
   own first, then those folded into it. Every stop place around a position is

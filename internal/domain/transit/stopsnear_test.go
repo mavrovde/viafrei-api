@@ -133,6 +133,27 @@ func TestABusStationIsNotTheRailwayStations(t *testing.T) {
 	}
 }
 
+// TestAPlaceIsNotNamedAfterATrack: Magdeburg Hbf is not "Magdeburg Gl. 6",
+// though its tracks tie or outnumber it, so its suffixed twin is one stop
+// with it; a place of tracks alone takes a track's name.
+func TestAPlaceIsNotNamedAfterATrack(t *testing.T) {
+	at := geo.Point{Lat: 52.13, Lon: 11.627}
+	rows := func(names ...string) (out []transit.StopNear) {
+		for i, n := range names {
+			out = append(out, transit.StopNear{Root: fmt.Sprintf("1:de:15003:8010224:%d", i), Name: n, Modes: []string{"rail"}, Metres: float64(i), At: at})
+		}
+		return out
+	}
+	hbf := append(rows("Magdeburg Hbf", "Magdeburg Gl. 6", "Magdeburg Gl. 7", "Magdeburg Gl. 8"),
+		transit.StopNear{Root: "1:de:15003:8010224_G", Name: "Magdeburg Hbf", Modes: []string{"rail"}, Metres: 19, At: at})
+	if got := transit.PickStops(hbf, 400, 8); len(got) != 1 || got[0].Name != "Magdeburg Hbf" || len(got[0].Roots) != 5 {
+		t.Errorf("%+v", got)
+	}
+	if got := transit.PickStops(rows("Magdeburg Gl. 6", "Magdeburg Gl. 6", "Magdeburg Gl. 7"), 400, 8); len(got) != 1 || got[0].Name != "Magdeburg Gl. 6" {
+		t.Errorf("tracks alone: %+v", got)
+	}
+}
+
 // TestACallIsTheStopItsStopPointNames: of two stop places of one station each
 // has its own calls, and those of one not listed are no listed stop's; a stop
 // point of no stop there, or of one without a place, stays with the stop it

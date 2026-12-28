@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"regexp"
@@ -164,9 +165,10 @@ func TestCatalogueStopPagesAreTheStationPagesStops(t *testing.T) {
 	owner(t, `select g.slug, s.source_id from db_stations s join station_slugs g using (station_no)
 where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &slug, &family)
 	st, _ := private(t, stopStationsSeed...)
-	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	// Each read has the whole bound: together they may outlast one.
+	ctx := func() context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
 	fams := []string{family, transit.TimetableFamily}
-	all, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 50000}, fams, time.Now())
+	all, err := st.Catalogue(ctx(), catalogue.Query{Kind: catalogue.Stops, Limit: 50000}, fams, time.Now())
 	if err != nil || all.Total == 0 || all.Total != len(all.Items) || all.HasMore ||
 		!slices.Contains(all.Families, transit.TimetableFamily) || !slices.Contains(all.Families, family) {
 		t.Fatalf("%+v %v", all, err)
@@ -180,15 +182,15 @@ where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &slug
 			t.Errorf("%d %q: no station page's stop, or out of order", i, e.Slug)
 		}
 	}
-	tail, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 2, Offset: all.Total - 1}, fams, time.Now())
+	tail, err := st.Catalogue(ctx(), catalogue.Query{Kind: catalogue.Stops, Limit: 2, Offset: all.Total - 1}, fams, time.Now())
 	if err != nil || len(tail.Items) != 1 || tail.HasMore || tail.Items[0].Slug != all.Items[all.Total-1].Slug {
 		t.Errorf("the last page: %+v %v", tail, err)
 	}
-	none, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 5}, []string{family}, time.Now())
+	none, err := st.Catalogue(ctx(), catalogue.Query{Kind: catalogue.Stops, Limit: 5}, []string{family}, time.Now())
 	if err != nil || none.Total != 0 || len(none.Items) != 0 {
 		t.Errorf("of no timetable family: %+v %v", none, err)
 	}
-	seed, err := seeded(t).Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 5}, fams, time.Now())
+	seed, err := seeded(t).Catalogue(ctx(), catalogue.Query{Kind: catalogue.Stops, Limit: 5}, fams, time.Now())
 	if err != nil || seed.Total != 0 || len(seed.Items) != 0 || seed.Items == nil {
 		t.Errorf("no stop family around a station: %+v %v", seed, err)
 	}

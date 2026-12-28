@@ -248,7 +248,8 @@ var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_station
 var unknownToPlatform sync.Map
 
 // UnknownToThePlatform says that t and its subtests register a source the
-// platform never knew, or state how one is answered otherwise than it did:
+// platform never knew, or state how one is answered or dated otherwise than
+// it did:
 // the frozen statements name their sources in their text and their register
 // reads no facts of a source, so there is nothing to compare; t asserts the
 // rows itself.

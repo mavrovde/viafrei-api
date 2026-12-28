@@ -74,10 +74,14 @@ func lastingFamilies(reg []access.Terms, gate access.Gate) []string {
 }
 
 // lastingRoads are the road pages that hold something lasting, nil when no
-// source may decide it.
+// source may decide it: the answer then says permanent of no road, which is
+// logged as an error, since only the terms or a switch of the location-code
+// list or the gazetteer do that.
 func (s *Service) lastingRoads(ctx context.Context, reg []access.Terms, gate access.Gate) (*[]catalogue.LastingRoad, error) {
 	families := lastingFamilies(reg, gate)
 	if families == nil {
+		s.log.Error("no source may decide which roads are permanent: the location-code list and the gazetteer must both be registered, open to every key for every use and not switched off",
+			"kind", "lasting_roads_undecided", "families", []string{catalogue.ExitRegisterFamily, catalogue.GazetteerFamily})
 		return nil, nil
 	}
 	out, err := s.repos.Pages.LastingRoads(ctx, families)

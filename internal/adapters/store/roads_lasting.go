@@ -269,13 +269,30 @@ func (s *Store) LastingRoads(ctx context.Context, families []string) ([]catalogu
 // every road it misses would leave the sitemaps; the last good list goes on
 // being served, and the error is logged at every read until the roads are back.
 // Other families than the held ones may take any number of roads with them: a
-// source's terms come before the list.
+// source's terms come before the list, and an error names the families that
+// left. The first read after a start has nothing to be compared with: its
+// number of roads is logged.
 func (s *Store) lastingRead(kind string, part lastingPart, err error) lastingPart {
-	held, ok := s.lastingKept.held(kind)
-	if err != nil || !ok || held.v.families != part.families || len(part.roads)*100 >= len(held.v.roads)*s.lastingLeast {
+	if err != nil {
 		return part
 	}
-	s.lastingKept.log.Error("kept: lasting roads missing, the last list stays", "key", kind, "held", len(held.v.roads), "read", len(part.roads), "least_percent", s.lastingLeast)
+	log := s.lastingKept.log.With("key", kind, "read", len(part.roads))
+	held, ok := s.lastingKept.held(kind)
+	if !ok {
+		log.Info("kept: lasting roads read for the first time since the start")
+		return part
+	}
+	if len(part.roads)*100 >= len(held.v.roads)*s.lastingLeast {
+		return part
+	}
+	log = log.With("held", len(held.v.roads), "lost", len(held.v.roads)-len(part.roads), "least_percent", s.lastingLeast)
+	if held.v.families != part.families {
+		now := strings.Split(part.families, ",")
+		left := slices.DeleteFunc(strings.Split(held.v.families, ","), func(f string) bool { return slices.Contains(now, f) })
+		log.Error("kept: lasting roads lost with a change of the sources that decide them, the shorter list is served", "families_left", left)
+		return part
+	}
+	log.Error("kept: lasting roads missing, the old list stays until a read gives enough roads; if the drop is real, restart or lower db.kept_roads_least_percent")
 	return held.v
 }
 

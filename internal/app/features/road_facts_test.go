@@ -1,9 +1,12 @@
 package features_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,10 +141,15 @@ func TestRoadFactsAreReadOfTheKeysDomains(t *testing.T) {
 			reg[i].UseClasses = []access.UseClass{"consumer"}
 		}
 	}
+	var log bytes.Buffer
 	s, f = lastingService(reg)
+	s.WithLogger(slog.New(slog.NewTextHandler(&log, nil)))
 	set()
 	if a, err := s.RoadFacts(ctx, key("consumer", []access.Scope{"roads"}, sources...), road); err != nil || a.Permanent != nil || f.decidedBy != nil {
 		t.Errorf("no source may decide: %v %v %v", err, a.Permanent, f.decidedBy)
+	}
+	if !strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), "kind=lasting_roads_undecided") {
+		t.Errorf("no source may decide, and the log says %q", log.String())
 	}
 }
 

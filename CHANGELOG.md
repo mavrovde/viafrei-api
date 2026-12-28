@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.36.0](https://github.com/mavrovde/viafrei-api/compare/v2.35.0...v2.36.0) (2026-12-28)
+
+
+### Added
+
+* **pages:** a page address answers its state; an unknown road is 404 (was 200 with an empty list), and data of GET /v1/fuel-options/{fuelId} is null for a former address (was 404) ([#613](https://github.com/mavrovde/viafrei-api/issues/613)) ([918d6ca](https://github.com/mavrovde/viafrei-api/commit/918d6ca79e13edf60cb09688ea4127cd603dfa6c))
+
 ## [2.35.0](https://github.com/mavrovde/viafrei-api/compare/v2.34.0...v2.35.0) (2026-12-28)
 
 

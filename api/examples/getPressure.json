@@ -5,7 +5,8 @@
   "status": 200,
   "response": {
     "data": {
-      "state": "ok"
+      "state": "ok",
+      "expectedWaitMs": 0
     },
     "meta": {
       "requestId": "example-request-0001",

@@ -180,7 +180,12 @@
         "autobahn"
       ],
       "notesByFamily": {},
-      "warnings": []
+      "warnings": [],
+      "page": {
+        "state": "current",
+        "slug": "bayern",
+        "lastReportedAt": null
+      }
     },
     "links": {
       "self": "https://api.viafrei.de/v1/states/09/facts"

@@ -45967,7 +45967,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "a10/exit-27-falkensee",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/motorways/A10/exits/58:1:990002"
@@ -57189,7 +57194,8 @@
                     "summary": "Whether the service is saturated now",
                     "value": {
                       "data": {
-                        "state": "ok"
+                        "state": "ok",
+                        "expectedWaitMs": 0
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -59642,7 +59648,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "b101",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/roads/B101/facts"
@@ -60053,7 +60064,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "b101",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/roads/B101/situations"
@@ -61889,7 +61905,12 @@
                           "autobahn"
                         ],
                         "notesByFamily": {},
-                        "warnings": []
+                        "warnings": [],
+                        "page": {
+                          "state": "current",
+                          "slug": "bayern",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/states/09/facts"
@@ -65550,7 +65571,12 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "page": {
+                          "state": "current",
+                          "slug": "seed-ijaijceeccig",
+                          "lastReportedAt": null
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/stations/8001001/page"

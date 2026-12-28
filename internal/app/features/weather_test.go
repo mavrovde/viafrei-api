@@ -45,6 +45,7 @@ type wxFake struct {
 	roadErr      error
 	gotRoad      []string // the families the road forecast was asked of
 	gotRoadQuery weather.RoadQuery
+	positions    *mapFake // what a position is judged by; in Germany when nil
 }
 
 func (f *wxFake) RoadForecast(_ context.Context, q weather.RoadQuery, fams []string) (weather.RoadForecast, error) {
@@ -118,7 +119,10 @@ func wxService(f *wxFake) *features.Service {
 	if f.reg == nil {
 		f.reg = wxRegister
 	}
-	return features.New(features.Repositories{Register: f, Weather: f, Rules: f, Places: f},
+	if f.positions == nil {
+		f.positions = &mapFake{}
+	}
+	return features.New(features.Repositories{Register: f, Weather: f, Rules: f, Places: f, MapLayers: f.positions},
 		features.Settings{Language: "en", MaxWarnings: 7, Road: features.RoadReach{Stations: 3, RadiusM: 25000, Current: time.Hour, LookAhead: 24 * time.Hour}},
 		func() time.Time { return now })
 }

@@ -58,10 +58,26 @@ func TestWeatherCellKeysAsThePlatform(t *testing.T) {
 		t.Fatalf("place without cell, named cell: %+v %v %+v", a, err, f.gotCells)
 	}
 
-	// neither: no cell
+	// neither, but a town in Germany: its cell is quiet, asked by its name or
+	// by its position (#599)
 	f = cellFake(kiel, nil)
-	if _, err = wxService(f).WeatherCell(ctx, cellKey, "Kiel", nil, 2); !errors.Is(err, weather.ErrNoCell) {
-		t.Fatalf("no cell: %v", err)
+	for target, pos := range map[string]*geo.Point{"Kiel": nil, "54.3,10.1": &at} {
+		if a, err = wxService(f).WeatherCell(ctx, cellKey, target, pos, 2); err != nil || a.Key != target || a.Name != nil || len(a.Warnings) != 0 {
+			t.Fatalf("quiet cell %s: %+v %v", target, a, err)
+		}
+	}
+
+	// a position outside Germany, and a name that is no place: no cell
+	f.positions = &mapFake{facts: &places.PositionFacts{Loaded: true}}
+	if _, err = wxService(f).WeatherCell(ctx, cellKey, "48.2,16.4", &geo.Point{Lat: 48.2, Lon: 16.4}, 2); !errors.Is(err, weather.ErrNoCell) {
+		t.Fatalf("outside Germany: %v", err)
+	}
+	if _, err = wxService(f).WeatherCell(ctx, key("commercial", []access.Scope{"weather"}, "w1"), "Nirgendwo", nil, 2); !errors.Is(err, weather.ErrNoCell) {
+		t.Fatalf("no place: %v", err)
+	}
+	f.positions = &mapFake{factsErr: errStore}
+	if _, err = wxService(f).WeatherCell(ctx, cellKey, "54.3,10.1", &at, 2); !errors.Is(err, errStore) {
+		t.Fatalf("boundary down: %v", err)
 	}
 
 	// an area: refused, unless a cell is held under its name

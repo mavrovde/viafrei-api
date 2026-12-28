@@ -72,13 +72,14 @@ type Occupancy struct {
 	ObservedAt time.Time
 	// Family is the source family of the report.
 	Family string
-	// Stale is set when the report is older than three of its family's
-	// cadences (ten minutes when the family states none): a past report,
+	// Stale is set when the report is older than its family's own limit
+	// (answers.Readings), else than three of its cadences
+	// (UnknownStaleS when the family states none): a past report,
 	// not the site's state now.
 	Stale bool
-	// UnchangedSince is when the report last changed, for a source that states
-	// that time and no other (answers.Quiet), whose ObservedAt is then the
-	// receipt; nil for every other report.
+	// UnchangedSince is the publisher's last stamp, for a source that stamps its
+	// changes alone (answers.Readings): the figure is the same at least since
+	// then, and ObservedAt is the receipt. Nil for every other report.
 	UnchangedSince *time.Time
 }
 

@@ -40,7 +40,7 @@ type TrainBoardDeparture struct {
 	PlatformChanged bool      `json:"platformChanged"`
 	Cancelled       bool      `json:"cancelled"`
 	StationPart     *string   `json:"stationPart" nullable:"true" doc:"The part of the station it leaves from, when the station's EVA numbers name several (Frankfurt (Main) Hbf (tief)); null for the main part, and on a board that does not state the part."`
-	OtherNames      []string  `json:"otherNames,omitempty" example:"[\"NJ 493\",\"NJ 40421\"]" doc:"The further names of a train the board lists under several numbers, as DB lists each group of through coaches of a night train: one departure, told once. Absent for every other train."`
+	OtherNames      []string  `json:"otherNames,omitempty" example:"[\"ICE 853\"]" doc:"The further names of a train DB lists under several numbers: coupled trains (ICE 843 and ICE 853), and the groups of through coaches of a night train. One departure, told once; two of one line are told apart by category and number (S 6947 beside S 1). Absent for every other train."`
 	SourceFamily    string    `json:"sourceFamily"`
 }
 

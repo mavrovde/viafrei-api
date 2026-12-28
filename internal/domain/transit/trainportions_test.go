@@ -6,6 +6,39 @@ import (
 	"time"
 )
 
+// Coupled trains are one departure too: two of one line keep the second's
+// number, whichever of the numbers comes first, and the same number twice is
+// no further name.
+func TestCoupledTrainsAreOneDepartureOfBothNumbers(t *testing.T) {
+	p := func(s string) *string { return &s }
+	at := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+	dep := func(cat, number string, line *string) TrainDeparture {
+		d := TrainDeparture{Category: p(cat), Line: line, Platform: p("4"), Destination: p("Altdorf"), PlannedAt: at}
+		if number != "" {
+			d.Number = p(number)
+		}
+		return d
+	}
+	for name, c := range map[string]struct {
+		board  []TrainDeparture
+		lead   string
+		others []string
+	}{
+		"two numbers":                    {[]TrainDeparture{dep("ICE", "843", nil), dep("ICE", "853", nil)}, "ICE 843", []string{"ICE 853"}},
+		"the shorter comes last":         {[]TrainDeparture{dep("ICE", "1843", nil), dep("ICE", "1853", nil), dep("ICE", "853", nil)}, "ICE 853", []string{"ICE 1843", "ICE 1853"}},
+		"one line":                       {[]TrainDeparture{dep("S", "6147", p("S 1")), dep("S", "6947", p("S 1")), dep("S", "6147", p("S 1"))}, "S 1", []string{"S 6947"}},
+		"a number shorter than the line": {[]TrainDeparture{dep("RE", "8", p("RE 10")), dep("RE", "7", p("RE 10"))}, "RE 10", []string{"RE 7"}},
+		"one line, one number":           {[]TrainDeparture{dep("S", "6147", p("S 1")), dep("S", "", p("S 1"))}, "S 1", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := oneTrainOnce(c.board)
+			if len(got) != 1 || *TrainLabel(got[0]) != c.lead || !slices.Equal(got[0].OtherNames, c.others) {
+				t.Errorf("%+v, want %s with %v", got, c.lead, c.others)
+			}
+		})
+	}
+}
+
 // The 04:08 night train to Wien stood five times under five numbers on the
 // board of Nürnberg Hbf (#599): it is one departure, and the limit counts it
 // once.

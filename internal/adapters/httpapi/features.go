@@ -1160,7 +1160,7 @@ type Occupancy struct {
 	ObservedAt   time.Time `json:"observedAt" doc:"When the occupancy was reported, as its publisher states it, else when the service received it, and never later: a figure the source only repeats keeps its age."`
 	SourceFamily string    `json:"sourceFamily" doc:"The source family of the report, which may be another than the site's: a city's static list and its live counts are two sources. Its attribution is in meta.attribution."`
 	// UnchangedSince is absent for a source that stamps every reading.
-	UnchangedSince *time.Time `json:"unchangedSince,omitempty" doc:"Since when the figure is the same, from a source that states only that time: observedAt is then the last reading of the source. Absent for every other report."`
+	UnchangedSince *time.Time `json:"unchangedSince,omitempty" doc:"The publisher's last stamp, from a source that stamps its changes alone: the figure is the same at least since then, and observedAt is the last reading of the source. Absent for every other report."`
 }
 
 // ParkingListing is one parking site as the platform states it, with or

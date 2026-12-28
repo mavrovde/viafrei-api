@@ -6852,11 +6852,10 @@
             ]
           },
           "otherNames": {
-            "description": "The further names of a train DB lists under several numbers, as it lists each group of through coaches of a night train: one departure, told once. Absent for every other train.",
+            "description": "The further names of a train DB lists under several numbers: coupled trains (ICE 843 and ICE 853), and the groups of through coaches of a night train. One departure, told once; two of one line are told apart by category and number (S 6947 beside S 1). Absent for every other train.",
             "examples": [
               [
-                "NJ 493",
-                "NJ 40421"
+                "ICE 853"
               ]
             ],
             "items": {
@@ -19450,7 +19449,7 @@
                 ]
               },
               "unchangedSince": {
-                "description": "Since when the figure is the same, from a source that states only that time: observedAt is then the last reading of the source. Absent for every other report.",
+                "description": "The publisher's last stamp, from a source that stamps its changes alone: the figure is the same at least since then, and observedAt is the last reading of the source. Absent for every other report.",
                 "format": "date-time",
                 "type": "string"
               }
@@ -19856,7 +19855,7 @@
                 ]
               },
               "unchangedSince": {
-                "description": "Since when the figure is the same, from a source that states only that time: observedAt is then the last reading of the source. Absent for every other report.",
+                "description": "The publisher's last stamp, from a source that stamps its changes alone: the figure is the same at least since then, and observedAt is the last reading of the source. Absent for every other report.",
                 "format": "date-time",
                 "type": "string"
               }
@@ -28486,11 +28485,10 @@
             ]
           },
           "otherNames": {
-            "description": "The further names of a train the board lists under several numbers, as DB lists each group of through coaches of a night train: one departure, told once. Absent for every other train.",
+            "description": "The further names of a train DB lists under several numbers: coupled trains (ICE 843 and ICE 853), and the groups of through coaches of a night train. One departure, told once; two of one line are told apart by category and number (S 6947 beside S 1). Absent for every other train.",
             "examples": [
               [
-                "NJ 493",
-                "NJ 40421"
+                "ICE 853"
               ]
             ],
             "items": {

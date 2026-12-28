@@ -87,14 +87,14 @@ select a.n, (select min(x.observed_at) from later x where a.n = any(x.circles)),
        coalesce(f.metres, 0),
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.facilities, f.facilities_absent, coalesce(f.kind, ''), f.external_id, coalesce(f.tbl in ('bysa', 'odbl'), false),
-       case when o.observed_at is not null then o.observed_at < $8 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
+       case when o.observed_at is not null then o.observed_at < $8 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale("$10", "$12") + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
        f.road, case when f.capacity_truck > 0 then f.capacity_truck end, o.occupancy_pct, o.unchanged_since
 from asked a
 left join listed l on l.n = a.n
 left join ring f on f.tbl = l.tbl and f.raw_id = l.raw_id
 left join reports o on o.tbl = l.tbl and o.raw_id = l.raw_id
 order by a.n, l.place`
-	types := []string{"float8", "float8", "text[]", "text[]", "float8[]", "text[]", "bigint[]", "timestamptz", "text[]", "text[]", "bigint[]"}
+	types := []string{"float8", "float8", "text[]", "text[]", "float8[]", "text[]", "bigint[]", "timestamptz", "text[]", "text[]", "bigint[]", "bigint[]"}
 	return named("api_parking_circles", opaqued(sql, types...), types...)
 }()
 
@@ -144,8 +144,8 @@ func (s *Store) ParkingCircles(ctx context.Context, qs []parking.Query, listed, 
 		listed bool
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]parking.Near, error) {
-		quiet := answers.Current().Quiet()
-		rows, _ := run(ctx, tx, parkingCircles, qs[0].At.Lat, qs[0].At.Lon, listed, occupancy, radii, kinds, limits, now, parkingWithheld(qs[0]), quiet.Source, quiet.MaxS)
+		stamps := answers.Current().Readings()
+		rows, _ := run(ctx, tx, parkingCircles, qs[0].At.Lat, qs[0].At.Lon, listed, occupancy, radii, kinds, limits, now, parkingWithheld(qs[0]), stamps.Source, stamps.UnchangedMaxS, stamps.StaleS)
 		read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (v row, err error) {
 			v.site, v.listed, err = scanParkingSite(r, &v.n, &v.next)
 			return v, err

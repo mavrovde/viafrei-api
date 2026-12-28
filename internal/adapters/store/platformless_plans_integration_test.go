@@ -210,7 +210,7 @@ pt as (select r.road, l.line, row_number() over (order by r.road, l.line nulls l
                union select 'A0') r(road),
               (select encode(st_asewkb(st_makeline(st_pointonsurface(geom::geometry) order by id)), 'hex') line from public.parking_facilities where geom is not null union all select null) l),
 t as (select row_number() over (order by t) - 1 i, count(*) over () n, t from (select now() t union select max(observed_at) - interval '1 second' from public.parking_occupancy) x)
-select 0::float8, 0::float8, fam.f, v.occ, 0::float8, v.free, t.t, v.k, v.am, pt.road, pt.line, v.w, '{}'::text[], '{}'::bigint[]
+select 0::float8, 0::float8, fam.f, v.occ, 0::float8, v.free, t.t, v.k, v.am, pt.road, pt.line, v.w, '{}'::text[], '{}'::bigint[], '{}'::bigint[]
 from pt, fam, occ, am, lateral (values (1, occ.f, 0, null::text, null::text[], occ.f[1:1]), (2, occ.f, 1, null, null, occ.f), (3, occ.f, 0, 'truck', null, '{}'),
   (4, occ.f, 0, null, am.a, '{}'), (5, '{}'::text[], 0, null, null, '{}')) v(o, occ, free, k, am, w), t
 where t.i = (pt.rn + v.o) % t.n

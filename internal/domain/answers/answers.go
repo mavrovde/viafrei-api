@@ -187,12 +187,16 @@ type Facts struct {
 	ParkingTwins   []Twin
 	YieldsWithinM  float64
 	ReadingMaxAgeS int
-	// ReadingUnchangedMaxS is how long, in seconds, a figure of a source that
+	// ReadingUnchangedMaxS is how long, in seconds (at most readingWindowS), a figure of a source that
 	// stamps its readings with their last change, not with the reading, is
 	// still the state now while the source is read; 0 for a source that
 	// stamps every reading, whose figure is as old as its stamp.
 	ReadingUnchangedMaxS int
-	LiveCaveat           bool
+	// ReadingStaleS is after how many seconds (at most an hour) a reading of the
+	// source is stale, for one whose stamp is already old when it is read; 0 for
+	// three of its cadences.
+	ReadingStaleS int
+	LiveCaveat    bool
 	// DatabaseName is the name of the source's database, which its licence asks
 	// to be named beside the rows (ODbL); empty for one that asks none.
 	DatabaseName string
@@ -378,7 +382,8 @@ func Read(source string, object []byte) (Facts, []string) {
 	})
 	take(r, "yields_within_m", &f.YieldsWithinM, 0, metres)
 	restrict(r, "reading_max_age_s", &f.ReadingMaxAgeS, 1, func(v int) bool { return v > 0 })
-	take(r, "reading_unchanged_max_s", &f.ReadingUnchangedMaxS, 0, func(v int) bool { return v > 0 })
+	take(r, "reading_unchanged_max_s", &f.ReadingUnchangedMaxS, 0, func(v int) bool { return v > 0 && v <= readingWindowS })
+	take(r, "reading_stale_s", &f.ReadingStaleS, 0, func(v int) bool { return v > 0 && v <= readingStaleMaxS })
 	restrict(r, "live_caveat", &f.LiveCaveat, true, nil)
 	take(r, "database_name", &f.DatabaseName, "", text)
 	restrict(r, "list_kind", &f.ListKind, ListYearlyStatistic, oneOf(ListCurrent, ListYearlyStatistic, ListCheckLog, ListAnnouncement))
@@ -493,11 +498,11 @@ const (
 type Set struct {
 	sources map[string]source
 	// reading are, by answer, the sources it reads (Reading).
-	reading map[string][]string
-	copies  Copies
-	parties Parties
-	quiet   Quiet
-	works   Parties
+	reading  map[string][]string
+	copies   Copies
+	parties  Parties
+	readings Readings
+	works    Parties
 	// kindLangs are the languages a source names a kind of places in.
 	kindLangs map[string]bool
 	// names are the sources answered by another name, as Names gives them.
@@ -513,11 +518,19 @@ type Copies struct {
 	Source, Of, By []string
 }
 
-// Quiet are the sources that stamp a reading with its last change alone: a figure
-// of Source[i] unchanged for at most MaxS[i] seconds is the state now.
-type Quiet struct {
-	Source []string
-	MaxS   []int64
+// readingWindowS and readingStaleMaxS bound the limits a source may state of its
+// readings: the two days a parking report is read back, and an hour.
+const (
+	readingWindowS   = 172_800
+	readingStaleMaxS = 3600
+)
+
+// Readings are the sources whose readings are judged by a limit of their own: a
+// figure of Source[i] unchanged for at most UnchangedMaxS[i] seconds is the state
+// now, and its reading is stale after StaleS[i] seconds; 0 for the common rule.
+type Readings struct {
+	Source                []string
+	UnchangedMaxS, StaleS []int64
 }
 
 // Parties are where the sources state the parties of their works: Source[i]
@@ -574,9 +587,10 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 	}
 	s.copies = Copies{Placed: []string{}, Linked: []string{}, Source: []string{}, Of: []string{}, By: []string{}}
 	s.parties = Parties{Source: []string{}, Role: []string{}, Property: []string{}}
-	s.quiet = Quiet{Source: []string{}, MaxS: []int64{}}
-	for _, name := range s.which(func(v source) bool { return v.facts.ReadingUnchangedMaxS > 0 }) {
-		s.quiet.Source, s.quiet.MaxS = append(s.quiet.Source, name), append(s.quiet.MaxS, int64(s.sources[name].facts.ReadingUnchangedMaxS))
+	s.readings = Readings{Source: []string{}, UnchangedMaxS: []int64{}, StaleS: []int64{}}
+	for _, name := range s.which(func(v source) bool { return v.facts.ReadingUnchangedMaxS > 0 || v.facts.ReadingStaleS > 0 }) {
+		f := s.sources[name].facts
+		s.readings.Source, s.readings.UnchangedMaxS, s.readings.StaleS = append(s.readings.Source, name), append(s.readings.UnchangedMaxS, int64(f.ReadingUnchangedMaxS)), append(s.readings.StaleS, int64(f.ReadingStaleS))
 	}
 	s.works = Parties{Source: []string{}, Role: []string{}, Property: []string{}}
 	for _, name := range s.which(func(v source) bool { return v.facts.Copies != nil || v.facts.Parties != nil || v.facts.Works != nil }) {
@@ -698,10 +712,9 @@ var noObject = []byte("null")
 // slices are the set's: not to be changed.
 func (s *Set) Copies() Copies { return s.copies }
 
-// Quiet are the sources that stamp a reading with its last change alone, and how
-// long an unchanged one stands (Facts.ReadingUnchangedMaxS); its slices are the
-// set's: not to be changed.
-func (s *Set) Quiet() Quiet { return s.quiet }
+// Readings are the sources whose readings are judged by a limit of their own; its
+// slices are the set's: not to be changed.
+func (s *Set) Readings() Readings { return s.readings }
 
 // Parties are where the sources state the parties of their works; its slices
 // are the set's: not to be changed.

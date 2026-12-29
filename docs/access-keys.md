@@ -55,16 +55,14 @@ The service then needs `VFAPI_ACCESS_URL` (the `api_access` role) and
 records; it can neither change nor delete an audit record. Old records leave
 only through `keys prune`, never younger than 30 days.
 
-`0003_limits.sql` (schema version 2) adds each plan's rate, burst and
-quotas and the usage table, one row per key, hour and operation. A store
-upgraded from version 1 gives every existing plan a rate and burst of 1
-and no quota until `keys plan` sets the real values. The role may add to
-usage rows but not delete them; `keys prune` removes those older than
+The usage table holds one row per key, hour and operation. The role may add
+to usage rows but not delete them; `keys prune` removes those older than
 `metering.retention_days`, never younger than 30 days.
 
-`0004_console.sql` (schema version 3) adds the owner console's passkeys
-(public keys and counters only) and its enrolment codes (stored as their MAC
-under `auth.pepper`), and lets the audit record the console's actions.
+For the owner console the store holds passkeys (public keys and counters
+only) and enrolment codes (as their MAC under `auth.pepper`), and the audit
+records the console's actions. The service refuses a store whose schema
+version is not the one it was built for.
 
 Pepper rotation: set the new value as `auth.pepper` and the old one as
 `auth.pepper_previous`. A key that still matches under the old pepper is

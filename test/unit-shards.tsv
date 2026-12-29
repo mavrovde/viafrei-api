@@ -22,6 +22,7 @@
 1	1	internal/reqreport
 1	1	internal/runtime/logging
 1	1	internal/testkit/consolemem
+1	1	internal/testkit/doclinks
 1	1	internal/testkit/gotestsum-lite
 1	1	internal/testkit/paritygather
 1	1	internal/testkit/req

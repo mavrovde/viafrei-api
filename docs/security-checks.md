@@ -1,8 +1,8 @@
 # Security checks
 
 Every check below runs on each pull request to `main` or a `hotfix/**` branch,
-except where noted; none runs on a schedule, and Dependabot alerts name a new
-advisory against an unchanged tree. All of them run in CI only. None reaches a live data source or production: the
+except where noted. None runs on a schedule: Dependabot alerts name a new
+advisory against an unchanged tree. None reaches a live data source or production: the
 DAST scan targets the local compose stack.
 
 Every scanner that can write SARIF uploads it to GitHub code scanning (the
@@ -54,26 +54,17 @@ MPL-2.0, Unicode-3.0, Zlib, CC0-1.0, 0BSD.
 
 ## Fuzzing
 
-Each parser of the service has a native fuzz target, listed in
-`test/fuzz/targets.tsv` with its package and functions:
+Each parser of the service has a native fuzz target. `test/fuzz/targets.tsv`
+lists them with their package and functions; a line without a target is a
+parser that is planned, with the issue that builds it. A target fails on a
+crash and on a broken invariant, which its code states.
 
-| Parser | Target | Invariants |
-|---|---|---|
-| configuration loader (environment and YAML file) | `FuzzLoad` | no crash; a refusal is a list of violations and never carries the database secret; the same input loads twice to the same values |
-| read-contract version | `FuzzParseContractVersion` | no crash; round trip (what parses renders back to the same version); a version accepts itself |
-| API key (`Authorization` and `X-API-Key`) | `FuzzParse` | no crash; a refusal is `ErrMalformed` alone with nothing returned; what parses is the input's own id and secret at their fixed lengths, and never parses for the other environment |
-| request: query allow-list, request-id header, URI limit | `FuzzRequest` | a success or a 4xx problem, never a 5xx (a recovered panic is a 500); every answer within the request deadline plus its reserve |
-
-The cursor, key, polyline, location, `fields`, `lang` and query `POST` body
-parsers are listed as planned, each with the issue that builds it. The
-inventory test (`internal/conformance/fuzz_inventory_test.go`) fails on a
+The inventory test (`internal/conformance/fuzz_inventory_test.go`) fails on a
 parser the Test Strategy names that has no line, on a target that does not
 exist or has fewer than three committed seed files, and on any parse-,
 decode-, unmarshal- or load-shaped function of a package the service is
 built from that no target covers. So a parser added without a target fails
-CI. When the cursor codec exists, its target adds the tamper rule: any change
-to a signed cursor is refused with `invalid-cursor`, for 100 % of a tamper
-corpus (QAS-SEC-02).
+CI.
 
 The seed corpus is committed in `<package>/testdata/fuzz/<target>/`. It is
 synthetic and holds no real data. Plain `go test` runs every seed file as a

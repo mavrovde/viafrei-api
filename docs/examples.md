@@ -1,7 +1,7 @@
 # Examples
 
-Every operation in the [API reference](reference.html) and on the
-[endpoints](endpoints.html) page shows a request and the answer the service
+Every operation in the [API reference](https://mavrovde.github.io/viafrei-api/reference.html) and on the
+[endpoints](https://mavrovde.github.io/viafrei-api/endpoints.html) page shows a request and the answer the service
 gives to it. These examples are not written by hand: they are recorded from
 the service itself, running on **synthetic fixtures**, and they are checked
 again on every change (DX-003).

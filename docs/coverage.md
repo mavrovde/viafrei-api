@@ -58,7 +58,7 @@ and a mutant the tests do not kill is reported.
 | since the last release | before every release, on its pull request (`release-checks.yml`); without a green run nothing is tagged or published | every mutant of the packages that changed since the last tag and, for a patch, of those whose code or tests depend on one that did (`scripts/mutation.sh select`); for a patch a changed `go.mod`, scope or mutation tool makes it a full run | as the full run |
 | changed code | by hand only: `scripts/mutation.sh pr origin/main report.md` | the changed code lines of in-scope files; a changed test file puts its whole package under test | below 80 %, or zero mutants for changed in-scope code |
 
-No other pull request runs mutation testing (owner 2026-11-18, as in viafrei-database and viafrei-web).
+No other pull request runs mutation testing.
 
 Above 70 % a survivor is listed in the report and turns no run red.
 
@@ -74,8 +74,8 @@ next night judges every mutant again, and so does
 `gh workflow run mutation-nightly.yml --ref main`.
 
 The scope is `test/mutation/scope.tsv`: the domain, the authenticator and
-key lifecycle, and the key check and gated answer at the HTTP edge; the
-admission code (#8) joins it. A change that touches no in-scope code mutates
+key lifecycle, the key check and the limits at the HTTP edge, the admission,
+rate and metering code, and the plan check. A change that touches no in-scope code mutates
 nothing and says so.
 
 `internal/testkit/mutgate` scores the Gremlins reports:
@@ -96,7 +96,8 @@ by restructuring (a `switch`'s case expressions are reported as not covered,
 so the rules use `if` chains).
 
 A run is cut into parallel jobs of about the same cost, at most ten at a
-time, so that a release's checks never hold more than nineteen runners.
+time before a release (eight in the nightly run), so that a release's checks
+never hold more than nineteen runners.
 `mutgate` cuts the scope into units, one Gremlins run each: a package under a
 scope root, or, for a package too costly for one run, a group of its files,
 and for a file too costly alone, a group of its mutators. A unit's run

@@ -1,6 +1,7 @@
 # Rate limits, quotas and priority
 
-Every request passes up to four gates, in this order. The rules are in the
+This page describes what the service does today. A request passes up to four gates, in this order,
+and a storage read a fifth when the deployment switches it on. The rules are in the
 specification, [Rate Limiting and Quotas](https://github.com/mavrovde/viafrei-api/wiki/Spec-Rate-Limiting-and-Quotas)
 (RATE-001 to RATE-017); every number below is a configuration key with a
 default, listed in [configuration](configuration.md).
@@ -11,6 +12,7 @@ default, listed in [configuration](configuration.md).
 | 2. Per key | every keyed request, from the key's plan | `429 rate-limited`, `Retry-After` |
 | 3. Quotas | every keyed request, per day and per month | `429 quota-exceeded`, `Retry-After` until the reset |
 | 4. Admission | every storage read, by the plan's tier | `429 overloaded` (or `503`, `admission.shed_status`), `Retry-After` |
+| 5. Shared storage budget | every storage read, when `db.shared_budget.slots` is above 0 (off by default) | as gate 4 |
 
 Each refusal is an RFC 9457 problem; its type names the gate.
 
@@ -73,8 +75,8 @@ The day quota resets at midnight and the month quota on the first of the
 month, both in `quota.reset_tz`. The counts live in each instance's memory
 and are seeded, the first time a key is seen in a window, from the recorded
 usage, so a restarted instance does not hand a key a fresh quota. Several
-instances each hold their own counts between metering flushes; a shared
-counter is left for later.
+instances each hold their own counts between metering flushes: there is no
+shared counter.
 
 With `ratelimit.headers` on, every keyed answer carries `RateLimit-Policy`
 and `RateLimit` in the syntax of draft-ietf-httpapi-ratelimit-headers-09:

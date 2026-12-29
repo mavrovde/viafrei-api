@@ -77,7 +77,8 @@
         "q": "Matfienland",
         "kind": null,
         "radiusM": null
-      }
+      },
+      "namesAbroad": false
     },
     "links": {
       "self": "https://api.viafrei.de/v1/places"

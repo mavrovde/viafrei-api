@@ -54459,7 +54459,8 @@
                           "q": "Matfienland",
                           "kind": null,
                           "radiusM": null
-                        }
+                        },
+                        "namesAbroad": false
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/places"
@@ -55484,7 +55485,8 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "unresolved": null
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/places/resolve"
@@ -59652,16 +59654,28 @@
                           "kinds": [
                             {
                               "kind": "roadworks",
-                              "total": 2
+                              "total": 2,
+                              "sourceFamilies": [
+                                "roadworks_bayern"
+                              ]
                             },
                             {
                               "kind": "accident",
-                              "total": 1
+                              "total": 1,
+                              "sourceFamilies": [
+                                "roadworks_bayern"
+                              ]
                             }
+                          ],
+                          "sourceFamilies": [
+                            "roadworks_bayern"
                           ]
                         },
                         "fuel": {
                           "total": 1,
+                          "sourceFamilies": [
+                            "tankerkoenig_gamma"
+                          ],
                           "nearest": [
                             {
                               "id": "fs-a101",
@@ -59678,6 +59692,7 @@
                         },
                         "charging": {
                           "total": 0,
+                          "sourceFamilies": [],
                           "nearest": []
                         },
                         "parking": null

@@ -77,16 +77,28 @@
         "kinds": [
           {
             "kind": "roadworks",
-            "total": 2
+            "total": 2,
+            "sourceFamilies": [
+              "roadworks_bayern"
+            ]
           },
           {
             "kind": "accident",
-            "total": 1
+            "total": 1,
+            "sourceFamilies": [
+              "roadworks_bayern"
+            ]
           }
+        ],
+        "sourceFamilies": [
+          "roadworks_bayern"
         ]
       },
       "fuel": {
         "total": 1,
+        "sourceFamilies": [
+          "tankerkoenig_gamma"
+        ],
         "nearest": [
           {
             "id": "fs-a101",
@@ -103,6 +115,7 @@
       },
       "charging": {
         "total": 0,
+        "sourceFamilies": [],
         "nearest": []
       },
       "parking": null

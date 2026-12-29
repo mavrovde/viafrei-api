@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // Mode is a mode of transport a station is served by.
@@ -124,8 +125,8 @@ func Fold(s string) string {
 // MainStationSpellings are the folded spellings under which a register may
 // hold the main station a text names, as the platform states them
 // (germanStationQuery and mainStationSpellings, #502 and #526). The text is
-// first read as the gazetteer spells it: the English city names (Munich,
-// Cologne, Nuremberg, Hanover, Brunswick, Frankfort) become the German, and
+// first read as the gazetteer spells it: a town's name in another language
+// (Munich, Cologne; germany.Towns) becomes the German, and
 // the main-station words ("Hauptbahnhof", "main station", "central
 // station", "main railway station", "central railway station", "main st",
 // "central") become "Hbf", each phrase whole and the longest first. DB
@@ -146,11 +147,7 @@ func MainStationSpellings(s string) []string {
 			i += n
 			continue
 		}
-		w := words[i]
-		if german, ok := englishCityNames[w]; ok {
-			w = german
-		}
-		place.WriteString(Fold(w))
+		place.WriteString(Fold(germany.InGerman(words[i])))
 		i++
 	}
 	if !main || place.Len() == 0 {
@@ -187,13 +184,6 @@ func RiverForm(s string) string {
 		return ""
 	}
 	return strings.Join(out, " ")
-}
-
-// englishCityNames are the English names of German cities the platform
-// reads as the German (ENGLISH_FORMS).
-var englishCityNames = map[string]string{
-	"munich": "münchen", "cologne": "köln", "nuremberg": "nürnberg",
-	"hanover": "hannover", "brunswick": "braunschweig", "frankfort": "frankfurt",
 }
 
 // mainStationPhrases are the words that name a main station

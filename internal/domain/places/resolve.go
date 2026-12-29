@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // The place resolver (place.ts resolvePlace for a name alone: no position
@@ -30,14 +32,18 @@ func Resolve(ctx context.Context, reads ResolveReads, text, lang string) (Resolu
 
 var exonymByFold = func() map[string]string {
 	own := map[string]bool{}
-	for _, e := range exonyms {
-		own[normalizeName(e.de)] = true
+	all := slices.Clone(germany.Towns)
+	for _, l := range germany.Laender {
+		all = append(all, germany.Town{Name: l.Name, Others: append([]string{l.NameEn}, l.Others...)})
+	}
+	for _, t := range all {
+		own[normalizeName(t.Name)] = true
 	}
 	m := map[string]string{}
-	for _, e := range exonyms {
-		for _, n := range e.others {
-			if k := normalizeName(n); k != "" && !own[k] {
-				m[k] = e.de
+	for _, t := range all {
+		for _, n := range t.Others {
+			if k := normalizeName(n); !own[k] {
+				m[k] = t.Name
 			}
 		}
 	}
@@ -344,19 +350,9 @@ func (rv *resolver) thingOrCentre(query string, town commaTown, resolved Resolut
 var (
 	hbfWord          = regexp.MustCompile(`(?i)\bhbf\b`)
 	edgeCommaSpace   = regexp.MustCompile(`^[\s,]+|[\s,]+$`)
-	englishTownForms = []struct {
-		re *regexp.Regexp
-		de string
-	}{
-		{regexp.MustCompile(`(?i)\bmunich\b`), "münchen"},
-		{regexp.MustCompile(`(?i)\bcologne\b`), "köln"},
-		{regexp.MustCompile(`(?i)\bnuremberg\b`), "nürnberg"},
-		{regexp.MustCompile(`(?i)\bhanover\b`), "hannover"},
-		{regexp.MustCompile(`(?i)\bbrunswick\b`), "braunschweig"},
-		{regexp.MustCompile(`(?i)\bfrankfort\b`), "frankfurt"},
-		{phrasesPattern(`\b(?:`, []string{"central railway station", "main railway station", "central station", "main station", "hauptbahnhof", "main st", "central"}, `)\b`), "hbf"},
-	}
-	stationWord = phrasesPattern(`(^|[\s,]+)(?:`, []string{"railway station", "train station", "bahnhof", "station", "bhf", "bf"}, `)\.?($|[\s,]+)`)
+	aWord            = regexp.MustCompile(`\pL+`)
+	mainStationWords = phrasesPattern(`\b(?:`, []string{"central railway station", "main railway station", "central station", "main station", "hauptbahnhof", "main st", "central"}, `)\b`)
+	stationWord      = phrasesPattern(`(^|[\s,]+)(?:`, []string{"railway station", "train station", "bahnhof", "station", "bhf", "bf"}, `)\.?($|[\s,]+)`)
 )
 
 // phrasesPattern is a case-blind alternation of phrases, the longest first,
@@ -371,10 +367,7 @@ func phrasesPattern(head string, phrases []string, tail string) *regexp.Regexp {
 }
 
 func germanStationQuery(query string) string {
-	out := strings.TrimSpace(query)
-	for _, f := range englishTownForms {
-		out = f.re.ReplaceAllString(out, f.de)
-	}
+	out := mainStationWords.ReplaceAllString(aWord.ReplaceAllStringFunc(strings.TrimSpace(query), germany.InGerman), "hbf")
 	return strings.Join(strings.Fields(out), " ")
 }
 

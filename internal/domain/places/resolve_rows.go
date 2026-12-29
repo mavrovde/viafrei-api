@@ -4,6 +4,8 @@ import (
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // The resolver's reading of candidate rows (place.ts): which rows are views
@@ -327,25 +329,14 @@ func isSameTownTwoNames(a, b located) bool {
 // AgsLand is a German Land: its two-digit key, its names and their folds.
 type AgsLand struct{ AGS, Name, NameNorm, NameEn, NameEnNorm string }
 
-// Laender are the sixteen Länder (AGS_LAENDER).
-var Laender = []AgsLand{
-	{"01", "Schleswig-Holstein", "schleswig holstein", "Schleswig-Holstein", "schleswig holstein"},
-	{"02", "Hamburg", "hamburg", "Hamburg", "hamburg"},
-	{"03", "Niedersachsen", "niedersachsen", "Lower Saxony", "lower saxony"},
-	{"04", "Bremen", "bremen", "Bremen", "bremen"},
-	{"05", "Nordrhein-Westfalen", "nordrhein westfalen", "North Rhine-Westphalia", "north rhine westphalia"},
-	{"06", "Hessen", "hessen", "Hesse", "hesse"},
-	{"07", "Rheinland-Pfalz", "rheinland pfalz", "Rhineland-Palatinate", "rhineland palatinate"},
-	{"08", "Baden-Württemberg", "baden wurttemberg", "Baden-Württemberg", "baden wurttemberg"},
-	{"09", "Bayern", "bayern", "Bavaria", "bavaria"},
-	{"10", "Saarland", "saarland", "Saarland", "saarland"},
-	{"11", "Berlin", "berlin", "Berlin", "berlin"},
-	{"12", "Brandenburg", "brandenburg", "Brandenburg", "brandenburg"},
-	{"13", "Mecklenburg-Vorpommern", "mecklenburg vorpommern", "Mecklenburg-Western Pomerania", "mecklenburg western pomerania"},
-	{"14", "Sachsen", "sachsen", "Saxony", "saxony"},
-	{"15", "Sachsen-Anhalt", "sachsen anhalt", "Saxony-Anhalt", "saxony anhalt"},
-	{"16", "Thüringen", "thuringen", "Thuringia", "thuringia"},
-}
+// Laender are the sixteen Länder with the folds of their names.
+var Laender = func() []AgsLand {
+	var out []AgsLand
+	for _, l := range germany.Laender {
+		out = append(out, AgsLand{l.Key, l.Name, normalizeName(l.Name), l.NameEn, normalizeName(l.NameEn)})
+	}
+	return out
+}()
 
 // landKeyOf is the Land key of a Land row: its two-digit key, else the Land
 // its name is; "" for any other row.

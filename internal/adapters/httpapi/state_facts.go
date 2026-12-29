@@ -6,7 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	pagecat "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // StateCapital is a capital of a Land.
@@ -101,5 +101,5 @@ func registerStateFacts(api huma.API, s *server, op huma.Operation) {
 // statePage is the address of the page of the Land of code state (01 to 16).
 func statePage(state string) *PageAddress {
 	n, _ := strconv.Atoi(state)
-	return fixedPage(pagecat.LandSlugs[n-1])
+	return fixedPage(germany.Laender[n-1].Slug)
 }

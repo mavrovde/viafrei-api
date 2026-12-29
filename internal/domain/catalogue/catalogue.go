@@ -18,6 +18,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // Kind is a kind of reference record.
@@ -97,20 +98,11 @@ type Query struct {
 // index lists the Gemeinden of 10,000 people or more.
 const PlacesMinPopulation = 10000
 
-// LandSlugs are the sixteen Länder's page slugs, by their two-digit key
-// (01 Schleswig-Holstein to 16 Thüringen), as the site's Land pages name
-// them.
-var LandSlugs = []string{
-	"schleswig-holstein", "hamburg", "niedersachsen", "bremen", "nordrhein-westfalen", "hessen",
-	"rheinland-pfalz", "baden-wuerttemberg", "bayern", "saarland", "berlin", "brandenburg",
-	"mecklenburg-vorpommern", "sachsen", "sachsen-anhalt", "thueringen",
-}
-
-// landISO are the Länder's ISO 3166-2 codes by their two-digit key, the
-// Land segment of a Land's road page (nw/l249).
-var landISO = map[string]string{
-	"01": "sh", "02": "hh", "03": "ni", "04": "hb", "05": "nw", "06": "he", "07": "rp", "08": "bw",
-	"09": "by", "10": "sl", "11": "be", "12": "bb", "13": "mv", "14": "sn", "15": "st", "16": "th",
+// landISO is the ISO 3166-2 code of a Land key, the Land segment of a Land's
+// road page (nw/l249); false for a key of none.
+func landISO(key string) (string, bool) {
+	l, ok := germany.LandOf(func(l germany.Land) bool { return l.Key == key })
+	return l.ISO, ok
 }
 
 // RoadPageLand is the Land the source covers whose situations the site's road
@@ -134,7 +126,7 @@ func RoadPageID(key, land string) (string, bool) {
 	if key[0] == 'B' {
 		return road, true
 	}
-	iso, ok := landISO[land]
+	iso, ok := landISO(land)
 	if !ok {
 		return "", false
 	}

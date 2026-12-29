@@ -72,7 +72,7 @@ func (NullableRoadFactsObjects) Schema(r huma.Registry) *huma.Schema {
 
 // RoadFactsMessages sum up the stored messages on the road.
 type RoadFactsMessages struct {
-	Total     int                    `json:"total" doc:"How many messages and city roadworks are stored, open or ended; 0 when none is."`
+	Total     int                    `json:"total" doc:"How many messages and city roadworks are stored, open or ended, a roadwork drawn twice at one spot once, as listRoadSituations lists it; 0 when none is."`
 	FirstSeen *time.Time             `json:"firstSeen" nullable:"true" doc:"When the first of them was first seen; null without one."`
 	LastSeen  *time.Time             `json:"lastSeen" nullable:"true" doc:"When one of them was last seen."`
 	Kinds     []RoadFactsMessageKind `json:"kinds" doc:"How many of each kind, the most frequent first."`

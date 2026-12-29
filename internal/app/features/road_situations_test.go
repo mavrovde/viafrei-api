@@ -166,10 +166,10 @@ func TestRoadSituationsListTheCityRoadworks(t *testing.T) {
 	s, f := rsService(worksRegister)
 	works, detail := "constructionWorks", "Leitungsarbeiten"
 	at := func(h int) *time.Time { v := now.Add(time.Duration(h) * time.Hour); return &v }
-	f.rsRows = []catalogue.RoadSituationRow{{Family: "traffic_bw", PublicationID: "m1", EventType: &works, Start: at(-1)}, {Family: "traffic_bw", PublicationID: "m2", EventType: &works, Start: at(-9)}}
+	f.rsRows = []catalogue.RoadSituationRow{{Family: "traffic_bw", PublicationID: "m1", EventType: &works, InForce: true, Fresh: true, Start: at(-1)}, {Family: "traffic_bw", PublicationID: "m2", EventType: &works, Start: at(-9)}}
 	f.works = []catalogue.RoadSituationRow{
 		{Family: "land_works", PublicationID: "w1", WorkKind: "roadworks", DetailText: &detail, Closes: true, InForce: true, Fresh: true, Start: at(-3)},
-		{Family: "town_works", PublicationID: "w2", WorkKind: "roadworks", Start: at(-2), Twin: &catalogue.RoadTwin{Family: "traffic_bw", PublicationID: "m1"}},
+		{Family: "town_works", PublicationID: "w2", WorkKind: "roadworks", InForce: true, Fresh: true, Start: at(-2), Twin: &catalogue.RoadTwin{Family: "traffic_bw", PublicationID: "m1"}},
 	}
 	k := key("consumer", []access.Scope{"roads"}, "traffic_bw", "roadworks_bayern", "bkg_gvisys", "land_works", "town_works")
 	a, err := s.RoadSituations(ctx, k, catalogue.RoadPage{Key: "B10"}, 5)

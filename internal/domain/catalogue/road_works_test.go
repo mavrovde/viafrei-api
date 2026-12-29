@@ -27,52 +27,48 @@ func TestRoadWorksStandAmongTheReadings(t *testing.T) {
 	d4, d9 := day(4), day(9)
 	readings := []catalogue.RoadSituationRow{{PublicationID: "z", Start: &d9}, {PublicationID: "a", Start: &d9}, {PublicationID: "none"}, {PublicationID: "over", Start: &d9, ClosedAt: &d9}}
 	works := []catalogue.RoadSituationRow{workRow("w12", 54, 9, "a", day(12)), workRow("w9", 54, 9, "b", d9), workRow("w4", 54, 9, "c", d4), {Family: "works", PublicationID: "wnone"}}
-	out, told := catalogue.WithRoadWorks(readings, works)
+	out, told := catalogue.WithRoadWorks(readings, works, d9)
 	if got, want := publications(out), []string{"w12", "z", "a", "w9", "w4", "none", "wnone", "over"}; !slices.Equal(got, want) || told != nil {
 		t.Errorf("%v, want %v; told %v", got, want, told)
 	}
 }
 
 // A roadwork a listed message tells is not listed again, and its source is
-// named; one whose message is not listed stays.
+// named: only when the message is the work's twin, stands in the group the work
+// would and is not the milder of the two. An open closure never disappears
+// behind a message that is over, stale or silent of it.
 func TestARoadWorkAMessageTellsIsListedOnce(t *testing.T) {
-	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	twice, alone := workRow("twice", 54, 9, "a", at), workRow("alone", 54, 9, "b", at)
-	twice.Twin, alone.Twin = &catalogue.RoadTwin{Family: "traffic", PublicationID: "m"}, &catalogue.RoadTwin{Family: "other", PublicationID: "m"}
-	out, told := catalogue.WithRoadWorks([]catalogue.RoadSituationRow{{Family: "traffic", PublicationID: "m", Start: &at}}, []catalogue.RoadSituationRow{twice, alone})
-	if got := publications(out); !slices.Equal(got, []string{"m", "alone"}) || !slices.Equal(told, []string{"works"}) {
-		t.Errorf("%v, told by a message %v", got, told)
-	}
-}
-
-// Two rows of a source that say the same at one spot are one roadwork; any
-// other word, date, effect or place keeps both.
-func TestARoadWorkDrawnTwiceIsListedOnce(t *testing.T) {
-	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	later := at.Add(time.Hour)
-	text := "x"
+	at := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	begun, over := at.Add(-48*time.Hour), at.Add(-24*time.Hour)
 	for name, c := range map[string]struct {
-		change func(*catalogue.RoadSituationRow)
-		n      int
+		message func(*catalogue.RoadSituationRow)
+		work    func(*catalogue.RoadSituationRow)
+		once    bool
 	}{
-		"the same":           {func(*catalogue.RoadSituationRow) {}, 1},
-		"100 m on":           {func(r *catalogue.RoadSituationRow) { *r.Lat += 0.0009 }, 1},
-		"200 m north":        {func(r *catalogue.RoadSituationRow) { *r.Lat += 0.0018 }, 2},
-		"200 m east":         {func(r *catalogue.RoadSituationRow) { *r.Lon += 0.0031 }, 2},
-		"no latitude":        {func(r *catalogue.RoadSituationRow) { r.Lat = nil }, 2},
-		"no longitude":       {func(r *catalogue.RoadSituationRow) { r.Lon = nil }, 2},
-		"another source":     {func(r *catalogue.RoadSituationRow) { r.Family = text }, 2},
-		"another kind":       {func(r *catalogue.RoadSituationRow) { r.WorkKind = text }, 2},
-		"a closure":          {func(r *catalogue.RoadSituationRow) { r.Closes = true }, 2},
-		"a place":            {func(r *catalogue.RoadSituationRow) { r.PlaceText = &text }, 2},
-		"other words":        {func(r *catalogue.RoadSituationRow) { r.DetailText = &text }, 2},
-		"another start":      {func(r *catalogue.RoadSituationRow) { r.Start = &later }, 2},
-		"an end of one only": {func(r *catalogue.RoadSituationRow) { r.End = &later }, 2},
+		"the same, both in force":        {nil, nil, true},
+		"both say closed":                {func(m *catalogue.RoadSituationRow) { m.Closes = true }, func(w *catalogue.RoadSituationRow) { w.Closes = true }, true},
+		"the message alone says closed":  {func(m *catalogue.RoadSituationRow) { m.Closes = true }, nil, true},
+		"both announced":                 {func(m *catalogue.RoadSituationRow) { m.InForce = false }, func(w *catalogue.RoadSituationRow) { w.InForce = false }, true},
+		"the message is over":            {func(m *catalogue.RoadSituationRow) { m.InForce, m.EndedAt = false, &over }, nil, false},
+		"the message's source is stale":  {func(m *catalogue.RoadSituationRow) { m.Fresh = false }, nil, false},
+		"the message is still to come":   {func(m *catalogue.RoadSituationRow) { m.InForce = false }, nil, false},
+		"the work alone says closed":     {nil, func(w *catalogue.RoadSituationRow) { w.Closes = true }, false},
+		"another source's message":       {func(m *catalogue.RoadSituationRow) { m.Family = "other" }, nil, false},
+		"another message of the source":  {func(m *catalogue.RoadSituationRow) { m.PublicationID = "n" }, nil, false},
+		"a work no message is found for": {nil, func(w *catalogue.RoadSituationRow) { w.Twin = nil }, false},
 	} {
-		second := workRow("b", 54, 9, "a", at)
-		c.change(&second)
-		if out, _ := catalogue.WithRoadWorks(nil, []catalogue.RoadSituationRow{workRow("a", 54, 9, "a", at), second}); len(out) != c.n {
-			t.Errorf("%s: %v listed, want %d", name, publications(out), c.n)
+		m := catalogue.RoadSituationRow{Family: "traffic", PublicationID: "m", Start: &begun, InForce: true, Fresh: true}
+		w := workRow("w", 54, 9, "a", begun)
+		w.InForce, w.Fresh, w.Twin = true, true, &catalogue.RoadTwin{Family: "traffic", PublicationID: "m"}
+		if c.message != nil {
+			c.message(&m)
+		}
+		if c.work != nil {
+			c.work(&w)
+		}
+		out, told := catalogue.WithRoadWorks([]catalogue.RoadSituationRow{m}, []catalogue.RoadSituationRow{w}, at)
+		if once := len(out) == 1 && slices.Equal(told, []string{"works"}); once != c.once || (!once && (len(out) != 2 || told != nil)) {
+			t.Errorf("%s: %v listed, told by a message %v; want once %t", name, publications(out), told, c.once)
 		}
 	}
 }

@@ -469,12 +469,17 @@ nothing, so that family contributed nothing and neither side credits it.
   source; a Land's road (L, S) those whose nearest Gemeinde is in its Land.
   `detail` is the title and the description, once when the description opens
   with the title. A work a listed message tells too is listed once, as the
-  message, and both sources are credited: they are one only on the evidence a
-  place's list asks (within 150 m, in overlapping periods, bridge works on one
-  bridge, or the same kind of works over the same days), the road standing for
-  the street. Rows of one source that agree in every word and date within
-  150 m, as a publisher draws each direction apart, are one. `getRoadFacts`
-  counts them among the stored messages.
+  message, and both sources are credited. They are one only on the evidence of
+  a place's list, by the same rule in the code (below), the road standing for
+  the street: roadworks, a closure or a restriction, within 150 m, in
+  overlapping periods, bridge works on one bridge or the same kind of works
+  over the same days, and no second work that matches the message. Where a
+  place's list shows the stricter of the two, a road's lists both when the
+  message is the milder one, is over, still to come, or of a source not read in
+  time: an open work never disappears behind such a message. Rows of one source
+  that agree in every word and date within 150 m, as a publisher draws each
+  direction apart, are one work, here and in `getRoadFacts`, which counts the
+  works among the stored messages.
 - **A place reads the platform's newer city roadworks too.** Beside the
   stores above, an answer around a position lists the open works of
   `domains.road_works` (Bochum, Rostock and Norderstedt today), each credited

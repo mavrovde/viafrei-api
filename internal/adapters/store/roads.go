@@ -536,15 +536,7 @@ b as (
   from autobahn a
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
-         case when ` + recommended + ` then 'recommendation'
-              when e.event_type ~* '(maintenance|roadworks|construction)' then 'roadworks'
-              when e.event_type ~* '(accident|unfall)' then 'accident'
-              when e.event_type ~* 'abnormaltraffic' then case when ` + jamShaped + ` then 'jam' else 'restriction' end
-              when e.event_type ~* '(weather|environment)' then 'weather'
-              when e.event_type ~* '(closure|sperrung)' then 'closure'
-              when e.event_type ~* '(speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'restriction'
-              when e.event_type ~* '(obstruction|hazard|animal|vehicle|equipment)' then 'hazard'
-              else 'other' end,
+         ` + messageKind + `,
          case when ` + recommended + ` then 'info'
               when e.event_type ~* '(closure|sperrung)' then 'road_closed'
               when e.event_type ~* '(accident|unfall)' then 'major'
@@ -578,6 +570,18 @@ from b
 ` + eventRulePerRow + `
 where not coalesce(k.excluded, false))`
 }
+
+// messageKind is the kind of the traffic message e (event_kind), by its record
+// type.
+const messageKind = `case when ` + recommended + ` then 'recommendation'
+              when e.event_type ~* '(maintenance|roadworks|construction)' then 'roadworks'
+              when e.event_type ~* '(accident|unfall)' then 'accident'
+              when e.event_type ~* 'abnormaltraffic' then case when ` + jamShaped + ` then 'jam' else 'restriction' end
+              when e.event_type ~* '(weather|environment)' then 'weather'
+              when e.event_type ~* '(closure|sperrung)' then 'closure'
+              when e.event_type ~* '(speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'restriction'
+              when e.event_type ~* '(obstruction|hazard|animal|vehicle|equipment)' then 'hazard'
+              else 'other' end`
 
 // autobahnLocation is an Autobahn situation's location: its point, as
 // stored. autobahn_events.geom is a geography(Point,4326), and a point's

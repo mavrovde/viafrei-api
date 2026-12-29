@@ -73,7 +73,7 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 			if err != nil {
 				return out, nil, err
 			}
-			rows, contributed = catalogue.WithRoadWorks(rows, on)
+			rows, contributed = catalogue.WithRoadWorks(rows, on, at)
 		}
 		if len(rows) > limit {
 			rows, out.More = rows[:limit], true

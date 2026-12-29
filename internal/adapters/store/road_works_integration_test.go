@@ -45,8 +45,13 @@ var roadWorkSeed = append(roadPageSource("vfx_works", "now()"),
 // roadWorkMessage is a message of traffic_bw, a source for ViaFrei's own keys,
 // on road at a point, over the days of the works on B9922.
 func roadWorkMessage(id, road, words, point string) string {
-	return roadPageEvent("traffic_bw", id, road, "'constructionWorks'", `{"situationRecord": {"generalPublicComment": {"comment": {"values": {"value": {"#text": "`+words+`"}}}}}}`,
-		"now() - interval '2 days'", "now() + interval '20 days'", "null", "'SRID=4326;POINT("+point+")'", "null", "null")
+	return typedWorkMessage(id, road, words, point, "constructionWorks", "now() + interval '20 days'")
+}
+
+// typedWorkMessage is roadWorkMessage of a record type, to an end (SQL).
+func typedWorkMessage(id, road, words, point, eventType, end string) string {
+	return roadPageEvent("traffic_bw", id, road, "'"+eventType+"'", `{"situationRecord": {"generalPublicComment": {"comment": {"values": {"value": {"#text": "`+words+`"}}}}}}`,
+		"now() - interval '2 days'", end, "null", "'SRID=4326;POINT("+point+")'", "null", "null")
 }
 
 // The open roadworks on a road are read with their kind, words, dates, effect
@@ -112,6 +117,76 @@ func TestAMessageThatTellsTheRoadworkIsRead(t *testing.T) {
 		if !slices.Equal(told, want) {
 			t.Errorf("%s: told by a message %v, want %v", audience, told, want)
 		}
+	}
+}
+
+// sameWork is a city roadwork of the last two days and the next twenty, by its
+// title and point; closed is when its source took it off (SQL). The dates are
+// whole days, the same on every row, as a publisher writes them.
+func sameWork(id, road, title, point, closed string) string {
+	return `insert into public.opendata_roadworks (source_feed, source_publisher, site_id, kind, title, props, geom, anchor, content_hash, first_seen_at, last_seen_at, road_number, starts_at, ends_at, closed_at)
+  values ('vfx_works', 'Synthetic', '` + id + `', 'roadworks', '` + title + `', '{}', 'SRID=4326;POINT(` + point + `)', 'SRID=4326;POINT(` + point + `)', md5('` + id + `'), now() - interval '20 days', now(), '` + road + `',
+          date_trunc('day', now()) - interval '2 days', date_trunc('day', now()) + interval '20 days', ` + closed + `)`
+}
+
+// A message tells a road's work by the rule of a place's list: not one that is
+// over, nor one of another kind than works, closures and restrictions, nor one
+// two different works would have. A work its source draws twice at one spot is
+// one, and has its message.
+func TestAMessageTellsARoadworkByTheRuleOfAPlacesList(t *testing.T) {
+	const at, title = "3.1 57.1", "Brückeninstandsetzung"
+	st, _ := private(t, append(slices.Clone(roadWorkSeed),
+		sameWork("a-over", "B9931", title, at, "null"), typedWorkMessage("a", "B9931", title, at, "constructionWorks", "now() - interval '1 day'"),
+		sameWork("e-accident", "B9932", title, at, "null"), typedWorkMessage("e", "B9932", title, at, "accident", "now() + interval '20 days'"),
+		sameWork("e-closure", "B9933", title, at, "null"), typedWorkMessage("ec", "B9933", title, at, "roadClosure", "now() + interval '20 days'"),
+		sameWork("e-restriction", "B9934", title, at, "null"), typedWorkMessage("er", "B9934", title, at, "roadOrCarriagewayOrLaneManagement", "now() + interval '20 days'"),
+		sameWork("d-one", "B9935", title, at, "null"), sameWork("d-two", "B9935", title+" Nord", at, "null"), roadWorkMessage("d", "B9935", title+" Nord", at),
+		sameWork("s-one", "B9936", title, at, "null"), sameWork("s-two", "B9936", title, "3.1005 57.1", "null"), roadWorkMessage("s", "B9936", title, at),
+	)...)
+	for key, want := range map[string][]string{
+		"B9931": {"a-over -"}, "B9932": {"e-accident -"}, "B9933": {"e-closure ec"}, "B9934": {"e-restriction er"},
+		"B9935": {"d-one -", "d-two -"}, "B9936": {"s-one s"},
+	} {
+		rows, err := st.RoadWorks(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.RoadPage{Key: key}, []string{"vfx_works"}, []string{"traffic_bw"}, time.Now())
+		var got []string
+		for _, r := range rows {
+			twin := "-"
+			if r.Twin != nil {
+				twin = r.Twin.PublicationID
+			}
+			got = append(got, r.PublicationID+" "+twin)
+		}
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %q %v, want %q", key, got, err, want)
+		}
+	}
+}
+
+// A road's list and its counts tell a work drawn twice once, by one rule: rows
+// that agree in every word and date at one spot. Farther off, in other words,
+// or taken off by the source while the other is open, each is its own.
+func TestTheListAndTheCountsTellAWorkOnce(t *testing.T) {
+	const at = "3.1 57.1"
+	st, _ := private(t, append(slices.Clone(roadWorkSeed),
+		sameWork("w-1", "B9941", "Deckenerneuerung", at, "null"), sameWork("w-2", "B9941", "Deckenerneuerung", "3.1016 57.1", "null"), sameWork("w-3", "B9941", "Deckenerneuerung", "3.1032 57.1", "null"),
+		sameWork("w-far", "B9941", "Deckenerneuerung", "3.12 57.1", "null"), sameWork("w-other", "B9941", "Kanalbau", at, "null"), sameWork("w-gone", "B9941", "Deckenerneuerung", at, "now()"),
+	)...)
+	page := catalogue.RoadPage{Key: "B9941"}
+	rows, err := st.RoadWorks(bounded(t), page, []string{"vfx_works"}, nil, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rows {
+		got = append(got, r.PublicationID)
+	}
+	if want := []string{"w-1", "w-far", "w-other"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
+	// The three open ones, and the one taken off.
+	counts, err := st.RoadWorkCounts(bounded(t), page, []string{"vfx_works"})
+	if err != nil || len(counts) != 1 || counts[0].Total != 4 {
+		t.Errorf("counted %+v %v, want 4", counts, err)
 	}
 }
 

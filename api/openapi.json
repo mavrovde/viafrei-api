@@ -20557,6 +20557,10 @@
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
           },
+          "namesAbroad": {
+            "description": "True when the text is the name of a well-known place outside Germany (Wien, Zürich), alone or with its country. The list holds German places and stops alone, by whole names, starts and parts of names (Wienhausen), so none of them is that place; a German place of the very same name may be among them (Rom). False when the text names Germany or a Land beside the place (Rom, Deutschland).",
+            "type": "boolean"
+          },
           "notes": {
             "$ref": "#/components/schemas/Notes"
           },
@@ -20595,6 +20599,7 @@
         "required": [
           "page",
           "query",
+          "namesAbroad",
           "asOf",
           "freshness",
           "attribution",
@@ -21880,7 +21885,7 @@
         "properties": {
           "data": {
             "additionalProperties": false,
-            "description": "The place; null when the text names no one place (none, or several alike).",
+            "description": "The place; null when the text names no one place (none, or several alike): meta.unresolved then says why.",
             "properties": {
               "alternatives": {
                 "description": "The other places of the same name the label names; empty when none.",
@@ -21929,13 +21934,114 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/ResolvePlaceMeta"
           }
         },
         "required": [
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "ResolvePlaceMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
+            "type": "object"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
+          "unresolved": {
+            "description": "Why data is null; null when a place is given. outside_germany: the text is the name of a well-known place abroad (Wien, Zürich), taken to mean that place, as meta.namesAbroad of listPlaces says of the same text; a German municipality of the very same name may exist (Rom, Salzburg): name it with its country or its Land (Rom, Deutschland). ambiguous: several places alike bear the name. not_found: nothing held bears it. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration.",
+            "enum": [
+              "ambiguous",
+              "outside_germany",
+              "not_found",
+              "address_not_found",
+              "house_number",
+              "no_coordinate",
+              "gazetteer_empty",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unresolved",
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "notesByFamily",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
         ],
         "type": "object"
       },
@@ -55286,7 +55392,7 @@
     },
     "/v1/places/resolve": {
       "get": {
-        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place. Needs the scope places.",
+        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place, and meta.unresolved says why: outside_germany for a well-known place abroad. Needs the scope places.",
         "operationId": "resolvePlace",
         "parameters": [
           {

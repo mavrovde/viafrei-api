@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"reflect"
@@ -48,9 +49,16 @@ func (NullablePlace) Schema(r huma.Registry) *huma.Schema {
 
 // ResolvePlaceEnvelope is the enveloped answer of resolvePlace.
 type ResolvePlaceEnvelope struct {
-	Data  NullablePlace `json:"data" doc:"The place; null when the text names no one place (none, or several alike)."`
-	Meta  DataMeta      `json:"meta"`
-	Links Links         `json:"links"`
+	Data  NullablePlace    `json:"data" doc:"The place; null when the text names no one place (none, or several alike): meta.unresolved then says why."`
+	Meta  ResolvePlaceMeta `json:"meta"`
+	Links Links            `json:"links"`
+}
+
+// ResolvePlaceMeta is the meta member of resolvePlace.
+type ResolvePlaceMeta struct {
+	DataMeta
+	// Unresolved is additive.
+	Unresolved *string `json:"unresolved" nullable:"true" enum:"ambiguous,outside_germany,not_found,address_not_found,house_number,no_coordinate,gazetteer_empty" doc:"Why data is null; null when a place is given. outside_germany: the text is the name of a well-known place abroad (Wien, Zürich), taken to mean that place, as meta.namesAbroad of listPlaces says of the same text; a German municipality of the very same name may exist (Rom, Salzburg): name it with its country or its Land (Rom, Deutschland). ambiguous: several places alike bear the name. not_found: nothing held bears it. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration."`
 }
 
 // ResolvePlaceOutput is the response of resolvePlace.
@@ -61,7 +69,7 @@ type ResolvePlaceOutput struct {
 
 func registerResolvePlace(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The one place a text names"
-	op.Description = "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place. Needs the scope places."
+	op.Description = "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place, and meta.unresolved says why: outside_germany for a well-known place abroad. Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "place resolver"
 	huma.Register(api, op, func(ctx context.Context, in *ResolvePlaceInput) (*ResolvePlaceOutput, error) {
@@ -77,9 +85,11 @@ func registerResolvePlace(api huma.API, s *server, op huma.Operation) {
 }
 
 func resolvePlaceEnvelope(s *server, ctx context.Context, a features.ResolveAnswer) ResolvePlaceEnvelope {
-	env := ResolvePlaceEnvelope{Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}
+	env := ResolvePlaceEnvelope{Meta: ResolvePlaceMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail)}, Links: s.selfLink(ctx)}
 	r := a.Resolution
 	if r.Kind != places.ResolvedPoint {
+		why := cmp.Or(r.Reason, "ambiguous")
+		env.Meta.Unresolved = &why
 		return env
 	}
 	p := &ResolvedPlace{Name: places.ChosenName(r, a.Lang), Label: r.Label, Kind: places.ResolvedKind(r.PlaceKind, r.Via, r.AGS),

@@ -267,6 +267,8 @@ var Default = Rules{
 		{"meta.page.slug", "", "", siteFieldsReason},
 		{"meta.page.lastReportedAt", "", "", siteFieldsReason},
 		{"data.expectedWaitMs", "", "getPressure", siteFieldsReason},
+		{"meta.unresolved", "", "resolvePlace", siteFieldsReason},
+		{"meta.namesAbroad", "", "listPlaces", siteFieldsReason},
 		{"meta.asOf", "", "", "each side defines it differently: the API the oldest live family dataAsOf (ENV-004), MCP the newest current status or its clock"},
 		{"data.station.location", "", "listStationDepartures", siteReason("/internal/station/:slug")},
 		{"data[*].location", "", "listStations", siteReason("/internal/station/:slug")},

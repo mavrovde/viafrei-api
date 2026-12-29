@@ -119,6 +119,11 @@ func deref(r *Resolution) Resolution {
 
 // resolveAsWritten reads a text as written, in the platform's order.
 func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
+	// Judged on the text as asked: once "Deutschland" is taken off it, "Rom,
+	// Deutschland" would read as the place abroad.
+	if NamesAbroad(asked) {
+		return unresolved("outside_germany", asked), nil
+	}
 	query, found, ok, err := rv.withoutCountry(asked)
 	if err != nil {
 		return Resolution{}, err
@@ -130,11 +135,6 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, err
 		}
-	}
-	if ForeignPlaces[FoldQuery(query)] && !slices.ContainsFunc(found, func(c GazetteerRow) bool {
-		return c.Score >= 1 && c.Population != nil && *c.Population >= DominantPopulation
-	}) {
-		return unresolved("outside_germany", query), nil
 	}
 	name, labelled := junctionLabelName(query)
 	if core, prefixed := junctionCoreOf(name); prefixed || labelled {

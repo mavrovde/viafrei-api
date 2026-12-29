@@ -37,10 +37,31 @@ func TestResolvePlaceAnswer(t *testing.T) {
 	if data["districtCode"] != nil {
 		t.Errorf("no key: %v", data)
 	}
-	f.resolved.Resolution = places.Resolution{Kind: places.ResolvedCandidates}
-	if body := decode(t, do(t, h, http.MethodGet, "/v1/places/resolve?q=Neustadt", bearer)); body["data"] != nil {
-		t.Errorf("no one place: %v", body["data"])
+	if why, told := meta(t, decode(t, w))["unresolved"]; !told || why != nil {
+		t.Errorf("a place given is unresolved: %v", why)
+	}
+	for why, r := range map[string]places.Resolution{
+		"ambiguous":       {Kind: places.ResolvedCandidates},
+		"outside_germany": {Kind: places.ResolvedNone, Reason: "outside_germany"},
+		"not_found":       {Kind: places.ResolvedNone, Reason: "not_found"},
+	} {
+		f.resolved.Resolution = r
+		if body := decode(t, do(t, h, http.MethodGet, "/v1/places/resolve?q=Neustadt", bearer)); body["data"] != nil || meta(t, body)["unresolved"] != why {
+			t.Errorf("no one place: %v, %v, want %s", body["data"], meta(t, body)["unresolved"], why)
+		}
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/places/resolve?q=Sylt", bearer), 403, "source-not-permitted")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/places/resolve?q=Sylt", bearer), 404, "feature-disabled")
+}
+
+// The place search says that the text names a place abroad, beside the German
+// places whose names hold it.
+func TestThePlaceSearchSaysThatAPlaceIsAbroad(t *testing.T) {
+	h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
+	for q, want := range map[string]bool{"Wien": true, "Z%C3%BCrich": true, "Rom": true, "Wienhausen": false, "Pr%C3%A4g": false, "Rom,%20Deutschland": false, "Salzburg,%20Germany": false} {
+		w := do(t, h, http.MethodGet, "/v1/places?q="+q, bearer)
+		if w.Code != http.StatusOK || meta(t, decode(t, w))["namesAbroad"] != want {
+			t.Errorf("%s: %d, want namesAbroad %t: %s", q, w.Code, want, w.Body)
+		}
+	}
 }

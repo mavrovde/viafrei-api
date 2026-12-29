@@ -54,7 +54,7 @@ MPL-2.0, Unicode-3.0, Zlib, CC0-1.0, 0BSD.
 
 ## Fuzzing
 
-Each parser of the service has a native fuzz target. `test/fuzz/targets.tsv`
+Each parser that is built has a native fuzz target. `test/fuzz/targets.tsv`
 lists them with their package and functions; a line without a target is a
 parser that is planned, with the issue that builds it. A target fails on a
 crash and on a broken invariant, which its code states.

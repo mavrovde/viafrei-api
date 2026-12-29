@@ -58,7 +58,8 @@ func TestResolvePlaceAnswer(t *testing.T) {
 // places whose names hold it.
 func TestThePlaceSearchSaysThatAPlaceIsAbroad(t *testing.T) {
 	h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
-	for q, want := range map[string]bool{"Wien": true, "Z%C3%BCrich": true, "Rom": true, "Wienhausen": false, "Pr%C3%A4g": false, "Rom,%20Deutschland": false, "Salzburg,%20Germany": false} {
+	for q, want := range map[string]bool{"Wien": true, "Z%C3%BCrich": true, "Rom": true, "Wienhausen": false, "Pr%C3%A4g": false, "Rom,%20Deutschland": false, "Salzburg,%20Germany": false,
+		"Krakow": false, "Krakow,%20Poland": true, "Krakow,%20Polen": true, "Amsterdam,%20The%20Netherlands": true, "London,%20Great%20Britain": true} {
 		w := do(t, h, http.MethodGet, "/v1/places?q="+q, bearer)
 		if w.Code != http.StatusOK || meta(t, decode(t, w))["namesAbroad"] != want {
 			t.Errorf("%s: %d, want namesAbroad %t: %s", q, w.Code, want, w.Body)

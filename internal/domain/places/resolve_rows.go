@@ -36,7 +36,7 @@ const (
 // abroadFold: as they are written, with their marks, so that a German place
 // whose name differs by a mark alone is none of them (Präg, Prag). Beside a
 // name with a mark stands its usual spelling without one, where no German
-// place has that name (Krakow has one).
+// place has that name (Krakow has one, foreignWithCountry).
 var foreignPlaces = setOf(
 	"paris", "wien", "vienna", "zürich", "zurich", "zuerich", "prag", "prague", "praha", "london", "amsterdam", "brüssel", "brussel", "bruessel",
 	"brussels", "bruxelles", "rom", "rome", "roma", "mailand", "milan", "milano", "venedig", "venice", "warschau", "warsaw",
@@ -44,6 +44,10 @@ var foreignPlaces = setOf(
 	"basel", "bern", "genf", "geneva", "genève", "geneve", "salzburg", "innsbruck", "graz", "linz", "strassburg", "strasbourg",
 	"luxemburg", "luxembourg", "krakau", "kraków", "moskau", "moscow", "istanbul", "athen", "athens", "new york",
 )
+
+// foreignWithCountry are the names of well-known places abroad that a German
+// place has too: abroad only beside their country ("Krakow, Poland").
+var foreignWithCountry = setOf("krakow")
 
 // abroadFold is the fold foreignPlaces are compared by: lower case, ß as ss,
 // each run of other characters one space, and every mark kept.
@@ -54,7 +58,7 @@ func abroadFold(text string) string {
 
 // foreignCountry is a text that ends in the name of a neighbour country, or
 // of another the well-known places (foreignPlaces) lie in.
-var foreignCountry = regexp.MustCompile(`(?i)^(.+?)[\s,(]+(österreich|oesterreich|austria|schweiz|switzerland|suisse|svizzera|frankreich|france|belgien|belgium|niederlande|netherlands|holland|luxemburg|luxembourg|dänemark|daenemark|denmark|polen|poland|tschechien|czechia|czech republic|italien|italy|italia|spanien|spain|portugal|ungarn|hungary|schweden|sweden|norwegen|norway|finnland|finland|griechenland|greece|russland|russia|türkei|tuerkei|turkey|england|großbritannien|grossbritannien|united kingdom|uk|usa)[).\s]*$`)
+var foreignCountry = regexp.MustCompile(`(?i)^(.+?)[\s,(]+(?:the\s+)?(österreich|oesterreich|austria|schweiz|switzerland|suisse|svizzera|frankreich|france|belgien|belgium|niederlande|netherlands|holland|luxemburg|luxembourg|dänemark|daenemark|denmark|polen|poland|tschechien|czechia|czech republic|italien|italy|italia|spanien|spain|portugal|ungarn|hungary|schweden|sweden|norwegen|norway|finnland|finland|griechenland|greece|russland|russia|türkei|tuerkei|turkey|england|great britain|großbritannien|grossbritannien|united kingdom|uk|usa)[).\s]*$`)
 
 // NamesAbroad reports whether the text, as it was asked, is the name of a
 // well-known place abroad (foreignPlaces), alone or with its country ("Wien,
@@ -67,7 +71,11 @@ func NamesAbroad(text string) bool {
 		return true
 	}
 	m := foreignCountry.FindStringSubmatch(text)
-	return m != nil && foreignPlaces[abroadFold(m[1])]
+	if m == nil {
+		return false
+	}
+	name := abroadFold(m[1])
+	return foreignPlaces[name] || foreignWithCountry[name]
 }
 
 // located is a candidate row with a point.

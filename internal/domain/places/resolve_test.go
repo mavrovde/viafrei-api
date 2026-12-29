@@ -65,7 +65,8 @@ func TestResolveAForeignTownIsOutsideGermany(t *testing.T) {
 // without; a German name that ends in a country's stays a German name.
 func TestAPlaceAbroadIsNoGermanPlace(t *testing.T) {
 	near := []GazetteerRow{row("g1", "city", "Wienhausen", 52.58, 10.19, 4000, "bkg_gvisys", 0.6)}
-	for _, q := range []string{"Wien", "Wien, Österreich", "Vienna (Austria)", " Zürich ", "Zuerich, Schweiz", "Zürich Switzerland", "Zu\u0308rich", "zurich", "BRÜSSEL", "Bruessel", "Genève", "Kraków", "Prag", "Rom", "Basel"} {
+	for _, q := range []string{"Wien", "Wien, Österreich", "Vienna (Austria)", " Zürich ", "Zuerich, Schweiz", "Zürich Switzerland", "Zu\u0308rich", "zurich", "BRÜSSEL", "Bruessel", "Genève", "Kraków", "Prag", "Rom", "Basel",
+		"Krakow, Poland", "Krakow, Polen", "krakow (Poland)", "Amsterdam, The Netherlands", "Amsterdam the Netherlands", "London, Great Britain", "London, the United Kingdom"} {
 		f := &fakeReads{cands: map[string][]GazetteerRow{FoldQuery(q): near, FoldQuery(strings.TrimSpace(q)): near}}
 		if r, err := resolveWith(f, q, "de"); err != nil || r.Kind != ResolvedNone || r.Reason != "outside_germany" {
 			t.Errorf("%q: got %+v %v", q, r, err)
@@ -74,7 +75,7 @@ func TestAPlaceAbroadIsNoGermanPlace(t *testing.T) {
 			t.Errorf("%q is not said to be abroad", q)
 		}
 	}
-	for _, q := range []string{"Präg", "Pra\u0308g", "Präg, Österreich", "Rom, Deutschland", "Rom Germany", "Salzburg, Germany", "Salzburg, Rheinland-Pfalz", "Krakow", "Gemeinde Rom", "Wienhausen", "Wiener Platz", "Zürichstraße", "Neustadt", "Klein Österreich", "Polen", "Österreich", ""} {
+	for _, q := range []string{"Präg", "Pra\u0308g", "Präg, Österreich", "Rom, Deutschland", "Rom Germany", "Salzburg, Germany", "Salzburg, Rheinland-Pfalz", "Krakow", "Krakow, Deutschland", "Krakow am See", "Krakow am See, Polen", "The Netherlands", "Great Britain", "Gemeinde Rom", "Wienhausen", "Wiener Platz", "Zürichstraße", "Neustadt", "Klein Österreich", "Polen", "Österreich", ""} {
 		if NamesAbroad(q) {
 			t.Errorf("%q is said to be abroad", q)
 		}

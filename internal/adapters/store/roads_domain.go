@@ -151,16 +151,25 @@ var sameWorks = `(abs(extract(epoch from w.valid_from - l.valid_from)) <= 86400 
 // folded: no situation ever stands for more than one work, and no title or
 // period of a second is lost. stricter is whether the work's severity ($6,
 // mildest first) is above the situation's: the stricter of the two is shown.
-var domainTwins = `select p.work, p.family, p.twin, p.twin_family, p.stricter from (
+var domainTwins = twinsBy(`coalesce(array_position($6::text[], w.severity), 0) > coalesce(array_position($6::text[], l.severity), 0)`,
+	`length(`+streetKey("w.place_text")+`) >= 7
+    and strpos(`+streetWords(twinWordsOf)+`, `+streetKey("w.place_text")+`) > 0`)
+
+// twinsBy is the rule of domainTwins over the relations works and listed, for
+// every list that tells a work and another publisher's situation as one:
+// stricter as an expression, and onStreet, how the two are known to lie on
+// one street or road.
+func twinsBy(stricter, onStreet string) string {
+	return `select p.work, p.family, p.twin, p.twin_family, p.stricter from (
   select d.work, d.family, d.twin, d.twin_family, d.stricter, count(*) over (partition by d.twin) works from (
   select distinct on (w.event_id) w.event_id work, w.source_ref family, l.event_id twin, l.source_ref twin_family,
-         coalesce(array_position($6::text[], w.severity), 0) > coalesce(array_position($6::text[], l.severity), 0) stricter
+         ` + stricter + ` stricter
   from works w
   join listed l on l.event_kind in ('roadworks', 'closure', 'restriction')
    and ` + twinBox + ` and st_dwithin(l.location::geography, w.reach::geography, ` + twinDistanceM + `)
    and (l.valid_to is null or l.valid_to > w.valid_from) and (w.valid_to is null or w.valid_to > l.valid_from)
-  where length(` + streetKey("w.place_text") + `) >= 7
-    and strpos(` + streetWords(twinWordsOf) + `, ` + streetKey("w.place_text") + `) > 0
+  where ` + onStreet + `
     and (` + sameBridge + ` or ` + sameWorks + `)
   order by w.event_id, st_distance(l.location::geography, w.reach::geography), l.event_id) d) p
   where p.works = 1`
+}

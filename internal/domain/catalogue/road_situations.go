@@ -75,6 +75,11 @@ type RoadSituationRow struct {
 	// The Gemeinde nearest its point within roads.situations_place_max_m,
 	// its stored page slug; nil without one.
 	GemAGS, GemName, GemSlug *string
+	// WorkKind is the kind of a city's or a Land's own roadwork
+	// (WithRoadWorks), which has no record type; empty for a message.
+	WorkKind string
+	// Twin is the message that tells the same roadwork; nil without one.
+	Twin *RoadTwin
 }
 
 // The groups a road page shows a reading in (the platform's groupOf).

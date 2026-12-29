@@ -9,9 +9,9 @@ package store
 // traffic (opendata_roadworks_live); the same conditions are the predicates
 // of the stores' partial GiST indexes, which the radius test uses. The
 // families' rules (contract_source_rules: excluded, audience, display) are
-// applied as on every situation. Neither store holds a road reference a
-// road's answer could ask by, and the platform reads them by a point alone,
-// so only the list around a position (situationsNear) reads them. The city
+// applied as on every situation. The list around a
+// position (situationsNear) reads them by their point; a road's page reads
+// the portals' by the road number some of them give (road_works.go). The city
 // roadworks the platform keeps in domains.road_works are read beside
 // them by the same rules (domainWorksNear, roads_domain.go).
 

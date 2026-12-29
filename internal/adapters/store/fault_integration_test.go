@@ -374,7 +374,7 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"RoadHeld": func(ctx context.Context, s *store.Store) error {
-			_, _, err := s.RoadHeld(ctx, catalogue.RoadPage{Key: "B51"}, every)
+			_, _, err := s.RoadHeld(ctx, catalogue.RoadPage{Key: "B51"}, every, every)
 			return err
 		},
 		"FormerPlace": func(ctx context.Context, s *store.Store) error {
@@ -423,6 +423,14 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		},
 		"RoadSituations": func(ctx context.Context, s *store.Store) error {
 			_, err := s.RoadSituations(ctx, catalogue.RoadPage{Key: "B1"}, every, time.Now(), 40)
+			return err
+		},
+		"RoadWorks": func(ctx context.Context, s *store.Store) error {
+			_, err := s.RoadWorks(ctx, catalogue.RoadPage{Key: "B1"}, every, every, time.Now())
+			return err
+		},
+		"RoadWorkCounts": func(ctx context.Context, s *store.Store) error {
+			_, err := s.RoadWorkCounts(ctx, catalogue.RoadPage{Key: "B1"}, every)
 			return err
 		},
 		"MotorwayFuel": func(ctx context.Context, s *store.Store) error {

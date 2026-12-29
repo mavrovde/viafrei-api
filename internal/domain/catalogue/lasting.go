@@ -98,6 +98,9 @@ type RoadMessage struct {
 	AGS, Town, TownSlug *string
 	Lat, Lon            *float64
 	Motorways           []RoadMotorway
+	// WorkKind is the kind of a city's or a Land's own roadworks, which have
+	// no record type; empty for messages.
+	WorkKind string
 }
 
 // Slug is the road page the messages are on, by their source's Land; false

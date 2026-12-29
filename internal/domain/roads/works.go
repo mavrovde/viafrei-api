@@ -203,6 +203,27 @@ func (s *Situation) CleanCityWork(place *string) {
 	}
 }
 
+// WorkWords is what a city roadwork says on the page of a road, cleaned as
+// everywhere (CleanCityWork): its place, and its title before its description.
+// Some publishers open the description with the title, whole or cut short; it
+// is then not said twice.
+func WorkWords(title string, description, place *string) (placeText, detail *string) {
+	s := Situation{ID: cityWorksEvent, Headline: title, Description: description}
+	s.CleanCityWork(place)
+	words := s.Headline
+	if s.Description != nil {
+		if d := *s.Description; strings.HasPrefix(d, strings.TrimSpace(strings.TrimSuffix(words, "…"))) {
+			words = d
+		} else {
+			words += " · " + d
+		}
+	}
+	if words == "" {
+		return s.PlaceText, nil
+	}
+	return s.PlaceText, &words
+}
+
 // unnamed is a title or a description up to the first word that labels a
 // client, a firm or a contact, or a telephone number, without an e-mail
 // address. A web address stays whole, whatever its words. A text that holds

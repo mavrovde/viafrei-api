@@ -17,11 +17,18 @@ type Pages interface {
 	// RoadSituations returns the readings on the road page p of families
 	// at at, limit + 1 at most, newest first.
 	RoadSituations(ctx context.Context, p catalogue.RoadPage, families []string, at time.Time, limit int) ([]catalogue.RoadSituationRow, error)
+	// RoadWorks returns the open city roadworks of families on the road page p
+	// at at, the latest start first, each with the message of the families
+	// messages that tells it too.
+	RoadWorks(ctx context.Context, p catalogue.RoadPage, families, messages []string, at time.Time) ([]catalogue.RoadSituationRow, error)
+	// RoadWorkCounts sums up the city roadworks of families on the road page
+	// p, open or ended, by source and kind.
+	RoadWorkCounts(ctx context.Context, p catalogue.RoadPage, families []string) ([]catalogue.RoadMessage, error)
 	// RoadHeld tells whether the road of p exists, as far as the
-	// location-code list, the stored messages and the city roadworks of
-	// families know it, and whether that list is loaded, without which it
-	// cannot be told.
-	RoadHeld(ctx context.Context, p catalogue.RoadPage, families []string) (held, loaded bool, err error)
+	// location-code list, the stored messages of families and the city
+	// roadworks of works know it, and whether that list is loaded, without
+	// which it cannot be told.
+	RoadHeld(ctx context.Context, p catalogue.RoadPage, families, works []string) (held, loaded bool, err error)
 	// LastingRoads returns the road pages that hold something lasting, as
 	// the families decide it for every key; catalogue.ErrNotComputed while
 	// it is not known yet.

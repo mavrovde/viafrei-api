@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // roadSituationsRead is the road page read of pagesFake: what it returns
@@ -26,10 +27,17 @@ type roadSituationsRead struct {
 	heldErr          error
 	unheld, unloaded bool
 	heldAsked        []catalogue.RoadPage
+	heldWorks        []string
+	// works are the city roadworks on the road and counts what they sum up
+	// to; worksOf and messagesOf the families they were asked of.
+	works               []catalogue.RoadSituationRow
+	counts              []catalogue.RoadMessage
+	worksErr            error
+	worksOf, messagesOf []string
 }
 
-func (f *pagesFake) RoadHeld(_ context.Context, p catalogue.RoadPage, _ []string) (held, loaded bool, err error) {
-	f.heldAsked = append(f.heldAsked, p)
+func (f *pagesFake) RoadHeld(_ context.Context, p catalogue.RoadPage, _, works []string) (held, loaded bool, err error) {
+	f.heldAsked, f.heldWorks = append(f.heldAsked, p), works
 	return !f.unheld, !f.unloaded, f.heldErr
 }
 
@@ -37,6 +45,16 @@ func (f *pagesFake) RoadSituations(_ context.Context, p catalogue.RoadPage, fami
 	f.rsRoad, f.rsFeeds, f.rsAt, f.rsLimit = p, families, at, limit
 	f.rsReads++
 	return slices.Clone(f.rsRows), f.rsErr
+}
+
+func (f *pagesFake) RoadWorks(_ context.Context, _ catalogue.RoadPage, families, messages []string, _ time.Time) ([]catalogue.RoadSituationRow, error) {
+	f.worksOf, f.messagesOf = families, messages
+	return slices.Clone(f.works), f.worksErr
+}
+
+func (f *pagesFake) RoadWorkCounts(_ context.Context, _ catalogue.RoadPage, families []string) ([]catalogue.RoadMessage, error) {
+	f.worksOf = families
+	return f.counts, f.worksErr
 }
 
 func rsService(reg []access.Terms) (*features.Service, *pagesFake) {
@@ -130,5 +148,88 @@ func TestRoadSituationsRefusals(t *testing.T) {
 	f.rsErr, f.regErr = nil, boom
 	if _, err := s.RoadSituations(ctx, k, catalogue.RoadPage{Key: "B10"}, 40); !errors.Is(err, boom) {
 		t.Errorf("register: %v", err)
+	}
+}
+
+// worksRegister is rsRegister with two sources of city roadworks, one of them
+// for consumers alone.
+var worksRegister = append(slices.Clone(rsRegister),
+	access.Terms{Family: "land_works", Domain: "roads", UseClasses: all, Version: "v1", Rows: []string{access.RowsCityWorks}},
+	access.Terms{Family: "town_works", Domain: "roads", UseClasses: []access.UseClass{"consumer"}, Version: "v1", Rows: []string{access.RowsCityWorks}})
+
+// A city roadwork on the road is among its readings, by its own kind and with
+// its own credit, in the order of the starts, also in a Land none of whose
+// messages the road pages read; the bound holds for both together. One a
+// listed message tells already is not listed again, and stays credited.
+func TestRoadSituationsListTheCityRoadworks(t *testing.T) {
+	ctx := context.Background()
+	s, f := rsService(worksRegister)
+	works, detail := "constructionWorks", "Leitungsarbeiten"
+	at := func(h int) *time.Time { v := now.Add(time.Duration(h) * time.Hour); return &v }
+	f.rsRows = []catalogue.RoadSituationRow{{Family: "traffic_bw", PublicationID: "m1", EventType: &works, InForce: true, Fresh: true, Start: at(-1)}, {Family: "traffic_bw", PublicationID: "m2", EventType: &works, Start: at(-9)}}
+	f.works = []catalogue.RoadSituationRow{
+		{Family: "land_works", PublicationID: "w1", WorkKind: "roadworks", DetailText: &detail, Closes: true, InForce: true, Fresh: true, Start: at(-3)},
+		{Family: "town_works", PublicationID: "w2", WorkKind: "roadworks", InForce: true, Fresh: true, Start: at(-2), Twin: &catalogue.RoadTwin{Family: "traffic_bw", PublicationID: "m1"}},
+	}
+	k := key("consumer", []access.Scope{"roads"}, "traffic_bw", "roadworks_bayern", "bkg_gvisys", "land_works", "town_works")
+	a, err := s.RoadSituations(ctx, k, catalogue.RoadPage{Key: "B10"}, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, i := range a.Items {
+		got = append(got, i.PublicationID+" "+i.Kind)
+	}
+	if !slices.Equal(got, []string{"m1 roadworks", "w1 roadworks", "m2 roadworks"}) || a.More || a.Meta.Partial {
+		t.Errorf("items %v more %v partial %v", got, a.More, a.Meta.Partial)
+	}
+	if i := a.Items[1]; i.Group != catalogue.RoadGroupNow || !i.Closes || i.EventType != nil || *i.DetailText != detail {
+		t.Errorf("the roadwork %+v", i)
+	}
+	if !slices.Equal(names(a.Meta.Families), []string{"land_works", "town_works", "traffic_bw"}) {
+		t.Errorf("credits %v", names(a.Meta.Families))
+	}
+	if !slices.Equal(f.worksOf, []string{"land_works", "town_works"}) || !slices.Equal(f.messagesOf, []string{"roadworks_bayern", "traffic_bw"}) {
+		t.Errorf("asked of %v beside %v", f.worksOf, f.messagesOf)
+	}
+	if a, err := s.RoadSituations(ctx, k, catalogue.RoadPage{Key: "B10"}, 2); err != nil || !a.More || len(a.Items) != 2 || a.Items[1].PublicationID != "w1" {
+		t.Errorf("bound: %v %+v", err, a)
+	}
+	// Schleswig-Holstein: no message family of this register.
+	f.rsReads, f.works = 0, f.works[:1]
+	a, err = s.RoadSituations(ctx, key("commercial", []access.Scope{"roads"}, "traffic_bw", "bkg_gvisys", "land_works", "town_works"), catalogue.RoadPage{Key: "L246", Land: "01"}, 5)
+	if err != nil || f.rsReads != 0 || len(a.Items) != 1 || !a.Meta.Partial || !slices.Equal(f.worksOf, []string{"land_works"}) {
+		t.Errorf("a Land without messages: %v %+v, asked of %v", err, a, f.worksOf)
+	}
+	f.worksErr = errStore
+	if _, err := s.RoadSituations(ctx, k, catalogue.RoadPage{Key: "B10"}, 5); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
+	}
+}
+
+// The city roadworks are among what is stored on a road, by their own kind and
+// credited; a road only they name exists without another read, and one nothing
+// names is asked for among them too.
+func TestRoadFactsCountTheCityRoadworks(t *testing.T) {
+	ctx := context.Background()
+	reg := append(slices.Clone(lastingRegister), worksRegister[len(rsRegister):]...)
+	s, f := lastingService(reg)
+	f.noRoad, f.counts = true, []catalogue.RoadMessage{{Family: "land_works", WorkKind: "roadworks", Total: 2, First: now, Last: now}}
+	k := key("consumer", []access.Scope{"roads"}, "bast_lcl", "bkg_gvisys", "land_works", "town_works")
+	road := catalogue.RoadPage{Key: "L246", Land: "01"}
+	a, err := s.RoadFacts(ctx, k, road)
+	if err != nil || !slices.Equal(a.Kinds, []features.RoadMessageKind{{Kind: "roadworks", Total: 2}}) || len(a.Facts.Messages) != 1 || len(f.heldAsked) != 0 {
+		t.Fatalf("%v %+v, asked %v", err, a, f.heldAsked)
+	}
+	if !slices.Equal(names(a.Meta.Families), []string{"bast_lcl", "bkg_gvisys", "land_works"}) || !slices.Equal(f.worksOf, []string{"land_works", "town_works"}) {
+		t.Errorf("credits %v, asked of %v", names(a.Meta.Families), f.worksOf)
+	}
+	f.counts, f.unheld = nil, true
+	if _, err := s.RoadFacts(ctx, k, road); !errors.Is(err, roads.ErrUnknownRoad) || !slices.Equal(f.heldWorks, []string{"land_works", "town_works"}) {
+		t.Errorf("nothing names it: %v, asked of %v", err, f.heldWorks)
+	}
+	f.worksErr = errStore
+	if _, err := s.RoadFacts(ctx, k, road); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
 	}
 }

@@ -51,7 +51,7 @@ func TestARoadIsHeldByTheListOrByAMessage(t *testing.T) {
 	families := []string{"roadworks_nlstbv"}
 	ask := func(key, land string, held bool) {
 		t.Helper()
-		got, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: key, Land: land}, families)
+		got, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: key, Land: land}, families, nil)
 		if err != nil || !loaded || got != held {
 			t.Errorf("%s in %q: held %v loaded %v, %v; want %v", key, land, got, loaded, err, held)
 		}
@@ -67,7 +67,7 @@ func TestARoadIsHeldByTheListOrByAMessage(t *testing.T) {
 	families = []string{"another"}
 	ask("B9903", "", false)
 	ownerExec(t, pdb, `delete from public.tmc_locations`)
-	if held, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: "B9901"}, []string{"x"}); err != nil || held || loaded {
+	if held, loaded, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: "B9901"}, []string{"x"}, nil); err != nil || held || loaded {
 		t.Errorf("no list: held %v loaded %v %v", held, loaded, err)
 	}
 }
@@ -102,7 +102,7 @@ func TestARoadIsHeldByACityRoadwork(t *testing.T) {
 		{"L9915", "01", "vfw_works", false},
 		{"L9916", "01", "vfw_works", false},
 	} {
-		if held, _, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: c.key, Land: c.land}, []string{c.family}); err != nil || held != c.held {
+		if held, _, err := st.RoadHeld(bounded(t), catalogue.RoadPage{Key: c.key, Land: c.land}, nil, []string{c.family}); err != nil || held != c.held {
 			t.Errorf("%s in %q of %s: held %v %v, want %v", c.key, c.land, c.family, held, err, c.held)
 		}
 	}

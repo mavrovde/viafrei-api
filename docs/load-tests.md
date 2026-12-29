@@ -1,7 +1,7 @@
 # Load and fault tests
 
-Soak, stress, spike and fault-injection runs (TST-007; the
-[Performance Test Plan](https://github.com/mavrovde/viafrei-api/wiki/Performance-Test-Plan))
+Soak, stress, spike and fault-injection runs (TST-007 of the
+[test strategy](https://github.com/mavrovde/viafrei-api/wiki/Spec-Test-Strategy))
 run on the test stack only: the Compose stack of this repository, started by
 the job that runs them, on the loopback. They never reach a deployment.
 

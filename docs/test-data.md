@@ -4,8 +4,8 @@ The generated fixtures are synthetic. They come from the seeded generator in
 [`internal/fixtures`](../internal/fixtures), run by `cmd/fixturegen`. Some
 tests also hold a few pieces of other publishers' material;
 [NOTICE](../NOTICE) lists them. The
-design and the rules are on the wiki page
-[Test Data Management](https://github.com/mavrovde/viafrei-api/wiki/Test-Data-Management)
+rules are in the
+[test strategy](https://github.com/mavrovde/viafrei-api/wiki/Spec-Test-Strategy)
 (TST-009, TST-014).
 
 ```sh

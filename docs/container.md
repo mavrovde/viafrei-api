@@ -1,7 +1,5 @@
 # Container image and local stack
 
-The design and its reasons are on the wiki page
-[Container and Deployment](https://github.com/mavrovde/viafrei-api/wiki/Container-and-Deployment).
 This page shows how to use the image.
 
 ## The image

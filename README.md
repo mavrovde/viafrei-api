@@ -114,7 +114,7 @@ The guide is published with every release at [mavrovde.github.io/viafrei-api](ht
 | operators | [configuration](docs/configuration.md) · [container](docs/container.md) · [keys and the licence gate](docs/access-keys.md) · [performance and caching](docs/performance.md) |
 | contributors | [coverage and mutation tests](docs/coverage.md) · [contract conformance](docs/contract-conformance.md) · [examples](docs/examples.md) · [test data](docs/test-data.md) · [requirement report](docs/requirements.md) · [load tests](docs/load-tests.md) · [security checks](docs/security-checks.md) · [accessibility](docs/accessibility.md) · [MCP parity](docs/parity.md) · [SQL plans](docs/perf/sql-plans.md) |
 
-The [wiki](https://github.com/mavrovde/viafrei-api/wiki) holds the design: the [technical specification](https://github.com/mavrovde/viafrei-api/wiki/Technical-Specification) with its numbered requirements, the [architecture](https://github.com/mavrovde/viafrei-api/wiki/Architecture-Overview), the [decisions](https://github.com/mavrovde/viafrei-api/wiki/Spec-Architecture-Decisions), the [testing strategy](https://github.com/mavrovde/viafrei-api/wiki/Testing-Strategy) and the [roadmap](https://github.com/mavrovde/viafrei-api/wiki/Roadmap).
+The [wiki](https://github.com/mavrovde/viafrei-api/wiki) holds the design, written before the code: the [technical specification](https://github.com/mavrovde/viafrei-api/wiki/Technical-Specification) with its numbered requirements, the [architecture](https://github.com/mavrovde/viafrei-api/wiki/Architecture-Overview), the [decisions](https://github.com/mavrovde/viafrei-api/wiki/Spec-Architecture-Decisions) and the [test strategy](https://github.com/mavrovde/viafrei-api/wiki/Spec-Test-Strategy).
 
 ## Data and attribution
 

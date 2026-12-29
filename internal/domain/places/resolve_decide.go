@@ -49,6 +49,13 @@ type Resolution struct {
 	// Suggestions are, for a text that names nothing here, the places of the
 	// names nearest it: never the answer.
 	Suggestions []Option
+	// LandName and Kreis are where a municipality lies, so one named like a
+	// better-known place elsewhere is told from it: its Land in the language
+	// asked and its Kreis in German (KreisOf); nil when not known.
+	// KreisFamily is the family that named the Kreis, empty when none did.
+	LandName    *string
+	Kreis       *string
+	KreisFamily string
 	// names are the names of the row a point is, and similar is set when the
 	// text is none of the names of what is given (naming.go).
 	names   rowNaming

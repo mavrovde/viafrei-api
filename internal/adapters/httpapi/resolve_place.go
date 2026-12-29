@@ -39,6 +39,8 @@ type ResolvedPlace struct {
 	Kind         string                `json:"kind" doc:"The kind of the place."`
 	Location     Position              `json:"location"`
 	DistrictCode *string               `json:"districtCode" nullable:"true" doc:"The municipality key (AGS) of a town; null for any other place."`
+	State        *string               `json:"state" nullable:"true" doc:"The Land a town lies in, in the request's language; null for any other place. With kreis it tells a town from a better-known place of the same name elsewhere (Rom in Mecklenburg-Vorpommern)."`
+	Kreis        *string               `json:"kreis" nullable:"true" doc:"The Kreis a town lies in, in German, as listPlaces states it; null for any other place."`
 	Alternatives []ResolvedAlternative `json:"alternatives" doc:"The other places of the same name the label names; empty when none."`
 }
 
@@ -109,7 +111,8 @@ func resolvePlaceEnvelope(s *server, ctx context.Context, a features.ResolveAnsw
 		return env
 	}
 	p := &ResolvedPlace{Name: places.ChosenName(r, a.Lang), Label: r.Label, Kind: places.ResolvedKind(r.PlaceKind, r.Via, r.AGS),
-		Location: position(geo.Point{Lat: r.Lat, Lon: r.Lon}), Alternatives: []ResolvedAlternative{}}
+		Location: position(geo.Point{Lat: r.Lat, Lon: r.Lon}), Alternatives: []ResolvedAlternative{},
+		State: r.LandName, Kreis: r.Kreis}
 	if r.AGS != "" {
 		p.DistrictCode = &r.AGS
 	}

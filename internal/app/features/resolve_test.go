@@ -127,7 +127,7 @@ func TestResolvePlaceRefusals(t *testing.T) {
 
 // A suggestion shows a place as the answer does: its families are credited,
 // and one the key may not read is refused.
-func TestResolvePlaceCreditsItsSuggestions(t *testing.T) {
+func TestResolvePlaceCreditsItsSuggestionsAndTheKreis(t *testing.T) {
 	k := key("commercial", []access.Scope{"places"}, "f1", "t1")
 	near := town("f1")
 	near[0].Score = 0.6
@@ -138,5 +138,14 @@ func TestResolvePlaceCreditsItsSuggestions(t *testing.T) {
 	near[0].SourceID = "zz"
 	if _, err := resolveService(&resolveFake{rows: near}).ResolvePlace(context.Background(), k, "Lindow"); !errors.Is(err, features.ErrGateViolation) {
 		t.Errorf("a suggestion of a family the key may not read: %v", err)
+	}
+	code := "09776116"
+	keyed := town("f1")
+	keyed[0].AdminCode = &code
+	f := &resolveFake{fake: &fake{}, rows: keyed, kreise: map[string]string{"09776": "Lindau (Bodensee)"}}
+	f.reg = append(registerOf("places"), access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"})
+	a, err = resolveService(f).ResolvePlace(context.Background(), key("commercial", []access.Scope{"places"}, "f1", places.KreisFamily), "Lindau")
+	if err != nil || a.Resolution.Kreis == nil || !slices.Contains(names(a.Meta.Families), places.KreisFamily) {
+		t.Fatalf("the Kreis's credit: %+v %v", a, err)
 	}
 }

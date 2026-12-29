@@ -54,8 +54,10 @@ func TestResolvePlaceAnswer(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/places/resolve?q=Sylt", bearer), 404, "feature-disabled")
 }
 
-// Where no one place is given, the near ones stand apart as suggestions.
-func TestResolvePlaceSuggests(t *testing.T) {
+// Where no one place is given, the near ones stand apart as suggestions; a
+// town says its Land and Kreis.
+func TestResolvePlaceSuggestsAndSaysWhereATownLies(t *testing.T) {
+	land, kreis := "Mecklenburg-Vorpommern", "Kreis Ludwigslust-Parchim"
 	f := &fakeFeatures{resolved: features.ResolveAnswer{Lang: "de", Resolution: places.Resolution{Kind: places.ResolvedNone, Reason: "not_found",
 		Suggestions: []places.Option{{Label: "Wienhausen", Kind: "city", Lat: 52.5, Lon: 10.1, AGS: "03351024"}, {Label: "Wiener Platz", Kind: "stop", Lat: 1, Lon: 2}}}}}
 	h := featureHandler(t, config.Defaults(), f, nil)
@@ -69,6 +71,12 @@ func TestResolvePlaceSuggests(t *testing.T) {
 	at, _ := town["location"].(map[string]any)
 	if town["name"] != "Wienhausen" || town["kind"] != "municipality" || town["districtCode"] != "03351024" || at["lat"] != 52.5 || at["lon"] != 10.1 || stop["kind"] != "stop" || stop["districtCode"] != nil {
 		t.Errorf("suggestions %v", all)
+	}
+	f.resolved.Resolution = places.Resolution{Kind: places.ResolvedPoint, Label: "Rom", PlaceKind: "city", AGS: "13076120", LandName: &land, Kreis: &kreis}
+	body = decode(t, do(t, h, http.MethodGet, "/v1/places/resolve?q=Rom", bearer))
+	data, _ := body["data"].(map[string]any)
+	if none, _ := meta(t, body)["suggestions"].([]any); data["state"] != land || data["kreis"] != kreis || none == nil || len(none) != 0 {
+		t.Errorf("a town: %v", body)
 	}
 }
 

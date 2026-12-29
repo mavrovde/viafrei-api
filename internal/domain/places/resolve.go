@@ -25,7 +25,7 @@ func Resolve(ctx context.Context, reads ResolveReads, text, lang string) (Resolu
 	if err != nil {
 		return Resolution{}, err
 	}
-	return r.answered(asked, lang), nil
+	return rv.placed(r.answered(asked, lang))
 }
 
 var exonymByFold = func() map[string]string {
@@ -521,6 +521,32 @@ func (rv *resolver) resolveMainStation(query string) (*Resolution, error) {
 	}
 	// Every row scores 1 now, so the judgement is never empty.
 	return &judgeCandidates(main, query, rv.lang, nil, nil).res, nil
+}
+
+// placed is an answer with where its municipality lies: the Land its key
+// names and its Kreis.
+func (rv *resolver) placed(r Resolution) (Resolution, error) {
+	if r.Kind != ResolvedPoint || r.PlaceKind != "city" || !eightDigits.MatchString(r.AGS) {
+		return r, nil
+	}
+	if l, ok := LandOf(r.AGS); ok {
+		r.LandName = sp(l.Name)
+		if langIdx(rv.lang) == 1 {
+			r.LandName = sp(l.NameEn)
+		}
+	}
+	names := map[string]string{}
+	key := KreisKey("municipality", &r.AGS)
+	if key != nil {
+		var err error
+		if names, err = rv.reads.KreisNames(rv.ctx, []string{*key}); err != nil {
+			return Resolution{}, err
+		}
+	}
+	if r.Kreis = KreisOf("municipality", &r.AGS, names); r.Kreis != nil && key != nil {
+		r.KreisFamily = KreisFamily
+	}
+	return r, nil
 }
 
 // ChosenName is a point's label without the namesakes it names after it

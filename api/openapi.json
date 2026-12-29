@@ -21909,6 +21909,13 @@
                 "description": "The kind of the place.",
                 "type": "string"
               },
+              "kreis": {
+                "description": "The Kreis a town lies in, in German, as listPlaces states it; null for any other place.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "label": {
                 "description": "What the answer says of the place, with its kind and the alternatives where the name is shared.",
                 "type": "string"
@@ -21919,6 +21926,13 @@
               "name": {
                 "description": "The place's name: the label without the other places of the same name.",
                 "type": "string"
+              },
+              "state": {
+                "description": "The Land a town lies in, in the request's language; null for any other place. With kreis it tells a town from a better-known place of the same name elsewhere (Rom in Mecklenburg-Vorpommern).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -21927,6 +21941,8 @@
               "kind",
               "location",
               "districtCode",
+              "state",
+              "kreis",
               "alternatives"
             ],
             "type": [

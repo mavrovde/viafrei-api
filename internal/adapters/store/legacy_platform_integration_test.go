@@ -2211,8 +2211,7 @@ cross join lateral (` + site + `) b`
   limit $3`
 	legacyReads["api_place_kreis_names"] = `  select g.admin_code, g.name
     from gazetteer_places g
-   where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'district' and g.admin_code = any($1::text[])
-   and g.source_id = any($2::text[])`
+   where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'district' and g.admin_code is not null`
 	legacyReads["api_place_lands_near"] = `  select p.i::int as i,
          coalesce(
            (select left(o.part_of, 2)

@@ -109,6 +109,11 @@ func TestEveryNameOfTheGazetteerIsAnsweredWithItsBearer(t *testing.T) {
 			got, err := Resolve(context.Background(), g, q, "de")
 			if err != nil || got.Kind != ResolvedPoint || got.Label != r.Name || len(got.Suggestions) != 0 {
 				t.Errorf("%q: %+v %v, want %s", q, got, err, r.Name)
+				continue
+			}
+			land, _ := LandOf(*r.AdminCode)
+			if got.LandName == nil || *got.LandName != land.Name {
+				t.Errorf("%q: Land %v, want %s", q, got.LandName, land.Name)
 			}
 		}
 	}
@@ -223,6 +228,34 @@ func TestACountryBehindASpaceOrAloneIsAskedLast(t *testing.T) {
 	}
 	if got, err := Resolve(context.Background(), g, "Rom BRD", "de"); err != nil || got.Label != "Rom" {
 		t.Errorf("the short form: %+v %v", got, err)
+	}
+}
+
+// A town says where it lies, so one named like a better-known place is told
+// from it.
+func TestATownSaysItsLandAndKreis(t *testing.T) {
+	rom := func(code string) *fakeReads {
+		return &fakeReads{cands: map[string][]GazetteerRow{"rom": {withAdmin(row("r", "city", "Rom", 53.4, 12, 792, "bkg_gvisys", 1), code)}},
+			kreise: map[string]string{"13076": "Ludwigslust-Parchim"}}
+	}
+	for _, c := range []struct{ code, lang, land, kreis, family string }{
+		{"13076120", "de", "Mecklenburg-Vorpommern", "Kreis Ludwigslust-Parchim", KreisFamily},
+		{"13076120", "en", "Mecklenburg-Western Pomerania", "Kreis Ludwigslust-Parchim", KreisFamily},
+		{"13099120", "de", "Mecklenburg-Vorpommern", "", ""},
+		{"13003000", "de", "Mecklenburg-Vorpommern", "kreisfreie Stadt", ""},
+	} {
+		r, err := resolveWith(rom(c.code), "Rom", c.lang)
+		if err != nil || r.LandName == nil || *r.LandName != c.land || r.KreisFamily != c.family {
+			t.Fatalf("%+v: %+v %v", c, r, err)
+		}
+		if got := r.Kreis; c.kreis == "" && got != nil || c.kreis != "" && (got == nil || *got != c.kreis) {
+			t.Errorf("%+v: Kreis %v", c, got)
+		}
+	}
+	f := rom("13076120")
+	f.fail = map[string]bool{"kreise": true}
+	if _, err := resolveWith(f, "Rom", "de"); err == nil {
+		t.Error("the Kreis read failing: no error")
 	}
 }
 

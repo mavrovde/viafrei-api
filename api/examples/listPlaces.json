@@ -25,7 +25,8 @@
         },
         "sourceFamily": "geonames",
         "districtCode": "01",
-        "ags": "01"
+        "ags": "01",
+        "match": "exact"
       }
     ],
     "meta": {
@@ -77,8 +78,7 @@
         "q": "Matfienland",
         "kind": null,
         "radiusM": null
-      },
-      "namesAbroad": false
+      }
     },
     "links": {
       "self": "https://api.viafrei.de/v1/places"

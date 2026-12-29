@@ -23,6 +23,8 @@
         "lon": 7.01625
       },
       "districtCode": "01",
+      "state": null,
+      "kreis": null,
       "alternatives": []
     },
     "meta": {
@@ -66,7 +68,8 @@
           "detail": "A source family that could answer was withheld under the key's licence terms."
         }
       ],
-      "unresolved": null
+      "unresolved": null,
+      "suggestions": []
     },
     "links": {
       "self": "https://api.viafrei.de/v1/places/resolve"

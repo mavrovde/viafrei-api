@@ -54466,7 +54466,8 @@
                           },
                           "sourceFamily": "geonames",
                           "districtCode": "01",
-                          "ags": "01"
+                          "ags": "01",
+                          "match": "exact"
                         }
                       ],
                       "meta": {
@@ -54518,8 +54519,7 @@
                           "q": "Matfienland",
                           "kind": null,
                           "radiusM": null
-                        },
-                        "namesAbroad": false
+                        }
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/places"
@@ -55502,6 +55502,8 @@
                           "lon": 7.01625
                         },
                         "districtCode": "01",
+                        "state": null,
+                        "kreis": null,
                         "alternatives": []
                       },
                       "meta": {
@@ -55545,7 +55547,8 @@
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ],
-                        "unresolved": null
+                        "unresolved": null,
+                        "suggestions": []
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/places/resolve"

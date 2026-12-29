@@ -7,7 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 var twinNow = time.Date(2026, 3, 30, 12, 0, 0, 0, time.UTC)
@@ -213,18 +216,38 @@ func TestShareAlikeBlocksGroupByFamily(t *testing.T) {
 	}
 }
 
-func TestShareAlikeDatabasesAndTheirOffer(t *testing.T) {
-	got := ShareAlikeBlocks([]Site{{ID: "odbl:1", Family: "t"}, {ID: "bysa:2", Family: "n"}, {ID: "p:3", Family: "o"}}, 2)
-	if got[0].Database != DatabaseTrucklounge || got[0].Name != "Trucklounge Ecopark" || got[1].Database != DatabaseNRWPR || got[1].Name != "P+R NRW" || got[2].Database != "" {
-		t.Errorf("databases %+v", got)
-	}
-	de, en := ShareAlikeOffer(DatabaseTrucklounge, "de"), ShareAlikeOffer(DatabaseTrucklounge, "en")
-	if !strings.Contains(de, "„Trucklounge Ecopark“") || !strings.Contains(de, "ODbL 1.0") || !strings.HasSuffix(de, "Kontakt im Impressum.") ||
-		!strings.Contains(en, "“Trucklounge Ecopark”") || !strings.HasSuffix(en, "contact details in the imprint.") {
-		t.Errorf("offers %q %q", de, en)
-	}
-	if ShareAlikeOffer(DatabaseNRWPR, "de") != "" || ShareAlikeOffer("", "en") != "" {
-		t.Error("a database that owes no offer states one")
+// Every share-alike source is named and offered by its own facts: a second
+// database beside another of the same licence carries its own name and
+// licence, never the other's.
+func TestEveryShareAlikeDatabaseIsNamedByItsOwnSource(t *testing.T) {
+	before := answers.Use(answerseed.Set(answers.Registered{Source: "park_second_static", Answers: []byte(`{"database_name": "Second Park"}`)}))
+	t.Cleanup(func() { answers.Use(before) })
+	for _, c := range []struct {
+		src       access.Source
+		key, name string
+		offers    bool
+	}{
+		{access.Source{Family: "park_second_static", Publisher: "Second Ltd", Licence: "ODbL 9.9"}, "other", "Second Park", true},
+		{access.Source{Family: "park_third_dyn", Publisher: "Third Ltd", Licence: "Open Database License 1.0"}, "other", "Third Ltd", true},
+		{access.Source{Family: "park_nrw_pr", Publisher: "Fourth Ltd", Licence: "CC BY-SA", ShareAlikeOffer: sp("https://example.org/copy")}, "nrw_pr", "Fourth Ltd", false},
+		{access.Source{Family: "park_trucklounge_dyn", Publisher: "Fifth Ltd", Licence: "ODbL 1.0"}, "trucklounge", "Fifth Ltd", true},
+		{access.Source{Family: "lots"}, "other", "lots", false},
+	} {
+		key, name := ShareAlikeDatabaseOf(c.src)
+		if key != c.key || name != c.name {
+			t.Errorf("%s: %q %q", c.src.Family, key, name)
+		}
+		de, en := ShareAlikeOffer(c.src, "de"), ShareAlikeOffer(c.src, "en")
+		if !c.offers {
+			if de != "" || en != "" {
+				t.Errorf("%s owes no offer: %q %q", c.src.Family, de, en)
+			}
+			continue
+		}
+		if !strings.Contains(de, "„"+c.name+"“") || !strings.Contains(de, "unter der "+c.src.Licence+" ") || !strings.HasSuffix(de, "Kontakt im Impressum.") ||
+			!strings.Contains(en, "“"+c.name+"”") || !strings.Contains(en, "under the "+c.src.Licence+",") || !strings.HasSuffix(en, "contact details in the imprint.") {
+			t.Errorf("%s: offers %q %q", c.src.Family, de, en)
+		}
 	}
 }
 

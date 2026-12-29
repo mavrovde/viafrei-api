@@ -5,7 +5,9 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 // NearbyAmenity is an amenity OpenStreetMap maps near a parking site.
@@ -68,9 +70,9 @@ type ParkingAround struct {
 // ShareAlikeParking is one share-alike family's sites near the position.
 type ShareAlikeParking struct {
 	SourceFamily string        `json:"sourceFamily" doc:"The family; its attribution, with its share-alike offer, is in meta.attribution."`
-	Database     string        `json:"database" enum:"trucklounge,nrw_pr" doc:"The share-alike database the sites come from: trucklounge (ENMO's Trucklounge Ecopark lorry parks, ODbL 1.0, with their own occupancy), nrw_pr (P+R NRW, CC BY-SA). Open enumeration; treat an unknown value as other."`
-	DatabaseName string        `json:"databaseName" doc:"The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW)."`
-	Offer        *string       `json:"offer" nullable:"true" doc:"The ODbL 1.0 offer to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a database that owes none (CC BY-SA)."`
+	Database     string        `json:"database" enum:"trucklounge,nrw_pr,other" doc:"A short key of two of the share-alike databases, other for every further one: the list does not grow with the sources. What names a database is databaseName, what tells it from another sourceFamily, and its licence is that family's in meta.attribution. Open enumeration; treat an unknown value as other."`
+	DatabaseName string        `json:"databaseName" doc:"The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW), as its source states it; the publisher's name where it states none."`
+	Offer        *string       `json:"offer" nullable:"true" doc:"The offer of the database to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a source whose licence owes none (CC BY-SA)."`
 	Sites        []ParkingSite `json:"sites" doc:"Its sites, nearest first, then by id, at most the limit; never folded with the list's or with each other."`
 	HasMore      bool          `json:"hasMore" doc:"True when the radius holds more of its sites than the limit."`
 }
@@ -93,8 +95,9 @@ func osmCarParks(rows []parking.OSMCarPark) []OSMCarPark {
 }
 
 // parkingAround is meta.around of an answer; nil when nothing beside the
-// list was asked.
-func parkingAround(a *parking.Around, language string) *ParkingAround {
+// list was asked. The share-alike blocks are named and offered by the facts of
+// their own sources, which fams hold as the answer credits them.
+func parkingAround(a *parking.Around, fams []provenance.Family, language string) *ParkingAround {
 	if a == nil {
 		return nil
 	}
@@ -107,8 +110,15 @@ func parkingAround(a *parking.Around, language string) *ParkingAround {
 		out.ShareAlike = make([]ShareAlikeParking, len(a.ShareAlike))
 		for i, b := range a.ShareAlike {
 			sites, _ := rangedParkingSites(features.Answer[parking.Site]{Items: b.Sites})
-			out.ShareAlike[i] = ShareAlikeParking{SourceFamily: b.Family, Database: b.Database, DatabaseName: b.Name, Sites: sites, HasMore: b.HasMore}
-			if offer := parking.ShareAlikeOffer(b.Database, language); offer != "" {
+			src := access.Source{Family: b.Family}
+			for _, f := range fams {
+				if f.Source.Family == b.Family {
+					src = f.Source
+				}
+			}
+			key, name := parking.ShareAlikeDatabaseOf(src)
+			out.ShareAlike[i] = ShareAlikeParking{SourceFamily: b.Family, Database: key, DatabaseName: name, Sites: sites, HasMore: b.HasMore}
+			if offer := parking.ShareAlikeOffer(src, language); offer != "" {
 				out.ShareAlike[i].Offer = &offer
 			}
 		}

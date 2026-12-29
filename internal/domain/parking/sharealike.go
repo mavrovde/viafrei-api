@@ -1,51 +1,55 @@
 package parking
 
 import (
+	"cmp"
+	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
-// The share-alike parking databases, each one table of its own (the table
-// is the licence boundary): ENMO's Trucklounge Ecopark lorry parks (ODbL
-// 1.0, with their own occupancy) and NRW.Mobidrom's P+R NRW (CC BY-SA). A
-// site's id names its table by its prefix.
-const (
-	DatabaseTrucklounge = "trucklounge"
-	DatabaseNRWPR       = "nrw_pr"
-)
+// ShareAlikeKeys are the keys share-alike databases were published under
+// before each was named by its source's facts, and "other", which every
+// further one goes by: the list never grows with the sources.
+var ShareAlikeKeys = []string{"trucklounge", "nrw_pr", "other"}
 
-// shareAlikeDatabases are each database's table prefix and its own name,
-// as the platform prints it on every page.
-var shareAlikeDatabases = []struct{ prefix, key, name string }{
-	{"odbl:", DatabaseTrucklounge, "Trucklounge Ecopark"},
-	{"bysa:", DatabaseNRWPR, "P+R NRW"},
-}
-
-// ShareAlikeDatabaseOf is the share-alike database a site id names, and
-// its own name; "" for a site of none.
-func ShareAlikeDatabaseOf(id string) (key, name string) {
-	for _, d := range shareAlikeDatabases {
-		if strings.HasPrefix(id, d.prefix) {
-			return d.key, d.name
-		}
+// ShareAlikeDatabaseOf is the database a share-alike source's sites come
+// from: the key it goes by (ShareAlikeKeys: its family without what every
+// parking family and half of one are called by, where that was published),
+// and its own name, which its registered facts state (database_name), else
+// its publisher's.
+func ShareAlikeDatabaseOf(src access.Source) (key, name string) {
+	key = strings.TrimPrefix(src.Family, "park_")
+	for _, half := range []string{"_static", "_dyn"} {
+		key = strings.TrimSuffix(key, half)
 	}
-	return "", ""
+	if !slices.Contains(ShareAlikeKeys, key) {
+		key = "other"
+	}
+	return key, cmp.Or(answers.Of(src.Family).DatabaseName, src.Publisher, src.Family)
 }
 
-// ShareAlikeOffer is the sentence the platform prints beside a share-alike
-// database's sites, in language ("en", or German otherwise): the ODbL 1.0
-// offer of the database it uses publicly for Trucklounge Ecopark, its link
-// word naming the page meta.attribution's shareAlikeOffer leads to; "" for
-// a database that owes none (CC BY-SA states no such offer).
-func ShareAlikeOffer(key, language string) string {
-	if key != DatabaseTrucklounge {
+// databaseLicence is a licence that has the derived database itself offered,
+// as the register's reading of a licence (store) tells one.
+var databaseLicence = regexp.MustCompile(`(?i)ODbL|Open Database License`)
+
+// ShareAlikeOffer is the sentence the platform prints beside the sites of a
+// share-alike source, in language ("en", or German otherwise): the offer of
+// the database it uses publicly, under the source's own licence, its link
+// word naming the page meta.attribution's shareAlikeOffer leads to; "" for a
+// source whose licence owes none (CC BY-SA states no such offer).
+func ShareAlikeOffer(src access.Source, language string) string {
+	if !databaseLicence.MatchString(src.Licence) {
 		return ""
 	}
+	_, name := ShareAlikeDatabaseOf(src)
 	if language == "en" {
-		return "These entries come from our database derived from “Trucklounge Ecopark”. We send the database we use publicly – without the entries the publisher marks confidential – as a machine-readable copy (CSV) under the ODbL 1.0, free of charge on request – contact details in the imprint."
+		return fmt.Sprintf("These entries come from our database derived from “%s”. We send the database we use publicly – without the entries the publisher marks confidential – as a machine-readable copy (CSV) under the %s, free of charge on request – contact details in the imprint.", name, src.Licence)
 	}
-	return "Diese Einträge stammen aus unserer aus „Trucklounge Ecopark“ abgeleiteten Datenbank. Die Datenbank, die wir öffentlich nutzen – ohne die Einträge, die der Herausgeber als vertraulich kennzeichnet –, senden wir als maschinenlesbare Kopie (CSV) unter der ODbL 1.0 auf Anfrage kostenlos – Kontakt im Impressum."
+	return fmt.Sprintf("Diese Einträge stammen aus unserer aus „%s“ abgeleiteten Datenbank. Die Datenbank, die wir öffentlich nutzen – ohne die Einträge, die der Herausgeber als vertraulich kennzeichnet –, senden wir als maschinenlesbare Kopie (CSV) unter der %s auf Anfrage kostenlos – Kontakt im Impressum.", name, src.Licence)
 }
 
 // RegisterLandOf is the Land the register of family speaks for, a fact of it

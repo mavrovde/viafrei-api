@@ -63,14 +63,18 @@ func TestParkingShareAlikeApartIsServed(t *testing.T) {
 	road, truck := "A 7", 40
 	f.parking.Items[0].Road, f.parking.Items[0].CapacityTruck = &road, &truck
 	f.parking.Around = &parking.Around{ShareAlike: []parking.ShareAlikeBlock{
-		{Family: "src-alpha-parking", Sites: []parking.Site{f.parking.Items[0]}, HasMore: true, Database: parking.DatabaseTrucklounge, Name: "Trucklounge Ecopark"},
-		{Family: "src-beta-parking", Sites: []parking.Site{}, Database: parking.DatabaseNRWPR, Name: "P+R NRW"}}}
+		{Family: "src-alpha-parking", Sites: []parking.Site{f.parking.Items[0]}, HasMore: true},
+		{Family: "src-beta-parking", Sites: []parking.Site{}}}}
+	offer := "https://example.org/copy"
+	f.parking.Families = append(f.parking.Families,
+		provenance.Family{Source: access.Source{Family: "src-alpha-parking", Publisher: "Alpha", Licence: "ODbL 1.0", LicenceURL: "https://example.org/odbl", ShareAlike: true, ShareAlikeOffer: &offer}},
+		provenance.Family{Source: access.Source{Family: "src-beta-parking", Publisher: "Beta", Licence: "CC BY-SA", LicenceURL: "https://example.org/by-sa", ShareAlike: true}})
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&share_alike=apart", bearer)
 	for _, want := range []string{
-		`"shareAlike":[{"sourceFamily":"src-alpha-parking","database":"trucklounge","databaseName":"Trucklounge Ecopark","offer":"These entries come from our database derived from “Trucklounge Ecopark”`,
+		`"shareAlike":[{"sourceFamily":"src-alpha-parking","database":"other","databaseName":"Alpha","offer":"These entries come from our database derived from “Alpha”`,
 		`"hasMore":true}`, `"alsoSourceFamilies":["src-delta-parking"]`,
-		`{"sourceFamily":"src-beta-parking","database":"nrw_pr","databaseName":"P+R NRW","offer":null,"sites":[]`, `"alsoSourceFamilies":["src-delta-parking"],"road":"A 7","capacityTruck":40`} {
+		`{"sourceFamily":"src-beta-parking","database":"other","databaseName":"Beta","offer":null,"sites":[]`, `"alsoSourceFamilies":["src-delta-parking"],"road":"A 7","capacityTruck":40`} {
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("listParkingOptions lacks %s: %d %s", want, w.Code, w.Body)
 		}

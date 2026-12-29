@@ -25186,15 +25186,16 @@
         "additionalProperties": false,
         "properties": {
           "database": {
-            "description": "The share-alike database the sites come from: trucklounge (ENMO's Trucklounge Ecopark lorry parks, ODbL 1.0, with their own occupancy), nrw_pr (P+R NRW, CC BY-SA). Open enumeration; treat an unknown value as other.",
+            "description": "A short key of two of the share-alike databases, other for every further one: the list does not grow with the sources. What names a database is databaseName, what tells it from another sourceFamily, and its licence is that family's in meta.attribution. Open enumeration; treat an unknown value as other.",
             "enum": [
               "trucklounge",
-              "nrw_pr"
+              "nrw_pr",
+              "other"
             ],
             "type": "string"
           },
           "databaseName": {
-            "description": "The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW).",
+            "description": "The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW), as its source states it; the publisher's name where it states none.",
             "type": "string"
           },
           "hasMore": {
@@ -25202,7 +25203,7 @@
             "type": "boolean"
           },
           "offer": {
-            "description": "The ODbL 1.0 offer to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a database that owes none (CC BY-SA).",
+            "description": "The offer of the database to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a source whose licence owes none (CC BY-SA).",
             "type": [
               "string",
               "null"

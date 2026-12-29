@@ -1,8 +1,8 @@
 # Contract conformance
 
 The OpenAPI document `api/openapi.json` is the contract, and the tests hold
-the service to it in both directions. The design is on the wiki page
-[Contract and Schema Testing](https://github.com/mavrovde/viafrei-api/wiki/Contract-and-Schema-Testing)
+the service to it in both directions. The requirements are in the
+[specification](https://github.com/mavrovde/viafrei-api/wiki/Technical-Specification)
 (TEST-003, TEST-004, TST-015, NFR-SEC-002, ERR-001, ERR-005).
 
 The harness is [`internal/testkit/oascheck`](../internal/testkit/oascheck).

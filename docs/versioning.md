@@ -10,7 +10,7 @@ Where a rule below is not implemented yet, it says *planned*.
 | Version | Where you see it | Changes when |
 |---|---|---|
 | Interface major | the path, `/v1` | only with a breaking change |
-| Release version | `/v1/meta` `apiVersion`, image tags, the [changelog](changelog.html) | every release, following Semantic Versioning 2.0.0; 0.x releases are pre-releases |
+| Release version | `/v1/meta` `apiVersion`, image tags, the [changelog](../CHANGELOG.md) | every release, following Semantic Versioning 2.0.0; 0.x releases are pre-releases |
 
 The OpenAPI document's `info.version` describes the v1 interface itself; it is
 `1.0.0-draft` until the first public release.
@@ -74,7 +74,7 @@ and in the table below, and the changelog names it.
 4. An operation is never removed without a sunset period.
 
 Deprecations and sunsets are announced on the day they take effect in the
-[changelog](changelog.html), on this portal and in `/v1/meta` under
+[changelog](../CHANGELOG.md), on this portal and in `/v1/meta` under
 `deprecations` (*planned*), and by e-mail to every active key holder at the
 start of the notice period (*planned*).
 
@@ -84,5 +84,5 @@ start of the notice period (*planned*).
 `x-stability: beta` and reachable only with keys that opted in; it may
 change without notice. Stable operations will be marked
 `x-stability: stable`. No operation carries a marker yet; the
-[endpoints](endpoints.html) page lists every operation with its marker once
+[endpoints](https://mavrovde.github.io/viafrei-api/endpoints.html) page lists every operation with its marker once
 it has one.

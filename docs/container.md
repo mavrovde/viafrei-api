@@ -1,7 +1,5 @@
 # Container image and local stack
 
-The design and its reasons are on the wiki page
-[Container and Deployment](https://github.com/mavrovde/viafrei-api/wiki/Container-and-Deployment).
 This page shows how to use the image.
 
 ## The image
@@ -33,9 +31,6 @@ commit without pushing it.
 | `X.Y` | a release | to the newest patch of that minor |
 | `latest` | a release | to the newest release |
 
-Only confirmed releases are published. Builds of `main` are tested in CI but
-never pushed, and the earlier `sha-<12 hex>` and `edge` images were removed.
-
 Deploy by digest (`ghcr.io/mavrovde/viafrei-api@sha256:…`), not by a moving tag.
 
 ## Run with Docker
@@ -52,7 +47,7 @@ The configuration keys are the same as for the binary ([configuration.md](config
 
 The owner console (`admin.enabled`) cannot be reached through a published port, and this is by design. It listens on a loopback address only. A published port would need it on `0.0.0.0`, which is refused at boot, and the console's peer would be the bridge gateway, which is refused on every request. To use the console with the container, run it with host networking (`--network host`, Linux), or run a forwarder inside the container's network namespace. The forwarder must accept connections from the host's loopback only (publish its own port, not the console's, on the host's loopback, for example `-p 127.0.0.1:8083:8083`), because the console sees every connection it forwards as a loopback peer. See [The owner console](access-keys.md#the-owner-console).
 
-Resource limits for one instance are design targets, not yet measured: 256 MiB of memory, one CPU and 128 processes. The benchmark plan replaces them with measured values.
+The resource limits named for one instance are design targets, not measurements: 256 MiB of memory, one CPU and 128 processes.
 
 ## Private preview
 

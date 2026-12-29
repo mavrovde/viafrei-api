@@ -1,9 +1,9 @@
 # Performance and caching
 
 This page describes how the service keeps its answers fast and cheap to
-repeat, and how that is tested. Every figure on it is a design target or an
-assumption of the benchmark fixtures. None is a measurement of a deployed
-service.
+repeat, and how that is tested. A figure on it is a design target or an
+assumption of the benchmark fixtures, unless the text says that production
+was measured, and when.
 
 ## Latency budgets (NFR-PERF-003)
 
@@ -18,12 +18,9 @@ p99 budget:
 | along (a motorway's conditions) | 120 ms | 400 ms | 900 ms |
 | composed | 300 ms | 800 ms | 1500 ms |
 
-NFR-PERF-003 also sets budgets for two classes no operation has yet:
-transit (80, 250, 600 ms) and history (150, 400, 1000 ms). Each is added to
-the class file with its first operation. The road reads brought along in:
-a motorway's conditions are along, the conditions near a position near, and
-one road situation a lookup. The weather warnings at a position are near (a
-point in the warning areas), and the driving rules on a topic a lookup.
+NFR-PERF-003 also sets budgets for two classes no operation has:
+transit (80, 250, 600 ms) and history (150, 400, 1000 ms). A class is added to
+the class file with its first operation.
 
 The budgets come from two files:
 
@@ -307,26 +304,13 @@ choose how statements are prepared and how many prepared statements are
 kept per connection.
 
 **Connection lifetime.** `db.max_conn_lifetime` and `db.max_conn_idle` are
-12 hours by default. The default was 30 minutes until 2026-11-30, and that
-was too short for the plan cache. Postgres keeps a prepared statement's
-generic plan only after five custom plans of that statement on the same
-connection. Each closed connection takes its statements and their settled
-plans with it.
-
-The charging reads are asked a few dozen times an hour, spread over the
-pool. On prod at 30 minutes, the four pooled connections were 4 to 19
-minutes old, and a connection seldom ran a statement five times before it
-closed. As a result the reads were planned on nearly every call
-(`pg_stat_statements` plans/calls since 2026-11-14):
-
-- `api_charging_places_near`: 283/283, up to 1.4 s of planning;
-- `api_charging_site_addresses`: 384/1138;
-- `api_charging_register_address`: 234/247.
-
-In one session the same statement settles on its generic plan after the
-fifth run, plain or opaque, and plans in about 0.2 ms after that. The
-longer lifetime lets a connection reach those five runs, with
-`plan_cache_mode` left at `auto`.
+12 hours by default. PostgreSQL keeps a prepared statement's generic plan
+only after five custom plans of that statement on the same connection, and
+each closed connection takes its statements and their settled plans with it.
+With a lifetime of minutes, a connection that is asked rarely closes before it
+reaches those five runs, and its reads are planned on nearly every call; that
+is what production showed in November 2026, when the default was 30 minutes.
+`plan_cache_mode` stays at `auto`.
 
 A long lifetime does not keep a broken connection. A read on a connection
 the server has closed fails, and the pool drops that connection when the
@@ -392,46 +376,23 @@ analysed), so a gate can judge a full scan by the table's rows.
 - **A warm-up ends with calls, not with minutes.** Every connection plans a
   statement six times: five custom plans and the generic one. A statement
   asked rarely spreads its calls over the pool, so its warm-up lasts until
-  each connection that runs it has run it six times. Measured on prod on
-  2026-12-25 (#566), a window from 4 to 10 minutes after the connections had
-  opened: `api_parking_near_families` 131 plans in 235 calls,
-  `api_feed_check` 132 in 222, `api_parking_road` and
-  `api_parking_next_road` 121 in 203 each. An hour later, on the same
-  connections and with `plan_cache_mode` at `auto`, 205 calls of
-  `api_parking_near_families` and 265 of `api_charging_in_radius` made no
-  plan at all, and over its life the first has 4,197 plans in 126,618 calls
-  (3 %). Only these two were measured in both windows; nothing is claimed
-  of the others. So a share of plans over a limit is a re-planning only when
-  a second window, later on the same connections, shows it again. A statement
-  that really is planned at every call shows it there too.
+  each connection that runs it has run it six times. So a share of plans over
+  a limit is a re-planning only when a second window, later on the same
+  connections, shows it again (#566).
 - **A nearest read asks for the table's source first.** A nearest-neighbour
   read that keeps the rows of some sources walks its whole index when none of
-  them has a row there. That happened on prod on 2026-12-25, for 70 minutes: a
-  catalogue row took the addresses' source out of the list of sources, every
-  description of a position walked 19.6 million addresses to its deadline and
-  was answered with a 503. A table that one source fills is now asked for that
-  source before anything else (`ofFamilies`) by every statement that filters
-  it by source, and a walk for a place of a kind ends at its reach. The
-  gazetteer has four sources and 390,000 rows; its reads for families that
-  hold none of it took 135 ms at most. Without the source the reads take 0.1 to 0.3 ms, with it
-  1 to 7 ms (prod, warm, 2026-12-25). The description then answers what else it
-  has, with `meta.partial` true, and each read of the register logs an error
-  that names the source.
-- **The three that were planned at nearly every call.** Over their lives
-  (2026-12-25, prod): `api_speed_official` 26,366 plans in 26,137 calls,
-  `api_speed_osm` 23,194 in 22,993, `api_punctuality_snapshot_age` 61,590 in
-  81,547. The two camera reads were ours: they were sent with bare
-  parameters, and with a small circle bound the plan for that circle was
-  always priced below the generic one (55 against 115), so PostgreSQL never
-  kept the generic plan. That cost 0.9 ms of planning for 0.2 ms of reading.
-  Their parameters are read opaque now, as those of
-  `api_speed_official_place` are, and both plans are priced alike (115 and
-  116 at Hamburg, 10 km), so a connection keeps its generic plan after five
-  calls. The third has no parameter and one plan. Its table is written whole
-  with every punctuality snapshot and analysed after it, and an analysis
-  makes every connection plan the statement again: 0.4 ms, off every
-  answer's path (the readiness detail asks it). No statement text changes
-  that, so it stays as it is.
+  them has a row there, up to its deadline. So every statement that filters a
+  table by source asks for the source before anything else (`ofFamilies`), and
+  a walk for a place of a kind ends at its reach. Without the source the
+  answer gives what else it has, with `meta.partial` true, and each read of
+  the register logs an error that names the source.
+- **Parameters are read opaque.** With a bare parameter, such as a small
+  circle, the plan for that value can always be priced below the generic one,
+  and PostgreSQL then plans the statement at every call.
+- **A table written whole is planned again.** The statement that asks the age
+  of the punctuality snapshot is planned again after each analysis of its
+  table, which follows every snapshot. It runs off every answer's path, and no
+  text of the statement changes that.
 - **Why the service does not plan ahead.** Planning every warmed statement
   five times as a connection opens would move the same work to the start of
   every instance, for connections and statements that may never meet. The

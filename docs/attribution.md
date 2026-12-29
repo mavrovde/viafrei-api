@@ -42,7 +42,7 @@ An illustrative entry (the values are fictional):
 ```
 
 Each operation also states its attribution rule in the OpenAPI document
-(`x-attribution`), shown on the [endpoints](endpoints.html) page.
+(`x-attribution`), shown on the [endpoints](https://mavrovde.github.io/viafrei-api/endpoints.html) page.
 
 ## Your obligations as a client
 

@@ -1,8 +1,7 @@
 # Releasing
 
 This page is the maintainer checklist for releases of ViaFrei API. The design
-behind it is in the wiki: [Release Process](https://github.com/mavrovde/viafrei-api/wiki/Release-Process),
-[Compatibility and Versioning](https://github.com/mavrovde/viafrei-api/wiki/Spec-Compatibility-and-Versioning)
+behind it is in the wiki: [Compatibility and Versioning](https://github.com/mavrovde/viafrei-api/wiki/Spec-Compatibility-and-Versioning)
 and [CI/CD and Release](https://github.com/mavrovde/viafrei-api/wiki/Spec-CI-CD-and-Release).
 
 Only the release maintainers (see `.github/CODEOWNERS`) create `v*` tags and

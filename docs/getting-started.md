@@ -61,8 +61,8 @@ curl -sS "http://localhost:8080/v1/charging-options?at=50.82,6.0&radius_m=20000&
 ```
 
 Every operation, with a request and the answer the service gives to it, is
-listed on the [endpoints](endpoints.html) page and in the
-[API reference](reference.html).
+listed on the [endpoints](https://mavrovde.github.io/viafrei-api/endpoints.html) page and in the
+[API reference](https://mavrovde.github.io/viafrei-api/reference.html).
 
 ## 4. Read an answer
 

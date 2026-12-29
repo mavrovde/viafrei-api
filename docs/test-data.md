@@ -4,8 +4,8 @@ The generated fixtures are synthetic. They come from the seeded generator in
 [`internal/fixtures`](../internal/fixtures), run by `cmd/fixturegen`. Some
 tests also hold a few pieces of other publishers' material;
 [NOTICE](../NOTICE) lists them. The
-design and the rules are on the wiki page
-[Test Data Management](https://github.com/mavrovde/viafrei-api/wiki/Test-Data-Management)
+rules are in the
+[test strategy](https://github.com/mavrovde/viafrei-api/wiki/Spec-Test-Strategy)
 (TST-009, TST-014).
 
 ```sh
@@ -75,7 +75,7 @@ answered on that file and must stay valid:
 - a road in two parts, `A 990`, with one active situation in the middle of
   each part;
 - on one road, an active situation with an unmapped value in each coded
-  column: kind, severity, direction and road class.
+  column: kind, severity, direction and road class;
 - a weather warning in force, the same warning cancelled, and one withdrawn
   from publication, in one area over the same window.
 

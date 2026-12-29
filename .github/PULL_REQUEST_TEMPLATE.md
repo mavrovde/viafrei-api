@@ -8,7 +8,7 @@
 - [ ] No key, token, hostname, port, internal name or real usage figure in the
       diff, an example, a fixture or a log line.
 - [ ] Every new setting is typed, validated at startup and documented.
-- [ ] `CHANGELOG.md` has an entry under `[Unreleased]` (once the file exists).
+- [ ] The title of the pull request reads as its changelog line (release-please writes `CHANGELOG.md` from it).
 
 ## Evidence
 <!-- What you ran and what it printed (the last lines). -->

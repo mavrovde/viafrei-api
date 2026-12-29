@@ -2,6 +2,7 @@ package places
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -75,6 +76,28 @@ func countryOf(text string) (home, ok bool) {
 	return home, ok
 }
 
+// countryOfCode reports whether what stands apart at the end of a text is the
+// code of a country (UK, USA, CH), and of the home country. A Land's code or
+// short form is none (BE, SA), nor a joining word; and three letters are one
+// only written as one, for they may be a word (Köln, Dom).
+func countryOfCode(code, text string) (home, ok bool) {
+	code = strings.ReplaceAll(strings.TrimSpace(code), ".", "")
+	if len(code) != 2 && len(code) != 3 || nameJoiners[strings.ToLower(code)] || landmarkKindOf(code) != nil {
+		return false, false
+	}
+	if len(code) == 3 && code != strings.ToUpper(code) && text != strings.ToLower(text) {
+		return false, false
+	}
+	if lands, _ := landsNamed(code, true); len(code) == 2 && lands != nil {
+		return false, false
+	}
+	r, err := language.ParseRegion(code)
+	if err != nil || !r.Canonicalize().IsCountry() {
+		return false, false
+	}
+	return r.Canonicalize() == homeRegion, true
+}
+
 // endsBracketed is a text that ends in "(...)".
 var endsBracketed = regexp.MustCompile(`^(.*\S)\s*\(([^()]+)\)[.\s]*$`)
 
@@ -87,7 +110,9 @@ func besideCountry(text string) (place string, home, ok bool) {
 		return "", false, false
 	}
 	split := func(place, country string) bool {
-		home, ok = countryOf(country)
+		if home, ok = countryOf(country); !ok {
+			home, ok = countryOfCode(country, text)
+		}
 		return ok && normalizeName(place) != ""
 	}
 	for i, c := range text {
@@ -116,7 +141,7 @@ func endsInCountry(text string) (place string, home, ok bool) {
 // isKindWord reports whether a fold is what German or English calls a kind of
 // place.
 func isKindWord(fold, kind string) bool {
-	return normalizeName(kindWords[kind][0]) == fold || normalizeName(kindWords[kind][1]) == fold
+	return slices.ContainsFunc(append(strings.Split(kindWords[kind][0], "/"), kindWords[kind][1]), func(w string) bool { return normalizeName(w) == fold })
 }
 
 // homeShort is the short form of the home country no register of names holds.
@@ -137,21 +162,16 @@ func withoutHome(text string) (string, bool) {
 	return "", false
 }
 
-// SearchText is the text a search is made by: without the home country it
-// ends in, which every place here lies in.
-func SearchText(text string) string {
-	if rest, ok := withoutHome(text); ok {
-		return rest
-	}
-	return text
-}
-
 // meansAbroad reports whether a text nothing here is named by names another
 // country, or something in one with no mark between them ("Wien Österreich").
 func meansAbroad(text string) bool {
 	if home, ok := countryOf(text); ok {
 		return !home
 	}
-	_, home, ok := endsInCountry(text)
-	return ok && !home
+	place, home, ok := endsInCountry(text)
+	return ok && !home && !asksThing(place) && !attribute.MatchString(place)
 }
+
+// attribute is a word that says which one of what follows it is meant, so the
+// two are one name: "Holsteinische Schweiz".
+var attribute = regexp.MustCompile(`(?i)ische[nrms]?$`)

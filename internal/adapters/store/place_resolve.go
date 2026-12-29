@@ -160,13 +160,13 @@ func scanGazetteerRow(r pgx.CollectableRow) (places.GazetteerRow, error) {
 }
 
 // placeLandsNear is the platform's LAND_NEAR_POINTS: for each point ($1 the
-// longitudes, $2 the latitudes, $4 the row ids) the Land key of the
-// Gemeinde its row is part of, else of the keyed stop or station within
+// longitudes, $2 the latitudes, $4 the row ids) the key of the Gemeinde its
+// row is part of, else the Land key of the keyed stop or station within
 // 1 500 m, else of the keyed Gemeinde within $3 metres; by ordinality.
 var placeLandsNear = named("api_place_lands_near", `
 select p.i::int as i,
        coalesce(
-         (select left(o.part_of, 2)
+         (select o.part_of
             from gazetteer_places o
            where o.id = (case when p.id ~ '^[0-9]{1,18}$' then p.id::bigint end)
              and o.closed_at is null and o.part_of is not null),
@@ -243,6 +243,10 @@ func (r resolveReads) KreisNames(ctx context.Context, keys []string) (map[string
 		}
 	}
 	return out, err
+}
+
+func (r resolveReads) PostcodeOf(ctx context.Context, code string) (*places.Postcode, error) {
+	return r.s.Postcode(ctx, places.PostcodeQuery{Code: code}, r.families)
 }
 
 func (r resolveReads) ShownStops(ctx context.Context, fold string, limit int) ([]places.GazetteerRow, error) {

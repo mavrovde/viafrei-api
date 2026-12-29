@@ -106,7 +106,7 @@ type PlaceFacts struct {
 // PlaceItem is a place of a search, marked by how its name answers.
 type PlaceItem struct {
 	PlaceFacts
-	Match string `json:"match" enum:"exact,similar" doc:"exact: the text asked is one of the place's names (its own, its English one, a Gemeinde's without what its official name adds: Frankfurt for Frankfurt am Main), in any of the usual spellings. similar: the place's name only starts with the text or holds it (Wienhausen for Wien), so the place is NOT what the text names. When no place is exact, no place in Germany bears the name: say so, and offer the similar ones as a question."`
+	Match string `json:"match" enum:"exact,similar" doc:"exact: the text asked names the place: every word of it is a word of one of the place's names (its own, its English one) or a usual abbreviation of one (Frankfurt a.M.), the word for what the place is (Insel Sylt), or something true of it (its Land: München, Bayern); a Gemeinde may be named without what its official name adds (Frankfurt for Frankfurt am Main). similar: the place's name resembles the text or holds a part of it (Wienhausen for Wien); it may or may not be what was meant. When no place is exact, offer the similar ones as a question, and do not take one for the answer."`
 }
 
 // PlacesQuery is meta.query of listPlaces.
@@ -149,7 +149,8 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := places.Query{Text: places.SearchText(in.Q), Kind: places.Kind(in.Kind), At: in.point, Limit: in.Limit, GeonameID: in.GeonameID}
+		name, land := places.SearchText(in.Q)
+		q := places.Query{Text: name, Asked: in.Q, Region: land, Kind: places.Kind(in.Kind), At: in.point, Limit: in.Limit, GeonameID: in.GeonameID}
 		if q.Limit == 0 {
 			q.Limit = placesDefaultLimit
 			if q.Kind == places.KindPostcode || q.GeonameID != 0 {
@@ -163,9 +164,8 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 		if in.Kind != "" {
 			query.Kind = &in.Kind
 		}
-		q.Region = in.State
 		if in.State != "" {
-			query.State = &in.State
+			q.Region, query.State = in.State, &in.State
 		}
 		if in.Kreis != "" {
 			q.Region, query.Kreis = in.Kreis, &in.Kreis

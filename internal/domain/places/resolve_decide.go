@@ -60,6 +60,8 @@ type Resolution struct {
 	// text is none of the names of what is given (naming.go).
 	names   rowNaming
 	similar bool
+	// row is the gazetteer row a point is; its zero value for any other.
+	row located
 }
 
 func unresolved(reason, query string) Resolution {
@@ -287,7 +289,7 @@ func optionOf(c located, label string) Option {
 
 func pointOf(c located, label string) Resolution {
 	return Resolution{Kind: ResolvedPoint, Lat: c.lat, Lon: c.lon, Label: label, SourceIDs: credit(c.SourceID), Via: "gazetteer", PlaceKind: c.Kind,
-		ExtentKm: extentOf(c), AreaCode: areaOf(c), names: namingOf(c.GazetteerRow)}
+		ExtentKm: extentOf(c), AreaCode: areaOf(c), names: namingOf(c.GazetteerRow), row: c}
 }
 
 func labelsOr(labels []string, i int, c located) string {
@@ -360,7 +362,7 @@ func decide(rows []located, lang string, all []located, asked string, lands map[
 	}
 	if field := oneStopFieldOf(best, contenders, wholeQuery); field != nil {
 		return Resolution{Kind: ResolvedPoint, Lat: field.lat, Lon: field.lon, Label: placeName(field.GazetteerRow), AGS: agsOf(field.GazetteerRow),
-			SourceIDs: credit(field.SourceID), Via: "gazetteer", PlaceKind: field.Kind, names: namingOf(field.GazetteerRow)}
+			SourceIDs: credit(field.SourceID), Via: "gazetteer", PlaceKind: field.Kind, names: namingOf(field.GazetteerRow), row: *field}
 	}
 	if kreisfreiAnswers(best, contenders, all) {
 		var others []located
@@ -449,6 +451,17 @@ func judgeCandidates(found []GazetteerRow, query, lang string, lands, kreise map
 	folded := foldViews(ranked)
 	asked := FoldQuery(query)
 	res := decide(folded, lang, ranked, asked, lands, asked, kreise)
-	res.similar = folded[0].Score < 1 && !res.isNamed(query)
-	return &judged{res: res, exact: folded[0].Score >= 1, rows: folded}
+	if res.similar = !res.isNamed(query); res.similar {
+		// The places that bear the name, before a better-known one that does not.
+		var named []GazetteerRow
+		for _, c := range plausible {
+			if namingOf(c).is(query) {
+				named = append(named, c)
+			}
+		}
+		if len(named) > 0 {
+			return judgeCandidates(named, query, lang, lands, kreise)
+		}
+	}
+	return &judged{res: res, exact: folded[0].Score >= 1 && !res.similar, rows: folded}
 }

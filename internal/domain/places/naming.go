@@ -4,33 +4,101 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
-// Whether a text IS a name of a place, the one rule the resolver and the
-// place search answer by: a place is the answer only when the text is one of
-// its names. A name that merely looks like the text (Wienhausen for Wien) is
-// a suggestion, said as one.
+// Whether a text names a place, the one rule the resolver and the place
+// search answer by: every word of the text is a word of the place's name or
+// an abbreviation of one, the word for what the place is, or a qualifier that
+// is true of it (qualifiers.go: its Land, its postcode, its country); and what
+// the name says more is only what an official name adds (Frankfurt am Main).
+// A name that merely looks like the text (Wienhausen for Wien) or holds a
+// part of it is a suggestion, said as one.
 
-// rowNaming is what a row is called: the folds of its names (its own, its
+// rowNaming is what a row is called: the words of its names (its own, its
 // English one, a brand), and whether it is a Gemeinde, whose official name
 // may carry more than the name a person says.
 type rowNaming struct {
-	folds    []string
+	names    [][]nameWord
 	gemeinde bool
 	road     string
+	// lived is set for a place people live in or a train stops at.
+	lived bool
+	// small is set for what is no Kreis, Bezirk or Land, so no text that asks
+	// for one of those names it ("Landkreis Sylt").
+	small bool
 }
 
-var inBrackets = regexp.MustCompile(`\([^()]*\)`)
+// nameWord is a word of a name: its fold, whether it is written as an
+// abbreviation (with a full stop; beside a slash or in brackets it may be
+// one), and whether it stands in brackets.
+type nameWord struct {
+	fold              string
+	dotted, setApart  bool
+	bracketed, joiner bool
+}
+
+var (
+	inBrackets = regexp.MustCompile(`\([^()]*\)`)
+	// roadApart is a road's number written apart from its letter ("A 99").
+	roadApart = regexp.MustCompile(`(?i)\b([ab])\s+(\d{1,3})\b`)
+)
+
+// wordsOf are the words of a name or a text, without the administrative ones
+// (stripAdminWords).
+func wordsOf(text string) []nameWord {
+	if i := strings.LastIndex(text, ","); i > 0 && suffixAdminWords[normalizeName(text[i+1:])] {
+		text = text[:i]
+	}
+	text = roadApart.ReplaceAllString(text, "$1$2")
+	var out []nameWord
+	depth := 0
+	for _, chunk := range strings.Fields(strings.NewReplacer("(", " ( ", ")", " ) ").Replace(text)) {
+		switch chunk {
+		case "(":
+			depth++
+			continue
+		case ")":
+			depth = max(depth-1, 0)
+			continue
+		}
+		dotted := strings.Contains(chunk, ".")
+		for _, w := range strings.Fields(normalizeName(chunk)) {
+			fold := w
+			if same, ok := sameWord[w]; ok {
+				fold = same
+			}
+			out = append(out, nameWord{fold: fold, dotted: dotted, setApart: dotted || depth > 0 || strings.Contains(chunk, "/"),
+				bracketed: depth > 0, joiner: nameJoiners[w]})
+		}
+	}
+	for len(out) > 1 && prefixAdminWords[out[0].fold] {
+		out = out[1:]
+	}
+	return out
+}
+
+// abbreviates reports whether a word of a text is short for a word of a name
+// ("a.M.", "Westf.", "Schwäb."), or the name's word for the text's ("Halle
+// (Westf.)" for Westfalen). initials takes a single letter for one even
+// without a mark ("Frankfurt M").
+func (w nameWord) abbreviates(name nameWord, initials bool) bool {
+	short := runeLen(w.fold) == 1
+	if (w.setApart || short && initials) && strings.HasPrefix(name.fold, w.fold) {
+		return true
+	}
+	saved := runeLen(w.fold) - runeLen(name.fold)
+	return (name.dotted || name.bracketed && runeLen(name.fold) >= 3 && saved >= 3) && strings.HasPrefix(w.fold, name.fold)
+}
 
 func namingOfNames(gemeinde bool, names ...string) rowNaming {
 	n := rowNaming{gemeinde: gemeinde}
 	for _, name := range names {
+		n.names = append(n.names, wordsOf(name))
 		// What stands in brackets tells a stop from its namesakes and is no
 		// part of what it is called: "Frankfurt (Main) Hbf", "Hörnum(Sylt)".
-		for _, f := range []string{normalizeName(name), FoldQuery(name), FoldQuery(inBrackets.ReplaceAllString(name, " "))} {
-			if f != "" && !slices.Contains(n.folds, f) {
-				n.folds = append(n.folds, f)
-			}
+		if bare := inBrackets.ReplaceAllString(name, " "); bare != name {
+			n.names = append(n.names, wordsOf(bare))
 		}
 	}
 	return n
@@ -45,6 +113,8 @@ func namingOf(c GazetteerRow) rowNaming {
 	if c.Road != nil {
 		n.road = *c.Road
 	}
+	n.small = !containerKinds[c.Kind] && !namesContainer(c.Name) && (c.AdminCode == nil || !strings.HasSuffix(*c.AdminCode, "000"))
+	n.lived = c.Population != nil && *c.Population > 0 || transportKinds[c.Kind]
 	return n
 }
 
@@ -56,62 +126,117 @@ func poiNaming(h PoiHit) rowNaming {
 	return namingOfNames(false, names...)
 }
 
-// askedForms are the folds a text is compared by: as it is typed, and with
+// askedForms are the words a text is compared by: as it is typed, and with
 // oe, ue and ae read as umlauts.
-func askedForms(text string) []string {
-	typed := []string{normalizeName(text), FoldQuery(text)}
-	for _, t := range slices.Clone(typed) {
-		if x, differs := transliterateDigraphs(t); differs {
-			typed = append(typed, x)
-		}
+func askedForms(text string) [][]nameWord {
+	typed := wordsOf(text)
+	expanded, differs := slices.Clone(typed), false
+	for i, w := range typed {
+		x, other := transliterateDigraphs(w.fold)
+		expanded[i].fold, differs = x, differs || other
 	}
-	return typed
+	if differs {
+		return [][]nameWord{typed, expanded}
+	}
+	return [][]nameWord{typed}
 }
 
-// is reports whether the text is one of the names: the same fold, the same
-// words in another order or without the words that join them ("Frankfurt
-// Main"), or, for a Gemeinde, the name its official one qualifies
-// ("Frankfurt" for Frankfurt am Main, "Homburg" for Bad Homburg). A place on a
+// is reports whether the text is one of the names: every word of the text a
+// word of it, in any order, and every word of it said, but for those that join
+// others and, for a Gemeinde, what its official name adds. A place on a
 // motorway may be asked with it ("Hamburg-Nord (A7)").
 func (n rowNaming) is(text string) bool {
 	if n.road != "" && askedJunctionRoad(text) == n.road {
 		text = askedRoad.ReplaceAllString(text, "")
 	}
+	return n.said(text, n.gemeinde, nil)
+}
+
+// isIn reports whether a text names the row inside a place: by the row's name
+// less the words of that place's ("Dellbrück" for Köln Dellbrück), whose
+// further words may go unsaid as a Gemeinde's do ("Messe" for Köln
+// Messe/Deutz).
+func (n rowNaming) isIn(part string, place []string) bool { return n.said(part, true, place) }
+
+func (n rowNaming) said(text string, further bool, place []string) bool {
+	if n.small && namesContainer(text) {
+		return false
+	}
 	for _, asked := range askedForms(text) {
-		if asked == "" {
-			continue
-		}
-		words := wordSet(strings.Join(nameWords(asked), " "))
-		for _, name := range n.folds {
-			if name == asked || words != "" && words == wordSet(strings.Join(nameWords(name), " ")) {
-				return true
-			}
-			if n.gemeinde && (strings.HasPrefix(name, asked+" ") || slices.ContainsFunc(PrefixQualifierWords, func(w string) bool {
-				return name == w+" "+asked || strings.HasPrefix(name, w+" "+asked+" ")
-			})) {
-				return true
-			}
+		if slices.ContainsFunc(n.names, func(name []nameWord) bool { return says(asked, name, further, place) }) {
+			return true
 		}
 	}
 	return false
 }
 
-// holds reports whether one of the names holds every word of the text: how a
-// thing is named once the text also names the town it is looked for in.
-func (n rowNaming) holds(text string) bool {
-	for _, asked := range askedForms(text) {
-		words := nameWords(asked)
-		if len(words) == 0 {
-			continue
-		}
-		for _, name := range n.folds {
-			have := nameWords(name)
-			if !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(have, w) }) {
+// says matches the words of a text with those of one name, each with one of
+// its own: a name that says a word twice (Baden-Baden) is not named by it once.
+func says(asked, name []nameWord, further bool, place []string) bool {
+	taken := make([]bool, len(name))
+	take := func(fits func(nameWord) bool) bool {
+		for i, w := range name {
+			if !taken[i] && fits(w) {
+				taken[i] = true
 				return true
 			}
 		}
+		return false
 	}
-	return false
+	whole := 0
+	var rest []nameWord
+	for _, a := range asked {
+		switch {
+		case take(func(w nameWord) bool { return w.fold == a.fold }):
+			if !a.joiner {
+				whole++
+			}
+		case !a.joiner:
+			rest = append(rest, a)
+		}
+	}
+	for _, a := range rest {
+		if !take(func(w nameWord) bool { return !w.joiner && a.abbreviates(w, further) }) && !take(func(w nameWord) bool { return a.abbreviates(w, further) }) {
+			return false
+		}
+	}
+	if whole == 0 {
+		return false
+	}
+	return unsaidMayBe(asked, name, taken, further, place)
+}
+
+// unsaidMayBe reports whether the words of a name a text leaves out may go
+// unsaid.
+func unsaidMayBe(asked, name []nameWord, taken []bool, further bool, place []string) bool {
+	inPlace := func(w nameWord) bool {
+		return slices.ContainsFunc(append(townStems(w.fold), w.fold), func(s string) bool { return slices.Contains(place, s) })
+	}
+	var said, unsaid []nameWord
+	tail := false // a word said after one that was not
+	qualified, station := false, true
+	for i, w := range name {
+		switch {
+		case taken[i]:
+			tail = tail || len(unsaid) > 0
+			said, qualified = append(said, w), qualified || w.bracketed
+		case w.joiner || runeLen(w.fold) == 1 && !unicode.IsDigit([]rune(w.fold)[0]) || inPlace(w) && !slices.ContainsFunc(asked, func(a nameWord) bool { return a.fold == w.fold }):
+		case further && len(said) == 0 && len(unsaid) == 0 && len(name) > 1 && slices.Contains(PrefixQualifierWords, w.fold):
+			// "Homburg" for Bad Homburg.
+		default:
+			unsaid, station = append(unsaid, w), station && (w.fold == "hbf" || w.fold == "bf")
+		}
+	}
+	if len(unsaid) == 0 {
+		return true
+	}
+	// "Münster (Westf)" is said of its main station.
+	if qualified && station {
+		return true
+	}
+	return further && !tail && !slices.ContainsFunc(unsaid, func(u nameWord) bool {
+		return slices.ContainsFunc(said, func(w nameWord) bool { return w.fold == u.fold })
+	})
 }
 
 // anyNaming reports whether test holds for what a point is called, or for
@@ -127,20 +252,31 @@ func (r Resolution) isNamed(text string) bool {
 	return r.anyNaming(func(n rowNaming) bool { return n.is(text) })
 }
 
-func (r Resolution) holdsPart(part string) bool {
-	return r.anyNaming(func(n rowNaming) bool { return n.is(part) || n.holds(part) })
-}
-
-// isOfKind reports whether a fold is the word of what a point is, or one of
-// the places of its name beside it.
-func (r Resolution) isOfKind(fold string) bool {
-	return isKindWord(fold, r.PlaceKind) || slices.ContainsFunc(r.Alternatives, func(o Option) bool { return isKindWord(fold, o.Kind) })
+// isPartOf reports whether a part of the text names what is given inside the
+// place the rest of the text names.
+func (r Resolution) isPartOf(part string, place ...string) bool {
+	var words []string
+	for _, p := range place {
+		for _, w := range wordsOf(p) {
+			words = append(words, w.fold)
+		}
+	}
+	return r.anyNaming(func(n rowNaming) bool { return n.isIn(part, words) })
 }
 
 // ofPart judges a resolution inside the town the text names: it is what was
 // asked for when it is called by the rest of the text, or by all of it.
-func (r Resolution) ofPart(part, whole string) Resolution {
-	r.similar = !r.holdsPart(part) && !r.isNamed(whole)
+func (r Resolution) ofPart(part, whole string, place ...string) Resolution {
+	rest := wordsOf(whole)
+	for _, w := range wordsOf(part) {
+		if i := slices.IndexFunc(rest, func(x nameWord) bool { return x.fold == w.fold }); i >= 0 {
+			rest = slices.Delete(rest, i, i+1)
+		}
+	}
+	for _, w := range rest {
+		place = append(place, w.fold)
+	}
+	r.similar = !r.isPartOf(part, place...) && !r.isNamed(whole)
 	return r
 }
 
@@ -175,8 +311,24 @@ func (r Resolution) answered(asked, lang string) Resolution {
 		return r
 	}
 	out := unresolved("not_found", asked)
+	if head, tail, ok := strings.Cut(asked, ","); ok && !asksThing(head) && ofThePart(r, head) == nil &&
+		!r.anyNaming(func(n rowNaming) bool { return n.lived && n.is(tail) }) {
+		// Nothing resembles what stands before the comma, and what does behind
+		// it is no town it could lie in: "London, England" is not asked back as
+		// one of the hamlets called England.
+		return out
+	}
 	out.Suggestions, out.SourceIDs = r.suggested(lang), r.SourceIDs
 	return out
+}
+
+// asksThing reports whether a text is the word for a thing a town may hold (a
+// landmark, a shop, a street, its centre), and no name of a place.
+func asksThing(text string) bool {
+	ws := words(normalizeName(text))
+	k := kindOf(ws)
+	return k != nil && k.pure || landmarkKindOf(text) != nil || centreWords.MatchString(strings.TrimSpace(text)) || townPartWords.MatchString(strings.TrimSpace(text)) ||
+		slices.ContainsFunc(ws, func(w string) bool { return strings.HasSuffix(w, "strasse") || strings.HasSuffix(w, "str") })
 }
 
 // suggested are the places of a resolution, as suggestions.
@@ -189,34 +341,4 @@ func (r Resolution) suggested(lang string) []Option {
 		kind = r.Via
 	}
 	return append([]Option{{Label: ChosenName(r, lang), Kind: kind, Lat: r.Lat, Lon: r.Lon, AGS: r.AGS, ExtentKm: r.ExtentKm}}, r.Alternatives...)
-}
-
-// NamedBy reports whether a text of the place search is one of the place's
-// names, by the rule the resolver answers by; false for a place that only
-// starts with the text or holds it (Wienhausen for Wien). A postcode, a
-// motorway asked by its number and a district asked by its id are what was
-// asked for.
-func (p Place) NamedBy(q Query) bool {
-	if q.GeonameID != 0 || p.Postcode != nil || p.Kind == KindMotorway {
-		return true
-	}
-	names := []string{p.Name}
-	if p.NameEn != nil {
-		names = append(names, *p.NameEn)
-	}
-	n := namingOfNames(p.Kind == "municipality" && p.OfficialKey != nil && eightDigits.MatchString(*p.OfficialKey), names...)
-	texts := []string{q.Text}
-	if spelled, _, ok := townStationSpellings(q.Text); ok {
-		texts = append(texts, spelled...)
-	}
-	if slices.ContainsFunc(texts, n.is) {
-		return true
-	}
-	if p.Kind != KindJunction {
-		return false
-	}
-	asked, _ := junctionCoreOf(q.Text)
-	own, _ := junctionCoreOf(p.Name)
-	road := askedJunctionRoad(q.Text)
-	return asked != "" && wordSet(asked) == wordSet(own) && (road == "" || road == askedJunctionRoad(p.Name))
 }

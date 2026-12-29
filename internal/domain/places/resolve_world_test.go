@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -121,6 +123,10 @@ func (r *replay) PlaceWords(_ context.Context, words []string) ([]string, bool, 
 	return held, loaded, nil
 }
 
+func (r *replay) PostcodeOf(_ context.Context, code string) (v *Postcode, err error) {
+	return v, r.get("PostcodeOf", []any{code}, &v)
+}
+
 func (r *replay) AddressRows(_ context.Context, stmt string, args []any) (v []AddressHit, err error) {
 	return v, r.get("AddressRows", []any{stmt, args}, &v)
 }
@@ -137,6 +143,7 @@ func (r *replay) IsLoaded(_ context.Context, what string) (v bool, err error) {
 // this resolver says besides, and an empty list as none.
 func recorded(r Resolution) Resolution {
 	r.names, r.similar, r.LandName, r.Kreis, r.KreisFamily, r.Suggestions = rowNaming{}, false, nil, nil, "", nil
+	r.row = located{}
 	bare := func(all []Option) []Option {
 		var out []Option
 		for _, o := range all {
@@ -152,28 +159,66 @@ func recorded(r Resolution) Resolution {
 	return r
 }
 
-// asRecorded reports whether an answer is the platform's, or departs from it
-// as the naming rule says: what the platform answered with stands apart as
-// the suggestion, the answer being none; the town given for a thing it does
-// not hold is given only where the text names the town, without the note of
-// what was missing; and a bare name is judged abroad by no list.
-func asRecorded(got, want Resolution) bool {
+// asRecorded reports whether an answer is the platform's, or departs from it in
+// a way the naming rule asks, and then of which class. The place an answer of
+// none stands for is its first suggestion.
+func asRecorded(q string, got, want Resolution) (class string, ok bool) {
 	g := recorded(got)
 	if reflect.DeepEqual(g, recorded(want)) {
-		return true
+		return "", true
 	}
-	at := func(lat, lon float64) bool {
-		return len(got.Suggestions) > 0 && got.Suggestions[0].Lat == lat && got.Suggestions[0].Lon == lon
+	near := func(lat, lon float64, o Option, km float64) bool { return distanceKm(lat, lon, o.Lat, o.Lon) <= km }
+	// says reports whether a label says all the text does and, its brackets
+	// aside, nothing else.
+	says := func(label string) bool {
+		all, bare, asked := words(normalizeName(label)), words(normalizeName(inBrackets.ReplaceAllString(label, ""))), words(normalizeName(q))
+		return !slices.ContainsFunc(asked, func(w string) bool { return !slices.Contains(all, w) }) && !slices.ContainsFunc(bare, func(w string) bool { return !slices.Contains(asked, w) })
 	}
 	switch {
-	case g.Kind == ResolvedNone && want.Kind == ResolvedPoint:
-		return g.Reason == "not_found" && at(want.Lat, want.Lon)
-	case g.Kind == ResolvedNone && want.Kind == ResolvedCandidates:
-		return g.Reason == "not_found" && at(want.Options[0].Lat, want.Options[0].Lon)
+	case g.Via == "poi":
+		return "the thing of the very name asked for, in the town asked for", g.Kind == ResolvedPoint && says(g.Label) ||
+			g.Kind == ResolvedCandidates && !slices.ContainsFunc(g.Options, func(o Option) bool { return !says(o.Label) })
+	case g.Kind == ResolvedNone && want.Kind == ResolvedNone:
+		return "a country's name with no mark before it", want.Reason == "outside_germany" && g.Reason == "not_found"
 	case g.Kind == ResolvedNone:
-		return want.Reason == "outside_germany" && g.Reason == "not_found"
+		was := Option{Lat: want.Lat, Lon: want.Lon}
+		if want.Kind == ResolvedCandidates {
+			was = want.Options[0]
+		}
+		return lostClass(q, want), g.Reason == "not_found" && len(got.Suggestions) > 0 && near(was.Lat, was.Lon, got.Suggestions[0], 0)
+	case g.Kind == ResolvedPoint && want.Kind == ResolvedPoint && got.PlaceKind == "island":
+		return "the island asked for, not the town of its name", missingNote.MatchString(want.Label)
+	case g.Kind == ResolvedPoint && want.Kind == ResolvedPoint:
+		return "the town the text names, without a missing thing", g.Lat == want.Lat && g.Lon == want.Lon && missingNote.MatchString(want.Label)
 	}
-	return g.Kind == ResolvedPoint && want.Kind == ResolvedPoint && g.Lat == want.Lat && g.Lon == want.Lon && missingNote.MatchString(want.Label)
+	// The same towns by their official rows.
+	return "the towns of a Land by their official rows", len(g.Options) == len(want.Options) && !slices.ContainsFunc(g.Options, func(o Option) bool {
+		return o.AGS == "" || !slices.ContainsFunc(want.Options, func(x Option) bool { return near(x.Lat, x.Lon, o, 1) })
+	})
+}
+
+var (
+	asksAThing = regexp.MustCompile(`(?i)\b(?:krankenhaus|klinikum|hospital|marktplatz|market|dom|cathedral|hotels?|post\w*|rathaus|town hall|schloss|castle|burg|zoo|flughafen|airport|apotheke|pharmacy|tankstelle|parking|parkhaus|\w*museum|messe|trade fair|toiletten|st\. marien|uni\w*|schwimmbad|stadtbad|b.ckerei|kirche|pizzeria|\w+stra(?:ß|ss)e|hauptstr|lindenweg|unter den eichen|aral|dpd|paketshop|zob)`)
+	asksARoad  = regexp.MustCompile(`(?i)\b(?:kreuz|dreieck|ausfahrt|a[skd]|junction|interchange|exit)\b|\(A\d+\)`)
+	asksATrain = regexp.MustCompile(`(?i)\b(?:\w*bahnhof|hbf|bf|station)\b`)
+	asksAPart  = regexp.MustCompile(`(?i)\b(?:mitte|altstadt|nordstadt|nord|s.d|ost|west)\b`)
+)
+
+// lostClass is why a text the platform gave a place for names none.
+func lostClass(q string, want Resolution) string {
+	switch {
+	case missingNote.MatchString(want.Label):
+		return "none: a thing the platform itself says the town lacks"
+	case asksARoad.MatchString(q):
+		return "none: a junction that is not held"
+	case asksAThing.MatchString(q):
+		return "none: a thing that is not held"
+	case asksATrain.MatchString(q):
+		return "none: a station that is not held"
+	case asksAPart.MatchString(q):
+		return "none: a part of a town that is not held"
+	}
+	return "none: " + q
 }
 
 // missingNote is what the platform's label says of a thing a town lacks.
@@ -185,22 +230,38 @@ var missingNote = regexp.MustCompile(`gemessen ab der Ortsmitte|measured from th
 // leaves past the bound (#249); one after the other they hold one CPU.
 func TestResolveTheWorldAsThePlatformDoes(t *testing.T) {
 	w := loadWorld(t)
-	answered := 0
+	departed := map[string]int{}
 	for i, e := range w.Expect {
 		t.Run(fmt.Sprintf("%04d-%s", i, e.Lang), func(t *testing.T) {
 			got, err := Resolve(context.Background(), &replay{got: w.Reads}, e.Q, e.Lang)
-			if err != nil || !asRecorded(got, e.R) {
-				t.Errorf("%s %q:\n got  %+v %v\n want %+v", e.Lang, e.Q, got, err, e.R)
+			class, ok := asRecorded(e.Q, got, e.R)
+			if err != nil || !ok {
+				t.Errorf("%s %q (%s):\n got  %+v %v\n want %+v", e.Lang, e.Q, class, got, err, e.R)
 			}
-			if got.Kind != ResolvedNone {
-				answered++
+			if class != "" {
+				departed[class]++
 			}
 		})
 	}
-	// No rule that answers next to nothing passes: 1546 texts name a place of
-	// the world.
-	if answered < 1500 {
-		t.Errorf("%d of %d texts answered", answered, len(w.Expect))
+	// How many of the texts depart, by class: a rule that loses one more right
+	// answer, or gives one more place that was not asked for, moves a number.
+	want := map[string]int{
+		"none: a thing the platform itself says the town lacks": 542,
+		"none: a thing that is not held":                        220,
+		"none: a junction that is not held":                     58,
+		"none: a part of a town that is not held":               36,
+		"none: a station that is not held":                      18,
+		// The record holds no Neustadt in Hessen, and no read of a postcode; a
+		// misspelt name is asked back.
+		"none: Neustadt Hessen": 2, "none: Neustadt 31535": 2, "none: 31535 Neustadt": 2, "none: Neustatd": 2,
+		"a country's name with no mark before it":                     6,
+		"the thing of the very name asked for, in the town asked for": 124,
+		"the island asked for, not the town of its name":              6,
+		"the town the text names, without a missing thing":            10,
+		"the towns of a Land by their official rows":                  2,
+	}
+	if !maps.Equal(departed, want) {
+		t.Errorf("departed from the record:\n got  %v\n want %v", departed, want)
 	}
 }
 

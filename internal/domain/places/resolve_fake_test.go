@@ -25,6 +25,7 @@ type fakeReads struct {
 	addresses map[string][]AddressHit
 	streets   map[string][]StreetHit
 	loaded    map[string]bool
+	postcodes map[string]*Postcode
 	fail      map[string]bool
 	failOn    map[string]int
 	asked     []string
@@ -208,4 +209,11 @@ func withEn(r GazetteerRow, en string) GazetteerRow {
 
 func resolveWith(f *fakeReads, q, lang string) (Resolution, error) {
 	return Resolve(context.Background(), f, q, lang)
+}
+
+func (f *fakeReads) PostcodeOf(_ context.Context, code string) (*Postcode, error) {
+	if err := f.err("postcode:" + code); err != nil {
+		return nil, err
+	}
+	return f.postcodes[code], nil
 }

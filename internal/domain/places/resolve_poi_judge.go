@@ -87,12 +87,23 @@ func poiLabel(h PoiHit, lang string) string {
 	return name + ", " + *where
 }
 
+// poiRow is a place of interest with what tells it from others of its name.
+func poiRow(h PoiHit, lang string) distinguishable {
+	return distinguishable{name: poiLabel(h, lang), tiers: []*string{
+		StreetLine(h.Street, h.HouseNumber), h.Postcode, sp(poiCategoryWord(h.Category, h.CategoryValue, lang)), sp(coordinateWord(h.Lat, h.Lon)),
+	}}
+}
+
+// landmarkRow is a landmark with what tells it from the settlements and the
+// landmarks of its name (withLandmarks).
+func landmarkRow(h PoiHit, lang string) distinguishable {
+	return distinguishable{name: h.Name, tiers: []*string{sp(poiCategoryWord(h.Category, h.CategoryValue, lang)), osmLandName(h.Land, lang), sp(coordinateWord(h.Lat, h.Lon))}}
+}
+
 func poiOptionLabels(hits []PoiHit, lang string) []string {
 	rows := make([]distinguishable, len(hits))
 	for i, h := range hits {
-		rows[i] = distinguishable{name: poiLabel(h, lang), tiers: []*string{
-			StreetLine(h.Street, h.HouseNumber), h.Postcode, sp(poiCategoryWord(h.Category, h.CategoryValue, lang)), sp(coordinateWord(h.Lat, h.Lon)),
-		}}
+		rows[i] = poiRow(h, lang)
 	}
 	return distinctLabels(rows, false, nil)
 }

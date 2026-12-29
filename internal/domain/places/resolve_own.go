@@ -115,10 +115,15 @@ func (rv *resolver) landsOf(rows []located) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if rv.within == nil {
+		rv.within = map[string]string{}
+	}
 	for i, land := range got {
-		if i >= 1 && i <= len(need) && twoDigits.MatchString(land) {
-			lands[need[i-1].ID] = land
+		if i < 1 || i > len(need) || len(land) < 2 || !agsCode.MatchString(land) {
+			continue
 		}
+		lands[need[i-1].ID] = land[:2]
+		rv.within[need[i-1].ID] = land
 	}
 	return lands, nil
 }
@@ -172,6 +177,63 @@ func (rv *resolver) listedResolution(j *judged, found []GazetteerRow, query stri
 
 // resolveOwnLabel answers a label of ours with the one row it reads as.
 func (rv *resolver) resolveOwnLabel(query string) (*Resolution, error) {
+	r, err := rv.resolveOwnPlaceLabel(query)
+	if err != nil || r != nil {
+		return r, err
+	}
+	return rv.resolveOwnPoiLabel(query)
+}
+
+// resolveOwnPoiLabel answers the label a list gave a place of interest
+// (poiOptionLabels, withLandmarks): its name, its town and, in brackets, what tells it from
+// the others ("Kaltenstein (Burg/Schloss)").
+func (rv *resolver) resolveOwnPoiLabel(query string) (*Resolution, error) {
+	label := trailingNum.ReplaceAllString(strings.TrimSpace(query), "")
+	m := endsBracketed.FindStringSubmatch(label)
+	if m == nil || !strings.ContainsAny(m[2], "0123456789") && !slices.ContainsFunc(strings.Split(m[2], ","), isPoiWord) {
+		return nil, nil
+	}
+	name, scope := m[1], poiScope{}
+	if comma := strings.LastIndex(name, ","); comma >= 0 {
+		town := strings.TrimSpace(name[comma+1:])
+		name, scope.place = name[:comma], &town
+	}
+	hits, err := rv.findPois(name, scope, MaxCandidates, poiOptions{noFuzzyAnywhere: true, noFuzzy: true})
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range hits {
+		for _, lang := range []string{"de", "en"} {
+			if slices.ContainsFunc(append(labelReadings(poiRow(h, lang)), labelReadings(landmarkRow(h, lang))...), func(r string) bool { return normalizeName(r) == normalizeName(label) }) {
+				r := poiAnswer(h, label)
+				return &r, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+// isPoiWord reports whether a text is what a list calls a kind of place of
+// interest, in either language.
+func isPoiWord(text string) bool {
+	text = strings.TrimSpace(text)
+	if text == poiCategoryWord("", "", "de") || text == poiCategoryWord("", "", "en") {
+		return true
+	}
+	for category, family := range poiFamilyWord {
+		if text == family[0] || text == family[1] {
+			return true
+		}
+		for value := range poiValueWord[category] {
+			if text == poiCategoryWord(category, value, "de") || text == poiCategoryWord(category, value, "en") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (rv *resolver) resolveOwnPlaceLabel(query string) (*Resolution, error) {
 	name, _, ok := ownLabelName(query)
 	if !ok {
 		return nil, nil
@@ -201,7 +263,7 @@ func (rv *resolver) resolveOwnLabel(query string) (*Resolution, error) {
 		return nil, err
 	}
 	r := Resolution{Kind: ResolvedPoint, Lat: first.c.lat, Lon: first.c.lon, Label: first.reading, SourceIDs: credit(first.c.SourceID), Via: "gazetteer",
-		PlaceKind: first.c.Kind, AreaCode: areaOf(first.c)}
+		PlaceKind: first.c.Kind, AreaCode: areaOf(first.c), row: first.c}
 	return &r, nil
 }
 

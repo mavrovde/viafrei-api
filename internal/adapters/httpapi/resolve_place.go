@@ -69,7 +69,7 @@ type ResolvePlaceMeta struct {
 	DataMeta
 	// Unresolved and Suggestions are additive.
 	Unresolved  *string          `json:"unresolved" nullable:"true" enum:"ambiguous,outside_germany,not_found,address_not_found,house_number,no_coordinate,gazetteer_empty" doc:"Why data is null; null when a place is given. outside_germany: the text names another country, alone or beside the place (Wien, Österreich). ambiguous: several places alike bear the name (meta.suggestions). not_found: no place held is called what the text says; what is merely similar is in meta.suggestions. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration."`
-	Suggestions []SuggestedPlace `json:"suggestions" doc:"Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does NOT name: say that no place of the name is held in Germany and offer them as a question. Empty when there are none, and beside a place."`
+	Suggestions []SuggestedPlace `json:"suggestions" doc:"Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does not name as it stands: offer them as a question, and take none for the answer. Empty when there are none, and beside a place."`
 }
 
 // ResolvePlaceOutput is the response of resolvePlace.

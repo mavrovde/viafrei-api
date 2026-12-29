@@ -21,6 +21,8 @@ type resolveFake struct {
 	kreise  map[string]string
 }
 
+func (f *resolveFake) PostcodeOf(context.Context, string) (*places.Postcode, error) { return nil, nil }
+
 func (f *resolveFake) ResolveReads(families []string) places.ResolveReads {
 	f.gotFams = slices.Clone(families)
 	return f

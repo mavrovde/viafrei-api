@@ -316,7 +316,7 @@ func isSameNamedTown(a, b located) bool {
 }
 
 func isSameTownTwoNames(a, b located) bool {
-	if a.Kind != "city" || b.Kind != "city" || !isQualifiedNameOf(a, b) {
+	if a.Kind != "city" || b.Kind != "city" || !isQualifiedNameOf(a, b) && !namingOf(a.GazetteerRow).is(b.Name) && !namingOf(b.GazetteerRow).is(a.Name) {
 		return false
 	}
 	pa, pb := pop(a), pop(b)

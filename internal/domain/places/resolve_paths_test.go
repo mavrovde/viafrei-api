@@ -116,6 +116,10 @@ func TestTownHelpers(t *testing.T) {
 	if !isLandmarkPlace(poi("1", "Dom", "building", "cathedral", 1, 1, 1, 1)) {
 		t.Fatal("building landmark")
 	}
+	if !isLandmarkPlace(poi("1", "Dom", "leisure", "stadium", 1, 1, 1, 1)) || isLandmarkPlace(poi("1", "Dom", "tourism", "information", 1, 1, 1, 1)) ||
+		isLandmarkPlace(poi("1", "Dom", "shop", "bakery", 1, 1, 1, 1)) {
+		t.Fatal("a stadium is one, a board that informs and a shop are none")
+	}
 	tw := map[string]bool{"lindau": true}
 	if landmarkGrade(poi("1", "Lindau", "historic", "castle", 1, 1, 1, 1), []string{"dom"}, tw) != 0 ||
 		landmarkGrade(poi("1", "Alter Dom Platz", "historic", "castle", 1, 1, 1, 1), []string{"dom"}, tw) != 1 ||

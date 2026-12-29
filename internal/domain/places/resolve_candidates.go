@@ -226,6 +226,9 @@ type resolver struct {
 	reads ResolveReads
 	lang  string
 	memo  map[string][]GazetteerRow
+	// within are the keys of what the rows read for one lie in, by id: a
+	// Gemeinde, else a Land.
+	within map[string]string
 }
 
 // ResolveReads are the reads the place resolver makes (the store).
@@ -234,8 +237,8 @@ type ResolveReads interface {
 	CandidateRows(ctx context.Context, r CandidateRead) ([]GazetteerRow, error)
 	// RoadRows are the rows of one road number, by rank.
 	RoadRows(ctx context.Context, road string, limit int) ([]GazetteerRow, error)
-	// LandsNear are the Land keys of points (LAND_NEAR_POINTS), by their
-	// 1-based position.
+	// LandsNear are where points lie (LAND_NEAR_POINTS), by their 1-based
+	// position: the key of the Gemeinde the row is part of, else the Land's.
 	LandsNear(ctx context.Context, lons, lats []float64, withinM float64, ids []string) (map[int]string, error)
 	// KreisNames are the names of the Kreise of five-digit keys.
 	KreisNames(ctx context.Context, keys []string) (map[string]string, error)
@@ -250,6 +253,8 @@ type ResolveReads interface {
 	// PlaceWords are the words of a name that are names of places, and
 	// whether the gazetteer holds any place at all.
 	PlaceWords(ctx context.Context, words []string) ([]string, bool, error)
+	// PostcodeOf is the area of a postcode; nil when no address carries it.
+	PostcodeOf(ctx context.Context, code string) (*Postcode, error)
 	// AddressRows runs one address statement.
 	AddressRows(ctx context.Context, stmt string, args []any) ([]AddressHit, error)
 	// StreetRows runs one street statement.

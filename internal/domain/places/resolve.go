@@ -165,6 +165,9 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		}
 		return rv.withLocalityLand(answer, asWritten.rows)
 	}
+	if r, err := rv.namesake(query); err != nil || r != nil {
+		return deref(r), err
+	}
 	var spelled []GazetteerRow
 	for _, c := range found {
 		if spellsOutTownName(c, query) {
@@ -222,6 +225,14 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 				return deref(s), err
 			}
 			return *o, nil
+		}
+		// What is held in the town by the very name asked for goes before what
+		// only resembles it.
+		if in.res == nil || in.res.similar {
+			bearers := slices.DeleteFunc(slices.Clone(named), func(h PoiHit) bool { return !poiNaming(h).is(town.reading.part) })
+			if b := judgePois(bearers, townName, rv.lang); b != nil && (b.Kind == ResolvedPoint || in.res != nil) {
+				return *b, nil
+			}
 		}
 	}
 	if in.res != nil {
@@ -512,31 +523,43 @@ func (rv *resolver) resolveMainStation(query string) (*Resolution, error) {
 	if len(main) == 0 {
 		return nil, nil
 	}
-	// Every row scores 1 now, so the judgement is never empty.
-	return &judgeCandidates(main, query, rv.lang, nil, nil).res, nil
+	// Every row scores 1 now, so the judgement is never empty, and each is the
+	// town's main station (isQualifiedMainStationOf), so it is what was asked.
+	r := judgeCandidates(main, query, rv.lang, nil, nil).res
+	r.similar = false
+	return &r, nil
 }
 
-// placed is an answer with where its municipality lies: the Land its key
-// names and its Kreis.
+// placed is an answer with where a town or an island lies: the Land and the
+// Kreis its key names, else those of the Gemeinde it is part of, else the Land
+// it lies in.
 func (rv *resolver) placed(r Resolution) (Resolution, error) {
-	if r.Kind != ResolvedPoint || r.PlaceKind != "city" || !eightDigits.MatchString(r.AGS) {
+	if r.Kind != ResolvedPoint || r.PlaceKind != "city" && r.PlaceKind != "island" {
 		return r, nil
 	}
-	if l, ok := LandOf(r.AGS); ok {
-		r.LandName = sp(l.Name)
-		if langIdx(rv.lang) == 1 {
-			r.LandName = sp(l.NameEn)
+	key := r.AGS
+	if !eightDigits.MatchString(key) {
+		if _, read := rv.within[r.row.ID]; !read {
+			if _, err := rv.landsOf([]located{r.row}); err != nil {
+				return Resolution{}, err
+			}
 		}
+		key = rv.within[r.row.ID]
 	}
+	l, ok := germany.LandOf(func(l germany.Land) bool { return key != "" && strings.HasPrefix(key, l.Key) })
+	if !ok {
+		return r, nil
+	}
+	r.LandName = sp([2]string{l.Name, l.NameEn}[langIdx(rv.lang)])
 	names := map[string]string{}
-	key := KreisKey("municipality", &r.AGS)
-	if key != nil {
+	kreis := KreisKey("municipality", &key)
+	if kreis != nil {
 		var err error
-		if names, err = rv.reads.KreisNames(rv.ctx, []string{*key}); err != nil {
+		if names, err = rv.reads.KreisNames(rv.ctx, []string{*kreis}); err != nil {
 			return Resolution{}, err
 		}
 	}
-	if r.Kreis = KreisOf("municipality", &r.AGS, names); r.Kreis != nil && key != nil {
+	if r.Kreis = KreisOf("municipality", &key, names); r.Kreis != nil && kreis != nil {
 		r.KreisFamily = KreisFamily
 	}
 	return r, nil

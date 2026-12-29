@@ -20323,7 +20323,7 @@
             "$ref": "#/components/schemas/Position"
           },
           "match": {
-            "description": "exact: the text asked is one of the place's names (its own, its English one, a Gemeinde's without what its official name adds: Frankfurt for Frankfurt am Main), in any of the usual spellings. similar: the place's name only starts with the text or holds it (Wienhausen for Wien), so the place is NOT what the text names. When no place is exact, no place in Germany bears the name: say so, and offer the similar ones as a question.",
+            "description": "exact: the text asked names the place: every word of it is a word of one of the place's names (its own, its English one) or a usual abbreviation of one (Frankfurt a.M.), the word for what the place is (Insel Sylt), or something true of it (its Land: München, Bayern); a Gemeinde may be named without what its official name adds (Frankfurt for Frankfurt am Main). similar: the place's name resembles the text or holds a part of it (Wienhausen for Wien); it may or may not be what was meant. When no place is exact, offer the similar ones as a question, and do not take one for the answer.",
             "enum": [
               "exact",
               "similar"
@@ -22027,7 +22027,7 @@
             "type": "array"
           },
           "suggestions": {
-            "description": "Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does NOT name: say that no place of the name is held in Germany and offer them as a question. Empty when there are none, and beside a place.",
+            "description": "Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does not name as it stands: offer them as a question, and take none for the answer. Empty when there are none, and beside a place.",
             "items": {
               "$ref": "#/components/schemas/SuggestedPlace"
             },
@@ -25195,7 +25195,7 @@
             "type": "string"
           },
           "databaseName": {
-            "description": "The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW), as its source states it; the publisher's name where it states none.",
+            "description": "The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW), as its source states it; empty where it states none.",
             "type": "string"
           },
           "hasMore": {

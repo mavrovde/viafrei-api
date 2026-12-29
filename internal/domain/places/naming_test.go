@@ -341,14 +341,14 @@ func TestAThingIsWhatWasAskedByItsNameOrItsKind(t *testing.T) {
 		t.Error("one of the kind asked for")
 	}
 	hit.Tier--
-	if !r.ofPoiPart("Apotheke", "Apotheke, Rostock", hit).similar || r.ofPoiPart("Drogerie", "Drogerie, Rostock", hit).similar || r.ofPoiPart("X", "Löwen Drogerie", hit).similar {
+	if !r.ofPoiPart("Apotheke", "Apotheke, Rostock", hit).similar || !r.ofPoiPart("Drogerie", "Drogerie, Rostock", hit).similar || r.ofPoiPart("X", "Löwen Drogerie", hit).similar {
 		t.Error("by its name")
 	}
 	if !r.ofPoiName("Drogerie").similar || r.ofPoiName("löwen drogerie").similar {
 		t.Error("found by a name")
 	}
 	castle := poiAnswer(PoiHit{Name: "Burg Eltz"}, "Burg Eltz")
-	if castle.ofPoiName("Schloss Eltz").similar || r.holdsPart("--") {
+	if castle.ofPoiName("Schloss Eltz").similar || r.isPartOf("--") {
 		t.Error("a castle is a Schloss or a Burg; no word is no part")
 	}
 	if s := r.suggested("de"); len(s) != 1 || s[0].Kind != "poi" {

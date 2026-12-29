@@ -119,19 +119,18 @@ func thingOf(town commaTown) string {
 }
 
 // asTheTown is a town given for a thing of it the text names: the answer
-// when the text means the town after all, by a centre word, by the word of
-// what it is ("Insel Sylt") or by its whole name ("Wittenberg, Lutherstadt"),
-// else a suggestion.
+// when the text means the town after all, by a centre word or by its name
+// ("Wittenberg, Lutherstadt"; "Köln, Köln"), else a suggestion.
 func asTheTown(r Resolution, town commaTown, query string) Resolution {
 	thing := thingOf(town)
-	r.similar = !centreWords.MatchString(strings.TrimSpace(thing)) && !r.isNamed(query) && !r.isOfKind(normalizeName(thing))
+	r.similar = !centreWords.MatchString(thing) && !townPartWords.MatchString(thing) && !r.isNamed(query) && !r.isNamed(thing)
 	return r
 }
 
 func townPoint(town commaTown, label string) Resolution {
 	best := town.area.best
 	return Resolution{Kind: ResolvedPoint, Lat: best.lat, Lon: best.lon, Label: label, AGS: agsOf(best.GazetteerRow), SourceIDs: town.area.sourceIDs,
-		Via: "gazetteer", PlaceKind: best.Kind, names: namingOf(best.GazetteerRow)}
+		Via: "gazetteer", PlaceKind: best.Kind, names: namingOf(best.GazetteerRow), row: best}
 }
 
 func townCentre(town commaTown, query string) Resolution {
@@ -545,14 +544,8 @@ func (rv *resolver) withLandmarks(query string, j *judged) (*Resolution, error) 
 	var options []Option
 	base := make([]string, len(landmarks))
 	for i, h := range landmarks {
-		var qs []string
-		if w := poiCategoryWord(h.Category, h.CategoryValue, rv.lang); w != "" {
-			qs = append(qs, w)
-		}
-		if l := osmLandName(h.Land, rv.lang); l != nil && *l != "" {
-			qs = append(qs, *l)
-		}
-		base[i] = h.Name + " (" + strings.Join(qs, ", ") + ")"
+		qs := landmarkRow(h, rv.lang).tiers
+		base[i] = bracketed(h.Name, present(qs[:len(qs)-1]))
 	}
 	for i, h := range landmarks {
 		label := base[i]

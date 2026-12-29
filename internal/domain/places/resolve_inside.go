@@ -32,7 +32,7 @@ type commaTown struct {
 func contextAreaOf(found []GazetteerRow, context string) *contextArea {
 	var areas, containers, rural []located
 	for _, c := range locate(found) {
-		if c.Score >= 1-TransliterationPenalty && areaKinds[c.Kind] {
+		if c.Score >= 1-TransliterationPenalty && areaKinds[c.Kind] && namingOf(c.GazetteerRow).is(context) {
 			areas = append(areas, c)
 		}
 	}
@@ -364,7 +364,8 @@ func (rv *resolver) resolveInside(query string) (insideRead, error) {
 	if decided.Kind == ResolvedPoint && ctx.best.Kind == "city" && !strings.Contains(normalizeName(decided.Label), ctx.best.NameNorm) {
 		decided.Label += ", " + placeName(ctx.best.GazetteerRow)
 	}
-	decided.similar = !out.exact && !decided.holdsPart(part)
+	decided = decided.ofPart(part, query, placeName(ctx.best.GazetteerRow))
+	out.exact = out.exact && !decided.similar
 	out.res = &decided
 	return out, nil
 }

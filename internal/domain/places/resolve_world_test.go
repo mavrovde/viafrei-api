@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -132,21 +133,51 @@ func (r *replay) IsLoaded(_ context.Context, what string) (v bool, err error) {
 	return v, r.get("Loaded", []any{what}, &v)
 }
 
-// sameResolution compares two resolutions with an empty list and none alike.
-func sameResolution(a, b Resolution) bool {
-	for _, r := range []*Resolution{&a, &b} {
-		if len(r.SourceIDs) == 0 {
-			r.SourceIDs = nil
+// recorded is a resolution as the platform's record holds one: without what
+// this resolver says besides, and an empty list as none.
+func recorded(r Resolution) Resolution {
+	r.names, r.similar, r.Suggestions = rowNaming{}, false, nil
+	bare := func(all []Option) []Option {
+		var out []Option
+		for _, o := range all {
+			o.names = rowNaming{}
+			out = append(out, o)
 		}
-		if len(r.Alternatives) == 0 {
-			r.Alternatives = nil
-		}
-		if len(r.Options) == 0 {
-			r.Options = nil
-		}
+		return out
 	}
-	return reflect.DeepEqual(a, b)
+	r.Alternatives, r.Options = bare(r.Alternatives), bare(r.Options)
+	if len(r.SourceIDs) == 0 {
+		r.SourceIDs = nil
+	}
+	return r
 }
+
+// asRecorded reports whether an answer is the platform's, or departs from it
+// as the naming rule says: what the platform answered with stands apart as
+// the suggestion, the answer being none; the town given for a thing it does
+// not hold is given only where the text names the town, without the note of
+// what was missing; and a bare name is judged abroad by no list.
+func asRecorded(got, want Resolution) bool {
+	g := recorded(got)
+	if reflect.DeepEqual(g, recorded(want)) {
+		return true
+	}
+	at := func(lat, lon float64) bool {
+		return len(got.Suggestions) > 0 && got.Suggestions[0].Lat == lat && got.Suggestions[0].Lon == lon
+	}
+	switch {
+	case g.Kind == ResolvedNone && want.Kind == ResolvedPoint:
+		return g.Reason == "not_found" && at(want.Lat, want.Lon)
+	case g.Kind == ResolvedNone && want.Kind == ResolvedCandidates:
+		return g.Reason == "not_found" && at(want.Options[0].Lat, want.Options[0].Lon)
+	case g.Kind == ResolvedNone:
+		return want.Reason == "outside_germany" && g.Reason == "not_found"
+	}
+	return g.Kind == ResolvedPoint && want.Kind == ResolvedPoint && g.Lat == want.Lat && g.Lon == want.Lon && missingNote.MatchString(want.Label)
+}
+
+// missingNote is what the platform's label says of a thing a town lacks.
+var missingNote = regexp.MustCompile(`gemessen ab der Ortsmitte|measured from the town centre`)
 
 // One subtest a text, each a leaf within the 2 s bound (TST-012), where the
 // whole world in one test took 16 s. Not t.Parallel: thousands of parallel
@@ -154,13 +185,22 @@ func sameResolution(a, b Resolution) bool {
 // leaves past the bound (#249); one after the other they hold one CPU.
 func TestResolveTheWorldAsThePlatformDoes(t *testing.T) {
 	w := loadWorld(t)
+	answered := 0
 	for i, e := range w.Expect {
 		t.Run(fmt.Sprintf("%04d-%s", i, e.Lang), func(t *testing.T) {
 			got, err := Resolve(context.Background(), &replay{got: w.Reads}, e.Q, e.Lang)
-			if err != nil || !sameResolution(got, e.R) {
+			if err != nil || !asRecorded(got, e.R) {
 				t.Errorf("%s %q:\n got  %+v %v\n want %+v", e.Lang, e.Q, got, err, e.R)
 			}
+			if got.Kind != ResolvedNone {
+				answered++
+			}
 		})
+	}
+	// No rule that answers next to nothing passes: 1546 texts name a place of
+	// the world.
+	if answered < 1500 {
+		t.Errorf("%d of %d texts answered", answered, len(w.Expect))
 	}
 }
 

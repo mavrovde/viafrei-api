@@ -119,8 +119,6 @@ type PlacesMeta struct {
 	DataMeta
 	Page  Page        `json:"page"`
 	Query PlacesQuery `json:"query"`
-	// NamesAbroad is additive.
-	NamesAbroad bool `json:"namesAbroad" doc:"True when the text is the name of a well-known place outside Germany (Wien, Zürich), alone or with its country. The list holds German places and stops alone, by whole names, starts and parts of names (Wienhausen), so none of them is that place; a German place of the very same name may be among them (Rom). False when the text names Germany or a Land beside the place (Rom, Deutschland)."`
 }
 
 // PlacesEnvelope is the enveloped answer of listPlaces.
@@ -192,8 +190,6 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 				DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 				Page:     Page{Limit: q.Limit, HasMore: a.HasMore},
 				Query:    query,
-
-				NamesAbroad: places.NamesAbroad(in.Q),
 			},
 			Links: s.selfLink(ctx),
 		}}, nil

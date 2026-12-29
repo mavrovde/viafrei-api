@@ -364,6 +364,7 @@ func (rv *resolver) resolveInside(query string) (insideRead, error) {
 	if decided.Kind == ResolvedPoint && ctx.best.Kind == "city" && !strings.Contains(normalizeName(decided.Label), ctx.best.NameNorm) {
 		decided.Label += ", " + placeName(ctx.best.GazetteerRow)
 	}
+	decided.similar = !out.exact && !decided.holdsPart(part)
 	out.res = &decided
 	return out, nil
 }

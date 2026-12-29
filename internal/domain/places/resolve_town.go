@@ -118,33 +118,26 @@ func thingOf(town commaTown) string {
 	return strings.Join(ws, " ")
 }
 
-func withCentreNote(r Resolution, town commaTown, lang string) Resolution {
-	if r.Kind != ResolvedPoint {
-		return r
-	}
+// asTheTown is a town given for a thing of it the text names: the answer
+// when the text means the town after all, by a centre word, by the word of
+// what it is ("Insel Sylt") or by its whole name ("Wittenberg, Lutherstadt"),
+// else a suggestion.
+func asTheTown(r Resolution, town commaTown, query string) Resolution {
 	thing := thingOf(town)
-	if centreWords.MatchString(strings.TrimSpace(thing)) {
-		return r
-	}
-	if langIdx(lang) == 1 {
-		r.Label += ` (measured from the town centre — I found no "` + thing + `" there)`
-	} else {
-		r.Label += " (gemessen ab der Ortsmitte — „" + thing + "“ finde ich dort nicht)"
-	}
-	r.CentreOf = thing
+	r.similar = !centreWords.MatchString(strings.TrimSpace(thing)) && !r.isNamed(query) && !r.isOfKind(normalizeName(thing))
 	return r
 }
 
 func townPoint(town commaTown, label string) Resolution {
 	best := town.area.best
 	return Resolution{Kind: ResolvedPoint, Lat: best.lat, Lon: best.lon, Label: label, AGS: agsOf(best.GazetteerRow), SourceIDs: town.area.sourceIDs,
-		Via: "gazetteer", PlaceKind: best.Kind}
+		Via: "gazetteer", PlaceKind: best.Kind, names: namingOf(best.GazetteerRow)}
 }
 
-func townCentre(town commaTown, lang string) Resolution {
+func townCentre(town commaTown, query string) Resolution {
 	p := townPoint(town, placeName(town.area.best.GazetteerRow))
 	p.ExtentKm, p.AreaCode = extentOf(town.area.best), areaOf(town.area.best)
-	return withCentreNote(p, town, lang)
+	return asTheTown(p, town, query)
 }
 
 type landmarkKind struct{ words, heads []string }

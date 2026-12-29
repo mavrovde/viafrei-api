@@ -54,15 +54,20 @@ func TestResolvePlaceAnswer(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/places/resolve?q=Sylt", bearer), 404, "feature-disabled")
 }
 
-// The place search says that the text names a place abroad, beside the German
-// places whose names hold it.
-func TestThePlaceSearchSaysThatAPlaceIsAbroad(t *testing.T) {
-	h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
-	for q, want := range map[string]bool{"Wien": true, "Z%C3%BCrich": true, "Rom": true, "Wienhausen": false, "Pr%C3%A4g": false, "Rom,%20Deutschland": false, "Salzburg,%20Germany": false,
-		"Krakow": false, "Krakow,%20Poland": true, "Krakow,%20Polen": true, "Amsterdam,%20The%20Netherlands": true, "London,%20Great%20Britain": true} {
-		w := do(t, h, http.MethodGet, "/v1/places?q="+q, bearer)
-		if w.Code != http.StatusOK || meta(t, decode(t, w))["namesAbroad"] != want {
-			t.Errorf("%s: %d, want namesAbroad %t: %s", q, w.Code, want, w.Body)
-		}
+// Where no one place is given, the near ones stand apart as suggestions.
+func TestResolvePlaceSuggests(t *testing.T) {
+	f := &fakeFeatures{resolved: features.ResolveAnswer{Lang: "de", Resolution: places.Resolution{Kind: places.ResolvedNone, Reason: "not_found",
+		Suggestions: []places.Option{{Label: "Wienhausen", Kind: "city", Lat: 52.5, Lon: 10.1, AGS: "03351024"}, {Label: "Wiener Platz", Kind: "stop", Lat: 1, Lon: 2}}}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	body := decode(t, do(t, h, http.MethodGet, "/v1/places/resolve?q=Wien", bearer))
+	all, _ := meta(t, body)["suggestions"].([]any)
+	if body["data"] != nil || len(all) != 2 {
+		t.Fatalf("%v", body)
+	}
+	town, _ := all[0].(map[string]any)
+	stop, _ := all[1].(map[string]any)
+	at, _ := town["location"].(map[string]any)
+	if town["name"] != "Wienhausen" || town["kind"] != "municipality" || town["districtCode"] != "03351024" || at["lat"] != 52.5 || at["lon"] != 10.1 || stop["kind"] != "stop" || stop["districtCode"] != nil {
+		t.Errorf("suggestions %v", all)
 	}
 }

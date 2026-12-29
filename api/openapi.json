@@ -20557,10 +20557,6 @@
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
           },
-          "namesAbroad": {
-            "description": "True when the text is the name of a well-known place outside Germany (Wien, Zürich), alone or with its country. The list holds German places and stops alone, by whole names, starts and parts of names (Wienhausen), so none of them is that place; a German place of the very same name may be among them (Rom). False when the text names Germany or a Land beside the place (Rom, Deutschland).",
-            "type": "boolean"
-          },
           "notes": {
             "$ref": "#/components/schemas/Notes"
           },
@@ -20599,7 +20595,6 @@
         "required": [
           "page",
           "query",
-          "namesAbroad",
           "asOf",
           "freshness",
           "attribution",
@@ -22006,8 +22001,15 @@
             },
             "type": "array"
           },
+          "suggestions": {
+            "description": "Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does NOT name: say that no place of the name is held in Germany and offer them as a question. Empty when there are none, and beside a place.",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPlace"
+            },
+            "type": "array"
+          },
           "unresolved": {
-            "description": "Why data is null; null when a place is given. outside_germany: the text is the name of a well-known place abroad (Wien, Zürich), taken to mean that place, as meta.namesAbroad of listPlaces says of the same text; a German municipality of the very same name may exist (Rom, Salzburg): name it with its country or its Land (Rom, Deutschland). ambiguous: several places alike bear the name. not_found: nothing held bears it. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration.",
+            "description": "Why data is null; null when a place is given. outside_germany: the text names another country, alone or beside the place (Wien, Österreich). ambiguous: several places alike bear the name (meta.suggestions). not_found: no place held is called what the text says; what is merely similar is in meta.suggestions. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration.",
             "enum": [
               "ambiguous",
               "outside_germany",
@@ -22033,6 +22035,7 @@
         },
         "required": [
           "unresolved",
+          "suggestions",
           "asOf",
           "freshness",
           "attribution",
@@ -28306,6 +28309,36 @@
           "level",
           "limited",
           "none"
+        ],
+        "type": "object"
+      },
+      "SuggestedPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "districtCode": {
+            "description": "The municipality key (AGS) of a town; null for any other place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Its kind.",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "description": "Its name, with the Land or the kind where several are alike.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "location",
+          "districtCode"
         ],
         "type": "object"
       },
@@ -55393,7 +55426,7 @@
     },
     "/v1/places/resolve": {
       "get": {
-        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place, and meta.unresolved says why: outside_germany for a well-known place abroad. Needs the scope places.",
+        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place, and meta.unresolved says why; a place whose name is only similar to the text is never the answer and stands in meta.suggestions. Needs the scope places.",
         "operationId": "resolvePlace",
         "parameters": [
           {

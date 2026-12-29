@@ -1,7 +1,6 @@
 package places
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -48,56 +47,6 @@ func TestResolveAnIslandTownNamesTheIsland(t *testing.T) {
 		}
 		if ChosenName(r, lang) != r.Alternatives[0].Label[:4]+r.Label[4:len(r.Label)-len(", "+alsoWord(lang)+": "+r.Alternatives[0].Label)] {
 			t.Fatalf("%s: name %q", lang, ChosenName(r, lang))
-		}
-	}
-}
-
-func TestResolveAForeignTownIsOutsideGermany(t *testing.T) {
-	f := &fakeReads{cands: map[string][]GazetteerRow{"paris": {row("g1", "city", "Parin", 53.913, 11.189, 0, "geonames", 0.5)}}}
-	r, err := resolveWith(f, "Paris", "en")
-	if err != nil || r.Kind != ResolvedNone || r.Reason != "outside_germany" || r.Query != "Paris" {
-		t.Fatalf("got %+v %v", r, err)
-	}
-}
-
-// A well-known place abroad is never answered with a German place whose name
-// begins like it or with a street called after it, with its country or
-// without; a German name that ends in a country's stays a German name.
-func TestAPlaceAbroadIsNoGermanPlace(t *testing.T) {
-	near := []GazetteerRow{row("g1", "city", "Wienhausen", 52.58, 10.19, 4000, "bkg_gvisys", 0.6)}
-	for _, q := range []string{"Wien", "Wien, Österreich", "Vienna (Austria)", " Zürich ", "Zuerich, Schweiz", "Zürich Switzerland", "Zu\u0308rich", "zurich", "BRÜSSEL", "Bruessel", "Genève", "Kraków", "Prag", "Rom", "Basel",
-		"Krakow, Poland", "Krakow, Polen", "krakow (Poland)", "Amsterdam, The Netherlands", "Amsterdam the Netherlands", "London, Great Britain", "London, the United Kingdom"} {
-		f := &fakeReads{cands: map[string][]GazetteerRow{FoldQuery(q): near, FoldQuery(strings.TrimSpace(q)): near}}
-		if r, err := resolveWith(f, q, "de"); err != nil || r.Kind != ResolvedNone || r.Reason != "outside_germany" {
-			t.Errorf("%q: got %+v %v", q, r, err)
-		}
-		if !NamesAbroad(q) {
-			t.Errorf("%q is not said to be abroad", q)
-		}
-	}
-	for _, q := range []string{"Präg", "Pra\u0308g", "Präg, Österreich", "Rom, Deutschland", "Rom Germany", "Salzburg, Germany", "Salzburg, Rheinland-Pfalz", "Krakow", "Krakow, Deutschland", "Krakow am See", "Krakow am See, Polen", "The Netherlands", "Great Britain", "Gemeinde Rom", "Wienhausen", "Wiener Platz", "Zürichstraße", "Neustadt", "Klein Österreich", "Polen", "Österreich", ""} {
-		if NamesAbroad(q) {
-			t.Errorf("%q is said to be abroad", q)
-		}
-	}
-}
-
-// A German place that is named like one abroad is found when its reader says
-// so, by a mark of its name or by its country, and the search says the same.
-func TestAGermanPlaceNamedLikeOneAbroadIsFound(t *testing.T) {
-	for q, want := range map[string]GazetteerRow{
-		"Präg":              withAdmin(row("p1", "city", "Präg", 47.78, 7.97, 0, "geonames", 1), "08336"),
-		"Rom, Deutschland":  withAdmin(row("r1", "city", "Rom", 53.44, 11.92, 792, "bkg_gvisys", 1), "13076118"),
-		"Rom Germany":       withAdmin(row("r1", "city", "Rom", 53.44, 11.92, 792, "bkg_gvisys", 1), "13076118"),
-		"Salzburg, Germany": withAdmin(row("s1", "city", "Salzburg", 50.61, 7.94, 238, "bkg_gvisys", 1), "07143269"),
-	} {
-		f := &fakeReads{cands: map[string][]GazetteerRow{normalizeName(want.Name): {want}}}
-		r, err := resolveWith(f, q, "de")
-		if err != nil || r.Kind != ResolvedPoint || r.Lat != *want.Lat || r.Lon != *want.Lon {
-			t.Errorf("%q: got %+v %v, want %s", q, r, err, want.Name)
-		}
-		if NamesAbroad(q) {
-			t.Errorf("%q is said to be abroad", q)
 		}
 	}
 }

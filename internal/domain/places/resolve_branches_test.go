@@ -46,11 +46,11 @@ func TestRemainingBranches(t *testing.T) {
 }
 
 func TestResolveAsWrittenPaths(t *testing.T) {
-	// A text near the town's name, far off: the town's centre.
+	// A text near the town's name, far off: the town is a suggestion.
 	lindau := cityRows("Lindau", 47.55, 9.69, 25_000, "09776116")
 	g := &fakeReads{cands: map[string][]GazetteerRow{"lindau": lindau, "lindau dom": {row("x", "stop", "Lindow Dom", 52.95, 12.97, 0, "delfi_zhv", 0.8)}}}
 	r, err := resolveWith(g, "Lindau Dom", "de")
-	if err != nil || r.Kind != ResolvedPoint || r.CentreOf != "Dom" {
+	if err != nil || r.Kind != ResolvedNone || len(r.Suggestions) != 1 || r.Suggestions[0].Label != "Lindau" {
 		t.Fatalf("centre: %+v %v (asked %v)", r, err, g.asked)
 	}
 	// A comma text read as written inside the town it names.

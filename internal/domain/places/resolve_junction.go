@@ -239,6 +239,9 @@ func (rv *resolver) resolveJunction(core, query string) (*Resolution, error) {
 		return nil, nil
 	}
 	best := all[0]
+	// Only a junction of the name asked is the answer, or one of the two that
+	// carry it when the text asks for the other sort.
+	similar := wordSet(best.own) != wordSet(core) && normalizeName(best.name) != askedName
 	var rivals []junctionRow
 	for _, x := range all[1:] {
 		if best.score-x.score < WinnerMargin {
@@ -250,12 +253,12 @@ func (rv *resolver) resolveJunction(core, query string) (*Resolution, error) {
 		if best.sourceID == "osm" {
 			via = "poi"
 		}
-		r := Resolution{Kind: ResolvedPoint, Lat: best.lat, Lon: best.lon, Label: junctionLabel(best.name, rv.lang), SourceIDs: []string{best.sourceID}, Via: via, PlaceKind: "junction"}
+		r := Resolution{Kind: ResolvedPoint, Lat: best.lat, Lon: best.lon, Label: junctionLabel(best.name, rv.lang), SourceIDs: []string{best.sourceID}, Via: via, PlaceKind: "junction", similar: similar}
 		return &r, nil
 	}
 	options := append([]junctionRow{best}, rivals...)
 	options = options[:min(len(options), MaxCandidates)]
-	r := Resolution{Kind: ResolvedCandidates, Via: "gazetteer"}
+	r := Resolution{Kind: ResolvedCandidates, Via: "gazetteer", similar: similar}
 	for _, o := range options {
 		r.Options = append(r.Options, Option{Label: junctionLabel(o.name, rv.lang) + ", " + coordinateWord(o.lat, o.lon), Kind: "junction", Lat: o.lat, Lon: o.lon, SourceID: o.sourceID})
 		r.SourceIDs = credit(append(r.SourceIDs, o.sourceID)...)

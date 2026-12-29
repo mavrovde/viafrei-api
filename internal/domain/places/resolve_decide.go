@@ -25,6 +25,7 @@ type Option struct {
 	SourceID string
 	AGS      string
 	ExtentKm *float64
+	names    rowNaming
 }
 
 // Resolution is what a place text resolves to: a point with its label, the
@@ -42,12 +43,16 @@ type Resolution struct {
 	ExtentKm     *float64
 	AreaCode     string
 	AGS          string
-	// CentreOf is set when a thing in a town was not found and the town's
-	// centre answers: the thing missing.
-	CentreOf string
-	Options  []Option
-	Reason   string
-	Query    string
+	Options      []Option
+	Reason       string
+	Query        string
+	// Suggestions are, for a text that names nothing here, the places of the
+	// names nearest it: never the answer.
+	Suggestions []Option
+	// names are the names of the row a point is, and similar is set when the
+	// text is none of the names of what is given (naming.go).
+	names   rowNaming
+	similar bool
 }
 
 func unresolved(reason, query string) Resolution {
@@ -270,12 +275,12 @@ func credit(ids ...string) []string {
 }
 
 func optionOf(c located, label string) Option {
-	return Option{Label: label, Kind: c.Kind, Lat: c.lat, Lon: c.lon, SourceID: c.SourceID, AGS: agsOf(c.GazetteerRow)}
+	return Option{Label: label, Kind: c.Kind, Lat: c.lat, Lon: c.lon, SourceID: c.SourceID, AGS: agsOf(c.GazetteerRow), names: namingOf(c.GazetteerRow)}
 }
 
 func pointOf(c located, label string) Resolution {
 	return Resolution{Kind: ResolvedPoint, Lat: c.lat, Lon: c.lon, Label: label, SourceIDs: credit(c.SourceID), Via: "gazetteer", PlaceKind: c.Kind,
-		ExtentKm: extentOf(c), AreaCode: areaOf(c)}
+		ExtentKm: extentOf(c), AreaCode: areaOf(c), names: namingOf(c.GazetteerRow)}
 }
 
 func labelsOr(labels []string, i int, c located) string {
@@ -348,7 +353,7 @@ func decide(rows []located, lang string, all []located, asked string, lands map[
 	}
 	if field := oneStopFieldOf(best, contenders, wholeQuery); field != nil {
 		return Resolution{Kind: ResolvedPoint, Lat: field.lat, Lon: field.lon, Label: placeName(field.GazetteerRow), AGS: agsOf(field.GazetteerRow),
-			SourceIDs: credit(field.SourceID), Via: "gazetteer", PlaceKind: field.Kind}
+			SourceIDs: credit(field.SourceID), Via: "gazetteer", PlaceKind: field.Kind, names: namingOf(field.GazetteerRow)}
 	}
 	if kreisfreiAnswers(best, contenders, all) {
 		var others []located
@@ -436,5 +441,7 @@ func judgeCandidates(found []GazetteerRow, query, lang string, lands, kreise map
 	ranked := rankTypos(all, query)
 	folded := foldViews(ranked)
 	asked := FoldQuery(query)
-	return &judged{res: decide(folded, lang, ranked, asked, lands, asked, kreise), exact: folded[0].Score >= 1, rows: folded}
+	res := decide(folded, lang, ranked, asked, lands, asked, kreise)
+	res.similar = folded[0].Score < 1 && !res.isNamed(query)
+	return &judged{res: res, exact: folded[0].Score >= 1, rows: folded}
 }

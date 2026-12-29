@@ -15,10 +15,17 @@ import (
 func Resolve(ctx context.Context, reads ResolveReads, text, lang string) (Resolution, error) {
 	rv := &resolver{ctx: ctx, reads: reads, lang: lang, memo: map[string][]GazetteerRow{}}
 	asked := strings.TrimSpace(text)
+	if _, home, ok := besideCountry(asked); ok && !home {
+		return unresolved("outside_germany", asked), nil
+	}
 	if _, query, ok := germanNameOf(asked); ok {
 		asked = query
 	}
-	return rv.resolveInput(asked)
+	r, err := rv.resolveInput(asked)
+	if err != nil {
+		return Resolution{}, err
+	}
+	return r.answered(asked, lang), nil
 }
 
 var exonymByFold = func() map[string]string {
@@ -94,7 +101,7 @@ func (rv *resolver) resolveInput(query string) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, err
 		}
-		if b.Kind == ResolvedPoint {
+		if b.Kind == ResolvedPoint && !b.similar {
 			b.Label += ", " + hint
 			return b, nil
 		}
@@ -102,7 +109,7 @@ func (rv *resolver) resolveInput(query string) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, err
 		}
-		if b.Kind == ResolvedCandidates && whole.Kind != ResolvedPoint {
+		if b.Kind != ResolvedNone && (b.Kind == ResolvedCandidates && whole.Kind != ResolvedPoint || whole.similar && !b.similar || whole.Kind == ResolvedNone) {
 			return b, nil
 		}
 		return whole, nil
@@ -119,11 +126,6 @@ func deref(r *Resolution) Resolution {
 
 // resolveAsWritten reads a text as written, in the platform's order.
 func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
-	// Judged on the text as asked: once "Deutschland" is taken off it, "Rom,
-	// Deutschland" would read as the place abroad.
-	if NamesAbroad(asked) {
-		return unresolved("outside_germany", asked), nil
-	}
 	query, found, ok, err := rv.withoutCountry(asked)
 	if err != nil {
 		return Resolution{}, err
@@ -244,7 +246,7 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 				resolved = *w
 			}
 			if !isTownItself(resolved, *spaceTown) {
-				return resolved, nil
+				return resolved.ofPart(spaceTown.reading.part, query), nil
 			}
 			return rv.thingOrCentre(query, *spaceTown, resolved, true)
 		}
@@ -253,12 +255,13 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 			return deref(thing.found), err
 		}
 		if poi := judgePois(named, townName, rv.lang); poi != nil {
-			return *poi, nil
+			return poi.ofPoiPart(spaceTown.reading.part, query, named[0]), nil
 		}
 		if carriesTownName(asWritten.res, *spaceTown) {
-			return listed(asWritten)
+			all, err := listed(asWritten)
+			return all.ofPart(spaceTown.reading.part, query), err
 		}
-		return townCentre(*spaceTown, rv.lang), nil
+		return townCentre(*spaceTown, query), nil
 	}
 	if asWritten != nil && in.area == nil {
 		return listed(asWritten)
@@ -278,7 +281,10 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		commaName = townName
 	}
 	if poi := judgePois(hits, commaName, rv.lang); poi != nil {
-		return *poi, nil
+		if part, _, ok := strings.Cut(query, ","); ok {
+			return poi.ofPoiPart(part, query, hits[0]), nil
+		}
+		return poi.ofPoiName(query), nil
 	}
 	address, err := rv.resolveAddress(query)
 	if err != nil || address.Kind != ResolvedNone {
@@ -316,14 +322,14 @@ func (rv *resolver) boundedByComma(query string, asWritten *judged, found []Gaze
 		}
 	}
 	if commaTown == nil || !isTownItself(resolved, *commaTown) {
-		return resolved, true, nil
+		part, _, _ := strings.Cut(query, ",")
+		return resolved.ofPart(part, query), true, nil
 	}
 	r, err := rv.thingOrCentre(query, *commaTown, resolved, false)
 	return r, true, err
 }
 
-// thingOrCentre is the thing a town holds, else the town (with the centre
-// note when the town holds nothing of the name).
+// thingOrCentre is the thing a town holds, else the town (asTheTown).
 func (rv *resolver) thingOrCentre(query string, town commaTown, resolved Resolution, noComma bool) (Resolution, error) {
 	thing, err := rv.thingInTown(query, town, noComma)
 	if err != nil {
@@ -332,10 +338,7 @@ func (rv *resolver) thingOrCentre(query string, town commaTown, resolved Resolut
 	if thing.found != nil {
 		return *thing.found, nil
 	}
-	if thing.held {
-		return resolved, nil
-	}
-	return withCentreNote(resolved, town, rv.lang), nil
+	return asTheTown(resolved, town, query), nil
 }
 
 var (

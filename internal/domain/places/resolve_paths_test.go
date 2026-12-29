@@ -106,14 +106,11 @@ func TestTownHelpers(t *testing.T) {
 	if ofThePart(list, "Süd") != nil || ofThePart(Resolution{Kind: ResolvedNone}, "Süd") == nil {
 		t.Fatal("no part")
 	}
-	if r := withCentreNote(list, town, "de"); r.CentreOf != "" {
-		t.Fatal("a list has no centre")
-	}
 	centre := townOf("Zentrum", "Lindau", row("t", "city", "Lindau", 47.5, 9.7, 25_000, "geonames", 1))
-	if r := townCentre(centre, "de"); r.CentreOf != "" || r.Kind != ResolvedPoint {
+	if r := townCentre(centre, "Lindau Zentrum"); r.similar || r.Kind != ResolvedPoint {
 		t.Fatalf("centre word: %+v", r)
 	}
-	if r := townCentre(town, "de"); r.CentreOf != "Dom" {
+	if r := townCentre(town, "Lindau Dom"); !r.similar || r.Label != "Lindau" {
 		t.Fatalf("centre: %+v", r)
 	}
 	if !isLandmarkPlace(poi("1", "Dom", "building", "cathedral", 1, 1, 1, 1)) {

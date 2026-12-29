@@ -49,8 +49,8 @@ func (s *Service) ResolvePlace(ctx context.Context, key access.Record, text stri
 		return ResolveAnswer{}, err
 	}
 	var contributed []string
-	if r.Kind == places.ResolvedPoint {
-		contributed = r.SourceIDs
+	if r.Kind == places.ResolvedPoint || len(r.Suggestions) > 0 {
+		contributed = slices.Clone(r.SourceIDs)
 	}
 	if err := gate.Check(contributed); err != nil {
 		return ResolveAnswer{}, err

@@ -327,16 +327,13 @@ func townOfReadings(matches []reading) *reading {
 	return &matches[slices.IndexFunc(matches, func(m reading) bool { return m.c.ID == town.ID })]
 }
 
-var trailingCountry = regexp.MustCompile(`(?i)^(.+?)[\s,]+(germany|deutschland|brd)[.\s]*$`)
-
 // withoutCountry drops a trailing "Germany" when the rest names an area
 // exactly; found is then the rest's candidates.
 func (rv *resolver) withoutCountry(query string) (string, []GazetteerRow, bool, error) {
-	m := trailingCountry.FindStringSubmatch(strings.TrimSpace(query))
-	if m == nil || strings.TrimSpace(m[1]) == "" {
+	rest, ok := withoutHome(query)
+	if !ok {
 		return query, nil, false, nil
 	}
-	rest := strings.TrimSpace(m[1])
 	found, err := rv.findCandidates(rest, MaxCandidates, CandidateOptions{})
 	if err != nil {
 		return "", nil, false, err

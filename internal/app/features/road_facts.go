@@ -18,8 +18,8 @@ type RoadFactsAnswer struct {
 	Road      catalogue.RoadPage
 	Facts     catalogue.RoadFacts
 	Permanent *bool
-	// Kinds are the stored messages on the road by their kind (now.MessageKind),
-	// the most frequent first.
+	// Kinds are the stored messages and city roadworks on the road by their
+	// kind (now.MessageKind), the most frequent first.
 	Kinds []RoadMessageKind
 	Meta  Answer[struct{}]
 }
@@ -34,7 +34,7 @@ type RoadMessageKind struct {
 func messageKinds(ms []catalogue.RoadMessage) []RoadMessageKind {
 	total := map[string]int{}
 	for _, m := range ms {
-		total[now.MessageKind(m.Family, m.EventType)] += m.Total
+		total[cmp.Or(m.WorkKind, now.MessageKind(m.Family, m.EventType))] += m.Total
 	}
 	out := make([]RoadMessageKind, 0, len(total))
 	for k, n := range total {
@@ -109,8 +109,9 @@ func (s *Service) RoadFacts(ctx context.Context, key access.Record, p catalogue.
 	}
 	out := RoadFactsAnswer{Road: p}
 	energy, parking := key.Plan.Has("energy"), key.Plan.Has("parking")
+	works := cityWorkFamilies(reg)
 	answering := func(reg []access.Terms) []string {
-		fams := append(p.Families(access.Answering(reg, "roads")), catalogue.ExitRegisterFamily, catalogue.GazetteerFamily)
+		fams := slices.Concat(p.Families(access.Answering(reg, "roads")), works, []string{catalogue.ExitRegisterFamily, catalogue.GazetteerFamily})
 		for _, t := range reg {
 			// What nobody may read yet, and what a person must accept first,
 			// is never read here and takes nothing from the answer.
@@ -124,6 +125,13 @@ func (s *Service) RoadFacts(ctx context.Context, key access.Record, p catalogue.
 		f, ok, err := s.repos.Pages.RoadFacts(ctx, p, permitted)
 		if err != nil {
 			return f, nil, err
+		}
+		if given := permittedOf(works, permitted); len(given) > 0 {
+			on, err := s.repos.Pages.RoadWorkCounts(ctx, p, given)
+			if err != nil {
+				return f, nil, err
+			}
+			f.Messages, ok = append(f.Messages, on...), ok || len(on) > 0
 		}
 		if !ok {
 			if err := s.roadExists(ctx, key, p); err != nil {

@@ -460,8 +460,21 @@ nothing, so that family contributed nothing and neither side credits it.
   situations alone; and the platform's note on a portal's dated closure
   that begins at or after the window's end (`CLOSURE_AHEAD`, "Vollsperrung
   ab …"): such a site is listed as the roadworks it is in the window, with
-  its closure dates in no field of its own. A road's answer reads no city roadworks: the platform
-  reads them by a point alone, never by a road number.
+  its closure dates in no field of its own. A road's conditions
+  read no city roadworks: the platform reads them by a point alone, never by a
+  road number.
+- **A road's page lists the city roadworks on it.** Some portals give the
+  number of the road. `listRoadSituations` lists their open works with this
+  number among the road's messages, in the same form and credited to their own
+  source; a Land's road (L, S) those whose nearest Gemeinde is in its Land.
+  `detail` is the title and the description, once when the description opens
+  with the title. A work a listed message tells too is listed once, as the
+  message, and both sources are credited: they are one only on the evidence a
+  place's list asks (within 150 m, in overlapping periods, bridge works on one
+  bridge, or the same kind of works over the same days), the road standing for
+  the street. Rows of one source that agree in every word and date within
+  150 m, as a publisher draws each direction apart, are one. `getRoadFacts`
+  counts them among the stored messages.
 - **A place reads the platform's newer city roadworks too.** Beside the
   stores above, an answer around a position lists the open works of
   `domains.road_works` (Bochum, Rostock and Norderstedt today), each credited

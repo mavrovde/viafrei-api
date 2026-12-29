@@ -72,7 +72,7 @@ func (NullableRoadFactsObjects) Schema(r huma.Registry) *huma.Schema {
 
 // RoadFactsMessages sum up the stored messages on the road.
 type RoadFactsMessages struct {
-	Total     int                    `json:"total" doc:"How many messages are stored, open or ended; 0 when none is."`
+	Total     int                    `json:"total" doc:"How many messages and city roadworks are stored, open or ended; 0 when none is."`
 	FirstSeen *time.Time             `json:"firstSeen" nullable:"true" doc:"When the first of them was first seen; null without one."`
 	LastSeen  *time.Time             `json:"lastSeen" nullable:"true" doc:"When one of them was last seen."`
 	Kinds     []RoadFactsMessageKind `json:"kinds" doc:"How many of each kind, the most frequent first."`
@@ -95,7 +95,7 @@ type RoadFactsData struct {
 	FirstJunction     *string                  `json:"firstJunction" nullable:"true" doc:"The first named junction in road order; null when it has none."`
 	LastJunction      *string                  `json:"lastJunction" nullable:"true"`
 	MotorwayJunctions []RoadFactsMotorway      `json:"motorwayJunctions" doc:"The motorway junctions within roads.lasting_motorway_m (800 m by default) of a point of the road, in road order."`
-	Messages          RoadFactsMessages        `json:"messages" doc:"What the messages stored on the road sum up to (roadworks, closures, accidents), of the sources the key may read: open or ended, however long ago. listRoadSituations gives those in force or recently ended."`
+	Messages          RoadFactsMessages        `json:"messages" doc:"What the messages stored on the road and the roadworks a city or a Land publishes itself with its number sum up to (roadworks, closures, accidents), of the sources the key may read: open or ended, however long ago. listRoadSituations gives those in force or recently ended."`
 	Fuel              NullableRoadFactsObjects `json:"fuel" doc:"The filling stations at the road, without prices: within roads.lasting_near_m (250 m by default) of a point the location-code list gives on it, or of the place of a stored message on it. What lies between two of those points is not found, so it is at least this many. null without the scope energy, and when the key may read no source of this kind: it is not known then, never 0."`
 	Charging          NullableRoadFactsObjects `json:"charging" doc:"The public charging sites at the road, as fuel: those of the charging site list the site's charging pages are. null without the scope energy, and when the key may read no source of this kind: it is not known then, never 0."`
 	Parking           NullableRoadFactsObjects `json:"parking" doc:"The car parks at the road, as fuel: lorry parks, park and ride sites and car parks, no bicycle parking; one that two sources name alike at the same point of the road is counted once. null without the scope parking, and when the key may read no source of this kind."`
@@ -116,7 +116,7 @@ type RoadFactsOutput struct {
 
 func registerRoadFacts(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What lies on a Bundesstraße or a Land's road, whatever happens on it"
-	op.Description = "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road only a city roadwork names has none of these facts; one nothing names is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too."
+	op.Description = "The lasting facts of a federal road (or a Land's road in its Land), which change with the road network and not with the traffic: the Länder and the Gemeinden it passes, how many junctions it has and the first and the last of them, the motorway junctions near it, and the filling stations, charging sites and car parks at it, each kind with its total and the nearest few; and how many messages and city roadworks on it are stored. The road is known by its points in the national location-code list and by the places of the messages stored on it, so what is said to be at it lies near one of those; its length is not stated, for no source gives it. A road only a city roadwork names has its count alone; one nothing names is a 404. Needs the scope roads; what lies at the road needs the scopes energy and parking too."
 	featureResponses(api, &op, "The list of road points does not hold this road and no stored message or city roadwork names it, or the feature operations are switched off.")
 	huma.Register(api, op, func(ctx context.Context, in *RoadFactsInput) (*RoadFactsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

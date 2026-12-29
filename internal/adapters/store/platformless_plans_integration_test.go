@@ -357,6 +357,8 @@ union all select 'none', ''`),
 	"api_former_place": casesOf(`select 'vfg-altstadt' union all select 'none'`),
 	// The planted works' family, and none.
 	"api_city_work_roads": casesOf(`select f.f, 15000::float8 from (values ('{vfw_works}'::text[]), ('{}'::text[])) f(f)`),
+	// The planted works' family beside the messages', and none.
+	"api_road_works": casesOf(`select f.f, now(), 3::float8, 15000::float8, '{traffic_bw}'::text[] from (values ('{vfx_works}'::text[]), ('{}'::text[])) f(f)`),
 	// A road the list holds or not, in a Land or in none; every family.
 	"api_road_held": casesOf(`select v.k, array[v.k], v.l, ` + platformlessFamilies + `, 15000::float8
   from (values ('B51', ''), ('B9999', ''), ('L249', '05')) v(k, l)`),
@@ -698,6 +700,7 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_fuel_withdrawn": platformlessCopy(withdrawnFuel...),
 	// The works of TestARoadIsHeldByACityRoadwork.
 	"api_city_work_roads": platformlessCopy(numberedCityWorks...),
+	"api_road_works":      platformlessCopy(roadWorkSeed...),
 	"api_charging_slug_former": func(t *testing.T) string {
 		_, pdb := private(t,
 			`insert into public.charging_sites (source_feed, site_id, name, geom, closed_at) values

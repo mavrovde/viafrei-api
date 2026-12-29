@@ -306,7 +306,7 @@ const relServiceAlert = `
   WHERE a.closed_at IS NULL AND NOT COALESCE(k.excluded, false)`
 
 // relSource is the platform's source (kind v).
-const relSource = `
+var relSource = `
  WITH s AS (
          SELECT s_1.source_ref,
             d.domain,
@@ -339,9 +339,7 @@ const relSource = `
             k.origin_restriction
            FROM contract_sources s_1
              LEFT JOIN source_register g ON g.source_id = s_1.register_id
-             LEFT JOIN LATERAL ( SELECT max(x.cadence_s) AS cadence_s
-                   FROM control.data_status x
-                  WHERE x.key = s_1.source_ref) f ON true
+             LEFT JOIN LATERAL ( SELECT ` + feedCadence("s_1.source_ref") + ` AS cadence_s) f ON true
              LEFT JOIN LATERAL ( SELECT d_1.domain
                    FROM contract_source_domains d_1
                   WHERE s_1.source_ref ~ d_1.pattern

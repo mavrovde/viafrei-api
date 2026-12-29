@@ -214,7 +214,7 @@ const tripUpdatesFeed = "tripupdates"
 var feedCheck = named("api_feed_check", `
 select f.checked_at, f.cadence_s, coalesce(d.paused, false)
 from feed_checks f
-left join control.data_status d on d.ledger = 'feed' and d.key = f.feed_key
+left join lateral `+feedStatusOf("f.feed_key")+` d on true
 where f.feed_key = (select $1::text)`, "text")
 
 // tripUpdatesOf is today's TRIP_UPDATES_SQL on its table: the current

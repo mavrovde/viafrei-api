@@ -738,14 +738,14 @@ type storedMessage struct {
 // confirmation of those that have a freshness row. $1 families. A family is
 // a registered source of the platform that its rule does not exclude and
 // whose licence is not pending; it is stale after three of its cadences,
-// its own or else its status rows' longest; its freshness is its status
+// its own or else its status row's; its freshness is its status
 // row's.
 var sourcesSelect = opaqueNamed("api_road_sources", `select s.source_ref,
-       3 * coalesce(s.cadence_s, (select max(x.cadence_s) from control.data_status x where x.key = s.source_ref)),
+       3 * coalesce(s.cadence_s, d.cadence_s),
        d.last_changed_at, d.key is not null, d.held_since, d.cadence_s::float8, coalesce(d.paused, false)
 from contract_sources s
 left join lateral (select k.excluded from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
-left join control.data_status d on d.key = s.source_ref
+left join (select v.key, v.last_changed_at, v.held_since, v.cadence_s, v.paused from `+feedStatus+` v where v.key = any($1)) d on d.key = s.source_ref
 where s.source_ref = any($1) and not coalesce(k.excluded, false) and coalesce(s.licence_code, '') !~* '^pending'
 order by s.source_ref`, "text[]")
 

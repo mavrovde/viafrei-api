@@ -323,7 +323,7 @@ func sourceCTE(with srcColumns) string {
 		cols += `,
          coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s`
 		joins = `
-  left join lateral (select max(x.cadence_s) cadence_s from control.data_status x where x.key = s.source_ref) f on true`
+  left join ` + feedStatus + ` f on f.key = s.source_ref`
 	}
 	return `src as (
   select s.source_ref, ` + sourceDomain + ` as domain, ` + domainUnstated + ` domain_unstated, s.licence_code, ` + factCredit + ` attribution_text, s.terms_url, s.publisher_name,

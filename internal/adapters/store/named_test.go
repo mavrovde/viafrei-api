@@ -495,3 +495,23 @@ func TestAReadWithoutTheRuleIsFound(t *testing.T) {
 		}
 	}
 }
+
+// TestOneStatusPerKey: the platform's status view has a row per key and
+// ledger, so a source that moved from one loader to another has two. No
+// statement reads it but through feedStatus and feedStatusOf, which answer the row confirmed
+// last; whether a key has a row at all is the same for one row and for two.
+func TestOneStatusPerKey(t *testing.T) {
+	const one, any = "(one status a key)", "exists (select from control.data_status y where y.key = "
+	of := regexp.MustCompile(strings.ReplaceAll(regexp.QuoteMeta(feedStatusOf("KEY")), "KEY", `[a-z0-9_]+\.[a-z_]+`))
+	reads := 0
+	for _, s := range NamedStatements() {
+		sql := of.ReplaceAllString(strings.ReplaceAll(s.SQL, feedStatus, one), one)
+		reads += strings.Count(sql, one)
+		if sql = strings.ReplaceAll(sql, any, ""); strings.Contains(sql, "control.data_status") {
+			t.Errorf("%s reads control.data_status past feedStatus and feedStatusOf", s.Name)
+		}
+	}
+	if reads == 0 {
+		t.Error("no statement reads feedStatus: the test looks for a text nothing has")
+	}
+}

@@ -34,7 +34,11 @@ the test results to the requirement catalogue (TEST-002).
   Threat);
 - a failed test;
 - a leaf test that ran longer than 2 s (TST-012). A parent test's time is the
-  sum of its subtests, so only leaves are held to the bound.
+  sum of its subtests, so only leaves are held to the bound. The machines that
+  run the tests are shared: `reqreport again` runs each test past the bound
+  twice more in the job that measured it, and the median of the three is judged
+  (`check -again`). The bound itself is never widened, and more than twenty
+  tests past it at once are judged as they are.
 
 It exits 2, never 0, when it cannot read an input: an empty or malformed
 catalogue, an empty scope, a result file with no test result or with a line

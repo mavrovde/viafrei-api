@@ -44,6 +44,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/fakelive"
 	"github.com/mavrovde/viafrei-api/internal/testkit/oascheck"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -53,7 +54,7 @@ var record = flag.Bool("examples.record", false, "rewrite the answers of api/exa
 // root is the repository root, relative to this package.
 const root = "../../.."
 
-const testBound = 2 * time.Second
+const testBound = pace.Guard
 
 // The fixed inputs every example is answered under, so that an answer is a
 // function of the fixtures and the code only.

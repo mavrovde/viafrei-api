@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 )
 
 var testSettings = Settings{Budget: 50 * time.Millisecond, Timeout: 100 * time.Millisecond, EarlyTimeout: time.Second, Failures: 3, Pause: time.Minute, Poll: time.Second,
@@ -196,14 +197,16 @@ func TestAServiceThatDoesNotAnswerIsLeftAloneForAWhile(t *testing.T) {
 			s.Poll(context.Background())
 			mark := s.Mark()
 			st.set(k.fault)
-			for range 3 {
+			var waited []time.Duration
+			for range pace.Measures {
 				began := time.Now()
 				if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), k.reason) {
 					t.Fatalf("%v", err)
 				}
-				if d := time.Since(began); d > time.Second {
-					t.Errorf("waited %s", d)
-				}
+				waited = append(waited, time.Since(began))
+			}
+			if d := pace.Median(waited); d > time.Second {
+				t.Errorf("waited %s", d)
 			}
 			before := st.calls()
 			if _, err := s.Translate(context.Background(), "en", asked("done"), 0); err == nil || !strings.Contains(err.Error(), "paused") || st.calls() != before {

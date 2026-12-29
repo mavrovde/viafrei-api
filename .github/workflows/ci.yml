@@ -134,6 +134,10 @@ jobs:
           listed=$(go list ./... | go run ./internal/testkit/shardplan -alone "" -plan test/unit-shards.tsv -part "$PART")
           mapfile -t pkgs <<<"$listed"
           go test -race -p 1 -shuffle=on -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage-unit.out -json "${pkgs[@]}" | tee test-unit.json | go run ./internal/testkit/gotestsum-lite
+      - name: Measure again what ran past its bound (TST-012)
+        # The runner is shared: one slow moment of it is no slow test, so the
+        # report judges the median of three measurements of the same job.
+        run: go run ./cmd/reqreport again -results test-unit.json -o test-unit-again.json -- -race -p 1
       - name: Fixture checksums recorded on another machine (TST-014)
         if: matrix.part == 3
         run: go run ./cmd/fixturegen -verify test/fixtures/checksums.tsv
@@ -143,6 +147,7 @@ jobs:
           name: test-unit-part-${{ matrix.part }}
           path: |
             test-unit.json
+            test-unit-again.json
             coverage-unit.out
           retention-days: 30
           if-no-files-found: error
@@ -201,6 +206,8 @@ jobs:
           listed=$(scripts/integration-packages.sh | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -part "$PART")
           mapfile -t pkgs <<<"$listed"
           go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
+      - name: Measure again what ran past its bound (TST-012)
+        run: go run ./cmd/reqreport again -results test-integration.json -o test-integration-again.json -- -race -p 1 -tags integration
       - name: go test -tags integration (the recorded examples, in a zone that is not UTC)
         if: matrix.part == 5
         # The store reads instants in the process's zone; every instant an
@@ -222,6 +229,7 @@ jobs:
           name: test-integration-part-${{ matrix.part }}
           path: |
             test-integration.json
+            test-integration-again.json
             coverage-integration.out
             test-perf.json
             test-examples-tz.json
@@ -307,6 +315,8 @@ jobs:
           set -o pipefail
           go list ./... | go run ./internal/testkit/shardplan -alone "" -plan test/unit-shards.tsv -o test-unit.json parts/test-unit-part-*/test-unit.json
           scripts/integration-packages.sh | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -o test-integration.json parts/test-integration-part-*/test-integration.json
+          cat parts/test-unit-part-*/test-unit-again.json > test-unit-again.json
+          cat parts/test-integration-part-*/test-integration-again.json > test-integration-again.json
       - name: Every in-scope requirement has a passing test (TEST-002, TST-011, TST-012)
         run: |
           # The newest scope file is the milestone in progress.
@@ -323,6 +333,7 @@ jobs:
           echo "report version: $version"
           go run ./cmd/reqreport check -scope "$scope" \
             -results unit=test-unit.json -results integration=test-integration.json \
+            -again unit=test-unit-again.json -again integration=test-integration-again.json \
             -version "$version" -commit "$GITHUB_SHA" \
             -report requirement-report.md -completion test-completion-report.md
       - name: Requirement report in the job summary

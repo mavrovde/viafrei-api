@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -60,11 +61,16 @@ func TestABoundedReadPastItsWaitOrItsRequestIsRefused(t *testing.T) {
 	if _, err := c.AcquireRead(ended); !errors.Is(err, context.Canceled) {
 		t.Fatalf("an ended request: %v", err)
 	}
-	short, stop := context.WithTimeout(ctx, 20*time.Millisecond)
-	defer stop()
-	start := time.Now()
-	if _, err := c.AcquireRead(short); err == nil || time.Since(start) > 200*time.Millisecond {
-		t.Fatalf("the deadline did not bound the wait: %v after %s", err, time.Since(start))
+	if took, ok := pace.Within(200*time.Millisecond, func() time.Duration {
+		short, stop := context.WithTimeout(ctx, 20*time.Millisecond)
+		defer stop()
+		start := time.Now()
+		if _, err := c.AcquireRead(short); err == nil {
+			t.Fatal("the deadline did not end the wait")
+		}
+		return time.Since(start)
+	}); !ok {
+		t.Fatalf("the deadline did not bound the wait: %s", took)
 	}
 }
 

@@ -51,7 +51,7 @@ func (r *Report) checkTest(t TestResult) {
 		r.Findings = append(r.Findings, "failed: "+t.Key())
 	}
 	if t.leaf && t.Elapsed > TestBound {
-		r.Findings = append(r.Findings, fmt.Sprintf("%s took %s, over the %s bound (TST-012)", t.Key(), t.Elapsed, TestBound))
+		r.Findings = append(r.Findings, fmt.Sprintf("%s took %s, over the %s bound (TST-012), the median of %d", t.Key(), t.Elapsed, TestBound, len(t.took)))
 	}
 }
 

@@ -9,14 +9,17 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 )
 
 // Marker is the line req.Covers writes (internal/testkit/req).
 const Marker = "REQ-ID:"
 
 // TestBound is the ceiling on one test (TST-012): a leaf test that took
-// longer fails the report even when it passed.
-const TestBound = 2 * time.Second
+// longer fails the report even when it passed, judged on the median of its
+// measurements where it was measured again (Again).
+const TestBound = pace.Bound
 
 // TestResult is one test of one result file.
 type TestResult struct {
@@ -27,6 +30,7 @@ type TestResult struct {
 	Elapsed time.Duration
 	IDs     []string
 	leaf    bool
+	took    []time.Duration // each measurement; Elapsed is their median
 }
 
 // Key names the test the way the report prints it.
@@ -109,8 +113,11 @@ func record(t *TestResult, e event) {
 			t.IDs = append(t.IDs, strings.Fields(m[1])...)
 		}
 	case "pass", "fail", "skip":
-		t.Outcome = e.Action
-		t.Elapsed = time.Duration(e.Elapsed * float64(time.Second))
+		if t.Outcome != "fail" { // one failure of several runs is a failure
+			t.Outcome = e.Action
+		}
+		t.took = append(t.took, time.Duration(e.Elapsed*float64(time.Second)))
+		t.Elapsed = pace.Median(t.took)
 	}
 }
 

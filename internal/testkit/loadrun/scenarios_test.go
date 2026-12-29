@@ -137,12 +137,17 @@ func TestStressFindsTheKnee(t *testing.T) {
 	if c := checkNamed(t, o, "every refusal is 429"); !c.ok {
 		t.Errorf("refusals: %+v", c)
 	}
+	// This server answers half of what it is asked from the knee on: measured
+	// on, it stays a drop.
+	if c := checkNamed(t, o, "throughput stays flat"); c.ok || !strings.Contains(c.detail, "medians of 7") {
+		t.Errorf("throughput: %+v", c)
+	}
 	if len(o.notes) != 5 {
 		t.Errorf("stress noted %d lines, want three steps (the knee plus one) and the last two measured again: %q", len(o.notes), o.notes)
 	}
 	for _, n := range o.notes[3:] {
-		if !strings.Contains(n, "measured 3 times") {
-			t.Errorf("not measured three times: %q", n)
+		if !strings.Contains(n, "measured 7 times") {
+			t.Errorf("a drop is not measured on: %q", n)
 		}
 	}
 }

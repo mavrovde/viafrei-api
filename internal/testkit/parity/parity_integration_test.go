@@ -38,6 +38,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
 	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/fakelive"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/parity"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -51,7 +52,7 @@ var record = flag.Bool("parity.record", false, "record the API's answers to test
 // dir is the parity directory, relative to this package.
 const dir = "../../../test/parity"
 
-const testBound = 2 * time.Second
+const testBound = pace.Guard
 
 var db *pgtest.DB
 

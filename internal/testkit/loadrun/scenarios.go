@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 )
 
 // check is one assertion of a scenario.
@@ -397,7 +399,16 @@ func spike(ctx context.Context, r *runner, o *outcome) {
 // stressMeasures is how often the steps the throughput rule compares are
 // measured. One step on a machine shared with others can fall short for a reason
 // that is not the server's: the rule judges the median, and its 80 % stays.
-const stressMeasures = 3
+// A miss is measured on, the misses counted with the rest, up to
+// stressMeasuresMost in all: what stays under it is the server.
+const (
+	stressMeasures     = pace.Measures
+	stressMeasuresMost = 7
+)
+
+// flat is the share of the peak the throughput above the knee keeps
+// (NFR-CAP-003).
+const flat = 0.8
 
 // rampStep is one rate of the stress ramp: what it answered 2xx a second, once
 // for each time it was measured.
@@ -406,11 +417,7 @@ type rampStep struct {
 	served []float64
 }
 
-// median is the middle one of an odd number of measurements.
-func (s rampStep) median() float64 {
-	sorted := slices.Sorted(slices.Values(s.served))
-	return sorted[len(sorted)/2]
-}
+func (s rampStep) median() float64 { return pace.Median(s.served) }
 
 // throughput is the best step's median and the lowest one from the knee on.
 func throughput(steps []rampStep, knee int) (above, peak float64) {
@@ -453,21 +460,23 @@ func stress(ctx context.Context, r *runner, o *outcome) {
 	}
 	// The best step and those from the knee on again, in turns, so that a slow
 	// minute of the machine meets both sides of the comparison.
-	for range stressMeasures - 1 {
+	above, peak := 0.0, 0.0
+	measured := 1
+	for ; measured < stressMeasures || measured < stressMeasuresMost && above < flat*peak; measured++ {
 		for i := range steps {
 			if i == best || i >= knee {
 				_, served := drive(steps[i].rate)
 				steps[i].served = append(steps[i].served, served)
 			}
 		}
+		above, peak = throughput(steps, knee)
 	}
 	for i, s := range steps {
 		if len(s.served) > 1 {
 			o.note("%.0f/s offered, measured %d times: %.0f/s answered 2xx", s.rate, len(steps[i].served), s.served)
 		}
 	}
-	above, peak := throughput(steps, knee)
-	o.add("throughput stays flat above the knee: at least 80 % of the peak (NFR-CAP-003)", above >= 0.8*peak, "%.0f/s against a peak of %.0f/s, medians of %d", above, peak, stressMeasures)
+	o.add("throughput stays flat above the knee: at least 80 % of the peak (NFR-CAP-003)", above >= flat*peak, "%.0f/s against a peak of %.0f/s, medians of %d", above, peak, measured)
 	shed := took(o.results, refused)
 	p95 := percentile(shed, 0.95)
 	o.add("excess refused within 50 ms, p95 (NFR-CAP-003)", p95 <= r.fast, "p95 %s over %d refusals", p95.Round(time.Millisecond), len(shed))

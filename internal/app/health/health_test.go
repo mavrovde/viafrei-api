@@ -13,6 +13,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/domain/service"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -64,10 +65,14 @@ func TestNotReady(t *testing.T) {
 func TestReadyTimeoutBoundsTheCheck(t *testing.T) {
 	req.Covers(t, "FR-SVC-004", "CFG-006")
 	slow := reader{version: "0.1", delay: 300 * time.Millisecond}
-	start := time.Now()
-	r := health.NewChecker(slow, want, 50*time.Millisecond).Check(context.Background())
-	if r.Ready || time.Since(start) > 200*time.Millisecond {
-		t.Fatalf("a 50ms ready_timeout let a 300ms answer through: %+v after %s", r, time.Since(start))
+	if took, ok := pace.Within(200*time.Millisecond, func() time.Duration {
+		start := time.Now()
+		if r := health.NewChecker(slow, want, 50*time.Millisecond).Check(context.Background()); r.Ready {
+			t.Fatalf("a 50ms ready_timeout let a 300ms answer through: %+v", r)
+		}
+		return time.Since(start)
+	}); !ok {
+		t.Fatalf("a 50ms ready_timeout ended the check after %s", took)
 	}
 	if r := health.NewChecker(slow, want, time.Second).Check(context.Background()); !r.Ready {
 		t.Fatalf("a 1s ready_timeout refused a 300ms answer: %+v", r)

@@ -19,6 +19,10 @@ const (
 	// took longer than Bound is told by its own time, measured again.
 	Guard = 5 * Bound
 
+	// Rounded is how much more than its printed time a test may have taken: go
+	// test prints hundredths of a second.
+	Rounded = 5 * time.Millisecond
+
 	// Measures is how often a time past its bound is measured in all.
 	Measures = 3
 )

@@ -137,10 +137,6 @@ func record(t *TestResult, e event) {
 	}
 }
 
-// roundedBy is how much more than its printed time a test may have taken: go
-// test prints hundredths of a second.
-const roundedBy = 5 * time.Millisecond
-
 // markLeaves flags the tests without subtests, and reckons what each other one
 // took itself at the least: a parent's elapsed time holds its subtests', and
 // thousands of short ones are printed as none. A subtest's own
@@ -166,7 +162,7 @@ func markLeaves(ts []TestResult) {
 		for run, own := range ts[p].took {
 			for _, i := range subs {
 				if !ts[i].parallel && run < len(ts[i].took) {
-					own -= ts[i].took[run] + roundedBy
+					own -= ts[i].took[run] + pace.Rounded
 				}
 			}
 			ts[p].own = append(ts[p].own, max(own, 0))

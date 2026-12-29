@@ -137,7 +137,7 @@ jobs:
       - name: Measure again what ran past its bound (TST-012)
         # The runner is shared: one slow moment of it is no slow test, so the
         # report judges the median of three measurements of the same job.
-        run: go run ./cmd/reqreport again -results test-unit.json -o test-unit-again.json -- -race -p 1
+        run: go run ./cmd/reqreport again -results test-unit.json -o test-unit-again.json -- -race -p 1 -shuffle=on -covermode=atomic -coverpkg=./...
       - name: Fixture checksums recorded on another machine (TST-014)
         if: matrix.part == 3
         run: go run ./cmd/fixturegen -verify test/fixtures/checksums.tsv
@@ -207,7 +207,7 @@ jobs:
           mapfile -t pkgs <<<"$listed"
           go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
       - name: Measure again what ran past its bound (TST-012)
-        run: go run ./cmd/reqreport again -results test-integration.json -o test-integration-again.json -- -race -p 1 -tags integration
+        run: go run ./cmd/reqreport again -results test-integration.json -o test-integration-again.json -- -race -p 1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./...
       - name: go test -tags integration (the recorded examples, in a zone that is not UTC)
         if: matrix.part == 5
         # The store reads instants in the process's zone; every instant an

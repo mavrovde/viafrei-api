@@ -84,9 +84,9 @@ func (in *FuelInput) Resolve(ctx huma.Context) []error {
 type FuelPrice struct {
 	Fuel            string    `json:"fuel" doc:"The grade: e5, e10, diesel. Open enumeration."`
 	PriceEur        float64   `json:"priceEur" doc:"Euro per litre, three decimals."`
-	ReportedAt      time.Time `json:"reportedAt" doc:"When the price was reported."`
+	ReportedAt      time.Time `json:"reportedAt" doc:"When the price was last checked: it moves with every check, also when the price stayed the same, and is not the time of the last price change."`
 	ReportedAtLocal string    `json:"reportedAtLocal" format:"date-time" doc:"reportedAt in Europe/Berlin time."`
-	Current         bool      `json:"current" doc:"True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices reported inside fuel.price_current (24 hours); an older price is the last known one, never ranked."`
+	Current         bool      `json:"current" doc:"True when the price was last checked inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices checked inside fuel.price_current (24 hours); an older price is the last known one, never ranked."`
 }
 
 // FuelStation is a filling station of an answer.

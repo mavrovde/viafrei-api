@@ -8926,7 +8926,7 @@
         "additionalProperties": false,
         "properties": {
           "current": {
-            "description": "True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices reported inside fuel.price_current (24 hours); an older price is the last known one, never ranked.",
+            "description": "True when the price was last checked inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices checked inside fuel.price_current (24 hours); an older price is the last known one, never ranked.",
             "type": "boolean"
           },
           "fuel": {
@@ -8939,7 +8939,7 @@
             "type": "number"
           },
           "reportedAt": {
-            "description": "When the price was reported.",
+            "description": "When the price was last checked: it moves with every check, also when the price stayed the same, and is not the time of the last price change.",
             "format": "date-time",
             "type": "string"
           },

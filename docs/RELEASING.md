@@ -140,6 +140,14 @@ once it has succeeded, re-run the failed jobs of the Release Please run
 gate again; the `pull-request` and `approve` jobs, skipped after the failed
 `tag` job, run with it.
 
+If the code is at fault there, the version has no tag, and release-please
+looks for the tag of the version in the manifest: without it, it reads the
+whole history and proposes a wrong version. So a pull request also takes the
+release commit back (`CHANGELOG.md`, `version.txt`, the manifest), and the draft
+release is deleted by hand. The next proposal is the same version again, with
+the repair in it (2.36.0, December 2026). Run the release checks on the branch
+of the repair before its merge: `gh workflow run release-checks.yml --ref <branch>`.
+
 ### When the release run was not started
 
 If the `tag` job pushed the tag but its last step failed, start the release

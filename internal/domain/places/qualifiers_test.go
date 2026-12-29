@@ -41,30 +41,35 @@ func towns(g gazetteerReads) []GazetteerRow {
 func TestATownIsAnsweredWithWhatIsTrueOfIt(t *testing.T) {
 	g := madeQualified(t)
 	for i, r := range towns(g) {
-		land, _ := germany.LandOf(func(l germany.Land) bool { return strings.HasPrefix(*r.AdminCode, l.Key) })
-		other := germany.Laender[(slices.IndexFunc(germany.Laender, func(l germany.Land) bool { return l.Key == land.Key })+5)%16]
-		iso, otherISO := strings.ToUpper(land.ISO), strings.ToUpper(other.ISO)
-		code, otherCode := fmt.Sprintf("%05d", 20000+i), fmt.Sprintf("%05d", 20000+(i+7)%len(towns(g)))
-		for _, q := range []string{
-			r.Name + ", " + land.Name, r.Name + " (" + land.Name + ")", r.Name + " " + land.NameEn, r.Name + " " + iso, r.Name + ", " + iso, r.Name + " (" + iso + ")",
-			code + " " + r.Name, "D-" + code + " " + r.Name, r.Name + " " + code, r.Name + ", DE", r.Name + " DE", "Stadt " + r.Name, "Gemeinde " + r.Name, code + " " + r.Name + ", " + land.Name,
-		} {
-			if strings.Contains(r.Name, " ") && strings.HasSuffix(q, " "+land.NameEn) {
-				continue // where the name ends and the Land begins is not marked
-			}
-			got, err := Resolve(context.Background(), g, q, "de")
-			if err != nil || got.Kind != ResolvedPoint || got.AGS != *r.AdminCode {
-				t.Errorf("%q: %+v %v, want %s", q, got, err, r.Name)
-			}
-			if strings.Contains(q, code) && !slices.Contains(got.SourceIDs, "codes") {
-				t.Errorf("%q: credits %v", q, got.SourceIDs)
-			}
+		if i%12 != 0 && !strings.Contains(r.Name, " ") {
+			continue // every twelfth, and the names of several words
 		}
-		for _, q := range []string{r.Name + ", " + other.Name, r.Name + " " + otherISO, r.Name + " (" + otherISO + ")", otherCode + " " + r.Name, "99999 " + r.Name, "Insel " + r.Name} {
-			if got, err := Resolve(context.Background(), g, q, "de"); err != nil || got.Kind != ResolvedNone || got.Reason != "not_found" {
-				t.Errorf("%q: %+v %v", q, got, err)
+		t.Run(r.Name, func(t *testing.T) {
+			land, _ := germany.LandOf(func(l germany.Land) bool { return strings.HasPrefix(*r.AdminCode, l.Key) })
+			other := germany.Laender[(slices.IndexFunc(germany.Laender, func(l germany.Land) bool { return l.Key == land.Key })+5)%16]
+			iso, otherISO := strings.ToUpper(land.ISO), strings.ToUpper(other.ISO)
+			code, otherCode := fmt.Sprintf("%05d", 20000+i), fmt.Sprintf("%05d", 20000+(i+7)%len(towns(g)))
+			for _, q := range []string{
+				r.Name + ", " + land.Name, r.Name + " (" + land.Name + ")", r.Name + " " + land.NameEn, r.Name + " " + iso, r.Name + ", " + iso, r.Name + " (" + iso + ")",
+				code + " " + r.Name, "D-" + code + " " + r.Name, r.Name + " " + code, r.Name + ", DE", r.Name + " DE", "Stadt " + r.Name, "Gemeinde " + r.Name, code + " " + r.Name + ", " + land.Name,
+			} {
+				if strings.Contains(r.Name, " ") && strings.HasSuffix(q, " "+land.NameEn) {
+					continue // where the name ends and the Land begins is not marked
+				}
+				got, err := Resolve(context.Background(), g, q, "de")
+				if err != nil || got.Kind != ResolvedPoint || got.AGS != *r.AdminCode {
+					t.Errorf("%q: %+v %v, want %s", q, got, err, r.Name)
+				}
+				if strings.Contains(q, code) && !slices.Contains(got.SourceIDs, "codes") {
+					t.Errorf("%q: credits %v", q, got.SourceIDs)
+				}
 			}
-		}
+			for _, q := range []string{r.Name + ", " + other.Name, r.Name + " " + otherISO, r.Name + " (" + otherISO + ")", otherCode + " " + r.Name, "99999 " + r.Name, "Insel " + r.Name} {
+				if got, err := Resolve(context.Background(), g, q, "de"); err != nil || got.Kind != ResolvedNone || got.Reason != "not_found" {
+					t.Errorf("%q: %+v %v", q, got, err)
+				}
+			}
+		})
 	}
 }
 

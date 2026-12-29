@@ -53,6 +53,7 @@ var factFields = []factField{
 	{"publisher", ""},
 	{"licence,label", ""},
 	{"licence,credit", ""},
+	{"page", ""},
 }
 
 // factOf is the fact at path of the source_facts row alias, as jsonb.
@@ -114,6 +115,11 @@ var (
 	// factCredit is the credit line of the source s: its facts', else its
 	// register row's.
 	factCredit = `coalesce(nullif(btrim(` + factTextOf("licence,credit") + `), ''), s.attribution_text)`
+
+	// sourcePage is the page the credit of the source s links to: its facts',
+	// else its register row's, else its own terms link. The configuration is
+	// changed first when a publisher moves its page.
+	sourcePage = `coalesce(nullif(btrim(` + factTextOf("page") + `), ''), g.source_url, s.terms_url)`
 
 	factHold = `case when x.source_id is null then null
               when ` + factUnclear() + ` then 'facts_unclear'

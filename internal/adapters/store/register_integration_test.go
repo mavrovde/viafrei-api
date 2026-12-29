@@ -120,7 +120,7 @@ func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 	fact := func(path, value string) string {
 		return "update public.source_facts set facts = jsonb_set(facts, '" + path + "', '" + value + "') where source_id = '" + v.source + "'"
 	}
-	v.exec(t, fact("{licence,use_classes}", `["consumer"]`), fact("{licence,credit}", `"Town"`), fact("{licence,changes}", `"changed"`), fact("{topic}", `"roads"`), fact("{notes}", `[]`))
+	v.exec(t, fact("{licence,use_classes}", `["consumer"]`), fact("{licence,credit}", `"Town"`), fact("{licence,changes}", `"changed"`), fact("{topic}", `"roads"`), fact("{notes}", `[]`), fact("{page}", "null"))
 	keeps := storeWith(t, v.cp.ReaderURL).WithReferenceVersions(5 * time.Minute)
 	version := func(t *testing.T) (read, kept string) {
 		t.Helper()
@@ -155,6 +155,7 @@ func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 		{"the register's note", note("body = body || ' (probe)'"), note("body = left(body, -8)")},
 		{"the uses of its facts", fact("{licence,use_classes}", `["consumer", "commercial"]`), fact("{licence,use_classes}", `["consumer"]`)},
 		{"the credit of its facts", fact("{licence,credit}", `"Other town"`), fact("{licence,credit}", `"Town"`)},
+		{"the page of its facts", fact("{page}", `"https://town.example/new"`), fact("{page}", "null")},
 		{"the changes of its facts", fact("{licence,changes}", `"summed up"`), fact("{licence,changes}", `"changed"`)},
 		{"the topic of its facts", fact("{topic}", `"transit"`), fact("{topic}", `"roads"`)},
 		{"a note of its facts", fact("{notes}", `[{"kind": "condition", "lang": "de", "body": "x"}]`), fact("{notes}", `[]`)},

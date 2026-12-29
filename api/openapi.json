@@ -3273,7 +3273,7 @@
             ]
           },
           "sourceUrl": {
-            "description": "Where the data comes from: the page the source register names for the family (its publisher's dataset or offer page), as a credit line links it; null when none is recorded.",
+            "description": "Where the data comes from: the page the source's own configuration names for the family (its publisher's dataset or offer page), else the one the source register names, as a credit line links it; null when none is recorded.",
             "examples": [
               "https://mobilithek.info/offers/858688352316981248"
             ],
@@ -25510,7 +25510,7 @@
             ]
           },
           "sourceUrl": {
-            "description": "The page the source register names for the family; null when none is recorded.",
+            "description": "The page the source's own configuration names for the family (its publisher's dataset or offer page), else the one the source register names; null when none is recorded.",
             "type": [
               "string",
               "null"

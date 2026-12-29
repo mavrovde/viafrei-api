@@ -25,7 +25,7 @@ type SourceRow struct {
 	LicenceURL      string     `json:"licenceUrl" format:"uri" doc:"The licence's canonical URL; empty when the register links none (the licence is still named)."`
 	ShareAlike      bool       `json:"shareAlike"`
 	TermsURL        *string    `json:"termsUrl" nullable:"true"`
-	SourceURL       *string    `json:"sourceUrl" nullable:"true" doc:"The page the source register names for the family; null when none is recorded."`
+	SourceURL       *string    `json:"sourceUrl" nullable:"true" doc:"The page the source's own configuration names for the family (its publisher's dataset or offer page), else the one the source register names; null when none is recorded."`
 	DataAsOf        *time.Time `json:"dataAsOf" nullable:"true" doc:"The instant up to which the source's data was last known current; null when never."`
 	StaleAfterS     *int64     `json:"staleAfterS,omitempty" doc:"Its design threshold; absent for a source with no fixed interval."`
 	Status          string     `json:"status" enum:"green,red,grey" doc:"green: inside its freshness window (or no fixed interval and some data); red: stale; grey: never known current."`

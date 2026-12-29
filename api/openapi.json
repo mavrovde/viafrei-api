@@ -22588,6 +22588,13 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "sourceFamilies": {
+                "description": "The families of all of them, not only of the nearest, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "total": {
                 "description": "How many there are, of the sources the key may read.",
                 "format": "int64",
@@ -22596,6 +22603,7 @@
             },
             "required": [
               "total",
+              "sourceFamilies",
               "nearest"
             ],
             "type": [
@@ -22622,6 +22630,13 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "sourceFamilies": {
+                "description": "The families of all of them, not only of the nearest, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "total": {
                 "description": "How many there are, of the sources the key may read.",
                 "format": "int64",
@@ -22630,6 +22645,7 @@
             },
             "required": [
               "total",
+              "sourceFamilies",
               "nearest"
             ],
             "type": [
@@ -22650,7 +22666,7 @@
           },
           "messages": {
             "$ref": "#/components/schemas/RoadFactsMessages",
-            "description": "What the messages stored on the road and the roadworks a city or a Land publishes itself with its number sum up to (roadworks, closures, accidents), of the sources the key may read: open or ended, however long ago. listRoadSituations gives those in force or recently ended."
+            "description": "What was ever reported on the road, as far as it is stored, of the sources the key may read: the messages of the traffic centres (roadworks, closures, accidents) and the roadworks a city or a Land publishes itself with the road's number. It counts open and ended ones alike and says nothing about now: listRoadSituations gives those in force or recently ended."
           },
           "motorwayJunctions": {
             "description": "The motorway junctions within roads.lasting_motorway_m (800 m by default) of a point of the road, in road order.",
@@ -22671,6 +22687,13 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "sourceFamilies": {
+                "description": "The families of all of them, not only of the nearest, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "total": {
                 "description": "How many there are, of the sources the key may read.",
                 "format": "int64",
@@ -22679,6 +22702,7 @@
             },
             "required": [
               "total",
+              "sourceFamilies",
               "nearest"
             ],
             "type": [
@@ -22769,6 +22793,13 @@
             ],
             "type": "string"
           },
+          "sourceFamilies": {
+            "description": "The families the messages of this kind are of, sorted; each credited in meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "total": {
             "format": "int64",
             "type": "integer"
@@ -22776,7 +22807,8 @@
         },
         "required": [
           "kind",
-          "total"
+          "total",
+          "sourceFamilies"
         ],
         "type": "object"
       },
@@ -22792,7 +22824,7 @@
             ]
           },
           "kinds": {
-            "description": "How many of each kind, the most frequent first.",
+            "description": "How many of each kind, the most frequent first; together they are the total.",
             "items": {
               "$ref": "#/components/schemas/RoadFactsMessageKind"
             },
@@ -22806,8 +22838,15 @@
               "null"
             ]
           },
+          "sourceFamilies": {
+            "description": "The families of all of them, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "total": {
-            "description": "How many messages and city roadworks are stored, open or ended, a roadwork drawn twice at one spot once, as listRoadSituations lists it; 0 when none is.",
+            "description": "How many messages of the traffic centres and how many roadworks of the cities and Länder that affect traffic are stored with the road's number, open or ended, however long ago; a roadwork drawn twice at one spot counts once, as listRoadSituations lists it. 0 when there is none.",
             "format": "int64",
             "type": "integer"
           }
@@ -22816,7 +22855,8 @@
           "total",
           "firstSeen",
           "lastSeen",
-          "kinds"
+          "kinds",
+          "sourceFamilies"
         ],
         "type": "object"
       },

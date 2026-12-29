@@ -21423,7 +21423,7 @@
         "additionalProperties": false,
         "properties": {
           "expectedWaitMs": {
-            "description": "How long a read asked now would wait for a slot, in milliseconds: the reads that wait, at the measured time a read takes now; 0 while a slot is free. A server that answers people can compare it with the time it has for a page.",
+            "description": "How long a read asked now with the presented key would wait for a slot, in milliseconds: the waiting reads that are served before one of its plan's tier, at the measured time a read takes now; 0 while it would get a slot at once. Without a key, with one that is not valid and when the key cannot be checked just then, it is the wait of the standard tier. A server that answers people can compare it with the time it has for a page.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -57183,7 +57183,7 @@
     },
     "/v1/pressure": {
       "get": {
-        "description": "One word: saturated while every read slot is taken and a read waits for one, ok otherwise (the site's pressure word), and how long a read asked now would wait. It counts slots, never a request, an address or a key.",
+        "description": "One word: saturated while every read slot is taken and a read waits for one, ok otherwise (the site's pressure word), and how long a read asked now with the presented key would wait. No key is needed: without one, with one that is not valid, or when the key cannot be checked just then, the wait is the standard tier's; a key that is not valid or has expired counts as a failed key check of its address. It counts slots, never a request, an address or a key.",
         "operationId": "getPressure",
         "responses": {
           "200": {

@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -17,8 +18,11 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/runtime/logging"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
+	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
@@ -195,11 +199,57 @@ type pressureFake bool
 
 func (p pressureFake) Saturated() bool { return bool(p) }
 
-func (p pressureFake) ExpectedWait() time.Duration {
-	if p {
-		return 1500 * time.Millisecond
+// ExpectedWait is 500 ms a tier, and 7 ms more for a caller with a key.
+func (p pressureFake) ExpectedWait(c admission.Caller) time.Duration {
+	if !p {
+		return 0
 	}
-	return 0
+	w := time.Duration(c.Tier+1) * 500 * time.Millisecond
+	if c.Key != "" {
+		w += 7 * time.Millisecond
+	}
+	return w
+}
+
+// The wait is the presented key's own: its plan's tier; the standard tier's
+// without a key or with one that cannot be checked, which is never refused.
+func TestPressureStatesTheWaitOfTheKeysTier(t *testing.T) {
+	keyed := func(tier string) *fakeAuth {
+		p := principal("consumer")
+		p.Key.Plan.Tier = tier
+		return &fakeAuth{p: p}
+	}
+	for _, c := range []struct {
+		name string
+		auth httpapi.Authenticator
+		h    http.Header
+		want float64
+		logs bool
+	}{
+		{"a critical key", keyed("critical"), bearer, 507, false},
+		{"a standard key", keyed("standard"), bearer, 1007, false},
+		{"a bulk key", keyed("bulk"), bearer, 1507, false},
+		{"a key in its own header", keyed("critical"), http.Header{"X-Api-Key": {"x"}}, 507, false},
+		{"no key", keyed("critical"), nil, 1000, false},
+		{"a key that is not valid", &fakeAuth{err: access.ErrInvalid}, bearer, 1000, false},
+		{"an address with too many failed checks", &fakeAuth{err: auth.ErrLimited}, bearer, 1000, false},
+		{"a store that does not answer", &fakeAuth{err: fmt.Errorf("%w: store down", auth.ErrUnavailable)}, bearer, 1000, true},
+		{"keyed operations off", nil, bearer, 1000, false},
+	} {
+		var log bytes.Buffer
+		h, err := httpapi.NewHandler(httpapi.Deps{Config: config.Defaults(), ContractVersion: "0.1", Now: func() time.Time { return fixedNow }, Auth: c.auth, Pressure: pressureFake(true), Logger: logging.New(config.Log{Level: "warn", Format: "json"}, &log)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := do(t, h, http.MethodGet, "/v1/pressure", c.h)
+		data, _ := decode(t, w)["data"].(map[string]any)
+		if w.Code != http.StatusOK || data["expectedWaitMs"] != c.want {
+			t.Errorf("%s: %d %v, want %v ms", c.name, w.Code, data, c.want)
+		}
+		if told := strings.Contains(log.String(), "store down"); told != c.logs || (!c.logs && log.Len() > 0) {
+			t.Errorf("%s: logged %q", c.name, log.String())
+		}
+	}
 }
 
 func TestPressureSaysOneWord(t *testing.T) {
@@ -207,7 +257,7 @@ func TestPressureSaysOneWord(t *testing.T) {
 		p    httpapi.Pressure
 		want string
 		wait float64
-	}{{nil, "ok", 0}, {pressureFake(false), "ok", 0}, {pressureFake(true), "saturated", 1500}} {
+	}{{nil, "ok", 0}, {pressureFake(false), "ok", 0}, {pressureFake(true), "saturated", 1000}} {
 		h, err := httpapi.NewHandler(httpapi.Deps{Config: config.Defaults(), ContractVersion: "0.1", Now: func() time.Time { return fixedNow }, Pressure: c.p})
 		if err != nil {
 			t.Fatal(err)

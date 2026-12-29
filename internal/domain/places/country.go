@@ -137,6 +137,15 @@ func withoutHome(text string) (string, bool) {
 	return "", false
 }
 
+// SearchText is the text a search is made by: without the home country it
+// ends in, which every place here lies in.
+func SearchText(text string) string {
+	if rest, ok := withoutHome(text); ok {
+		return rest
+	}
+	return text
+}
+
 // meansAbroad reports whether a text nothing here is named by names another
 // country, or something in one with no mark between them ("Wien Österreich").
 func meansAbroad(text string) bool {

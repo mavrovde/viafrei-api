@@ -71,3 +71,21 @@ func TestResolvePlaceSuggests(t *testing.T) {
 		t.Errorf("suggestions %v", all)
 	}
 }
+
+// The place search marks each row as bearing the name or only similar to it,
+// and searches by the name without the home country.
+func TestThePlaceSearchMarksWhatBearsTheName(t *testing.T) {
+	f := everyAnswer()
+	f.places = features.Answer[places.Place]{Items: []places.Place{{ID: "1", Name: "Rom", Kind: "municipality"}, {ID: "2", Name: "Rommerz", Kind: "municipality"}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	for _, q := range []string{"rom", "Rom,%20Deutschland"} {
+		body := decode(t, do(t, h, http.MethodGet, "/v1/places?q="+q, bearer))
+		data, _ := body["data"].([]any)
+		if len(data) != 2 || data[0].(map[string]any)["match"] != "exact" || data[1].(map[string]any)["match"] != "similar" {
+			t.Errorf("%s: %v", q, data)
+		}
+	}
+	if f.gotPlaces.Text != "Rom" {
+		t.Errorf("searched by %q", f.gotPlaces.Text)
+	}
+}

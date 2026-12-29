@@ -20322,6 +20322,14 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "match": {
+            "description": "exact: the text asked is one of the place's names (its own, its English one, a Gemeinde's without what its official name adds: Frankfurt for Frankfurt am Main), in any of the usual spellings. similar: the place's name only starts with the text or holds it (Wienhausen for Wien), so the place is NOT what the text names. When no place is exact, no place in Germany bears the name: say so, and offer the similar ones as a question.",
+            "enum": [
+              "exact",
+              "similar"
+            ],
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -20355,6 +20363,7 @@
           }
         },
         "required": [
+          "match",
           "districtCode",
           "id",
           "name",
@@ -54287,7 +54296,7 @@
     },
     "/v1/places": {
       "get": {
-        "description": "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first: a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the one German postcode the text names instead, computed from the OpenStreetMap addresses that carry it, credited with ODbL's share-alike offer in meta.attribution (a postcode's id is not one getPlaceOverview takes). Needs the scope places.",
+        "description": "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first, each marked as bearing the name or only similar to it (match): a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the one German postcode the text names instead, computed from the OpenStreetMap addresses that carry it, credited with ODbL's share-alike offer in meta.attribution (a postcode's id is not one getPlaceOverview takes). Needs the scope places.",
         "operationId": "listPlaces",
         "parameters": [
           {

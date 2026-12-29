@@ -190,3 +190,33 @@ func (r Resolution) suggested(lang string) []Option {
 	}
 	return append([]Option{{Label: ChosenName(r, lang), Kind: kind, Lat: r.Lat, Lon: r.Lon, AGS: r.AGS, ExtentKm: r.ExtentKm}}, r.Alternatives...)
 }
+
+// NamedBy reports whether a text of the place search is one of the place's
+// names, by the rule the resolver answers by; false for a place that only
+// starts with the text or holds it (Wienhausen for Wien). A postcode, a
+// motorway asked by its number and a district asked by its id are what was
+// asked for.
+func (p Place) NamedBy(q Query) bool {
+	if q.GeonameID != 0 || p.Postcode != nil || p.Kind == KindMotorway {
+		return true
+	}
+	names := []string{p.Name}
+	if p.NameEn != nil {
+		names = append(names, *p.NameEn)
+	}
+	n := namingOfNames(p.Kind == "municipality" && p.OfficialKey != nil && eightDigits.MatchString(*p.OfficialKey), names...)
+	texts := []string{q.Text}
+	if spelled, _, ok := townStationSpellings(q.Text); ok {
+		texts = append(texts, spelled...)
+	}
+	if slices.ContainsFunc(texts, n.is) {
+		return true
+	}
+	if p.Kind != KindJunction {
+		return false
+	}
+	asked, _ := junctionCoreOf(q.Text)
+	own, _ := junctionCoreOf(p.Name)
+	road := askedJunctionRoad(q.Text)
+	return asked != "" && wordSet(asked) == wordSet(own) && (road == "" || road == askedJunctionRoad(p.Name))
+}

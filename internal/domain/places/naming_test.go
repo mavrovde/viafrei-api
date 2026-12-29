@@ -237,6 +237,44 @@ func TestAnAmbiguousTextListsItsBearers(t *testing.T) {
 	}
 }
 
+// The search marks a row by the rule the resolver answers by.
+func TestASearchRowBearsTheNameOrIsOnlySimilar(t *testing.T) {
+	town := func(name, key string) Place { return Place{Name: name, Kind: "municipality", OfficialKey: &key} }
+	stop := func(name string) Place { return Place{Name: name, Kind: "station_area"} }
+	junction := func(name string) Place { return Place{Name: name, Kind: KindJunction} }
+	en, code := "Munich", "10115"
+	for _, c := range []struct {
+		p    Place
+		q    string
+		want bool
+	}{
+		{town("Wienhausen", "03351024"), "Wien", false},
+		{town("Köln", "05315000"), "koeln", true},
+		{Place{Name: "München", NameEn: &en, Kind: "municipality"}, "munich", true},
+		{town("Frankfurt am Main", "06412000"), "Frankfurt", true},
+		{town("Bad Homburg v.d. Höhe", "06434001"), "Homburg", true},
+		{town("Bad Homburg v.d. Höhe", "0643"), "Homburg", false},
+		{stop("Frankfurt am Main"), "Frankfurt", false},
+		{stop("Berlin Hauptbahnhof"), "Berlin Hbf", true},
+		{stop("Berlin Hbf (tief)"), "Berlin Hbf", true},
+		{stop("Berlin Hbf Nord"), "Berlin Hbf", false},
+		{junction("AK Hilden (A3)"), "Kreuz Hilden", true},
+		{junction("AK Hilden (A3)"), "Hilden A3", true},
+		{junction("AK Hilden (A3)"), "Kreuz Hilden (A46)", false},
+		{junction("AK Hilden-Ost (A3)"), "AK Hilden", false},
+		{junction("--"), "??", false},
+		{Place{Name: "A7", Kind: KindMotorway}, "Autobahn 7", true},
+		{Place{Name: "Berlin", Kind: KindPostcode, Postcode: &code}, "10115 Berlin", true},
+	} {
+		if got := c.p.NamedBy(Query{Text: c.q}); got != c.want {
+			t.Errorf("%q for %q: %t", c.p.Name, c.q, got)
+		}
+	}
+	if !town("Mitte", "11000000").NamedBy(Query{GeonameID: 1}) {
+		t.Error("a district asked by its id")
+	}
+}
+
 // Every name of the synthetic world's gazetteer rows bears itself.
 func TestEveryNameOfTheWorldBearsItself(t *testing.T) {
 	w, n := loadWorld(t), 0

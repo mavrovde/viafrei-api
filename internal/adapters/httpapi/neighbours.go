@@ -27,7 +27,7 @@ type NeighbourMotorway struct {
 
 // NeighbourPlace is a town around a place.
 type NeighbourPlace struct {
-	PlaceItem
+	PlaceFacts
 	Motorways []NeighbourMotorway `json:"motorways" nullable:"true" doc:"The motorways the town is along (a named junction within 15 km of a town of 100,000 or more, 8 km of one of 20,000 or more, else 3 km), nearest first, each at its nearest junction, as the site's motorway pages relate towns and motorways; null when the key may not read the location code list (BASt)."`
 	Lamp      *string             `json:"lamp" nullable:"true" enum:"green,amber,red" doc:"The worst lamp of its motorways; null when it is along none or none was judged."`
 }
@@ -104,7 +104,7 @@ func (s *server) neighboursOutput(ctx context.Context, q roads.NeighboursQuery, 
 	data := make([]NeighbourPlace, len(a.Neighbours))
 	for i, n := range a.Neighbours {
 		p := n.Place
-		data[i] = NeighbourPlace{PlaceItem: PlaceItem{
+		data[i] = NeighbourPlace{PlaceFacts: PlaceFacts{
 			PlaceSummary: PlaceSummary{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Location: position(p.Location), SourceFamily: p.Family},
 			DistrictCode: p.RegionCode, DistanceM: p.DistanceM, AGS: p.AGS(), Kreis: p.Kreis, Population: p.Population, Slug: p.Slug,
 		}}

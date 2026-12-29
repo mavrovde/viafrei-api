@@ -1379,6 +1379,7 @@
  },
  "park_nrw_pr": {
   "answers": {
+   "database_name": "P+R NRW",
    "land": "05"
   },
   "may_translate": false,
@@ -1422,12 +1423,18 @@
   "register": "mobilithek_park_trier_static"
  },
  "park_trucklounge_dyn": {
-  "answers": {},
+  "answers": {
+   "database_name": "Trucklounge Ecopark",
+   "withholds_confidential": true
+  },
   "may_translate": false,
   "register": "mobilithek_park_trucklounge_occ"
  },
  "park_trucklounge_static": {
-  "answers": {},
+  "answers": {
+   "database_name": "Trucklounge Ecopark",
+   "withholds_confidential": true
+  },
   "may_translate": false,
   "register": "mobilithek_park_trucklounge"
  },

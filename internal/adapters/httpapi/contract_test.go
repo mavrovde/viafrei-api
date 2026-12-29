@@ -64,7 +64,7 @@ func TestMain(m *testing.M) {
 	// The seeded sources, and two invented ones: one states every fact.
 	answerseed.Use(
 		answers.Registered{Source: "invented_stated", Publisher: "City of Example", Answers: []byte(`{"scope": "national", "duplicate_rank": 3, "motorway_operator": true, "plan": "plans_only",
-			"by_location_code": true, "strategy": true, "units": "number", "punctuality_modes": ["bus"], "no_map": true, "since_year": 2015, "streets_named": true,
+			"by_location_code": true, "strategy": true, "units": "number", "punctuality_modes": ["bus"], "no_map": true, "withholds_confidential": true, "since_year": 2015, "streets_named": true,
 			"name_is_key": true, "role": "sweep", "list_kind": "check_log", "publisher_name": "Another"}`)},
 		answers.Registered{Source: "invented_second", Answers: []byte(`{"publisher_name": "Second"}`)})
 	var err error

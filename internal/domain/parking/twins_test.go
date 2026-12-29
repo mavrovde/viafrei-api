@@ -228,10 +228,10 @@ func TestEveryShareAlikeDatabaseIsNamedByItsOwnSource(t *testing.T) {
 		offers    bool
 	}{
 		{access.Source{Family: "park_second_static", Publisher: "Second Ltd", Licence: "ODbL 9.9"}, "other", "Second Park", true},
-		{access.Source{Family: "park_third_dyn", Publisher: "Third Ltd", Licence: "Open Database License 1.0"}, "other", "Third Ltd", true},
-		{access.Source{Family: "park_nrw_pr", Publisher: "Fourth Ltd", Licence: "CC BY-SA", ShareAlikeOffer: sp("https://example.org/copy")}, "nrw_pr", "Fourth Ltd", false},
-		{access.Source{Family: "park_trucklounge_dyn", Publisher: "Fifth Ltd", Licence: "ODbL 1.0"}, "trucklounge", "Fifth Ltd", true},
-		{access.Source{Family: "lots"}, "other", "lots", false},
+		{access.Source{Family: "park_third_dyn", Publisher: "Third Ltd", Licence: "Open Database License 1.0"}, "other", "", true},
+		{access.Source{Family: "park_nrw_pr", Publisher: "Fourth Ltd", Licence: "CC BY-SA", ShareAlikeOffer: sp("https://example.org/copy")}, "nrw_pr", "P+R NRW", false},
+		{access.Source{Family: "park_trucklounge_dyn", Publisher: "Fifth Ltd", Licence: "ODbL 1.0"}, "trucklounge", "Trucklounge Ecopark", true},
+		{access.Source{Family: "lots"}, "other", "", false},
 	} {
 		key, name := ShareAlikeDatabaseOf(c.src)
 		if key != c.key || name != c.name {
@@ -244,8 +244,16 @@ func TestEveryShareAlikeDatabaseIsNamedByItsOwnSource(t *testing.T) {
 			}
 			continue
 		}
-		if !strings.Contains(de, "„"+c.name+"“") || !strings.Contains(de, "unter der "+c.src.Licence+" ") || !strings.HasSuffix(de, "Kontakt im Impressum.") ||
-			!strings.Contains(en, "“"+c.name+"”") || !strings.Contains(en, "under the "+c.src.Licence+",") || !strings.HasSuffix(en, "contact details in the imprint.") {
+		// The clause of the entries a publisher marks confidential stands only
+		// where its source's facts say it does; no publisher's name is printed
+		// as a database's.
+		withholds := strings.HasPrefix(c.src.Family, "park_trucklounge")
+		if strings.Contains(de, "vertraulich") != withholds || strings.Contains(en, "confidential") != withholds || strings.Contains(de+en, c.src.Publisher) ||
+			(c.name == "") != strings.Contains(de, "aus einer abgeleiteten Datenbank.") || (c.name == "") != strings.Contains(en, "from a derived database of ours.") {
+			t.Errorf("%s: offers %q %q", c.src.Family, de, en)
+		}
+		if c.name != "" && (!strings.Contains(de, "„"+c.name+"“") || !strings.Contains(en, "“"+c.name+"”")) || !strings.Contains(de, "unter der "+c.src.Licence+" ") || !strings.HasSuffix(de, "Kontakt im Impressum.") ||
+			!strings.Contains(en, "under the "+c.src.Licence+",") || !strings.HasSuffix(en, "contact details in the imprint.") {
 			t.Errorf("%s: offers %q %q", c.src.Family, de, en)
 		}
 	}

@@ -71,7 +71,7 @@ type ParkingAround struct {
 type ShareAlikeParking struct {
 	SourceFamily string        `json:"sourceFamily" doc:"The family; its attribution, with its share-alike offer, is in meta.attribution."`
 	Database     string        `json:"database" enum:"trucklounge,nrw_pr,other" doc:"A short key of two of the share-alike databases, other for every further one: the list does not grow with the sources. What names a database is databaseName, what tells it from another sourceFamily, and its licence is that family's in meta.attribution. Open enumeration; treat an unknown value as other."`
-	DatabaseName string        `json:"databaseName" doc:"The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW), as its source states it; the publisher's name where it states none."`
+	DatabaseName string        `json:"databaseName" doc:"The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW), as its source states it; empty where it states none."`
 	Offer        *string       `json:"offer" nullable:"true" doc:"The offer of the database to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a source whose licence owes none (CC BY-SA)."`
 	Sites        []ParkingSite `json:"sites" doc:"Its sites, nearest first, then by id, at most the limit; never folded with the list's or with each other."`
 	HasMore      bool          `json:"hasMore" doc:"True when the radius holds more of its sites than the limit."`

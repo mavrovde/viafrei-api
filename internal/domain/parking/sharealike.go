@@ -1,7 +1,6 @@
 package parking
 
 import (
-	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -19,8 +18,8 @@ var ShareAlikeKeys = []string{"trucklounge", "nrw_pr", "other"}
 // ShareAlikeDatabaseOf is the database a share-alike source's sites come
 // from: the key it goes by (ShareAlikeKeys: its family without what every
 // parking family and half of one are called by, where that was published),
-// and its own name, which its registered facts state (database_name), else
-// its publisher's.
+// and its own name, which its registered facts state (database_name); "" where
+// they state none: a publisher's name is no database's.
 func ShareAlikeDatabaseOf(src access.Source) (key, name string) {
 	key = strings.TrimPrefix(src.Family, "park_")
 	for _, half := range []string{"_static", "_dyn"} {
@@ -29,7 +28,7 @@ func ShareAlikeDatabaseOf(src access.Source) (key, name string) {
 	if !slices.Contains(ShareAlikeKeys, key) {
 		key = "other"
 	}
-	return key, cmp.Or(answers.Of(src.Family).DatabaseName, src.Publisher, src.Family)
+	return key, answers.Of(src.Family).DatabaseName
 }
 
 // databaseLicence is a licence that has the derived database itself offered,
@@ -45,11 +44,30 @@ func ShareAlikeOffer(src access.Source, language string) string {
 	if !databaseLicence.MatchString(src.Licence) {
 		return ""
 	}
-	_, name := ShareAlikeDatabaseOf(src)
-	if language == "en" {
-		return fmt.Sprintf("These entries come from our database derived from “%s”. We send the database we use publicly – without the entries the publisher marks confidential – as a machine-readable copy (CSV) under the %s, free of charge on request – contact details in the imprint.", name, src.Licence)
+	en := language == "en"
+	how := answers.Of(src.Family)
+	from, without := "einer abgeleiteten", ""
+	if en {
+		from = "a derived database of ours"
 	}
-	return fmt.Sprintf("Diese Einträge stammen aus unserer aus „%s“ abgeleiteten Datenbank. Die Datenbank, die wir öffentlich nutzen – ohne die Einträge, die der Herausgeber als vertraulich kennzeichnet –, senden wir als maschinenlesbare Kopie (CSV) unter der %s auf Anfrage kostenlos – Kontakt im Impressum.", name, src.Licence)
+	if how.DatabaseName != "" {
+		from = fmt.Sprintf("unserer aus „%s“ abgeleiteten", how.DatabaseName)
+		if en {
+			from = fmt.Sprintf("our database derived from “%s”", how.DatabaseName)
+		}
+	}
+	if how.WithholdsConfidential {
+		without = " – ohne die Einträge, die der Herausgeber als vertraulich kennzeichnet –,"
+		if en {
+			without = " – without the entries the publisher marks confidential –"
+		}
+	} else if !en {
+		without = ","
+	}
+	if en {
+		return fmt.Sprintf("These entries come from %s. We send the database we use publicly%s as a machine-readable copy (CSV) under the %s, free of charge on request – contact details in the imprint.", from, without, src.Licence)
+	}
+	return fmt.Sprintf("Diese Einträge stammen aus %s Datenbank. Die Datenbank, die wir öffentlich nutzen%s senden wir als maschinenlesbare Kopie (CSV) unter der %s auf Anfrage kostenlos – Kontakt im Impressum.", from, without, src.Licence)
 }
 
 // RegisterLandOf is the Land the register of family speaks for, a fact of it

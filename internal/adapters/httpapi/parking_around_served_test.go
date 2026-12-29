@@ -8,10 +8,12 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -69,12 +71,15 @@ func TestParkingShareAlikeApartIsServed(t *testing.T) {
 	f.parking.Families = append(f.parking.Families,
 		provenance.Family{Source: access.Source{Family: "src-alpha-parking", Publisher: "Alpha", Licence: "ODbL 1.0", LicenceURL: "https://example.org/odbl", ShareAlike: true, ShareAlikeOffer: &offer}},
 		provenance.Family{Source: access.Source{Family: "src-beta-parking", Publisher: "Beta", Licence: "CC BY-SA", LicenceURL: "https://example.org/by-sa", ShareAlike: true}})
+	// The database is named as its facts name it; where they name none, none is
+	// (a publisher's name is no database's).
+	defer answers.Use(answers.Use(answerseed.Set(answers.Registered{Source: "src-alpha-parking", Answers: []byte(`{"database_name": "Alpha Park"}`)})))
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&share_alike=apart", bearer)
 	for _, want := range []string{
-		`"shareAlike":[{"sourceFamily":"src-alpha-parking","database":"other","databaseName":"Alpha","offer":"These entries come from our database derived from “Alpha”`,
+		`"shareAlike":[{"sourceFamily":"src-alpha-parking","database":"other","databaseName":"Alpha Park","offer":"These entries come from our database derived from “Alpha Park”`,
 		`"hasMore":true}`, `"alsoSourceFamilies":["src-delta-parking"]`,
-		`{"sourceFamily":"src-beta-parking","database":"other","databaseName":"Beta","offer":null,"sites":[]`, `"alsoSourceFamilies":["src-delta-parking"],"road":"A 7","capacityTruck":40`} {
+		`{"sourceFamily":"src-beta-parking","database":"other","databaseName":"","offer":null,"sites":[]`, `"alsoSourceFamilies":["src-delta-parking"],"road":"A 7","capacityTruck":40`} {
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("listParkingOptions lacks %s: %d %s", want, w.Code, w.Body)
 		}

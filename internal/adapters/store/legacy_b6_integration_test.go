@@ -68,7 +68,7 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        coalesce(p.further_fee, false), p.prices,
        -- carried on purpose: the view holds open sites alone, so one the
        -- source lists no more ($16) is never its answer.
-       $16::timestamptz
+       case when false then $16::timestamptz end
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon

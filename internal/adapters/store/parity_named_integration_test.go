@@ -254,7 +254,10 @@ func namedParity(t *testing.T, byName map[string]store.NamedRead, name string,
 		for _, args := range argSets {
 			matched += parityCase(t, tx, r.Name, legacy, own, args)
 		}
-		_ = tx.Rollback(ctx)
+		// Not under the setup's bound: the cases of one key may take longer
+		// than it, and a rollback under a bound that has ended closes the
+		// connection the next key needs.
+		_ = tx.Rollback(context.WithoutCancel(ctx))
 	}
 	if matched == 0 {
 		t.Error("no case answered a row: the parity proves nothing")

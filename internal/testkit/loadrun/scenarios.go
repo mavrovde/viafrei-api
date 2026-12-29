@@ -399,8 +399,8 @@ func spike(ctx context.Context, r *runner, o *outcome) {
 // stressMeasures is how often the steps the throughput rule compares are
 // measured. One step on a machine shared with others can fall short for a reason
 // that is not the server's: the rule judges the median, and its 80 % stays.
-// A miss is measured on, the misses counted with the rest, up to
-// stressMeasuresMost in all: what stays under it is the server.
+// A miss is measured on to stressMeasuresMost, the misses counted with the
+// rest, and judged once more, for good.
 const (
 	stressMeasures     = pace.Measures
 	stressMeasuresMost = 7
@@ -460,16 +460,21 @@ func stress(ctx context.Context, r *runner, o *outcome) {
 	}
 	// The best step and those from the knee on again, in turns, so that a slow
 	// minute of the machine meets both sides of the comparison.
-	above, peak := 0.0, 0.0
 	measured := 1
-	for ; measured < stressMeasures || measured < stressMeasuresMost && above < flat*peak; measured++ {
-		for i := range steps {
-			if i == best || i >= knee {
-				_, served := drive(steps[i].rate)
-				steps[i].served = append(steps[i].served, served)
+	measure := func(to int) (above, peak float64) {
+		for ; measured < to; measured++ {
+			for i := range steps {
+				if i == best || i >= knee {
+					_, served := drive(steps[i].rate)
+					steps[i].served = append(steps[i].served, served)
+				}
 			}
 		}
-		above, peak = throughput(steps, knee)
+		return throughput(steps, knee)
+	}
+	above, peak := measure(stressMeasures)
+	if above < flat*peak {
+		above, peak = measure(stressMeasuresMost)
 	}
 	for i, s := range steps {
 		if len(s.served) > 1 {

@@ -138,40 +138,34 @@ func (s *Store) CarParkDetails(ctx context.Context, keys []int64, at []geo.Point
 }
 
 // chargingFacts reads what the charging sites of the sources $1 with the keys $2
-// state of themselves. The table has no column for a web page, a fee or the date
-// of the statement.
-var chargingFacts = named("api_charging_site_facts", `select s.source_feed, s.site_id, s.opening_hours, s.phone, s.wheelchair, s.payment, s.facts
+// state of themselves (chargingStated).
+var chargingFacts = named("api_charging_site_facts", `select s.source_feed, s.site_id, `+chargingStated("s")+`
 from unnest($1::text[], $2::text[]) k(source, id)
 join charging_sites s on s.source_feed = k.source and s.site_id = k.id
-where num_nonnulls(s.opening_hours, s.phone, s.wheelchair, s.payment, s.facts) > 0`, "text[]", "text[]")
+where num_nonnulls(`+chargingStated("s")+`) > 0`, "text[]", "text[]")
 
-// chargingFactsOf reads chargingFacts by the sites' ids (source:key); a site that
-// states nothing is left out.
-func chargingFactsOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]placefacts.Facts, error) {
+// ChargingFacts reads what charging sites state of themselves
+// (features.ChargingPlaces), by the sites' ids (source:key); a site that states
+// nothing is left out.
+func (s *Store) ChargingFacts(ctx context.Context, ids []string) (map[string]placefacts.Facts, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	sources, keys := make([]string, len(ids)), make([]string, len(ids))
-	for i, id := range ids {
-		sources[i], keys[i], _ = strings.Cut(id, ":")
-	}
-	rows, _ := run(ctx, tx, chargingFacts, sources, keys)
-	out := map[string]placefacts.Facts{}
-	var (
-		source, key string
-		c           placefacts.Columns
-	)
-	_, err := pgx.ForEachRow(rows, []any{&source, &key, &c.OpeningHours, &c.Phone, &c.Wheelchair, &c.Payment, &c.Kind}, func() error {
-		out[source+":"+key] = c.Read("", nil)
-		return nil
-	})
-	return out, err
-}
-
-// ChargingFacts reads what charging sites state of themselves
-// (features.ChargingPlaces).
-func (s *Store) ChargingFacts(ctx context.Context, ids []string) (map[string]placefacts.Facts, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]placefacts.Facts, error) {
-		return chargingFactsOf(ctx, tx, ids)
+		sources, keys := make([]string, len(ids)), make([]string, len(ids))
+		for i, id := range ids {
+			sources[i], keys[i], _ = strings.Cut(id, ":")
+		}
+		rows, _ := run(ctx, tx, chargingFacts, sources, keys)
+		out := map[string]placefacts.Facts{}
+		var (
+			source, key string
+			c           placefacts.Columns
+		)
+		_, err := pgx.ForEachRow(rows, []any{&source, &key, &c.OpeningHours, &c.Phone, &c.Wheelchair, &c.Payment, &c.Kind}, func() error {
+			out[source+":"+key] = c.Read("", nil)
+			return nil
+		})
+		return out, err
 	})
 }

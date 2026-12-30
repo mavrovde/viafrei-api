@@ -56,8 +56,7 @@ type NeedPlace struct {
 	Location    geo.Point
 	DistanceM   int
 	Family      string
-	// Key is the place's key, Facts what it states of itself.
-	Key   int64
+	// Facts are what the place states of itself.
 	Facts placefacts.Facts
 	// Brand and Operator are the place's own.
 	Brand, Operator *string

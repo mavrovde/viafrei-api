@@ -51,9 +51,10 @@ t as (
   from contract.poi p, r
   where ` + cond + ` and round(st_distance(p.location::geography, ` + at + `))::int <= r.m)
 select s.poi_id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_ref, r.m, t.n, t.f,
-       -- the platform's own id the view never had
-       ` + strings.ReplaceAll(legacyPoiKey, "p.poi_id", "s.poi_id") + `, s.brand, s.operator_name
-from shown s, r, t
+       s.brand, s.operator_name,
+       -- the facts the view never had, of the same record's row
+       ` + osmFacts("u") + `
+from shown s left join public.osm_pois u on ` + poiRef("u") + ` = s.poi_id and u.closed_at is null, r, t
 order by s.knn, s.poi_id`
 }
 

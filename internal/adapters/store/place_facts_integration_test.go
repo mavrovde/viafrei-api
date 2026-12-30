@@ -272,6 +272,10 @@ func TestAChargingSiteReadsItsFacts(t *testing.T) {
 		!slices.Equal(got["vf_facts:a:1"].Payment.Accepted, []string{"app"}) {
 		t.Errorf("%+v %v", got, err)
 	}
+	sites, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: factsAt, RadiusM: 1000, Limit: 5}, []string{"vf_facts"}, time.Now())
+	if err != nil || len(sites) != 2 || !reflect.DeepEqual(sites[0].Facts, got["vf_facts:a:1"]) || !reflect.DeepEqual(sites[1].Facts, placefacts.Facts{}) {
+		t.Errorf("listed %+v %v", sites, err)
+	}
 	if got, err = st.ChargingFacts(bounded(t), nil); err != nil || got != nil {
 		t.Errorf("no site: %+v %v", got, err)
 	}

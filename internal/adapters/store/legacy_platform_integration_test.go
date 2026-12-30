@@ -1932,8 +1932,8 @@ cross join lateral (` + site + `) b`
      and road_event_in_force(e.overall_start, e.overall_end, e.payload, e.valid_windows, $3::timestamptz)
    order by array_position($2::text[], e.road_number), coalesce(lower(w.x), e.overall_start) nulls last, e.publication_id
    limit $4`
-	legacyReads["api_osm_fuel_unpriced"] = `select c.name, c.brand, c.street, c.house_number, c.postcode, c.place, c.lat, c.lon, round(c.distance_m)::int, c.source_id, c.id, c.operator from (
-  select p.id, p.operator, p.name, p.brand, p.street, p.house_number, p.postcode, p.place,
+	legacyReads["api_osm_fuel_unpriced"] = `select c.name, c.brand, c.street, c.house_number, c.postcode, c.place, c.lat, c.lon, round(c.distance_m)::int, c.source_id, c.id, c.operator, ` + osmFacts("c") + ` from (
+  select ` + osmFacts("p") + `, p.id, p.operator, p.name, p.brand, p.street, p.house_number, p.postcode, p.place,
          st_y(p.geom::geometry) as lat, st_x(p.geom::geometry) as lon,
          st_distance(p.geom, st_point($1, $2)::geography) as distance_m, p.source_id, p.geom as held_geom
     from osm_pois p

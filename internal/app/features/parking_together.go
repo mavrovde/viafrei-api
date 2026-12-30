@@ -1,6 +1,7 @@
 package features
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"sync/atomic"
@@ -11,21 +12,39 @@ import (
 
 // parkingTogether are the parking lists one request asks around one position
 // (a page's cards): the first list asked reads them all, and each other one
-// is answered from that read.
+// is answered from that read. What each list's terms are offered for
+// (Service.parkingOffered) is read so too, a read of its own.
 type parkingTogether struct {
 	asks []parking.Query
 	// turn lets one read run at a time; a list that cannot have it waits
 	// until it can or its request ends.
-	turn chan struct{}
-	// reports and withheld are the families the last read was made of (it
-	// lists the sites of the first but the second); near is each ask's
-	// list, or err why there is none.
-	reports, withheld []string
-	near              []parking.Near
-	err               error
+	turn  chan struct{}
+	reads []*circlesRead
 	// failures counts the failed reads: a list that waited through one of
-	// its own families answers its error.
+	// its own answers its error.
 	failures atomic.Int64
+}
+
+// circlesRead is a read of every ask: near is each ask's list, or err why
+// there is none.
+type circlesRead struct {
+	// The families whose sites and whose reports it was made of, those of
+	// them withheld, and its limit where it is not each list's own.
+	listed, reports, withheld []string
+	limit                     int
+	near                      []parking.Near
+	err                       error
+}
+
+// readOf is t's read as r asks for it, r itself when there is none yet.
+func (t *parkingTogether) readOf(r *circlesRead) *circlesRead {
+	for _, h := range t.reads {
+		if slices.Equal(h.listed, r.listed) && slices.Equal(h.reports, r.reports) && slices.Equal(h.withheld, r.withheld) && h.limit == r.limit {
+			return h
+		}
+	}
+	t.reads = append(t.reads, r)
+	return r
 }
 
 type parkingTogetherKey struct{}
@@ -45,23 +64,37 @@ func sameCircle(a, b parking.Query) bool {
 }
 
 // parkingList is the parking list q as it is read: of the sites of the
-// families listed with the reports of the families reports, q as the caller asked it and fq as it is read
-// (twins fetched, the pending families withheld).
+// families listed with the reports of the families reports, q as the caller
+// asked it and fq as it is read (twins fetched, the pending families
+// withheld).
 func (s *Service) parkingList(ctx context.Context, q, fq parking.Query, listed, reports []string, now time.Time) (parking.Near, error) {
+	return s.parkingRead(ctx, q, fq, circlesRead{listed: listed, reports: reports, withheld: fq.Withheld}, now)
+}
+
+// parkingWhole is the parking list q read for the terms it offers
+// (parkingOffered): fq, the sites of the families listed alone, up to a limit
+// that is no list's own.
+func (s *Service) parkingWhole(ctx context.Context, q, fq parking.Query, listed, reports []string, now time.Time) (parking.Near, error) {
+	return s.parkingRead(ctx, q, fq, circlesRead{listed: listed, reports: reports, withheld: fq.Withheld, limit: fq.Limit}, now)
+}
+
+// parkingRead reads fq as r says, with the request's other lists when q is
+// one of them.
+func (s *Service) parkingRead(ctx context.Context, q, fq parking.Query, r circlesRead, now time.Time) (parking.Near, error) {
 	if t, _ := ctx.Value(parkingTogetherKey{}).(*parkingTogether); t != nil {
 		if i := slices.IndexFunc(t.asks, func(a parking.Query) bool { return sameCircle(a, q) }); i >= 0 && fq.Circle() {
-			return s.together(ctx, t, i, fq, listed, reports, now)
+			return s.together(ctx, t, i, &r, now)
 		}
 	}
-	sites, more, next, err := s.repos.Parking.ParkingNear(ctx, fq, listed, reports, now)
+	sites, more, next, err := s.repos.Parking.ParkingNear(ctx, fq, r.listed, r.reports, now)
 	return parking.Near{Sites: sites, More: more, Next: next}, err
 }
 
-// together is the list of t's ask i, read as fq, from the one read of every
-// ask, which the first list asked makes. A failed read is the answer of the
+// together is the list of t's ask i from the one read of every ask as r asks
+// for it, which the first list asked makes. A failed read is the answer of the
 // lists that wait for it, so they do not try it one after another, and it is
 // not kept: a list asked after it reads again.
-func (s *Service) together(ctx context.Context, t *parkingTogether, i int, fq parking.Query, listed, reports []string, now time.Time) (parking.Near, error) {
+func (s *Service) together(ctx context.Context, t *parkingTogether, i int, r *circlesRead, now time.Time) (parking.Near, error) {
 	failures := t.failures.Load()
 	select {
 	case t.turn <- struct{}{}:
@@ -69,26 +102,25 @@ func (s *Service) together(ctx context.Context, t *parkingTogether, i int, fq pa
 		return parking.Near{}, ctx.Err()
 	}
 	defer func() { <-t.turn }()
-	same := slices.Equal(t.reports, reports) && slices.Equal(t.withheld, fq.Withheld)
-	if same && t.err != nil && t.failures.Load() != failures {
-		return parking.Near{}, t.err
+	r = t.readOf(r)
+	if r.err != nil && t.failures.Load() != failures {
+		return parking.Near{}, r.err
 	}
-	if t.near == nil || !same {
+	if r.near == nil {
 		asks := make([]parking.Query, len(t.asks))
 		for j, a := range t.asks {
-			a.Limit, a.Withheld = a.Limit*parking.TwinFetch, fq.Withheld
+			a.Limit, a.Withheld = cmp.Or(r.limit, a.Limit*parking.TwinFetch), r.withheld
 			asks[j] = a
 		}
-		t.reports, t.withheld = reports, fq.Withheld
-		if t.near, t.err = s.repos.Parking.ParkingCircles(ctx, asks, listed, reports, now); t.err != nil {
-			t.near = nil
+		if r.near, r.err = s.repos.Parking.ParkingCircles(ctx, asks, r.listed, r.reports, now); r.err != nil {
+			r.near = nil
 			t.failures.Add(1)
-			return parking.Near{}, t.err
+			return parking.Near{}, r.err
 		}
 	}
 	// The caller changes the sites it is given (a withheld report is taken
 	// off), so each list is its caller's own.
-	n := t.near[i]
+	n := r.near[i]
 	n.Sites = slices.Clone(n.Sites)
 	return n, nil
 }

@@ -18,6 +18,9 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
+// coverageScan is parking.coverage_scan in these tests.
+const coverageScan = 37
+
 // circles is a store of parking lists that answers each ask by its circle.
 type circles struct {
 	*fake
@@ -28,6 +31,10 @@ type circles struct {
 	reports  [][]string
 	alone    []parking.Query
 	families []parking.Query
+	// whole are the reads together of the sites whose terms are offered (up
+	// to CoverageScan sites), by their families; wholeErr fails the next.
+	whole    [][]string
+	wholeErr error
 	err      []error
 	wait     time.Duration
 }
@@ -48,8 +55,16 @@ func (c *circles) ParkingCircles(ctx context.Context, qs []parking.Query, listed
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.together, c.listed = append(c.together, qs), append(c.listed, listed)
-	c.reports = append(c.reports, reports)
+	if qs[0].Limit == coverageScan {
+		c.whole = append(c.whole, listed)
+		if err := c.wholeErr; err != nil {
+			c.wholeErr = nil
+			return nil, err
+		}
+	} else {
+		c.together, c.listed = append(c.together, qs), append(c.listed, listed)
+		c.reports = append(c.reports, reports)
+	}
 	if len(c.err) > 0 {
 		err := c.err[0]
 		if c.err = c.err[1:]; err != nil {
@@ -72,7 +87,7 @@ func (c *circles) ParkingFamilies(_ context.Context, q parking.Query, _ []string
 
 func (c *circles) service() *features.Service {
 	return features.New(features.Repositories{Register: c.fake, Charging: c.fake, Parking: c, Places: c.fake},
-		features.Settings{Language: "en", CoverageScan: 37}, func() time.Time { return now })
+		features.Settings{Language: "en", CoverageScan: coverageScan}, func() time.Time { return now })
 }
 
 var (
@@ -240,6 +255,42 @@ func TestTheParkingListsOfOtherWithheldFamiliesAreReadAgain(t *testing.T) {
 	}
 }
 
+// The sites whose terms the lists of one request offer are one read too, and
+// each list offers what its own read offers; a failed one is not kept.
+func TestTheOfferedTermsOfOneRequestAreOneRead(t *testing.T) {
+	near := func(q parking.Query) parking.Near {
+		n := byRadius(q)
+		if q.Limit == coverageScan && q.Kind == "truck" { // the one circle with a site behind the terms
+			n.Sites = append(n.Sites, parking.Site{ID: "gated", Family: "p2"})
+		}
+		return n
+	}
+	own := &circles{fake: &fake{}, near: near}
+	c := &circles{fake: &fake{}, near: near, wholeErr: errStore}
+	k := ownKey("commercial", allScopes, everything...)
+	ctx := features.WithParkingTogether(context.Background(), cardAsks...)
+	if _, err := c.service().Parking(ctx, k, cardAsks[0]); !errors.Is(err, errStore) {
+		t.Fatalf("the failed read answers %v", err)
+	}
+	offers := 0
+	for _, q := range cardAsks {
+		want, err := own.service().Parking(context.Background(), k, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := c.service().Parking(ctx, k, q)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v: %+v, want %+v (%v)", q, got, want, err)
+		}
+		if len(got.Terms) > 0 {
+			offers++
+		}
+	}
+	if len(c.together) != 1 || len(c.whole) != 2 || len(c.alone) != 0 || !slices.Equal(c.whole[1], []string{"p2"}) || offers != 1 {
+		t.Errorf("%d lists, offers read of %v, %d alone, %d offer terms", len(c.together), c.whole, len(c.alone), offers)
+	}
+}
+
 // Each list's sites are its caller's own: what one answer takes off a site
 // stays on the read's.
 func TestAParkingListIsItsCallersOwn(t *testing.T) {
@@ -281,7 +332,7 @@ func TestTheCoverageOfAWholeListIsNotReadAgain(t *testing.T) {
 		a, err := p.service().Parking(context.Background(), k, c.q)
 		var kinds []string
 		for _, q := range p.families {
-			if q.Limit != 37 || q.FreeMin != 0 {
+			if q.Limit != coverageScan || q.FreeMin != 0 {
 				t.Errorf("%s: the coverage is read as %+v", name, q)
 			}
 			kinds = append(kinds, q.Kind)

@@ -904,7 +904,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
-	offered, err := s.parkingOffered(ctx, fq, sites, listed, pending, now)
+	offered, err := s.parkingOffered(ctx, q, fq, sites, listed, pending, now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
@@ -1076,25 +1076,26 @@ func (s *Service) withholdUnnoted(ctx context.Context, sites []parking.Site, gat
 }
 
 // parkingOffered are the families of pending whose terms the answer offers:
-// those a yes brings something of. They are the families whose report was
-// withheld from a site just read, and those of the sites in q's scope that
-// the list leaves out, read apart from it. Neither the list's limit nor its
-// free-space filter, which keeps no site whose report is withheld, decides
-// it.
-func (s *Service) parkingOffered(ctx context.Context, q parking.Query, sites []parking.Site, listed, pending []string, now time.Time) ([]string, error) {
+// those a yes brings something of, q as asked and fq as the list was read.
+// They are the families whose report was withheld from a site just read, and
+// those of the sites in q's scope that the list leaves out, read apart from
+// it. Neither the list's limit nor its free-space filter, which keeps no site
+// whose report is withheld, decides it.
+func (s *Service) parkingOffered(ctx context.Context, q, fq parking.Query, sites []parking.Site, listed, pending []string, now time.Time) ([]string, error) {
 	scopes := [][]string{pending}
-	if q.FreeMin > 0 {
+	if fq.FreeMin > 0 {
 		// The filter may have left out a listed family's site for its
 		// withheld report.
 		scopes = append(scopes, listed)
 	}
-	q.FreeMin, q.Limit = 0, s.set.CoverageScan
+	fq.FreeMin, fq.Limit = 0, s.set.CoverageScan
 	offered := pendingOf(sites, pending)
 	for _, families := range scopes {
 		if len(offered) == len(pending) {
 			break
 		}
-		held, _, _, err := s.repos.Parking.ParkingNear(ctx, q, families, listed, now)
+		read, err := s.parkingWhole(ctx, q, fq, families, listed, now)
+		held := read.Sites
 		if err == nil {
 			held, err = s.insideRegisterLand(ctx, held)
 		}

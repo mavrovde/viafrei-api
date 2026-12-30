@@ -310,9 +310,11 @@ func TestServeAdmitsTheAllowList(t *testing.T) {
 	req.Covers(t, "SEC-001")
 	code := serveUntilTerm(t, []string{allowLoopback}, func(addr string) {
 		for path, want := range map[string]int{"/v1/meta": http.StatusOK, "/v1/openapi.json": http.StatusOK, "/healthz": http.StatusOK, "/readyz": http.StatusServiceUnavailable} {
-			if resp, body := answer(t, "http://"+addr+path); resp.StatusCode != want { //nolint:bodyclose // answer reads and closes the body
-				t.Errorf("public %s: %d %.120s, want %d", path, resp.StatusCode, body, want)
-			}
+			t.Run(path, func(t *testing.T) {
+				if resp, body := answer(t, "http://"+addr+path); resp.StatusCode != want { //nolint:bodyclose // answer reads and closes the body
+					t.Errorf("public: %d %.120s, want %d", resp.StatusCode, body, want)
+				}
+			})
 		}
 	})
 	if code != 0 {

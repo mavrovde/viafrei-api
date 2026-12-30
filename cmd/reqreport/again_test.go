@@ -64,7 +64,7 @@ func TestAgainMeasuresWhatRanPastItsBound(t *testing.T) {
 		if code, out := do("again", "-results", slow, "-o", to, "--", "-race", "-p", "1"); code != 0 || !strings.Contains(out, "1 of 1 tests measured again") {
 			t.Fatalf("%s: %d %s", name, code, out)
 		}
-		if got := strings.Join(asked, " "); got != "test -json -count=2 -race -p 1 -run ^TestA$ m/p" {
+		if got := strings.Join(asked, " "); got != "test -json -count=1 -race -p 1 -shuffle=off -run ^TestA$ m/p" {
 			t.Errorf("%s: go %s", name, got)
 		}
 		if code, out := judge(slow); code != c.want || !strings.Contains(out, c.out) {
@@ -77,21 +77,27 @@ func TestAgainMeasuresWhatRanPastItsBound(t *testing.T) {
 	if code, out := judge(fast); code != 0 {
 		t.Errorf("an empty file of again: %d %s", code, out)
 	}
-	goTest = func(_ []string, out, _ io.Writer) error { return out.(io.Closer).Close() }
+	goTest = func(_ []string, out, _ io.Writer) error { _ = out.(io.Closer).Close(); return nil }
 	if code, out := do("again", "-results", slow, "-o", to); code != 2 {
 		t.Errorf("an output that was not kept: %d %s", code, out)
 	}
 	write("again.json", "")
+	// More than can be measured again in the job: said, and judged as it is.
+	if code, out := do("again", "-results", write("slowest.json", pass("121")), "-o", to); code != 0 || !strings.Contains(out, "1 tests are past their bounds, too many") {
+		t.Errorf("too many: %d %s", code, out)
+	}
 	measures("", errors.New("no go here"))
 	for name, args := range map[string][]string{
-		"an unknown flag": {"again", "-x"},
-		"no results":      {"again", "-o", to},
-		"no output":       {"again", "-results", slow},
-		"results gone":    {"again", "-results", filepath.Join(dir, "none.json"), "-o", to},
-		"output refused":  {"again", "-results", slow, "-o", filepath.Join(dir, "none", "x")},
-		"go gone":         {"again", "-results", slow, "-o", to},
-		"again unread":    {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit=" + filepath.Join(dir, "none.json")},
-		"again unnamed":   {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit"},
+		"an unknown flag":  {"again", "-x"},
+		"no results":       {"again", "-o", to},
+		"no output":        {"again", "-results", slow},
+		"results gone":     {"again", "-results", filepath.Join(dir, "none.json"), "-o", to},
+		"output refused":   {"again", "-results", slow, "-o", filepath.Join(dir, "none", "x")},
+		"go gone":          {"again", "-results", slow, "-o", to},
+		"again unread":     {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit=" + filepath.Join(dir, "none.json")},
+		"first unread":     {"again", "-results", slow, "-first", filepath.Join(dir, "none.json"), "-o", to},
+		"elsewhere unread": {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-elsewhere", "unit=" + filepath.Join(dir, "none.json")},
+		"again unnamed":    {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit"},
 	} {
 		if code, out := do(args...); code != 2 {
 			t.Errorf("%s: %d %s", name, code, out)

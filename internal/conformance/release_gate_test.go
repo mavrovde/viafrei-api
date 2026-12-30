@@ -585,7 +585,7 @@ func TestReleaseGateIsWired(t *testing.T) {
 		"ci-gate.sh does not require Release checks passed":                              {files, strings.Replace(s, `require="Release checks passed"`, `require="Mutation"`, 1)},
 		"ci-gate.sh does not require the last job of ci.yml as main.yml calls it":        {plant("main.yml", "    name: CI\n", "    name: Tests\n"), s},
 		"ci.yml has no job CI passed":                                                    {plant("ci.yml", "    name: CI passed\n", "    name: CI ended\n"), s},
-		"ci.yml: CI passed does not need the job fuzz":                                   {plant("ci.yml", "image, fuzz, compose, load, sonar]\n", "image, compose, load, sonar]\n"), s},
+		"ci.yml: CI passed does not need the job fuzz":                                   {plant("ci.yml", "image, fuzz, compose, load, load-judged, sonar]\n", "image, compose, load, load-judged, sonar]\n"), s},
 		"release-checks.yml: Release checks passed does not need the job mutation":       {plant("release-checks.yml", "needs: [mutation, ", "needs: ["), s},
 		"release-checks.yml: Release checks passed can pass or be skipped":               {plant("release-checks.yml", "          failed=0\n", "          exit 0\n"), s},
 		"reaches docker/build-push-action without (no release checks)":                   {plant("release.yml", "          scripts/ci-gate.sh release \"$SHA\"\n", ""), s},

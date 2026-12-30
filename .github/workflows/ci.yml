@@ -136,7 +136,8 @@ jobs:
           go test -race -p 1 -shuffle=on -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage-unit.out -json "${pkgs[@]}" | tee test-unit.json | go run ./internal/testkit/gotestsum-lite
       - name: Measure again what ran past its bound (TST-012)
         # The runner is shared: one slow moment of it is no slow test, so the
-        # report judges the median of three measurements of the same job.
+        # report judges the median of three measurements of the same job; what is
+        # past its bound then, the coverage job measures on its own runner.
         run: go run ./cmd/reqreport again -results test-unit.json -o test-unit-again.json -- -race -p 1 -shuffle=on -covermode=atomic -coverpkg=./...
       - name: Fixture checksums recorded on another machine (TST-014)
         if: matrix.part == 3
@@ -317,6 +318,23 @@ jobs:
           scripts/integration-packages.sh | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -o test-integration.json parts/test-integration-part-*/test-integration.json
           cat parts/test-unit-part-*/test-unit-again.json > test-unit-again.json
           cat parts/test-integration-part-*/test-integration-again.json > test-integration-again.json
+      - name: Measure on this machine what stayed past its bound on its own (TST-012)
+        # Three measurements of a slow runner are three slow ones. This job runs on
+        # another, and a test is slow when it is on both; a slow test is. Running
+        # this job again measures on a third. The images are those of the
+        # integration job, pulled only when a test of it was past its bound: a
+        # pull is no test's time, and without the reaper the database of one
+        # process would run on beside the next one's tests.
+        run: |
+          if [ -s test-integration-again.json ]; then
+            docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+            database=$(go run ./internal/release/pinguard)
+            docker pull "$database"
+            docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
+            docker tag mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0 testcontainers/ryuk:0.14.0
+          fi
+          go run ./cmd/reqreport again -results test-unit.json -first test-unit-again.json -o test-unit-elsewhere.json -- -race -p 1 -shuffle=on -covermode=atomic -coverpkg=./...
+          go run ./cmd/reqreport again -results test-integration.json -first test-integration-again.json -o test-integration-elsewhere.json -- -race -p 1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./...
       - name: Every in-scope requirement has a passing test (TEST-002, TST-011, TST-012)
         run: |
           # The newest scope file is the milestone in progress.
@@ -334,6 +352,7 @@ jobs:
           go run ./cmd/reqreport check -scope "$scope" \
             -results unit=test-unit.json -results integration=test-integration.json \
             -again unit=test-unit-again.json -again integration=test-integration-again.json \
+            -elsewhere unit=test-unit-elsewhere.json -elsewhere integration=test-integration-elsewhere.json \
             -version "$version" -commit "$GITHUB_SHA" \
             -report requirement-report.md -completion test-completion-report.md
       - name: Requirement report in the job summary
@@ -361,6 +380,8 @@ jobs:
             coverage.out
             coverage-summary.txt
             test-unit.json
+            test-unit-elsewhere.json
+            test-integration-elsewhere.json
             requirement-report.md
             test-completion-report.md
           retention-days: 30
@@ -540,6 +561,8 @@ jobs:
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
       - name: Every scenario, pull-request budget
+        env:
+          LOADRUN_ELSEWHERE: load-elsewhere.txt # what load-judged runs on its own machine
         run: scripts/load-test.sh pr load-report.md
       - name: Report in the job summary
         if: always() && hashFiles('load-report.md') != ''
@@ -551,8 +574,56 @@ jobs:
           path: |
             load-report.md
             load-report.json
+            load-elsewhere.txt
           retention-days: 30
           if-no-files-found: ignore
+
+  load-judged:
+    # A share of what a machine answered (the throughput above the knee against
+    # the peak, NFR-CAP-003) is missed by the machine as well as by the server:
+    # the load generator, the service and its database share its cores. A miss
+    # after every measurement of the load job is measured again here, on a second
+    # runner, and fails when it is one here too. Everything else the load job
+    # judges alone. Running this job again measures on a third runner.
+    name: Load and faults, judged on two machines
+    needs: load
+    # A check others rely on always runs and fails when a job it needs did not
+    # pass: GitHub counts a skipped required check as passed
+    # (TestNoRequiredCheckCanBeSkipped).
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: load=${{ needs.load.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: load-report
+          path: first
+      - name: What missed a share on the first machine, on this one
+        run: |
+          missed=$(cat first/load-elsewhere.txt) # a missing file fails the step
+          if [ -z "$missed" ]; then echo "every share was kept on the first machine"; exit 0; fi
+          LOADRUN_SCENARIOS="$missed" scripts/load-test.sh pr load-judged.md
+      - name: Report in the job summary
+        if: always() && hashFiles('load-judged.md') != ''
+        run: cat load-judged.md >> "$GITHUB_STEP_SUMMARY"
 
   sonar:
     name: SonarCloud analysis
@@ -614,7 +685,7 @@ jobs:
     # part of its matrix, ended in success. A failed, cancelled or skipped one
     # fails it (TestTheLastJobNeedsEveryOther).
     name: CI passed
-    needs: [lint, test-shard, integration-shard, benchmark, coverage, docs-portal, image, fuzz, compose, load, sonar]
+    needs: [lint, test-shard, integration-shard, benchmark, coverage, docs-portal, image, fuzz, compose, load, load-judged, sonar]
     # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
@@ -624,7 +695,7 @@ jobs:
     steps:
       - name: Every needed job passed
         env:
-          NEEDED: lint=${{ needs.lint.result }} test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }} benchmark=${{ needs.benchmark.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }} image=${{ needs.image.result }} fuzz=${{ needs.fuzz.result }} compose=${{ needs.compose.result }} load=${{ needs.load.result }} sonar=${{ needs.sonar.result }}
+          NEEDED: lint=${{ needs.lint.result }} test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }} benchmark=${{ needs.benchmark.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }} image=${{ needs.image.result }} fuzz=${{ needs.fuzz.result }} compose=${{ needs.compose.result }} load=${{ needs.load.result }} load-judged=${{ needs.load-judged.result }} sonar=${{ needs.sonar.result }}
         run: |
           failed=0
           for n in $NEEDED; do

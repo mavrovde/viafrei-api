@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -279,6 +281,34 @@ func amendNullableObjects(api huma.API) {
 			delete(reg, name)
 		}
 	}
+}
+
+// documentJSON is what huma's own MarshalJSON writes for a document whose
+// schemas are all reached (everySchemaReached), without its second half: huma
+// parses the whole document again to look for schemas no operation reaches,
+// more than half of what the first /v1/openapi.json cost (TST-012).
+func documentJSON(o *huma.OpenAPI) ([]byte, error) {
+	doc := map[string]any{"openapi": o.OpenAPI, "info": o.Info}
+	for _, f := range []struct {
+		name  string
+		value any
+		set   bool
+	}{
+		{"jsonSchemaDialect", o.JSONSchemaDialect, o.JSONSchemaDialect != ""},
+		{"servers", o.Servers, len(o.Servers) > 0},
+		{"paths", o.Paths, len(o.Paths) > 0},
+		{"webhooks", o.Webhooks, len(o.Webhooks) > 0},
+		{"components", o.Components, o.Components != nil},
+		{"security", o.Security, o.Security != nil},
+		{"tags", o.Tags, len(o.Tags) > 0},
+		{"externalDocs", o.ExternalDocs, o.ExternalDocs != nil},
+	} {
+		if f.set {
+			doc[f.name] = f.value
+		}
+	}
+	maps.Copy(doc, o.Extensions)
+	return json.Marshal(doc)
 }
 
 // everySchemaReached refuses a document whose components.schemas holds a

@@ -144,9 +144,13 @@ func TestATextThatNamesNothingHereIsNoPlace(t *testing.T) {
 			texts = append(texts, string(cut[:len(cut)-2]), string(cut[1:]))
 		}
 	}
+	names := make([]rowNaming, len(g.rows))
+	for i, r := range g.rows {
+		names[i] = namingOf(r)
+	}
 	suggested, asked := 0, 0
 	for _, q := range texts {
-		if slices.ContainsFunc(g.rows, func(r GazetteerRow) bool { return namingOf(r).is(q) }) {
+		if slices.ContainsFunc(names, func(n rowNaming) bool { return n.is(q) }) {
 			continue
 		}
 		asked++
@@ -320,11 +324,12 @@ func TestASearchRowBearsTheNameOrIsOnlySimilar(t *testing.T) {
 
 // Every name of the synthetic world's gazetteer rows bears itself.
 func TestEveryNameOfTheWorldBearsItself(t *testing.T) {
-	w, n, seen := loadWorld(t), 0, map[string]bool{}
+	w, n, seen, read := loadWorld(t), 0, map[string]bool{}, map[string]bool{}
 	for key, raw := range w.Reads {
-		if !strings.HasPrefix(key, "CandidateRows|") {
+		if !strings.HasPrefix(key, "CandidateRows|") || read[string(raw)] {
 			continue
 		}
+		read[string(raw)] = true // many texts are answered with the same rows
 		var rows []GazetteerRow
 		if err := json.Unmarshal(raw, &rows); err != nil {
 			t.Fatal(err)
@@ -335,7 +340,7 @@ func TestEveryNameOfTheWorldBearsItself(t *testing.T) {
 			}
 			seen[r.ID] = true
 			n++
-			if !namingOf(r).is(r.Name) || r.NameEn != nil && *r.NameEn != "" && !namingOf(r).is(*r.NameEn) || namingOf(r).is("Xqu"+r.Name) {
+			if named := namingOf(r); !named.is(r.Name) || r.NameEn != nil && *r.NameEn != "" && !named.is(*r.NameEn) || named.is("Xqu"+r.Name) {
 				t.Fatalf("%+v", r)
 			}
 		}

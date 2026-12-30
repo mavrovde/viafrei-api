@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -178,7 +179,7 @@ func TestTheBodyOfATestWithSubtestsIsBounded(t *testing.T) {
 		}
 	}
 	// Both are run again, and the median of their own times is judged.
-	if runs := Again(ts); len(runs) != 2 {
+	if runs, _ := Again(ts); len(runs) != 1 || !slices.Equal(runs[0].Tests, []string{"TestSlowBody", "TestSideBySide"}) {
 		t.Errorf("%q", runs)
 	}
 	quick := results(t, line("pass", "TestSlowBody/a", "", 1.5)+line("pass", "TestSlowBody", "", 1.6)+line("pass", "TestSlowBody/a", "", 1.5)+line("pass", "TestSlowBody", "", 1.7))

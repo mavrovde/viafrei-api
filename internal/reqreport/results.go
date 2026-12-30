@@ -18,7 +18,8 @@ const Marker = "REQ-ID:"
 
 // TestBound is the ceiling on one test (TST-012): a leaf test that took
 // longer fails the report even when it passed, judged on the median of its
-// measurements where it was measured again (Again).
+// measurements where it was measured again (Again), on both machines where a
+// second one measured it (Elsewhere).
 const TestBound = pace.Bound
 
 // SetupBound is the ceiling on what a test with subtests does itself: the
@@ -41,16 +42,29 @@ type TestResult struct {
 	// counts to neither.
 	own      []time.Duration
 	parallel bool
+	second   *TestResult // what a second machine measured of a time past its bound
 }
 
-// judged is the time of a test the bound is on: a leaf's, and of a test with
-// subtests what it took itself.
+// judged is the time of a test the bound is on, on both machines where two
+// measured it.
 func (t TestResult) judged() time.Duration {
+	if t.second != nil {
+		return pace.Across(t.here(), t.second.here())
+	}
+	return t.here()
+}
+
+// here is that time on the machine that measured t: a leaf's, and of a test
+// with subtests what it took itself.
+func (t TestResult) here() time.Duration {
 	if t.leaf {
 		return t.Elapsed
 	}
 	return pace.Median(t.own)
 }
+
+// past reports whether the test took longer than its bound.
+func (t TestResult) past() bool { return t.judged() > t.bound() }
 
 // bound is the ceiling on what judged says.
 func (t TestResult) bound() time.Duration {

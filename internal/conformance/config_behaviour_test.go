@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/accessstore"
@@ -302,7 +303,11 @@ func behaviours() map[string]behaviour {
 		}},
 		"health.ready_timeout": {"1s", func(t *testing.T, c *config.Config) string {
 			expected, _ := health.ExpectedVersion("", dbcontract.ContractVersion)
-			return fmt.Sprint(health.NewChecker(slowReader{600 * time.Millisecond}, expected, c.Health.ReadyTimeout).Check(context.Background()).Ready)
+			ready := false
+			synctest.Test(t, func(t *testing.T) { // the reader's delay takes no time here
+				ready = health.NewChecker(slowReader{600 * time.Millisecond}, expected, c.Health.ReadyTimeout).Check(t.Context()).Ready
+			})
+			return fmt.Sprint(ready)
 		}},
 		"health.answers_wait": {"0s", func(t *testing.T, c *config.Config) string {
 			expected, _ := health.ExpectedVersion("", dbcontract.ContractVersion)

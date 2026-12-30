@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"reflect"
@@ -12,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -32,21 +34,33 @@ type world struct {
 
 func loadWorld(t *testing.T) world {
 	t.Helper()
-	f, err := os.Open("testdata/resolve_world.json.gz")
+	w, err := theWorld()
 	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	z, err := gzip.NewReader(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var w world
-	if err := json.NewDecoder(z).Decode(&w); err != nil {
 		t.Fatal(err)
 	}
 	return w
 }
+
+// theWorld is read once for every test, which only read it. Its eight megabytes
+// are unpacked before they are decoded: a decoder of a stream scans what it
+// has again each time it asks for more.
+var theWorld = sync.OnceValues(func() (w world, err error) {
+	f, err := os.Open("testdata/resolve_world.json.gz")
+	if err != nil {
+		return w, err
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		return w, err
+	}
+	b, err := io.ReadAll(z)
+	if err != nil {
+		return w, err
+	}
+	err = json.Unmarshal(b, &w)
+	return w, err
+})
 
 // replay answers each read from the world's record; failAt makes the
 // read of that number (from 1) fail, calls counts them, and sites are the

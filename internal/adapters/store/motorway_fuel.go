@@ -29,14 +29,15 @@ a as materialized (
   from unnest((select $1::float8[]), (select $2::float8[]), (select $3::float8[]), (select $4::boolean[]), (select $5::int[]), (select $6::int[]))
        as a(lon, lat, radius, service, ord, lcd)),
 near as materialized (
-  select distinct on (s.id) s.id, s.name, s.brand, s.lat, s.lon, s.family, s.whole_day, s.opening_times, s.detail_refreshed_at,
+  select distinct on (s.id) s.id, s.name, s.brand, s.lat, s.lon, s.family, s.whole_day, s.opening_times, s.detail_refreshed_at, s.overrides, s.land,
          s.street, s.house_no, s.postcode, s.city, s.metres, s.ord, s.lcd, s.service
   from a
   cross join fam
   cross join lateral (
     select f.id, f.name, f.brand, st_y(f.geom::geometry) lat, st_x(f.geom::geometry) lon, coalesce(f.source_feed, f.source) family,
            case when f.detail_refreshed_at is not null then f.whole_day end whole_day,
-           case when f.detail_refreshed_at is not null then f.opening_times end opening_times, f.detail_refreshed_at, f.street, f.house_no, f.postcode, f.city,
+           case when f.detail_refreshed_at is not null then f.opening_times end opening_times, f.detail_refreshed_at,
+           case when f.detail_refreshed_at is not null then f.overrides end overrides, coalesce(f.land, '') land, f.street, f.house_no, f.postcode, f.city,
            st_distance(f.geom, st_setsrid(st_makepoint(a.lon, a.lat), 4326)::geography) metres, a.ord, a.lcd, a.service
     from fuel_stations f
     where f.deleted_at is null and f.geom is not null
@@ -45,7 +46,7 @@ near as materialized (
     order by f.geom <-> st_setsrid(st_makepoint(a.lon, a.lat), 4326)::geography
     limit $10::int) s
   order by s.id, s.ord, s.metres)
-select n.id, n.name, n.brand, n.lat, n.lon, n.family, n.whole_day, n.opening_times, n.detail_refreshed_at,
+select n.id, n.name, n.brand, n.lat, n.lon, n.family, n.whole_day, n.opening_times, n.detail_refreshed_at, n.overrides, n.land,
        n.street, n.house_no, n.postcode, n.city, n.metres, n.ord, n.lcd, n.service,
        (select eps.slug from energy_page_slugs eps where eps.kind = 'fuel' and eps.source_feed = '' and eps.item_id = n.id),
        coalesce(p.products, '{}'), coalesce(p.prices, '{}'), coalesce(p.observed, '{}'), coalesce(p.open, '{}')
@@ -97,7 +98,7 @@ func (s *Store) MotorwayFuel(ctx context.Context, road string, q *roads.StretchQ
 				observed []time.Time
 				open     []*bool
 			)
-			err := r.Scan(&v.ID, &v.Name, &v.Brand, &v.Location.Lat, &v.Location.Lon, &v.Family, &v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf,
+			err := r.Scan(&v.ID, &v.Name, &v.Brand, &v.Location.Lat, &v.Location.Lon, &v.Family, &v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf, &v.Hours.Exceptions, &v.Hours.Land,
 				&v.Address.Street, &v.Address.HouseNumber, &v.Address.Postcode, &v.Address.City, &v.Metres, &v.Ord, &v.Code, &v.Service,
 				&v.Slug, &products, &prices, &observed, &open)
 			v.Prices = fuelPrices(products, prices, observed, open)

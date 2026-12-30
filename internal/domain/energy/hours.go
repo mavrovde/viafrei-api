@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 )
 
 // OpeningTime is one published opening-hours entry of a filling station: the
@@ -21,21 +23,82 @@ type OpeningTime struct {
 type Hours struct {
 	WholeDay *bool
 	Times    []OpeningTime
+	// Exceptions are the published exceptions to them, each a span of time
+	// with its state ("31.12.2026, 06:00:00 - 31.12.2026, 20:00:00:
+	// geöffnet").
+	Exceptions []string
+	// Land is the station's Land (two-digit code), whose public holidays
+	// hold; "" when not known.
+	Land string
 	// AsOf is when the hours were last read from the provider; nil when
 	// never, and then there are none.
 	AsOf *time.Time
 }
 
-// window is one weekday's opening, in minutes from midnight; an end past
-// 24:00 runs into the next day. Day 0 is Monday.
-type window struct{ day, start, end int }
+// holidayRule is what an entry says of public holidays.
+type holidayRule int
+
+const (
+	// holidaySilent: the entry names weekdays and says nothing of holidays.
+	holidaySilent holidayRule = iota
+	// holidayNamed: the entry holds on holidays ("Sonntag, Feiertag").
+	holidayNamed
+	// holidayDaily: the entry holds every day ("täglich"), so on holidays
+	// too, unless another one names them.
+	holidayDaily
+	// holidayExcluded: the entry does not hold on holidays ("täglich ausser
+	// Feiertag").
+	holidayExcluded
+)
+
+// Days are the days an entry holds on: the weekdays (0 is Monday) and what
+// it says of public holidays.
+type Days struct {
+	Week    []int
+	holiday holidayRule
+}
+
+// entry is one readable entry, in minutes from midnight; an end past 24:00
+// runs into the next day.
+type entry struct {
+	Days
+	start, end int
+}
+
+// dayMinutes are the minutes the wall clock shows in a day, and sunday the
+// weekday 6.
+const (
+	dayMinutes = 24 * 60
+	sunday     = 6
+)
+
+// exception is a published exception from one wall-clock minute (counted from
+// 1 January 1970) up to another: open, closed, or unknown when it ends
+// before it begins; then it holds for the days it names.
+type exception struct {
+	from, to int
+	state    openState
+}
+
+// openState is what the hours say of an instant.
+type openState int
+
+const (
+	stateUnknown openState = iota
+	stateOpen
+	stateClosed
+)
 
 // Schedule is the platform's reading of a station's hours.
 type Schedule struct {
-	WholeDay bool
-	windows  []window
-	// Unreadable are the entries that could not be read.
+	WholeDay   bool
+	land       string
+	entries    []entry
+	exceptions []exception
+	// Unreadable are the entries and exceptions that could not be read.
 	Unreadable []string
+	// lost says that an exception is among them: it may hold at any time.
+	lost bool
 }
 
 var dayWords = map[string]int{
@@ -51,64 +114,91 @@ var dayWords = map[string]int{
 var everyDay = []string{"täglich", "taeglich", "taglich", "alle tage", "jeden tag", "durchgehend", "immer"}
 
 var (
-	sundayHoliday = regexp.MustCompile(`sonn-\s*und\s*feiertage?n?`)
-	holidayWord   = regexp.MustCompile(`feiertage?n?s?`)
-	spaces        = regexp.MustCompile(`\s+`)
-	daySplit      = regexp.MustCompile(`\s*(?:,|;|\+|&|/|\bund\b)\s*`)
-	dayRange      = regexp.MustCompile(`^([a-zäöü]+)\s*(?:-|–|—|bis)\s*([a-zäöü]+)$`)
-	clockRe       = regexp.MustCompile(`^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$`)
+	sundayAnd   = regexp.MustCompile(`sonn-\s*und\b`)
+	holidayWord = regexp.MustCompile(`feiertage?n?s?`)
+	exceptWord  = regexp.MustCompile(`\bau(?:ß|ss)er\b`)
+	exceptionRe = regexp.MustCompile(`^(\d{2}\.\d{2}\.\d{4}), (\d{2}:\d{2})(?::\d{2})? - (\d{2}\.\d{2}\.\d{4}), (\d{2}:\d{2})(?::\d{2})?: (geöffnet|geschlossen)$`)
+	spaces      = regexp.MustCompile(`\s+`)
+	daySplit    = regexp.MustCompile(`\s*(?:,|;|\+|&|/|\bund\b)\s*`)
+	dayRange    = regexp.MustCompile(`^([a-zäöü]+)\s*(?:-|–|—|bis)\s*([a-zäöü]+)$`)
+	clockRe     = regexp.MustCompile(`^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$`)
 )
 
-// ParseDays reads the days of an entry as the platform does; ok is false
-// when it cannot be read.
-func ParseDays(text string) (days []int, ok bool) {
-	raw := strings.ToLower(strings.TrimSpace(text))
-	if raw == "" {
-		return nil, false
+// holidayToken stands for a public holiday among an entry's days.
+const holidayToken = "feiertag"
+
+// ParseDays reads the days of an entry: weekdays and their ranges, every day,
+// public holidays, and what is left out of them ("täglich ausser Sonn- und
+// Feiertagen"); ok is false when it cannot be read.
+func ParseDays(text string) (days Days, ok bool) {
+	raw := sundayAnd.ReplaceAllString(strings.ToLower(text), "sonntag und")
+	raw = holidayWord.ReplaceAllString(raw, ","+holidayToken+",")
+	parts := exceptWord.Split(raw, -1)
+	if len(parts) > 2 {
+		return Days{}, false
 	}
-	cleaned := sundayHoliday.ReplaceAllString(raw, "so")
-	cleaned = strings.TrimSpace(spaces.ReplaceAllString(holidayWord.ReplaceAllString(cleaned, ""), " "))
-	all := []int{0, 1, 2, 3, 4, 5, 6}
-	if slices.Contains(everyDay, cleaned) {
-		return all, true
+	set, holiday, ok := dayList(parts[0])
+	if !ok {
+		return Days{}, false
 	}
-	set := map[int]bool{}
-	for _, part := range daySplit.Split(cleaned, -1) {
-		token := strings.TrimSpace(strings.ReplaceAll(part, ".", ""))
-		if token == "" {
-			continue
-		}
-		if slices.Contains(everyDay, token) {
-			for _, d := range all {
-				set[d] = true
-			}
-			continue
-		}
-		if m := dayRange.FindStringSubmatch(token); m != nil {
-			from, okFrom := dayWords[m[1]]
-			to, okTo := dayWords[m[2]]
-			if !okFrom || !okTo {
-				return nil, false
-			}
-			for d, i := from, 0; i < 7; d, i = (d+1)%7, i+1 {
-				set[d] = true
-				if d == to {
-					break
-				}
-			}
-			continue
-		}
-		d, ok := dayWords[token]
+	if len(parts) == 2 {
+		out, noHoliday, ok := dayList(parts[1])
 		if !ok {
-			return nil, false
+			return Days{}, false
 		}
-		set[d] = true
+		for d := range out {
+			set[d] = set[d] && !out[d]
+		}
+		if noHoliday != holidaySilent {
+			holiday = holidayExcluded
+		}
 	}
-	for d := range set {
-		days = append(days, d)
+	for d, on := range set {
+		if on {
+			days.Week = append(days.Week, d)
+		}
 	}
-	slices.Sort(days)
-	return days, len(days) > 0
+	days.holiday = holiday
+	return days, len(days.Week) > 0 || holiday == holidayNamed
+}
+
+// dayList reads a list of days: the weekdays it names and what it says of
+// holidays; ok is false when a part is no day or it names none.
+func dayList(text string) (set [7]bool, holiday holidayRule, ok bool) {
+	for _, part := range daySplit.Split(spaces.ReplaceAllString(text, " "), -1) {
+		token := strings.TrimSpace(strings.ReplaceAll(part, ".", ""))
+		from, to := 0, sunday
+		switch m := dayRange.FindStringSubmatch(token); {
+		case token == "":
+			continue
+		case token == holidayToken:
+			holiday, ok = holidayNamed, true
+			continue
+		case slices.Contains(everyDay, token):
+			if holiday == holidaySilent {
+				holiday = holidayDaily
+			}
+		default:
+			first, last := token, token
+			if m != nil {
+				first, last = m[1], m[2]
+			}
+			var okFrom, okTo bool
+			from, okFrom = dayWords[first]
+			to, okTo = dayWords[last]
+			if !okFrom || !okTo {
+				return set, holiday, false
+			}
+		}
+		ok = true
+		for d := from; ; d = (d + 1) % 7 {
+			set[d] = true
+			if d == to {
+				break
+			}
+		}
+	}
+	return set, holiday, ok
 }
 
 // ParseClock reads "HH:MM" (seconds ignored) as minutes from midnight, 24:00
@@ -126,11 +216,55 @@ func ParseClock(s string) (minutes int, ok bool) {
 	return h*60 + mi, true
 }
 
-// ReadSchedule reads a station's hours as the platform does. ok is false
-// when nothing is known: no whole-day flag and no readable entry.
+// parseException reads one published exception; ok is false when it cannot
+// be read. An end at 23:59 is the end of that day.
+func parseException(text string) (x exception, ok bool) {
+	m := exceptionRe.FindStringSubmatch(strings.TrimSpace(text))
+	if m == nil {
+		return exception{}, false
+	}
+	from, okFrom := time.Parse("02.01.2006", m[1])
+	to, okTo := time.Parse("02.01.2006", m[3])
+	start, okStart := ParseClock(m[2])
+	end, okEnd := ParseClock(m[4])
+	if okFrom != nil || okTo != nil || !okStart || !okEnd {
+		return exception{}, false
+	}
+	if end == dayMinutes-1 {
+		end = dayMinutes
+	}
+	first, last := civilDay(from), civilDay(to)
+	x = exception{from: first*dayMinutes + start, to: last*dayMinutes + end, state: stateClosed}
+	if m[5] == "geöffnet" {
+		x.state = stateOpen
+	}
+	if x.to <= x.from {
+		x = exception{from: min(first, last) * dayMinutes, to: (max(first, last) + 1) * dayMinutes, state: stateUnknown}
+	}
+	return x, true
+}
+
+// civilDay counts the days of t's calendar date from 1 January 1970.
+func civilDay(t time.Time) int {
+	return int(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC).Unix() / (24 * 60 * 60))
+}
+
+// ReadSchedule reads a station's hours and their exceptions. ok is false
+// when nothing is known: no whole-day flag and no readable entry or
+// exception.
 func ReadSchedule(h Hours) (s Schedule, ok bool) {
+	s.land = h.Land
+	for _, text := range h.Exceptions {
+		x, ok := parseException(text)
+		if !ok {
+			s.Unreadable, s.lost = append(s.Unreadable, text), true
+			continue
+		}
+		s.exceptions = append(s.exceptions, x)
+	}
 	if h.WholeDay != nil && *h.WholeDay {
-		return Schedule{WholeDay: true}, true
+		s.WholeDay = true
+		return s, true
 	}
 	for _, e := range h.Times {
 		label := strings.TrimSpace(e.Text)
@@ -140,24 +274,16 @@ func ReadSchedule(h Hours) (s Schedule, ok bool) {
 		days, okDays := ParseDays(e.Text)
 		start, okStart := ParseClock(e.Start)
 		end, okEnd := ParseClock(e.End)
-		if !okDays || !okStart || !okEnd {
+		if !okDays || !okStart || !okEnd || (start == end && start != 0) {
 			s.Unreadable = append(s.Unreadable, label)
 			continue
 		}
-		switch {
-		case start == end && start == 0:
-			end = 24 * 60
-		case start == end:
-			s.Unreadable = append(s.Unreadable, label)
-			continue
-		case end < start:
-			end += 24 * 60
+		if end <= start {
+			end += dayMinutes
 		}
-		for _, d := range days {
-			s.windows = append(s.windows, window{day: d, start: start, end: end})
-		}
+		s.entries = append(s.entries, entry{Days: days, start: start, end: end})
 	}
-	return s, len(s.windows) > 0
+	return s, len(s.entries)+len(s.exceptions) > 0
 }
 
 // berlin is the zone every open_at text and opening hour is read in; the
@@ -165,25 +291,138 @@ func ReadSchedule(h Hours) (s Schedule, ok bool) {
 var berlin, _ = time.LoadLocation("Europe/Berlin")
 
 // OpenAt says whether the schedule has the station open at the instant, by
-// the Berlin wall clock; known is false when an unreadable entry might have
-// it open.
+// the Berlin wall clock: a published exception first, then the hours of the
+// day, on a public holiday of the Land those stated for holidays. known is
+// false when the hours do not say: none are held for that day, an entry or
+// exception that cannot be read might decide, or it is not known whether the
+// day is a holiday and the two readings differ.
 func (s Schedule) OpenAt(at time.Time) (open, known bool) {
-	if s.WholeDay {
-		return true, true
-	}
 	w := at.In(berlin)
-	day := (int(w.Weekday()) + 6) % 7
-	minutes := w.Hour()*60 + w.Minute()
-	yesterday := (day + 6) % 7
-	for _, o := range s.windows {
-		if o.day == day && minutes >= o.start && minutes < o.end {
-			return true, true
+	state := s.stateAt(civilDay(w), w.Hour()*60+w.Minute())
+	return state == stateOpen, state != stateUnknown
+}
+
+// stateAt is the state at a minute of a day.
+func (s Schedule) stateAt(day, minute int) openState {
+	if s.lost {
+		return stateUnknown
+	}
+	if state, stated := s.exceptionAt(day*dayMinutes + minute); stated {
+		return state
+	}
+	today := s.dayState(day, minute)
+	if today == stateOpen {
+		return today
+	}
+	// yesterday's hours past midnight, unless an exception closed the evening
+	evening, stated := s.exceptionAt(day*dayMinutes - 1)
+	if stated && evening == stateClosed {
+		return today
+	}
+	if before := s.dayState(day-1, minute+dayMinutes); before != stateClosed {
+		return before
+	}
+	return today
+}
+
+// exceptionAt is the state the exceptions give a wall-clock minute; stated is
+// false when none holds then, and two that contradict each other say nothing.
+func (s Schedule) exceptionAt(minute int) (state openState, stated bool) {
+	for _, x := range s.exceptions {
+		if minute < x.from || minute >= x.to {
+			continue
 		}
-		if o.day == yesterday && o.end > 24*60 && minutes+24*60 < o.end {
-			return true, true
+		if stated && x.state != state {
+			return stateUnknown, true
+		}
+		state, stated = x.state, true
+	}
+	return state, stated
+}
+
+// replaced says whether an exception that opens the station begins on the
+// day or covers it: it then states that day's hours in place of the usual
+// ones.
+func (s Schedule) replaced(day int) bool {
+	return slices.ContainsFunc(s.exceptions, func(x exception) bool {
+		return x.state == stateOpen && x.from < (day+1)*dayMinutes && x.to > day*dayMinutes &&
+			(x.from >= day*dayMinutes || x.to >= (day+1)*dayMinutes)
+	})
+}
+
+// dayState is the state the usual hours of a day give a minute counted from
+// its midnight, past 24:00 on the next day. Where it is not known whether the
+// day is a holiday, it is known only when both readings agree.
+func (s Schedule) dayState(day, minute int) openState {
+	switch {
+	case s.replaced(day):
+		return stateClosed
+	case s.WholeDay && minute < dayMinutes:
+		return stateOpen
+	case s.WholeDay:
+		return stateClosed
+	}
+	date := time.Unix(int64(day)*24*60*60, 0).UTC()
+	weekday := (int(date.Weekday()) + 6) % 7
+	holiday := rules.PublicHoliday(date.Year(), date.Month(), date.Day(), s.land)
+	state := s.usualState(weekday, holiday == rules.HolidayYes, minute)
+	if holiday == rules.HolidayUnknown && s.usualState(weekday, true, minute) != state {
+		return stateUnknown
+	}
+	return state
+}
+
+// usualState is the state the entries give a minute of a weekday that is a
+// holiday or not.
+func (s Schedule) usualState(weekday int, holiday bool, minute int) openState {
+	hours, silent := s.hoursOf(weekday, holiday)
+	for _, e := range hours {
+		if minute >= e.start && minute < e.end {
+			return stateOpen
 		}
 	}
-	return false, len(s.Unreadable) == 0
+	if minute < dayMinutes {
+		if silent || len(s.Unreadable) > 0 || len(s.entries) == 0 {
+			return stateUnknown
+		}
+		return stateClosed
+	}
+	// past midnight a silent holiday leaves open what an entry might reach
+	if silent && slices.ContainsFunc(s.entries, func(e entry) bool { return minute < e.end }) {
+		return stateUnknown
+	}
+	return stateClosed
+}
+
+// hoursOf are the entries that hold on a weekday that is a holiday or not.
+// On a holiday these are the ones that name holidays, else those of every
+// day; silent is true when the entries do not say what holds: none speaks of
+// holidays, or one for that weekday does not. A Sunday that is a holiday keeps
+// its Sunday hours unless an entry names holidays.
+func (s Schedule) hoursOf(weekday int, holiday bool) (hours []entry, silent bool) {
+	ordinary := func(e entry) bool { return slices.Contains(e.Week, weekday) }
+	if !holiday {
+		return s.entriesWhere(ordinary), false
+	}
+	if named := s.entriesWhere(func(e entry) bool { return e.holiday == holidayNamed }); len(named) > 0 {
+		return named, false
+	}
+	if weekday == sunday {
+		return s.entriesWhere(ordinary), false
+	}
+	spoken := slices.ContainsFunc(s.entries, func(e entry) bool { return e.holiday != holidaySilent })
+	unsaid := slices.ContainsFunc(s.entries, func(e entry) bool { return e.holiday == holidaySilent && ordinary(e) })
+	return s.entriesWhere(func(e entry) bool { return e.holiday == holidayDaily }), !spoken || unsaid
+}
+
+// entriesWhere are the entries keep holds for.
+func (s Schedule) entriesWhere(keep func(entry) bool) (out []entry) {
+	for _, e := range s.entries {
+		if keep(e) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 var (

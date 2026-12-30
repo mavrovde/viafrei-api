@@ -122,15 +122,16 @@ func (s FuelStation) Price(product string) *FuelPrice {
 }
 
 // OpenStateAt is open, closed or unknown at at, from the published hours,
-// as the platform's filling-station search states it: open when the hours
-// have the station open; closed when they were read and have it shut;
-// unknown otherwise (no hours, or hours that could not be read).
+// their exceptions and the public holidays of its Land (Schedule.OpenAt): open
+// when the hours have the station open; closed when they were read and have
+// it shut; unknown otherwise (no hours, none for that day, or hours that could
+// not be read).
 func (s FuelStation) OpenStateAt(at time.Time) string {
-	sch, read := ReadSchedule(s.Hours)
+	sch, _ := ReadSchedule(s.Hours)
 	switch open, known := sch.OpenAt(at); {
 	case open:
 		return "open"
-	case read && known:
+	case known:
 		return "closed"
 	}
 	return "unknown"

@@ -98,7 +98,7 @@ type FuelStation struct {
 	Brand     *string  `json:"brand" nullable:"true" doc:"The brand; null when not published."`
 	Location  Position `json:"location"`
 	DistanceM int      `json:"distanceM" doc:"Distance from the asked position in metres, to the nearest 100 m: the platform's filling-station search states it in kilometres to one decimal (0.1 km). The order is by the exact distance."`
-	OpenState string   `json:"openingState" doc:"open, closed or unknown at the answer's instant (open_at's, when asked), read from the published opening hours: unknown when there are none or they cannot be read. Under sort=price, the state the station reported, as the platform's cheapest-fuel search states it. Open enumeration."`
+	OpenState string   `json:"openingState" doc:"open, closed or unknown at the answer's instant (open_at's, when asked), read from the published opening hours, their published exceptions and the public holidays of its Land: unknown when there are none, they do not say what holds that day or they cannot be read. Under sort=price, the state the station reported, as the platform's cheapest-fuel search states it. Open enumeration."`
 	// OpenObservedAt is when the station reported the state openingState
 	// states under sort=price.
 	OpenObservedAt *time.Time `json:"openingObservedAt" nullable:"true" doc:"When the station reported the open state it reported, with a price (under sort=price, with the asked grade's price): the state openingState states under sort=price. Null when no observation stated one."`

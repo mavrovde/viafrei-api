@@ -194,12 +194,13 @@ func (s *Store) FuelSlugs(ctx context.Context, ids []string) (map[string]string,
 	})
 }
 
-// fuelHours are a station's published hours with the time they were last
-// read from the provider, as today's fuel reads take them: hours never read
+// fuelHours are a station's published hours, their exceptions and its Land,
+// with the time the hours were last read from the provider: hours never read
 // (no detail_refreshed_at) are none, so no 24 h claim is made without its
 // date.
 const fuelHours = `case when f.detail_refreshed_at is not null then f.whole_day end,
-       case when f.detail_refreshed_at is not null then f.opening_times end, f.detail_refreshed_at`
+       case when f.detail_refreshed_at is not null then f.opening_times end, f.detail_refreshed_at,
+       case when f.detail_refreshed_at is not null then f.overrides end, coalesce(f.land, '')`
 
 // fuelPrices are a station's newest prices per grade, each with the open
 // state the station reported with it.
@@ -235,7 +236,7 @@ func (s *Store) fuelStations(ctx context.Context, st stmt, q energy.FuelQuery, w
 				open     []*bool
 			)
 			err := r.Scan(&v.ID, &v.Name, &v.Brand, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.Family,
-				&v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf, &products, &prices, &observed, &open,
+				&v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf, &v.Hours.Exceptions, &v.Hours.Land, &products, &prices, &observed, &open,
 				&v.Address.Street, &v.Address.HouseNumber, &v.Address.Postcode, &v.Address.City)
 			v.Prices = fuelPrices(products, prices, observed, open)
 			v.Open, v.OpenObservedAt = energy.Reported(v.Prices)
@@ -334,7 +335,7 @@ func (s *Store) FuelStation(ctx context.Context, id string, families []string, n
 		rows, _ := run(ctx, tx, fuelByID, id, families, int(held.Seconds()), now)
 		_, err := pgx.CollectOneRow(rows, func(r pgx.CollectableRow) (struct{}, error) {
 			return struct{}{}, r.Scan(
-				&v.ID, &v.Name, &v.Brand, &v.Location.Lat, &v.Location.Lon, &v.Family, &v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf,
+				&v.ID, &v.Name, &v.Brand, &v.Location.Lat, &v.Location.Lon, &v.Family, &v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf, &v.Hours.Exceptions, &v.Hours.Land,
 				&v.Address.Street, &v.Address.HouseNumber, &v.Address.Postcode, &v.Address.City, &products, &prices, &observed, &open)
 		})
 		if errors.Is(err, pgx.ErrNoRows) {

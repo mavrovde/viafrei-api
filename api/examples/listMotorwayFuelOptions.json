@@ -47,7 +47,10 @@
           "reportedClosed": false,
           "current": false,
           "prices": [],
-          "sourceFamily": "tankerkoenig_gamma"
+          "sourceFamily": "tankerkoenig_gamma",
+          "openUntil": null,
+          "opensAt": null,
+          "openingHours": null
         }
       ]
     },

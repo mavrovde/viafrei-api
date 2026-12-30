@@ -36530,7 +36530,7 @@
                           "distanceM": 100,
                           "openingState": "open",
                           "openingObservedAt": "2026-03-30T00:00:00Z",
-                          "openingHoursAsOf": null,
+                          "openingHoursAsOf": "2026-03-29T00:00:00Z",
                           "prices": [
                             {
                               "fuel": "e10",
@@ -36542,7 +36542,45 @@
                           ],
                           "sourceFamily": "tankerkoenig_gamma",
                           "address": null,
-                          "slug": null
+                          "slug": null,
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": {
+                            "alwaysOpen": false,
+                            "times": [
+                              {
+                                "weekdays": [
+                                  "monday",
+                                  "tuesday",
+                                  "wednesday",
+                                  "thursday",
+                                  "friday",
+                                  "saturday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "06:00",
+                                "to": "22:00"
+                              },
+                              {
+                                "weekdays": [
+                                  "sunday"
+                                ],
+                                "publicHolidays": true,
+                                "from": "08:00",
+                                "to": "20:00"
+                              }
+                            ],
+                            "publicHolidays": "stated",
+                            "exceptions": [
+                              {
+                                "from": "2026-04-03T08:00:00Z",
+                                "to": "2026-04-03T12:00:00Z",
+                                "open": true,
+                                "text": "03.04.2026, 10:00:00 - 03.04.2026, 14:00:00: geöffnet"
+                              }
+                            ],
+                            "text": "Mo-Sa 06:00-22:00; Sonntag, Feiertag 08:00-20:00"
+                          }
                         }
                       ],
                       "osmWithoutPrice": [],
@@ -36663,7 +36701,10 @@
                             "postcode": null,
                             "place": "Ditmoau"
                           },
-                          "slug": null
+                          "slug": null,
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": null
                         }
                       ],
                       "osmWithoutPrice": [],
@@ -36995,7 +37036,7 @@
                           "lat": 49.169409,
                           "lon": 7.808793
                         },
-                        "openingState": "unknown",
+                        "openingState": "closed",
                         "aroundTheClock": false,
                         "prices": [
                           {
@@ -37021,7 +37062,45 @@
                           }
                         ],
                         "sourceFamily": "tankerkoenig_gamma",
-                        "slug": null
+                        "slug": null,
+                        "openUntil": null,
+                        "opensAt": "2026-03-30T04:00:00Z",
+                        "openingHours": {
+                          "alwaysOpen": false,
+                          "times": [
+                            {
+                              "weekdays": [
+                                "monday",
+                                "tuesday",
+                                "wednesday",
+                                "thursday",
+                                "friday",
+                                "saturday"
+                              ],
+                              "publicHolidays": false,
+                              "from": "06:00",
+                              "to": "22:00"
+                            },
+                            {
+                              "weekdays": [
+                                "sunday"
+                              ],
+                              "publicHolidays": true,
+                              "from": "08:00",
+                              "to": "20:00"
+                            }
+                          ],
+                          "publicHolidays": "stated",
+                          "exceptions": [
+                            {
+                              "from": "2026-04-03T08:00:00Z",
+                              "to": "2026-04-03T12:00:00Z",
+                              "open": true,
+                              "text": "03.04.2026, 10:00:00 - 03.04.2026, 14:00:00: geöffnet"
+                            }
+                          ],
+                          "text": "Mo-Sa 06:00-22:00; Sonntag, Feiertag 08:00-20:00"
+                        }
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -38678,7 +38757,7 @@
                             "key": "rest_area",
                             "count": 3,
                             "sourceFamily": "park_alpha",
-                            "spaces": null,
+                            "spaces": 240,
                             "onMotorways": null
                           }
                         ],
@@ -49152,7 +49231,10 @@
                             "reportedClosed": false,
                             "current": false,
                             "prices": [],
-                            "sourceFamily": "tankerkoenig_gamma"
+                            "sourceFamily": "tankerkoenig_gamma",
+                            "openUntil": null,
+                            "opensAt": null,
+                            "openingHours": null
                           }
                         ]
                       },
@@ -49579,7 +49661,55 @@
                           "nearbyAmenities": [],
                           "alsoSourceFamilies": [],
                           "road": "A101",
-                          "capacityTruck": null
+                          "capacityTruck": null,
+                          "openingState": "closed",
+                          "openUntil": null,
+                          "opensAt": "2026-03-30T04:00:00Z",
+                          "openingHours": {
+                            "alwaysOpen": false,
+                            "times": [
+                              {
+                                "weekdays": [
+                                  "monday",
+                                  "tuesday",
+                                  "wednesday",
+                                  "thursday",
+                                  "friday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "06:00",
+                                "to": "22:00"
+                              },
+                              {
+                                "weekdays": [
+                                  "saturday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "08:00",
+                                "to": "20:00"
+                              }
+                            ],
+                            "publicHolidays": "closed",
+                            "exceptions": [],
+                            "text": "Mo-Fr 06:00-22:00; Sa 08:00-20:00; PH off"
+                          },
+                          "fee": {
+                            "charged": true,
+                            "text": "2 EUR",
+                            "hours": null
+                          },
+                          "maxStay": {
+                            "minutes": 780,
+                            "unlimited": false,
+                            "text": "13:00"
+                          },
+                          "note": null,
+                          "address": null,
+                          "addressText": "Marktweg 1, 10001 Kansilkamp",
+                          "capacityTotal": 120,
+                          "capacityDisabled": 4,
+                          "factsUpdatedAt": "2026-03-29T00:00:00Z",
+                          "factsReadAt": "2026-03-29T00:00:00Z"
                         }
                       ],
                       "meta": {
@@ -54962,7 +55092,55 @@
                           "nearbyAmenities": [],
                           "alsoSourceFamilies": [],
                           "road": "A105",
-                          "capacityTruck": null
+                          "capacityTruck": null,
+                          "openingState": "closed",
+                          "openUntil": null,
+                          "opensAt": "2026-03-30T04:00:00Z",
+                          "openingHours": {
+                            "alwaysOpen": false,
+                            "times": [
+                              {
+                                "weekdays": [
+                                  "monday",
+                                  "tuesday",
+                                  "wednesday",
+                                  "thursday",
+                                  "friday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "06:00",
+                                "to": "22:00"
+                              },
+                              {
+                                "weekdays": [
+                                  "saturday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "08:00",
+                                "to": "20:00"
+                              }
+                            ],
+                            "publicHolidays": "closed",
+                            "exceptions": [],
+                            "text": "Mo-Fr 06:00-22:00; Sa 08:00-20:00; PH off"
+                          },
+                          "fee": {
+                            "charged": true,
+                            "text": "2 EUR",
+                            "hours": null
+                          },
+                          "maxStay": {
+                            "minutes": 780,
+                            "unlimited": false,
+                            "text": "13:00"
+                          },
+                          "note": null,
+                          "address": null,
+                          "addressText": "Marktweg 1, 10001 Kansilkamp",
+                          "capacityTotal": 120,
+                          "capacityDisabled": 4,
+                          "factsUpdatedAt": "2026-03-29T00:00:00Z",
+                          "factsReadAt": "2026-03-29T00:00:00Z"
                         }
                       ],
                       "meta": {
@@ -59594,7 +59772,10 @@
                           },
                           "distanceM": 208,
                           "dataAsOf": "2026-02-26",
-                          "sourceFamily": "osm"
+                          "sourceFamily": "osm",
+                          "whoMayPark": null,
+                          "forVehicles": null,
+                          "ruleStatedBy": null
                         }
                       ],
                       "meta": {
@@ -59903,6 +60084,9 @@
                         "distanceM": null,
                         "dataAsOf": "2026-02-26",
                         "sourceFamily": "osm",
+                        "whoMayPark": null,
+                        "forVehicles": null,
+                        "ruleStatedBy": null,
                         "town": "Kansilkamp"
                       },
                       "meta": {
@@ -68436,7 +68620,7 @@
                         "sections": [
                           {
                             "id": "header",
-                            "asOf": "2026-03-30T00:00:00Z",
+                            "asOf": "2026-03-29T00:00:00Z",
                             "sources": [
                               "db_stada"
                             ],
@@ -68511,10 +68695,58 @@
                           },
                           {
                             "id": "parking_charging",
-                            "asOf": "2026-03-30T00:00:00Z",
-                            "sources": [],
+                            "asOf": "2026-03-29T00:00:00Z",
+                            "sources": [
+                              "db_stada"
+                            ],
                             "facilities": {
-                              "flags": [],
+                              "flags": [
+                                "parking",
+                                "wifi"
+                              ],
+                              "facilities": [
+                                {
+                                  "facility": "parking",
+                                  "present": true
+                                },
+                                {
+                                  "facility": "wifi",
+                                  "present": true
+                                },
+                                {
+                                  "facility": "carRental",
+                                  "present": false
+                                }
+                              ],
+                              "servicePhone": "030/5550100",
+                              "mobilityService": "Nur nach Voranmeldung",
+                              "staff": [
+                                {
+                                  "service": "mobility_service",
+                                  "onSite": true,
+                                  "meetingPoint": "Bahnsteig 1",
+                                  "openingState": "closed",
+                                  "openUntil": null,
+                                  "opensAt": "2026-03-30T04:00:00Z",
+                                  "openingHours": {
+                                    "alwaysOpen": false,
+                                    "times": [
+                                      {
+                                        "weekdays": [
+                                          "monday",
+                                          "friday"
+                                        ],
+                                        "publicHolidays": false,
+                                        "from": "06:00",
+                                        "to": "22:00"
+                                      }
+                                    ],
+                                    "publicHolidays": "not_stated",
+                                    "exceptions": [],
+                                    "text": "Montag, Freitag 06:00-22:00"
+                                  }
+                                }
+                              ],
                               "location": {
                                 "lat": 54.314982,
                                 "lon": 10.131976

@@ -31,7 +31,10 @@
         },
         "distanceM": 208,
         "dataAsOf": "2026-02-26",
-        "sourceFamily": "osm"
+        "sourceFamily": "osm",
+        "whoMayPark": null,
+        "forVehicles": null,
+        "ruleStatedBy": null
       }
     ],
     "meta": {

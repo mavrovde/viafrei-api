@@ -143,24 +143,27 @@ func (s *Store) ChargingPlaceRecords(ctx context.Context, q energy.PlaceRead, re
 	})
 }
 
-// placeRecordOf scans a record of the site read, with its stand-in feeds
-// when also (the corridor read's last column).
+// placeRecordOf scans a record of the site read: the near read's last column is
+// what the site states of itself, the corridor's (also) its stand-in feeds.
 func placeRecordOf(r pgx.CollectableRow, also bool) (energy.PlaceRecord, error) {
 	var (
 		v    energy.PlaceRecord
 		slug *string
 		ps   []placePoint
+		said *siteFacts
 	)
 	dest := []any{&v.Source, &v.SiteID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.City,
 		&v.SourceVersion, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &slug, &ps, &v.SiteIDs}
 	if also {
 		dest = append(dest, &v.AlsoFeeds)
+	} else {
+		dest = append(dest, &said)
 	}
 	err := r.Scan(dest...)
 	for _, p := range ps {
 		v.Points = append(v.Points, p.point())
 	}
-	v.Slug = slug
+	v.Slug, v.Facts = slug, said.facts()
 	return v, err
 }
 

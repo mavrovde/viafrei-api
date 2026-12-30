@@ -101,10 +101,10 @@ func (s *Store) Addresses(ctx context.Context, q places.AddressQuery, families [
 				keys = append(keys, o.Keys...)
 			}
 		}
-		stated, err := factsOfPlaces(ctx, tx, keys)
+		d, err := detailsOfPlaces(ctx, tx, keys, nil, nil)
 		for _, a := range out {
 			for i := range a.Objects {
-				a.Objects[i].Tell(stated)
+				a.Objects[i].Tell(d.Stated)
 			}
 		}
 		return out, err

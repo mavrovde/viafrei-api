@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -36,7 +37,6 @@ var (
 )
 
 type cpFake struct {
-	factsErr error
 	*fake
 	recs   []energy.PlaceRecord
 	atTown []int
@@ -79,14 +79,6 @@ func (f *cpFake) ChargingCorridor(ctx context.Context, road string, radiusM floa
 func (f *cpFake) ChargingLastBodies(_ context.Context, keys []string) (map[string]time.Time, error) {
 	f.gotLast = append(f.gotLast, keys)
 	return f.lastBodies, f.lastErr
-}
-
-func (f *cpFake) ChargingFacts(_ context.Context, ids []string) (map[string]placefacts.Facts, error) {
-	out := map[string]placefacts.Facts{}
-	for _, id := range ids {
-		out[id] = placefacts.Facts{Phone: &id}
-	}
-	return out, f.factsErr
 }
 
 func (f *cpFake) ChargingRegister(_ context.Context, fams []string) (energy.SourceRegister, error) {
@@ -217,6 +209,28 @@ func TestChargingPlacesFoldsReadsAndCredits(t *testing.T) {
 	}
 }
 
+// TestAPlaceStatesTheFactsOfItsRecords: a fact its records state alike.
+func TestAPlaceStatesTheFactsOfItsRecords(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001")
+	recs := cpRecords()
+	phone, wheelchair := cpStr("+49 30 5550100"), cpStr("yes")
+	recs[0].Facts, recs[1].Facts = placefacts.Facts{Phone: phone, Wheelchair: wheelchair}, placefacts.Facts{Phone: phone}
+	a, err := cpService(&cpFake{recs: recs}).ChargingPlaces(context.Background(), key("commercial", []access.Scope{"energy"}, "op", "lsr", "st"),
+		features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range a.Items {
+		var stated []placefacts.Facts
+		for _, m := range p.Members {
+			stated = append(stated, m.Record.Facts)
+		}
+		if !reflect.DeepEqual(p.Facts, placefacts.Common(stated)) || p.Members[0].Record.SiteID == "a" && p.Facts.Phone == nil {
+			t.Errorf("%s states %+v of %+v", p.Label, p.Facts, stated)
+		}
+	}
+}
+
 func TestChargingPlacesStatusStates(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
 	k := key("commercial", []access.Scope{"energy"}, "op", "lsr", "st")
@@ -257,7 +271,6 @@ func TestChargingPlacesRefusals(t *testing.T) {
 		"liveness":   {&cpFake{liveErr: errStore}, full, errStore},
 		"town point": {&cpFake{recs: cpRecords(), townErr: errStore}, full, errStore},
 		"addresses":  {town(&cpFake{addrErr: errStore}), full, errStore},
-		"facts":      {&cpFake{recs: cpRecords(), factsErr: errStore}, full, errStore},
 		"elsewhere":  {&cpFake{recs: cpRecords(), elseErr: errStore}, full, errStore},
 		"in radius":  {&cpFake{fake: &fake{inRadiusErr: errStore}}, full, errStore},
 		"provenance": {&cpFake{fake: &fake{provErr: errStore}, recs: cpRecords()}, full, errStore},

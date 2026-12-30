@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
 
@@ -60,13 +61,30 @@ var placeFacts = named("api_place_facts", `select p.id, `+osmFacts("p")+`,
 from osm_pois p
 where p.id = any($1::bigint[])`, "bigint[]")
 
-// factsOfPlaces reads placeFacts by the places' keys; no key reads nothing.
-func factsOfPlaces(ctx context.Context, tx pgx.Tx, keys []int64) (map[int64]parking.OfPlace, error) {
-	if len(keys) == 0 {
-		return nil, nil
+// detailsOfPlaces reads placeFacts by the places' keys and nearStreets of the
+// points, sent together; no key and no point read nothing. It is the last of
+// every read that asks it.
+func detailsOfPlaces(ctx context.Context, tx pgx.Tx, keys []int64, at []geo.Point, families []string) (out parking.Details, err error) {
+	var calls []call
+	var reads []func(pgx.Rows) error
+	if len(keys) > 0 {
+		calls = append(calls, call{placeFacts, []any{keys}})
+		reads = append(reads, func(rows pgx.Rows) (err error) {
+			out.Stated, err = factsOf(rows, len(keys))
+			return err
+		})
 	}
-	rows, _ := run(ctx, tx, placeFacts, keys)
-	out := make(map[int64]parking.OfPlace, len(keys))
+	if out.Streets = make([]*string, len(at)); len(at) > 0 {
+		lons, lats := lonsLats(at)
+		calls = append(calls, call{nearStreets, []any{lons, lats, families}})
+		reads = append(reads, func(rows pgx.Rows) error { return streetsOf(rows, out.Streets) })
+	}
+	return out, runAll(ctx, tx, calls, true, func(i int, rows pgx.Rows) error { return reads[i](rows) })
+}
+
+// factsOf collects the rows of placeFacts for n places, by their keys.
+func factsOf(rows pgx.Rows, n int) (map[int64]parking.OfPlace, error) {
+	out := make(map[int64]parking.OfPlace, n)
 	_, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (struct{}, error) {
 		var (
 			key   int64
@@ -95,15 +113,9 @@ cross join lateral (
   order by a.geom <-> st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography
   limit 1) a`, "float8[]", "float8[]", "text[]")
 
-// streetsNear reads nearStreets: the street of each point, nil for none. It is
-// the last statement of every read that asks it.
-func streetsNear(ctx context.Context, tx pgx.Tx, at []geo.Point, families []string) ([]*string, error) {
-	out := make([]*string, len(at))
-	if len(at) == 0 {
-		return out, nil
-	}
-	lons, lats := lonsLats(at)
-	rows, _ := runLast(ctx, tx, nearStreets, lons, lats, families)
+// streetsOf collects the rows of nearStreets into out: the street of each
+// point, nil for none.
+func streetsOf(rows pgx.Rows, out []*string) error {
 	var (
 		ord    int
 		street string
@@ -113,7 +125,7 @@ func streetsNear(ctx context.Context, tx pgx.Tx, at []geo.Point, families []stri
 		out[ord-1] = &name
 		return nil
 	})
-	return out, err
+	return err
 }
 
 // NearStreets reads the street nearest each point (features.ParkingReader).
@@ -122,7 +134,8 @@ func (s *Store) NearStreets(ctx context.Context, at []geo.Point, families []stri
 	h := askHeld[*string](ctx, s, placeAsk{name: nearStreets.Name, asked: []any{lons, lats, families}, families: families, now: s.nowFn()}, nil)
 	return heldOf(ctx, s, h, func() ([]*string, error) {
 		return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]*string, error) {
-			return streetsNear(ctx, tx, at, families)
+			d, err := detailsOfPlaces(ctx, tx, nil, at, families)
+			return d.Streets, err
 		})
 	})
 }
@@ -130,43 +143,29 @@ func (s *Store) NearStreets(ctx context.Context, at []geo.Point, families []stri
 // CarParkDetails reads, for a page of a list, what the car parks with the keys
 // state of themselves and the street nearest each point.
 func (s *Store) CarParkDetails(ctx context.Context, keys []int64, at []geo.Point, families []string) (parking.Details, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (out parking.Details, err error) {
-		if out.Stated, err = factsOfPlaces(ctx, tx, keys); err == nil {
-			out.Streets, err = streetsNear(ctx, tx, at, families)
-		}
-		return out, err
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Details, error) {
+		return detailsOfPlaces(ctx, tx, keys, at, families)
 	})
 }
 
-// chargingFacts reads what the charging sites of the sources $1 with the keys $2
-// state of themselves (chargingStated).
-var chargingFacts = named("api_charging_site_facts", `select s.source_feed, s.site_id, `+chargingStated("s")+`
-from unnest($1::text[], $2::text[]) k(source, id)
-join charging_sites s on s.source_feed = k.source and s.site_id = k.id
-where num_nonnulls(`+chargingStated("s")+`) > 0`, "text[]", "text[]")
+// siteStated is what the charging site k of chargingPlacesNear states of itself
+// (chargingStated), as one value; null for a site that states nothing.
+var siteStated = `(select json_strip_nulls(json_build_object('hours', w.opening_hours, 'phone', w.phone, 'wheelchair', w.wheelchair, 'payment', w.payment, 'kind', w.facts))
+          from charging_sites w
+         where w.source_feed = k.source_feed and w.site_id = k.site_id and num_nonnulls(` + chargingStated("w") + `) > 0) as stated`
 
-// ChargingFacts reads what charging sites state of themselves
-// (features.ChargingPlaces), by the sites' ids (source:key); a site that states
-// nothing is left out.
-func (s *Store) ChargingFacts(ctx context.Context, ids []string) (map[string]placefacts.Facts, error) {
-	if len(ids) == 0 {
-		return nil, nil
+// siteFacts is siteStated as it is scanned.
+type siteFacts struct {
+	Hours      *string         `json:"hours"`
+	Phone      *string         `json:"phone"`
+	Wheelchair *string         `json:"wheelchair"`
+	Payment    json.RawMessage `json:"payment"`
+	Kind       json.RawMessage `json:"kind"`
+}
+
+func (f *siteFacts) facts() placefacts.Facts {
+	if f == nil {
+		return placefacts.Facts{}
 	}
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]placefacts.Facts, error) {
-		sources, keys := make([]string, len(ids)), make([]string, len(ids))
-		for i, id := range ids {
-			sources[i], keys[i], _ = strings.Cut(id, ":")
-		}
-		rows, _ := runLast(ctx, tx, chargingFacts, sources, keys)
-		out := map[string]placefacts.Facts{}
-		var (
-			source, key string
-			c           placefacts.Columns
-		)
-		_, err := pgx.ForEachRow(rows, []any{&source, &key, &c.OpeningHours, &c.Phone, &c.Wheelchair, &c.Payment, &c.Kind}, func() error {
-			out[source+":"+key] = c.Read("", nil)
-			return nil
-		})
-		return out, err
-	})
+	return placefacts.Columns{OpeningHours: f.Hours, Phone: f.Phone, Wheelchair: f.Wheelchair, Payment: f.Payment, Kind: f.Kind}.Read("", nil)
 }

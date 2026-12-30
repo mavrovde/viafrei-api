@@ -39,9 +39,11 @@ const (
 	rankedEnd = "\n  from near_pts np\n),\npts as ("
 	// kptsEnd closes kpts.
 	kptsEnd = "from kept k))\n)\nselect k.source_feed, k.site_id,"
-	// siteIDsColumn is the final select's last column.
-	siteIDsColumn = "       array_agg(distinct p.site_id order by p.site_id) as site_ids\nfrom kept k"
 )
+
+// siteIDsColumn is the final select's last columns: the corridor reads no facts
+// of the sites, its answer states none.
+var siteIDsColumn = "       array_agg(distinct p.site_id order by p.site_id) as site_ids,\n       " + siteStated + "\nfrom kept k"
 
 // chargingCorridorSitesPerPoint is how many nearest sites the corridor read
 // takes per point of the line, as the platform's CORRIDOR_SITES_PER_POINT.

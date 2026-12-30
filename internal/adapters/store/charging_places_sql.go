@@ -295,7 +295,8 @@ select k.source_feed, k.site_id,
          'lastUpdated', s.last_updated,
          'exchangeProtocol', s.exchange_protocol
        ) order by p.max_power_kw desc nulls last, p.point_key), '[]'::json) as points,
-       array_agg(distinct p.site_id order by p.site_id) as site_ids
+       array_agg(distinct p.site_id order by p.site_id) as site_ids,
+       `+siteStated+`
 from kept k
 join kpts p on k.source_feed = p.source_feed and k.lat = p.lat and k.lon = p.lon
 join lateral (

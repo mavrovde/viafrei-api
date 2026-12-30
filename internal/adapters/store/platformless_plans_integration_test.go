@@ -173,7 +173,6 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{[]float64{factsAt.Lon, 0}, []float64{factsAt.Lat, 0}, fams}, {[]float64{0}, []float64{0}, fams}}
 	},
-	"api_charging_site_facts": casesOf(`select '{vf_facts,vf_facts}'::text[], '{a:1,b}'::text[] union all select '{vf_other}', '{b}'`),
 	"api_postcode_town": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{-26.1, 72.6, fams}, {-28.0, 74.0, fams}}
@@ -876,9 +875,8 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_parking_osm_near":     platformlessCopy(carParksSeed...),
 	// The places and charging sites TestEveryReadOfAPlaceReadsItsFacts and
 	// TestAChargingSiteReadsItsFacts plant.
-	"api_place_facts":         platformlessCopy(factsSeed...),
-	"api_near_streets":        platformlessCopy(factsSeed...),
-	"api_charging_site_facts": platformlessCopy(chargingFactsSeed),
+	"api_place_facts":  platformlessCopy(factsSeed...),
+	"api_near_streets": platformlessCopy(factsSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),
 	"api_speed_osm_along":       platformlessCopy(speedAlongSeed...),

@@ -147,19 +147,13 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 		for i, p := range out {
 			keys[i] = p.Key
 		}
-		stated, err := factsOfPlaces(ctx, tx, keys)
-		if err != nil {
-			return nil, err
-		}
-		for i := range out {
-			out[i].Facts = stated[out[i].Key].Facts
-		}
-		return out, poiStreets(ctx, tx, out, families)
+		return out, poiDetails(ctx, tx, out, keys, families)
 	})
 }
 
-// poiStreets sets the street that says where each place without a name is.
-func poiStreets(ctx context.Context, tx pgx.Tx, pois []places.Poi, families []string) error {
+// poiDetails sets what each place of keys states of itself, and the street that
+// says where each place without a name is.
+func poiDetails(ctx context.Context, tx pgx.Tx, pois []places.Poi, keys []int64, families []string) error {
 	var (
 		at     []geo.Point
 		wanted []int
@@ -172,11 +166,19 @@ func poiStreets(ctx context.Context, tx pgx.Tx, pois []places.Poi, families []st
 			at, wanted = append(at, p.Location), append(wanted, i)
 		}
 	}
-	streets, err := streetsNear(ctx, tx, at, families)
-	for i, n := range wanted {
-		pois[n].NearStreet = streets[i]
+	d, err := detailsOfPlaces(ctx, tx, keys, at, families)
+	if err != nil {
+		return err
 	}
-	return err
+	for i, p := range pois {
+		if len(keys) > 0 {
+			pois[i].Facts = d.Stated[p.Key].Facts
+		}
+	}
+	for i, n := range wanted {
+		pois[n].NearStreet = d.Streets[i]
+	}
+	return nil
 }
 
 // poiByKey reads the open places of interest whose keys are $1 (poi:<key>) of
@@ -219,7 +221,7 @@ func poisByKey(ctx context.Context, tx pgx.Tx, keys []int64, families []string) 
 	if err != nil {
 		return nil, err
 	}
-	return out, poiStreets(ctx, tx, out, families)
+	return out, poiDetails(ctx, tx, out, nil, families)
 }
 
 // Poi reads the place of interest whose key is key of the families, with

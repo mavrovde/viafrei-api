@@ -33,6 +33,16 @@ func TestTheFactsOfASiteAsStored(t *testing.T) {
 		{`{"fees": "gebührenpflichtig", "max_stay": "2 Stunden"}`, ``, "hours - fee true gebührenpflichtig/- stay 2 Stunden=120 note - address -"},
 		{`{"fees": "Kurzzeit 3,0 Cent je Minute", "max_stay": "3 Tage"}`, ``, "hours - fee true Kurzzeit 3,0 Cent je Minute/- stay 3 Tage=4320 note - address -"},
 		{`{"fee_hours": "Mo-Fr 08:00-20:00", "max_stay": "bis abends"}`, ``, "hours - fee true -/Mo-Fr 08:00-20:00 stay bis abends=- note - address -"},
+		{`{"fees": "0,00 €"}`, ``, "hours - fee false 0,00 €/- stay - note - address -"},
+		{`{"fees": "EUR 0"}`, ``, "hours - fee false EUR 0/- stay - note - address -"},
+		{`{"fees": "0 €"}`, ``, "hours - fee false 0 €/- stay - note - address -"},
+		{`{"fees": "nicht gebührenpflichtig"}`, ``, "hours - fee false nicht gebührenpflichtig/- stay - note - address -"},
+		{`{"fees": "0 € erste Stunde, dann 2 €"}`, ``, "hours - fee true 0 € erste Stunde, dann 2 €/- stay - note - address -"},
+		// words that say both, or hours a fee is due in beside none
+		{`{"fees": "0 € die erste Stunde"}`, ``, "hours - fee - 0 € die erste Stunde/- stay - note - address -"},
+		{`{"fees": "nachts nicht gebührenpflichtig, sonst 2 €"}`, ``, "hours - fee - nachts nicht gebührenpflichtig, sonst 2 €/- stay - note - address -"},
+		{`{"fees": "0 €", "fee_hours": "Mo-Fr 08:00-20:00"}`, ``, "hours - fee - 0 €/Mo-Fr 08:00-20:00 stay - note - address -"},
+		{`{"fees": "siehe Aushang", "fee_hours": "Mo-Fr 08:00-20:00"}`, ``, "hours - fee true siehe Aushang/Mo-Fr 08:00-20:00 stay - note - address -"},
 		{`{"fees": "siehe Aushang", "opening_hours": 24, "max_stay": null}`, ``, "hours - fee - siehe Aushang/- stay - note - address -"},
 		// a person's detail is never given
 		{`{"note": "Schranke: 0171 555 01 00", "fees": "wart@example.org"}`, ``, "hours - fee - stay - note - address -"},

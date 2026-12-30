@@ -76,7 +76,7 @@ const legacyParkingTwinFacts = `(select x.kind from (
 // legacyParkingStated are the facts the view never had (parkingStated), each
 // read from the facility's own row.
 func legacyParkingStated() string {
-	columns := strings.Split(parkingStated("x"), ", ")
+	columns := strings.Split(strings.ReplaceAll(parkingStated, "w.", "x."), ", ")
 	for i, c := range columns {
 		columns[i] = `(select y.v from (
     select 'p:' || x.id facility_id, ` + c + ` v from parking_facilities x union all

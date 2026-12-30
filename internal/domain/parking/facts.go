@@ -54,8 +54,11 @@ type Address struct {
 }
 
 var (
-	free     = regexp.MustCompile(`(?i)^\s*(?:kostenlos|kostenfrei|gebührenfrei|frei|free)\s*$`)
-	charged  = regexp.MustCompile(`(?i)(?:gebühren|kosten)pflichtig|\d\s*(?:€|eur\b|euro\b|cent\b|ct\b)|€\s*\d`)
+	free     = regexp.MustCompile(`(?i)^\s*(?:kostenlos|kostenfrei|gebührenfrei|frei|free|(?:nicht|un)\s*(?:gebühren|kosten)pflichtig|keine\s+gebühr(?:en)?)\s*$`)
+	notDue   = regexp.MustCompile(`(?i)(?:nicht|un)\s*(?:gebühren|kosten)pflichtig`)
+	due      = regexp.MustCompile(`(?i)(?:gebühren|kosten)pflichtig`)
+	amount   = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(?:€|eur\b|euro\b|cent\b|ct\b)|(?:€|eur\b|euro\b)\s*(\d+(?:[.,]\d+)?)`)
+	nothing  = regexp.MustCompile(`^[0.,]+$`)
 	noLimit  = regexp.MustCompile(`(?i)^\s*(?:unbegrenzt|unbeschränkt|unlimited)\s*$`)
 	stayTime = regexp.MustCompile(`^\s*(\d{1,3}):([0-5]\d)\s*$`)
 	stayUnit = regexp.MustCompile(`(?i)^\s*(\d{1,4})\s*(min|minuten|h|std\.?|stunden?|tage?)\s*$`)
@@ -110,15 +113,32 @@ func (f *Facts) ReadFacts(opening, address []byte) {
 	}
 }
 
-// chargedOf is whether the words say that parking costs money: hours a fee is
-// due in say so by themselves.
+// chargedOf is whether the words say that parking costs money: an amount above
+// nothing, the word for it, or hours a fee is due in. An amount of nothing
+// alone is free; words that say both, or neither, are not read.
 func chargedOf(text, hours *string) *bool {
 	yes, no := true, false
-	switch {
-	case hours != nil || charged.MatchString(*text):
+	if text == nil {
 		return &yes
-	case free.MatchString(*text):
+	}
+	paid, zero := false, false
+	for _, m := range amount.FindAllStringSubmatch(*text, -1) {
+		if nothing.MatchString(m[1] + m[2]) {
+			zero = true
+		} else {
+			paid = true
+		}
+	}
+	gratis := free.MatchString(*text) || (zero && strings.TrimSpace(amount.ReplaceAllString(*text, "")) == "")
+	switch {
+	case paid && !notDue.MatchString(*text):
+		return &yes
+	case gratis && !paid && hours == nil:
 		return &no
+	case paid || gratis || zero || notDue.MatchString(*text):
+		return nil
+	case hours != nil || due.MatchString(*text):
+		return &yes
 	}
 	return nil
 }

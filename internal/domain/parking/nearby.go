@@ -203,7 +203,8 @@ type OSMPage struct {
 
 // PageOSM cuts the page of limit car parks from offset on out of the folded
 // list, of which read rows were read: it has more when the list goes on, or
-// when a full page ends what was read and the radius holds more.
+// when the radius holds more than was read. An empty page has none: its cursor
+// would be the one just asked with.
 func PageOSM(folded []OSMCarPark, read []OSMCarPark, offset, limit int) ([]OSMCarPark, OSMPage) {
 	page := OSMPage{Offset: offset, Limit: limit}
 	if len(read) > 0 {
@@ -211,7 +212,7 @@ func PageOSM(folded []OSMCarPark, read []OSMCarPark, offset, limit int) ([]OSMCa
 	}
 	from := min(offset, len(folded))
 	to := min(from+limit, len(folded))
-	page.HasMore = to < len(folded) || (to-from == limit && len(read) < page.Mapped)
+	page.HasMore = to < len(folded) || (to > from && len(read) < page.Mapped)
 	return folded[from:to], page
 }
 

@@ -181,13 +181,14 @@ func TestPageOSM(t *testing.T) {
 		folded, read, mapped, offset, limit, listed int
 		more                                        bool
 	}{
-		"none":                               {limit: 3},
-		"all on one page":                    {folded: 2, read: 3, mapped: 3, limit: 3, listed: 2},
-		"more in the folded list":            {folded: 4, read: 4, mapped: 4, limit: 3, listed: 3, more: true},
-		"the last page":                      {folded: 4, read: 4, mapped: 4, offset: 3, limit: 3, listed: 1},
-		"a full page and more in the radius": {folded: 3, read: 12, mapped: 13, limit: 3, listed: 3, more: true},
-		"a full page and all of it read":     {folded: 3, read: 12, mapped: 12, limit: 3, listed: 3},
-		"past the end":                       {folded: 4, read: 4, mapped: 9, offset: 6, limit: 3},
+		"none":                                {limit: 3},
+		"all on one page":                     {folded: 2, read: 3, mapped: 3, limit: 3, listed: 2},
+		"more in the folded list":             {folded: 4, read: 4, mapped: 4, limit: 3, listed: 3, more: true},
+		"the last page":                       {folded: 4, read: 4, mapped: 4, offset: 3, limit: 3, listed: 1},
+		"a full page and more in the radius":  {folded: 3, read: 12, mapped: 13, limit: 3, listed: 3, more: true},
+		"a full page and all of it read":      {folded: 3, read: 12, mapped: 12, limit: 3, listed: 3},
+		"a short page and more in the radius": {folded: 1, read: 12, mapped: 13, limit: 3, listed: 1, more: true},
+		"past the end":                        {folded: 4, read: 4, mapped: 9, offset: 6, limit: 3},
 	} {
 		got, page := parking.PageOSM(list(c.folded, c.mapped), list(c.read, c.mapped), c.offset, c.limit)
 		if len(got) != c.listed || page != (parking.OSMPage{Offset: c.offset, Limit: c.limit, HasMore: c.more, Mapped: c.mapped}) {

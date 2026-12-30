@@ -325,7 +325,11 @@ const (
 // of the current terms, as one of ViaFrei's own keys whose plan carries the
 // SID. Every answer is held to api/openapi.json (K1).
 func TestLorryParkOccupancyOverHTTP(t *testing.T) {
-	r := newTermsGateRig(t)
+	// one site of the SID's own table, which holds an address and a capacity
+	r := newTermsGateRigOn(t, []string{`insert into public.parking_facilities_sid (id, source_feed, external_id, kind, name, geom, attribution_id, address, capacity_total,
+	   provider_updated_at, last_seen_at, first_seen_at, updated_at)
+	 values (970005, 'truckpark_sid_static', 'sid-970005', 'truck', 'Rastplatz des SID', st_setsrid(st_makepoint(10.002, 49.0), 4326)::geography, 'toll_collect_sid',
+	   '{"street": "Am Markt"}', 30, now(), now(), now(), now())`})
 	const road, near = lorryRoad, lorryNear
 	accept := "&accept_terms=" + r.gate
 
@@ -539,6 +543,7 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 		// sourceFamily names the report's source, as the site's does its own:
 		// the credit, no datum of the report
 		reading := []string{"free", "observedAt", "percent", "sourceFamily", "state", "total"}
+		own := 0
 		for _, target := range []string{road, near, road + accept, near + accept} {
 			_, w := r.answer(t, keyOwn, target)
 			var raw struct {
@@ -551,6 +556,18 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 				if got := sortedKeys(item); !slices.Equal(got, site) {
 					t.Errorf("%s: a site's fields %v, want %v", target, got, site)
 				}
+				// what a publisher states of its site is not given of the SID's own
+				if strings.HasPrefix(string(item["id"]), `"sid:`) {
+					own++
+					for _, f := range []string{"address", "addressText", "capacityDisabled", "capacityTotal", "factsReadAt", "factsUpdatedAt", "fee", "maxStay", "note", "openUntil", "openingHours", "opensAt"} {
+						if string(item[f]) != "null" {
+							t.Errorf("%s: %s states %s %s", target, item["id"], f, item[f])
+						}
+					}
+					if string(item["openingState"]) != `"unknown"` {
+						t.Errorf("%s: %s is %s", target, item["id"], item["openingState"])
+					}
+				}
 				var o map[string]json.RawMessage
 				if err := json.Unmarshal(item["occupancy"], &o); err != nil {
 					t.Fatal(err)
@@ -559,6 +576,9 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 					t.Errorf("%s: a report's fields %v, want %v", target, got, reading)
 				}
 			}
+		}
+		if own == 0 {
+			t.Error("no site of the SID's own was listed")
 		}
 		for target, want := range map[string][]string{
 			near: {"accept_terms", "at", "facilities", "free_min", "include", "kind", "lang", "limit", "osm_cursor", "radius_m", "share_alike"},

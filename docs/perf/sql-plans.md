@@ -1169,6 +1169,18 @@ are not the same: in a plane of the middle latitude a rounded metre differs near
 Both statements of each pair answered the same rows at 200 places and at 73
 points beside the lines of most points.
 
+The same evening, median of four in turn, the same rows at 200 places each:
+`api_lorry_place_city` Hamburg 64, 26 354 and 51, 6 634; Dresden 214, 53 941
+and 166, 18 704 (a city's source without a row in the box is not looked for);
+`api_lorry_place_sevas` Cologne 146 and 102, Dortmund 90 and 74 (the sources of
+a group by one grouping). `api_parking_circles`, 20 places, 15.7 and 14.3: the
+families' rules once where both lists are one. More than half of its pages in a
+large city are the truck parking reports of a source the key may not read,
+walked to find one it may; the table does not say that it holds one source
+alone. `api_charging_near` counts every site in the radius, and
+`api_crossing_lamp_messages` reads every message within 15 km of the junctions
+for the road's: both are left as they are.
+
 The database worked for about 330 ms of the 1 824 ms a request for the cards held
 its connections: in 14 samples of `pg_stat_activity`, 65 of 318 connections were
 running a statement, 164 stood in a transaction after one and 89 after the begin.

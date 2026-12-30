@@ -4,7 +4,10 @@ package store
 // each column projection written out, as the store reads no row whole. The city networks' covered sources are asked
 // one by one, each ending at its first row within reach: as a semi-join the planner measured every row within
 // $5 (7,800 in Dresden, half of the statement) and compared each with every source. Only the sources with rows in the
-// city network are asked ($7): to find that out here scanned the table once for each source that has none. The files'
+// city network are asked ($7): to find that out here scanned the table once for each source that has none; and of these
+// only the ones with a row in the box around the place, found in one scan, for each of the others read every row of the
+// box (43,000 of the 54,000 pages read in Dresden). A group's features find the sources they carry (gs) by one
+// grouping of both: the planner takes either for a row or two and compared each feature with every other. The files'
 // read instants are asked source by source too, each the newest of its key's index: over the whole array the generic
 // plan was estimated seven times a custom one, so every call was planned. The arrays are unnested through a one-row
 // select, so that their length is hidden from a custom plan as it is from the generic one (opaque): with the five sources
@@ -63,9 +66,12 @@ var lorryPlaceSQL = map[string]string{
              ) n
            ),
            gs as (
-             select d.ord, array_agg(distinct s.feed order by s.feed) as carried
-               from d join f on f.feature = d.feature cross join lateral unnest(f.source_feeds) s(feed)
-              group by d.ord
+             select w.ord, array_agg(distinct s.feed order by s.feed) as carried
+               from (select v.feature, max(v.ord) as ord, max(v.source_feeds) as source_feeds
+                       from (select d.feature, d.ord, null::text[] as source_feeds from d union all select f.feature, null, f.source_feeds from f) v
+                      group by v.feature) w
+              cross join lateral unnest(w.source_feeds) s(feed)
+              group by w.ord
            )
            select jsonb_build_object(
              'kinds', coalesce((
@@ -139,9 +145,12 @@ var lorryPlaceSQL = map[string]string{
              ) n
            ),
            gs as (
-             select d.ord, array_agg(distinct s.feed order by s.feed) as carried
-               from d join f on f.feature = d.feature cross join lateral unnest(f.source_feeds) s(feed)
-              group by d.ord
+             select w.ord, array_agg(distinct s.feed order by s.feed) as carried
+               from (select v.feature, max(v.ord) as ord, max(v.source_feeds) as source_feeds
+                       from (select d.feature, d.ord, null::text[] as source_feeds from d union all select f.feature, null, f.source_feeds from f) v
+                      group by v.feature) w
+              cross join lateral unnest(w.source_feeds) s(feed)
+              group by w.ord
            )
            select jsonb_build_object(
              'kinds', coalesce((
@@ -215,9 +224,12 @@ var lorryPlaceSQL = map[string]string{
              ) n
            ),
            gs as (
-             select d.ord, array_agg(distinct s.feed order by s.feed) as carried
-               from d join f on f.feature = d.feature cross join lateral unnest(f.source_feeds) s(feed)
-              group by d.ord
+             select w.ord, array_agg(distinct s.feed order by s.feed) as carried
+               from (select v.feature, max(v.ord) as ord, max(v.source_feeds) as source_feeds
+                       from (select d.feature, d.ord, null::text[] as source_feeds from d union all select f.feature, null, f.source_feeds from f) v
+                      group by v.feature) w
+              cross join lateral unnest(w.source_feeds) s(feed)
+              group by w.ord
            )
            select jsonb_build_object(
              'kinds', coalesce((
@@ -267,7 +279,8 @@ var lorryPlaceSQL = map[string]string{
          ), '[]'::jsonb) as priority,
          '[]'::jsonb as zones,
          array(select u.f from unnest((select $7::text[])::text[]) with ordinality u(f, o)
-              where (select true from lorry_city_live r where r.source_feed = u.f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8) limit 1) order by u.o) as covered_feeds,
+              where u.f = any(array(select distinct r.source_feed from lorry_city_live r where r.layer <> 'zone' and r.geom && _ST_Expand(ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8)))
+                and (select true from lorry_city_live r where r.source_feed = u.f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8) limit 1) order by u.o) as covered_feeds,
          coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select u.f source_feed, (select r.finished_at from feed_runs r where r.feed_key = u.f and r.status in ('ok', 'unchanged') and r.finished_at is not null order by r.finished_at desc limit 1) read_at from unnest((select $6::text[])::text[]) u(f)) h where h.read_at is not null), '[]'::jsonb) as reads
     from (select (
            with y as materialized (
@@ -294,9 +307,12 @@ var lorryPlaceSQL = map[string]string{
              ) n
            ),
            gs as (
-             select d.ord, array_agg(distinct s.feed order by s.feed) as carried
-               from d join f on f.feature = d.feature cross join lateral unnest(f.source_feeds) s(feed)
-              group by d.ord
+             select w.ord, array_agg(distinct s.feed order by s.feed) as carried
+               from (select v.feature, max(v.ord) as ord, max(v.source_feeds) as source_feeds
+                       from (select d.feature, d.ord, null::text[] as source_feeds from d union all select f.feature, null, f.source_feeds from f) v
+                      group by v.feature) w
+              cross join lateral unnest(w.source_feeds) s(feed)
+              group by w.ord
            )
            select jsonb_build_object(
              'kinds', coalesce((

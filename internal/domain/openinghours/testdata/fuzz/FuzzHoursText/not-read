@@ -1,0 +1,2 @@
+go test fuzz v1
+string("Wegen Sanierung GESCHLOSSEN bis 30.11.2026")

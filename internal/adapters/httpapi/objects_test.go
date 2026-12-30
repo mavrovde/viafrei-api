@@ -14,6 +14,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -73,7 +74,7 @@ func TestFuelStationByID(t *testing.T) {
 	f := everyAnswer()
 	f.objects.fuel = energy.FuelStationPage{
 		FuelStation: energy.FuelStation{ID: "fu:1", Name: sp("Tanke"), Family: "src-alpha-energy", Location: geo.Point{Lat: 52.5, Lon: 13.4},
-			Hours:  energy.Hours{WholeDay: &yes},
+			Hours:  openinghours.Hours{WholeDay: &yes},
 			Prices: []energy.FuelPrice{{Product: "e10", Price: 1.789, ObservedAt: fixedNow.Add(-time.Minute)}, {Product: "diesel", Price: 1.659, ObservedAt: fixedNow.Add(-48 * time.Hour)}}},
 		Address: energy.Address{Street: sp("Hauptstr."), HouseNumber: sp("1"), Postcode: sp("10115"), City: sp("Berlin")},
 	}
@@ -88,6 +89,9 @@ func TestFuelStationByID(t *testing.T) {
 	if v, ok := data["slug"]; data["openingState"] != "open" || data["aroundTheClock"] != true || addr["place"] != "Berlin" || addr["number"] != "1" || len(prices) != 2 || !ok || v != nil {
 		t.Fatalf("data %v", data)
 	}
+	if h, _ := data["openingHours"].(map[string]any); h["alwaysOpen"] != true || h["times"] != nil || h["text"] != nil || data["openUntil"] != nil {
+		t.Errorf("hours around the clock: %v", data)
+	}
 	if p0, _ := prices[0].(map[string]any); p0["current"] != true {
 		t.Errorf("a price a minute old is current: %v", p0)
 	}
@@ -97,11 +101,30 @@ func TestFuelStationByID(t *testing.T) {
 	// A station its hours have shut is shown to the site with no price
 	// (api#345), to every other key with its prices, as before.
 	no := false
-	f.objects.fuel.Hours = energy.Hours{WholeDay: &no, AsOf: &fixedNow, Times: []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}}
+	f.objects.fuel.Hours = openinghours.Hours{WholeDay: &no, AsOf: &fixedNow, Times: []openinghours.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}}
 	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
 	if p, ok := data["prices"].([]any); data["openingState"] != "closed" || !ok || len(p) != 0 {
 		t.Errorf("closed, the site: %v", data)
 	}
+	// fixedNow is Sunday, 29 March 2026: it opens on Monday at eight
+	h, _ := data["openingHours"].(map[string]any)
+	if data["opensAt"] != "2026-03-30T06:00:00Z" || data["openUntil"] != nil || h["alwaysOpen"] != false || h["text"] != "Mo 08:00-09:00" || h["publicHolidays"] != "not_stated" {
+		t.Errorf("when it opens: %v", data)
+	}
+	// that it is not always open is no hours
+	f.objects.fuel.Hours.Times = nil
+	if none, _ := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any); none["openingHours"] != nil {
+		t.Errorf("no hours: %v", none)
+	}
+	f.objects.fuel.Hours.Times = []openinghours.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}
+	// shut that Monday, and the next is Easter Monday, of which they say nothing
+	f.objects.fuel.Hours.Exceptions = []string{"30.03.2026, 00:00:00 - 31.03.2026, 00:00:00: geschlossen"}
+	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
+	h, _ = data["openingHours"].(map[string]any)
+	if x, _ := h["exceptions"].([]any); data["opensAt"] != nil || len(x) != 1 || x[0].(map[string]any)["open"] != false || x[0].(map[string]any)["from"] != "2026-03-29T22:00:00Z" {
+		t.Errorf("an exception: %v", data)
+	}
+	f.objects.fuel.Hours.Exceptions = nil
 	data, _ = decode(t, do(t, featureHandlerAs(t, config.Defaults(), f, nil, noSiteScopes()), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
 	if p, _ := data["prices"].([]any); data["openingState"] != "closed" || len(p) != 2 {
 		t.Errorf("closed, a key without site: %v", data)

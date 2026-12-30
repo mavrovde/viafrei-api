@@ -74,6 +74,11 @@ func TestParkingAroundComposesTheThreeBlocks(t *testing.T) {
 	if !r.OSMAsked || len(r.OSMCarParks) != 1 || r.OSMCarParks[0].ID != "way/2" || !r.ContextRead || len(r.Context) != 1 {
 		t.Errorf("around %+v", r)
 	}
+	// the next page reads as far as it reaches and lists what follows
+	q.CarParksFrom = 1
+	if next, err := aroundAsk(t, f, q, "p1", parking.OSMFamily); err != nil || f.gotAround.CarParkFetch != 16 || len(next.Around.OSMCarParks) != 0 || next.Around.OSMPage.Offset != 1 {
+		t.Errorf("next page: %+v %v, read %d", next.Around, err, f.gotAround.CarParkFetch)
+	}
 	if !slices.Equal(names(a.Families), []string{parking.OSMFamily, "p1"}) {
 		t.Errorf("credited %v", names(a.Families))
 	}

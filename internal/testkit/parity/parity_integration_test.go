@@ -155,7 +155,13 @@ func load(fx parity.Fixture) (string, error) {
 // refreshes them after its load.
 var derived = []string{"gtfs_route_kreise", "gtfs_untimed_trips", "transit_stop_modes", "osm_street_tiles", "osm_street_tiles_lo"}
 
-// derive refreshes the derived views over the questions' database.
+// stamped are the tables whose rows say when they were last read and take
+// the clock of the load where a fixture row does not name it: the answers
+// give that time, so it is set to the row's own fixed one.
+var stamped = []string{"parking_facilities", "parking_facilities_bysa", "parking_facilities_odbl"}
+
+// derive refreshes the derived views over the questions' database and sets
+// the reading times the load's clock gave.
 func derive(ctx context.Context) error {
 	conn, err := pgx.Connect(ctx, db.OwnerURL)
 	if err != nil {
@@ -165,6 +171,11 @@ func derive(ctx context.Context) error {
 	for _, v := range derived {
 		if _, err := conn.Exec(ctx, "refresh materialized view public."+v); err != nil { //nolint:misspell // the SQL keyword
 			return fmt.Errorf("refresh %s: %w", v, err)
+		}
+	}
+	for _, tb := range stamped {
+		if _, err := conn.Exec(ctx, "update public."+tb+" set last_seen_at = updated_at"); err != nil {
+			return fmt.Errorf("the reading times of %s: %w", tb, err)
 		}
 	}
 	return nil

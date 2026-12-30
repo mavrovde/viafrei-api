@@ -115,6 +115,8 @@ type Site struct {
 	// ShareAlike is set for a site of a share-alike database (CC BY-SA,
 	// ODbL), which is never folded, compared or counted with the others.
 	ShareAlike bool
+	// Facts are what its publisher states of it beside its occupancy.
+	Facts Facts
 	// Also are the families of the twins this site stands for (FoldTwins),
 	// credited beside it.
 	Also []string
@@ -195,6 +197,8 @@ type Query struct {
 	// CarParks asks for OpenStreetMap's car parks beside the list (OSMQuery
 	// says which questions list them).
 	CarParks bool
+	// CarParksFrom is where the page of those car parks begins, in their list.
+	CarParksFrom int
 	// Around asks for the amenities near each listed site and the road
 	// context near the place (ContextAsked says which questions read it).
 	Around bool

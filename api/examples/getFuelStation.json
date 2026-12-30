@@ -28,7 +28,7 @@
         "lat": 49.169409,
         "lon": 7.808793
       },
-      "openingState": "unknown",
+      "openingState": "closed",
       "aroundTheClock": false,
       "prices": [
         {
@@ -54,7 +54,45 @@
         }
       ],
       "sourceFamily": "tankerkoenig_gamma",
-      "slug": null
+      "slug": null,
+      "openUntil": null,
+      "opensAt": "2026-03-30T04:00:00Z",
+      "openingHours": {
+        "alwaysOpen": false,
+        "times": [
+          {
+            "weekdays": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ],
+            "publicHolidays": false,
+            "from": "06:00",
+            "to": "22:00"
+          },
+          {
+            "weekdays": [
+              "sunday"
+            ],
+            "publicHolidays": true,
+            "from": "08:00",
+            "to": "20:00"
+          }
+        ],
+        "publicHolidays": "stated",
+        "exceptions": [
+          {
+            "from": "2026-04-03T08:00:00Z",
+            "to": "2026-04-03T12:00:00Z",
+            "open": true,
+            "text": "03.04.2026, 10:00:00 - 03.04.2026, 14:00:00: geöffnet"
+          }
+        ],
+        "text": "Mo-Sa 06:00-22:00; Sonntag, Feiertag 08:00-20:00"
+      }
     },
     "meta": {
       "requestId": "example-request-0001",

@@ -32,6 +32,9 @@
       "distanceM": null,
       "dataAsOf": "2026-02-26",
       "sourceFamily": "osm",
+      "whoMayPark": null,
+      "forVehicles": null,
+      "ruleStatedBy": null,
       "town": "Kansilkamp"
     },
     "meta": {

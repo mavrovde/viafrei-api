@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"math"
 	"time"
 
@@ -30,6 +31,25 @@ type OSMCarPark struct {
 	Place       *string  `json:"town" nullable:"true"`
 	Location    Position `json:"location"`
 	DistanceM   int      `json:"distanceM" doc:"Distance from the asked position, in metres."`
+	CarParkRule
+}
+
+// CarParkRule is who may park on an OpenStreetMap car park, by the closed
+// lists parking.WhoMayPark, parking.ForVehicles and parking.RuleStatedBy.
+type CarParkRule struct {
+	WhoMayPark   []string `json:"whoMayPark" nullable:"true" enum:"public,visitors,customers,permit,residents,employees,disabled,delivery,emergency_services,private,not_public,other" doc:"Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other."`
+	ForVehicles  []string `json:"forVehicles" nullable:"true" enum:"car,electric_car,shared_car,taxi,service_vehicle,lorry,coach,motorhome,bicycle" doc:"The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration."`
+	RuleStatedBy []string `json:"ruleStatedBy" nullable:"true" enum:"access,name" doc:"What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null."`
+}
+
+func carParkRule(r parking.Rule) CarParkRule {
+	return CarParkRule{WhoMayPark: r.Who, ForVehicles: r.Vehicles, RuleStatedBy: r.StatedBy}
+}
+
+// OSMCarParksPage is the page of OpenStreetMap's car parks beside a list.
+type OSMCarParksPage struct {
+	CursorPage
+	Total int `json:"total" doc:"The car parks OpenStreetMap maps within the radius, for every group and vehicle, before same-named ones are listed as one and those that are a listed site are left out."`
 }
 
 // ParkingContextItem is a coach place or an on-street bay rule near the
@@ -60,7 +80,8 @@ type ParkingContextItem struct {
 // ParkingAround is meta.around of listParkingOptions: what the platform's
 // parking search shows beside its list.
 type ParkingAround struct {
-	OSMCarParks  []OSMCarPark         `json:"osmCarParks" nullable:"true" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed."`
+	OSMCarParks  []OSMCarPark         `json:"osmCarParks" nullable:"true" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, whoever may park there (whoMayPark): those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first; same-named ones of one rule as one; at most the limit, the rest by osmPage; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed."`
+	OSMPage      *OSMCarParksPage     `json:"osmPage,omitempty" doc:"The page osmCarParks is; the next one is asked with osm_cursor and otherwise the same question. Its total counts the car parks before same-named ones are joined and the listed sites are taken out, so all pages together may list fewer. Absent when osmCarParks is null."`
 	OSMDataAsOf  *string              `json:"osmDataAsOf" nullable:"true" format:"date" doc:"The newest OpenStreetMap extract day of the car parks listed; null when none is listed."`
 	RoadContext  []ParkingContextItem `json:"roadContext" nullable:"true" doc:"The city's coach places within 2 km and on-street bay rules within 300 m, and, where a source brings them, motorhome places (within roads.context_motorhome_radius_m) and bicycle stands (within roads.context_other_radius_m) unless the source states a radius; three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities."`
 	DisabledBays *ParkingBaysData     `json:"disabledBays,omitempty" doc:"With include=disabled_bays: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, with the counts of every one in that radius, as listParkingBays answers kind=disabled; their families are credited in meta.attribution when one is listed; absent when not asked. A bay is not a car park: never one of the list's sites."`
@@ -89,7 +110,7 @@ func osmCarParks(rows []parking.OSMCarPark) []OSMCarPark {
 	out := make([]OSMCarPark, len(rows))
 	for i, v := range rows {
 		out[i] = OSMCarPark{ID: v.ID, Name: v.Name, Operator: v.Operator, Street: v.Street, HouseNumber: v.HouseNumber, Postcode: v.Postcode,
-			Place: v.Place, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM))}
+			Place: v.Place, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM)), CarParkRule: carParkRule(v.Rule)}
 	}
 	return out
 }
@@ -97,7 +118,7 @@ func osmCarParks(rows []parking.OSMCarPark) []OSMCarPark {
 // parkingAround is meta.around of an answer; nil when nothing beside the
 // list was asked. The share-alike blocks are named and offered by the facts of
 // their own sources, which fams hold as the answer credits them.
-func parkingAround(a *parking.Around, fams []provenance.Family, language string) *ParkingAround {
+func parkingAround(ctx context.Context, a *parking.Around, fams []provenance.Family, language string) *ParkingAround {
 	if a == nil {
 		return nil
 	}
@@ -105,11 +126,13 @@ func parkingAround(a *parking.Around, fams []provenance.Family, language string)
 	if a.OSMAsked {
 		out.OSMCarParks = osmCarParks(a.OSMCarParks)
 		out.OSMDataAsOf = parking.OSMDataAsOf(a.OSMCarParks)
+		page := a.OSMPage
+		out.OSMPage = &OSMCarParksPage{CursorPage: cursorPage(page.Limit, page.Offset, page.HasMore, len(a.OSMCarParks)), Total: page.Mapped}
 	}
 	if a.ShareAlike != nil {
 		out.ShareAlike = make([]ShareAlikeParking, len(a.ShareAlike))
 		for i, b := range a.ShareAlike {
-			sites, _ := rangedParkingSites(features.Answer[parking.Site]{Items: b.Sites})
+			sites, _ := rangedParkingSites(ctx, features.Answer[parking.Site]{Items: b.Sites})
 			src := access.Source{Family: b.Family}
 			for _, f := range fams {
 				if f.Source.Family == b.Family {

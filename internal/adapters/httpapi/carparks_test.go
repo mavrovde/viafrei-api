@@ -9,6 +9,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -24,15 +25,18 @@ func TestMotorwayCarParksListEachAtItsJunction(t *testing.T) {
 	no := "12"
 	j := roads.Junction{ID: "58:1:100", Name: "Köln-Ost", Kind: "junction", Number: &no, Lat: 50.95, Lon: 7.05}
 	f.carParks = features.CarParksAlongAnswer{Road: "A3", Junctions: true,
-		CarParks: []roads.PlacedCarPark{{JunctionCarPark: roads.JunctionCarPark{ID: "node/7", Name: "P+R Ost", Street: sp("Ring"), At: geo.Point{Lat: 50.951, Lon: 7.05}, Metres: 120, ExtractDate: sp("2026-03-01")}, Exit: j}},
-		Meta:     features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
+		CarParks: []roads.PlacedCarPark{{JunctionCarPark: roads.JunctionCarPark{ID: "node/7", Name: "P+R Ost", Street: sp("Ring"), At: geo.Point{Lat: 50.951, Lon: 7.05}, Metres: 120, ExtractDate: sp("2026-03-01"),
+			Rule: parking.Rule{Vehicles: []string{"lorry"}, StatedBy: []string{"name"}}}, Exit: j}},
+		NotListed: 4,
+		Meta:      features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/motorways/a%203/car-parks", bearer)
 	body := w.Body.String()
 	if w.Code != http.StatusOK || f.gotCarRoad != "A3" {
 		t.Fatalf("status %d asked %q: %s", w.Code, f.gotCarRoad, body)
 	}
-	for _, want := range []string{`"road":"A3"`, `"id":"node/7"`, `"name":"P+R Ost"`, `"street":"Ring"`, `"houseNumber":null`, `"distanceM":120`, `"extractDate":"2026-03-01"`, `"junction":{"id":"58:1:100"`} {
+	for _, want := range []string{`"road":"A3"`, `"id":"node/7"`, `"name":"P+R Ost"`, `"street":"Ring"`, `"houseNumber":null`, `"distanceM":120`, `"extractDate":"2026-03-01"`, `"junction":{"id":"58:1:100"`,
+		`"whoMayPark":null,"forVehicles":["lorry"],"ruleStatedBy":["name"]`, `"notListed":4`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}

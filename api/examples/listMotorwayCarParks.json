@@ -36,9 +36,13 @@
             "state": null,
             "lat": 50.840925,
             "lon": 12.273215
-          }
+          },
+          "whoMayPark": null,
+          "forVehicles": null,
+          "ruleStatedBy": null
         }
-      ]
+      ],
+      "notListed": 0
     },
     "meta": {
       "requestId": "example-request-0001",

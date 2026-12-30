@@ -1,4 +1,4 @@
-package energy_test
+package openinghours_test
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -29,12 +29,12 @@ func TestParseDays(t *testing.T) {
 		"täglich außer Feiertag":              {0, 1, 2, 3, 4, 5, 6},
 		"Mo-Sa ausser Mittwoch":               {0, 1, 3, 4, 5},
 	} {
-		if got, ok := energy.ParseDays(text); !ok || !slices.Equal(got.Week, want) {
+		if got, ok := openinghours.ParseDays(text); !ok || !slices.Equal(got.Week, want) {
 			t.Errorf("%q: %v, %v; want %v", text, got, ok, want)
 		}
 	}
 	for _, text := range []string{"", "Werktags", "Mo-Xy", "Xy-Mo", ",", "ausser Mo", "täglich ausser", "täglich ausser täglich", "Mo ausser Di ausser Mi", "gesetzliche Feiertage"} {
-		if got, ok := energy.ParseDays(text); ok {
+		if got, ok := openinghours.ParseDays(text); ok {
 			t.Errorf("%q read as %v", text, got)
 		}
 	}
@@ -43,12 +43,12 @@ func TestParseDays(t *testing.T) {
 func TestParseClock(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-002")
 	for s, want := range map[string]int{"06:00": 360, "24:00": 1440, " 7:30:00 ": 450} {
-		if got, ok := energy.ParseClock(s); !ok || got != want {
+		if got, ok := openinghours.ParseClock(s); !ok || got != want {
 			t.Errorf("%q: %d, %v", s, got, ok)
 		}
 	}
 	for _, s := range []string{"24:30", "12:60", "25:00", "noon"} {
-		if _, ok := energy.ParseClock(s); ok {
+		if _, ok := openinghours.ParseClock(s); ok {
 			t.Errorf("%q read", s)
 		}
 	}
@@ -59,12 +59,12 @@ func TestScheduleOpenAt(t *testing.T) {
 	berlin, _ := time.LoadLocation("Europe/Berlin")
 	at := func(d, h, m int) time.Time { return time.Date(2026, 3, d, h, m, 0, 0, berlin) } // 2026-03-30 is a Monday
 	yes := true
-	if s, ok := energy.ReadSchedule(energy.Hours{WholeDay: &yes}); !ok || !s.WholeDay {
+	if s, ok := openinghours.ReadSchedule(openinghours.Hours{WholeDay: &yes}); !ok || !s.WholeDay {
 		t.Fatal("whole day")
 	} else if open, known := s.OpenAt(at(30, 3, 0)); !open || !known {
 		t.Error("whole day is open")
 	}
-	s, ok := energy.ReadSchedule(energy.Hours{Times: []energy.OpeningTime{
+	s, ok := openinghours.ReadSchedule(openinghours.Hours{Times: []openinghours.OpeningTime{
 		{Text: "Mo-Fr", Start: "06:00", End: "22:00"},
 		{Text: "Sa", Start: "20:00", End: "02:00"},
 		{Text: "So", Start: "00:00", End: "00:00"},
@@ -83,13 +83,13 @@ func TestScheduleOpenAt(t *testing.T) {
 			t.Errorf("%v: %v %v", c.at, open, known)
 		}
 	}
-	s, ok = energy.ReadSchedule(energy.Hours{Times: []energy.OpeningTime{
+	s, ok = openinghours.ReadSchedule(openinghours.Hours{Times: []openinghours.OpeningTime{
 		{Text: "Mo", Start: "06:00", End: "22:00"}, {Text: "", Start: "06:00", End: "07:00"}, {Text: "Di", Start: "10:00", End: "10:00"},
 	}})
 	if open, known := s.OpenAt(at(31, 12, 0)); !ok || open || known || !slices.Equal(s.Unreadable, []string{"(ohne Text)", "Di"}) {
 		t.Errorf("an unreadable entry leaves it unknown: %v %v %+v", open, known, s)
 	}
-	if _, ok := energy.ReadSchedule(energy.Hours{}); ok {
+	if _, ok := openinghours.ReadSchedule(openinghours.Hours{}); ok {
 		t.Error("no hours read")
 	}
 }
@@ -106,53 +106,23 @@ func TestResolveOpenAt(t *testing.T) {
 		"2026-10-25T02:30": time.Date(2026, 10, 25, 1, 30, 0, 0, time.UTC), // the fold: the later 02:30, CET
 		"2026-03-29 02:30": time.Date(2026, 3, 29, 1, 30, 0, 0, time.UTC),  // the gap: moved forward, 03:30 CEST
 	} {
-		if got, ok := energy.ResolveOpenAt(text, now); !ok || !got.Equal(want) {
+		if got, ok := openinghours.ResolveOpenAt(text, now); !ok || !got.Equal(want) {
 			t.Errorf("%q: %v, %v; want %v", text, got, ok, want)
 		}
 	}
 	for _, text := range []string{"24:00", "12:60", "2026-02-30 10:00", "2026-13-01 10:00", "2026-01-01 25:00", "soon"} {
-		if _, ok := energy.ResolveOpenAt(text, now); ok {
+		if _, ok := openinghours.ResolveOpenAt(text, now); ok {
 			t.Errorf("%q resolved", text)
 		}
 	}
 }
 
-func TestRankFuelOpenAtAndWholeDay(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002")
-	berlin, _ := time.LoadLocation("Europe/Berlin")
-	now := time.Date(2026, 3, 30, 12, 0, 0, 0, berlin)
-	yes, no := true, false
-	day := []energy.OpeningTime{{Text: "täglich", Start: "06:00", End: "22:00"}}
-	stations := []energy.FuelStation{
-		{ID: "always", Hours: energy.Hours{WholeDay: &yes}},
-		{ID: "day", Hours: energy.Hours{WholeDay: &no, Times: day}},
-		{ID: "unknown"},
-		{ID: "unreadable", Hours: energy.Hours{Times: []energy.OpeningTime{{Text: "nach Absprache", Start: "1", End: "2"}}}},
-	}
-	a := energy.RankFuel(stations, energy.FuelQuery{OpenAt: "23:30", Limit: 5}, now)
-	if len(a.Stations) != 1 || a.Stations[0].ID != "always" || a.DroppedClosed != 1 || a.DroppedUnknown != 2 || a.OpenAt == nil ||
-		!a.OpenAt.Equal(time.Date(2026, 3, 30, 23, 30, 0, 0, berlin)) {
-		t.Errorf("open at: %+v", a)
-	}
-	a = energy.RankFuel(stations, energy.FuelQuery{OpenAt: "07:00", WholeDay: true, Limit: 5}, now)
-	if len(a.Stations) != 1 || a.DroppedNotWholeDay != 3 || a.DroppedUnknown != 0 {
-		t.Errorf("whole day: %+v", a)
-	}
-	a = energy.RankFuel(stations, energy.FuelQuery{OpenAt: "07:00", Limit: 5}, now)
-	if len(a.Stations) != 2 || a.DroppedUnknown != 2 {
-		t.Errorf("morning: %+v", a)
-	}
-	if a = energy.RankFuel(stations, energy.FuelQuery{OpenAt: "25:00", Limit: 5}, now); a.OpenAt != nil || len(a.Stations) != 4 {
-		t.Errorf("an unresolvable time filters nothing: %+v", a)
-	}
-}
-
 // hours reads entries written "days|start|end".
-func hours(land string, exceptions []string, entries ...string) energy.Hours {
-	h := energy.Hours{Land: land, Exceptions: exceptions}
+func hours(land string, exceptions []string, entries ...string) openinghours.Hours {
+	h := openinghours.Hours{Land: land, Exceptions: exceptions}
 	for _, e := range entries {
 		p := strings.Split(e, "|")
-		h.Times = append(h.Times, energy.OpeningTime{Text: p[0], Start: p[1], End: p[2]})
+		h.Times = append(h.Times, openinghours.OpeningTime{Text: p[0], Start: p[1], End: p[2]})
 	}
 	return h
 }
@@ -170,9 +140,11 @@ func TestOpenOnHolidaysAndExceptions(t *testing.T) {
 		"31.12.2026, 06:00:00 - 31.12.2026, 20:00:00: geöffnet", "01.01.2027, 11:00:00 - 01.01.2027, 22:00:00: geöffnet",
 		"31.12.2026, 20:00:00 - 01.01.2027, 00:00:00: geschlossen", "01.01.2027, 00:00:00 - 01.01.2027, 11:00:00: geschlossen",
 	}
-	around := func(exceptions ...string) energy.Hours { return energy.Hours{WholeDay: &yes, Exceptions: exceptions} }
+	around := func(exceptions ...string) openinghours.Hours {
+		return openinghours.Hours{WholeDay: &yes, Exceptions: exceptions}
+	}
 	for name, c := range map[string]struct {
-		hours energy.Hours
+		hours openinghours.Hours
 		want  map[string]string // Berlin time -> state
 	}{
 		// 31 December 2026 is a Thursday and no holiday, 1 January 2027 a Friday
@@ -239,13 +211,12 @@ func TestOpenOnHolidaysAndExceptions(t *testing.T) {
 		"the night after a holiday the hours are silent on": {hours("05", nil, "Mo-Sa|20:00|02:00"), map[string]string{
 			"2027-01-02 01:00": "unknown", "2027-01-02 03:00": "closed"}},
 	} {
-		s := energy.FuelStation{Hours: c.hours}
 		for text, want := range c.want {
 			at, err := time.ParseInLocation("2006-01-02 15:04", text, berlin)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := s.OpenStateAt(at); got != want {
+			if got := c.hours.StateAt(at); got != want {
 				t.Errorf("%s, %s: %s, want %s", name, text, got, want)
 			}
 		}
@@ -257,14 +228,14 @@ func TestOpenOnHolidaysAndExceptions(t *testing.T) {
 func TestExceptionsReadAnyStoredList(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-002")
 	yes := true
-	for raw, want := range map[string]energy.Exceptions{
+	for raw, want := range map[string]openinghours.Exceptions{
 		`null`: nil, `[]`: nil, `["a", 7, null, {"b": 1}, ""]`: {"a", "7", "null", `{"b": 1}`, `""`}, `{"a": 1}`: {`{"a": 1}`},
 	} {
-		var got energy.Exceptions
+		var got openinghours.Exceptions
 		if err := json.Unmarshal([]byte(raw), &got); err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s: %q, %v; want %q", raw, got, err, want)
 		}
-		state := energy.FuelStation{Hours: energy.Hours{WholeDay: &yes, Exceptions: got}}.OpenStateAt(time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC))
+		state := openinghours.Hours{WholeDay: &yes, Exceptions: got}.StateAt(time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC))
 		if (state == "open") != (want == nil) {
 			t.Errorf("%s: %s", raw, state)
 		}

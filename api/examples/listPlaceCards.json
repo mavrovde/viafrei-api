@@ -422,6 +422,12 @@
             },
             "around": {
               "osmCarParks": [],
+              "osmPage": {
+                "limit": 20,
+                "hasMore": false,
+                "nextCursor": null,
+                "total": 0
+              },
               "osmDataAsOf": null,
               "roadContext": [],
               "shareAlike": null

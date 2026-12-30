@@ -58,7 +58,10 @@
           "postcode": null,
           "place": "Ditmoau"
         },
-        "slug": null
+        "slug": null,
+        "openUntil": null,
+        "opensAt": null,
+        "openingHours": null
       }
     ],
     "osmWithoutPrice": [],

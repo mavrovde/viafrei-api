@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/limits"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 )
 
 // The filling-station operation (FR-ENERGY).
@@ -75,7 +76,7 @@ func (in *FuelInput) Resolve(ctx huma.Context) []error {
 	if in.OpenAt != "" {
 		if in.OpenNow {
 			errs = append(errs, &huma.ErrorDetail{Location: "query.open_at", Message: "give either open_now or open_at, not both", Value: in.OpenAt})
-		} else if _, ok := energy.ResolveOpenAt(in.OpenAt, time.Now()); !ok {
+		} else if _, ok := openinghours.ResolveOpenAt(in.OpenAt, time.Now()); !ok {
 			errs = append(errs, &huma.ErrorDetail{Location: "query.open_at", Message: "not a time: use HH:MM or YYYY-MM-DD HH:MM", Value: in.OpenAt})
 		}
 	}
@@ -108,6 +109,7 @@ type FuelStation struct {
 	SourceFamily string         `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 	Address      *PostalAddress `json:"address" doc:"The station's published address, as getFuelStation states it; null when none of it is published."`
 	Slug         *string        `json:"slug" nullable:"true" doc:"The station's page slug, the key the site's page of the station is addressed by; null when none is assigned."`
+	FuelOpening
 }
 
 // FuelQueryMeta is meta.query of listFuelOptions.
@@ -273,8 +275,9 @@ func fuelStations(a features.FuelStations, window time.Duration) []FuelStation {
 			prices[j] = FuelPrice{Fuel: p.Product, PriceEur: p.Price, ReportedAt: p.ObservedAt.UTC(),
 				ReportedAtLocal: local(p.ObservedAt), Current: p.Current(a.At, window)}
 		}
+		state, opening := fuelOpening(st.Hours, openStateInstant(a))
 		data[i] = FuelStation{ID: st.ID, Name: st.Name, Brand: st.Brand, Location: position(st.Location),
-			DistanceM: tenthKm(st.DistanceM), OpenState: st.OpenStateAt(openStateInstant(a)), OpenObservedAt: utc(st.OpenObservedAt),
+			DistanceM: tenthKm(st.DistanceM), OpenState: state, FuelOpening: opening, OpenObservedAt: utc(st.OpenObservedAt),
 			HoursAsOf: utc(st.Hours.AsOf), Prices: prices, SourceFamily: st.Family, Address: postalAddress(st.Address), Slug: st.Slug}
 	}
 	return data
@@ -303,15 +306,18 @@ func shownPrices(site bool, state string, prices []FuelPrice) []FuelPrice {
 // cheapest restates a price-ordered answer as the platform's cheapest-fuel
 // search states it: each station with the asked grade's price only, and the
 // opening state the station reported with that price and when, not the
-// published hours'. The
-// cheapest-fuel search reads no hours.
+// published hours'; until when stands only beside the same state.
 func cheapest(a features.FuelStations, data []FuelStation, fuel string) []FuelStation {
 	for i, st := range a.Items {
+		byHours := data[i].OpenState
 		data[i].Prices = slices.DeleteFunc(data[i].Prices, func(p FuelPrice) bool { return p.Fuel != fuel })
 		data[i].OpenState, data[i].OpenObservedAt = "unknown", nil
 		if p := st.Price(fuel); p != nil {
 			s, at := energy.Reported([]energy.FuelPrice{*p})
 			data[i].OpenState, data[i].OpenObservedAt = s, utc(at)
+		}
+		if data[i].OpenState != byHours {
+			data[i].OpenUntil, data[i].OpensAt = nil, nil
 		}
 	}
 	return data

@@ -73,6 +73,20 @@ const legacyParkingTwinFacts = `(select x.kind from (
     select 'odbl:' || id, capacity_truck from parking_facilities_odbl union all
     select 'sid:' || id, capacity_truck from parking_facilities_sid) x where x.facility_id = f.facility_id)`
 
+// legacyParkingStated are the facts the view never had (parkingStated), each
+// read from the facility's own row.
+func legacyParkingStated() string {
+	columns := strings.Split(strings.ReplaceAll(parkingStated, "w.", "x."), ", ")
+	for i, c := range columns {
+		columns[i] = `(select y.v from (
+    select 'p:' || x.id facility_id, ` + c + ` v from parking_facilities x union all
+    select 'bysa:' || x.id, ` + c + ` from parking_facilities_bysa x union all
+    select 'odbl:' || x.id, ` + c + ` from parking_facilities_odbl x union all
+    select 'sid:' || x.id, null from parking_facilities_sid x) y where y.facility_id = f.facility_id)`
+	}
+	return strings.Join(columns, ",\n       ")
+}
+
 // legacyParkingReading keeps a report o of the view as a site's reading
 // since the newest-reading rule (#226 D): its own tick row (the tick table
 // its id names, at its instant and family) is one of the two days up to
@@ -143,7 +157,7 @@ select f.facility_id, f.source_ref, f.name, f.operator_name, ` + legacyParkingKi
        ` + legacyParkingDistance(q) + `,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.amenities, f.amenities_absent, ` + legacyParkingTwinFacts + `,
-       ` + legacyParkingPercent + `, null::timestamptz
+       ` + legacyParkingPercent + `, null::timestamptz, ` + legacyParkingStated() + `
 from contract.parking_facility f
 cross join here
 left join lateral (

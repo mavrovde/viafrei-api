@@ -468,6 +468,8 @@ type Fuel struct {
 // Parking holds the settings of the parking answers.
 type Parking struct {
 	CoverageScan int `koanf:"coverage_scan" default:"200" validate:"min=20,max=2000" desc:"Most sites, nearest first, one coverage read of listParkingOptions takes to name the families that hold data in the asked area when the filtered list is empty or partial (its provenance). Larger names a family whose nearest site lies farther out, at the cost of a longer read."`
+	// MotorwayPerJunction bounds listMotorwayCarParks.
+	MotorwayPerJunction int `koanf:"motorway_per_junction" default:"20" validate:"min=1,max=100" desc:"The most OpenStreetMap car parks listMotorwayCarParks takes at each junction (within 1 km), those a visitor may use first, 20 by default: nineteen of twenty junctions have at most 11. How many are left out is stated in the answer (notListed)."`
 }
 
 // Refresh holds the settings of the on-demand refreshes of live sources

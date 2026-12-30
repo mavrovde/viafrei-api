@@ -13,7 +13,9 @@
 1	1	internal/app/opsstats
 1	1	internal/buildinfo
 1	1	internal/domain/answers
+1	1	internal/domain/contact
 1	1	internal/domain/geo
+1	1	internal/domain/openinghours
 1	1	internal/domain/national
 1	1	internal/domain/provenance
 1	1	internal/domain/service

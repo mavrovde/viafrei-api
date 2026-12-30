@@ -39,6 +39,7 @@ type FuelStationData struct {
 	Prices       []FuelPrice   `json:"prices" doc:"Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty while meta.page.lastReportedAt is set. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices."`
 	SourceFamily string        `json:"sourceFamily"`
 	Slug         *string       `json:"slug" nullable:"true" doc:"The station's page slug, the key the site's page of the station is addressed by; null when none is assigned."`
+	FuelOpening
 }
 
 // FuelStationEnvelope is the enveloped answer of getFuelStation.
@@ -81,11 +82,11 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 			prices[i] = FuelPrice{Fuel: p.Product, PriceEur: p.Price, ReportedAt: p.ObservedAt.UTC(),
 				ReportedAtLocal: local(p.ObservedAt), Current: p.Current(a.At, s.cfg.Fuel.PriceFresh)}
 		}
-		state := st.OpenStateAt(a.At)
+		state, opening := fuelOpening(st.Hours, a.At)
 		return &FuelStationOutput{CacheControl: privateNoStore, Body: FuelStationEnvelope{
 			Data: &FuelStationData{ID: st.ID, Name: st.Name, Brand: st.Brand, Location: position(st.Location),
 				Address:   PostalAddress{Street: st.Address.Street, Number: st.Address.HouseNumber, Postcode: st.Address.Postcode, Place: st.Address.City},
-				OpenState: state, AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: shownPrices(key.Plan.Has(access.ScopeSite), state, prices), SourceFamily: st.Family, Slug: st.Slug},
+				OpenState: state, FuelOpening: opening, AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: shownPrices(key.Plan.Has(access.ScopeSite), state, prices), SourceFamily: st.Family, Slug: st.Slug},
 			Meta: PageMeta{DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 				Page: notedPage(ctx, pageAddress(in.ID, in.ID != st.ID, st.Slug, st.LastReported))},
 			Links: s.selfLink(ctx),

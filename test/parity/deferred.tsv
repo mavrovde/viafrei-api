@@ -180,3 +180,52 @@ C	listParkingOptions/parking-kind-truck	missing	meta.notes.condition	(#562) ever
 C	getChargingSite	extra	data.chargePoints[*].prices	every price the operator publishes for the point, with its fees by time; the platform states the price per kWh alone (#545)
 C	listChargingOptions	extra	data[*].chargePoints[*].prices	every price the operator publishes for the point, with its fees by time; the platform states the price per kWh alone (#545)
 C	listSpeedCameras	extra	meta.page.nextCursor	the next page of the official locations; the platform lists the first ones alone (#547)
+C	listParkingOptions	extra	data[*].address	the car park's address in parts, as published
+C	listParkingOptions	extra	data[*].addressText	the address as its source writes it
+C	listParkingOptions	extra	data[*].capacityDisabled	the spaces for disabled people
+C	listParkingOptions	extra	data[*].capacityTotal	all spaces
+C	listParkingOptions	extra	data[*].factsReadAt	when the site's facts were read
+C	listParkingOptions	extra	data[*].factsUpdatedAt	the publisher's own date of the facts
+C	listParkingOptions	extra	data[*].fee	whether parking costs, its words and hours
+C	listParkingOptions	extra	data[*].maxStay	the longest stay
+C	listParkingOptions	extra	data[*].note	the publisher's note on the site
+C	listParkingOptions	extra	data[*].openingHours	the opening hours as a table, null where they are not read
+C	listParkingOptions	extra	data[*].openingState	open, closed or unknown now, a doubt never open
+C	listParkingOptions	extra	data[*].opensAt	when it opens next
+C	listParkingOptions	extra	data[*].openUntil	until when it is open now
+C	listMotorwayParking	extra	data[*].address	the car park's address in parts, as published
+C	listMotorwayParking	extra	data[*].addressText	the address as its source writes it
+C	listMotorwayParking	extra	data[*].capacityDisabled	the spaces for disabled people
+C	listMotorwayParking	extra	data[*].capacityTotal	all spaces
+C	listMotorwayParking	extra	data[*].factsReadAt	when the site's facts were read
+C	listMotorwayParking	extra	data[*].factsUpdatedAt	the publisher's own date of the facts
+C	listMotorwayParking	extra	data[*].fee	whether parking costs, its words and hours
+C	listMotorwayParking	extra	data[*].maxStay	the longest stay
+C	listMotorwayParking	extra	data[*].note	the publisher's note on the site
+C	listMotorwayParking	extra	data[*].openingHours	the opening hours as a table, null where they are not read
+C	listMotorwayParking	extra	data[*].openingState	open, closed or unknown now, a doubt never open
+C	listMotorwayParking	extra	data[*].opensAt	when it opens next
+C	listMotorwayParking	extra	data[*].openUntil	until when it is open now
+C	getPlaceOverview	extra	data.parking.sites[*].address	the car park's address in parts, as published
+C	getPlaceOverview	extra	data.parking.sites[*].addressText	the address as its source writes it
+C	getPlaceOverview	extra	data.parking.sites[*].capacityDisabled	the spaces for disabled people
+C	getPlaceOverview	extra	data.parking.sites[*].capacityTotal	all spaces
+C	getPlaceOverview	extra	data.parking.sites[*].factsReadAt	when the site's facts were read
+C	getPlaceOverview	extra	data.parking.sites[*].factsUpdatedAt	the publisher's own date of the facts
+C	getPlaceOverview	extra	data.parking.sites[*].fee	whether parking costs, its words and hours
+C	getPlaceOverview	extra	data.parking.sites[*].maxStay	the longest stay
+C	getPlaceOverview	extra	data.parking.sites[*].note	the publisher's note on the site
+C	getPlaceOverview	extra	data.parking.sites[*].openingHours	the opening hours as a table, null where they are not read
+C	getPlaceOverview	extra	data.parking.sites[*].openingState	open, closed or unknown now, a doubt never open
+C	getPlaceOverview	extra	data.parking.sites[*].opensAt	when it opens next
+C	getPlaceOverview	extra	data.parking.sites[*].openUntil	until when it is open now
+C	listFuelOptions	extra	data[*].openingHours	the filling station's opening hours as a table
+C	listFuelOptions	extra	data[*].opensAt	when the filling station opens next
+C	listFuelOptions	extra	data[*].openUntil	until when the filling station is open now
+C	getFuelStation	extra	data.openingHours	the filling station's opening hours as a table
+C	getFuelStation	extra	data.opensAt	when the filling station opens next
+C	getFuelStation	extra	data.openUntil	until when the filling station is open now
+C	listNearby	extra	data.osmParkingTotal	how many OSM car parks the radius holds
+C	listPois	extra	data[*].forVehicles	the vehicles a car park is for
+C	listPois	extra	data[*].ruleStatedBy	whether the rule stands in the access tag or in the name
+C	listPois	extra	data[*].whoMayPark	whom a car park is for, null where nothing is stated

@@ -14,6 +14,8 @@ import (
 type CarParksAlongAnswer struct {
 	Road     string
 	CarParks []roads.PlacedCarPark
+	// NotListed is how many car parks the bound per junction left out.
+	NotListed int
 	// Junctions is whether the key may read the junctions' register, so
 	// each car park names its junction.
 	Junctions bool
@@ -34,9 +36,10 @@ func carParkFamilies(reg []access.Terms) []string {
 
 // CarParksAlong answers "where can I park off this motorway" for key as the
 // platform's motorway page lists OpenStreetMap's car parks: at each of the
-// road's junctions the roads.CarParksPerJunction nearest within
-// roads.CarParkJunctionM, open to the public and named for cars, one per
-// parking name within parking.OSMSameSiteM, by junction and name. The
+// road's junctions those within roads.CarParkJunctionM, whoever may park
+// there, at most parking.motorway_per_junction, one per parking name and rule
+// within parking.OSMSameSiteM; by junction, those a visitor's car may use
+// first, each part nearest first. The
 // junctions' points are a filter: their register is credited, and each car
 // park names its junction, only when the key may read it. A road the
 // register does not hold is roads.ErrUnknownRoad.
@@ -55,7 +58,7 @@ func (s *Service) CarParksAlong(ctx context.Context, key access.Record, road str
 		if err != nil {
 			return struct{}{}, nil, err
 		}
-		out.CarParks = roads.FoldCarParks(v)
+		out.CarParks, out.NotListed = roads.FoldCarParks(v), roads.CarParksNotRead(v)
 		if len(out.CarParks) == 0 {
 			return struct{}{}, nil, nil
 		}

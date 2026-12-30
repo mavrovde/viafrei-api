@@ -3,12 +3,14 @@ package httpapi
 import (
 	"cmp"
 	"context"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/germany"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -116,8 +118,56 @@ type PageAlert struct {
 
 // PageFacilities are DB's facility flags and the station's point.
 type PageFacilities struct {
-	Flags    []string  `json:"flags" doc:"The facilities DB's register states the station has."`
-	Location *Position `json:"location" doc:"The station's point; null when the register gives none."`
+	Flags      []string           `json:"flags" enum:"parking,bicycleParking,localPublicTransport,publicFacilities,lockerSystem,taxiRank,travelNecessities,wifi,travelCentre,railwayMission,dbLounge,lostAndFound,carRental" doc:"The facilities DB's register states the station has, as facilities names them."`
+	Facilities []RegisterFacility `json:"facilities" doc:"What the register states of the station's facilities, those it has and those it has not, in a fixed order; one that is missing here is not stated."`
+	// ServicePhone is never a mobile number.
+	ServicePhone    *string        `json:"servicePhone" nullable:"true" doc:"The telephone number of the station's service centre as the register writes it; null when it states none."`
+	MobilityService *string        `json:"mobilityService" nullable:"true" doc:"How help with getting on and off is ordered, in the register's own words (German); null when it states nothing, which is not that there is no help."`
+	Staff           []StationStaff `json:"staff" doc:"The station's staffed services with their hours; empty when the register states none, which is not that there is no staff."`
+	Location        *Position      `json:"location" doc:"The station's point; null when the register gives none."`
+}
+
+// RegisterFacility is whether a station has a facility.
+type RegisterFacility struct {
+	Facility string `json:"facility" enum:"parking,bicycleParking,localPublicTransport,publicFacilities,lockerSystem,taxiRank,travelNecessities,wifi,travelCentre,railwayMission,dbLounge,lostAndFound,carRental" doc:"parking = car park; bicycleParking = bicycle stands; localPublicTransport = buses or trams at the station; publicFacilities = toilets; lockerSystem = luggage lockers; taxiRank = taxi rank; travelNecessities = shop for the journey; wifi = wireless internet; travelCentre = DB travel centre with ticket counters; railwayMission = Bahnhofsmission, help for travellers; dbLounge = DB lounge; lostAndFound = lost property office; carRental = car hire. Open enumeration; leave out an unknown value."`
+	Present  bool   `json:"present" doc:"True when the station has it, false when the register states that it has not."`
+}
+
+// StationStaff is a staffed service of a station.
+type StationStaff struct {
+	Service      string        `json:"service" enum:"information_desk,local_service,mobility_service" doc:"information_desk = the DB information desk; local_service = the station's service staff; mobility_service = help with getting on and off trains. Open enumeration; leave out an unknown value."`
+	OnSite       *bool         `json:"onSite" nullable:"true" doc:"For mobility_service: whether its staff are at the station, or come to it; null when not stated."`
+	MeetingPoint *string       `json:"meetingPoint" nullable:"true" doc:"For mobility_service: where its staff are met, in the register's own words (German); null when not stated."`
+	OpeningState string        `json:"openingState" enum:"open,closed,unknown" doc:"Whether it is staffed now by its hours, the public holidays of the station's Land included; unknown when they do not say, and when the register lists the station no more."`
+	OpenUntil    *time.Time    `json:"openUntil" nullable:"true" doc:"Until when it is staffed; null when it is not now, always is, or the hours do not say."`
+	OpensAt      *time.Time    `json:"opensAt" nullable:"true" doc:"From when it is staffed next; null when it is now or the hours do not say."`
+	OpeningHours *OpeningHours `json:"openingHours" doc:"Its hours; null when none are stated."`
+}
+
+// stationFacilities are the facilities the record states, in the fixed order.
+func stationFacilities(r transit.StationRecord) []RegisterFacility {
+	out := []RegisterFacility{}
+	for _, f := range transit.FacilityFlags {
+		if has := slices.Contains(r.Flags, f); has || slices.Contains(r.Lacks, f) {
+			out = append(out, RegisterFacility{Facility: f, Present: has})
+		}
+	}
+	return out
+}
+
+// stationStaff states the record's staffed services at the instant of the
+// answer.
+func stationStaff(ctx context.Context, r transit.StationRecord, at time.Time) []StationStaff {
+	out := make([]StationStaff, len(r.Service.Staff))
+	for i, v := range r.Service.Staff {
+		out[i] = StationStaff{Service: v.Service, OnSite: v.OnSite, MeetingPoint: v.MeetingPoint, OpeningState: openinghours.Unknown, OpeningHours: openingHours(v.Hours, at)}
+		if r.LastReported == nil {
+			s := v.Hours.StatusAt(at)
+			noteOpening(ctx, v.Service, s)
+			out[i].OpeningState, out[i].OpenUntil, out[i].OpensAt = s.State, utc(s.Until), utc(s.OpensAt)
+		}
+	}
+	return out
 }
 
 // StationPageData is the data of getStationPage.
@@ -164,7 +214,7 @@ func registerStationPage(api huma.API, s *server, op huma.Operation) {
 		}
 		lang, _ := features.LanguageOf(ctx)
 		lang = cmp.Or(lang, "de")
-		data := stationPageData(p, lang)
+		data := stationPageData(ctx, p, lang)
 		data.Whereabouts = w.data
 		return &StationPageOutput{CacheControl: noStore, Body: StationPageEnvelope{Data: data,
 			Meta: PageMeta{DataMeta: w.meta(ctx, s, p.Meta.At),
@@ -189,7 +239,7 @@ func stepFreeRows(ps []transit.StepFreePlatform) []PageStepFreePlatform {
 	return out
 }
 
-func stationPageData(p features.StationPage, lang string) *StationPageData {
+func stationPageData(ctx context.Context, p features.StationPage, lang string) *StationPageData {
 	r := p.Record
 	land := r.Land
 	if l, ok := germany.LandOf(func(l germany.Land) bool { return l.Name == strOr(land) }); ok && lang == "en" {
@@ -247,7 +297,8 @@ func stationPageData(p features.StationPage, lang string) *StationPageData {
 				alerts[i] = PageAlert{Header: a.Header, Lines: nonNil(a.Lines), AtStation: a.AtStation, Until: utc(a.Until), Translation: messageTranslation(a.Translation)}
 			}
 		default:
-			f := &PageFacilities{Flags: nonNil(r.Flags)}
+			f := &PageFacilities{Flags: nonNil(r.Flags), Facilities: stationFacilities(r), ServicePhone: r.Service.Phone,
+				MobilityService: r.Service.Mobility, Staff: stationStaff(ctx, r, p.Meta.At)}
 			if r.At != nil {
 				pos := position(*r.At)
 				f.Location = &pos

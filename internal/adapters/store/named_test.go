@@ -50,6 +50,17 @@ func refusals(sql string) []string {
 	return out
 }
 
+// withoutStationTelephone is sql without the telephone of a station's service
+// centre, which the station's record alone reads: a number of the place, ruled
+// publishable by the data steward on 2026-12-30, given only where its own
+// prefix says that it is no mobile's (contact.Phone).
+func withoutStationTelephone(s stmt, sql string) string {
+	if s.Name != stationRecord.Name && s.Name != closedStation.Name {
+		return sql
+	}
+	return strings.Replace(sql, "s.service_phone, s.mobility_service", "", 1)
+}
+
 // withoutTrafficEvents is sql without the traffic events relation, read
 // whole or around its rule match.
 func withoutTrafficEvents(sql string) string {
@@ -133,7 +144,7 @@ func TestNamedStatementsReadNoRefusedColumn(t *testing.T) {
 	for _, s := range namedList() {
 		t.Run(s.Name, func(t *testing.T) {
 			t.Parallel()
-			if r := refusals(withoutTrafficEvents(s.SQL)); len(r) > 0 {
+			if r := refusals(withoutStationTelephone(s, withoutTrafficEvents(s.SQL))); len(r) > 0 {
 				t.Errorf("%s reads %s", s.Name, strings.Join(r, ", "))
 			}
 			if !strings.HasPrefix(s.Name, "api_") {

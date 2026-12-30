@@ -44,7 +44,11 @@ type StationRecord struct {
 	At             *geo.Point
 	SeenAt         time.Time
 	Family         string
-	Flags          []string
+	// Flags are the facilities the register says the station has, Lacks those
+	// it says it has not (FacilityFlags); one in neither is not stated.
+	Flags, Lacks []string
+	// Service is the register's word on its staff and telephone.
+	Service StationService
 	// OSMDecided is set for a timetable station whose page exists only
 	// because of the OpenStreetMap match (OSMStationsFamily); the register
 	// answers such a row only to families holding the match's family.

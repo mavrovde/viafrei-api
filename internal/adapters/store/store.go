@@ -458,10 +458,11 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		jamChunk:    cfg.DB.LandJamPlaceChunk,
 		jamHist:     jamHistory{ttl: cfg.DB.JamHistoryTTL},
 		reach: Reach{
-			PlaceMaxM: float64(cfg.Roads.SituationsPlaceMaxM),
-			Fuel:      roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},
-			PerAnchor: cfg.Fuel.MotorwayPerAnchor,
-			FuelNear:  cfg.Fuel.NearMax,
+			PlaceMaxM:           float64(cfg.Roads.SituationsPlaceMaxM),
+			Fuel:                roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},
+			PerAnchor:           cfg.Fuel.MotorwayPerAnchor,
+			CarParksPerJunction: cfg.Parking.MotorwayPerJunction,
+			FuelNear:            cfg.Fuel.NearMax,
 			Compare: energy.Comparison{Kwh: float64(cfg.Charging.CompareKwh), VATPercent: cfg.Charging.CompareVATPercent, MaxAge: cfg.Charging.CompareMaxAge, MaxAhead: cfg.Charging.CompareMaxAhead,
 				ACKw: float64(cfg.Charging.CompareACKw), DCKw: float64(cfg.Charging.CompareDCKw)},
 			Related: roads.RelatedReach{BranchM: float64(cfg.Roads.RelatedBranchM), LeavesM: float64(cfg.Roads.RelatedLeavesM),
@@ -489,10 +490,13 @@ type Reach struct {
 	PlaceMaxM float64
 	Fuel      roads.FuelReach
 	PerAnchor int
-	FuelNear  int
-	Compare   energy.Comparison
-	Related   roads.RelatedReach
-	Lasting   catalogue.LastingRule
+	// CarParksPerJunction is how many of OpenStreetMap's car parks are read at
+	// each junction of a motorway (parking.motorway_per_junction).
+	CarParksPerJunction int
+	FuelNear            int
+	Compare             energy.Comparison
+	Related             roads.RelatedReach
+	Lasting             catalogue.LastingRule
 }
 
 // Reach answers the store's read settings.

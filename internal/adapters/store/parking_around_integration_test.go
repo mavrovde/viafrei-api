@@ -4,12 +4,19 @@ package store_test
 
 import (
 	"context"
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
 // aroundAt is a point no fixture row is near.
@@ -61,9 +68,21 @@ func TestParkingAroundReadsTheToolsStatements(t *testing.T) {
 		r.Nearby[0].ExtractDate == nil || *r.Nearby[0].ExtractDate != "2026-10-27" {
 		t.Errorf("nearby %+v", r.Nearby)
 	}
-	// The private and the bicycle car parks are left out.
-	if len(r.CarParks) != 2 || r.CarParks[0].ID != "way/9104" || r.CarParks[1].ID != "way/9107" || r.CarParks[0].DistanceM < 100 {
-		t.Errorf("car parks %+v", r.CarParks)
+	// Those a visitor's car may use, nearest first, then the bicycle stand,
+	// each with its rule and the number of all.
+	var parks []string
+	for _, c := range r.CarParks {
+		parks = append(parks, fmt.Sprintf("%s %v %v %v %v %d", c.ID, c.Rule.Who, c.Rule.Vehicles, c.Rule.StatedBy, c.Rule.Closed, c.InRadius))
+	}
+	if want := []string{"way/9105 [customers private] [] [access] false 4", "way/9104 [public] [] [access] false 4", "way/9107 [] [] [] false 4",
+		"way/9106 [] [bicycle] [name] true 4"}; !slices.Equal(parks, want) || r.CarParks[1].DistanceM < 100 {
+		t.Errorf("car parks %q, want %q", parks, want)
+	}
+	// The count of all does not end with the rows read.
+	few := q
+	few.CarParkFetch = 1
+	if v, err := st.ParkingAround(bounded(t), few); err != nil || len(v.CarParks) != 1 || v.CarParks[0].InRadius != 4 {
+		t.Errorf("one read: %+v %v", v.CarParks, err)
 	}
 	// The bays count the parts inside 300 m; the coach place whose period
 	// has not begun and the feed not checked are left out.
@@ -87,4 +106,164 @@ func TestParkingAroundReadsTheToolsStatements(t *testing.T) {
 		CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 8, Context: true, ContextFamilies: []string{"ctx_now"}}
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	failEach(t, fst, f, "ParkingAround", func(ctx context.Context, s *store.Store) error { _, err := s.ParkingAround(ctx, q); return err })
+}
+
+// TestTheCarParkRuleInSQLIsTheDomains: what the statement reads of a name and
+// an access tag, over names as OpenStreetMap writes them: who may park, with
+// what, and whether a visitor's car is kept out.
+func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
+	cases := []struct{ name, access, want string }{
+		{"Kundenparkplatz", "", "[customers] [] open"},
+		{"Kaufland", "customers", "[customers] [] open"},
+		{"Bahnhof", "", "[] [] open"},
+		{"Hof", "private", "[private] [] closed"},
+		{"Schranke", "NO ", "[not_public] [] closed"},
+		{"Ziel", "private;destination", "[visitors private] [] open"},
+		{"Anwohnerparkplatz", "", "[residents] [] closed"},
+		{"Lehrerparkplatz MPG", "permissive", "[employees] [] closed"},
+		{"Parkplatz Lehrerstraße", "", "[] [] open"},
+		{"Besucher und Mitarbeiter", "", "[visitors employees] [] open"},
+		{"Mitarbeiter", "customers", "[customers employees] [] closed"},
+		{"Behindertenparkplätze", "yes", "[disabled] [] closed"},
+		// a tag that states nothing leaves the name to say it, and keeps nobody out
+		{"Privatparkplatz A", "designated", "[private] [] closed"},
+		{"Privatparkplatz B", "unknown", "[private] [] closed"},
+		{"Privatparkplatz C", "foo", "[private] [] closed"},
+		{"Privatparkplatz D", "permissive;foo", "[public] [] open"},
+		{"Hof E", "private;foo", "[private] [] closed"},
+		{"Hof F", "foo", "[] [] open"},
+		// what the car park is for, not what it is named after
+		{"Privatbrauerei", "", "[] [] open"},
+		{"Privatklinik", "", "[] [] open"},
+		{"Parkplatz Privat-Klinik", "", "[] [] open"},
+		{"Privatschule", "", "[] [] open"},
+		{"Private Schule", "", "[] [] open"},
+		{"Parkplatz EDAG (Privat)", "", "[private] [] closed"},
+		{"Private Parkplätze", "", "[private] [] closed"},
+		{"privater Kirchenparkplatz", "", "[private] [] closed"},
+		{"Privatgrundstück", "", "[private] [] closed"},
+		{"Parkplatz an der Feuerwehr", "", "[] [] open"},
+		{"Parkplatz Feuerwehrhaus", "", "[] [] open"},
+		{"Alte Feuerwehr", "", "[] [] open"},
+		{"Kindergarten / Feuerwehr", "", "[] [] open"},
+		{"Parkplatz Feuerwehr+ Kindergarten", "", "[] [] open"},
+		{"Polizeipräsidium", "", "[] [] open"},
+		{"Parkplatz Polizei-Sportverein", "", "[] [] open"},
+		{"Feuerwehrparkplatz", "", "[emergency_services] [] closed"},
+		{"Polizei - Parkplatz", "", "[emergency_services] [] closed"},
+		{"Freiwillige Feuerwehr Beispiel", "", "[emergency_services] [] closed"},
+		{"Parkplatz der Feuerwehr", "", "[emergency_services] [] closed"},
+		{"Parkplätze für Feuerwehr und Besucher", "", "[visitors emergency_services] [] open"},
+		{"Alarmparkplatz", "", "[emergency_services] [] closed"},
+		{"Nur für Einsatzkräfte", "", "[emergency_services other] [] closed"},
+		{"Mieterparkplatz", "", "[residents] [] closed"},
+		{"Autovermieter", "", "[] [] open"},
+		{"Mitarbeitendenparkplatz", "", "[employees] [] closed"},
+		{"Mitarbeiter:innen", "", "[employees] [] closed"},
+		{"MitarbeiterInnen DRK", "", "[employees] [] closed"},
+		{"Mitarbeiterparplatz", "", "[employees] [] closed"},
+		{"Mitarbeiter-Tiefgarage", "", "[employees] [] closed"},
+		{"Beschäftigte", "", "[employees] [] closed"},
+		{"Schwerbehindertenparkplätze", "", "[disabled] [] closed"},
+		{"Rollstuhlfahrerparkplatz", "", "[disabled] [] closed"},
+		{"Werkstatt für Behinderte", "", "[] [] open"},
+		{"Behindertengerechter Parkplatz", "", "[] [] open"},
+		{"Gästehaus", "", "[] [] open"},
+		{"Besucherbergwerk", "", "[] [] open"},
+		{"Hotelgäste", "", "[visitors] [] open"},
+		{"Kunden-Service", "", "[] [] open"},
+		{"Arztpraxis, nicht für Kunden", "", "[other] [] closed"},
+		{"Schülerparkplatz", "", "[other] [] closed"},
+		{"Studentenwohnheim", "", "[] [] open"},
+		// vehicles
+		{"Fahrrad-Parkplatz", "", "[] [bicycle] closed"},
+		{"Fahrrad Parkhaus", "", "[] [bicycle] closed"},
+		{"Fahrradboxen", "", "[] [bicycle] closed"},
+		{"Fahrradbügel", "", "[] [bicycle] closed"},
+		{"Bike-Parking", "", "[] [bicycle] closed"},
+		{"Am Fahrradparkhaus", "", "[] [] open"},
+		{"Parkplatz Bikepark", "", "[] [] open"},
+		{"Parkplatz am Radweg", "", "[] [] open"},
+		{"Motorradparkplatz", "", "[other] [] closed"},
+		{"Omnibusparkplatz", "", "[] [coach] closed"},
+		{"Bus", "", "[] [coach] closed"},
+		{"Busplatz", "", "[] [coach] closed"},
+		{"Globus Parkplatz", "", "[] [] open"},
+		{"Busbahnhof", "", "[] [] open"},
+		{"Feuerwehrmuseum", "", "[] [] open"},
+		{"Reserviert", "", "[other] [] closed"},
+		{"Privatparkplatz Tennisclub", "customers", "[customers] [] open"},
+		{"Privatparkplatz", "", "[private] [] closed"},
+		{"LKW Parkplatz Industriestraße", "yes", "[public] [lorry] closed"},
+		{"Pkw und Busparkplatz", "yes", "[public] [car coach] open"},
+		{"Wilhelma Busparkplatz", "bus", "[] [coach] closed"},
+		{"Elterntaxi-Haltestelle", "", "[] [] open"},
+		{"Taxi", "", "[] [taxi] closed"},
+		{"Carsharing", "yes", "[public] [shared_car] closed"},
+		{"Wohnmobilstellplatz", "", "[] [motorhome] closed"},
+		{"Fahrradparkhaus", "", "[] [bicycle] closed"},
+		{"Fahrrad Hahne", "customers", "[customers] [] open"},
+		{"Dienstfahrzeuge", "", "[] [service_vehicle] closed"},
+		{"Bau", "motorcar", "[] [car] open"},
+	}
+	var rows []string
+	for i, c := range cases {
+		rows = append(rows, fmt.Sprintf("('way', %d, '%s', 'x', 'amenity', 'parking', st_setsrid(st_makepoint(-19.5, 74.5 + %d * 0.00005), 4326)::geography, 'osm', '2026-10-27', nullif('%s', ''))", 9200+i, c.name, i, c.access))
+	}
+	rows = append(rows, `('node', 9299, 'Hotel Privat', 'x', 'tourism', 'hotel', st_setsrid(st_makepoint(-19.5, 74.5), 4326)::geography, 'osm', '2026-10-27', 'private')`)
+	st, pdb := private(t, `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, access) values `+strings.Join(rows, ", "))
+	r, err := st.ParkingAround(bounded(t), parking.AroundQuery{At: aroundAt, Now: time.Now(), OSMFamilies: []string{parking.OSMFamily}, CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 100})
+	if err != nil || len(r.CarParks) != len(cases) {
+		t.Fatalf("%d read: %v", len(r.CarParks), err)
+	}
+	got, closed := map[string]string{}, false
+	for _, c := range r.CarParks {
+		part := "open"
+		if c.Rule.Closed {
+			part, closed = "closed", true
+		} else if closed {
+			t.Errorf("%s stands after one a visitor may not use", *c.Name)
+		}
+		got[*c.Name] = fmt.Sprintf("%v %v %s", c.Rule.Who, c.Rule.Vehicles, part)
+	}
+	for _, c := range cases {
+		if got[c.name] != c.want {
+			t.Errorf("%s (%s): %s, want %s", c.name, c.access, got[c.name], c.want)
+		}
+	}
+	// No name a rule reads is without the stem the statement asks first.
+	conn, err := pgx.Connect(bounded(t), pdb.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	for i, r := range parking.OSMNameRules {
+		var missed, matched int
+		if err := conn.QueryRow(bounded(t), `select count(*) filter (where name !~* $2), count(*) from public.osm_pois where name ~* $1`, r.Pattern, r.Stem).Scan(&missed, &matched); err != nil || missed > 0 || matched == 0 {
+			t.Errorf("rule %d: %d names, %d without its stem, %v", i+1, matched, missed, err)
+		}
+	}
+	// The search of places by name and a place picked by its id state the
+	// same rule, and none for a place of another kind.
+	var pois []places.Poi
+	for len(pois) <= len(cases) {
+		page, err := st.Pois(bounded(t), places.PoiQuery{Name: "x", At: &aroundAt, RadiusM: 1000, Limit: 20, Offset: len(pois)}, []string{parking.OSMFamily})
+		if err != nil || len(page) == 0 {
+			t.Fatalf("%d places: %v", len(pois), err)
+		}
+		pois = append(pois, page[:min(len(page), 20)]...)
+	}
+	for _, p := range pois {
+		picked, err := st.Poi(bounded(t), p.Key, []string{parking.OSMFamily})
+		if err != nil || !reflect.DeepEqual(picked.Rule, p.Rule) || (p.Rule == nil) != (*p.Name == "Hotel Privat") {
+			t.Fatalf("%s: %+v, picked %+v, %v", *p.Name, p.Rule, picked.Rule, err)
+		}
+		if p.Rule == nil {
+			continue
+		}
+		part := map[bool]string{false: "open", true: "closed"}[p.Rule.Closed]
+		if rule := fmt.Sprintf("%v %v %s", p.Rule.Who, p.Rule.Vehicles, part); rule != got[*p.Name] {
+			t.Errorf("%s: the search says %s, the car parks %s", *p.Name, rule, got[*p.Name])
+		}
+	}
 }

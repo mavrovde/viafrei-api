@@ -1962,21 +1962,6 @@ cross join lateral (` + site + `) b`
        order by k.amenity, k.metres, k.name
     ) x
    order by s.ord, x.metres, x.amenity`
-	legacyReads["api_parking_osm_near"] = `  select o.osm_type || '/' || o.osm_id::text as id, o.name, o.operator, o.street, o.house_number, o.postcode, o.place,
-         ST_Y(o.geom::geometry) as lat, ST_X(o.geom::geometry) as lon,
-         o.extract_date::text as extract_date,
-         ST_Distance(o.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) as distance_m
-  from osm_pois o
-  where o.closed_at is null
-    and o.category = 'amenity'
-    and o.category_value = 'parking'
-    and ($4::text is null or o.name ~* $4::text)
-    and o.name !~* $6::text
-    and o.source_id = any($7::text[])
-    and (cardinality(array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')) = 0 or not (array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '') <@ array['private', 'no', 'customers', 'permit', 'residents', 'delivery', 'agricultural', 'forestry', 'military', 'emergency', 'employees', 'staff']::text[]))
-    and ST_DWithin(o.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
-  order by distance_m asc, o.id asc
-  limit $5`
 	// The platform's text, with the publisher's own date the API reads beside it.
 	legacyReads["api_parking_road_context"] = `  select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
          st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged, x.provider_updated_at,
@@ -3253,7 +3238,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
 	// ($2), it gates such a station on the match's family too: the page
 	// exists only because of the match, so a key not permitted it has none.
 	//nolint:misspell // the platform's names spell it so (has_travel_center, city center)
-	legacyReads["api_station_record"] = `select m.station_no, m.name, m.eva_no, m.eva_nos, m.ds100, m.ifopt, m.slug, m.street, m.zipcode, m.city, m.federal_state, m.municipality_code, m.category::int, m.stepless_access, contract_stop_place_of(m.ifopt), m.lat, m.lon, m.last_seen_at, m.source_id, (m.source_id = 'delfi_static' and m.ifopt is not null and exists (select 1 from station_metro_osm d where d.dhid = m.ifopt and d.decisive)), array_remove(array[case when m.has_parking then 'parking' end, case when m.has_bicycle_parking then 'bicycleParking' end, case when m.has_local_public_transport then 'localPublicTransport' end, case when m.has_public_facilities then 'publicFacilities' end, case when m.has_locker_system then 'lockerSystem' end, case when m.has_taxi_rank then 'taxiRank' end, case when m.has_travel_necessities then 'travelNecessities' end, case when m.has_wifi then 'wifi' end, case when m.has_travel_center then 'travelCentre' end, case when m.has_railway_mission then 'railwayMission' end, case when m.has_db_lounge then 'dbLounge' end, case when m.has_lost_and_found then 'lostAndFound' end, case when m.has_car_rental then 'carRental' end], null) from (
+	legacyReads["api_station_record"] = `select m.station_no, m.name, m.eva_no, m.eva_nos, m.ds100, m.ifopt, m.slug, m.street, m.zipcode, m.city, m.federal_state, m.municipality_code, m.category::int, m.stepless_access, contract_stop_place_of(m.ifopt), m.lat, m.lon, m.last_seen_at, m.source_id, (m.source_id = 'delfi_static' and m.ifopt is not null and exists (select 1 from station_metro_osm d where d.dhid = m.ifopt and d.decisive)), array_remove(array[case when m.has_parking then 'parking' end, case when m.has_bicycle_parking then 'bicycleParking' end, case when m.has_local_public_transport then 'localPublicTransport' end, case when m.has_public_facilities then 'publicFacilities' end, case when m.has_locker_system then 'lockerSystem' end, case when m.has_taxi_rank then 'taxiRank' end, case when m.has_travel_necessities then 'travelNecessities' end, case when m.has_wifi then 'wifi' end, case when m.has_travel_center then 'travelCentre' end, case when m.has_railway_mission then 'railwayMission' end, case when m.has_db_lounge then 'dbLounge' end, case when m.has_lost_and_found then 'lostAndFound' end, case when m.has_car_rental then 'carRental' end], null), array_remove(array[case when not m.has_parking then 'parking' end, case when not m.has_bicycle_parking then 'bicycleParking' end, case when not m.has_local_public_transport then 'localPublicTransport' end, case when not m.has_public_facilities then 'publicFacilities' end, case when not m.has_locker_system then 'lockerSystem' end, case when not m.has_taxi_rank then 'taxiRank' end, case when not m.has_travel_necessities then 'travelNecessities' end, case when not m.has_wifi then 'wifi' end, case when not m.has_travel_center then 'travelCentre' end, case when not m.has_railway_mission then 'railwayMission' end, case when not m.has_db_lounge then 'dbLounge' end, case when not m.has_lost_and_found then 'lostAndFound' end, case when not m.has_car_rental then 'carRental' end], null), m.service_phone, m.mobility_service, m.mobility_staff, m.db_information, m.local_service_staff from (
   select s.station_no, s.slug, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, s.category, s.federal_state,
          s.municipality_code, s.street, s.zipcode, s.city,
          st_y(s.geom::geometry) as lat, st_x(s.geom::geometry) as lon,
@@ -3855,6 +3840,11 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
 // legacyPoiKey is, for the view's place of interest p, the platform's own
 // id of the same record (its open row), the id the view never had.
 var legacyPoiKey = `(select o.id from public.osm_pois o where ` + poiRef("o") + ` = p.poi_id and o.closed_at is null limit 1)`
+
+// legacyPoiRule joins to the view's place of interest p the columns a car
+// park's rule is read from (osmRuleOf), of the same record's open row (u).
+var legacyPoiRule = `left join lateral (select q.* from (select ` + poiRef("p") + `, ` + osmRuleOf + ` from public.osm_pois p where p.closed_at is null) q(ref, access, names, closed)
+                   where q.ref = p.poi_id limit 1) u on true`
 
 // webcamsCorridorSQL is the platform's hhCamerasCorridorSql over relation,
 // as it states it.

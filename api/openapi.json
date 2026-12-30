@@ -9446,6 +9446,71 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open station closes, by its published hours, their exceptions and the public holidays of its Land; null when openingState is not open or is another than the hours state (sort=price), it never closes, or the hours do not say what holds then.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The station's published opening hours; null when it publishes none.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "openingHoursAsOf": {
             "description": "When the station's published opening hours were last read from the provider. Null when never: then the station has no published hours and no claim of being open around the clock is made.",
             "format": "date-time",
@@ -9465,6 +9530,14 @@
           "openingState": {
             "description": "open, closed or unknown at the answer's instant (open_at's, when asked), read from the published opening hours, their published exceptions and the public holidays of its Land: unknown when there are none, they do not say what holds that day or they cannot be read. Under sort=price, the state the station reported, as the platform's cheapest-fuel search states it. Open enumeration.",
             "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed station opens next, by the same hours; null when openingState is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "prices": {
             "description": "The newest price per grade the station reported, by grade; empty when it reported none, and for a key with the scope site when openingState is closed (the site shows a closed station no price). Under sort=price, the asked grade's only.",
@@ -9497,7 +9570,10 @@
           "prices",
           "sourceFamily",
           "address",
-          "slug"
+          "slug",
+          "openUntil",
+          "opensAt",
+          "openingHours"
         ],
         "type": "object"
       },
@@ -9535,9 +9611,82 @@
                   "null"
                 ]
               },
+              "openUntil": {
+                "description": "When an open station closes, by its published hours, their exceptions and the public holidays of its Land; null when openingState is not open or is another than the hours state (sort=price), it never closes, or the hours do not say what holds then.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openingHours": {
+                "additionalProperties": false,
+                "description": "The station's published opening hours; null when it publishes none.",
+                "properties": {
+                  "alwaysOpen": {
+                    "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "exceptions": {
+                    "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                    "items": {
+                      "$ref": "#/components/schemas/OpeningException"
+                    },
+                    "type": "array"
+                  },
+                  "publicHolidays": {
+                    "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                    "enum": [
+                      "stated",
+                      "closed",
+                      "not_stated"
+                    ],
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "times": {
+                    "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                    "items": {
+                      "$ref": "#/components/schemas/OpeningTimes"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "alwaysOpen",
+                  "times",
+                  "publicHolidays",
+                  "exceptions",
+                  "text"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
               "openingState": {
                 "description": "open, closed or unknown now, read from the published opening hours, their published exceptions and the public holidays of its Land: unknown when there are none, they do not say what holds that day or they cannot be read, and while meta.page.lastReportedAt is set. Open enumeration.",
                 "type": "string"
+              },
+              "opensAt": {
+                "description": "When a closed station opens next, by the same hours; null when openingState is not closed or the hours do not say.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "prices": {
                 "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty while meta.page.lastReportedAt is set. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
@@ -9567,7 +9716,10 @@
               "aroundTheClock",
               "prices",
               "sourceFamily",
-              "slug"
+              "slug",
+              "openUntil",
+              "opensAt",
+              "openingHours"
             ],
             "type": [
               "object",
@@ -12865,6 +13017,27 @@
               "null"
             ]
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "houseNumber": {
             "type": [
               "string",
@@ -12936,9 +13109,47 @@
           "name": {
             "type": "string"
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "street": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           }
@@ -12951,7 +13162,10 @@
           "location",
           "distanceM",
           "extractDate",
-          "junction"
+          "junction",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
         ],
         "type": "object"
       },
@@ -12959,11 +13173,16 @@
         "additionalProperties": false,
         "properties": {
           "carParks": {
-            "description": "By the road's junction order, then name in German order.",
+            "description": "By the road's junction order; at a junction those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first.",
             "items": {
               "$ref": "#/components/schemas/MotorwayCarPark"
             },
             "type": "array"
+          },
+          "notListed": {
+            "description": "How many car parks within 1 km of the junctions are left out by the bound per junction (parking.motorway_per_junction).",
+            "format": "int64",
+            "type": "integer"
           },
           "road": {
             "description": "The motorway, as the register names it.",
@@ -12972,7 +13191,8 @@
         },
         "required": [
           "road",
-          "carParks"
+          "carParks",
+          "notListed"
         ],
         "type": "object"
       },
@@ -14509,9 +14729,82 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open station closes, by its published hours, their exceptions and the public holidays of its Land; null when openingState is not open or is another than the hours state (sort=price), it never closes, or the hours do not say what holds then.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The station's published opening hours; null when it publishes none.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "openingState": {
             "description": "open, closed or unknown now, read from the published opening hours, as getFuelStation states it: unknown when there are none, they do not say what holds that day or they cannot be read. Open enumeration.",
             "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed station opens next, by the same hours; null when openingState is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "prices": {
             "description": "Per grade, the newest price it reported in the held window (72 hours, or fuel.price_fresh when longer), by grade; current marks one inside fuel.price_fresh, an older one is the last known price. Empty when none was reported in it.",
@@ -14556,7 +14849,10 @@
           "reportedClosed",
           "current",
           "prices",
-          "sourceFamily"
+          "sourceFamily",
+          "openUntil",
+          "opensAt",
+          "openingHours"
         ],
         "type": "object"
       },
@@ -16905,11 +17201,16 @@
             "type": "array"
           },
           "osmParking": {
-            "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, nearest first, same-named ones as one, three at most; with parking, when the key may read OpenStreetMap.",
+            "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, whoever may park there (whoMayPark): those a visitor's car may use first, then the others, each part nearest first, same-named ones of one rule as one, three at most (listParkingOptions pages the rest); with parking, when the key may read OpenStreetMap.",
             "items": {
               "$ref": "#/components/schemas/OSMCarPark"
             },
             "type": "array"
+          },
+          "osmParkingTotal": {
+            "description": "The car parks OpenStreetMap maps within the radius, before any are taken as one; with osmParking.",
+            "format": "int64",
+            "type": "integer"
           },
           "parking": {
             "description": "Parking sites, nearest first, three at most.",
@@ -18320,6 +18621,27 @@
             "format": "int64",
             "type": "integer"
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "houseNo": {
             "type": [
               "string",
@@ -18345,6 +18667,20 @@
               "null"
             ]
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "street": {
             "type": [
               "string",
@@ -18354,6 +18690,30 @@
           "town": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -18373,7 +18733,43 @@
           "zip",
           "town",
           "location",
-          "distanceM"
+          "distanceM",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
+        ],
+        "type": "object"
+      },
+      "OSMCarParksPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "True when more items lie within the radius than were returned.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "The limit applied.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "nextCursor": {
+            "description": "The cursor of the next page; null on the last.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "The car parks OpenStreetMap maps within the radius, for every group and vehicle, before same-named ones are listed as one and those that are a listed site are left out.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "nextCursor",
+          "limit",
+          "hasMore"
         ],
         "type": "object"
       },
@@ -18461,6 +18857,87 @@
           "ownAddress",
           "location",
           "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "OpeningException": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "When it begins; null when the exception could not be read: the opening state is then unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "True when it is open then, false when it is closed, null when that could not be read.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "The exception in the publisher's own words, mostly German; null when they hold a mobile number or an e-mail address.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "When it ends; null with from.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "open",
+          "text"
+        ],
+        "type": "object"
+      },
+      "OpeningTimes": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "HH:MM, Berlin time.",
+            "type": "string"
+          },
+          "publicHolidays": {
+            "description": "True when these hours hold on public holidays.",
+            "type": "boolean"
+          },
+          "to": {
+            "description": "HH:MM, Berlin time; 24:00 is the end of the day, and a time no later than from is on the next day.",
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekdays",
+          "publicHolidays",
+          "from",
+          "to"
         ],
         "type": "object"
       },
@@ -18726,9 +19203,31 @@
       "PageFacilities": {
         "additionalProperties": false,
         "properties": {
-          "flags": {
-            "description": "The facilities DB's register states the station has.",
+          "facilities": {
+            "description": "What the register states of the station's facilities, those it has and those it has not, in a fixed order; one that is missing here is not stated.",
             "items": {
+              "$ref": "#/components/schemas/RegisterFacility"
+            },
+            "type": "array"
+          },
+          "flags": {
+            "description": "The facilities DB's register states the station has, as facilities names them.",
+            "items": {
+              "enum": [
+                "parking",
+                "bicycleParking",
+                "localPublicTransport",
+                "publicFacilities",
+                "lockerSystem",
+                "taxiRank",
+                "travelNecessities",
+                "wifi",
+                "travelCentre",
+                "railwayMission",
+                "dbLounge",
+                "lostAndFound",
+                "carRental"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -18760,10 +19259,35 @@
               "object",
               "null"
             ]
+          },
+          "mobilityService": {
+            "description": "How help with getting on and off is ordered, in the register's own words (German); null when it states nothing, which is not that there is no help.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "servicePhone": {
+            "description": "The telephone number of the station's service centre as the register writes it; null when it states none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "staff": {
+            "description": "The station's staffed services with their hours; empty when the register states none, which is not that there is no staff.",
+            "items": {
+              "$ref": "#/components/schemas/StationStaff"
+            },
+            "type": "array"
           }
         },
         "required": [
           "flags",
+          "facilities",
+          "servicePhone",
+          "mobilityService",
+          "staff",
           "location"
         ],
         "type": "object"
@@ -19855,6 +20379,57 @@
       "ParkingListing": {
         "additionalProperties": false,
         "properties": {
+          "address": {
+            "additionalProperties": false,
+            "description": "The site's published address in its parts; null when none is published in parts.",
+            "properties": {
+              "number": {
+                "description": "The house number; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "place": {
+                "description": "The town; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "postcode": {
+                "description": "The postcode; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "street": {
+                "description": "The street; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "street",
+              "number",
+              "postcode",
+              "place"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "addressText": {
+            "description": "The site's address or a description of where it lies, as one text, where the publisher writes it so; else null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "alsoSourceFamilies": {
             "description": "The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale.",
             "items": {
@@ -19865,6 +20440,22 @@
           "amenities": {
             "$ref": "#/components/schemas/ParkingAmenities",
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
+          },
+          "capacityDisabled": {
+            "description": "The bays for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "All spaces of the site by its publisher's static data, not a live count; null when it is not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "capacityTruck": {
             "description": "The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0.",
@@ -19879,6 +20470,58 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "factsReadAt": {
+            "description": "When that record was last read from the publisher.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factsUpdatedAt": {
+            "description": "When the publisher last changed its record of the site (its name, hours, fee, address and spaces); null when it does not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What parking costs, as published; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours"
+            ],
+            "type": [
+              "object",
               "null"
             ]
           },
@@ -19905,6 +20548,37 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed, as published; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
             "type": [
               "string",
@@ -19924,6 +20598,13 @@
           "nearestCharging": {
             "$ref": "#/components/schemas/NearestCharging",
             "description": "With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."
+          },
+          "note": {
+            "description": "The publisher's note on the site in its own words, mostly German; null when there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "occupancy": {
             "additionalProperties": false,
@@ -19994,6 +20675,88 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open site closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The site's published opening hours; null when it publishes none.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the site is open now by its published hours: unknown when it publishes none, when they do not say what holds today, or when they cannot be read. It is not the occupancy's state.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed site opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "operator": {
             "type": [
               "string",
@@ -20030,7 +20793,20 @@
           "nearbyAmenities",
           "alsoSourceFamilies",
           "road",
-          "capacityTruck"
+          "capacityTruck",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "fee",
+          "maxStay",
+          "note",
+          "address",
+          "addressText",
+          "capacityTotal",
+          "capacityDisabled",
+          "factsUpdatedAt",
+          "factsReadAt"
         ],
         "type": "object"
       },
@@ -20045,7 +20821,7 @@
                 "description": "With include=disabled_bays: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, with the counts of every one in that radius, as listParkingBays answers kind=disabled; their families are credited in meta.attribution when one is listed; absent when not asked. A bay is not a car park: never one of the list's sites."
               },
               "osmCarParks": {
-                "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed.",
+                "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, whoever may park there (whoMayPark): those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first; same-named ones of one rule as one; at most the limit, the rest by osmPage; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed.",
                 "items": {
                   "$ref": "#/components/schemas/OSMCarPark"
                 },
@@ -20061,6 +20837,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "osmPage": {
+                "$ref": "#/components/schemas/OSMCarParksPage",
+                "description": "The page osmCarParks is; the next one is asked with osm_cursor and otherwise the same question. Its total counts the car parks before same-named ones are joined and the listed sites are taken out, so all pages together may list fewer. Absent when osmCarParks is null."
               },
               "roadContext": {
                 "description": "The city's coach places within 2 km and on-street bay rules within 300 m, and, where a source brings them, motorhome places (within roads.context_motorhome_radius_m) and bicycle stands (within roads.context_other_radius_m) unless the source states a radius; three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities.",
@@ -20264,6 +21044,57 @@
       "ParkingSite": {
         "additionalProperties": false,
         "properties": {
+          "address": {
+            "additionalProperties": false,
+            "description": "The site's published address in its parts; null when none is published in parts.",
+            "properties": {
+              "number": {
+                "description": "The house number; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "place": {
+                "description": "The town; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "postcode": {
+                "description": "The postcode; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "street": {
+                "description": "The street; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "street",
+              "number",
+              "postcode",
+              "place"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "addressText": {
+            "description": "The site's address or a description of where it lies, as one text, where the publisher writes it so; else null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "alsoSourceFamilies": {
             "description": "The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale.",
             "items": {
@@ -20274,6 +21105,22 @@
           "amenities": {
             "$ref": "#/components/schemas/ParkingAmenities",
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
+          },
+          "capacityDisabled": {
+            "description": "The bays for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "All spaces of the site by its publisher's static data, not a live count; null when it is not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "capacityTruck": {
             "description": "The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0.",
@@ -20287,6 +21134,58 @@
             "description": "Distance from the asked position, in metres.",
             "format": "int64",
             "type": "integer"
+          },
+          "factsReadAt": {
+            "description": "When that record was last read from the publisher.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factsUpdatedAt": {
+            "description": "When the publisher last changed its record of the site (its name, hours, fee, address and spaces); null when it does not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What parking costs, as published; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "forecast": {
             "$ref": "#/components/schemas/ParkingForecast",
@@ -20311,6 +21210,37 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed, as published; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
             "type": [
               "string",
@@ -20330,6 +21260,13 @@
           "nearestCharging": {
             "$ref": "#/components/schemas/NearestCharging",
             "description": "With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."
+          },
+          "note": {
+            "description": "The publisher's note on the site in its own words, mostly German; null when there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "occupancy": {
             "additionalProperties": false,
@@ -20400,6 +21337,88 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open site closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The site's published opening hours; null when it publishes none.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the site is open now by its published hours: unknown when it publishes none, when they do not say what holds today, or when they cannot be read. It is not the occupancy's state.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed site opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "operator": {
             "type": [
               "string",
@@ -20436,7 +21455,20 @@
           "nearbyAmenities",
           "alsoSourceFamilies",
           "road",
-          "capacityTruck"
+          "capacityTruck",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "fee",
+          "maxStay",
+          "note",
+          "address",
+          "addressText",
+          "capacityTotal",
+          "capacityDisabled",
+          "factsUpdatedAt",
+          "factsReadAt"
         ],
         "type": "object"
       },
@@ -21411,6 +22443,27 @@
               "null"
             ]
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "id": {
             "description": "The place of interest's stable id, the key a client links it by (poi:\u003cid\u003e), as the platform's place search keys it.",
             "format": "int64",
@@ -21462,6 +22515,20 @@
               "null"
             ]
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -21469,6 +22536,30 @@
             "description": "The street; null when not mapped.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           }
@@ -21487,7 +22578,10 @@
           "location",
           "distanceM",
           "dataAsOf",
-          "sourceFamily"
+          "sourceFamily",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
         ],
         "type": "object"
       },
@@ -21677,6 +22771,27 @@
               "null"
             ]
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "id": {
             "description": "The place of interest's stable id, the key a client links it by (poi:\u003cid\u003e), as the platform's place search keys it.",
             "format": "int64",
@@ -21728,6 +22843,20 @@
               "null"
             ]
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -21742,6 +22871,30 @@
             "description": "The town the place lies in, as the site labels a picked place: the town it maps (place), else the nearest Gemeinde within 15 km; null when neither names one.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           }
@@ -21761,7 +22914,10 @@
           "location",
           "distanceM",
           "dataAsOf",
-          "sourceFamily"
+          "sourceFamily",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
         ],
         "type": "object"
       },
@@ -22296,6 +23452,39 @@
         "required": [
           "source",
           "subject"
+        ],
+        "type": "object"
+      },
+      "RegisterFacility": {
+        "additionalProperties": false,
+        "properties": {
+          "facility": {
+            "description": "parking = car park; bicycleParking = bicycle stands; localPublicTransport = buses or trams at the station; publicFacilities = toilets; lockerSystem = luggage lockers; taxiRank = taxi rank; travelNecessities = shop for the journey; wifi = wireless internet; travelCentre = DB travel centre with ticket counters; railwayMission = Bahnhofsmission, help for travellers; dbLounge = DB lounge; lostAndFound = lost property office; carRental = car hire. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "parking",
+              "bicycleParking",
+              "localPublicTransport",
+              "publicFacilities",
+              "lockerSystem",
+              "taxiRank",
+              "travelNecessities",
+              "wifi",
+              "travelCentre",
+              "railwayMission",
+              "dbLounge",
+              "lostAndFound",
+              "carRental"
+            ],
+            "type": "string"
+          },
+          "present": {
+            "description": "True when the station has it, false when the register states that it has not.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "facility",
+          "present"
         ],
         "type": "object"
       },
@@ -28210,6 +29399,126 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "StationStaff": {
+        "additionalProperties": false,
+        "properties": {
+          "meetingPoint": {
+            "description": "For mobility_service: where its staff are met, in the register's own words (German); null when not stated.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "onSite": {
+            "description": "For mobility_service: whether its staff are at the station, or come to it; null when not stated.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "openUntil": {
+            "description": "Until when it is staffed; null when it is not now, always is, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "Its hours; null when none are stated.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether it is staffed now by its hours, the public holidays of the station's Land included; unknown when they do not say, and when the register lists the station no more.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "From when it is staffed next; null when it is now or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "information_desk = the DB information desk; local_service = the station's service staff; mobility_service = help with getting on and off trains. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "information_desk",
+              "local_service",
+              "mobility_service"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "onSite",
+          "meetingPoint",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours"
         ],
         "type": "object"
       },
@@ -35221,7 +36530,7 @@
                           "distanceM": 100,
                           "openingState": "open",
                           "openingObservedAt": "2026-03-30T00:00:00Z",
-                          "openingHoursAsOf": null,
+                          "openingHoursAsOf": "2026-03-29T00:00:00Z",
                           "prices": [
                             {
                               "fuel": "e10",
@@ -35233,7 +36542,45 @@
                           ],
                           "sourceFamily": "tankerkoenig_gamma",
                           "address": null,
-                          "slug": null
+                          "slug": null,
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": {
+                            "alwaysOpen": false,
+                            "times": [
+                              {
+                                "weekdays": [
+                                  "monday",
+                                  "tuesday",
+                                  "wednesday",
+                                  "thursday",
+                                  "friday",
+                                  "saturday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "06:00",
+                                "to": "22:00"
+                              },
+                              {
+                                "weekdays": [
+                                  "sunday"
+                                ],
+                                "publicHolidays": true,
+                                "from": "08:00",
+                                "to": "20:00"
+                              }
+                            ],
+                            "publicHolidays": "stated",
+                            "exceptions": [
+                              {
+                                "from": "2026-04-03T08:00:00Z",
+                                "to": "2026-04-03T12:00:00Z",
+                                "open": true,
+                                "text": "03.04.2026, 10:00:00 - 03.04.2026, 14:00:00: geöffnet"
+                              }
+                            ],
+                            "text": "Mo-Sa 06:00-22:00; Sonntag, Feiertag 08:00-20:00"
+                          }
                         }
                       ],
                       "osmWithoutPrice": [],
@@ -35354,7 +36701,10 @@
                             "postcode": null,
                             "place": "Ditmoau"
                           },
-                          "slug": null
+                          "slug": null,
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": null
                         }
                       ],
                       "osmWithoutPrice": [],
@@ -35686,7 +37036,7 @@
                           "lat": 49.169409,
                           "lon": 7.808793
                         },
-                        "openingState": "unknown",
+                        "openingState": "closed",
                         "aroundTheClock": false,
                         "prices": [
                           {
@@ -35712,7 +37062,45 @@
                           }
                         ],
                         "sourceFamily": "tankerkoenig_gamma",
-                        "slug": null
+                        "slug": null,
+                        "openUntil": null,
+                        "opensAt": "2026-03-30T04:00:00Z",
+                        "openingHours": {
+                          "alwaysOpen": false,
+                          "times": [
+                            {
+                              "weekdays": [
+                                "monday",
+                                "tuesday",
+                                "wednesday",
+                                "thursday",
+                                "friday",
+                                "saturday"
+                              ],
+                              "publicHolidays": false,
+                              "from": "06:00",
+                              "to": "22:00"
+                            },
+                            {
+                              "weekdays": [
+                                "sunday"
+                              ],
+                              "publicHolidays": true,
+                              "from": "08:00",
+                              "to": "20:00"
+                            }
+                          ],
+                          "publicHolidays": "stated",
+                          "exceptions": [
+                            {
+                              "from": "2026-04-03T08:00:00Z",
+                              "to": "2026-04-03T12:00:00Z",
+                              "open": true,
+                              "text": "03.04.2026, 10:00:00 - 03.04.2026, 14:00:00: geöffnet"
+                            }
+                          ],
+                          "text": "Mo-Sa 06:00-22:00; Sonntag, Feiertag 08:00-20:00"
+                        }
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -37369,7 +38757,7 @@
                             "key": "rest_area",
                             "count": 3,
                             "sourceFamily": "park_alpha",
-                            "spaces": null,
+                            "spaces": 240,
                             "onMotorways": null
                           }
                         ],
@@ -45193,7 +46581,7 @@
     },
     "/v1/motorways/{road}/car-parks": {
       "get": {
-        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes the 3 nearest within 1 km that are named, not named for one group of users only (residents, staff, lorries, bicycles and the like) and open to the public by their access tags; two of one parking name within 150 m are one, the one read first (by the junctions' location codes, then distance). The page also drops a car park that is one of the parking sites it shows beside them (one within 75 m of such a site, or within 200 m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
+        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes those within 1 km, whoever may park there: whoMayPark and forVehicles say it where OpenStreetMap or the car park's name does. Two of one parking name and one rule within 150 m are one, the one read first (by the junctions' location codes, then as listed). The page also drops a car park that is one of the parking sites it shows beside them (one within 75 m of such a site, or within 200 m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
         "operationId": "listMotorwayCarParks",
         "parameters": [
           {
@@ -45280,9 +46668,13 @@
                               "state": null,
                               "lat": 50.840925,
                               "lon": 12.273215
-                            }
+                            },
+                            "whoMayPark": null,
+                            "forVehicles": null,
+                            "ruleStatedBy": null
                           }
-                        ]
+                        ],
+                        "notListed": 0
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -47839,7 +49231,10 @@
                             "reportedClosed": false,
                             "current": false,
                             "prices": [],
-                            "sourceFamily": "tankerkoenig_gamma"
+                            "sourceFamily": "tankerkoenig_gamma",
+                            "openUntil": null,
+                            "opensAt": null,
+                            "openingHours": null
                           }
                         ]
                       },
@@ -48266,7 +49661,55 @@
                           "nearbyAmenities": [],
                           "alsoSourceFamilies": [],
                           "road": "A101",
-                          "capacityTruck": null
+                          "capacityTruck": null,
+                          "openingState": "closed",
+                          "openUntil": null,
+                          "opensAt": "2026-03-30T04:00:00Z",
+                          "openingHours": {
+                            "alwaysOpen": false,
+                            "times": [
+                              {
+                                "weekdays": [
+                                  "monday",
+                                  "tuesday",
+                                  "wednesday",
+                                  "thursday",
+                                  "friday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "06:00",
+                                "to": "22:00"
+                              },
+                              {
+                                "weekdays": [
+                                  "saturday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "08:00",
+                                "to": "20:00"
+                              }
+                            ],
+                            "publicHolidays": "closed",
+                            "exceptions": [],
+                            "text": "Mo-Fr 06:00-22:00; Sa 08:00-20:00; PH off"
+                          },
+                          "fee": {
+                            "charged": true,
+                            "text": "2 EUR",
+                            "hours": null
+                          },
+                          "maxStay": {
+                            "minutes": 780,
+                            "unlimited": false,
+                            "text": "13:00"
+                          },
+                          "note": null,
+                          "address": null,
+                          "addressText": "Marktweg 1, 10001 Kansilkamp",
+                          "capacityTotal": 120,
+                          "capacityDisabled": 4,
+                          "factsUpdatedAt": "2026-03-29T00:00:00Z",
+                          "factsReadAt": "2026-03-29T00:00:00Z"
                         }
                       ],
                       "meta": {
@@ -53552,6 +54995,17 @@
             }
           },
           {
+            "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
+            "explode": false,
+            "in": "query",
+            "name": "osm_cursor",
+            "schema": {
+              "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
+              "pattern": "^[0-9]{1,4}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit.",
             "explode": false,
             "in": "query",
@@ -53638,7 +55092,55 @@
                           "nearbyAmenities": [],
                           "alsoSourceFamilies": [],
                           "road": "A105",
-                          "capacityTruck": null
+                          "capacityTruck": null,
+                          "openingState": "closed",
+                          "openUntil": null,
+                          "opensAt": "2026-03-30T04:00:00Z",
+                          "openingHours": {
+                            "alwaysOpen": false,
+                            "times": [
+                              {
+                                "weekdays": [
+                                  "monday",
+                                  "tuesday",
+                                  "wednesday",
+                                  "thursday",
+                                  "friday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "06:00",
+                                "to": "22:00"
+                              },
+                              {
+                                "weekdays": [
+                                  "saturday"
+                                ],
+                                "publicHolidays": false,
+                                "from": "08:00",
+                                "to": "20:00"
+                              }
+                            ],
+                            "publicHolidays": "closed",
+                            "exceptions": [],
+                            "text": "Mo-Fr 06:00-22:00; Sa 08:00-20:00; PH off"
+                          },
+                          "fee": {
+                            "charged": true,
+                            "text": "2 EUR",
+                            "hours": null
+                          },
+                          "maxStay": {
+                            "minutes": 780,
+                            "unlimited": false,
+                            "text": "13:00"
+                          },
+                          "note": null,
+                          "address": null,
+                          "addressText": "Marktweg 1, 10001 Kansilkamp",
+                          "capacityTotal": 120,
+                          "capacityDisabled": 4,
+                          "factsUpdatedAt": "2026-03-29T00:00:00Z",
+                          "factsReadAt": "2026-03-29T00:00:00Z"
                         }
                       ],
                       "meta": {
@@ -54427,6 +55929,12 @@
                               },
                               "around": {
                                 "osmCarParks": [],
+                                "osmPage": {
+                                  "limit": 20,
+                                  "hasMore": false,
+                                  "nextCursor": null,
+                                  "total": 0
+                                },
                                 "osmDataAsOf": null,
                                 "roadContext": [],
                                 "shareAlike": null
@@ -58108,7 +59616,7 @@
     },
     "/v1/pois": {
       "get": {
-        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. Pages of up to 25, at most 50 in all. Needs the scope places.",
+        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles). Pages of up to 25, at most 50 in all. Needs the scope places.",
         "operationId": "listPois",
         "parameters": [
           {
@@ -58264,7 +59772,10 @@
                           },
                           "distanceM": 208,
                           "dataAsOf": "2026-02-26",
-                          "sourceFamily": "osm"
+                          "sourceFamily": "osm",
+                          "whoMayPark": null,
+                          "forVehicles": null,
+                          "ruleStatedBy": null
                         }
                       ],
                       "meta": {
@@ -58573,6 +60084,9 @@
                         "distanceM": null,
                         "dataAsOf": "2026-02-26",
                         "sourceFamily": "osm",
+                        "whoMayPark": null,
+                        "forVehicles": null,
+                        "ruleStatedBy": null,
                         "town": "Kansilkamp"
                       },
                       "meta": {
@@ -67106,7 +68620,7 @@
                         "sections": [
                           {
                             "id": "header",
-                            "asOf": "2026-03-30T00:00:00Z",
+                            "asOf": "2026-03-29T00:00:00Z",
                             "sources": [
                               "db_stada"
                             ],
@@ -67181,10 +68695,58 @@
                           },
                           {
                             "id": "parking_charging",
-                            "asOf": "2026-03-30T00:00:00Z",
-                            "sources": [],
+                            "asOf": "2026-03-29T00:00:00Z",
+                            "sources": [
+                              "db_stada"
+                            ],
                             "facilities": {
-                              "flags": [],
+                              "flags": [
+                                "parking",
+                                "wifi"
+                              ],
+                              "facilities": [
+                                {
+                                  "facility": "parking",
+                                  "present": true
+                                },
+                                {
+                                  "facility": "wifi",
+                                  "present": true
+                                },
+                                {
+                                  "facility": "carRental",
+                                  "present": false
+                                }
+                              ],
+                              "servicePhone": "030/5550100",
+                              "mobilityService": "Nur nach Voranmeldung",
+                              "staff": [
+                                {
+                                  "service": "mobility_service",
+                                  "onSite": true,
+                                  "meetingPoint": "Bahnsteig 1",
+                                  "openingState": "closed",
+                                  "openUntil": null,
+                                  "opensAt": "2026-03-30T04:00:00Z",
+                                  "openingHours": {
+                                    "alwaysOpen": false,
+                                    "times": [
+                                      {
+                                        "weekdays": [
+                                          "monday",
+                                          "friday"
+                                        ],
+                                        "publicHolidays": false,
+                                        "from": "06:00",
+                                        "to": "22:00"
+                                      }
+                                    ],
+                                    "publicHolidays": "not_stated",
+                                    "exceptions": [],
+                                    "text": "Montag, Freitag 06:00-22:00"
+                                  }
+                                }
+                              ],
                               "location": {
                                 "lat": 54.314982,
                                 "lon": 10.131976

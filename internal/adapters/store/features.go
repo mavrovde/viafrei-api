@@ -364,6 +364,30 @@ func parkingFacilitiesOf(set parking.Tables) string {
   union all` + sid + `)`
 }
 
+// parkingStated are the columns that hold what a facility's publisher states
+// of it beside its occupancy (parking.Facts), as every list reads them last
+// (scanParkingSite), of the row w of parkingStatedOf.
+const parkingStated = `w.opening, w.address, w.capacity_total, w.capacity_disabled, w.provider_updated_at, w.last_seen_at`
+
+// parkingStatedOf joins that row (w) to the facility l of the tables of set, by
+// its table and key: a list is cut first and these wide columns read of its own
+// rows alone. Of the SID's own sites none is read: only the listed fields of
+// its data leave the API (#111, K5).
+func parkingStatedOf(l string, set parking.Tables) string {
+	var parts []string
+	for _, t := range []struct {
+		tbl, relation string
+		shared        bool
+	}{{"p", "parking_facilities", false}, {"bysa", "parking_facilities_bysa", true}, {"odbl", "parking_facilities_odbl", true}} {
+		if set == parking.TablesAll || t.shared == (set == parking.TablesShareAlike) {
+			parts = append(parts, `
+  select `+strings.ReplaceAll(parkingStated, "w.", "x.")+` from `+t.relation+` x where `+l+`.tbl = '`+t.tbl+`' and x.id = `+l+`.raw_id`)
+		}
+	}
+	return `left join lateral (` + strings.Join(parts, `
+  union all`) + `) w on true`
+}
+
 // parkingFacilities are the facilities of every parking table.
 var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 
@@ -460,7 +484,7 @@ func parkingKept(a, col, fams string) string {
 func parkingWhere(q parking.Query) (where, order string) {
 	filters := `($7::text is null or f.kind = $7) and ($8::text[] is null or f.facilities @> $8)`
 	if q.Road == "" {
-		return `$9 = '' and st_dwithin(` + parkingLocation + `::geography, here.g, $5) and ` + filters, `8, f.facility_id`
+		return `$9 = '' and st_dwithin(` + parkingLocation + `::geography, here.g, $5) and ` + filters, parkingDistance(q) + `, f.facility_id`
 	}
 	return `$5 >= 0 and f.tbl in ('p', 'sid') and (f.road = $9 or ` + parkingCorridorIDs("$10") + `) and ` + filters, `f.name nulls last, f.facility_id`
 }
@@ -655,13 +679,19 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 	// (parkingReadAt).
 	lt = append(lt, "text[]", "bigint[]", "bigint[]")
 	qf, qs, ql := "$"+strconv.Itoa(len(lt)-2), "$"+strconv.Itoa(len(lt)-1), "$"+strconv.Itoa(len(lt))
+	// The list's order once more, over the rows it was cut to (k, c1 the id).
+	key, placed := `null::float8`, `l.c8, l.c1`
+	if road {
+		placed = `l.c3 nulls last, l.c1`
+	}
 	if nearest {
 		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
 		// sites no point of the line ($12) is near first, then the nearest,
 		// both read from the corridor's distances (parkingCorridorNear).
 		corridor := parkingCorridorIDs("$12")
 		here, listWhere = parkingHere+parkingCorridorNear(""), swapOnce(listWhere, corridor, `f.raw_id = any(array(select n.id from near n))`)
-		name, order = "corridor", `(select n.dist from near n where n.id = f.raw_id) nulls first, f.raw_id`
+		key, placed = `(select n.dist from near n where n.id = f.raw_id)`, `l.k nulls first, l.raw_id`
+		name, order = "corridor", key+` nulls first, f.raw_id`
 	}
 	nextSQL := parkingHere + `
 select min(nx.next_at)
@@ -692,7 +722,10 @@ left join lateral (
         from (` + parkingStale(qf, ql) + `) s)))`
 	listOf := func(here, listWhere, reportCols, staleCol, percentCol, report, freeMin string) string {
 		return here + `
-select f.facility_id, f.source_feed, f.name, f.operator,
+select l.c1, l.c2, l.c3, l.c4, l.c5, l.c6, l.c7, l.c8, l.c9, l.c10, l.c11, l.c12, l.c13, l.c14, l.c15, l.c16, l.c17, l.c18, l.c19, l.c20, l.c21, l.c22, l.c23,
+       ` + parkingStated + `
+from (
+select f.tbl, f.raw_id, ` + key + ` as k, f.facility_id, f.source_feed, f.name, f.operator,
        case f.kind when 'car_park' then 'garage' when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride' when 'truck' then 'truck_parking' else 'other' end,
        st_y(` + parkingLocation + `), st_x(` + parkingLocation + `),
        ` + parkingDistance(q) + `,
@@ -706,7 +739,10 @@ where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
   and ` + listWhere + freeMin + `
 order by ` + order + `
-limit $11`
+limit $11
+) l(tbl, raw_id, k, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23)
+` + parkingStatedOf("l", set) + `
+order by ` + placed
 	}
 	listSQL := listOf(here, listWhere, reportCols, staleCol, percentCol, report, freeMin)
 	list = named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
@@ -903,14 +939,18 @@ func scanParkingSite(r pgx.CollectableRow, before ...any) (v parking.Site, liste
 		has, lacks  []string
 		stale       *bool
 		unchanged   *time.Time
+
+		opening, address []byte
 	)
 	err = r.Scan(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent, &unchanged)...)
+		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent, &unchanged,
+		&opening, &address, &v.Facts.CapacityTotal, &v.Facts.CapacityDisabled, &v.Facts.UpdatedAt, &v.Facts.ReadAt)...)
 	if id == nil {
 		return v, false, err
 	}
 	v.ID, v.Kind = *id, parking.MapKind(kind)
 	v.Amenities = parking.StatedOf(has, lacks)
+	v.Facts.ReadFacts(opening, address)
 	if state != nil {
 		if unchanged != nil {
 			t := unchanged.UTC()

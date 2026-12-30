@@ -12,6 +12,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -308,7 +309,7 @@ func TestATownsFillingStations(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-002")
 	f := eiNew()
 	yes := true
-	f.fuel = []energy.FuelStation{{ID: "s1", Family: "e1", Hours: energy.Hours{WholeDay: &yes}, Prices: []energy.FuelPrice{{Product: "e5", Price: 1.7, ObservedAt: now}}}, {ID: "s2", Family: "e1"}}
+	f.fuel = []energy.FuelStation{{ID: "s1", Family: "e1", Hours: openinghours.Hours{WholeDay: &yes}, Prices: []energy.FuelPrice{{Product: "e5", Price: 1.7, ObservedAt: now}}}, {ID: "s2", Family: "e1"}}
 	ask := func(use access.UseClass, q energy.FuelQuery) (features.FuelStations, error) {
 		return eiService(f).FuelStations(context.Background(), key(use, []access.Scope{"energy"}, eiSources...), q)
 	}

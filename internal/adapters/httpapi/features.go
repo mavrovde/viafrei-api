@@ -196,6 +196,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"StationFacilitiesData", "platforms"},
 	{"StationPageEnvelope", "data"},
 	{"PageFacilities", "location"},
+	{"StationStaff", "openingHours"},
 	{"PlatformsStation", "station"},
 	{"PlatformAccess", "heightCm"},
 	{"DisruptionData", "line"},
@@ -211,6 +212,8 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayData", "coverage"},
 	{"ParkingSite", "occupancy"},
 	{"ParkingListing", "occupancy"},
+	{"ParkingSite", "openingHours"}, {"ParkingSite", "fee"}, {"ParkingSite", "maxStay"}, {"ParkingSite", "address"},
+	{"ParkingListing", "openingHours"}, {"ParkingListing", "fee"}, {"ParkingListing", "maxStay"}, {"ParkingListing", "address"},
 	{"ParkingMeta", "around"},
 	{"TrainBoardData", "capped"},
 	{"TrainBoardData", "interchange"},
@@ -232,6 +235,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayPlanEntry", "place"},
 	{"MotorwayPlanPlace", "town"},
 	{"FuelBoardStation", "town"},
+	{"FuelStation", "openingHours"}, {"FuelStationData", "openingHours"}, {"MotorwayFuelStation", "openingHours"},
 	{"StationsQuery", "at"},
 	{"WarningArea", "geometry"},
 	{"WeatherWarning", "english"},
@@ -1239,6 +1243,7 @@ type ParkingInput struct {
 	TermsAcceptance
 	ParkingFilters
 	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays,nearest_charging,forecast" doc:"What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution), forecast (data[].forecast: how full the site's publisher forecasts it to be at this hour, where one does; its family credited in meta.attribution)."`
+	OSMCursor  string   `query:"osm_cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones."`
 	ShareAlike string   `query:"share_alike" enum:"listed,apart" doc:"Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit."`
 }
 
@@ -1280,6 +1285,7 @@ type ParkingListing struct {
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 	Forecast           *ParkingForecast `json:"forecast,omitempty" doc:"With include=forecast: how full the site's publisher forecasts it to be at this hour; absent when not asked or when none is published for the site."`
+	ParkingFacts
 }
 
 // NearestCharging is the charging site nearest a parking site.
@@ -1360,7 +1366,7 @@ type ParkingOutput struct {
 	Body         ParkingEnvelope
 }
 
-func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
+func parkingSites(ctx context.Context, a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 	out := make([]ParkingListing, len(a.Items))
 	withheld := false
 	for i, v := range a.Items {
@@ -1368,6 +1374,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 			ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: string(v.Kind), Location: position(v.Location),
 			TermsRequired: v.TermsRequired, SourceFamily: v.Family, Amenities: parkingAmenities(v.Amenities), NearbyAmenities: siteNearby(a.Around, i),
 			AlsoSourceFamilies: nonNil(v.Also), Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: nearestCharging(a.Around, i), Forecast: siteForecast(a.Around, i),
+			ParkingFacts: parkingFacts(ctx, v.ID, v.Facts, a.At),
 		}
 		if !v.Unranged {
 			d := v.DistanceM
@@ -1422,7 +1429,8 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, Around: true,
+		carParksFrom, _ := strconv.Atoi(in.OSMCursor)
+		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, CarParksFrom: carParksFrom, Around: true,
 			ShareAlikeApart: in.ShareAlike == "apart", NearestCharging: slices.Contains(in.Include, "nearest_charging"), ChargingRadiusM: s.cfg.Charging.ParkingNearestM,
 			Forecast: slices.Contains(in.Include, "forecast")})
 		var bays *features.BaysAnswer
@@ -1439,7 +1447,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		meta.Query = ParkingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, ParkingFilterQuery: parkingFilterQuery(q)}
-		meta.Around = parkingAround(a.Around, a.Families, answerLanguage(ctx))
+		meta.Around = parkingAround(ctx, a.Around, a.Families, answerLanguage(ctx))
 		s.noteForecast(ctx, a.Around, a.At, &meta.DataMeta)
 		if bays != nil {
 			if meta.Around == nil {
@@ -1448,7 +1456,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			d := baysData(*bays, bq)
 			meta.Around.DisabledBays = &d
 		}
-		data, _ := rangedParkingSites(a)
+		data, _ := rangedParkingSites(ctx, a)
 		return &ParkingOutput{CacheControl: noStore, Body: ParkingEnvelope{Data: data, Meta: meta, Links: s.selfLink(ctx)}}, nil
 	})
 }
@@ -1571,7 +1579,7 @@ func registerMotorwayParking(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, err
 		}
-		data, _ := parkingSites(a)
+		data, _ := parkingSites(ctx, a)
 		return &MotorwayParkingOutput{CacheControl: noStore, Body: MotorwayParkingEnvelope{
 			Data:  data,
 			Meta:  MotorwayParkingMeta{DataMeta: meta.DataMeta, Page: meta.Page, Terms: meta.Terms, Scope: parkingScope(a.Scope), Query: MotorwayParkingQuery{Road: q.Road, ParkingFilterQuery: parkingFilterQuery(q)}},
@@ -1631,18 +1639,19 @@ type ParkingSite struct {
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 	Forecast           *ParkingForecast `json:"forecast,omitempty" doc:"With include=forecast: how full the site's publisher forecasts it to be at this hour; absent when not asked or when none is published for the site."`
+	ParkingFacts
 }
 
 // rangedParkingSites are the sites of an answer around a position, each
 // with its distance.
-func rangedParkingSites(a features.Answer[parking.Site]) ([]ParkingSite, bool) {
-	listed, withheld := parkingSites(a)
+func rangedParkingSites(ctx context.Context, a features.Answer[parking.Site]) ([]ParkingSite, bool) {
+	listed, withheld := parkingSites(ctx, a)
 	out := make([]ParkingSite, len(listed))
 	for i, v := range listed {
 		out[i] = ParkingSite{ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: v.Kind, Location: v.Location,
 			DistanceM: a.Items[i].DistanceM, Occupancy: v.Occupancy, TermsRequired: v.TermsRequired, SourceFamily: v.SourceFamily, Amenities: v.Amenities,
 			NearbyAmenities: v.NearbyAmenities, AlsoSourceFamilies: v.AlsoSourceFamilies,
-			Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: v.NearestCharging, Forecast: v.Forecast}
+			Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: v.NearestCharging, Forecast: v.Forecast, ParkingFacts: v.ParkingFacts}
 	}
 	return out, withheld
 }
@@ -1776,7 +1785,7 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 		}
 		if o.Parking != nil {
 			var sites []ParkingSite
-			sites, withheld = rangedParkingSites(*o.Parking)
+			sites, withheld = rangedParkingSites(ctx, *o.Parking)
 			terms = termsOffers(o.Parking.Terms)
 			noteNextReport(ctx, o.Parking.NextReport)
 			data.Parking = &ParkingPart{Sites: sites}

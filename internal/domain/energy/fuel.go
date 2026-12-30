@@ -10,6 +10,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 )
 
 // The fuel domain (FR-ENERGY): filling stations and their prices.
@@ -102,7 +103,7 @@ type FuelStation struct {
 	// observation that stated it; nil when none did.
 	OpenObservedAt *time.Time
 	// Hours are the published opening hours.
-	Hours  Hours
+	Hours  openinghours.Hours
 	Prices []FuelPrice
 	Family string
 	// Address is its published address, as its page states it.
@@ -122,19 +123,12 @@ func (s FuelStation) Price(product string) *FuelPrice {
 }
 
 // OpenStateAt is open, closed or unknown at at, from the published hours,
-// their exceptions and the public holidays of its Land (Schedule.OpenAt): open
+// their exceptions and the public holidays of its Land (openinghours): open
 // when the hours have the station open; closed when they were read and have
 // it shut; unknown otherwise (no hours, none for that day, or hours that could
 // not be read).
 func (s FuelStation) OpenStateAt(at time.Time) string {
-	sch, _ := ReadSchedule(s.Hours)
-	switch open, known := sch.OpenAt(at); {
-	case open:
-		return "open"
-	case known:
-		return "closed"
-	}
-	return "unknown"
+	return s.Hours.StateAt(at)
 }
 
 // Label is how a person reads the station: its name, else its brand, else
@@ -163,7 +157,7 @@ type FuelQuery struct {
 	Name    string
 	OpenNow bool
 	// OpenAt keeps the stations the published hours have open at that
-	// Berlin time (ResolveOpenAt); WholeDay those open around the clock.
+	// Berlin time (openinghours.ResolveOpenAt); WholeDay those open around the clock.
 	OpenAt   string
 	WholeDay bool
 	Sort     string
@@ -213,7 +207,7 @@ func RankFuel(stations []FuelStation, q FuelQuery, now time.Time) FuelAnswer {
 	out := FuelAnswer{Stations: []FuelStation{}}
 	brand, name := strings.ToLower(q.Brand), strings.ToLower(q.Name)
 	if q.OpenAt != "" {
-		if at, ok := ResolveOpenAt(q.OpenAt, now); ok {
+		if at, ok := openinghours.ResolveOpenAt(q.OpenAt, now); ok {
 			out.OpenAt = &at
 		}
 	}

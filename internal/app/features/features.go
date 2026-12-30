@@ -1171,7 +1171,7 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 		return nil, nil, nil
 	}
 	aq := parking.AroundQuery{At: q.At, Now: now, CarParks: carParks, CarParkRadiusM: float64(q.RadiusM), Pattern: pattern,
-		CarParkFetch: q.Limit * parking.OSMOverfetch, Context: roadContext, ContextFamilies: permitted,
+		CarParkFetch: (q.CarParksFrom + q.Limit) * parking.OSMOverfetch, Context: roadContext, ContextFamilies: permitted,
 		ChargingFamilies: charging, ChargingRadiusM: float64(q.ChargingRadiusM)}
 	set := answers.Current()
 	var stated map[string][]answers.PlaceKind
@@ -1221,7 +1221,8 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 	if out.OSMAsked {
 		// A car park OpenStreetMap maps where a listed site lies, of the
 		// list or of a share-alike block, is that site.
-		out.OSMCarParks = parking.FoldOSM(read.CarParks, append(slices.Clone(sites), shared...), q.Limit)
+		folded := parking.FoldOSM(read.CarParks, append(slices.Clone(sites), shared...))
+		out.OSMCarParks, out.OSMPage = parking.PageOSM(folded, read.CarParks, q.CarParksFrom, q.Limit)
 		if len(out.OSMCarParks) > 0 {
 			fams = append(fams, parking.OSMFamily)
 		}

@@ -25,9 +25,11 @@ func TestParkingAroundIsServed(t *testing.T) {
 	d := "2026-10-27"
 	name := "Oper"
 	a := &parking.Around{
-		Nearby:      [][]parking.Nearby{{{Amenity: "cafe", Name: "Eck", Metres: 9, At: geo.Point{Lat: 1, Lon: 2}, ExtractDate: &d}}, {}},
-		OSMAsked:    true,
-		OSMCarParks: []parking.OSMCarPark{{ID: "way/1", Name: &name, At: geo.Point{Lat: 3, Lon: 4}, DistanceM: 12.5, ExtractDate: &d}},
+		Nearby:   [][]parking.Nearby{{{Amenity: "cafe", Name: "Eck", Metres: 9, At: geo.Point{Lat: 1, Lon: 2}, ExtractDate: &d}}, {}},
+		OSMAsked: true,
+		OSMCarParks: []parking.OSMCarPark{{ID: "way/1", Name: &name, At: geo.Point{Lat: 3, Lon: 4}, DistanceM: 12.5, ExtractDate: &d,
+			Rule: parking.Rule{Who: []string{parking.WhoCustomers}, StatedBy: []string{"access"}}}},
+		OSMPage:     parking.OSMPage{Offset: 20, Limit: 1, HasMore: true, Mapped: 40},
 		ContextRead: true,
 		Context: []parking.ContextRow{{Kind: "coach_parking", Family: "src-alpha-parking", ID: "x", Facts: map[string]any{"coaches": 3.0},
 			LastSeenAt: time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC), Total: 1, PartsIn: 1}},
@@ -36,8 +38,11 @@ func TestParkingAroundIsServed(t *testing.T) {
 	f := everyAnswer()
 	f.parking.Around = a
 	h := featureHandler(t, config.Defaults(), f, nil)
-	w := do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405", bearer)
-	for _, want := range []string{`"around":{"osmCarParks":[{"id":"way/1"`, `"osmDataAsOf":"2026-10-27"`, `"roadContext":[{"kind":"coach_parking"`, `"nearbyAmenities":[{"kind":"cafe"`} {
+	w := do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&osm_cursor=20", bearer)
+	if f.gotPark.CarParksFrom != 20 {
+		t.Errorf("osm_cursor asked from %d", f.gotPark.CarParksFrom)
+	}
+	for _, want := range []string{`"whoMayPark":["customers"],"forVehicles":null,"ruleStatedBy":["access"]`, `"osmPage":{"limit":1,"hasMore":true,"nextCursor":"21","total":40}`, `"around":{"osmCarParks":[{"id":"way/1"`, `"osmDataAsOf":"2026-10-27"`, `"roadContext":[{"kind":"coach_parking"`, `"nearbyAmenities":[{"kind":"cafe"`} {
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("listParkingOptions lacks %s: %d %s", want, w.Code, w.Body)
 		}
@@ -45,7 +50,7 @@ func TestParkingAroundIsServed(t *testing.T) {
 	pk := f.parking
 	f.nearby = features.NearbyAnswer{Parking: &pk, Meta: features.Answer[struct{}]{At: fixedNow}, Parts: []features.PartResult{{Part: "parking", Status: features.StatusOK}}}
 	w = do(t, h, http.MethodGet, "/v1/nearby?at=50.94,6.96&categories=parking", bearer)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"osmParking":[{"id":"way/1"`) {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"osmParking":[{"id":"way/1"`) || !strings.Contains(w.Body.String(), `"osmParkingTotal":40`) {
 		t.Errorf("getNearby: %d %s", w.Code, w.Body)
 	}
 	pk.Around = nil

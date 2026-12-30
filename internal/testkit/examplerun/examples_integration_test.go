@@ -91,6 +91,11 @@ func TestMain(m *testing.M) {
 		db.Stop()
 		os.Exit(1)
 	}
+	if err := plantFacts(); err != nil {
+		fmt.Fprintln(os.Stderr, "planting the examples' facts:", err)
+		db.Stop()
+		os.Exit(1)
+	}
 	fake, err := startFake()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "starting the fake live refresher:", err)
@@ -160,6 +165,34 @@ func seedFixtures() error {
 	var err error
 	db, err = pgtest.Seeded(ctx, buf.String())
 	return err
+}
+
+// plantFacts gives the documented car parks, filling station and station what
+// their publishers state of them, which the fixtures hold none of, and every
+// car park's record one time of reading: the seed stamps its own clock.
+func plantFacts() error {
+	ctx, cancel := context.WithTimeout(context.Background(), pgtest.SetupBound)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, db.OwnerURL)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	read := now.AddDate(0, 0, -1)
+	for _, q := range []string{
+		`update public.parking_facilities set last_seen_at = $1`,
+		`update public.parking_facilities set opening = '{"opening_hours": "Mo-Fr 06:00-22:00; Sa 08:00-20:00; PH off", "fees": "2 EUR", "max_stay": "13:00"}',
+		   address = '{"text": "Marktweg 1, 10001 Kansilkamp"}', capacity_total = 120, capacity_disabled = 4, provider_updated_at = $1 where id in (9, 27)`,
+		`update public.fuel_stations set opening_times = '[{"text": "Mo-Sa", "start": "06:00:00", "end": "22:00:00"}, {"text": "Sonntag, Feiertag", "start": "08:00:00", "end": "20:00:00"}]',
+		   overrides = '["03.04.2026, 10:00:00 - 03.04.2026, 14:00:00: geöffnet"]', detail_refreshed_at = $1 where id = '00000000-0000-4000-8000-000000000002'`,
+		`update public.db_stations set has_wifi = true, has_parking = true, has_car_rental = false, service_phone = '030/5550100', mobility_service = 'Nur nach Voranmeldung',
+		   mobility_staff = '{"hours": {"monday1": ["06:00", "22:00"], "friday1": ["06:00", "22:00"]}, "staffOnSite": true, "meetingPoint": "Bahnsteig 1"}', last_seen_at = $1 where eva_no = '8001001'`,
+	} {
+		if _, err := conn.Exec(ctx, q, read); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // plantTown gives two charging sites and a filling station of the fixtures the

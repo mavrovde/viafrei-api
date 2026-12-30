@@ -42,9 +42,12 @@ func (s StationService) Stated() bool {
 	return s.Phone != nil || s.Mobility != nil || len(s.Staff) > 0
 }
 
+// registerDay is a day of the register's tables and its word.
+type registerDay struct{ day, word string }
+
 // registerDays are the days of the register's tables of hours and how the
 // reader of hours names them; a day may have a second span ("monday2").
-var registerDays = []struct{ day, word string }{
+var registerDays = []registerDay{
 	{"monday", "Montag"}, {"tuesday", "Dienstag"}, {"wednesday", "Mittwoch"}, {"thursday", "Donnerstag"},
 	{"friday", "Freitag"}, {"saturday", "Samstag"}, {"sunday", "Sonntag"}, {"holiday", "Feiertag"},
 }
@@ -84,8 +87,23 @@ func objectOf(raw []byte) map[string]any {
 	return out
 }
 
+// spanOf is a pair of clock times; ok is false for anything else.
+func spanOf(v any) (from, to string, ok bool) {
+	span, _ := v.([]any)
+	if len(span) != 2 {
+		return "", "", false
+	}
+	from, okFrom := span[0].(string)
+	to, okTo := span[1].(string)
+	_, readFrom := openinghours.ParseClock(from)
+	_, readTo := openinghours.ParseClock(to)
+	return from, to, okFrom && okTo && readFrom && readTo
+}
+
 // staffHours are the hours of a table of days, each a pair of clock times;
-// days of the same hours are one entry.
+// days of the same hours are one entry. What cannot be read is passed on as an
+// entry that cannot, so that nobody takes its day for one that is not stated;
+// null states nothing.
 func (r *StationRecord) staffHours(table map[string]any) openinghours.Hours {
 	land, _ := germany.LandOf(func(l germany.Land) bool { return r.Land != nil && l.Name == *r.Land })
 	h := openinghours.Hours{Land: land.Key, AsOf: &r.SeenAt}
@@ -94,14 +112,21 @@ func (r *StationRecord) staffHours(table map[string]any) openinghours.Hours {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
+	for _, k := range keys {
+		if table[k] == nil {
+			continue
+		}
+		if _, _, ok := spanOf(table[k]); !ok || !slices.ContainsFunc(registerDays, func(d registerDay) bool { return d.day == spanNumber.ReplaceAllString(k, "") }) {
+			raw, _ := json.Marshal(table[k])
+			h.Times = append(h.Times, openinghours.OpeningTime{Text: k + ": " + string(raw)})
+		}
+	}
 	for _, d := range registerDays {
 		for _, k := range keys {
-			span, _ := table[k].([]any)
-			if spanNumber.ReplaceAllString(k, "") != d.day || len(span) != 2 {
+			from, to, ok := spanOf(table[k])
+			if spanNumber.ReplaceAllString(k, "") != d.day || !ok {
 				continue
 			}
-			from, _ := span[0].(string)
-			to, _ := span[1].(string)
 			i := slices.IndexFunc(h.Times, func(t openinghours.OpeningTime) bool { return t.Start == from && t.End == to })
 			if i < 0 {
 				h.Times = append(h.Times, openinghours.OpeningTime{Text: d.word, Start: from, End: to})

@@ -92,6 +92,9 @@ type Days struct {
 type entry struct {
 	Days
 	start, end int
+	// rule tells the rules of a text apart: where two of them state hours for
+	// one day, only those both state are certain (usualState).
+	rule int
 }
 
 // dayMinutes are the minutes the wall clock shows in a day, and sunday the
@@ -309,7 +312,11 @@ func ReadSchedule(h Hours) (s Schedule, ok bool) {
 	}
 	words := make([]string, 0, len(h.Times))
 	for _, e := range h.Times {
-		words = append(words, strings.TrimSpace(e.Text+" "+wallTime(e.Start)+"-"+wallTime(e.End)))
+		clock := " " + wallTime(e.Start) + "-" + wallTime(e.End)
+		if e.Start == "" && e.End == "" {
+			clock = ""
+		}
+		words = append(words, strings.TrimSpace(e.Text+clock))
 		label := strings.TrimSpace(e.Text)
 		if label == "" {
 			label = "(ohne Text)"
@@ -484,10 +491,11 @@ func (s Schedule) usualOf(day int) func(minute int) openState {
 // holiday or not.
 func (s Schedule) usualState(weekday int, holiday bool, minute int) openState {
 	hours, silent := s.hoursOf(weekday, holiday)
-	for _, e := range hours {
-		if minute >= e.start && minute < e.end {
-			return stateOpen
-		}
+	switch open, rules := rulesAt(hours, minute); {
+	case open > 0 && open == rules:
+		return stateOpen
+	case open > 0:
+		return stateUnknown
 	}
 	if minute < dayMinutes {
 		if silent || len(s.Unreadable) > 0 || len(s.entries) == 0 {
@@ -500,6 +508,21 @@ func (s Schedule) usualState(weekday int, holiday bool, minute int) openState {
 		return stateUnknown
 	}
 	return stateClosed
+}
+
+// rulesAt counts the rules the entries of a day come from, and those of them
+// that have the place open at the minute.
+func rulesAt(hours []entry, minute int) (open, rules int) {
+	seen := map[int]bool{}
+	for _, e := range hours {
+		seen[e.rule] = seen[e.rule] || (minute >= e.start && minute < e.end)
+	}
+	for _, on := range seen {
+		if on {
+			open++
+		}
+	}
+	return open, len(seen)
 }
 
 // hoursOf are the entries that hold on a weekday that is a holiday or not.

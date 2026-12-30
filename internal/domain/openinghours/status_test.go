@@ -76,6 +76,10 @@ func TestHoursPublishedAsText(t *testing.T) {
 		"Mo,We,Th,Fr,Su 00:00-24:00; Tu,Sa 00:00-02:00, 14:30-24:00; PH 00:00-24:00":   "mo we th fr su 00:00-24:00; tu sa 00:00-02:00; tu sa 14:30-24:00; hol 00:00-24:00 | stated",
 		"Mo-Fr 07:00-01:30, Sa 07:00-01:30, Su 08:00-00:30":                            "mo tu we th fr 07:00-01:30; sa 07:00-01:30; su 08:00-00:30 | not_stated",
 		"Mo-Su 06:00-22:00; We 08:00-12:00; PH 10:00-12:00; PH off; Mo-Su 00:00-23:59": all + "00:00-24:00 | closed",
+		"täglich 6-22 Uhr, Sonntag geschlossen":                                        "mo tu we th fr sa hol 06:00-22:00 | stated",
+		"Mo-So 0-24 Uhr, So geschlossen":                                               "mo tu we th fr sa 00:00-24:00 | not_stated",
+		"24/7, Su off":                                                                 "mo tu we th fr sa hol 00:00-24:00 | stated",
+		"Mo-Fr 8-12, 14-18 Uhr, Mi 14-18 Uhr geschlossen":                              "not read",
 		"Mo-Fr: 8-20 Uhr Sa 8-18:30 Uhr":                                               "mo tu we th fr 08:00-20:00; sa 08:00-18:30 | not_stated",
 		"Mo-Mi 7-21 Uhr Do+Fr 7-23 Uhr Sa 7-21 Uhr":                                    "mo tu we 07:00-21:00; th fr 07:00-23:00; sa 07:00-21:00 | not_stated",
 		"Mo-Do 6-1Uhr Fr 6-3Uhr Sa 7-3 Uhr So 9-1 Uhr":                                 "mo tu we th 06:00-01:00; fr 06:00-03:00; sa 07:00-03:00; su 09:00-01:00 | not_stated",
@@ -99,6 +103,12 @@ func TestHoursPublishedAsText(t *testing.T) {
 		}
 		if state := h.StateAt(time.Now()); want == "not read" && state != openinghours.Unknown {
 			t.Errorf("%q: %s", text, state)
+		}
+	}
+	// two rules for one day: neither is the table
+	for _, text := range []string{"täglich 6-22 Uhr, So 10-18 Uhr", "Mo-So 0-24 Uhr, So 10-18 Uhr", "So geschlossen; täglich 6-22 Uhr", "Mo-Sa 8-18, Feiertag 8-12, So+Feiertag 10-14"} {
+		if got := table(openinghours.Hours{Text: text}.TableAt(time.Now())); got != "not read" {
+			t.Errorf("%q: %s", text, got)
 		}
 	}
 	for text, want := range map[string]bool{"Keine Angaben": false, " ": false, "-": false, "24/7": true, "nach Bedarf": true} {
@@ -133,6 +143,18 @@ func TestUntilWhen(t *testing.T) {
 		{openinghours.Hours{Text: "nach Absprache"}, "2027-01-04 12:00", "unknown"},
 		{openinghours.Hours{WholeDay: &yes, Exceptions: []string{"05.01.2027, 08:00 - 05.01.2027, 09:30: geschlossen"}}, "2027-01-04 12:00", "open until 2027-01-05 08:00"},
 		{openinghours.Hours{WholeDay: &yes, Exceptions: []string{"05.01.2027, 08:00 - 05.01.2027, 09:30: geschlossen"}}, "2027-01-05 08:15", "closed, opens 2027-01-05 09:30"},
+		// Sunday 10 January 2027. Closed holds over what was said before
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, Sonntag geschlossen"}, "2027-01-10 12:00", "closed, opens 2027-01-11 06:00"},
+		{openinghours.Hours{Text: "Mo-So 0-24 Uhr, So geschlossen", Land: "05"}, "2027-01-10 12:00", "closed, opens 2027-01-11 00:00"},
+		{openinghours.Hours{Text: "24/7, Su off"}, "2027-01-10 12:00", "closed, opens 2027-01-11 00:00"},
+		{openinghours.Hours{Text: "24/7, Su off"}, "2027-01-09 12:00", "open until 2027-01-10 00:00"},
+		// two rules for one day: open only in the hours of both
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, So 10-18 Uhr"}, "2027-01-10 20:00", "unknown"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, So 10-18 Uhr"}, "2027-01-10 12:00", "open"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, So 10-18 Uhr"}, "2027-01-10 23:00", "closed, opens 2027-01-11 06:00"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, So 10-18 Uhr"}, "2027-01-09 20:00", "open until 2027-01-09 22:00"},
+		{openinghours.Hours{Text: "So geschlossen; täglich 6-22 Uhr"}, "2027-01-10 12:00", "unknown"},
+		{openinghours.Hours{Text: "täglich 6-2 Uhr, Sa 6-22 Uhr"}, "2027-01-10 01:00", "unknown"},
 		// nothing within the horizon
 		{openinghours.Hours{Text: "Mo-Su off; PH 10:00-12:00", Land: "05"}, "2027-01-04 12:00", "closed"},
 		// 23:59 is the end of the day, so a day of it runs into the next

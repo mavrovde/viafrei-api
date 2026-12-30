@@ -163,7 +163,7 @@ func (h Hours) TableAt(at time.Time) Table {
 			out.Exceptions = append(out.Exceptions, Exception{Text: text})
 		}
 	}
-	if !readable || len(hours) > 0 {
+	if !readable || len(hours) > 0 || contradict(s.entries) {
 		return out
 	}
 	always := s.WholeDay

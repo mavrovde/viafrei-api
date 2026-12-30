@@ -22,15 +22,15 @@ func TestTheRegistersStaffAndTelephone(t *testing.T) {
 		[]byte(`{"monday": ["00:00", "23:59"], "wednesday": ["06:00", "22:00"], "holiday": ["10:00", "12:00"]}`),
 		[]byte(`{"monday": "zu"}`))
 	s := r.Service
-	if *s.Phone != phone || *s.Mobility != note || !s.Stated() || len(s.Staff) != 2 {
+	if *s.Phone != phone || *s.Mobility != note || !s.Stated() || len(s.Staff) != 3 {
 		t.Fatalf("%+v", s)
 	}
-	desk, help := s.Staff[0], s.Staff[1]
+	desk, local, help := s.Staff[0], s.Staff[1], s.Staff[2]
 	var entries []string
-	for _, e := range slices.Concat(desk.Hours.Times, help.Hours.Times) {
+	for _, e := range slices.Concat(desk.Hours.Times, local.Hours.Times, help.Hours.Times) {
 		entries = append(entries, e.Text+" "+e.Start+"-"+e.End)
 	}
-	want := []string{"Montag 00:00-23:59", "Mittwoch 06:00-22:00", "Feiertag 10:00-12:00", "Montag, Dienstag, Mittwoch 06:00-12:00", "Montag 13:00-19:00"}
+	want := []string{"Montag 00:00-23:59", "Mittwoch 06:00-22:00", "Feiertag 10:00-12:00", `monday: "zu" -`, "friday1: [6] -", "Montag, Dienstag, Mittwoch 06:00-12:00", "Montag 13:00-19:00"}
 	if !slices.Equal(entries, want) || desk.Service != transit.ServiceInformation || desk.OnSite != nil || desk.MeetingPoint != nil ||
 		help.Service != transit.ServiceMobility || !*help.OnSite || *help.MeetingPoint != "Bahnsteig 1" {
 		t.Errorf("%q, want %q: %+v", entries, want, s)
@@ -40,6 +40,17 @@ func TestTheRegistersStaffAndTelephone(t *testing.T) {
 	at := time.Date(2027, 1, 6, 11, 0, 0, 0, berlin)
 	if got := desk.Hours.StateAt(at) + " " + desk.Hours.StateAt(at.Add(2*time.Hour)) + " " + help.Hours.StateAt(at); got != "open closed unknown" {
 		t.Errorf("on a holiday: %s", got)
+	}
+	// a day that cannot be read is not one that is not stated: a holiday's
+	// leaves the holiday unknown, another day's that day alone
+	r.ReadService(nil, nil, nil, []byte(`{"sunday": ["06:00", "22:00"], "monday": ["06:00", "25:00"], "holiday": ["geschlossen"], "Aushang": ["06:00", "22:00"]}`), nil)
+	sunday := time.Date(2027, 3, 28, 11, 0, 0, 0, berlin) // Easter: a holiday the day after
+	if h := r.Service.Staff[0].Hours; h.StateAt(sunday) != "open" || h.StateAt(sunday.AddDate(0, 0, 1)) != "unknown" || h.StateAt(sunday.AddDate(0, 0, 8)) != "unknown" {
+		t.Errorf("unreadable days: %+v", h)
+	}
+	r.ReadService(nil, nil, nil, []byte(`{"friday": ["06:00", "22:00"], "holiday": ["geschlossen"]}`), nil)
+	if got := r.Service.Staff[0].Hours.StateAt(time.Date(2027, 1, 1, 11, 0, 0, 0, berlin)); got != "unknown" {
+		t.Errorf("on a holiday whose hours cannot be read: %s", got)
 	}
 	mobile, wart := "0171/5550100", "Anruf bei 0171 555 01 00"
 	r.ReadService(&mobile, &wart, []byte(`{"hours": {}, "staffOnSite": true}`), nil, []byte(`[]`))

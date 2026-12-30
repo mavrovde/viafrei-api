@@ -39,13 +39,17 @@ func Stated(text string) bool {
 // parseText reads a text of hours. ok is false unless every word of it is
 // read: a note beside the hours may say when they do not hold.
 //
-// A rule after a semicolon replaces the earlier ones of its days, any other
-// adds to them, as OpenStreetMap reads them; hours without days are those of
-// the days before them, or of every day.
+// "Closed" replaces the earlier hours of its days, however it is divided from
+// them, and a rule after a semicolon does, as OpenStreetMap reads it, but for a
+// day that was stated closed. Any other rule that names a day again stands
+// beside the earlier one, and only the hours both state are certain
+// (entry.rule). Hours without days are further ones of the rule before them, or
+// after a semicolon those of every day.
 func parseText(text string) (entries []entry, ok bool) {
 	rest := staffHours.ReplaceAllString(dashes.Replace(strings.ToLower(text)), "")
 	rest = holidayPH.ReplaceAllString(textDrop.ReplaceAllString(rest, " "), holidayToken)
 	var days Days
+	rule := 0
 	for i := 0; strings.Trim(rest, " .;,") != ""; i++ {
 		m := textRule.FindStringSubmatch(rest)
 		if m == nil {
@@ -56,18 +60,24 @@ func parseText(text string) (entries []entry, ok bool) {
 			if days, ok = ParseDays(named); !ok {
 				return nil, false
 			}
+			rule++
 		} else if i == 0 || m[1] == ";" {
 			days, _ = ParseDays(everyDay[0])
+			rule++
 		}
-		if m[1] == ";" {
-			entries = replaced(entries, days)
+		shut := m[3] != ""
+		if shut && i > 0 && m[2] == "" && m[1] != ";" {
+			return nil, false // "Mi 14-18 Uhr geschlossen": the hours it is shut in
+		}
+		if m[1] == ";" || shut {
+			entries = replaced(entries, days, shut)
 		}
 		switch {
-		case m[3] != "":
-			entries = append(entries, entry{Days: days})
+		case shut:
+			entries = append(entries, entry{Days: days, rule: rule})
 			continue
 		case m[4] != "":
-			entries = append(entries, entry{Days: days, end: dayMinutes})
+			entries = append(entries, entry{Days: days, end: dayMinutes, rule: rule})
 			continue
 		}
 		start, okStart := wallMinutes(m[5], m[6])
@@ -75,7 +85,9 @@ func parseText(text string) (entries []entry, ok bool) {
 		if !okStart || !okEnd || start == dayMinutes || (start == end && start != 0) {
 			return nil, false
 		}
-		entries = append(entries, entryOf(days, start, end))
+		e := entryOf(days, start, end)
+		e.rule = rule
+		entries = append(entries, e)
 	}
 	return entries, len(entries) > 0
 }
@@ -88,10 +100,15 @@ func wallMinutes(hour, minute string) (int, bool) {
 	return h*60 + m, h < 24 && m < 60 || h == 24 && m == 0
 }
 
-// replaced are the entries without the days a later rule states anew.
-func replaced(entries []entry, days Days) (out []entry) {
+// replaced are the entries without the days a later rule states anew; one that
+// says closed stays beside hours stated later.
+func replaced(entries []entry, days Days, shut bool) (out []entry) {
 	named := days.holiday == holidayNamed || days.holiday == holidayDaily
 	for _, e := range entries {
+		if e.start == e.end && !shut {
+			out = append(out, e)
+			continue
+		}
 		e.Week = slices.DeleteFunc(slices.Clone(e.Week), func(d int) bool { return slices.Contains(days.Week, d) })
 		if named && e.holiday == holidayNamed {
 			e.holiday = holidaySilent
@@ -103,11 +120,27 @@ func replaced(entries []entry, days Days) (out []entry) {
 	return out
 }
 
+// contradict is whether two rules state hours for one day.
+func contradict(entries []entry) bool {
+	for i, a := range entries {
+		for _, b := range entries[:i] {
+			if a.rule != b.rule && ((a.holiday == holidayNamed && b.holiday == holidayNamed) ||
+				slices.ContainsFunc(a.Week, func(d int) bool { return slices.Contains(b.Week, d) })) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // aroundTheClock is whether the entries leave no minute of the week out and
 // none of them says otherwise of holidays: such a place never shuts, so a
 // holiday needs no hours of its own.
 func aroundTheClock(entries []entry) bool {
 	var full [7]bool
+	if contradict(entries) {
+		return false
+	}
 	for _, e := range entries {
 		whole := e.start == 0 && e.end >= dayMinutes
 		if e.holiday == holidayExcluded || e.holiday == holidayNamed && !whole {

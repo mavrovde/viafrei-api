@@ -1252,17 +1252,21 @@ func (s *Store) readList(ctx context.Context, tx pgx.Tx, shapes map[string]roadS
 // coverage. It answers the stored messages.
 func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, now time.Time, sc scope, out *roads.Page) ([]storedMessage, error) {
 	var stored []storedMessage
-	// The reads in order; the first that fails ends the snapshot.
-	for _, step := range []func() error{
-		func() error { return scanOne(run(ctx, tx, sc.messages, sc.args...))(&stored, &out.NextChange) },
-		func() error {
-			if len(fams.Weather) == 0 {
-				return nil
-			}
-			// One read of the warnings that have not ended: those in
-			// force are the lamp's, and the earliest start or end after
-			// now of any is when the scope changes.
-			res, _ := run(ctx, tx, sc.warnings, append(append([]any{fams.Weather, now}, sc.warningArgs...), s.sourceNames())...)
+	// The scope's situations, warnings and states need nothing of each other.
+	calls := []call{{sc.messages, sc.args}, {sc.states, sc.stateArgs}}
+	if len(fams.Weather) > 0 {
+		// One read of the warnings that have not ended: those in force are
+		// the lamp's, and the earliest start or end after now of any is when
+		// the scope changes.
+		calls = append(calls, call{sc.warnings, append(append([]any{fams.Weather, now}, sc.warningArgs...), s.sourceNames())})
+	}
+	scans := []func(pgx.Rows) error{
+		func(rows pgx.Rows) error { return scanOne(rows, nil)(&stored, &out.NextChange) },
+		func(rows pgx.Rows) (err error) {
+			out.States, err = pgx.CollectExactlyOneRow(rows, pgx.RowTo[[]string])
+			return err
+		},
+		func(res pgx.Rows) error {
 			// A read that found none is an empty list, never nil: nil
 			// means the warnings were not read.
 			out.Warnings = []roads.Warning{}
@@ -1280,13 +1284,14 @@ func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, n
 			})
 			return err
 		},
+	}
+	if err := runAll(ctx, tx, calls, func(i int, rows pgx.Rows) error { return scans[i](rows) }); err != nil {
+		return nil, err
+	}
+	// The other reads in order; the first that fails ends the snapshot.
+	for _, step := range []func() error{
 		func() (err error) {
 			out.Sources, err = s.readSources(ctx, tx, append(slices.Clone(fams.Roads), fams.Weather...), out.Confirmations)
-			return err
-		},
-		func() (err error) {
-			res, _ := run(ctx, tx, sc.states, sc.stateArgs...)
-			out.States, err = pgx.CollectExactlyOneRow(res, pgx.RowTo[[]string])
 			return err
 		},
 		func() error {

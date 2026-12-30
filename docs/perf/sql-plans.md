@@ -955,10 +955,11 @@ request whose answer is not cached, share one read of a family set within
 db.provenance_status_ttl now, under a key no tagged answer reads.
 
 Tried and not taken: a shorter first window for api_stop_boards_calls, the rest
-read where a stop has too few departures (12 places: 308 ms before, 292 after),
-and one statement that reads the real-time figures of the shown departures
-alone (297 ms). The answer states each line's mode over the whole window, so
-the timetable's part is read either way.
+read where a stop has too few departures (12 places: 308 ms before, 292 after).
+The answer states each line's mode over the whole window, so the timetable's
+part is read either way. A statement that reads the real-time figures of the
+shown departures alone did not pay then (297 ms); it does since 2026-12-30, with
+the routes read once each (api_stop_boards_next, below).
 
 ## The newer city roadworks in the list near a point (2026-12-22)
 
@@ -1127,3 +1128,41 @@ of every source at once; "by source" is the one in use.
 The 13 MiB the test itself holds are taken off, but for the last line.
 A read takes 3 to 5.5 s there. Choosing the 3745 places of Berlin by price took
 0.5 ms and their totals 0.8 ms.
+
+## The place cards: first departures, road context, fewer waits (2026-12-30)
+
+Prod, read only, 2026-12-30, about 18:42 Berlin, the host at its limit: 20
+places from Berlin to a village, `store.ReadSettings`, the generic plan, the
+statement before and the one after in turn, three rounds, each place's fastest
+round.
+
+| Statement | Before: median / mean / slowest (ms), blocks | After |
+|-|-|-|
+| api_stop_boards_calls, now api_stop_boards_next | 47 / 106 / 483, 7 660 | 30 / 54 / 243, 6 310 |
+| api_road_context_near | 9.0 / 43 / 224, 2 293 | 3.3 / 16 / 76, 807 |
+| api_parking_road_context | 6.8 / 38 / 210, 2 293 | 2.6 / 15 / 86, 807 |
+
+- api_stop_boards_next reads the real-time figures of a stop's first departures
+  alone. The board is ordered by the timetable, so those are the ones shown; of
+  the later calls only the first of each line and mode is a row, which the
+  stop's lines are told by. A question that names modes, and a stop with a
+  source that may not be told, read api_stop_boards_calls as before.
+- The road context asks whether a source is open and checked for the sources of
+  the rows found, not for every source of the question (1 486 of the 2 293
+  blocks), and measures a line of more than 200 points by its part near the
+  place. A line with a segment longer than 4.5 km is measured whole.
+
+Both statements of each pair answered the same rows at 200 places and at 73
+points beside the lines of most points.
+
+The database worked for about 330 ms of the 1 824 ms a request for the cards held
+its connections: in 14 samples of `pg_stat_activity`, 65 of 318 connections were
+running a statement, 164 stood in a transaction after one and 89 after the begin.
+A read therefore sends its begin and settings with its first statement
+(`read_tx.go`), the needs, the lorry networks and the lamp's scope send their
+statements together, and the car parks behind accepted terms are read once for
+the cards' three lists, not once a list.
+
+Tried and not taken: cutting a long line to a box 1 km wider than the radius (a
+cycle route joins its parts by longer segments, so most were measured whole: mean
+35 ms against 17 with 5 km).

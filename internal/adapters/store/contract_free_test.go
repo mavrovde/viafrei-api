@@ -211,6 +211,9 @@ var rawAllowed = map[string][]string{
 	"budget.go": {"slotSQL"},
 	"store.go":  {`"select set_config('statement_timeout', $1, true)"`},
 	"named.go":  {"s.Name"},
+	// The begin and the settings of a read, and the messages its named
+	// statements (run, runAll) go out in.
+	"read_tx.go": {"setRead", "sql", "a batch"},
 	// The explain of a named statement's own text (the plan statistics,
 	// #340): it plans the statement and runs nothing; a utility statement
 	// cannot be prepared.

@@ -94,13 +94,21 @@ func run(ctx context.Context, tx pgx.Tx, s stmt, args ...any) (pgx.Rows, error) 
 	if beside != nil {
 		beside(ctx, tx, s, args)
 	}
-	if _, err := tx.Conn().Prepare(ctx, s.Name, s.SQL); err != nil {
+	if err := prepare(ctx, tx, s); err != nil {
 		return failedRows{err: err}, err
+	}
+	return tx.Query(ctx, s.Name, args...)
+}
+
+// prepare prepares s on tx's connection, unless it is there.
+func prepare(ctx context.Context, tx pgx.Tx, s stmt) error {
+	if _, err := tx.Conn().Prepare(ctx, s.Name, s.SQL); err != nil {
+		return err
 	}
 	if _, seen := ran.Load(s.Name); !seen {
 		ran.Store(s.Name, s)
 	}
-	return tx.Query(ctx, s.Name, args...)
+	return nil
 }
 
 // ran holds every named statement this process has prepared, by name: what

@@ -183,6 +183,8 @@ const junctionOverfetch = 4
 func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string]places.NeedFound, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]places.NeedFound, error) {
 		out := map[string]places.NeedFound{}
+		var needs []string
+		var calls []call
 		for _, n := range q.Needs {
 			st, ok := needPlaces[n]
 			if !ok {
@@ -190,21 +192,23 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 				out[n] = places.NeedFound{Places: []places.NeedPlace{}}
 				continue
 			}
-			rows, _ := run(ctx, tx, st, q.At.Lon, q.At.Lat, places.NeedMaxM, families, places.NeedRows)
+			needs, calls = append(needs, n), append(calls, call{st, []any{q.At.Lon, q.At.Lat, places.NeedMaxM, families, places.NeedRows}})
+		}
+		err := runAll(ctx, tx, calls, func(i int, rows pgx.Rows) (err error) {
 			// Every row carries the need's count; no row is no place within
 			// the widest radius, so none counted.
 			f := places.NeedFound{}
-			ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.NeedPlace, error) {
+			f.Places, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.NeedPlace, error) {
 				var p places.NeedPlace
 				err := r.Scan(&p.ID, &p.Name, &p.Kind, &p.Street, &p.HouseNumber, &p.Location.Lat, &p.Location.Lon, &p.DistanceM, &p.Family,
 					&f.CountedM, &f.Total, &f.Counted)
 				return p, err
 			})
-			if err != nil {
-				return nil, err
-			}
-			f.Places = ps
-			out[n] = f
+			out[needs[i]] = f
+			return err
+		})
+		if err != nil {
+			return nil, err
 		}
 		return out, nil
 	})

@@ -38,32 +38,36 @@ var lorryPlace = func() map[string]stmt {
 var lorryLongNear = named("api_lorry_long_near", lorryLongNearSQL, "float8", "float8", "float8", "int", "text[]")
 
 // PlaceLorry reads the lorry facts around at over families: each network's
-// statement, then the long-lorry roads, in one read.
+// statement and the long-lorry roads', in one read.
 func (s *Store) PlaceLorry(ctx context.Context, at geo.Point, families []string) (roads.PlaceLorryFacts, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.PlaceLorryFacts, error) {
 		out := roads.PlaceLorryFacts{Networks: make([]roads.PlaceLorry, 0, len(roads.LorryPlaceNetworks))}
+		var calls []call
 		for _, n := range roads.LorryPlaceNetworks {
-			p := roads.PlaceLorry{Network: n}
-			// zones: stored, never shown (the platform's ruling); read and
-			// left.
-			var zones any
 			args := []any{at.Lon, at.Lat, float64(roads.LorryPlaceRadiusM), roads.LorryPlaceNamed, float64(roads.LorryPlaceCoverageM), families}
 			if n == roads.LorryCityNetwork {
 				args = append(args, roads.LorryFamiliesOf(n, families))
 			}
-			if err := runRow(ctx, tx, lorryPlace[n], args...).
-				Scan(&p.Covered, &p.Kinds, &p.Groups, &p.Restrictions, &p.Priority, &zones, &p.CoveredFamilies, &p.Reads); err != nil {
-				return out, err
-			}
-			out.Networks = append(out.Networks, p)
+			calls = append(calls, call{lorryPlace[n], args})
 		}
-		rows, _ := run(ctx, tx, lorryLongNear, at.Lon, at.Lat, float64(roads.LorryLongNearM), roads.LorryLongNearMax, families)
-		long, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.LorryLongRoad, error) {
-			var l roads.LorryLongRoad
-			err := r.Scan(&l.Road, &l.Family, &l.Segments, &l.NearestM)
-			return l, err
+		calls = append(calls, call{lorryLongNear, []any{at.Lon, at.Lat, float64(roads.LorryLongNearM), roads.LorryLongNearMax, families}})
+		err := runAll(ctx, tx, calls, func(i int, rows pgx.Rows) (err error) {
+			if i < len(roads.LorryPlaceNetworks) {
+				p := roads.PlaceLorry{Network: roads.LorryPlaceNetworks[i]}
+				// zones: stored, never shown (the platform's ruling); read and
+				// left.
+				var zones any
+				err = oneRow{rows}.Scan(&p.Covered, &p.Kinds, &p.Groups, &p.Restrictions, &p.Priority, &zones, &p.CoveredFamilies, &p.Reads)
+				out.Networks = append(out.Networks, p)
+				return err
+			}
+			out.Long, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.LorryLongRoad, error) {
+				var l roads.LorryLongRoad
+				err := r.Scan(&l.Road, &l.Family, &l.Segments, &l.NearestM)
+				return l, err
+			})
+			return err
 		})
-		out.Long = long
 		return out, err
 	})
 }

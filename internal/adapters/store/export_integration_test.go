@@ -1169,6 +1169,22 @@ func PlaceReadsAsked(s *Store, name string) int {
 	return s.placesKept.countLocked(name).asked
 }
 
+// RunAll is runAll over named statements without parameters.
+func RunAll(ctx context.Context, tx pgx.Tx, read func(int, pgx.Rows) error, names ...string) error {
+	stmts, err := warmStatements(names)
+	if err != nil {
+		return err
+	}
+	calls := make([]call, len(stmts))
+	for i, st := range stmts {
+		calls[i].stmt = st
+	}
+	return runAll(ctx, tx, calls, read)
+}
+
+// Heard counts a read storage answered.
+func (s *Store) Heard() { s.heard.Add(1) }
+
 // JSONOf is v as JSON, for a comparison of values that hold pointers.
 func JSONOf(v any) string {
 	b, err := json.Marshal(v)

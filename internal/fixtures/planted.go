@@ -279,7 +279,8 @@ func roadWeatherRows(at time.Time) string {
 // motorwayPageRows are what the examples' motorway page lists along
 // RoadWeatherRoad: an official measuring site 300 m north of its first
 // location-code point, an OpenStreetMap camera 300 m north of its second,
-// a public car park 210 m east of its first, and a charging site with one
+// a public car park 210 m east of its first that states everything a car park
+// can, one without a name behind it, which is said by its street, and a charging site with one
 // point 300 m south of its first; the generated set places none near a
 // motorway. The charging site's family is registered as a site source of
 // rank 1: the generated set fills no charging source register, which only the
@@ -296,9 +297,19 @@ var motorwayPageRows = "-- Along " + RoadWeatherRoad + " (fixtures.motorwayPageR
 	"insert into public.osm_speed_cameras (osm_type, osm_id, enforces, geom, max_speed_kmh, name, source_id, extract_date, first_seen_at, last_seen_at)\n" +
 	"select 'node', 890001, 'speed', st_setsrid(st_makepoint(p.lon, p.lat + 0.0027), 4326)::geography, 100, 'Blitzer Autobahn', 'osm_speed_cameras',\n" +
 	"       '2026-03-01', '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z' from p where p.n = 2;\n" +
-	"insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, street, house_number, geom, source_id, extract_date)\n" +
-	"select 'way', 690001, 'Parkplatz Autobahn', 'parkplatz autobahn', 'amenity', 'parking', 'Rastweg', '1',\n" +
-	"       st_setsrid(st_makepoint(st_x(t.geom::geometry) + 0.003, st_y(t.geom::geometry)), 4326)::geography, 'osm', '2026-03-01'\n" +
+	"with p as (select st_x(geom::geometry) lon, st_y(geom::geometry) lat from public.tmc_locations\n" +
+	"            where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 1)\n" +
+	"insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, street, house_number, geom, source_id, extract_date,\n" +
+	"                             opening_hours, phone, website, wheelchair, fee, price_text, payment, facts)\n" +
+	"select 'way', v.id, v.name, v.name_norm, 'amenity', 'parking', v.street, v.house, st_setsrid(st_makepoint(p.lon + v.east, p.lat), 4326)::geography, 'osm', '2026-03-01'::date,\n" +
+	"       v.hours, v.phone, v.website, v.wheelchair, v.fee, v.price, v.payment::jsonb, v.facts::jsonb\n" +
+	"  from p, (values\n" +
+	"   (690001, 'Parkplatz Autobahn', 'parkplatz autobahn', 'Rastweg', '1', 0.003, 'Mo-Su 06:00-22:00', '+49 30 5550100', 'https://parken.example/', 'yes', 'yes', '1,50 € je Stunde',\n" +
+	"    '{\"cash\": \"yes\", \"cards\": \"no\"}', '{\"capacity\": 60, \"capacity_disabled\": 2, \"max_height_cm\": 210, \"max_stay_min\": 180, \"surface\": \"asphalt\", \"lit\": \"yes\"}'),\n" +
+	"   (690002, null, null, null, null, 0.0045, null, null, null, null, 'no', null, null, '{\"surface\": \"gravel\"}'))\n" +
+	"   v(id, name, name_norm, street, house, east, hours, phone, website, wheelchair, fee, price, payment, facts);\n" +
+	"insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, geom, source_id, extract_date)\n" +
+	"select 'node', 690003, 'Rastweg', '3', 'rastweg', '3', st_setsrid(st_makepoint(st_x(t.geom::geometry) + 0.0045, st_y(t.geom::geometry) + 0.0003), 4326)::geography, 'osm', '2026-03-01'\n" +
 	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n" +
 	"insert into public.charging_feed_register (feed_key, source_id, role, site_rank) values ('charge_alpha', 'charge_alpha', 'site', 1);\n" +
 	"insert into public.charging_sites (source_feed, site_id, name, operator, geom, first_seen_at, updated_at)\n" +

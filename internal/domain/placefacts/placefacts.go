@@ -142,14 +142,21 @@ func (f *Facts) kind(raw []byte) {
 		return &v
 	}
 	f.Spaces, f.SpacesDisabled = count("capacity"), count("capacity_disabled")
-	stay, anyStay := count("max_stay_min"), take("max_stay") == none
+	// No time and no height at all is no limit but a source's way to leave it open.
+	positive := func(name string) *int {
+		if n := count(name); n != nil && *n > 0 {
+			return n
+		}
+		return nil
+	}
+	stay, anyStay := positive("max_stay_min"), take("max_stay") == none
 	switch {
 	case stay != nil:
 		f.MaxStay = &MaxStay{Text: strconv.Itoa(*stay) + " min", Minutes: stay}
 	case anyStay:
 		f.MaxStay = &MaxStay{Text: "unlimited", Unlimited: true}
 	}
-	height, anyHeight := count("max_height_cm"), take("max_height") == none
+	height, anyHeight := positive("max_height_cm"), take("max_height") == none
 	if height != nil || anyHeight {
 		f.MaxHeight = &MaxHeight{Centimetres: height, Unlimited: height == nil}
 	}

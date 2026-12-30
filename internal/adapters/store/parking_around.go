@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -43,67 +41,50 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
 // visitor's car may use first (osmParkingClosed), in each part spaces along a
 // street last (osmKerb), then nearest first, at most $5, with what states their
 // rule, what they state of themselves and how many the radius holds in all.
-//
-// A town holds thousands and an answer lists a few, so where the radius holds
-// more than are asked each part is walked from its centre outward and left as
-// soon as the list is full (osmParkingParts); every row is judged and sorted only
-// where they are few, or a name is asked.
-//
-//nolint:misspell // materialized is the SQL keyword
 var parkingOSMNear = named("api_parking_osm_near", `
-with total as materialized (
-  select count(*)::int n from osm_pois o where `+osmParkingWithin+`),
-few as materialized (
-  select o.id, st_distance(o.geom, `+osmParkingAt+`) as distance_m, `+osmParkingClosed+` as closed, `+osmKerb+` as kerb
-  from osm_pois o
-  where `+osmParkingWithin+` and not (`+osmParkingMany+`)
-  order by closed, kerb, distance_m, o.id
-  limit (select $5::int8)),
-`+osmParkingParts+`
 select o.osm_type || '/' || o.osm_id::text as id, o.name, o.operator, o.street, o.house_number, o.postcode, o.place,
        st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon,
-       o.extract_date::text as extract_date, st_distance(o.geom, `+osmParkingAt+`) as distance_m, o.access, `+osmParkingNames+` as names, n.closed, (select n from total), n.kerb, `+osmFacts("o")+`
-from near n
+       o.extract_date::text as extract_date, n.metres as distance_m, o.access, `+osmParkingNames+` as names, n.closed, n.total, n.kerb, `+osmFacts("o")+`
+from (`+osmParkingFirst(osmParkingAt, `(select $1::float8)`, `(select $2::float8)`, `n.metres`, `(select $5::int8)`, osmParkingWithin)+`) n
 join osm_pois o on o.id = n.id
-order by n.closed, n.kerb, distance_m, n.id`, "float8", "float8", "float8", "text", "int8", "text[]")
+order by n.closed, n.kerb, n.metres, n.id`, "float8", "float8", "float8", "text", "int8", "text[]")
 
-const (
-	osmParkingAt = `st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography`
-	// osmParkingMany is whether the radius holds more than are asked, whatever
-	// their names.
-	osmParkingMany = `(select $4::text) is null and (select n from total) > (select $5::int8)`
-)
+const osmParkingAt = `st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography`
 
 // osmParkingWithin is whether o is a car park parkingOSMNear asks for.
-var osmParkingWithin = `o.closed_at is null and o.category = 'amenity' and o.category_value = 'parking'
-    and ((select $4::text) is null or o.name ~* (select $4::text))
-    and ` + ofFamilies("osm_pois", "o", "(select $6::text[])::text[]") + `
-    and st_dwithin(o.geom, ` + osmParkingAt + `, (select $3::float8))`
+var osmParkingWithin = `((select $4::text) is null or o.name ~* (select $4::text))
+          and ` + ofFamilies("osm_pois", "o", "(select $6::text[])::text[]") + `
+          and st_dwithin(o.geom, ` + osmParkingAt + `, (select $3::float8))`
 
-// osmParkingParts are the parts of parkingOSMNear's list in its order, each read
-// nearest first for as many as the parts before it leave room for, and near, the
-// rows of all.
-//
-//nolint:misspell // materialized is the SQL keyword
-var osmParkingParts = func() string {
-	var parts, all []string
-	room := `(select $5::int8)`
-	for _, closed := range []bool{false, true} {
-		for _, kerb := range []bool{false, true} {
-			name := "part" + strconv.Itoa(len(parts)+1)
-			parts = append(parts, name+` as materialized (
-  select o.id from osm_pois o
-  where `+osmParkingWithin+` and `+osmParkingMany+`
-    and (`+osmParkingClosed+`) = `+strconv.FormatBool(closed)+` and `+osmKerb+` = `+strconv.FormatBool(kerb)+`
-  order by o.geom <-> `+osmParkingAt+`
-  limit `+room+`)`)
-			all = append(all, `select id, `+strconv.FormatBool(closed)+`, `+strconv.FormatBool(kerb)+` from `+name)
-			room += ` - (select count(*) from ` + name + `)`
-		}
-	}
-	return strings.Join(parts, ",\n") + `,
-near(id, closed, kerb) as (select id, closed, kerb from few union all ` + strings.Join(all, " union all ") + `)`
-}()
+// planeMargin is how many car parks more than asked osmParkingFirst measures: on
+// the plane and on the spheroid two distances differ by a few in a thousand, so
+// only the last few of a list may change places with those behind them.
+const planeMargin = "20"
+
+// osmParkingFirst reads, of the open car parks o that meet within, the first
+// room of a list at the point at (lon, lat): those a visitor's car may use
+// first, in each part spaces along a street last, then by metres, with how many
+// meet it in all (total). A town holds thousands and a list a few: the places
+// are read once, by few narrow columns, set in order on the plane, and only the
+// first of that order are measured.
+func osmParkingFirst(at, lon, lat, metres, room, within string) string {
+	return `
+  select n.id, n.closed, n.kerb, n.total, ` + metres + ` as metres
+  from (
+    select p.id, p.closed, p.kerb, p.total, st_distance(p.geom, ` + at + `) as metres
+    from (
+      select w.id, w.geom, w.closed, w.kerb, count(*) over ()::int as total
+      from (
+        select o.id, o.geom, ` + osmParkingClosed + ` as closed, ` + osmKerb + ` as kerb
+        from osm_pois o
+        where o.closed_at is null and o.category = 'amenity' and o.category_value = 'parking'
+          and ` + within + `) w
+      order by w.closed, w.kerb,
+        (st_y(w.geom::geometry) - ` + lat + `) ^ 2 + ((st_x(w.geom::geometry) - ` + lon + `) * cos(radians(` + lat + `))) ^ 2, w.id
+      limit ` + room + ` + ` + planeMargin + `) p) n
+  order by n.closed, n.kerb, metres, n.id
+  limit ` + room
+}
 
 // roadContextNear reads, for each kind ($3, with its radius $4, count $5,
 // preferred variant $7, one per name $8, parts counted $9 and flag $10), the

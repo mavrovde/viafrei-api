@@ -218,3 +218,12 @@ func TestNoContactDetailLeavesByAnyFact(t *testing.T) {
 		}
 	}
 }
+
+// TestNoTimeAndNoHeightIsNotStated: zero minutes or centimetres says nothing;
+// no space for disabled drivers is a fact.
+func TestNoTimeAndNoHeightIsNotStated(t *testing.T) {
+	got := placefacts.Columns{Kind: []byte(`{"max_stay_min": 0, "max_height_cm": 0, "capacity_disabled": 0}`)}.Read("", nil)
+	if got.MaxStay != nil || got.MaxHeight != nil || got.SpacesDisabled == nil || *got.SpacesDisabled != 0 || got.More != nil {
+		t.Errorf("read %+v", got)
+	}
+}

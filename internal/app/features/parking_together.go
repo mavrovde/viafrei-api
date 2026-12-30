@@ -57,7 +57,9 @@ func WithParkingTogether(ctx context.Context, asks ...parking.Query) context.Con
 	return context.WithValue(ctx, parkingTogetherKey{}, &parkingTogether{asks: asks, turn: make(chan struct{}, 1)})
 }
 
-// sameCircle tells whether a and b list the same sites of one circle.
+// sameCircle tells whether a and b list the same sites of one circle. Where the
+// page of OpenStreetMap's car parks begins (CarParksFrom) is no part of it: that
+// list is a read of its own (ParkingAround), never one of these.
 func sameCircle(a, b parking.Query) bool {
 	return a.Circle() && b.Circle() && a.At == b.At && a.RadiusM == b.RadiusM && a.Limit == b.Limit &&
 		parking.FilterKind(a.Kind) == parking.FilterKind(b.Kind)

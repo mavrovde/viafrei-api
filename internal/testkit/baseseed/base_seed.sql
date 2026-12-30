@@ -1005,7 +1005,8 @@ DECLARE feed text := coalesce(NEW.source_ref, 'gbfs_nextbike');
 BEGIN
   PERFORM vf_test.ensure_gbfs_system(split_part(NEW.vehicle_id, ':', 1), feed, NEW.system_name);
   -- a vehicle's feed is a registered one (viafrei-database 0459)
-  INSERT INTO public.feed_catalog (feed_key, provider, display_name, licence_id) VALUES (feed, 'test', feed, feed) ON CONFLICT (feed_key) DO NOTHING;
+  INSERT INTO public.feed_catalog (feed_key, provider, display_name, licence_id)
+  VALUES (feed, 'test', coalesce((SELECT r.attribution_text FROM public.source_register r WHERE r.source_id = feed), feed), feed) ON CONFLICT (feed_key) DO NOTHING;
   INSERT INTO public.gbfs_vehicles (system_id, seq, form_factor, propulsion, range_m, geom, observed_at, source_feed, source_publisher)
   VALUES (split_part(NEW.vehicle_id, ':', 1), vf_test.after_colon(NEW.vehicle_id)::int, NEW.form_factor, NEW.propulsion, NEW.range_m,
           vf_test.point(NEW.location), coalesce(NEW.observed_at, now()), feed, feed);

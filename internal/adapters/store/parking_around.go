@@ -97,8 +97,11 @@ var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]
 // costs no more than the look. It is measured without turning it into a
 // geography, and rounded as st_distance rounds. The plane's reach is a hundredth
 // and 50 metres longer, and for a row past that whose lines may bend farther
-// away from the plane's (planeBendM), as much as they may. The sources are asked
-// once whether they are open and checked, not once a row. The rows are
+// away from the plane's (planeBendM), as much as they may. The sources of the
+// rows found are asked once whether they are open and checked, not once a row:
+// asked of every source of the question they were most of the read of a place
+// with few rows, which is most places. A long line is measured by the part of
+// it that lies near (distanceNear). The rows are
 // counted and ranked by a few narrow columns (m, t); the wide ones are read
 // of the listed rows alone, by their key. A row is measured once: its
 // distance decides whether it lies in its kind's radius, but for the
@@ -114,7 +117,7 @@ func roadContextSQL(outer, inner, where string) string {
 	of := func(array string) string { return `((select ` + array + `))[r.ord]` }
 	// near is the open rows of the sources asked that lie in the box of their
 	// own kind and near the point on the plane, among those found finds.
-	// Whether a source is open and checked is asked once a row is found, not to
+	// Whether a row is of a source asked is asked once it is found, not to
 	// find one (is true: no index condition).
 	const ofKind = `((select $4::float8[]))[w.ord]`
 	near := func(ord, found string) string {
@@ -124,7 +127,7 @@ func roadContextSQL(outer, inner, where string) string {
             from road_context_features w
            where w.closed_at is null and w.answerable
              and ` + found + `
-             and (w.source_feed = any((select f.keys from sources f)::text[])) is true
+             and (w.source_feed = any((select $11::text[])::text[])) is true
           offset 0) w
    where w.ord is not null
      and (w.geom && ((select array_agg(st_expand(` + point + `, b.r` + degree + `) order by b.ord) from unnest((select $4::float8[])) with ordinality b(r, ord)))[w.ord]) is true
@@ -137,22 +140,23 @@ func roadContextSQL(outer, inner, where string) string {
 	}
 	const kinds = `unnest((select $3::text[]), (select $4::float8[])) with ordinality a(kind, r, ord) where a.r `
 	return `
-with sources as materialized (
-  select coalesce(array_agg(c.feed_key), '{}')::text[] keys from feed_checks c
-   where c.feed_key = any((` + openFamilies("(select $11::text[])") + `)::text[])
-     and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null))
-),
-near as (
+with near as materialized (
   (` + near(`((select jsonb_object_agg(a.kind, a.ord) from `+kinds+`<= `+contextWideM+`) ->> w.kind)::int`, `w.geom && (select st_expand(`+point+`, (select max(a.r) from `+kinds+`<= `+contextWideM+`)`+degree+`))`) + `
   offset 0)
   union all
   (select n.ord, n.source_feed, n.feature_id, n.variant, n.name, n.props, n.geom from (select a.kind, a.ord::int as ord from ` + kinds + `> ` + contextWideM + `) k cross join lateral (` + near("k.ord", `w.kind = k.kind and w.source_feed = any((select $11::text[])::text[])`) + `
   offset 0) n)
 ),
+sources as materialized (
+  select coalesce(array_agg(c.feed_key), '{}')::text[] keys from feed_checks c
+   where c.feed_key = any((` + openFamilies("(select array(select distinct n.source_feed from near n))") + `)::text[])
+     and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null))
+),
 measured as (
   select r.ord, r.source_feed, r.feature_id, r.variant, r.name, r.props, r.geom, ` + of("$4::float8[]") + ` as radius_m,
-         case when st_geometrytype(r.geom) = 'ST_Point' then round(st_distancespheroid(r.geom, (select ` + point + `)) * 1e8) / 1e8 else st_distance(r.geom::geography, (select ` + point + `::geography)) end as distance_m
+         case when st_geometrytype(r.geom) = 'ST_Point' then round(st_distancespheroid(r.geom, (select ` + point + `)) * 1e8) / 1e8 else ` + distanceNear("r.geom", point, of("$4::float8[]"), degree) + ` end as distance_m
     from near r
+   where r.source_feed = any((select f.keys from sources f)::text[])
   offset 0
 ),
 m as materialized (
@@ -212,6 +216,35 @@ func planeBendM(geom string) string {
 	a, h := `(st_xmax(`+b+`) - st_xmin(`+b+`))`, `(st_ymax(`+b+`) - st_ymin(`+b+`))`
 	return `242.6 * (` + a + ` * ` + a + ` / 2 + 2 * ` + a + ` * ` + h + `)`
 }
+
+// distanceNear is st_distance on the ellipsoid between the geometry geom and
+// the point at (4326) for a geometry within r metres of it, or a hundredth
+// more: degree turns metres into degrees. Every segment of a line is measured,
+// so a line of many points, a long cycle route, is first cut to a box
+// cutMarginM wider than that. A segment that is cut reaches the box's edge, so
+// where no segment is as long as the margin (cutLineStep) a cut one lies past
+// r whole, and what decides the distance is as it was; a line with a longer
+// segment is measured whole, and so is one the cut leaves nothing of.
+func distanceNear(geom, at, r, degree string) string {
+	whole := `st_distance(` + geom + `::geography, (select ` + at + `::geography))`
+	return `case when st_npoints(` + geom + `) > ` + cutLinePoints + ` and st_dimension(` + geom + `) = 1
+                    and st_npoints(st_segmentize(` + geom + `, ` + cutLineStep + `)) = st_npoints(` + geom + `)
+              then coalesce(st_distance(st_clipbybox2d(` + geom + `, st_expand((select ` + at + `), (1.01 * ` + r + ` + ` + cutMarginM + `)` + degree + `)::box2d)::geography, (select ` + at + `::geography)), ` + whole + `)
+              else ` + whole + ` end`
+}
+
+// cutLinePoints is the count of points from which cutting a line costs less
+// than measuring it.
+const cutLinePoints = "200"
+
+// cutMarginM is how much wider than the radius, in metres, a line is cut, and
+// cutLineStep the longest segment, in degrees, of a line that is cut: 4.5
+// kilometres at most, so shorter than the margin. A cycle route joins its
+// parts by segments of a kilometre and more.
+const (
+	cutMarginM  = "5000"
+	cutLineStep = "0.04"
+)
 
 // contextWideM is the radius, in metres, past which a kind is read by its
 // name, not by the place (roadContextSQL).

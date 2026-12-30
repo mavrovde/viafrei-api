@@ -57,6 +57,32 @@ func anchors(text string) map[string]bool {
 	return out
 }
 
+// held keeps what f says of a text: the documents link each other, and each is
+// judged against the same tree.
+func held[T any](f func(string) T) func(string) T {
+	have := map[string]T{}
+	return func(text string) T {
+		v, ok := have[text]
+		if !ok {
+			v = f(text)
+			have[text] = v
+		}
+		return v
+	}
+}
+
+// anchorsOf are a text's anchors, and targetsOf the targets of a Makefile.
+var (
+	anchorsOf = held(anchors)
+	targetsOf = held(func(text string) map[string]bool {
+		out := map[string]bool{}
+		for _, m := range target.FindAllStringSubmatch(text, -1) {
+			out[m[1]] = true
+		}
+		return out
+	})
+)
+
 // faults of one document. files holds every tracked path; read returns the text of one.
 func faults(doc, text string, files map[string]bool, read func(string) string) []string {
 	var out []string
@@ -94,7 +120,7 @@ func faults(doc, text string, files map[string]bool, read func(string) string) [
 		}
 		if !files[at] && !dirs[at] {
 			say("no file for the link " + m[1])
-		} else if anchor != "" && files[at] && !anchors(read(at))[anchor] {
+		} else if anchor != "" && files[at] && !anchorsOf(read(at))[anchor] {
 			say("no heading for the link " + m[1])
 		}
 	}
@@ -112,10 +138,7 @@ func faults(doc, text string, files map[string]bool, read func(string) string) [
 			say("no script " + m[1])
 		}
 	}
-	targets := map[string]bool{}
-	for _, m := range target.FindAllStringSubmatch(read("Makefile"), -1) {
-		targets[m[1]] = true
-	}
+	targets := targetsOf(read("Makefile"))
 	for _, m := range command.FindAllStringSubmatch(text, -1) {
 		if !targets[m[1]] {
 			say("no target make " + m[1])
@@ -151,9 +174,11 @@ func TestTheDocumentsNameWhatExists(t *testing.T) {
 			continue
 		}
 		docs++
-		for _, s := range faults(f, read(f), files, read) {
-			t.Error(s)
-		}
+		t.Run(f, func(t *testing.T) {
+			for _, s := range faults(f, read(f), files, read) {
+				t.Error(s)
+			}
+		})
 	}
 	if docs < 5 {
 		t.Fatalf("only %d documents read", docs)

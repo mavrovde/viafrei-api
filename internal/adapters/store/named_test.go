@@ -454,9 +454,11 @@ func TestEveryReadOfTheMessagesAsksTheirRule(t *testing.T) {
 			continue
 		}
 		reads++
-		if bad := unruledMessages(s.SQL, func(i int) { used[i] = true }); bad != "" {
-			t.Errorf("%s: %s", s.Name, bad)
-		}
+		t.Run(s.Name, func(t *testing.T) {
+			if bad := unruledMessages(s.SQL, func(i int) { used[i] = true }); bad != "" {
+				t.Error(bad)
+			}
+		})
 	}
 	if reads < 20 {
 		t.Errorf("only %d statements read the messages: the test looks past them", reads)

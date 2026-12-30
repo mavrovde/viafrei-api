@@ -236,19 +236,21 @@ func TestPressureStatesTheWaitOfTheKeysTier(t *testing.T) {
 		{"a store that does not answer", &fakeAuth{err: fmt.Errorf("%w: store down", auth.ErrUnavailable)}, bearer, 1000, true},
 		{"keyed operations off", nil, bearer, 1000, false},
 	} {
-		var log bytes.Buffer
-		h, err := httpapi.NewHandler(httpapi.Deps{Config: config.Defaults(), ContractVersion: "0.1", Now: func() time.Time { return fixedNow }, Auth: c.auth, Pressure: pressureFake(true), Logger: logging.New(config.Log{Level: "warn", Format: "json"}, &log)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		w := do(t, h, http.MethodGet, "/v1/pressure", c.h)
-		data, _ := decode(t, w)["data"].(map[string]any)
-		if w.Code != http.StatusOK || data["expectedWaitMs"] != c.want {
-			t.Errorf("%s: %d %v, want %v ms", c.name, w.Code, data, c.want)
-		}
-		if told := strings.Contains(log.String(), "store down"); told != c.logs || (!c.logs && log.Len() > 0) {
-			t.Errorf("%s: logged %q", c.name, log.String())
-		}
+		t.Run(c.name, func(t *testing.T) {
+			var log bytes.Buffer
+			h, err := httpapi.NewHandler(httpapi.Deps{Config: config.Defaults(), ContractVersion: "0.1", Now: func() time.Time { return fixedNow }, Auth: c.auth, Pressure: pressureFake(true), Logger: logging.New(config.Log{Level: "warn", Format: "json"}, &log)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := do(t, h, http.MethodGet, "/v1/pressure", c.h)
+			data, _ := decode(t, w)["data"].(map[string]any)
+			if w.Code != http.StatusOK || data["expectedWaitMs"] != c.want {
+				t.Errorf("%d %v, want %v ms", w.Code, data, c.want)
+			}
+			if told := strings.Contains(log.String(), "store down"); told != c.logs || (!c.logs && log.Len() > 0) {
+				t.Errorf("logged %q", log.String())
+			}
+		})
 	}
 }
 

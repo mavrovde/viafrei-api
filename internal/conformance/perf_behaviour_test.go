@@ -111,21 +111,23 @@ func (v *countedVersions) FreshnessVersions(context.Context) (provenance.Version
 	}}, nil
 }
 
-// cacheRun sends the same charging request n times, pause apart, and
+// cacheRun sends the same charging request n times, pause apart on the
+// handler's clock, and
 // reports the last answer's caching headers, the operation's reads and the
 // version reads.
 func cacheRun(domain string, sites, n int, pause time.Duration) func(t *testing.T, c *config.Config) string {
 	return func(t *testing.T, c *config.Config) string {
 		t.Helper()
 		f, v := &cachedFeatures{domain: domain, sites: sites}, &countedVersions{}
-		h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: everyScope{}, Features: f, Versions: v})
+		now := time.Now()
+		h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: everyScope{}, Features: f, Versions: v, Now: func() time.Time { return now }})
 		if err != nil {
 			t.Fatal(err)
 		}
 		var w *httptest.ResponseRecorder
 		for i := range n {
 			if i > 0 {
-				time.Sleep(pause)
+				now = now.Add(pause)
 			}
 			w = httptest.NewRecorder()
 			h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/charging-options?at=1,2", nil))

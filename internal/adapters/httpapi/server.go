@@ -537,7 +537,7 @@ func buildServer(d Deps, extra []operation, surf surface) (http.Handler, *server
 	// The document is a value of huma's own fixed types: marshalling it
 	// cannot fail for any configuration. Nothing changes it after build.
 	served := sync.OnceValue(func() []byte {
-		raw := invariant.Must(json.Marshal(api.OpenAPI()))
+		raw := invariant.Must(documentJSON(api.OpenAPI()))
 		var doc bytes.Buffer
 		_ = json.Indent(&doc, raw, "", "  ") // raw is the output of json.Marshal
 		doc.WriteByte('\n')

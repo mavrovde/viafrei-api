@@ -417,9 +417,12 @@ func TestTheReleaseShardsOfTheRealScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f := partitionFindings(t, tree, roots, units); len(f) > 0 {
-		t.Errorf("the units of the real scope: %v", f)
-	}
+	// Its own check: it parses the whole scope again, beside what the plan read.
+	t.Run("each mutant is in one unit", func(t *testing.T) {
+		if f := partitionFindings(t, tree, roots, units); len(f) > 0 {
+			t.Errorf("the units of the real scope: %v", f)
+		}
+	})
 	count := shardsWithin(units, shardBudget)
 	if count < 2 || heaviest(spread(units, count-1)) <= shardBudget {
 		t.Errorf("%d shards are not the least within the budget", count)

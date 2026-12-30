@@ -229,3 +229,24 @@ C	listNearby	extra	data.osmParkingTotal	how many OSM car parks the radius holds
 C	listPois	extra	data[*].forVehicles	the vehicles a car park is for
 C	listPois	extra	data[*].ruleStatedBy	whether the rule stands in the access tag or in the name
 C	listPois	extra	data[*].whoMayPark	whom a car park is for, null where nothing is stated
+C	listParkingOptions	extra	data[*].factsStatedOn	the day the facts were last confirmed at the place
+C	listParkingOptions	extra	data[*].maxHeight	the greatest height of a vehicle
+C	listParkingOptions	extra	data[*].moreFacts	what else the place states of itself, by name
+C	listParkingOptions	extra	data[*].payment	the means of payment it states
+C	listParkingOptions	extra	data[*].phone	the telephone it states
+C	listParkingOptions	extra	data[*].website	the web page it states
+C	listParkingOptions	extra	data[*].wheelchair	whether a wheelchair gets in
+C	listMotorwayParking	extra	data[*].factsStatedOn	the day the facts were last confirmed at the place
+C	listMotorwayParking	extra	data[*].maxHeight	the greatest height of a vehicle
+C	listMotorwayParking	extra	data[*].moreFacts	what else the place states of itself, by name
+C	listMotorwayParking	extra	data[*].payment	the means of payment it states
+C	listMotorwayParking	extra	data[*].phone	the telephone it states
+C	listMotorwayParking	extra	data[*].website	the web page it states
+C	listMotorwayParking	extra	data[*].wheelchair	whether a wheelchair gets in
+C	getPlaceOverview	extra	data.parking.sites[*].factsStatedOn	the day the facts were last confirmed at the place
+C	getPlaceOverview	extra	data.parking.sites[*].maxHeight	the greatest height of a vehicle
+C	getPlaceOverview	extra	data.parking.sites[*].moreFacts	what else the place states of itself, by name
+C	getPlaceOverview	extra	data.parking.sites[*].payment	the means of payment it states
+C	getPlaceOverview	extra	data.parking.sites[*].phone	the telephone it states
+C	getPlaceOverview	extra	data.parking.sites[*].website	the web page it states
+C	getPlaceOverview	extra	data.parking.sites[*].wheelchair	whether a wheelchair gets in

@@ -24,6 +24,7 @@ type ParkingFacts struct {
 	CapacityDisabled *int            `json:"capacityDisabled" nullable:"true" doc:"The bays for disabled drivers. 0 is stated as none; null is not stated, and there may be some."`
 	FactsUpdatedAt   *time.Time      `json:"factsUpdatedAt" nullable:"true" doc:"When the publisher last changed its record of the site (its name, hours, fee, address and spaces); null when it does not say."`
 	FactsReadAt      *time.Time      `json:"factsReadAt" nullable:"true" doc:"When that record was last read from the publisher."`
+	SharedFacts
 }
 
 // ParkingFee is what parking costs.
@@ -31,29 +32,25 @@ type ParkingFee struct {
 	Charged *bool   `json:"charged" nullable:"true" doc:"True when parking costs money, false when it is free, null when the published words do not say."`
 	Text    *string `json:"text" nullable:"true" doc:"The fee in the publisher's own words, mostly German; null when only its hours are published."`
 	Hours   *string `json:"hours" nullable:"true" doc:"The hours a fee is due in, as published; null when they are not stated."`
+	// Condition is additive.
+	Condition *string `json:"condition" nullable:"true" doc:"The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay < 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none."`
 }
 
 // ParkingMaxStay is the longest stay allowed.
 type ParkingMaxStay struct {
 	Minutes   *int   `json:"minutes" nullable:"true" doc:"The longest stay in minutes; null when it is unlimited or could not be read."`
 	Unlimited bool   `json:"unlimited" doc:"True when the publisher states that there is no limit."`
-	Text      string `json:"text" doc:"The longest stay in the publisher's own words."`
+	Text      string `json:"text" doc:"The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited."`
 }
 
 // parkingFacts states the facts of the site id at the instant of the answer.
 func parkingFacts(ctx context.Context, id string, f parking.Facts, at time.Time) ParkingFacts {
 	out := ParkingFacts{OpeningState: openinghours.Unknown, Note: f.Note, CapacityTotal: f.CapacityTotal, CapacityDisabled: f.CapacityDisabled,
-		FactsUpdatedAt: utc(f.UpdatedAt), FactsReadAt: utc(f.ReadAt)}
+		FactsUpdatedAt: utc(f.UpdatedAt), FactsReadAt: utc(f.ReadAt), Fee: parkingFee(f.Fee), MaxStay: parkingMaxStay(f.MaxStay), SharedFacts: sharedFacts(f.Facts)}
 	if f.Hours != nil {
 		s := f.Hours.StatusAt(at)
 		noteOpening(ctx, id, s)
 		out.OpeningState, out.OpenUntil, out.OpensAt, out.OpeningHours = s.State, utc(s.Until), utc(s.OpensAt), openingHours(*f.Hours, at)
-	}
-	if f.Fee != nil {
-		out.Fee = &ParkingFee{Charged: f.Fee.Charged, Text: f.Fee.Text, Hours: f.Fee.Hours}
-	}
-	if s := f.MaxStay; s != nil {
-		out.MaxStay = &ParkingMaxStay{Minutes: s.Minutes, Unlimited: s.Unlimited, Text: s.Text}
 	}
 	if a := f.Address; a != nil {
 		out.AddressText = a.Text

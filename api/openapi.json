@@ -20481,6 +20481,14 @@
               "null"
             ]
           },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "factsUpdatedAt": {
             "description": "When the publisher last changed its record of the site (its name, hours, fee, address and spaces); null when it does not say.",
             "format": "date-time",
@@ -20497,6 +20505,13 @@
                 "description": "True when parking costs money, false when it is free, null when the published words do not say.",
                 "type": [
                   "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
                   "null"
                 ]
               },
@@ -20518,7 +20533,8 @@
             "required": [
               "charged",
               "text",
-              "hours"
+              "hours",
+              "condition"
             ],
             "type": [
               "object",
@@ -20548,6 +20564,32 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "maxStay": {
             "additionalProperties": false,
             "description": "The longest stay allowed, as published; null when it is not stated, which is not that it is unlimited.",
@@ -20561,7 +20603,7 @@
                 ]
               },
               "text": {
-                "description": "The longest stay in the publisher's own words.",
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
                 "type": "string"
               },
               "unlimited": {
@@ -20574,6 +20616,14 @@
               "unlimited",
               "text"
             ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -20763,6 +20813,85 @@
               "null"
             ]
           },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "road": {
             "description": "The road the publisher files the site under (A 7, B 27); null when it names none.",
             "type": [
@@ -20777,6 +20906,27 @@
           "termsRequired": {
             "description": "True when the occupancy is withheld until the family's terms are accepted.",
             "type": "boolean"
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -20806,7 +20956,14 @@
           "capacityTotal",
           "capacityDisabled",
           "factsUpdatedAt",
-          "factsReadAt"
+          "factsReadAt",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -21143,6 +21300,14 @@
               "null"
             ]
           },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "factsUpdatedAt": {
             "description": "When the publisher last changed its record of the site (its name, hours, fee, address and spaces); null when it does not say.",
             "format": "date-time",
@@ -21159,6 +21324,13 @@
                 "description": "True when parking costs money, false when it is free, null when the published words do not say.",
                 "type": [
                   "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
                   "null"
                 ]
               },
@@ -21180,7 +21352,8 @@
             "required": [
               "charged",
               "text",
-              "hours"
+              "hours",
+              "condition"
             ],
             "type": [
               "object",
@@ -21210,6 +21383,32 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "maxStay": {
             "additionalProperties": false,
             "description": "The longest stay allowed, as published; null when it is not stated, which is not that it is unlimited.",
@@ -21223,7 +21422,7 @@
                 ]
               },
               "text": {
-                "description": "The longest stay in the publisher's own words.",
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
                 "type": "string"
               },
               "unlimited": {
@@ -21236,6 +21435,14 @@
               "unlimited",
               "text"
             ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -21425,6 +21632,85 @@
               "null"
             ]
           },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "road": {
             "description": "The road the publisher files the site under (A 7, B 27); null when it names none.",
             "type": [
@@ -21439,6 +21725,27 @@
           "termsRequired": {
             "description": "True when the occupancy is withheld until the family's terms are accepted.",
             "type": "boolean"
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -21468,7 +21775,14 @@
           "capacityTotal",
           "capacityDisabled",
           "factsUpdatedAt",
-          "factsReadAt"
+          "factsReadAt",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },

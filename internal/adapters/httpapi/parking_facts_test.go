@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -24,10 +25,10 @@ func TestParkingFactsAreAnswered(t *testing.T) {
 	stated := parking.Facts{UpdatedAt: &fixedNow, ReadAt: &fixedNow}
 	none := 0
 	stated.CapacityTotal, stated.CapacityDisabled = ip(120), &none
-	stated.ReadFacts([]byte(`{"opening_hours": "Mo-Su 06:00-01:00; PH off", "fees": "10 EUR", "fee_hours": "Mo-Fr 08:00-20:00", "max_stay": "13:00", "note": "vor dem Bahnhof"}`),
+	stated.ReadFacts(placefacts.Columns{}, []byte(`{"opening_hours": "Mo-Su 06:00-01:00; PH off", "fees": "10 EUR", "fee_hours": "Mo-Fr 08:00-20:00", "max_stay": "13:00", "note": "vor dem Bahnhof"}`),
 		[]byte(`{"street": "Lange Reihe", "house_number": "2", "text": "Lange Reihe 2"}`))
 	var silent parking.Facts
-	silent.ReadFacts(nil, []byte(`{"text": "Am Markt"}`))
+	silent.ReadFacts(placefacts.Columns{}, nil, []byte(`{"text": "Am Markt"}`))
 	f := everyAnswer()
 	f.parking = features.Answer[parking.Site]{At: at, Families: []provenance.Family{transitFamily},
 		Items: []parking.Site{{ID: "p:1", Family: "f1", Kind: parking.KindGarage, Location: geo.Point{Lat: 50, Lon: 8}, Facts: stated},
@@ -44,7 +45,7 @@ func TestParkingFactsAreAnswered(t *testing.T) {
 	for i, wants := range [][]string{
 		{`"openingState":"open"`, `"openUntil":"` + until + `"`, `"opensAt":null`,
 			`"openingHours":{"alwaysOpen":false,"times":[{"weekdays":["monday","tuesday","wednesday","thursday","friday","saturday","sunday"],"publicHolidays":false,"from":"06:00","to":"01:00"}],"publicHolidays":"closed","exceptions":[],"text":"Mo-Su 06:00-01:00; PH off"}`,
-			`"fee":{"charged":true,"text":"10 EUR","hours":"Mo-Fr 08:00-20:00"}`, `"maxStay":{"minutes":780,"unlimited":false,"text":"13:00"}`, `"note":"vor dem Bahnhof"`,
+			`"fee":{"charged":true,"text":"10 EUR","hours":"Mo-Fr 08:00-20:00","condition":null}`, `"maxStay":{"minutes":780,"unlimited":false,"text":"13:00"}`, `"note":"vor dem Bahnhof"`,
 			`"address":{"street":"Lange Reihe","number":"2","postcode":null,"place":null}`, `"addressText":"Lange Reihe 2"`, `"capacityTotal":120`, `"capacityDisabled":0`,
 			`"factsUpdatedAt":"` + fixedNow.Format(time.RFC3339) + `"`, `"factsReadAt":"` + fixedNow.Format(time.RFC3339) + `"`},
 		{`"openingState":"unknown"`, `"openUntil":null`, `"openingHours":null`, `"fee":null`, `"maxStay":null`, `"note":null`, `"address":null`, `"addressText":"Am Markt"`,

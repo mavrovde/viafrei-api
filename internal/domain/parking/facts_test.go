@@ -2,10 +2,12 @@ package parking_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -48,7 +50,7 @@ func TestTheFactsOfASiteAsStored(t *testing.T) {
 		{`{"note": "Schranke: 0171 555 01 00", "fees": "wart@example.org"}`, ``, "hours - fee - stay - note - address -"},
 	} {
 		f := parking.Facts{ReadAt: &read}
-		f.ReadFacts([]byte(c.opening), []byte(c.address))
+		f.ReadFacts(placefacts.Columns{}, []byte(c.opening), []byte(c.address))
 		hours, fee, stay, address := "-", "-", "-", "-"
 		if f.Hours != nil {
 			hours = f.Hours.Text
@@ -71,5 +73,65 @@ func TestTheFactsOfASiteAsStored(t *testing.T) {
 		if got := fmt.Sprintf("hours %s fee %s stay %s note %s address %s", hours, fee, stay, said(f.Note), address); got != c.want {
 			t.Errorf("%s %s:\n got %s\nwant %s", c.opening, c.address, got, c.want)
 		}
+	}
+}
+
+// TestAFactIsReadFromItsNewHomeFirst: the rows of a source before it moves its
+// facts out of opening, after it, and in between, each fact in turn. The old key
+// is read only where the new home is empty.
+func TestAFactIsReadFromItsNewHomeFirst(t *testing.T) {
+	req.Covers(t, "FR-PARK-002")
+	const old = `{"opening_hours": "24/7", "fees": "1 €", "fee_hours": "Mo-Sa 07:00-20:00", "max_stay": "02:00", "url": "https://example.org/old"}`
+	col := func(v string) *string { return &v }
+	type cols = placefacts.Columns
+	for name, c := range map[string]struct {
+		cols    cols
+		opening string
+		want    string
+	}{
+		"nothing":                    {cols{}, ``, "- | - | - | - | - -"},
+		"before":                     {cols{}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"before, free":               {cols{}, `{"fees": "kostenlos"}`, "- | false kostenlos - - | - | - | - -"},
+		"before, no web page":        {cols{}, `{"url": "www.example.org"}`, "- | - | - | - | - -"},
+		"before, a person's address": {cols{}, `{"url": "https://example.org/wart@example.org"}`, "- | - | - | - | - -"},
+		"after": {cols{Fee: col("yes"), PriceText: col("2 €"), Website: col("https://example.org/"), Kind: []byte(`{"max_stay_min": 780, "capacity": 7, "capacity_disabled": 0}`)},
+			`{"opening_hours": "24/7"}`, "24/7 | true 2 € - - | 780 min=780 | https://example.org/ | 7 0"},
+		"after, free":          {cols{Fee: col("no")}, ``, "- | false - - - | - | - | - -"},
+		"after, charged hours": {cols{Fee: col("yes @ (Mo-Fr 07:00-20:00; Sa 07:00-16:00)")}, ``, "- | true - Mo-Fr 07:00-20:00; Sa 07:00-16:00 - | - | - | - -"},
+		"after, a price alone": {cols{PriceText: col("2,00 EUR für 1 Tag")}, ``, "- | true 2,00 EUR für 1 Tag - - | - | - | - -"},
+		"after, any stay":      {cols{Kind: []byte(`{"max_stay": "none"}`)}, ``, "- | - | unlimited=unlimited | - | - -"},
+		"both": {cols{OpeningHours: col("Mo-Fr 08:00-18:00"), Fee: col("no"), PriceText: col("frei"), Website: col("https://example.org/"), Kind: []byte(`{"max_stay_min": 30}`)},
+			old, "Mo-Fr 08:00-18:00 | false frei - - | 30 min=30 | https://example.org/ | - -"},
+		"mixed, fee moved":      {cols{Fee: col("yes")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"mixed, price moved":    {cols{PriceText: col("siehe Aushang")}, old, "24/7 | true siehe Aushang Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"mixed, a condition":    {cols{Fee: col("yes @ (stay > 2 hours)")}, old, "24/7 | - 1 € - yes @ (stay > 2 hours) | 02:00=120 | https://example.org/old | - -"},
+		"mixed, stay moved":     {cols{Kind: []byte(`{"max_stay_min": 30}`)}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 30 min=30 | https://example.org/old | - -"},
+		"mixed, web page moved": {cols{Website: col("https://example.org/")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/ | - -"},
+	} {
+		f := parking.Facts{}
+		f.ReadFacts(c.cols, []byte(c.opening), nil)
+		hours, fee, stay := "-", "-", "-"
+		if f.Hours != nil {
+			hours = f.Hours.Text
+		}
+		if p := f.Fee; p != nil {
+			fee = strings.Join([]string{said(p.Charged), said(p.Text), said(p.Hours), said(p.Condition)}, " ")
+		}
+		if s := f.MaxStay; s != nil {
+			stay = s.Text + "=" + said(s.Minutes)
+			if s.Unlimited {
+				stay = s.Text + "=unlimited"
+			}
+		}
+		if got := strings.Join([]string{hours, fee, stay, said(f.Website), said(f.CapacityTotal) + " " + said(f.CapacityDisabled)}, " | "); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
+		}
+	}
+	// a table's own column of spaces comes before the facts
+	nine := 9
+	f := parking.Facts{CapacityTotal: &nine}
+	f.ReadFacts(placefacts.Columns{Kind: []byte(`{"capacity": 7}`)}, nil, nil)
+	if *f.CapacityTotal != 9 {
+		t.Errorf("spaces %d", *f.CapacityTotal)
 	}
 }

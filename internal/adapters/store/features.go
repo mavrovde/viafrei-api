@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
@@ -367,7 +368,8 @@ func parkingFacilitiesOf(set parking.Tables) string {
 // parkingStated are the columns that hold what a facility's publisher states
 // of it beside its occupancy (parking.Facts), as every list reads them last
 // (scanParkingSite), of the row w of parkingStatedOf.
-const parkingStated = `w.opening, w.address, w.capacity_total, w.capacity_disabled, w.provider_updated_at, w.last_seen_at`
+const parkingStated = `w.opening, w.address, w.capacity_total, w.capacity_disabled, w.provider_updated_at, w.last_seen_at, ` +
+	`w.phone, w.website, w.wheelchair, w.fee, w.price_text, w.payment, w.facts, w.facts_stated_on`
 
 // parkingStatedOf joins that row (w) to the facility l of the tables of set, by
 // its table and key: a list is cut first and these wide columns read of its own
@@ -941,16 +943,17 @@ func scanParkingSite(r pgx.CollectableRow, before ...any) (v parking.Site, liste
 		unchanged   *time.Time
 
 		opening, address []byte
+		shared           placefacts.Columns
 	)
-	err = r.Scan(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
+	err = r.Scan(append(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
 		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent, &unchanged,
-		&opening, &address, &v.Facts.CapacityTotal, &v.Facts.CapacityDisabled, &v.Facts.UpdatedAt, &v.Facts.ReadAt)...)
+		&opening, &address, &v.Facts.CapacityTotal, &v.Facts.CapacityDisabled, &v.Facts.UpdatedAt, &v.Facts.ReadAt), sharedDest(&shared)...)...)
 	if id == nil {
 		return v, false, err
 	}
 	v.ID, v.Kind = *id, parking.MapKind(kind)
 	v.Amenities = parking.StatedOf(has, lacks)
-	v.Facts.ReadFacts(opening, address)
+	v.Facts.ReadFacts(shared, opening, address)
 	if state != nil {
 		if unchanged != nil {
 			t := unchanged.UTC()

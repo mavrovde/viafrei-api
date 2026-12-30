@@ -212,8 +212,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayData", "coverage"},
 	{"ParkingSite", "occupancy"},
 	{"ParkingListing", "occupancy"},
-	{"ParkingSite", "openingHours"}, {"ParkingSite", "fee"}, {"ParkingSite", "maxStay"}, {"ParkingSite", "address"},
-	{"ParkingListing", "openingHours"}, {"ParkingListing", "fee"}, {"ParkingListing", "maxStay"}, {"ParkingListing", "address"},
+	{"ParkingSite", "address"}, {"ParkingListing", "address"},
 	{"ParkingMeta", "around"},
 	{"TrainBoardData", "capped"},
 	{"TrainBoardData", "interchange"},
@@ -259,7 +258,17 @@ func amendNullableObjects(api huma.API) {
 		}
 	}
 	inlined := []string{}
-	for _, n := range nullableObjects {
+	nullable := slices.Clone(nullableObjects)
+	for name, s := range reg {
+		if s.Properties["factsStatedOn"] != nil { // it states a place's facts
+			for _, member := range []string{"openingHours", "fee", "maxStay", "payment", "maxHeight"} {
+				if s.Properties[member] != nil {
+					nullable = append(nullable, struct{ schema, member string }{name, member})
+				}
+			}
+		}
+	}
+	for _, n := range nullable {
 		// A schema exists only while an operation that answers it is
 		// registered: an operation endpoints.disabled names is not, and
 		// its schemas are not in the document, so nothing is inlined. The

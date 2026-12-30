@@ -1,6 +1,7 @@
 package energy_test
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,8 @@ func TestParseDays(t *testing.T) {
 		"Mo.+Di. und täglich":                 {0, 1, 2, 3, 4, 5, 6},
 		"Mittwoch, , Donnerstag":              {2, 3},
 		"Feiertag":                            nil,
+		"Sonn-/Feiertags":                     {6},
+		"Sonn- u. Feiertage":                  {6},
 		"Mo-Fr Feiertag":                      {0, 1, 2, 3, 4},
 		"täglich ausser Sonn- und Feiertagen": {0, 1, 2, 3, 4, 5},
 		"täglich außer Feiertag":              {0, 1, 2, 3, 4, 5, 6},
@@ -194,11 +197,25 @@ func TestOpenOnHolidaysAndExceptions(t *testing.T) {
 		"23:59 is the end of the day": {around("31.12.2026, 00:00:00 - 31.12.2026, 23:59:00: geöffnet"), map[string]string{
 			"2026-12-31 23:59": "open", "2027-01-01 00:00": "open"}},
 		"opened over several days": {hours("05", []string{"24.12.2026, 06:00 - 26.12.2026, 10:00: geöffnet"}, usual...), map[string]string{
-			"2026-12-24 05:00": "closed", "2026-12-25 03:00": "open", "2026-12-26 09:00": "open", "2026-12-26 12:00": "open", "2026-12-26 21:30": "closed"}},
+			"2026-12-24 05:00": "closed", "2026-12-25 03:00": "open", "2026-12-26 09:00": "open", "2026-12-26 12:00": "unknown", "2026-12-26 21:30": "closed", "2026-12-27 12:00": "open"}},
 		"an exception that ends before it begins says nothing of its day": {around("30.12.2026, 23:59:00 - 30.12.2026, 15:35:00: geschlossen"), map[string]string{
 			"2026-12-29 23:59": "open", "2026-12-30 12:00": "unknown", "2026-12-31 00:00": "open"}},
 		"exceptions that contradict each other": {around("31.12.2026, 08:00 - 31.12.2026, 12:00: geschlossen", "31.12.2026, 10:00 - 31.12.2026, 14:00: geöffnet"), map[string]string{
 			"2026-12-31 09:00": "closed", "2026-12-31 11:00": "unknown", "2026-12-31 13:00": "open"}},
+		"around the clock after an opening of several days": {around("31.12.2026, 06:00 - 01.01.2027, 20:00: geöffnet"), map[string]string{
+			"2026-12-31 05:00": "closed", "2027-01-01 19:59": "open", "2027-01-01 21:00": "unknown", "2027-01-02 00:00": "open"}},
+		"an opening outside the usual hours may be further hours or the only ones": {hours("05", []string{"30.12.2026, 22:30 - 31.12.2026, 00:00: geöffnet"}, usual...), map[string]string{
+			"2026-12-30 05:00": "closed", "2026-12-30 12:00": "unknown", "2026-12-30 22:15": "closed", "2026-12-30 23:00": "open", "2026-12-31 12:00": "open"}},
+		"the night after an evening nobody knows of": {hours("05", []string{"31.12.2026, 23:00 - 31.12.2026, 21:00: geschlossen"}, nights...), map[string]string{
+			"2026-12-31 21:00": "unknown", "2027-01-01 01:00": "unknown", "2027-01-01 11:00": "open", "2027-01-01 13:00": "closed"}},
+		"every day but holidays, on a holiday that is a Sunday": {hours("05", nil, "täglich ausser Feiertag|06:00|22:00"), map[string]string{
+			"2027-10-03 12:00": "closed", "2027-10-10 12:00": "open"}},
+		"Easter Sunday is a holiday in Brandenburg": {hours("12", nil, "täglich ausser Feiertag|06:00|22:00"), map[string]string{"2027-03-28 12:00": "closed"}},
+		"and none in Berlin":                        {hours("11", nil, "täglich ausser Feiertag|06:00|22:00"), map[string]string{"2027-03-28 12:00": "open"}},
+		"an entry that cannot be read may speak of holidays": {hours("05", nil, "täglich|06:00|22:00", "an Festtagen|10:00|12:00"), map[string]string{
+			"2027-01-01 07:00": "unknown", "2027-10-03 07:00": "unknown", "2027-01-02 07:00": "open"}},
+		"beside one that names them it does not": {hours("05", nil, "täglich|06:00|22:00", "Sonn-/Feiertags|10:00|12:00", "an Festtagen|10:00|12:00"), map[string]string{
+			"2027-01-01 11:00": "open", "2027-01-01 07:00": "unknown"}},
 		"an exception that cannot be read": {around("an Silvester kürzer"), map[string]string{"2026-12-31 12:00": "unknown"}},
 		"an exception of no day":           {around("31.02.2026, 08:00 - 31.02.2026, 12:00: geschlossen"), map[string]string{"2026-12-31 12:00": "unknown"}},
 		"6 January is a holiday in Bayern": {hours("09", nil, usual...), map[string]string{"2027-01-06 07:00": "closed", "2027-01-06 08:00": "open"}},
@@ -231,6 +248,25 @@ func TestOpenOnHolidaysAndExceptions(t *testing.T) {
 			if got := s.OpenStateAt(at); got != want {
 				t.Errorf("%s, %s: %s, want %s", name, text, got, want)
 			}
+		}
+	}
+}
+
+// TestExceptionsReadAnyStoredList: an element that is no text is an exception
+// that cannot be read, never an error that fails the list.
+func TestExceptionsReadAnyStoredList(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-002")
+	yes := true
+	for raw, want := range map[string]energy.Exceptions{
+		`null`: nil, `[]`: nil, `["a", 7, null, {"b": 1}, ""]`: {"a", "7", "null", `{"b": 1}`, `""`}, `{"a": 1}`: {`{"a": 1}`},
+	} {
+		var got energy.Exceptions
+		if err := json.Unmarshal([]byte(raw), &got); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %q, %v; want %q", raw, got, err, want)
+		}
+		state := energy.FuelStation{Hours: energy.Hours{WholeDay: &yes, Exceptions: got}}.OpenStateAt(time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC))
+		if (state == "open") != (want == nil) {
+			t.Errorf("%s: %s", raw, state)
 		}
 	}
 }

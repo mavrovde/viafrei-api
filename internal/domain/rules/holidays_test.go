@@ -19,6 +19,8 @@ func TestThePublicHolidaysOfALand(t *testing.T) {
 		{"2027-01-01", "05", yes}, {"2027-01-01", "", yes}, {"2026-12-31", "05", no}, {"2026-12-31", "", no},
 		// Epiphany in three Länder
 		{"2027-01-06", "08", yes}, {"2027-01-06", "09", yes}, {"2027-01-06", "15", yes}, {"2027-01-06", "05", no}, {"2027-01-06", "", unknown},
+		// any other text is an unknown Land
+		{"2027-01-06", "9", unknown}, {"2027-01-06", "deBY", unknown}, {"2027-01-06", "17", unknown}, {"2027-01-01", "BY", yes}, {"2027-01-07", "17", no},
 		{"2027-03-08", "11", yes}, {"2027-03-08", "13", yes}, {"2027-03-08", "12", no},
 		{"2027-03-28", "12", yes}, {"2027-03-28", "11", no}, {"2027-05-16", "12", yes},
 		// Corpus Christi, in Sachsen and Thüringen in some municipalities

@@ -228,7 +228,8 @@ func TestTheFuelReadsGiveTheExceptionsAndTheLand(t *testing.T) {
 		`update public.fuel_stations set opening_times = '`+usual+`', land = '09', detail_refreshed_at = now(),
 		        overrides = '["31.12.2026, 06:00:00 - 31.12.2026, 18:00:00: geöffnet"]' where id = 'mf-1'`,
 		`update public.fuel_stations set opening_times = '`+usual+`', overrides = '["31.12.2026, 06:00:00 - 31.12.2026, 18:00:00: geöffnet"]',
-		        land = null, detail_refreshed_at = null where id = 'mf-2'`)...)
+		        land = null, detail_refreshed_at = null where id = 'mf-2'`,
+		`update public.fuel_stations set whole_day = true, overrides = '[7]', detail_refreshed_at = now() where id = 'mf-3'`)...)
 	ctx := func() context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
 	families, at := []string{"tankerkoenig"}, time.Now()
 	q := energy.FuelQuery{At: geo.Point{Lat: 70.001, Lon: -31}, RadiusM: 1000}
@@ -260,6 +261,10 @@ func TestTheFuelReadsGiveTheExceptionsAndTheLand(t *testing.T) {
 			t.Fatal(err)
 		}
 		reads["page"][id] = page.FuelStation
+	}
+	// an exception that is no text makes its own station unknown and fails no list
+	if s, held := reads["near"]["mf-3"]; !held || s.OpenStateAt(at) != "unknown" {
+		t.Errorf("an exception that is no text: %v %+v", held, s.Hours)
 	}
 	berlin, _ := time.LoadLocation("Europe/Berlin")
 	for name, read := range reads {

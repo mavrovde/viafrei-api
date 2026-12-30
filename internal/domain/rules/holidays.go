@@ -55,10 +55,16 @@ func landHolidays(year int) []landHoliday {
 	return out
 }
 
+// landCodes are the two-digit codes of the 16 Länder.
+var landCodes = []string{"01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16"}
+
 // PublicHoliday says whether the calendar day is a public holiday in the
-// Land (two-digit code; "" for unknown), by every holiday law, where
+// Land (two-digit code; any other text is an unknown Land), by every holiday law, where
 // DayKindOf counts the days of § 30 Abs. 4 StVO alone.
 func PublicHoliday(year int, month time.Month, d int, land string) Holiday {
+	if !slices.Contains(landCodes, land) {
+		land = ""
+	}
 	day := civil(year, month, d)
 	out := HolidayNo
 	for _, h := range banHolidays(year) {

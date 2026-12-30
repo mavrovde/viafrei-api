@@ -1,6 +1,7 @@
 package energy
 
 import (
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strconv"
@@ -26,13 +27,36 @@ type Hours struct {
 	// Exceptions are the published exceptions to them, each a span of time
 	// with its state ("31.12.2026, 06:00:00 - 31.12.2026, 20:00:00:
 	// geöffnet").
-	Exceptions []string
+	Exceptions Exceptions
 	// Land is the station's Land (two-digit code), whose public holidays
 	// hold; "" when not known.
 	Land string
 	// AsOf is when the hours were last read from the provider; nil when
 	// never, and then there are none.
 	AsOf *time.Time
+}
+
+// Exceptions are the published exceptions as texts. An element that is no text
+// is kept as it is written, so it is an exception that cannot be read and never
+// fails the station's list.
+type Exceptions []string
+
+// UnmarshalJSON reads the stored list.
+func (x *Exceptions) UnmarshalJSON(raw []byte) error {
+	*x = nil
+	var list []json.RawMessage
+	if err := json.Unmarshal(raw, &list); err != nil {
+		*x = Exceptions{string(raw)}
+		return nil
+	}
+	for _, e := range list {
+		var text string
+		if json.Unmarshal(e, &text) != nil || text == "" {
+			text = string(e)
+		}
+		*x = append(*x, text)
+	}
+	return nil
 }
 
 // holidayRule is what an entry says of public holidays.
@@ -114,7 +138,7 @@ var dayWords = map[string]int{
 var everyDay = []string{"täglich", "taeglich", "taglich", "alle tage", "jeden tag", "durchgehend", "immer"}
 
 var (
-	sundayAnd   = regexp.MustCompile(`sonn-\s*und\b`)
+	sundayAnd   = regexp.MustCompile(`sonn-\s*(?:und\b|u\.|[/&+,])`)
 	holidayWord = regexp.MustCompile(`feiertage?n?s?`)
 	exceptWord  = regexp.MustCompile(`\bau(?:ß|ss)er\b`)
 	exceptionRe = regexp.MustCompile(`^(\d{2}\.\d{2}\.\d{4}), (\d{2}:\d{2})(?::\d{2})? - (\d{2}\.\d{2}\.\d{4}), (\d{2}:\d{2})(?::\d{2})?: (geöffnet|geschlossen)$`)
@@ -319,10 +343,14 @@ func (s Schedule) stateAt(day, minute int) openState {
 	if stated && evening == stateClosed {
 		return today
 	}
-	if before := s.dayState(day-1, minute+dayMinutes); before != stateClosed {
-		return before
+	before := s.dayState(day-1, minute+dayMinutes)
+	switch {
+	case before == stateClosed:
+		return today
+	case stated && evening == stateUnknown:
+		return stateUnknown
 	}
-	return today
+	return before
 }
 
 // exceptionAt is the state the exceptions give a wall-clock minute; stated is
@@ -340,36 +368,76 @@ func (s Schedule) exceptionAt(minute int) (state openState, stated bool) {
 	return state, stated
 }
 
-// replaced says whether an exception that opens the station begins on the
-// day or covers it: it then states that day's hours in place of the usual
-// ones.
-func (s Schedule) replaced(day int) bool {
-	return slices.ContainsFunc(s.exceptions, func(x exception) bool {
-		return x.state == stateOpen && x.from < (day+1)*dayMinutes && x.to > day*dayMinutes &&
-			(x.from >= day*dayMinutes || x.to >= (day+1)*dayMinutes)
-	})
+// openingsOf are the exceptions that open the station and begin on the day or
+// cover it: they state that day's hours in place of the usual ones. ended is
+// whether one that began on an earlier day ends within the day: what holds
+// after its end is not said.
+func (s Schedule) openingsOf(day int) (openings []exception, ended bool) {
+	start, end := day*dayMinutes, (day+1)*dayMinutes
+	for _, x := range s.exceptions {
+		switch {
+		case x.state != stateOpen || x.from >= end || x.to <= start:
+		case x.from >= start || x.to >= end:
+			openings = append(openings, x)
+		default:
+			ended = true
+		}
+	}
+	return openings, ended
 }
 
-// dayState is the state the usual hours of a day give a minute counted from
-// its midnight, past 24:00 on the next day. Where it is not known whether the
-// day is a holiday, it is known only when both readings agree.
+// dayState is the state the hours of a day give a minute counted from its
+// midnight, past 24:00 on the next day, the exceptions that hold at that
+// minute apart (stateAt). The usual hours are open for certain only when no
+// exception leaves a doubt about them: after an opening of several days has
+// ended, or on a day whose openings lie wholly outside the usual hours, which
+// may be further hours or the only ones, they are unknown.
 func (s Schedule) dayState(day, minute int) openState {
-	switch {
-	case s.replaced(day):
+	usual := s.usualOf(day)
+	openings, ended := s.openingsOf(day)
+	if len(openings) == 0 {
+		if state := usual(minute); state != stateOpen || !ended {
+			return state
+		}
+		return stateUnknown
+	}
+	if usual(minute) != stateOpen {
 		return stateClosed
-	case s.WholeDay && minute < dayMinutes:
-		return stateOpen
-	case s.WholeDay:
-		return stateClosed
+	}
+	for _, x := range openings {
+		from, to := max(x.from-day*dayMinutes, 0), x.to-day*dayMinutes
+		// two spans meet when one of them begins within the other
+		if usual(from) == stateOpen || slices.ContainsFunc(s.entries, func(e entry) bool {
+			return e.start >= from && e.start < to && usual(e.start) == stateOpen
+		}) {
+			return stateClosed
+		}
+	}
+	return stateUnknown
+}
+
+// usualOf gives the state the usual hours of a day state at a minute from its
+// midnight. Where it is not known whether the day is a holiday, it is known
+// only when both readings agree.
+func (s Schedule) usualOf(day int) func(minute int) openState {
+	if s.WholeDay {
+		return func(minute int) openState {
+			if minute < dayMinutes {
+				return stateOpen
+			}
+			return stateClosed
+		}
 	}
 	date := time.Unix(int64(day)*24*60*60, 0).UTC()
 	weekday := (int(date.Weekday()) + 6) % 7
 	holiday := rules.PublicHoliday(date.Year(), date.Month(), date.Day(), s.land)
-	state := s.usualState(weekday, holiday == rules.HolidayYes, minute)
-	if holiday == rules.HolidayUnknown && s.usualState(weekday, true, minute) != state {
-		return stateUnknown
+	return func(minute int) openState {
+		state := s.usualState(weekday, holiday == rules.HolidayYes, minute)
+		if holiday == rules.HolidayUnknown && s.usualState(weekday, true, minute) != state {
+			return stateUnknown
+		}
+		return state
 	}
-	return state
 }
 
 // usualState is the state the entries give a minute of a weekday that is a
@@ -397,8 +465,9 @@ func (s Schedule) usualState(weekday int, holiday bool, minute int) openState {
 // hoursOf are the entries that hold on a weekday that is a holiday or not.
 // On a holiday these are the ones that name holidays, else those of every
 // day; silent is true when the entries do not say what holds: none speaks of
-// holidays, or one for that weekday does not. A Sunday that is a holiday keeps
-// its Sunday hours unless an entry names holidays.
+// holidays, one for that weekday does not, or one that cannot be read may.
+// A Sunday that is a holiday keeps its Sunday hours unless an entry names
+// holidays; an entry that excludes holidays holds on none.
 func (s Schedule) hoursOf(weekday int, holiday bool) (hours []entry, silent bool) {
 	ordinary := func(e entry) bool { return slices.Contains(e.Week, weekday) }
 	if !holiday {
@@ -407,8 +476,11 @@ func (s Schedule) hoursOf(weekday int, holiday bool) (hours []entry, silent bool
 	if named := s.entriesWhere(func(e entry) bool { return e.holiday == holidayNamed }); len(named) > 0 {
 		return named, false
 	}
+	if len(s.Unreadable) > 0 {
+		return nil, true
+	}
 	if weekday == sunday {
-		return s.entriesWhere(ordinary), false
+		return s.entriesWhere(func(e entry) bool { return ordinary(e) && e.holiday != holidayExcluded }), false
 	}
 	spoken := slices.ContainsFunc(s.entries, func(e entry) bool { return e.holiday != holidaySilent })
 	unsaid := slices.ContainsFunc(s.entries, func(e entry) bool { return e.holiday == holidaySilent && ordinary(e) })

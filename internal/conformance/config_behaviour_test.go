@@ -212,6 +212,7 @@ func behaviours() map[string]behaviour {
 		"charging.compare_kwh":         {"40", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"charging.compare_vat_percent": {"7", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"charging.compare_max_age":     {"720h", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"charging.compare_max_ahead":   {"2h", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"charging.compare_ac_kw":       {"22", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"charging.compare_dc_kw":       {"100", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"charging.price_block":         {"10", func(t *testing.T, c *config.Config) string { return fmt.Sprint(wire.FeatureSettings(c).PriceBlock) }},

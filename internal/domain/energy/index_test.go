@@ -148,6 +148,13 @@ func TestAnAreaIsFoundInItsOrder(t *testing.T) {
 	if f := x.Find(in, energy.Query{Class: energy.ClassAC}, rankNow.Add(89*24*time.Hour+time.Second)); f[0].PerKwh != nil {
 		t.Error("a price a second older is compared")
 	}
+	// The same of a date after now: the 24 hours it lies back and one more.
+	if f := x.Find(in, energy.Query{Class: energy.ClassAC}, rankNow.Add(-25*time.Hour)); f[0].PerKwh == nil || f[0].Points[0].ReasonAt(compare, rankNow.Add(-25*time.Hour)) != "" {
+		t.Error("a price dated an hour ahead is not compared")
+	}
+	if at := rankNow.Add(-25*time.Hour - time.Second); x.Find(in, energy.Query{Class: energy.ClassAC}, at)[0].PerKwh != nil || x.Find(in, energy.Query{Class: energy.ClassAC}, at)[0].Points[0].ReasonAt(compare, at) != energy.PriceNotPlausible {
+		t.Error("a price dated a second later is compared")
+	}
 	if f := x.Find(in, energy.Query{Class: energy.ClassAC}, rankNow.Add(90*24*time.Hour)); f[0].PerKwh != nil || !f[0].Priced {
 		t.Errorf("an aged price is still compared: %+v", f[0])
 	}

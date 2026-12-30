@@ -462,7 +462,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 			Fuel:      roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},
 			PerAnchor: cfg.Fuel.MotorwayPerAnchor,
 			FuelNear:  cfg.Fuel.NearMax,
-			Compare: energy.Comparison{Kwh: float64(cfg.Charging.CompareKwh), VATPercent: cfg.Charging.CompareVATPercent, MaxAge: cfg.Charging.CompareMaxAge,
+			Compare: energy.Comparison{Kwh: float64(cfg.Charging.CompareKwh), VATPercent: cfg.Charging.CompareVATPercent, MaxAge: cfg.Charging.CompareMaxAge, MaxAhead: cfg.Charging.CompareMaxAhead,
 				ACKw: float64(cfg.Charging.CompareACKw), DCKw: float64(cfg.Charging.CompareDCKw)},
 			Related: roads.RelatedReach{BranchM: float64(cfg.Roads.RelatedBranchM), LeavesM: float64(cfg.Roads.RelatedLeavesM),
 				LeavesAlongM: float64(cfg.Roads.RelatedLeavesAlongM), BridgeM: float64(cfg.Roads.RelatedBridgeM)},

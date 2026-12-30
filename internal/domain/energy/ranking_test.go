@@ -12,7 +12,7 @@ import (
 
 var (
 	rankNow = time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
-	compare = energy.Comparison{Kwh: 30, VATPercent: 19, MaxAge: 90 * 24 * time.Hour, ACKw: 11, DCKw: 50}
+	compare = energy.Comparison{Kwh: 30, VATPercent: 19, MaxAge: 90 * 24 * time.Hour, MaxAhead: time.Hour, ACKw: 11, DCKw: 50}
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -92,7 +92,42 @@ func TestAPriceIsComparedOrSaysWhyNot(t *testing.T) {
 		"per minute":         {func(p *energy.ChargePoint) { p.Prices.PerMinute = &energy.Amount{Value: 0.1} }, energy.FeeByTime, 0, false},
 		"per minute of zero": {func(p *energy.ChargePoint) { p.Prices.PerMinute = &energy.Amount{} }, "", 0.5, false},
 		"a fee unread":       {func(p *energy.ChargePoint) { p.Prices.FeesUnread = true }, energy.FeeNotReadable, 0, false},
-		"zero":               {func(p *energy.ChargePoint) { p.Prices.PerKwh.Value = 0 }, energy.ZeroNotConfirmed, 0, false},
+		// Every part zero is free, whatever is known of its tax.
+		"zero":                 {func(p *energy.ChargePoint) { p.Prices.PerKwh.Value = 0 }, "", 0, false},
+		"zero, tax not stated": {func(p *energy.ChargePoint) { p.Prices.PerKwh.Value, p.Prices.PerKwh.TaxIncluded = 0, nil }, "", 0, false},
+		"all parts zero, tax not stated": {func(p *energy.ChargePoint) {
+			p.Prices.PerKwh.Value, p.Prices.PerKwh.TaxIncluded = 0, nil
+			p.Prices.PerSession, p.Prices.PerMinute = &energy.Amount{Currency: "EUR"}, &energy.Amount{Currency: "EUR"}
+		}, "", 0, false},
+		"zero beside a fee per charge, tax not stated": {func(p *energy.ChargePoint) {
+			p.Prices.PerKwh.Value, p.Prices.PerKwh.TaxIncluded, p.Prices.PerSession = 0, nil, &energy.Amount{Value: 1, Currency: "EUR"}
+		}, energy.TaxNotStated, 0, false},
+		"zero beside a price per minute, tax not stated": {func(p *energy.ChargePoint) {
+			p.Prices.PerKwh.Value, p.Prices.PerKwh.TaxIncluded, p.Prices.PerMinute = 0, nil, &energy.Amount{Value: 0.1, Currency: "EUR"}
+		}, energy.TaxNotStated, 0, false},
+		"zero beside a fee by time, tax not stated": {func(p *energy.ChargePoint) {
+			fee(0.1, func(f *energy.TimeFee) { f.FromMin = ptr(600) })(p)
+			p.Prices.PerKwh.Value, p.Prices.PerKwh.TaxIncluded = 0, nil
+		}, energy.TaxNotStated, 0, false},
+		"zero beside a fee unread, tax not stated": {func(p *energy.ChargePoint) {
+			p.Prices.PerKwh.Value, p.Prices.PerKwh.TaxIncluded, p.Prices.FeesUnread = 0, nil, true
+		}, energy.TaxNotStated, 0, false},
+		"zero beside a fee per charge": {func(p *energy.ChargePoint) {
+			p.Prices.PerKwh.Value, p.Prices.PerSession = 0, &energy.Amount{Value: 1, Currency: "EUR", TaxIncluded: ptr(true)}
+		}, energy.ZeroNotConfirmed, 0, false},
+		"zero, old": {func(p *energy.ChargePoint) {
+			p.Prices.PerKwh.Value, p.Prices.UpdatedAt = 0, ptr(rankNow.Add(-compare.MaxAge-time.Second))
+		}, energy.PriceOld, 0, false},
+		"below zero":           {func(p *energy.ChargePoint) { p.Prices.PerKwh.Value = -0.01 }, energy.PriceNotPlausible, 0, false},
+		"a charge below zero":  {func(p *energy.ChargePoint) { p.Prices.PerSession = &energy.Amount{Value: -1} }, energy.PriceNotPlausible, 0, false},
+		"a minute below zero":  {func(p *energy.ChargePoint) { p.Prices.PerMinute = &energy.Amount{Value: -1} }, energy.PriceNotPlausible, 0, false},
+		"below zero, no class": {func(p *energy.ChargePoint) { p.Prices.PerKwh.Value, p.Current = -1, nil }, energy.PriceNotPlausible, 0, false},
+		"below zero, no date":  {func(p *energy.ChargePoint) { p.Prices.PerKwh.Value, p.Prices.UpdatedAt = -1, nil }, energy.PriceNotPlausible, 0, false},
+		"a little ahead":       {func(p *energy.ChargePoint) { p.Prices.UpdatedAt = ptr(rankNow.Add(compare.MaxAhead)) }, "", 0.5, false},
+		"dated after now":      {func(p *energy.ChargePoint) { p.Prices.UpdatedAt = ptr(rankNow.Add(compare.MaxAhead + time.Second)) }, energy.PriceNotPlausible, 0, false},
+		"the tax before a date": {func(p *energy.ChargePoint) {
+			p.Prices.PerKwh.TaxIncluded, p.Prices.UpdatedAt = nil, ptr(rankNow.Add(compare.MaxAhead+time.Second))
+		}, energy.TaxNotStated, 0, false},
 		"zero, free": {func(p *energy.ChargePoint) {
 			p.Prices.PerKwh.Value, p.Prices.PerKwh.TaxIncluded, p.Terms = 0, ptr(false), []string{"free"}
 		}, "", 0, false},

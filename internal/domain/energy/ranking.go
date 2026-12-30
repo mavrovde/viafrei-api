@@ -47,6 +47,7 @@ type UnrankedReason string
 // The reasons, in the order they are looked for.
 const (
 	NoPricePerKwh      UnrankedReason = "no_price_per_kwh"
+	PriceNotPlausible  UnrankedReason = "price_not_plausible"
 	ClassNotStated     UnrankedReason = "class_not_stated"
 	OtherCurrency      UnrankedReason = "other_currency"
 	TaxNotStated       UnrankedReason = "tax_not_stated"
@@ -58,17 +59,19 @@ const (
 )
 
 // UnrankedReasons are the reasons.
-var UnrankedReasons = []UnrankedReason{NoPricePerKwh, ClassNotStated, OtherCurrency, TaxNotStated, PriceDateNotStated, PriceOld, FeeByTime, FeeNotReadable, ZeroNotConfirmed}
+var UnrankedReasons = []UnrankedReason{NoPricePerKwh, PriceNotPlausible, ClassNotStated, OtherCurrency, TaxNotStated, PriceDateNotStated, PriceOld, FeeByTime, FeeNotReadable, ZeroNotConfirmed}
 
 // Comparison is what charging prices are compared by (charging.compare_*): one
 // charge of Kwh, so that a fee per charge counts in it, the VAT added to a price
-// that is stated without it and names no rate, and how old a price may be. The
+// that is stated without it and names no rate, how old a price may be, and how far
+// after now its date may lie (a source's clock beside ours). The
 // charge takes as long as the point needs for it, at most at the power a usual
 // car takes: ACKw at an AC point, DCKw at any other.
 type Comparison struct {
 	Kwh        float64
 	VATPercent float64
 	MaxAge     time.Duration
+	MaxAhead   time.Duration
 	ACKw, DCKw float64
 }
 
@@ -107,6 +110,8 @@ func (c Comparison) dated(at *time.Time, now time.Time) UnrankedReason {
 	switch {
 	case at == nil:
 		return PriceDateNotStated
+	case at.After(now.Add(c.MaxAhead)):
+		return PriceNotPlausible
 	case at.Before(now.Add(-c.MaxAge)):
 		return PriceOld
 	}
@@ -130,18 +135,21 @@ func (c Comparison) rankUndated(p ChargePoint, now time.Time) Ranking {
 		r.PerKwh += fee / c.Kwh
 	}
 	r.PerKwh = sixDecimals(r.PerKwh)
+	free := p.Prices.free()
 	switch {
+	case p.Prices.negative():
+		r.Reason = PriceNotPlausible
 	case r.Class == "":
 		r.Reason = ClassNotStated
 	case p.Prices.PerKwh.Currency != "EUR":
 		r.Reason = OtherCurrency
-	case basis == PriceNotStated:
+	case basis == PriceNotStated && !free: // no tax can change a price of zero
 		r.Reason = TaxNotStated
 	case c.feeByTime(p, r.Class, now):
 		r.Reason = FeeByTime
 	case p.Prices.FeesUnread:
 		r.Reason = FeeNotReadable
-	case kwh == 0 && !slices.Contains(p.Terms, "free"):
+	case kwh == 0 && !free && !slices.Contains(p.Terms, "free"):
 		r.Reason = ZeroNotConfirmed
 	}
 	return r

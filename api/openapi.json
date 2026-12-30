@@ -4599,7 +4599,7 @@
             "type": "array"
           },
           "sites": {
-            "description": "The charging sites in the town or circle whatever the filters, a site several sources name once. Those we know of: never say that there are no others.",
+            "description": "The charging sites in the town or circle whatever the filters, the records of one source at one position counted once. Those we know of: never say that there are no others.",
             "format": "int64",
             "type": "integer"
           },
@@ -4896,7 +4896,7 @@
         "properties": {
           "area": {
             "$ref": "#/components/schemas/ChargingArea",
-            "description": "With ags, sort=price, sort=power, power_class or cursor: the whole town or circle, whatever the filters, whose items are then one a place (a site several sources name is one item, with the points of all its records)."
+            "description": "With ags, sort=price, sort=power, power_class or cursor: the whole town or circle, whatever the filters, whose items are then one a place (the records of one source at one position are one item, with the points of all of them)."
           },
           "asOf": {
             "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",

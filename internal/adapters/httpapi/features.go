@@ -981,7 +981,7 @@ type ChargingMeta struct {
 	Query    ChargingQuery            `json:"query"`
 	Dropped  *ChargingDropped         `json:"dropped,omitempty" doc:"With only_available: the examined sites left out."`
 	InRadius *int                     `json:"inRadius,omitempty" doc:"Only when data is empty: how many charging sites the key may read within the radius, every filter dropped (the platform's \"I know N charging sites in that circle\")."`
-	Area     *ChargingArea            `json:"area,omitempty" doc:"With ags, sort=price, sort=power, power_class or cursor: the whole town or circle, whatever the filters, whose items are then one a place (a site several sources name is one item, with the points of all its records)."`
+	Area     *ChargingArea            `json:"area,omitempty" doc:"With ags, sort=price, sort=power, power_class or cursor: the whole town or circle, whatever the filters, whose items are then one a place (the records of one source at one position are one item, with the points of all of them)."`
 	Prices   *ChargingPricesPublished `json:"pricesPublished,omitempty" doc:"Only with group=place: how many of the places listed publish a price per kWh (\"published for 3 of 5 only\")."`
 }
 

@@ -66,7 +66,7 @@ func energyTown(t *features.EnergyTown) *EnergyTown {
 type ChargingArea struct {
 	Town           *EnergyTown          `json:"town,omitempty" doc:"With ags: the town."`
 	Matched        int                  `json:"matched" doc:"The charging sites the filters keep, over every page."`
-	Sites          int                  `json:"sites" doc:"The charging sites in the town or circle whatever the filters, a site several sources name once. Those we know of: never say that there are no others."`
+	Sites          int                  `json:"sites" doc:"The charging sites in the town or circle whatever the filters, the records of one source at one position counted once. Those we know of: never say that there are no others."`
 	Points         int                  `json:"points" doc:"Their charge points."`
 	MaxPowerKw     *float64             `json:"maxPowerKw" nullable:"true" doc:"The highest power of any of them, in kW; null when none is published."`
 	OpenAllDay     int                  `json:"openAroundTheClock" doc:"The sites with a point whose source states that it is open around the clock; the others are closed at times or do not say."`

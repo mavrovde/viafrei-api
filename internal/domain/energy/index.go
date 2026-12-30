@@ -112,7 +112,7 @@ func (p IndexPoints) priceAt(c Comparison, now time.Time) (published, ranked boo
 }
 
 // IndexSite is one charging place of the charging site list: the records of
-// one source at one coordinate, a place several sources name once.
+// one source at one coordinate.
 type IndexSite struct {
 	Family string
 	// Records are the ids of its records, the one its page stands for first.

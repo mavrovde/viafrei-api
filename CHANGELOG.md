@@ -10,6 +10,22 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.37.0](https://github.com/mavrovde/viafrei-api/compare/v2.36.0...v2.37.0) (2026-12-30)
+
+
+### Added
+
+* **credits:** credits link to the page the source's facts name ([3c6ef73](https://github.com/mavrovde/viafrei-api/commit/3c6ef731c1c39715a1070eebc43b77247be7b8ef))
+* **parking:** a share-alike database is named by its source; databaseName may be "" and database may be other ([3c6ef73](https://github.com/mavrovde/viafrei-api/commit/3c6ef731c1c39715a1070eebc43b77247be7b8ef))
+* **places:** each place found says in match whether the text names it (exact) or is only similar; resolvePlace also gives state and kreis ([3c6ef73](https://github.com/mavrovde/viafrei-api/commit/3c6ef731c1c39715a1070eebc43b77247be7b8ef))
+* **places:** resolvePlace gives a place only when the text names it; data is null where it was a merely similar place, meta.unresolved says why (outside_germany when the text names another country) and meta.suggestions offers the nearest names ([3c6ef73](https://github.com/mavrovde/viafrei-api/commit/3c6ef731c1c39715a1070eebc43b77247be7b8ef))
+* **roads:** the road facts name the source families of each count (sourceFamilies) ([3c6ef73](https://github.com/mavrovde/viafrei-api/commit/3c6ef731c1c39715a1070eebc43b77247be7b8ef))
+
+
+### Changed
+
+* **places:** the fixed names a text is compared with are folded once ([#627](https://github.com/mavrovde/viafrei-api/issues/627)) ([0a7a1fe](https://github.com/mavrovde/viafrei-api/commit/0a7a1fe8dbdafa06852257d33d4645d79461a0ed))
+
 ## [2.36.0](https://github.com/mavrovde/viafrei-api/compare/v2.35.0...v2.36.0) (2026-12-29)
 
 

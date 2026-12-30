@@ -477,3 +477,88 @@ func TestAKeptReadIsDueWithinItsSpread(t *testing.T) {
 		t.Error("not read when due")
 	}
 }
+
+// A read that fails is tried again one tick later, then after twice as long each
+// time, up to the most and never more than half its cadence; one that succeeds
+// is read at its cadence again. The last answer goes on meanwhile.
+func TestAFailedReadIsTriedLessAndLessOften(t *testing.T) {
+	const tick = 10 * time.Second
+	for _, tc := range []struct {
+		name          string
+		refresh, most time.Duration
+		held          bool
+		want          []int
+	}{
+		{"never read", 2 * time.Hour, 5 * time.Minute, false, []int{0, 1, 3, 7, 15, 31, 61, 91}},
+		{"answered before", 2 * time.Hour, 2 * time.Minute, true, []int{0, 1, 3, 7, 15, 27, 39}},
+		{"half the cadence", time.Minute, 5 * time.Minute, true, []int{0, 1, 3, 6, 9, 12}},
+		{"no wait", 2 * time.Hour, 0, false, []int{0, 1, 2, 3, 4}},
+	} {
+		c := &clock{t: time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)}
+		set := keptTestSet
+		set.refreshAt, set.staleFor, set.idle = tc.refresh, 24*time.Hour, 48*time.Hour
+		k := newKept[int]("test", set, c.now, nil)
+		if tc.most > 0 {
+			k.setRetry(tick, tc.most)
+		}
+		failing, reads := !tc.held, 0
+		k.lookup("a", func(context.Context) (int, error) {
+			reads++
+			// A read begins a little after its tick.
+			c.add(3 * time.Millisecond)
+			if failing {
+				return 0, context.DeadlineExceeded
+			}
+			return 7, nil
+		}, false)
+		if tc.held {
+			k.step(t.Context(), tick)
+			failing = true
+			c.add(tc.refresh)
+		}
+		reads = 0
+		begin := c.now()
+		var at []int
+		for n := 0; len(at) < len(tc.want); n++ {
+			c.add(begin.Add(time.Duration(n) * tick).Sub(c.now()))
+			before := reads
+			if k.step(t.Context(), tick); reads > before {
+				at = append(at, n)
+			}
+			if n > 500 {
+				t.Fatalf("%s: read at the ticks %v only", tc.name, at)
+			}
+		}
+		if !slices.Equal(at, tc.want) {
+			t.Errorf("%s: read at the ticks %v, want %v", tc.name, at, tc.want)
+		}
+		if v, _, ok := k.lookup("a", nil, false); ok != tc.held || ok && v != 7 {
+			t.Errorf("%s: the last answer is %v, %v", tc.name, v, ok)
+		}
+		// One good read, and the count begins anew.
+		failing = false
+		k.refresh(t.Context(), "a")
+		if e := k.entries["a"]; e.fails != 0 || !e.wait.IsZero() || !e.has {
+			t.Errorf("%s: after a good read %+v", tc.name, e)
+		}
+	}
+}
+
+// Every keeper of a store waits after a read that failed; none without
+// WithKeeper.
+func TestWithKeptRetryReachesEveryKeeper(t *testing.T) {
+	if s := (&Store{}).WithKeptRetry(time.Second, time.Minute); s.landKept != nil {
+		t.Fatal("a wait made keepers")
+	}
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithKeptRetry(time.Second, time.Minute)
+	if set := s.nowKept.set; set.retryFirst != time.Second || set.retryMost != time.Minute {
+		t.Errorf("without an index: %+v", set)
+	}
+	s = (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithMotorwayKeeper(5*time.Minute, 10*time.Minute).
+		WithIndexKeeper(IndexKeeper{RefreshAt: time.Hour, MaxBytes: 1}).WithKeptRetry(time.Second, time.Minute)
+	for name, set := range map[string]keptSettings{"land": s.landKept.kept.set, "stops": s.stopsKept.set, "motorway": s.motorwayKept.set, "index": s.indexKept.set} {
+		if set.retryFirst != time.Second || set.retryMost != time.Minute {
+			t.Errorf("%s: %+v", name, set)
+		}
+	}
+}

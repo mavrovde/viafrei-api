@@ -17,7 +17,7 @@ import (
 func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 	c := config.Defaults()
 	k := wire.KeptSettings(c)
-	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, ReadsAtOnce: c.DB.KeptReadsAtOnce,
+	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, RetryMax: c.DB.KeptRetryMax, ReadsAtOnce: c.DB.KeptReadsAtOnce,
 		MotorwayRefreshAt: c.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: c.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: c.DB.KeptStopsRefreshAt, StopsStaleFor: c.DB.KeptStopsStaleFor, StopsTimeout: c.DB.KeptStopsTimeout,
 		RoadsRefreshAt: c.DB.KeptRoadsRefreshAt, RoadsStaleFor: c.DB.KeptRoadsStaleFor, RoadsTimeout: c.DB.KeptRoadsTimeout, RoadsLeastPercent: c.DB.KeptRoadsLeastPercent,
@@ -26,7 +26,7 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 		Index:            store.IndexKeeper{RefreshAt: c.DB.KeptIndexRefreshAt, StaleFor: c.DB.KeptIndexStaleFor, Timeout: c.DB.KeptIndexTimeout, Spread: c.DB.KeptIndexSpread, MaxBytes: int64(c.DB.KeptIndexMaxBytes)},
 		PlacesMaxEntries: c.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(c.DB.KeptPlacesMaxBytes), PlacesFor: c.DB.KeptPlacesFor}) ||
 		k.PlacesMaxEntries != 10000 || k.PlacesMaxBytes != 32<<20 || k.PlacesFor != time.Hour || !k.FamilyRulings || k.NearRefreshAt != 30*time.Second || k.ReadsAtOnce != 2 ||
-		k.MaxEntries != 4000 || k.MaxBytes != 128<<20 || k.ReservedPercent != 50 ||
+		k.RetryMax != 5*time.Minute || k.MaxEntries != 4000 || k.MaxBytes != 128<<20 || k.ReservedPercent != 50 ||
 		// A motorway's page is kept at the platform's own cadence: the
 		// road operator's sweep, answered through two of them.
 		k.MotorwayRefreshAt != 5*time.Minute || k.MotorwayStaleFor != 10*time.Minute ||

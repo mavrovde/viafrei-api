@@ -135,6 +135,32 @@ func TestAnAnswerPastTheRoomsBytesDropsTheOldestOrIsNotKept(t *testing.T) {
 	if _, b := other.set.room.held(); b != mine.size {
 		t.Errorf("the share counts %d bytes for %d", b, mine.size)
 	}
+	// It leaves the keeper's other answers where they are, though alone it would
+	// fit into the room: the other keeper holds the rest of it.
+	ask(other, oc, "beside", 100)
+	mine.read, mine.due, mine.wait = answer(2000), true, time.Time{}
+	if other.step(context.Background(), 10*time.Second); other.entries["beside"] == nil || len(mine.value) != 500 {
+		t.Errorf("an answer that could not fit dropped another: %v", keys(other))
+	}
+	// Exactly what the other keeper leaves is held, in the place of its own.
+	size := other.set.room.most()
+	mine.read, mine.due, mine.wait = answer(int(size-keptSize([]byte{}))), true, time.Time{}
+	if other.step(context.Background(), 10*time.Second); mine.size != size || other.entries["beside"] != nil {
+		t.Errorf("an answer of %d bytes was not held: %d, %v", size, mine.size, keys(other))
+	}
+	// One of its own that is being read is not dropped: beside it the next does
+	// not fit, and the bytes counted are what they were.
+	busy, bc, _ := newRoomKept(t, newKeptRoom(10, 3000, 0, 1))
+	ask(busy, bc, "read", 1000)
+	ask(busy, bc, "next", 500)
+	busy.entries["read"].flight = make(chan struct{})
+	_, before := busy.set.room.held()
+	next := busy.entries["next"]
+	next.read, next.due = answer(2500), true
+	busy.step(context.Background(), 10*time.Second)
+	if _, b := busy.set.room.held(); b != before || len(next.value) != 500 || busy.entries["read"] == nil {
+		t.Errorf("beside one being read: %d bytes counted, before %d, %v", b, before, keys(busy))
+	}
 	// Older than staleFor it ends, and is still not read before its time.
 	mine.at, mine.wait = oc.now().Add(-keptTestSet.staleFor), oc.now().Add(time.Second)
 	if other.step(context.Background(), 10*time.Second); mine.has || mine.size != 0 || mine.flight != nil {

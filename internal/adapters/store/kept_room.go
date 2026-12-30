@@ -107,6 +107,15 @@ func (s *keptShare) grow(delta int64) bool {
 	return s.bytes > s.reservedBytes && r.overBytes > r.sharedBytes
 }
 
+// most is how many bytes s could hold if it held nothing now: its reserve and
+// what the other shares leave of the shared rest of the room.
+func (s *keptShare) most() int64 {
+	r := s.room
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return s.reservedBytes + r.sharedBytes - (r.overBytes - max(0, s.bytes-s.reservedBytes))
+}
+
 // release gives back one entry of size bytes.
 func (s *keptShare) release(size int64) {
 	r := s.room
@@ -156,8 +165,29 @@ func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int
 	return s
 }
 
-// roomed is a keeper that holds its entries within a share of a room.
-type roomed interface{ setRoom(share *keptShare) }
+// WithKeptRetry makes every keeper wait after a read that failed, before it reads
+// again: first after one failure, twice as long after each further one, up to
+// most (db.kept_retry_max) and never more than half of the keeper's own cadence.
+// Call it after every keeper is on. A no-op without WithKeeper.
+func (s *Store) WithKeptRetry(first, most time.Duration) *Store {
+	if s.landKept == nil {
+		return s
+	}
+	for _, k := range s.keepers() {
+		k.setRetry(first, most)
+	}
+	if s.indexKept != nil {
+		s.indexKept.setRetry(first, most)
+	}
+	return s
+}
+
+// roomed is a keeper that holds its entries within a share of a room, and waits
+// after a read that failed.
+type roomed interface {
+	setRoom(share *keptShare)
+	setRetry(first, most time.Duration)
+}
 
 // keepers are the store's keepers that are on (WithKeeper, and
 // WithMotorwayKeeper when it is), each once, but the energy index's, whose room
@@ -201,15 +231,16 @@ func (k *kept[V]) admitLocked(key string, now time.Time) bool {
 // fitLocked counts size bytes for e's next answer in place of its last one's,
 // and when the keeper is past its share drops its other entries asked longest
 // ago until it is not. False when the answer does not fit even so: the bytes of
-// the last one stay counted, and the caller keeps that. An answer no share
-// could hold drops no other entry. k.mu is held.
+// the last one stay counted, and the caller keeps that. An answer the share could
+// not hold even alone, beside what the other keepers hold, drops no other entry.
+// k.mu is held.
 func (k *kept[V]) fitLocked(e *keptEntry[V], size int64) bool {
 	share := e.room
 	if share == nil {
 		return true
 	}
 	now := k.now()
-	fits := size <= share.reservedBytes+share.room.sharedBytes
+	fits := size <= share.most()
 	if fits {
 		over := share.grow(size - e.size)
 		for over && k.evictLocked(e, now) {

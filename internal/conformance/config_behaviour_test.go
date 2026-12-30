@@ -204,6 +204,7 @@ func behaviours() map[string]behaviour {
 		"db.kept_roads_least_percent": {"70", func(t *testing.T, c *config.Config) string {
 			return strconv.Itoa(wire.KeptSettings(c).RoadsLeastPercent)
 		}},
+		"db.kept_retry_max":            {"2m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RetryMax.String() }},
 		"db.kept_index_refresh_at":     {"3h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Index.RefreshAt.String() }},
 		"db.kept_index_stale_for":      {"12h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Index.StaleFor.String() }},
 		"db.kept_index_timeout":        {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Index.Timeout.String() }},

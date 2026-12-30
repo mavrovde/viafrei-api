@@ -403,6 +403,9 @@ func crossField(c *Config) Errors {
 	if c.DB.KeptRoadsStaleFor < c.DB.KeptRoadsRefreshAt {
 		out = append(out, fmt.Sprintf("db.kept_roads_stale_for: %s is shorter than db.kept_roads_refresh_at %s", c.DB.KeptRoadsStaleFor, c.DB.KeptRoadsRefreshAt))
 	}
+	if c.DB.KeptRetryMax < c.DB.KeptTick {
+		out = append(out, fmt.Sprintf("db.kept_retry_max: %s is shorter than db.kept_tick %s", c.DB.KeptRetryMax, c.DB.KeptTick))
+	}
 	if c.DB.KeptIndexSpread >= c.DB.KeptIndexRefreshAt {
 		out = append(out, fmt.Sprintf("db.kept_index_spread: %s is not shorter than db.kept_index_refresh_at %s", c.DB.KeptIndexSpread, c.DB.KeptIndexRefreshAt))
 	}

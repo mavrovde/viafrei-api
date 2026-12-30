@@ -153,6 +153,8 @@ type Kept struct {
 	// RoadsLeastPercent is how many percent of the roads held a read of them
 	// must give to replace them.
 	RoadsLeastPercent int
+	// RetryMax is how long the keepers wait at most after reads that failed.
+	RetryMax time.Duration
 	// Index is how the index of charging places and filling stations is kept.
 	Index store.IndexKeeper
 	// FamilyRulings is whether the outcome of the source rules is kept, and
@@ -173,7 +175,7 @@ type Kept struct {
 
 // KeptSettings are the keepers' settings of cfg.
 func KeptSettings(cfg *config.Config) Kept {
-	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick,
+	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick, RetryMax: cfg.DB.KeptRetryMax,
 		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax, cfg.DB.KeeperPoolMax),
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: cfg.DB.KeptStopsRefreshAt, StopsStaleFor: cfg.DB.KeptStopsStaleFor, StopsTimeout: cfg.DB.KeptStopsTimeout,

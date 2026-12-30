@@ -121,7 +121,7 @@ limit $6`
 // coverage read names, with no site's report looked for.
 func (s *Store) ParkingFamilies(ctx context.Context, q parking.Query, listed []string) ([]string, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]string, error) {
-		rows, _ := run(ctx, tx, parkingNearFamilies, q.At.Lat, q.At.Lon, listed, float64(q.RadiusM), parking.FilterKind(q.Kind), q.Limit)
+		rows, _ := runLast(ctx, tx, parkingNearFamilies, q.At.Lat, q.At.Lon, listed, float64(q.RadiusM), parking.FilterKind(q.Kind), q.Limit)
 		return pgx.CollectRows(rows, pgx.RowTo[string])
 	})
 }
@@ -147,7 +147,7 @@ func (s *Store) ParkingCircles(ctx context.Context, qs []parking.Query, listed, 
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]parking.Near, error) {
 		stamps := answers.Current().Readings()
-		rows, _ := run(ctx, tx, parkingCircles, qs[0].At.Lat, qs[0].At.Lon, listed, occupancy, radii, kinds, limits, now, parkingWithheld(qs[0]), stamps.Source, stamps.UnchangedMaxS, stamps.StaleS)
+		rows, _ := runLast(ctx, tx, parkingCircles, qs[0].At.Lat, qs[0].At.Lon, listed, occupancy, radii, kinds, limits, now, parkingWithheld(qs[0]), stamps.Source, stamps.UnchangedMaxS, stamps.StaleS)
 		read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (v row, err error) {
 			v.site, v.listed, err = scanParkingSite(r, &v.n, &v.next)
 			return v, err

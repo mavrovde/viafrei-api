@@ -181,7 +181,7 @@ func (s *Store) CoachDepartures(ctx context.Context, q transit.CoachQuery, famil
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.CoachRead, error) {
 		var out transit.CoachRead
-		rows, _ := run(ctx, tx, coachDepartures, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Now, q.Now.Add(q.Window), q.Limit, families,
+		rows, _ := runLast(ctx, tx, coachDepartures, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Now, q.Now.Add(q.Window), q.Limit, families,
 			q.Late.Seconds(), q.RealtimeFloor.Seconds())
 		var err error
 		out.Departures, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.CoachDeparture, error) {

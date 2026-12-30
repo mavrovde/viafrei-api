@@ -56,6 +56,21 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_road_messages_stretch":      roadMessageStretchCases,
 	"api_lamp_warnings_road_stretch": lampRoadStretchCases,
 	"api_states_road_stretch":        statesRoadStretchCases,
+	// The three stops with the most departures of an hour, from its start: a
+	// board of one departure a stop, and one of as many as a page shows.
+	"api_stop_boards_next": casesOf(`select array_agg(x.stop order by x.stop), array_agg(x.n::int order by x.stop), x.at, x.at + w.w, ` + platformlessFamilies + `, p.n
+  from (select v.at, v.stop, row_number() over (partition by v.at order by v.calls desc, v.stop) n, sum(v.calls) over (partition by v.at) all_calls
+          from (select date_trunc('hour', ((d.service_date + time '12:00') at time zone 'Europe/Berlin') - interval '12 hours' + st.departure) at,
+                       sp.gtfs_feed_key::text || ':' || coalesce(sp.parent_id, sp.id) stop, count(*) calls
+                  from public.stop_times st
+                  join public.stops sp on sp.gtfs_feed_key = st.gtfs_feed_key and sp.id = st.stop_id and sp.deleted_at is null
+                  join public.trips t on t.gtfs_feed_key = st.gtfs_feed_key and t.id = st.trip_id and t.deleted_at is null
+                  join public.gtfs_service_dates d on d.gtfs_feed_key = t.gtfs_feed_key and d.service_id = t.service_id
+                 where st.departure is not null and st.deleted_at is null
+                 group by 1, 2) v
+         order by all_calls desc, v.at, n limit 3) x
+ cross join (values (interval '1 hour'), (interval '6 hours')) w(w) cross join (values (1::bigint), (15::bigint)) p(n)
+ group by x.at, w.w, p.n`),
 	"api_board_arrivals": casesOf(`select x.stop_place_id, x.at, x.at + w.w, ` + platformlessFamilies + `
   from (select p.gtfs_feed_key::text || ':' || p.id stop_place_id,
                ((d.service_date + time '12:00') at time zone 'Europe/Berlin') - interval '12 hours' + st.arrival as at

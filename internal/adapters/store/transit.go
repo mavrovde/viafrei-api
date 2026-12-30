@@ -1078,7 +1078,7 @@ func dhidAmong(ref string) string {
 // the state).
 func (s *Store) Facilities(ctx context.Context, station string, families []string, now time.Time) ([]transit.Facility, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Facility, error) {
-		rows, _ := run(ctx, tx, stationFacilities, station, families, now)
+		rows, _ := runLast(ctx, tx, stationFacilities, station, families, now)
 		fs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Facility, error) {
 			return scanFacility(r.Scan)
 		})
@@ -2070,7 +2070,7 @@ limit 2000`, "text[]", "text[]")
 // (features.Transit), as DB's station inventory states them.
 func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]transit.PlatformRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.PlatformRow, error) {
-		rows, _ := run(ctx, tx, platformAccess, evas, families)
+		rows, _ := runLast(ctx, tx, platformAccess, evas, families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.PlatformRow, error) {
 			var v transit.PlatformRow
 			err := r.Scan(&v.ElementID, &v.StopPlace, &v.StopPlaceID, &v.StationName, &v.QuayName, &v.PlateCode, &v.ParentQuayID,
@@ -2350,7 +2350,7 @@ order by b.dhid, b.source_feed`, "text[]", "text[]")
 // (features.Transit).
 func (s *Store) StopSurveys(ctx context.Context, dhids, families []string) ([]transit.SurveyRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.SurveyRow, error) {
-		rows, _ := run(ctx, tx, stopSurveys, dhids, families)
+		rows, _ := runLast(ctx, tx, stopSurveys, dhids, families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.SurveyRow, error) {
 			var v transit.SurveyRow
 			err := r.Scan(&v.Family, &v.DHID, &v.Validated, &v.Lifts, &v.Ramps, &v.Guidance, &v.Level, &v.RampBoarding, &v.Limited, &v.NoBoard, &v.StepFree)

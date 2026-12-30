@@ -121,7 +121,7 @@ func (s *Store) readProvenance(ctx context.Context, st stmt, args ...any) ([]pro
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]provenance.Family, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).
-		rows, _ := run(ctx, tx, st, args...)
+		rows, _ := runLast(ctx, tx, st, args...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (provenance.Family, error) {
 			var (
 				f                   provenance.Family
@@ -308,7 +308,7 @@ func (s *Store) ChargingSiteOfSlug(ctx context.Context, slug string) (string, er
 // read keeps (withdrawn, permitted) included.
 func (s *Store) ChargingInRadius(ctx context.Context, q energy.Query, families []string) (int, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (int, error) {
-		rows, _ := run(ctx, tx, chargingInRadius, q.At.Lat, q.At.Lon, families, float64(q.RadiusM))
+		rows, _ := runLast(ctx, tx, chargingInRadius, q.At.Lat, q.At.Lon, families, float64(q.RadiusM))
 		n, err := pgx.CollectOneRow(rows, pgx.RowTo[int])
 		return n, err
 	})

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -26,6 +27,19 @@ type readTx struct {
 	// messages of their own (db.query_exec_mode cache_statement).
 	pipelined bool
 	pgx.Tx    // the transaction, nil until begun
+	// last: what is sent next is the last the read asks, so the commit goes
+	// out with it when the begin does; ended once it has.
+	last, ended bool
+}
+
+// errReadEnded is a statement asked after the read's last (runLast).
+var errReadEnded = errors.New("store: a statement after the read's last one")
+
+// endsWith says that what tx sends next is the last its read asks.
+func endsWith(tx pgx.Tx) {
+	if r, ok := tx.(*readTx); ok {
+		r.last = true
+	}
 }
 
 // beginRead begins the read-only transaction of a read. The isolation is
@@ -41,6 +55,9 @@ const setRead = `select set_config('jit', '` + jitSetting + `', true), set_confi
 
 // open begins the transaction on its own, unless it is begun.
 func (r *readTx) open(ctx context.Context) (pgx.Tx, error) {
+	if r.ended {
+		return nil, errReadEnded
+	}
 	if r.Tx != nil {
 		return r.Tx, nil
 	}
@@ -61,12 +78,15 @@ func (r *readTx) SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults {
 		whole.BeginTx(pgx.TxOptions{BeginQuery: beginRead})
 		whole.Queue(setRead, r.settings...)
 		whole.QueuedQueries = append(whole.QueuedQueries, b.QueuedQueries...)
+		if r.last {
+			whole.Queue("commit")
+		}
 		br := r.conn.Conn().SendBatch(ctx, whole)
 		if _, err := br.Exec(); err != nil {
 			_ = br.Close()
 			return failedBatch{err}
 		}
-		r.Tx = br.Tx()
+		r.Tx, r.ended = br.Tx(), r.last
 		// Settings that fail end the batch: b's first statement answers why.
 		_, _ = br.Exec()
 		return br
@@ -99,7 +119,8 @@ func (r *readTx) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, 
 
 // lastRows are the rows of the last statement of a batch: closed, they close
 // it, so the connection is free for the next statement. A connection lost
-// only then fails that statement, or the commit.
+// only then fails that statement; a commit of nothing written has no other
+// failure.
 type lastRows struct {
 	pgx.Rows
 	batch pgx.BatchResults
@@ -155,11 +176,19 @@ func (r *readTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row 
 	return oneRow{rows}
 }
 
+// Commit ends the transaction, unless it went out with the last statement.
+func (r *readTx) Commit(ctx context.Context) error {
+	if r.ended {
+		return nil
+	}
+	return r.Tx.Commit(ctx)
+}
+
 // Rollback ends the transaction, if it is begun and has not ended, and gives
 // the connection back.
 func (r *readTx) Rollback(ctx context.Context) error {
 	defer r.conn.Release()
-	if r.Tx == nil {
+	if r.Tx == nil || r.ended && r.Conn().PgConn().TxStatus() == 'I' {
 		return nil
 	}
 	return r.Tx.Rollback(ctx)
@@ -174,8 +203,9 @@ type call struct {
 // runAll runs calls, none of which needs another's rows, and hands the rows of
 // each to read, in their order: sent together where the connection takes them
 // so (readTx.pipelined), so they cost one wait instead of one each. It ends at
-// the first statement that fails and at the first error of read.
-func runAll(ctx context.Context, tx pgx.Tx, calls []call, read func(i int, rows pgx.Rows) error) error {
+// the first statement that fails and at the first error of read. With last they
+// are the last the read asks.
+func runAll(ctx context.Context, tx pgx.Tx, calls []call, last bool, read func(i int, rows pgx.Rows) error) error {
 	r, _ := tx.(*readTx)
 	if r == nil || !r.pipelined {
 		for i, a := range calls {
@@ -188,13 +218,13 @@ func runAll(ctx context.Context, tx pgx.Tx, calls []call, read func(i int, rows 
 	}
 	b := &pgx.Batch{}
 	for _, a := range calls {
-		if beside != nil {
-			beside(ctx, tx, a.stmt, a.args)
-		}
-		if err := prepare(ctx, tx, a.stmt); err != nil {
+		if err := prepare(ctx, tx, a.stmt, a.args); err != nil {
 			return err
 		}
 		b.Queue(a.stmt.Name, a.args...)
+	}
+	if last {
+		endsWith(tx)
 	}
 	br := tx.SendBatch(ctx, b)
 	for i, a := range calls {

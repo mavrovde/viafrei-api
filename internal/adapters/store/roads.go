@@ -1285,7 +1285,7 @@ func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, n
 			return err
 		},
 	}
-	if err := runAll(ctx, tx, calls, func(i int, rows pgx.Rows) error { return scans[i](rows) }); err != nil {
+	if err := runAll(ctx, tx, calls, false, func(i int, rows pgx.Rows) error { return scans[i](rows) }); err != nil {
 		return nil, err
 	}
 	// The other reads in order; the first that fails ends the snapshot.

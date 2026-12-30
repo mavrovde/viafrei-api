@@ -194,7 +194,7 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 			}
 			needs, calls = append(needs, n), append(calls, call{st, []any{q.At.Lon, q.At.Lat, places.NeedMaxM, families, places.NeedRows}})
 		}
-		err := runAll(ctx, tx, calls, func(i int, rows pgx.Rows) (err error) {
+		err := runAll(ctx, tx, calls, true, func(i int, rows pgx.Rows) (err error) {
 			// Every row carries the need's count; no row is no place within
 			// the widest radius, so none counted.
 			f := places.NeedFound{}

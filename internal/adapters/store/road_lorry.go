@@ -51,7 +51,7 @@ func (s *Store) PlaceLorry(ctx context.Context, at geo.Point, families []string)
 			calls = append(calls, call{lorryPlace[n], args})
 		}
 		calls = append(calls, call{lorryLongNear, []any{at.Lon, at.Lat, float64(roads.LorryLongNearM), roads.LorryLongNearMax, families}})
-		err := runAll(ctx, tx, calls, func(i int, rows pgx.Rows) (err error) {
+		err := runAll(ctx, tx, calls, true, func(i int, rows pgx.Rows) (err error) {
 			if i < len(roads.LorryPlaceNetworks) {
 				p := roads.PlaceLorry{Network: roads.LorryPlaceNetworks[i]}
 				// zones: stored, never shown (the platform's ruling); read and

@@ -103,7 +103,7 @@ func TestAReadThatCannotBeginFails(t *testing.T) {
 			"a statement without rows": func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, "select 1"); return err },
 			"a savepoint":              func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Begin(ctx); return err },
 			"statements together": func(ctx context.Context, tx pgx.Tx) error {
-				return store.RunAll(ctx, tx, func(_ int, rows pgx.Rows) error { rows.Close(); return rows.Err() }, "api_family_rulings")
+				return store.RunAll(ctx, tx, false, func(_ int, rows pgx.Rows) error { rows.Close(); return rows.Err() }, "api_family_rulings")
 			},
 			"a batch": func(ctx context.Context, tx pgx.Tx) error {
 				b := &pgx.Batch{}
@@ -141,7 +141,7 @@ func TestStatementsSentTogetherAnswerInTheirOrder(t *testing.T) {
 		for _, end := range []int{len(names), 1} {
 			var columns []int
 			err := st.Read(bounded(t), func(ctx context.Context, tx pgx.Tx) error {
-				err := store.RunAll(ctx, tx, func(i int, rows pgx.Rows) error {
+				err := store.RunAll(ctx, tx, false, func(i int, rows pgx.Rows) error {
 					defer rows.Close()
 					if i == end {
 						return stop
@@ -197,5 +197,63 @@ func TestASilentStorageCountsUnlessItAnswersOthers(t *testing.T) {
 		if b.State() != want {
 			t.Errorf("storage answers others %v: breaker %v, want %v", others, b.State(), want)
 		}
+	}
+}
+
+// What a read asks last ends its transaction with it: the read answers its
+// rows, a statement after them is refused, not run outside a transaction, and
+// the connection is free of one for the next read, whether the last statement
+// answered, failed or was not read to its end.
+func TestAReadsLastStatementEndsItsTransaction(t *testing.T) {
+	stop := errors.New("not read")
+	for _, mode := range readModes {
+		pipelined := mode == readModes[0]
+		st := openStore(t, bounded(t), mode)
+		read := func(name string, wantErr error, fn func(context.Context, pgx.Tx) error) {
+			err := st.Read(bounded(t), fn)
+			if !errors.Is(err, wantErr) || (err == nil) != (wantErr == nil) {
+				t.Errorf("%s: %s: %v, want %v", mode, name, err, wantErr)
+			}
+		}
+		rulings := func(ctx context.Context, tx pgx.Tx, first error) error {
+			return store.RunAll(ctx, tx, true, func(_ int, rows pgx.Rows) error {
+				rows.Close()
+				if err := rows.Err(); err != nil {
+					return err
+				}
+				return first
+			}, "api_family_rulings", "api_register_probe")
+		}
+		read("both read", nil, func(ctx context.Context, tx pgx.Tx) error { return rulings(ctx, tx, nil) })
+		read("the first not read", stop, func(ctx context.Context, tx pgx.Tx) error { return rulings(ctx, tx, stop) })
+		read("one more statement", nil, func(ctx context.Context, tx pgx.Tx) error {
+			if err := rulings(ctx, tx, nil); err != nil {
+				return err
+			}
+			// A hook that asked something before them (the parity's) has begun
+			// the transaction, which then ends as any other.
+			if ended, err := store.Ended(tx), selectOne(ctx, tx); ended != (err != nil) || ended && !pipelined {
+				t.Errorf("%s: a statement after the last: ended %v, %v", mode, ended, err)
+			}
+			return nil
+		})
+		if err := st.Read(bounded(t), func(ctx context.Context, tx pgx.Tx) error {
+			store.EndsWith(tx)
+			rows, _ := tx.Query(ctx, "select 1/(random()*0)::int")
+			_, err := pgx.CollectRows(rows, pgx.RowTo[int])
+			return err
+		}); sqlState(err) != "22012" {
+			t.Errorf("%s: a last statement that fails: %v", mode, err)
+		}
+		read("the read after", nil, func(ctx context.Context, tx pgx.Tx) error {
+			store.EndsWith(tx)
+			if err := selectOne(ctx, tx); err != nil {
+				return err
+			}
+			if ended, err := store.Ended(tx), selectOne(ctx, tx); ended != pipelined || ended != (err != nil) {
+				t.Errorf("%s: a statement after the last: ended %v, %v", mode, ended, err)
+			}
+			return nil
+		})
 	}
 }

@@ -103,7 +103,7 @@ func TestTheRoadContextIsTheSameAtTheEdgeOfItsRadius(t *testing.T) {
 		// The same lines with a point every 0.002 degrees, and with their
 		// last part alone so: one long segment before many short ones.
 		`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
-		 select f.source_feed, f.source_publisher, replace(f.feature_id, '/', '-') || v.v, f.kind, f.variant, f.name, f.props, v.g, f.anchor, f.content_hash, f.first_seen_at, f.last_seen_at
+		 select f.source_feed, f.source_publisher, replace(f.feature_id, '/', '-') || v.v, f.kind, f.variant, replace(f.name, '/', '-') || v.v, f.props, v.g, f.anchor, f.content_hash, f.first_seen_at, f.last_seen_at
 		   from public.road_context_features f
 		  cross join lateral (values ('/dense', st_segmentize(f.geom::geometry, 0.002)),
 		        ('/long', st_makeline(st_startpoint(f.geom::geometry), st_segmentize(st_linesubstring(f.geom::geometry, 0.6, 1), 0.002)))) v(v, g)

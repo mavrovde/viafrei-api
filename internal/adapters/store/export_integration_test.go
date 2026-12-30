@@ -1170,7 +1170,7 @@ func PlaceReadsAsked(s *Store, name string) int {
 }
 
 // RunAll is runAll over named statements without parameters.
-func RunAll(ctx context.Context, tx pgx.Tx, read func(int, pgx.Rows) error, names ...string) error {
+func RunAll(ctx context.Context, tx pgx.Tx, last bool, read func(int, pgx.Rows) error, names ...string) error {
 	stmts, err := warmStatements(names)
 	if err != nil {
 		return err
@@ -1179,8 +1179,13 @@ func RunAll(ctx context.Context, tx pgx.Tx, read func(int, pgx.Rows) error, name
 	for i, st := range stmts {
 		calls[i].stmt = st
 	}
-	return runAll(ctx, tx, calls, read)
+	return runAll(ctx, tx, calls, last, read)
 }
+
+// EndsWith is endsWith, and Ended whether tx's commit has gone out with its
+// last statement.
+func EndsWith(tx pgx.Tx)   { endsWith(tx) }
+func Ended(tx pgx.Tx) bool { return tx.(*readTx).ended }
 
 // Heard counts a read storage answered.
 func (s *Store) Heard() { s.heard.Add(1) }

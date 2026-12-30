@@ -85,7 +85,7 @@ func (s *Store) NearestMotorways(ctx context.Context, at geo.Point, limit int, f
 		return []roads.NearestMotorway{}, nil
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.NearestMotorway, error) {
-		rows, _ := run(ctx, tx, nearestMotorways, at.Lon, at.Lat, roads.NearestJunctionsRead, limit)
+		rows, _ := runLast(ctx, tx, nearestMotorways, at.Lon, at.Lat, roads.NearestJunctionsRead, limit)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.NearestMotorway, error) {
 			var m roads.NearestMotorway
 			err := r.Scan(&m.Road, &m.Code, &m.Number, &m.Name, &m.At.Lat, &m.At.Lon, &m.DistanceM)

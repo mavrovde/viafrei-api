@@ -415,7 +415,7 @@ func (s *Store) Zones(ctx context.Context, q rules.ZoneQuery, families []string,
 		if q.At == nil {
 			return nil, nil
 		}
-		res, _ := run(ctx, tx, zonesAt, families, float64(rules.ZoneReachM), now, q.At.Lon, q.At.Lat, float64(rules.ExemptRoadReachM))
+		res, _ := runLast(ctx, tx, zonesAt, families, float64(rules.ZoneReachM), now, q.At.Lon, q.At.Lat, float64(rules.ExemptRoadReachM))
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (rules.Zone, error) {
 			var z rules.Zone
 			err := r.Scan(&z.Key, &z.ZoneID, &z.Role, &z.Name, &z.City, &z.Publisher, &z.Inside, &z.DistanceM, &z.SameZone, &z.Family,
@@ -448,7 +448,7 @@ order by e.entry_key limit 1`, "text")
 // of the Gemeinde keys codes.
 func (s *Store) ZoneEntries(ctx context.Context, codes []string) ([]rules.ListEntry, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]rules.ListEntry, error) {
-		res, _ := run(ctx, tx, zoneEntries, codes)
+		res, _ := runLast(ctx, tx, zoneEntries, codes)
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (rules.ListEntry, error) {
 			var e rules.ListEntry
 			err := r.Scan(&e.Key, &e.Name, &e.PlaceCodes, &e.Plaque, &e.Covered, &e.LiftedOn, &e.ReviewedOn, &e.SourceName, &e.SourceURL,

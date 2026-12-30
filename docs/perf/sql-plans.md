@@ -1160,8 +1160,12 @@ its connections: in 14 samples of `pg_stat_activity`, 65 of 318 connections were
 running a statement, 164 stood in a transaction after one and 89 after the begin.
 A read therefore sends its begin and settings with its first statement
 (`read_tx.go`), the needs, the lorry networks and the lamp's scope send their
-statements together, and the car parks behind accepted terms are read once for
-the cards' three lists, not once a list.
+statements together, a read's last statement takes the commit along (`runLast`)
+where nothing follows it, and the car parks behind accepted terms are read once
+for the cards' three lists, not once a list. The fixtures' 50 requests for the
+cards, one after another on a laptop, three rounds, each piece of an answer held
+back for 5 ms: the connections were held for 757 ms a request before (median;
+slowest 948) and 352 ms after (434).
 
 Tried and not taken: cutting a long line to a box 1 km wider than the radius (a
 cycle route joins its parts by longer segments, so most were measured whole: mean

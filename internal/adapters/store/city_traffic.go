@@ -75,7 +75,7 @@ func (s *Store) CityStates(ctx context.Context, q roads.CityTrafficQuery, famili
 		return nil, nil
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.CityState, error) {
-		rows, _ := run(ctx, tx, cityStatesNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Limit, families, q.Now, q.Set.StateMaxAge.Seconds(), q.Set.FutureSlack.Seconds())
+		rows, _ := runLast(ctx, tx, cityStatesNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Limit, families, q.Now, q.Set.StateMaxAge.Seconds(), q.Set.FutureSlack.Seconds())
 		var (
 			out []roads.CityState
 			st  roads.CityState

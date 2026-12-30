@@ -47,7 +47,7 @@ select m.bay_id, m.bay_kind, m.publisher_kind, m.street, m.house_number, m.postc
 func (s *Store) Bays(ctx context.Context, q parking.BayQuery, families []string) (parking.Bays, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Bays, error) {
 		var out parking.Bays
-		rows, _ := run(ctx, tx, baysNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Kind, q.Now, parking.BayStateFreshS, q.Limit, families, q.OnlyFree)
+		rows, _ := runLast(ctx, tx, baysNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), q.Kind, q.Now, parking.BayStateFreshS, q.Limit, families, q.OnlyFree)
 		items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.Bay, error) {
 			var b parking.Bay
 			c := &out.Counts
@@ -102,7 +102,7 @@ func (s *Store) ChargingBays(ctx context.Context, at []geo.Point, families []str
 		lons[i], lats[i] = p.Lon, p.Lat
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[int]energy.Bay, error) {
-		rows, _ := run(ctx, tx, chargingBays, lons, lats, float64(energy.BayReachM), now, parking.BayStateFreshS, families)
+		rows, _ := runLast(ctx, tx, chargingBays, lons, lats, float64(energy.BayReachM), now, parking.BayStateFreshS, families)
 		out := map[int]energy.Bay{}
 		var (
 			point          int

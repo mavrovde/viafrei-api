@@ -108,7 +108,7 @@ func scanSharingStation(r pgx.CollectableRow) (transit.SharingStation, error) {
 // SharingStations reads the stations q asks for (features.Sharing).
 func (s *Store) SharingStations(ctx context.Context, q transit.SharingQuery, families []string) ([]transit.SharingStation, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.SharingStation, error) {
-		rows, _ := run(ctx, tx, sharingStationsNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), transit.SharingStationRead, q.Now, families)
+		rows, _ := runLast(ctx, tx, sharingStationsNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), transit.SharingStationRead, q.Now, families)
 		return pgx.CollectRows(rows, scanSharingStation)
 	})
 }
@@ -117,7 +117,7 @@ func (s *Store) SharingStations(ctx context.Context, q transit.SharingQuery, fam
 // (features.Sharing).
 func (s *Store) SharingVehicles(ctx context.Context, q transit.SharingQuery, families []string) ([]transit.SharingVehicle, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.SharingVehicle, error) {
-		rows, _ := run(ctx, tx, sharingVehiclesNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), transit.SharingVehicleRead, families)
+		rows, _ := runLast(ctx, tx, sharingVehiclesNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), transit.SharingVehicleRead, families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.SharingVehicle, error) {
 			var v transit.SharingVehicle
 			err := r.Scan(&v.FormFactor, &v.Propulsion, &v.RangeM, &v.DistanceM, &v.VehiclesSeenAt, &v.Family)
@@ -130,7 +130,7 @@ func (s *Store) SharingVehicles(ctx context.Context, q transit.SharingQuery, fam
 // of q.At, or none (features.Sharing).
 func (s *Store) SharingNearest(ctx context.Context, q transit.SharingQuery, families []string) ([]transit.SharingStation, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.SharingStation, error) {
-		rows, _ := run(ctx, tx, sharingNearest, q.At.Lon, q.At.Lat, float64(transit.SharingNearestM), families)
+		rows, _ := runLast(ctx, tx, sharingNearest, q.At.Lon, q.At.Lat, float64(transit.SharingNearestM), families)
 		return pgx.CollectRows(rows, scanSharingStation)
 	})
 }

@@ -338,19 +338,22 @@ const parkingLocation = `st_pointonsurface(f.geom::geometry)::geometry(Point,432
 func parkingFacilitiesOf(set parking.Tables) string {
 	own := `
   select 'p' tbl, x.id raw_id, 'p:' || x.id facility_id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at,
-         x.confidentiality, x.facilities, x.facilities_absent, x.external_id, x.capacity_truck
+         x.confidentiality, x.facilities, x.facilities_absent, x.external_id, x.capacity_truck,
+         ` + parkingStated("x") + `
   from parking_facilities x where x.deleted_at is null`
 	shared := `
   select 'bysa' tbl, x.id raw_id, 'bysa:' || x.id facility_id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at,
-         x.confidentiality, '{}'::text[] facilities, '{}'::text[] facilities_absent, x.external_id, x.capacity_truck
+         x.confidentiality, '{}'::text[] facilities, '{}'::text[] facilities_absent, x.external_id, x.capacity_truck,
+         ` + parkingStated("x") + `
   from parking_facilities_bysa x
   union all
   select 'odbl', x.id, 'odbl:' || x.id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at, x.confidentiality, '{}'::text[], '{}'::text[], x.external_id,
-         x.capacity_truck
+         x.capacity_truck, ` + parkingStated("x") + `
   from parking_facilities_odbl x`
 	sid := `
   select 'sid', x.id, 'sid:' || x.id, x.name, x.kind, null::text, null::text, x.geom, x.source_feed, x.closed_at, x.confidentiality,
-         x.facilities, x.facilities_absent, x.external_id, x.capacity_truck
+         x.facilities, x.facilities_absent, x.external_id, x.capacity_truck,
+         null::jsonb, null::jsonb, null::int, null::int, null::timestamptz, null::timestamptz
   from parking_facilities_sid x`
 	switch set {
 	case parking.TablesOwn:
@@ -362,6 +365,14 @@ func parkingFacilitiesOf(set parking.Tables) string {
 	return `(` + own + `
   union all` + shared + `
   union all` + sid + `)`
+}
+
+// parkingStated are the columns of the facility x that hold what its publisher
+// states of it beside its occupancy (parking.Facts), as every list reads them
+// last (scanParkingSite). Of the SID's own sites none is read: only the listed
+// fields of its data leave the API (#111, K5).
+func parkingStated(x string) string {
+	return strings.ReplaceAll(`x.opening, x.address, x.capacity_total, x.capacity_disabled, x.provider_updated_at, x.last_seen_at`, "x.", x+".")
 }
 
 // parkingFacilities are the facilities of every parking table.
@@ -699,7 +710,8 @@ select f.facility_id, f.source_feed, f.name, f.operator,
        ` + reportCols + `,
        f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
        ` + staleCol + `,
-       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, ` + percentCol + `
+       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, ` + percentCol + `,
+       ` + parkingStated("f") + `
 from ` + parkingFacilitiesOf(set) + ` f
 cross join here` + report + `
 where f.closed_at is null and f.geom is not null
@@ -903,14 +915,18 @@ func scanParkingSite(r pgx.CollectableRow, before ...any) (v parking.Site, liste
 		has, lacks  []string
 		stale       *bool
 		unchanged   *time.Time
+
+		opening, address []byte
 	)
 	err = r.Scan(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent, &unchanged)...)
+		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent, &unchanged,
+		&opening, &address, &v.Facts.CapacityTotal, &v.Facts.CapacityDisabled, &v.Facts.UpdatedAt, &v.Facts.ReadAt)...)
 	if id == nil {
 		return v, false, err
 	}
 	v.ID, v.Kind = *id, parking.MapKind(kind)
 	v.Amenities = parking.StatedOf(has, lacks)
+	v.Facts.ReadFacts(opening, address)
 	if state != nil {
 		if unchanged != nil {
 			t := unchanged.UTC()

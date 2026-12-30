@@ -47,7 +47,7 @@ internal/domain/energy/filter.go	0.36	unit internal_domain_energy.2 of run 51657
 internal/domain/energy/fuel.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
 internal/domain/energy/fuel_board.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
 internal/domain/energy/fuel_national.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
-internal/domain/energy/hours.go	0.33	unit internal_domain_energy.1 of run 51657415204: 179 s of mutation for 537 mutants
+internal/domain/openinghours/hours.go	0.33	unit internal_domain_energy.1 of run 51657415204: 179 s of mutation for 537 mutants
 internal/domain/energy/keyed.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
 internal/domain/energy/motorway_fuel.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants
 internal/domain/energy/page.go	0.36	unit internal_domain_energy.2 of run 51657415204: 80 s of mutation for 222 mutants

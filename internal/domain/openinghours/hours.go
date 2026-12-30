@@ -1,4 +1,7 @@
-package energy
+// Package openinghours reads published opening hours: entries of days and
+// clock times, a line of text, and dated exceptions. It says whether a place
+// is open at an instant and until when, and never ends a doubt as open.
+package openinghours
 
 import (
 	"encoding/json"
@@ -11,24 +14,26 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 )
 
-// OpeningTime is one published opening-hours entry of a filling station: the
-// days as written ("Mo-Fr", "täglich") and the clock times.
+// OpeningTime is one published opening-hours entry: the days as written ("Mo-Fr", "täglich") and the clock times.
 type OpeningTime struct {
 	Text  string `json:"text"`
 	Start string `json:"start"`
 	End   string `json:"end"`
 }
 
-// Hours are a station's published opening hours: open around the clock, or
-// its entries.
+// Hours are a place's published opening hours: open around the clock, its
+// entries, or one text of them.
 type Hours struct {
 	WholeDay *bool
 	Times    []OpeningTime
+	// Text is the hours as one text ("Mo-Sa 7-20 Uhr", "24/7"), of a source
+	// that publishes no entries.
+	Text string
 	// Exceptions are the published exceptions to them, each a span of time
 	// with its state ("31.12.2026, 06:00:00 - 31.12.2026, 20:00:00:
 	// geöffnet").
 	Exceptions Exceptions
-	// Land is the station's Land (two-digit code), whose public holidays
+	// Land is the place's Land (two-digit code), whose public holidays
 	// hold; "" when not known.
 	Land string
 	// AsOf is when the hours were last read from the provider; nil when
@@ -102,6 +107,7 @@ const (
 type exception struct {
 	from, to int
 	state    openState
+	text     string
 }
 
 // openState is what the hours say of an instant.
@@ -113,9 +119,11 @@ const (
 	stateClosed
 )
 
-// Schedule is the platform's reading of a station's hours.
+// Schedule is the reading of a place's hours.
 type Schedule struct {
-	WholeDay   bool
+	WholeDay bool
+	// Words are the hours as published.
+	Words      string
 	land       string
 	entries    []entry
 	exceptions []exception
@@ -133,6 +141,8 @@ var dayWords = map[string]int{
 	"fr": 4, "fre": 4, "freitag": 4, "freitags": 4,
 	"sa": 5, "sam": 5, "samstag": 5, "samstags": 5, "sonnabend": 5, "sonnabends": 5,
 	"so": 6, "son": 6, "sonntag": 6, "sonntags": 6,
+	// as OpenStreetMap writes them
+	"tu": 1, "we": 2, "th": 3, "su": 6,
 }
 
 var everyDay = []string{"täglich", "taeglich", "taglich", "alle tage", "jeden tag", "durchgehend", "immer"}
@@ -258,12 +268,12 @@ func parseException(text string) (x exception, ok bool) {
 		end = dayMinutes
 	}
 	first, last := civilDay(from), civilDay(to)
-	x = exception{from: first*dayMinutes + start, to: last*dayMinutes + end, state: stateClosed}
+	x = exception{from: first*dayMinutes + start, to: last*dayMinutes + end, state: stateClosed, text: text}
 	if m[5] == "geöffnet" {
 		x.state = stateOpen
 	}
 	if x.to <= x.from {
-		x = exception{from: min(first, last) * dayMinutes, to: (max(first, last) + 1) * dayMinutes, state: stateUnknown}
+		x = exception{from: min(first, last) * dayMinutes, to: (max(first, last) + 1) * dayMinutes, state: stateUnknown, text: text}
 	}
 	return x, true
 }
@@ -273,7 +283,7 @@ func civilDay(t time.Time) int {
 	return int(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC).Unix() / (24 * 60 * 60))
 }
 
-// ReadSchedule reads a station's hours and their exceptions. ok is false
+// ReadSchedule reads a place's hours and their exceptions. ok is false
 // when nothing is known: no whole-day flag and no readable entry or
 // exception.
 func ReadSchedule(h Hours) (s Schedule, ok bool) {
@@ -290,7 +300,16 @@ func ReadSchedule(h Hours) (s Schedule, ok bool) {
 		s.WholeDay = true
 		return s, true
 	}
+	exceptionsUnread := len(s.Unreadable)
+	if h.Text != "" {
+		s.Words = h.Text
+		if s.entries, ok = parseText(h.Text); !ok {
+			s.Unreadable = append(s.Unreadable, h.Text)
+		}
+	}
+	words := make([]string, 0, len(h.Times))
 	for _, e := range h.Times {
+		words = append(words, strings.TrimSpace(e.Text+" "+wallTime(e.Start)+"-"+wallTime(e.End)))
 		label := strings.TrimSpace(e.Text)
 		if label == "" {
 			label = "(ohne Text)"
@@ -302,19 +321,40 @@ func ReadSchedule(h Hours) (s Schedule, ok bool) {
 			s.Unreadable = append(s.Unreadable, label)
 			continue
 		}
-		if end <= start {
-			end += dayMinutes
-		}
-		s.entries = append(s.entries, entry{Days: days, start: start, end: end})
+		s.entries = append(s.entries, entryOf(days, start, end))
 	}
+	if len(words) > 0 {
+		s.Words = strings.Join(words, "; ")
+	}
+	s.WholeDay = len(s.Unreadable) == exceptionsUnread && aroundTheClock(s.entries)
 	return s, len(s.entries)+len(s.exceptions) > 0
+}
+
+// entryOf is the entry of days from start to end: one that ends no later than
+// it starts runs into the next day, and an end at 23:59 is the end of the day.
+func entryOf(days Days, start, end int) entry {
+	if end == dayMinutes-1 {
+		end = dayMinutes
+	}
+	if end <= start {
+		end += dayMinutes
+	}
+	return entry{Days: days, start: start, end: end}
+}
+
+// wallTime is a published clock time without its seconds.
+func wallTime(s string) string {
+	if m := clockRe.FindStringSubmatch(s); m != nil {
+		return m[1] + ":" + m[2]
+	}
+	return strings.TrimSpace(s)
 }
 
 // berlin is the zone every open_at text and opening hour is read in; the
 // zone database is the runtime image's, as for every other Berlin read.
 var berlin, _ = time.LoadLocation("Europe/Berlin")
 
-// OpenAt says whether the schedule has the station open at the instant, by
+// OpenAt says whether the schedule has the place open at the instant, by
 // the Berlin wall clock: a published exception first, then the hours of the
 // day, on a public holiday of the Land those stated for holidays. known is
 // false when the hours do not say: none are held for that day, an entry or

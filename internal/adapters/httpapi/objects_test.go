@@ -14,6 +14,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -73,7 +74,7 @@ func TestFuelStationByID(t *testing.T) {
 	f := everyAnswer()
 	f.objects.fuel = energy.FuelStationPage{
 		FuelStation: energy.FuelStation{ID: "fu:1", Name: sp("Tanke"), Family: "src-alpha-energy", Location: geo.Point{Lat: 52.5, Lon: 13.4},
-			Hours:  energy.Hours{WholeDay: &yes},
+			Hours:  openinghours.Hours{WholeDay: &yes},
 			Prices: []energy.FuelPrice{{Product: "e10", Price: 1.789, ObservedAt: fixedNow.Add(-time.Minute)}, {Product: "diesel", Price: 1.659, ObservedAt: fixedNow.Add(-48 * time.Hour)}}},
 		Address: energy.Address{Street: sp("Hauptstr."), HouseNumber: sp("1"), Postcode: sp("10115"), City: sp("Berlin")},
 	}
@@ -97,7 +98,7 @@ func TestFuelStationByID(t *testing.T) {
 	// A station its hours have shut is shown to the site with no price
 	// (api#345), to every other key with its prices, as before.
 	no := false
-	f.objects.fuel.Hours = energy.Hours{WholeDay: &no, AsOf: &fixedNow, Times: []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}}
+	f.objects.fuel.Hours = openinghours.Hours{WholeDay: &no, AsOf: &fixedNow, Times: []openinghours.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}}
 	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
 	if p, ok := data["prices"].([]any); data["openingState"] != "closed" || !ok || len(p) != 0 {
 		t.Errorf("closed, the site: %v", data)

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"math"
 	"time"
 
@@ -117,7 +118,7 @@ func osmCarParks(rows []parking.OSMCarPark) []OSMCarPark {
 // parkingAround is meta.around of an answer; nil when nothing beside the
 // list was asked. The share-alike blocks are named and offered by the facts of
 // their own sources, which fams hold as the answer credits them.
-func parkingAround(a *parking.Around, fams []provenance.Family, language string) *ParkingAround {
+func parkingAround(ctx context.Context, a *parking.Around, fams []provenance.Family, language string) *ParkingAround {
 	if a == nil {
 		return nil
 	}
@@ -131,7 +132,7 @@ func parkingAround(a *parking.Around, fams []provenance.Family, language string)
 	if a.ShareAlike != nil {
 		out.ShareAlike = make([]ShareAlikeParking, len(a.ShareAlike))
 		for i, b := range a.ShareAlike {
-			sites, _ := rangedParkingSites(features.Answer[parking.Site]{Items: b.Sites})
+			sites, _ := rangedParkingSites(ctx, features.Answer[parking.Site]{Items: b.Sites})
 			src := access.Source{Family: b.Family}
 			for _, f := range fams {
 				if f.Source.Family == b.Family {

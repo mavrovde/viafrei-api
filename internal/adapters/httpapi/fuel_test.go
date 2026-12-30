@@ -12,6 +12,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -32,7 +33,7 @@ func TestFuelStationsAnswer(t *testing.T) {
 	fam := provenance.Family{Source: access.Source{Family: "src-gamma-energy", Domain: "energy", Publisher: "P", AttributionText: "T", Licence: "L", LicenceURL: "https://licences.example/f"}, StaleAfter: time.Hour}
 	f.fuel = features.FuelStations{
 		Answer: features.Answer[energy.FuelStation]{Items: []energy.FuelStation{
-			{ID: "f1", Name: sp("ARAL Nord"), Brand: sp("ARAL"), Location: geo.Point{Lat: 50.1, Lon: 8.6}, DistanceM: 300, Open: "closed", Hours: energy.Hours{WholeDay: &allDay},
+			{ID: "f1", Name: sp("ARAL Nord"), Brand: sp("ARAL"), Location: geo.Point{Lat: 50.1, Lon: 8.6}, DistanceM: 300, Open: "closed", Hours: openinghours.Hours{WholeDay: &allDay},
 				Prices: []energy.FuelPrice{{Product: "e5", Price: 1.859, ObservedAt: fixedNow.Add(-10 * time.Minute), Open: &closed}, {Product: "diesel", Price: 1.7, ObservedAt: fixedNow.Add(-48 * time.Hour)}},
 				Family: "src-gamma-energy", Address: energy.Address{Street: sp("Nordring"), HouseNumber: sp("3"), Postcode: sp("60311")}, Slug: sp("aral-frankfurt-nordring")},
 			{ID: "f2", Family: "src-gamma-energy"},
@@ -99,8 +100,8 @@ func TestFuelStationsAnswer(t *testing.T) {
 		t.Errorf("by price, no reported state: %v", s0)
 	}
 	// by distance, a station its hours have shut is shown with no price
-	f.fuel.Items[0].Hours = energy.Hours{AsOf: &fixedNow}
-	f.fuel.Items[0].Hours.Times = []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}
+	f.fuel.Items[0].Hours = openinghours.Hours{AsOf: &fixedNow}
+	f.fuel.Items[0].Hours.Times = []openinghours.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6", bearer))["data"].([]any)
 	if s0, _ = data[0].(map[string]any); s0["openingState"] != "closed" || len(s0["prices"].([]any)) != 0 {
 		t.Errorf("by distance, closed: %v", s0)
@@ -136,7 +137,7 @@ func TestFuelClosedStationsAreTheSitesRuleAlone(t *testing.T) {
 	answer := func() *fakeFeatures {
 		f := everyAnswer()
 		f.fuel = features.FuelStations{Answer: features.Answer[energy.FuelStation]{Items: []energy.FuelStation{
-			{ID: "f1", DistanceM: 300, Hours: energy.Hours{AsOf: &fixedNow, Times: []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}},
+			{ID: "f1", DistanceM: 300, Hours: openinghours.Hours{AsOf: &fixedNow, Times: []openinghours.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}},
 				Prices: []energy.FuelPrice{{Product: "e5", Price: 1.859, ObservedAt: fixedNow.Add(-10 * time.Minute), Open: &closed}, {Product: "diesel", Price: 1.7, ObservedAt: fixedNow}},
 				Family: "src-gamma-energy"},
 		}, At: fixedNow}}

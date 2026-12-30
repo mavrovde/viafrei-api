@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/limits"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 )
 
 // The filling-station operation (FR-ENERGY).
@@ -75,7 +76,7 @@ func (in *FuelInput) Resolve(ctx huma.Context) []error {
 	if in.OpenAt != "" {
 		if in.OpenNow {
 			errs = append(errs, &huma.ErrorDetail{Location: "query.open_at", Message: "give either open_now or open_at, not both", Value: in.OpenAt})
-		} else if _, ok := energy.ResolveOpenAt(in.OpenAt, time.Now()); !ok {
+		} else if _, ok := openinghours.ResolveOpenAt(in.OpenAt, time.Now()); !ok {
 			errs = append(errs, &huma.ErrorDetail{Location: "query.open_at", Message: "not a time: use HH:MM or YYYY-MM-DD HH:MM", Value: in.OpenAt})
 		}
 	}

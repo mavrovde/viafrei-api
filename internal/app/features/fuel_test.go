@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -104,7 +105,7 @@ func TestFuelStationsAreRankedGatedAndAttributed(t *testing.T) {
 	// The hours decide: a keeps Saturday hours (closed on this Sunday) though
 	// it reports open; b and c are open around the clock.
 	yes := true
-	allDay, saturday := energy.Hours{WholeDay: &yes}, energy.Hours{Times: []energy.OpeningTime{{Text: "Sa", Start: "08:00", End: "12:00"}}}
+	allDay, saturday := openinghours.Hours{WholeDay: &yes}, openinghours.Hours{Times: []openinghours.OpeningTime{{Text: "Sa", Start: "08:00", End: "12:00"}}}
 	f := &fuFake{stations: []energy.FuelStation{
 		{ID: "a", DistanceM: 1, Open: "open", Hours: saturday, Family: "f1"},
 		{ID: "b", DistanceM: 2, Open: "closed", Hours: allDay, Family: "f1"},

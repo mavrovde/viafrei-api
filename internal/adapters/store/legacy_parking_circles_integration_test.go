@@ -25,17 +25,20 @@ func init() {
 	legacyReads["api_parking_circles"] = `
 select a.n::int, x.at, l.id, coalesce(l.family, ''), l.name, l.operator, coalesce(l.kind, 'other'), coalesce(l.lat, 0), coalesce(l.lon, 0),
        coalesce(l.metres, 0), l.free, l.total, l.status, l.observed_at, l.source_ref, l.has, l.lacks, coalesce(l.stored_kind, ''), l.external_id,
-       coalesce(l.share_alike, false), l.stale, l.road, l.capacity_truck, l.percent, l.unchanged_since
+       coalesce(l.share_alike, false), l.stale, l.road, l.capacity_truck, l.percent, l.unchanged_since,
+       l.opening, l.address, l.capacity_total, l.capacity_disabled, l.updated_at, l.read_at
 from unnest($5::float8[], $6::text[], $7::bigint[]) with ordinality a(radius, kind, most, n)
 cross join lateral (` + next + `) x(at)
 left join lateral (` + list + `) l(id, family, name, operator, kind, lat, lon, metres, free, total, status, observed_at, source_ref,
-  has, lacks, stored_kind, external_id, share_alike, stale, road, capacity_truck, percent, unchanged_since) on true
+  has, lacks, stored_kind, external_id, share_alike, stale, road, capacity_truck, percent, unchanged_since,
+  opening, address, capacity_total, capacity_disabled, updated_at, read_at) on true
 order by a.n, l.metres, l.id`
 	_, list = legacyParking(false)
 	list = at(list, "$1", "$2", "$3", "'{}'::text[]", "$4::float8", "0", "now()", "nullif($5::text, '')::text", none, "''::text", "$6", "'{}'::text[]")
 	legacyReads["api_parking_near_families"] = `
 select l.family
 from (` + list + `) l(id, family, name, operator, kind, lat, lon, metres, free, total, status, observed_at, source_ref,
-  has, lacks, stored_kind, external_id, share_alike, stale, road, capacity_truck, percent, unchanged_since)
+  has, lacks, stored_kind, external_id, share_alike, stale, road, capacity_truck, percent, unchanged_since,
+  opening, address, capacity_total, capacity_disabled, updated_at, read_at)
 order by l.metres, l.id`
 }

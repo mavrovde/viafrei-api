@@ -534,7 +534,8 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 	// vehicle, a person or a contact.
 	t.Run("K5 B6 B7 only the listed fields leave and no parameter names a vehicle or a person", func(t *testing.T) {
 		req.Covers(t, "FR-PARK-003")
-		site := []string{"alsoSourceFamilies", "amenities", "capacityTruck", "distanceM", "id", "kind", "location", "name", "nearbyAmenities", "occupancy", "operator", "road", "sourceFamily", "termsRequired"}
+		site := []string{"address", "addressText", "alsoSourceFamilies", "amenities", "capacityDisabled", "capacityTotal", "capacityTruck", "distanceM", "factsReadAt", "factsUpdatedAt", "fee",
+			"id", "kind", "location", "maxStay", "name", "nearbyAmenities", "note", "occupancy", "openUntil", "openingHours", "openingState", "opensAt", "operator", "road", "sourceFamily", "termsRequired"}
 		// sourceFamily names the report's source, as the site's does its own:
 		// the credit, no datum of the report
 		reading := []string{"free", "observedAt", "percent", "sourceFamily", "state", "total"}

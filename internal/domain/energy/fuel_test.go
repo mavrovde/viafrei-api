@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -17,7 +18,7 @@ func TestRankFuelIsThePlatformsSearch(t *testing.T) {
 	// Berlin), never the reported one: b reports open but its hours have it
 	// shut, c reports open and has no hours.
 	yes := true
-	allDay, saturday := Hours{WholeDay: &yes}, Hours{Times: []OpeningTime{{Text: "Sa", Start: "08:00", End: "12:00"}}}
+	allDay, saturday := openinghours.Hours{WholeDay: &yes}, openinghours.Hours{Times: []openinghours.OpeningTime{{Text: "Sa", Start: "08:00", End: "12:00"}}}
 	stations := []FuelStation{
 		{ID: "a", Name: s("ARAL Nord"), Brand: s("ARAL"), DistanceM: 100, Open: "open", Hours: allDay, Prices: []FuelPrice{{"e5", 1.9, cur, nil}, {"diesel", 1.7, cur, nil}}},
 		{ID: "b", Name: s("Shell Mitte"), Brand: s("Shell"), DistanceM: 200, Open: "open", Hours: saturday, Prices: []FuelPrice{{"e5", 1.8, cur, nil}}},

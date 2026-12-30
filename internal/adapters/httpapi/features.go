@@ -211,6 +211,8 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayData", "coverage"},
 	{"ParkingSite", "occupancy"},
 	{"ParkingListing", "occupancy"},
+	{"ParkingSite", "openingHours"}, {"ParkingSite", "fee"}, {"ParkingSite", "maxStay"}, {"ParkingSite", "address"},
+	{"ParkingListing", "openingHours"}, {"ParkingListing", "fee"}, {"ParkingListing", "maxStay"}, {"ParkingListing", "address"},
 	{"ParkingMeta", "around"},
 	{"TrainBoardData", "capped"},
 	{"TrainBoardData", "interchange"},
@@ -1281,6 +1283,7 @@ type ParkingListing struct {
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 	Forecast           *ParkingForecast `json:"forecast,omitempty" doc:"With include=forecast: how full the site's publisher forecasts it to be at this hour; absent when not asked or when none is published for the site."`
+	ParkingFacts
 }
 
 // NearestCharging is the charging site nearest a parking site.
@@ -1361,7 +1364,7 @@ type ParkingOutput struct {
 	Body         ParkingEnvelope
 }
 
-func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
+func parkingSites(ctx context.Context, a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 	out := make([]ParkingListing, len(a.Items))
 	withheld := false
 	for i, v := range a.Items {
@@ -1369,6 +1372,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 			ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: string(v.Kind), Location: position(v.Location),
 			TermsRequired: v.TermsRequired, SourceFamily: v.Family, Amenities: parkingAmenities(v.Amenities), NearbyAmenities: siteNearby(a.Around, i),
 			AlsoSourceFamilies: nonNil(v.Also), Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: nearestCharging(a.Around, i), Forecast: siteForecast(a.Around, i),
+			ParkingFacts: parkingFacts(ctx, v.ID, v.Facts, a.At),
 		}
 		if !v.Unranged {
 			d := v.DistanceM
@@ -1441,7 +1445,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		meta.Query = ParkingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, ParkingFilterQuery: parkingFilterQuery(q)}
-		meta.Around = parkingAround(a.Around, a.Families, answerLanguage(ctx))
+		meta.Around = parkingAround(ctx, a.Around, a.Families, answerLanguage(ctx))
 		s.noteForecast(ctx, a.Around, a.At, &meta.DataMeta)
 		if bays != nil {
 			if meta.Around == nil {
@@ -1450,7 +1454,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			d := baysData(*bays, bq)
 			meta.Around.DisabledBays = &d
 		}
-		data, _ := rangedParkingSites(a)
+		data, _ := rangedParkingSites(ctx, a)
 		return &ParkingOutput{CacheControl: noStore, Body: ParkingEnvelope{Data: data, Meta: meta, Links: s.selfLink(ctx)}}, nil
 	})
 }
@@ -1573,7 +1577,7 @@ func registerMotorwayParking(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, err
 		}
-		data, _ := parkingSites(a)
+		data, _ := parkingSites(ctx, a)
 		return &MotorwayParkingOutput{CacheControl: noStore, Body: MotorwayParkingEnvelope{
 			Data:  data,
 			Meta:  MotorwayParkingMeta{DataMeta: meta.DataMeta, Page: meta.Page, Terms: meta.Terms, Scope: parkingScope(a.Scope), Query: MotorwayParkingQuery{Road: q.Road, ParkingFilterQuery: parkingFilterQuery(q)}},
@@ -1633,18 +1637,19 @@ type ParkingSite struct {
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 	Forecast           *ParkingForecast `json:"forecast,omitempty" doc:"With include=forecast: how full the site's publisher forecasts it to be at this hour; absent when not asked or when none is published for the site."`
+	ParkingFacts
 }
 
 // rangedParkingSites are the sites of an answer around a position, each
 // with its distance.
-func rangedParkingSites(a features.Answer[parking.Site]) ([]ParkingSite, bool) {
-	listed, withheld := parkingSites(a)
+func rangedParkingSites(ctx context.Context, a features.Answer[parking.Site]) ([]ParkingSite, bool) {
+	listed, withheld := parkingSites(ctx, a)
 	out := make([]ParkingSite, len(listed))
 	for i, v := range listed {
 		out[i] = ParkingSite{ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: v.Kind, Location: v.Location,
 			DistanceM: a.Items[i].DistanceM, Occupancy: v.Occupancy, TermsRequired: v.TermsRequired, SourceFamily: v.SourceFamily, Amenities: v.Amenities,
 			NearbyAmenities: v.NearbyAmenities, AlsoSourceFamilies: v.AlsoSourceFamilies,
-			Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: v.NearestCharging, Forecast: v.Forecast}
+			Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: v.NearestCharging, Forecast: v.Forecast, ParkingFacts: v.ParkingFacts}
 	}
 	return out, withheld
 }
@@ -1778,7 +1783,7 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 		}
 		if o.Parking != nil {
 			var sites []ParkingSite
-			sites, withheld = rangedParkingSites(*o.Parking)
+			sites, withheld = rangedParkingSites(ctx, *o.Parking)
 			terms = termsOffers(o.Parking.Terms)
 			noteNextReport(ctx, o.Parking.NextReport)
 			data.Parking = &ParkingPart{Sites: sites}

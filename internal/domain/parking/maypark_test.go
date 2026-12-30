@@ -3,6 +3,7 @@ package parking_test
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -37,6 +38,7 @@ func TestRuleOfReadsTheTagAndTheName(t *testing.T) {
 		"visitors do not close a tag":    {access: sp("yes"), names: []string{"visitors"}, who: []string{"public", "visitors"}, by: []string{"access", "name"}},
 		"privat says who owns it":        {access: sp("customers"), names: []string{"private"}, who: []string{"customers"}, by: []string{"access"}},
 		"privat where nothing else does": {names: []string{"private"}, who: []string{"private"}, by: []string{"name"}},
+		"privat over an unread value":    {access: sp("designated;foo"), names: []string{"private"}, who: []string{"private"}, by: []string{"name"}},
 		"a public lorry park":            {access: sp("yes"), names: []string{"lorry"}, who: []string{"public"}, vehicles: []string{"lorry"}, by: []string{"access", "name"}},
 	} {
 		var numbers []int
@@ -62,5 +64,8 @@ func TestTheRulesNameTheClosedListsAlone(t *testing.T) {
 	}
 	for _, r := range parking.OSMNameRules {
 		check(r.Who, r.Vehicle)
+		if r.Stem == "" || !strings.Contains(parking.OSMNameStems(), r.Stem) {
+			t.Errorf("%s has no stem", r.Pattern)
+		}
 	}
 }

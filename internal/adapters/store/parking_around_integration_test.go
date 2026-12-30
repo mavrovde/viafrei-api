@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -111,6 +113,7 @@ func TestParkingAroundReadsTheToolsStatements(t *testing.T) {
 // what, and whether a visitor's car is kept out.
 func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
 	cases := []struct{ name, access, want string }{
+		{"Kundenparkplatz", "", "[customers] [] open"},
 		{"Kaufland", "customers", "[customers] [] open"},
 		{"Bahnhof", "", "[] [] open"},
 		{"Hof", "private", "[private] [] closed"},
@@ -122,7 +125,71 @@ func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
 		{"Besucher und Mitarbeiter", "", "[visitors employees] [] open"},
 		{"Mitarbeiter", "customers", "[customers employees] [] closed"},
 		{"Behindertenparkplätze", "yes", "[disabled] [] closed"},
-		{"Parkplatz Feuerwehrhaus", "", "[emergency_services] [] closed"},
+		// a tag that states nothing leaves the name to say it, and keeps nobody out
+		{"Privatparkplatz A", "designated", "[private] [] closed"},
+		{"Privatparkplatz B", "unknown", "[private] [] closed"},
+		{"Privatparkplatz C", "foo", "[private] [] closed"},
+		{"Privatparkplatz D", "permissive;foo", "[public] [] open"},
+		{"Hof E", "private;foo", "[private] [] closed"},
+		{"Hof F", "foo", "[] [] open"},
+		// what the car park is for, not what it is named after
+		{"Privatbrauerei", "", "[] [] open"},
+		{"Privatklinik", "", "[] [] open"},
+		{"Parkplatz Privat-Klinik", "", "[] [] open"},
+		{"Privatschule", "", "[] [] open"},
+		{"Private Schule", "", "[] [] open"},
+		{"Parkplatz EDAG (Privat)", "", "[private] [] closed"},
+		{"Private Parkplätze", "", "[private] [] closed"},
+		{"privater Kirchenparkplatz", "", "[private] [] closed"},
+		{"Privatgrundstück", "", "[private] [] closed"},
+		{"Parkplatz an der Feuerwehr", "", "[] [] open"},
+		{"Parkplatz Feuerwehrhaus", "", "[] [] open"},
+		{"Alte Feuerwehr", "", "[] [] open"},
+		{"Kindergarten / Feuerwehr", "", "[] [] open"},
+		{"Parkplatz Feuerwehr+ Kindergarten", "", "[] [] open"},
+		{"Polizeipräsidium", "", "[] [] open"},
+		{"Parkplatz Polizei-Sportverein", "", "[] [] open"},
+		{"Feuerwehrparkplatz", "", "[emergency_services] [] closed"},
+		{"Polizei - Parkplatz", "", "[emergency_services] [] closed"},
+		{"Freiwillige Feuerwehr Beispiel", "", "[emergency_services] [] closed"},
+		{"Parkplatz der Feuerwehr", "", "[emergency_services] [] closed"},
+		{"Parkplätze für Feuerwehr und Besucher", "", "[visitors emergency_services] [] open"},
+		{"Alarmparkplatz", "", "[emergency_services] [] closed"},
+		{"Nur für Einsatzkräfte", "", "[emergency_services other] [] closed"},
+		{"Mieterparkplatz", "", "[residents] [] closed"},
+		{"Autovermieter", "", "[] [] open"},
+		{"Mitarbeitendenparkplatz", "", "[employees] [] closed"},
+		{"Mitarbeiter:innen", "", "[employees] [] closed"},
+		{"MitarbeiterInnen DRK", "", "[employees] [] closed"},
+		{"Mitarbeiterparplatz", "", "[employees] [] closed"},
+		{"Mitarbeiter-Tiefgarage", "", "[employees] [] closed"},
+		{"Beschäftigte", "", "[employees] [] closed"},
+		{"Schwerbehindertenparkplätze", "", "[disabled] [] closed"},
+		{"Rollstuhlfahrerparkplatz", "", "[disabled] [] closed"},
+		{"Werkstatt für Behinderte", "", "[] [] open"},
+		{"Behindertengerechter Parkplatz", "", "[] [] open"},
+		{"Gästehaus", "", "[] [] open"},
+		{"Besucherbergwerk", "", "[] [] open"},
+		{"Hotelgäste", "", "[visitors] [] open"},
+		{"Kunden-Service", "", "[] [] open"},
+		{"Arztpraxis, nicht für Kunden", "", "[other] [] closed"},
+		{"Schülerparkplatz", "", "[other] [] closed"},
+		{"Studentenwohnheim", "", "[] [] open"},
+		// vehicles
+		{"Fahrrad-Parkplatz", "", "[] [bicycle] closed"},
+		{"Fahrrad Parkhaus", "", "[] [bicycle] closed"},
+		{"Fahrradboxen", "", "[] [bicycle] closed"},
+		{"Fahrradbügel", "", "[] [bicycle] closed"},
+		{"Bike-Parking", "", "[] [bicycle] closed"},
+		{"Am Fahrradparkhaus", "", "[] [] open"},
+		{"Parkplatz Bikepark", "", "[] [] open"},
+		{"Parkplatz am Radweg", "", "[] [] open"},
+		{"Motorradparkplatz", "", "[other] [] closed"},
+		{"Omnibusparkplatz", "", "[] [coach] closed"},
+		{"Bus", "", "[] [coach] closed"},
+		{"Busplatz", "", "[] [coach] closed"},
+		{"Globus Parkplatz", "", "[] [] open"},
+		{"Busbahnhof", "", "[] [] open"},
 		{"Feuerwehrmuseum", "", "[] [] open"},
 		{"Reserviert", "", "[other] [] closed"},
 		{"Privatparkplatz Tennisclub", "customers", "[customers] [] open"},
@@ -141,10 +208,10 @@ func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
 	}
 	var rows []string
 	for i, c := range cases {
-		rows = append(rows, fmt.Sprintf("('way', %d, '%s', 'x', 'amenity', 'parking', st_setsrid(st_makepoint(-19.5, 74.5 + %d * 0.0001), 4326)::geography, 'osm', '2026-10-27', nullif('%s', ''))", 9200+i, c.name, i, c.access))
+		rows = append(rows, fmt.Sprintf("('way', %d, '%s', 'x', 'amenity', 'parking', st_setsrid(st_makepoint(-19.5, 74.5 + %d * 0.00005), 4326)::geography, 'osm', '2026-10-27', nullif('%s', ''))", 9200+i, c.name, i, c.access))
 	}
 	rows = append(rows, `('node', 9299, 'Hotel Privat', 'x', 'tourism', 'hotel', st_setsrid(st_makepoint(-19.5, 74.5), 4326)::geography, 'osm', '2026-10-27', 'private')`)
-	st, _ := private(t, `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, access) values `+strings.Join(rows, ", "))
+	st, pdb := private(t, `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, access) values `+strings.Join(rows, ", "))
 	r, err := st.ParkingAround(bounded(t), parking.AroundQuery{At: aroundAt, Now: time.Now(), OSMFamilies: []string{parking.OSMFamily}, CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 100})
 	if err != nil || len(r.CarParks) != len(cases) {
 		t.Fatalf("%d read: %v", len(r.CarParks), err)
@@ -164,11 +231,27 @@ func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
 			t.Errorf("%s (%s): %s, want %s", c.name, c.access, got[c.name], c.want)
 		}
 	}
+	// No name a rule reads is without the stem the statement asks first.
+	conn, err := pgx.Connect(bounded(t), pdb.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	for i, r := range parking.OSMNameRules {
+		var missed, matched int
+		if err := conn.QueryRow(bounded(t), `select count(*) filter (where name !~* $2), count(*) from public.osm_pois where name ~* $1`, r.Pattern, r.Stem).Scan(&missed, &matched); err != nil || missed > 0 || matched == 0 {
+			t.Errorf("rule %d: %d names, %d without its stem, %v", i+1, matched, missed, err)
+		}
+	}
 	// The search of places by name and a place picked by its id state the
 	// same rule, and none for a place of another kind.
-	pois, err := st.Pois(bounded(t), places.PoiQuery{Name: "x", At: &aroundAt, RadiusM: 1000}, []string{parking.OSMFamily})
-	if err != nil || len(pois) != len(cases)+1 {
-		t.Fatalf("%d places: %v", len(pois), err)
+	var pois []places.Poi
+	for len(pois) <= len(cases) {
+		page, err := st.Pois(bounded(t), places.PoiQuery{Name: "x", At: &aroundAt, RadiusM: 1000, Limit: 20, Offset: len(pois)}, []string{parking.OSMFamily})
+		if err != nil || len(page) == 0 {
+			t.Fatalf("%d places: %v", len(pois), err)
+		}
+		pois = append(pois, page[:min(len(page), 20)]...)
 	}
 	for _, p := range pois {
 		picked, err := st.Poi(bounded(t), p.Key, []string{parking.OSMFamily})

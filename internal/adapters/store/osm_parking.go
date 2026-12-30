@@ -18,20 +18,29 @@ import (
 // osmAccessWords are the values of o's access tag, folded, none empty.
 const osmAccessWords = `array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')`
 
-// osmParkingClosed is whether a visitor's car may not park on o: its access
-// tag holds only values that keep it out, or its name says so (parking.RuleOf).
+// osmParkingNamed is whether the name of o holds a stem of any rule: the rules'
+// own patterns look around a word, which costs more than all else of a list, and
+// nine names in ten have none.
+var osmParkingNamed = `o.name ~* ` + sqlText(parking.OSMNameStems())
+
+// osmParkingClosed is whether a visitor's car may not park on o: the values its
+// access tag states, the unread ones apart, all keep it out, or its name says
+// so (parking.RuleOf).
 var osmParkingClosed = func() string {
-	var values []string
-	for _, v := range slices.Sorted(maps.Keys(parking.OSMAccessValues)) {
-		if parking.OSMAccessValues[v].Closed {
-			values = append(values, sqlText(v))
+	stated := func(closed bool) string {
+		var values []string
+		for _, v := range slices.Sorted(maps.Keys(parking.OSMAccessValues)) {
+			if parking.OSMAccessValues[v].Closed == closed {
+				values = append(values, sqlText(v))
+			}
 		}
+		return osmAccessWords + ` && array[` + strings.Join(values, ", ") + `]::text[]`
 	}
 	named := func(keep func(parking.OSMNameRule) bool) string {
 		var words []string
 		for _, r := range parking.OSMNameRules {
 			if keep(r) {
-				words = append(words, r.Pattern)
+				words = append(words, `(`+r.Pattern+`)`)
 			}
 		}
 		return sqlText(strings.Join(words, "|"))
@@ -41,9 +50,9 @@ var osmParkingClosed = func() string {
 	visitors := named(func(r parking.OSMNameRule) bool { return r.Who != "" && r.Opens() })
 	vehicle := named(func(r parking.OSMNameRule) bool { return r.Vehicle != "" && !r.Opens() })
 	car := named(func(r parking.OSMNameRule) bool { return r.Vehicle != "" && r.Opens() })
-	return `((` + osmAccessWords + ` <> '{}' and ` + osmAccessWords + ` <@ array[` + strings.Join(values, ", ") + `]::text[])
-    or ((o.name ~* ` + group + ` or (` + osmAccessWords + ` = '{}' and o.name ~* ` + private + `)) and o.name !~* ` + visitors + `)
-    or (o.name ~* ` + vehicle + ` and o.name !~* ` + car + `))`
+	return `coalesce((` + stated(true) + ` and not ` + stated(false) + `)
+    or case when ` + osmParkingNamed + ` then ((o.name ~* ` + group + ` or (not (` + stated(true) + ` or ` + stated(false) + `) and o.name ~* ` + private + `)) and o.name !~* ` + visitors + `)
+    or (o.name ~* ` + vehicle + ` and o.name !~* ` + car + `) end, false)`
 }()
 
 // osmParkingNames are the numbers of the parking.OSMNameRules the name of o
@@ -53,7 +62,7 @@ var osmParkingNames = func() string {
 	for i, r := range parking.OSMNameRules {
 		rows[i] = `(` + strconv.Itoa(i+1) + `, ` + sqlText(r.Pattern) + `)`
 	}
-	return `array(select r.n from (values ` + strings.Join(rows, ", ") + `) r(n, p) where o.name ~* r.p order by r.n)::int[]`
+	return `case when ` + osmParkingNamed + ` then array(select r.n from (values ` + strings.Join(rows, ", ") + `) r(n, p) where o.name ~* r.p order by r.n)::int[] else '{}' end`
 }()
 
 // osmRuleOf are the columns a car park's rule is read from (osmRule), for the

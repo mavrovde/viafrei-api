@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.39.0](https://github.com/mavrovde/viafrei-api/compare/v2.38.1...v2.39.0) (2026-12-30)
+
+
+### Added
+
+* **api:** the stored facts of car parks, stations and filling stations ([#633](https://github.com/mavrovde/viafrei-api/issues/633)) ([a7677d3](https://github.com/mavrovde/viafrei-api/commit/a7677d3e0346a9e0cdc3b4db8bdf166c914a676d))
+
+
+### Changed
+
+* **store:** the place cards hold their connections half as long ([#635](https://github.com/mavrovde/viafrei-api/issues/635)) ([b98445c](https://github.com/mavrovde/viafrei-api/commit/b98445c64a3a273e114137a3e87ed7e4481ad7b8))
+
 ## [2.38.1](https://github.com/mavrovde/viafrei-api/compare/v2.38.0...v2.38.1) (2026-12-30)
 
 

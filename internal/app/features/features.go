@@ -1232,18 +1232,11 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 		// list or of what else is known (the pages before it, a share-alike
 		// block), is that site.
 		folded := parking.FoldOSM(read.CarParks, append(slices.Clone(sites), known...))
-		wanted := parking.StreetsWanted(folded, q.CarParksFrom, q.Limit)
-		var near []*string
-		if len(wanted) > 0 {
-			at := make([]geo.Point, len(wanted))
-			for i, n := range wanted {
-				at[i] = folded[n].At
-			}
-			if near, err = s.repos.Parking.NearStreets(ctx, at, aq.OSMFamilies); err != nil {
-				return nil, nil, err
-			}
+		if folded, err = parking.OfStreets(folded, q.CarParksFrom, q.Limit, func(at []geo.Point) ([]*string, error) {
+			return s.repos.Parking.NearStreets(ctx, at, aq.OSMFamilies)
+		}); err != nil {
+			return nil, nil, err
 		}
-		folded = parking.OfStreets(folded, wanted, near)
 		out.OSMCarParks, out.OSMPage = parking.PageOSM(folded, read.CarParks, q.CarParksFrom, q.Limit)
 		if len(out.OSMCarParks) > 0 {
 			fams = append(fams, parking.OSMFamily)

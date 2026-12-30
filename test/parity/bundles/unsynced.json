@@ -2408,8 +2408,24 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:27].address",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].addressText",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].alsoSourceFamilies",
           "value": "[]"
+        },
+        {
+          "name": "data[p:27].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].capacityTotal",
+          "value": "null"
         },
         {
           "name": "data[p:27].capacityTruck",
@@ -2418,6 +2434,18 @@
         {
           "name": "data[p:27].distanceM",
           "value": "18079"
+        },
+        {
+          "name": "data[p:27].factsReadAt",
+          "value": "2026-03-29T22:39:04Z"
+        },
+        {
+          "name": "data[p:27].factsUpdatedAt",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].fee",
+          "value": "null"
         },
         {
           "name": "data[p:27].id",
@@ -2436,12 +2464,20 @@
           "value": "10.56199"
         },
         {
+          "name": "data[p:27].maxStay",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].name",
           "value": "Möniltal Parken"
         },
         {
           "name": "data[p:27].nearbyAmenities",
           "value": "[]"
+        },
+        {
+          "name": "data[p:27].note",
+          "value": "null"
         },
         {
           "name": "data[p:27].occupancy.free",
@@ -2466,6 +2502,22 @@
         {
           "name": "data[p:27].occupancy.total",
           "value": "231"
+        },
+        {
+          "name": "data[p:27].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[p:27].opensAt",
+          "value": "null"
         },
         {
           "name": "data[p:27].operator",
@@ -2526,11 +2578,39 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:27].address",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].addressText",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].alsoSourceFamilies",
           "value": "[]"
         },
         {
+          "name": "data[p:27].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].capacityTruck",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].factsReadAt",
+          "value": "2026-03-29T22:39:04Z"
+        },
+        {
+          "name": "data[p:27].factsUpdatedAt",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].fee",
           "value": "null"
         },
         {
@@ -2550,12 +2630,20 @@
           "value": "10.56199"
         },
         {
+          "name": "data[p:27].maxStay",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].name",
           "value": "Möniltal Parken"
         },
         {
           "name": "data[p:27].nearbyAmenities",
           "value": "[]"
+        },
+        {
+          "name": "data[p:27].note",
+          "value": "null"
         },
         {
           "name": "data[p:27].occupancy.free",
@@ -2582,6 +2670,22 @@
           "value": "231"
         },
         {
+          "name": "data[p:27].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[p:27].opensAt",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].operator",
           "value": "Biesem Parkraum"
         },
@@ -2598,11 +2702,39 @@
           "value": "false"
         },
         {
+          "name": "data[sid:7].address",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].addressText",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].alsoSourceFamilies",
           "value": "[]"
         },
         {
+          "name": "data[sid:7].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].capacityTruck",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].factsReadAt",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].factsUpdatedAt",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].fee",
           "value": "null"
         },
         {
@@ -2622,12 +2754,20 @@
           "value": "10.42698"
         },
         {
+          "name": "data[sid:7].maxStay",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].name",
           "value": "Lurzonheim Parken"
         },
         {
           "name": "data[sid:7].nearbyAmenities",
           "value": "[]"
+        },
+        {
+          "name": "data[sid:7].note",
+          "value": "null"
         },
         {
           "name": "data[sid:7].occupancy.free",
@@ -2652,6 +2792,22 @@
         {
           "name": "data[sid:7].occupancy.total",
           "value": "375"
+        },
+        {
+          "name": "data[sid:7].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[sid:7].opensAt",
+          "value": "null"
         },
         {
           "name": "data[sid:7].operator",
@@ -3321,6 +3477,14 @@
           "value": "Belnan Namüningen"
         },
         {
+          "name": "data[00000000-0000-4000-8000-000000000002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].openingHours",
+          "value": "null"
+        },
+        {
           "name": "data[00000000-0000-4000-8000-000000000002].openingHoursAsOf",
           "value": "null"
         },
@@ -3331,6 +3495,10 @@
         {
           "name": "data[00000000-0000-4000-8000-000000000002].openingState",
           "value": "unknown"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[00000000-0000-4000-8000-000000000002].prices[0].current",
@@ -3477,8 +3645,20 @@
           "value": "Belnan Namüningen"
         },
         {
+          "name": "data.openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data.openingHours",
+          "value": "null"
+        },
+        {
           "name": "data.openingState",
           "value": "unknown"
+        },
+        {
+          "name": "data.opensAt",
+          "value": "null"
         },
         {
           "name": "data.prices[0].current",
@@ -3605,6 +3785,14 @@
           "value": "Belnan Namüningen"
         },
         {
+          "name": "data[00000000-0000-4000-8000-000000000002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].openingHours",
+          "value": "null"
+        },
+        {
           "name": "data[00000000-0000-4000-8000-000000000002].openingHoursAsOf",
           "value": "null"
         },
@@ -3615,6 +3803,10 @@
         {
           "name": "data[00000000-0000-4000-8000-000000000002].openingState",
           "value": "open"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[00000000-0000-4000-8000-000000000002].prices[0].current",
@@ -3749,6 +3941,14 @@
           "value": "Belnan Namüningen"
         },
         {
+          "name": "data[00000000-0000-4000-8000-000000000002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].openingHours",
+          "value": "null"
+        },
+        {
           "name": "data[00000000-0000-4000-8000-000000000002].openingHoursAsOf",
           "value": "null"
         },
@@ -3759,6 +3959,10 @@
         {
           "name": "data[00000000-0000-4000-8000-000000000002].openingState",
           "value": "unknown"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[00000000-0000-4000-8000-000000000002].prices[0].current",
@@ -7673,6 +7877,10 @@
           "value": "null"
         },
         {
+          "name": "data[0].forVehicles",
+          "value": "null"
+        },
+        {
           "name": "data[0].kind",
           "value": "pharmacy"
         },
@@ -7705,12 +7913,20 @@
           "value": "10091"
         },
         {
+          "name": "data[0].ruleStatedBy",
+          "value": "null"
+        },
+        {
           "name": "data[0].sourceFamily",
           "value": "osm"
         },
         {
           "name": "data[0].street",
           "value": "Marktweg"
+        },
+        {
+          "name": "data[0].whoMayPark",
+          "value": "null"
         },
         {
           "name": "data[1].brand",
@@ -7726,6 +7942,10 @@
         },
         {
           "name": "data[1].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[1].forVehicles",
           "value": "null"
         },
         {
@@ -7761,12 +7981,20 @@
           "value": "10007"
         },
         {
+          "name": "data[1].ruleStatedBy",
+          "value": "null"
+        },
+        {
           "name": "data[1].sourceFamily",
           "value": "osm"
         },
         {
           "name": "data[1].street",
           "value": "Marktweg"
+        },
+        {
+          "name": "data[1].whoMayPark",
+          "value": "null"
         },
         {
           "name": "data[2].brand",
@@ -7782,6 +8010,10 @@
         },
         {
           "name": "data[2].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[2].forVehicles",
           "value": "null"
         },
         {
@@ -7817,12 +8049,20 @@
           "value": "10025"
         },
         {
+          "name": "data[2].ruleStatedBy",
+          "value": "null"
+        },
+        {
           "name": "data[2].sourceFamily",
           "value": "osm"
         },
         {
           "name": "data[2].street",
           "value": "Marktweg"
+        },
+        {
+          "name": "data[2].whoMayPark",
+          "value": "null"
         },
         {
           "name": "data[3].brand",
@@ -7838,6 +8078,10 @@
         },
         {
           "name": "data[3].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[3].forVehicles",
           "value": "null"
         },
         {
@@ -7873,12 +8117,20 @@
           "value": "10085"
         },
         {
+          "name": "data[3].ruleStatedBy",
+          "value": "null"
+        },
+        {
           "name": "data[3].sourceFamily",
           "value": "osm"
         },
         {
           "name": "data[3].street",
           "value": "Marktweg"
+        },
+        {
+          "name": "data[3].whoMayPark",
+          "value": "null"
         },
         {
           "name": "data[4].brand",
@@ -7894,6 +8146,10 @@
         },
         {
           "name": "data[4].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[4].forVehicles",
           "value": "null"
         },
         {
@@ -7929,12 +8185,20 @@
           "value": "10055"
         },
         {
+          "name": "data[4].ruleStatedBy",
+          "value": "null"
+        },
+        {
           "name": "data[4].sourceFamily",
           "value": "osm"
         },
         {
           "name": "data[4].street",
           "value": "Marktweg"
+        },
+        {
+          "name": "data[4].whoMayPark",
+          "value": "null"
         },
         {
           "name": "meta.attribution[osm].family",
@@ -8646,6 +8910,10 @@
           "value": "[]"
         },
         {
+          "name": "data.osmParkingTotal",
+          "value": "0"
+        },
+        {
           "name": "data.parking",
           "value": "[]"
         },
@@ -8870,6 +9138,10 @@
         {
           "name": "data.osmParking",
           "value": "[]"
+        },
+        {
+          "name": "data.osmParkingTotal",
+          "value": "0"
         },
         {
           "name": "data.parking",
@@ -9826,11 +10098,39 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[sid:7].address",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].addressText",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].alsoSourceFamilies",
           "value": "[]"
         },
         {
+          "name": "data[sid:7].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].capacityTruck",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].factsReadAt",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].factsUpdatedAt",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].fee",
           "value": "null"
         },
         {
@@ -9850,12 +10150,20 @@
           "value": "10.42698"
         },
         {
+          "name": "data[sid:7].maxStay",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].name",
           "value": "Lurzonheim Parken"
         },
         {
           "name": "data[sid:7].nearbyAmenities",
           "value": "[]"
+        },
+        {
+          "name": "data[sid:7].note",
+          "value": "null"
         },
         {
           "name": "data[sid:7].occupancy.free",
@@ -9880,6 +10188,22 @@
         {
           "name": "data[sid:7].occupancy.total",
           "value": "375"
+        },
+        {
+          "name": "data[sid:7].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[sid:7].opensAt",
+          "value": "null"
         },
         {
           "name": "data[sid:7].operator",
@@ -9999,11 +10323,39 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:27].address",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].addressText",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].alsoSourceFamilies",
           "value": "[]"
         },
         {
+          "name": "data[p:27].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].capacityTruck",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].factsReadAt",
+          "value": "2026-03-29T22:39:04Z"
+        },
+        {
+          "name": "data[p:27].factsUpdatedAt",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].fee",
           "value": "null"
         },
         {
@@ -10023,12 +10375,20 @@
           "value": "10.56199"
         },
         {
+          "name": "data[p:27].maxStay",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].name",
           "value": "Möniltal Parken"
         },
         {
           "name": "data[p:27].nearbyAmenities",
           "value": "[]"
+        },
+        {
+          "name": "data[p:27].note",
+          "value": "null"
         },
         {
           "name": "data[p:27].occupancy.free",
@@ -10053,6 +10413,22 @@
         {
           "name": "data[p:27].occupancy.total",
           "value": "231"
+        },
+        {
+          "name": "data[p:27].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[p:27].opensAt",
+          "value": "null"
         },
         {
           "name": "data[p:27].operator",
@@ -10114,8 +10490,24 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:9].address",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].addressText",
+          "value": "null"
+        },
+        {
           "name": "data[p:9].alsoSourceFamilies",
           "value": "[]"
+        },
+        {
+          "name": "data[p:9].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].capacityTotal",
+          "value": "null"
         },
         {
           "name": "data[p:9].capacityTruck",
@@ -10123,6 +10515,18 @@
         },
         {
           "name": "data[p:9].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].factsReadAt",
+          "value": "2026-03-29T19:59:33Z"
+        },
+        {
+          "name": "data[p:9].factsUpdatedAt",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].fee",
           "value": "null"
         },
         {
@@ -10142,12 +10546,20 @@
           "value": "9.16589"
         },
         {
+          "name": "data[p:9].maxStay",
+          "value": "null"
+        },
+        {
           "name": "data[p:9].name",
           "value": "Stunsaltal Parken"
         },
         {
           "name": "data[p:9].nearbyAmenities",
           "value": "[]"
+        },
+        {
+          "name": "data[p:9].note",
+          "value": "null"
         },
         {
           "name": "data[p:9].occupancy.free",
@@ -10172,6 +10584,22 @@
         {
           "name": "data[p:9].occupancy.total",
           "value": "229"
+        },
+        {
+          "name": "data[p:9].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[p:9].opensAt",
+          "value": "null"
         },
         {
           "name": "data[p:9].operator",
@@ -12806,11 +13234,39 @@
           "value": "null"
         },
         {
+          "name": "data.parking.sites[p:31].address",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].addressText",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].alsoSourceFamilies",
           "value": "[]"
         },
         {
+          "name": "data.parking.sites[p:31].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].capacityTruck",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].factsReadAt",
+          "value": "2026-03-28T18:29:33Z"
+        },
+        {
+          "name": "data.parking.sites[p:31].factsUpdatedAt",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].fee",
           "value": "null"
         },
         {
@@ -12826,11 +13282,19 @@
           "value": "13.38451"
         },
         {
+          "name": "data.parking.sites[p:31].maxStay",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].name",
           "value": "Hölkönrode Parken"
         },
         {
           "name": "data.parking.sites[p:31].nearbyAmenities",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].note",
           "value": "null"
         },
         {
@@ -12844,6 +13308,22 @@
         {
           "name": "data.parking.sites[p:31].occupancy.sourceFamily",
           "value": "park_beta"
+        },
+        {
+          "name": "data.parking.sites[p:31].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data.parking.sites[p:31].opensAt",
+          "value": "null"
         },
         {
           "name": "data.parking.sites[p:31].road",
@@ -20048,6 +20528,14 @@
           "value": "Belnan Namüningen"
         },
         {
+          "name": "data[00000000-0000-4000-8000-000000000002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].openingHours",
+          "value": "null"
+        },
+        {
           "name": "data[00000000-0000-4000-8000-000000000002].openingHoursAsOf",
           "value": "null"
         },
@@ -20058,6 +20546,10 @@
         {
           "name": "data[00000000-0000-4000-8000-000000000002].openingState",
           "value": "unknown"
+        },
+        {
+          "name": "data[00000000-0000-4000-8000-000000000002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[00000000-0000-4000-8000-000000000002].prices[0].current",
@@ -20378,12 +20870,28 @@
           "value": "2026-03-30T00:00:00Z"
         },
         {
+          "name": "data.sections[parking_charging].facilities.facilities",
+          "value": "[]"
+        },
+        {
           "name": "data.sections[parking_charging].facilities.flags",
           "value": "[]"
         },
         {
           "name": "data.sections[parking_charging].facilities.location",
           "value": "null"
+        },
+        {
+          "name": "data.sections[parking_charging].facilities.mobilityService",
+          "value": "null"
+        },
+        {
+          "name": "data.sections[parking_charging].facilities.servicePhone",
+          "value": "null"
+        },
+        {
+          "name": "data.sections[parking_charging].facilities.staff",
+          "value": "[]"
         },
         {
           "name": "data.sections[parking_charging].id",
@@ -20895,12 +21403,28 @@
           "value": "2026-03-30T00:00:00Z"
         },
         {
+          "name": "data.sections[parking_charging].facilities.facilities",
+          "value": "[]"
+        },
+        {
           "name": "data.sections[parking_charging].facilities.flags",
           "value": "[]"
         },
         {
           "name": "data.sections[parking_charging].facilities.location",
           "value": "null"
+        },
+        {
+          "name": "data.sections[parking_charging].facilities.mobilityService",
+          "value": "null"
+        },
+        {
+          "name": "data.sections[parking_charging].facilities.servicePhone",
+          "value": "null"
+        },
+        {
+          "name": "data.sections[parking_charging].facilities.staff",
+          "value": "[]"
         },
         {
           "name": "data.sections[parking_charging].id",

@@ -3,6 +3,7 @@ package parking_test
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestACarParkWithoutANameSaysAStreetNearIt(t *testing.T) {
 		offset, limit, asked, steps int
 		want                        []string
 	}{
-		{0, 2, 0, 0, whole[:2]}, {0, 3, 1, 1, whole[:3]}, {2, 2, 2, 1, whole[2:4]}, {3, 1, 1, 1, whole[3:4]}, {4, 2, 4, 2, whole[4:6]}, {0, 50, 7, 1, whole},
+		{0, 2, 0, 0, whole[:2]}, {0, 3, 1, 1, whole[:3]}, {2, 2, 1, 1, whole[2:4]}, {3, 1, 1, 1, whole[3:4]}, {4, 2, 4, 2, whole[4:6]}, {0, 50, 4, 1, whole},
 	} {
 		got, asked := ask(folded(), c.offset, c.limit)
 		if n := len(slices.Concat(asked...)); n != c.asked || len(asked) != c.steps || !slices.Equal(got[c.offset:min(len(got), c.offset+c.limit)], c.want) {
@@ -67,43 +68,41 @@ func TestACarParkWithoutANameSaysAStreetNearIt(t *testing.T) {
 	}
 }
 
-// A page of 20 asks for no more streets than it lists; for spaces that turn out
-// to be of streets it has, for twice as many at most, in few steps.
+// A page of 20 asks for no more streets than it lists, and for spaces along
+// streets already listed as far as it takes to fill it, in few steps; those
+// close together are asked for once.
 func TestHowManyStreetsAPageLooksUp(t *testing.T) {
 	const page, read = 20, 80
 	for name, c := range map[string]struct {
-		kerb         bool
-		streets      int // of the places read
-		asked, steps int
+		kerb           bool
+		apart          float64 // degrees between two places
+		spaces         int     // along each street
+		asked, steps   int
+		listed, unread int
 	}{
-		"yards":                        {false, read, page, 1},
-		"spaces, each of a street":     {true, read, page, 1},
-		"spaces, two of each street":   {true, read / 2, 40, 2},
-		"spaces, all along one street": {true, 1, 40, 2},
+		"yards":                        {false, 0.0004, 1, page, 1, page, read - page},
+		"spaces, each of a street":     {true, 0.0004, 1, page, 1, page, read - page},
+		"spaces, two of each street":   {true, 0.0004, 2, 40, 2, page, read - 40},
+		"spaces, four of each street":  {true, 0.0004, 4, read, 3, page, 0},
+		"spaces, four close together":  {true, 0.0001, 4, 27, 3, page, 0},
+		"spaces, all along one street": {true, 0.0001, read, 27, 3, 1, 0},
 	} {
 		var rows []parking.OSMCarPark
 		for i := range read {
-			rows = append(rows, parking.OSMCarPark{ID: fmt.Sprint(i), StreetSide: c.kerb, At: geo.Point{Lat: 50 + float64(i)*0.0001, Lon: 9}})
+			rows = append(rows, parking.OSMCarPark{ID: fmt.Sprint(i), StreetSide: c.kerb, At: geo.Point{Lat: 50 + float64(i)*c.apart, Lon: 9}})
 		}
 		asked, steps := 0, 0
-		if _, err := parking.OfStreets(rows, 0, page, func(at []geo.Point) ([]*string, error) {
+		got, err := parking.OfStreets(rows, 0, page, func(at []geo.Point) ([]*string, error) {
 			near := make([]*string, len(at))
-			for i := range at {
-				street := fmt.Sprint("Weg ", (asked+i)*c.streets/read)
+			for i, p := range at {
+				street := fmt.Sprint("Weg ", int(math.Round((p.Lat-50)/c.apart))/c.spaces)
 				near[i] = &street
 			}
 			asked, steps = asked+len(at), steps+1
 			return near, nil
-		}); err != nil || asked != c.asked || steps != c.steps {
-			t.Errorf("%s: %d look-ups in %d steps, want %d in %d", name, asked, steps, c.asked, c.steps)
+		})
+		if err != nil || asked != c.asked || steps != c.steps || len(got) != c.listed+c.unread {
+			t.Errorf("%s: %d look-ups in %d steps for %d entries (%v), want %+v", name, asked, steps, len(got), err, c)
 		}
-	}
-}
-
-func TestPlacesCloseTogetherShareAStreet(t *testing.T) {
-	at := func(lat float64) geo.Point { return geo.Point{Lat: lat, Lon: 9} }
-	points, of := parking.StreetPoints([]geo.Point{at(50), at(50.0002), at(50.0004), at(50.0001)})
-	if !slices.Equal(points, []geo.Point{at(50), at(50.0004)}) || !slices.Equal(of, []int{0, 0, 1, 0}) {
-		t.Errorf("points %v of %v", points, of)
 	}
 }

@@ -50,7 +50,7 @@ const (
 	// NearStreetM is how far from a car park without a name the street that
 	// says where it is may lie.
 	NearStreetM = 100
-	// SameStreetPointM: places this near each other have one street near them.
+	// SameStreetPointM: places this near each other are said to be at one street.
 	SameStreetPointM = 30
 )
 
@@ -228,57 +228,59 @@ type Details struct {
 // Unnamed is whether nothing names a place.
 func Unnamed(name *string) bool { return name == nil || strings.TrimSpace(*name) == "" }
 
-// KerbLookups bounds the spaces along streets whose street is looked up for a
-// page: this many for each entry up to its end. A look-up is most of what the
-// list costs, and only where hundreds of spaces of a few streets are all there
-// is does a page end before it is full.
-const KerbLookups = 2
-
 // OfStreets is the folded list with the street of each car park without a name,
 // its own or the one look answers, as far as the page of limit from offset on
 // needs it: the spaces along one street under one rule are one entry, the first
 // of them, so those before the page's end are looked up, a page at a time until
-// the page is full; of the others without a name those of the page alone. What
-// follows the page is as it was read.
+// the page is full; of the others without a name those of the page alone. A
+// look-up is most of what the list costs, so places within SameStreetPointM of
+// one looked up take its street. What follows the page is as it was read.
 func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([]*string, error)) ([]OSMCarPark, error) {
-	need, kerbs, out := offset+limit, 0, []OSMCarPark{}
+	var (
+		out     = []OSMCarPark{}
+		asked   []geo.Point
+		streets []*string
+		need    = offset + limit
+		kerbs   int
+	)
 	for len(folded) > 0 && len(out) < need {
 		// The entries still missing, and of spaces along streets as many as
 		// were looked up before, so that few steps do.
 		n := min(need-len(out), limit, len(folded))
-		for n < len(folded) && folded[n].StreetSide && n < kerbs {
+		for n < min(kerbs, len(folded)) && folded[n].StreetSide {
 			n++
 		}
-		var step []OSMCarPark
-		var wanted []int
-		var at []geo.Point
-		for i, r := range folded[:n] {
-			if Unnamed(r.Name) {
-				r.NearStreet = r.Street
-				switch {
-				case r.Street != nil || !r.StreetSide && len(out)+i < offset:
-				case r.StreetSide && kerbs == KerbLookups*need:
-					continue
-				default:
-					wanted, at = append(wanted, len(step)), append(at, r.At)
-					if r.StreetSide {
-						kerbs++
-					}
-				}
-			}
-			step = append(step, r)
-		}
+		step := slices.Clone(folded[:n])
 		folded = folded[n:]
-		if len(at) > 0 {
-			near, err := look(at)
+		at := map[int]int{} // the number of the point asked, by the place's
+		for i, r := range step {
+			if !Unnamed(r.Name) {
+				continue
+			}
+			step[i].NearStreet = r.Street
+			if r.Street != nil || !r.StreetSide && len(out)+i < offset {
+				continue
+			}
+			if r.StreetSide {
+				kerbs++
+			}
+			p := slices.IndexFunc(asked, func(q geo.Point) bool { return metresBetween(r.At, q) <= SameStreetPointM })
+			if p < 0 {
+				p, asked = len(asked), append(asked, r.At)
+			}
+			at[i] = p
+		}
+		if known := len(streets); len(asked) > known {
+			near, err := look(asked[known:])
 			if err != nil {
 				return nil, err
 			}
-			for i, n := range wanted {
-				step[n].NearStreet = near[i]
-			}
+			streets = append(streets, near...)
 		}
-		for _, r := range step {
+		for i, r := range step {
+			if p, ok := at[i]; ok {
+				r.NearStreet = streets[p]
+			}
 			if !slices.ContainsFunc(out, func(k OSMCarPark) bool {
 				return k.StreetSide && r.StreetSide && SameKerb(k.NearStreet, k.At, k.Rule, r.NearStreet, r.At, r.Rule)
 			}) {
@@ -287,20 +289,6 @@ func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([
 		}
 	}
 	return append(out, folded...), nil
-}
-
-// StreetPoints are the points to look a street up at for the places at: one for
-// those within SameStreetPointM of it; of says which point is a place's.
-func StreetPoints(at []geo.Point) (points []geo.Point, of []int) {
-	of = make([]int, len(at))
-	for i, p := range at {
-		n := slices.IndexFunc(points, func(q geo.Point) bool { return metresBetween(p, q) <= SameStreetPointM })
-		if n < 0 {
-			n, points = len(points), append(points, p)
-		}
-		of[i] = n
-	}
-	return points, of
 }
 
 // SameKerb is whether two groups of spaces along a street are those of one

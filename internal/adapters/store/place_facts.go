@@ -117,8 +117,12 @@ func streetsNear(ctx context.Context, tx pgx.Tx, at []geo.Point, families []stri
 
 // NearStreets reads the street nearest each point (features.ParkingReader).
 func (s *Store) NearStreets(ctx context.Context, at []geo.Point, families []string) ([]*string, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]*string, error) {
-		return streetsNear(ctx, tx, at, families)
+	lons, lats := lonsLats(at)
+	h := askHeld[*string](ctx, s, placeAsk{name: nearStreets.Name, asked: []any{lons, lats, families}, families: families, now: s.nowFn()}, nil)
+	return heldOf(ctx, s, h, func() ([]*string, error) {
+		return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]*string, error) {
+			return streetsNear(ctx, tx, at, families)
+		})
 	})
 }
 

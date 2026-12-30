@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -278,4 +280,35 @@ func TestAChargingSiteReadsItsFacts(t *testing.T) {
 		_, err := s.ChargingFacts(ctx, []string{"vf_facts:b"})
 		return err
 	})
+}
+
+// TestTheStreetsNearAreReadOnceForAPlace: OpenStreetMap changes once a day, so
+// the streets of a place's car parks are looked up once for every language and
+// caller, and answered from memory after.
+func TestTheStreetsNearAreReadOnceForAPlace(t *testing.T) {
+	st, cp := private(t, factsSeed...)
+	kept := storeWith(t, cp.ReaderURL).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).
+		WithPlaceReads(100, 1<<20, time.Hour).WithKeptRoom(1000, 16<<20, 50)
+	vs, err := kept.FreshnessVersions(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = kept.Register(bounded(t)); err != nil {
+		t.Fatal(err)
+	}
+	at := []geo.Point{factsAt, {Lat: 1, Lon: 1}}
+	want, err := st.NearStreets(bounded(t), at, []string{"osm"})
+	if err != nil || want[0] == nil || want[1] != nil {
+		t.Fatalf("%v %v", want, err)
+	}
+	count := newStatementCounter(t, lapped(t), cp, "api_near_streets")
+	before := count.read()
+	for range 3 {
+		if got, err := kept.NearStreets(provenance.WithVersions(bounded(t), vs), at, []string{"osm"}); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%v %v, want %v", got, err, want)
+		}
+	}
+	if n := since(before, count.read())["api_near_streets"].calls; n != 1 {
+		t.Errorf("looked up %d times", n)
+	}
 }

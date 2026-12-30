@@ -125,7 +125,7 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 	}
 	out.Sections["header"] = PageSection{At: &seen, Sources: header}
 	flags := []string{}
-	if len(rec.Flags) > 0 {
+	if len(rec.Flags)+len(rec.Lacks) > 0 || rec.Service.Stated() {
 		flags = []string{recCredit}
 	}
 	out.Sections["parking_charging"] = PageSection{At: &seen, Sources: flags}

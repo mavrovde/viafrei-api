@@ -18879,8 +18879,11 @@
             ]
           },
           "text": {
-            "description": "The exception in the publisher's own words, mostly German.",
-            "type": "string"
+            "description": "The exception in the publisher's own words, mostly German; null when they hold a mobile number or an e-mail address.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "to": {
             "description": "When it ends; null with from.",
@@ -19200,9 +19203,31 @@
       "PageFacilities": {
         "additionalProperties": false,
         "properties": {
-          "flags": {
-            "description": "The facilities DB's register states the station has.",
+          "facilities": {
+            "description": "What the register states of the station's facilities, those it has and those it has not, in a fixed order; one that is missing here is not stated.",
             "items": {
+              "$ref": "#/components/schemas/RegisterFacility"
+            },
+            "type": "array"
+          },
+          "flags": {
+            "description": "The facilities DB's register states the station has, as facilities names them.",
+            "items": {
+              "enum": [
+                "parking",
+                "bicycleParking",
+                "localPublicTransport",
+                "publicFacilities",
+                "lockerSystem",
+                "taxiRank",
+                "travelNecessities",
+                "wifi",
+                "travelCentre",
+                "railwayMission",
+                "dbLounge",
+                "lostAndFound",
+                "carRental"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -19234,10 +19259,35 @@
               "object",
               "null"
             ]
+          },
+          "mobilityService": {
+            "description": "How help with getting on and off is ordered, in the register's own words (German); null when it states nothing, which is not that there is no help.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "servicePhone": {
+            "description": "The telephone number of the station's service centre as the register writes it; null when it states none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "staff": {
+            "description": "The station's staffed services with their hours; empty when the register states none, which is not that there is no staff.",
+            "items": {
+              "$ref": "#/components/schemas/StationStaff"
+            },
+            "type": "array"
           }
         },
         "required": [
           "flags",
+          "facilities",
+          "servicePhone",
+          "mobilityService",
+          "staff",
           "location"
         ],
         "type": "object"
@@ -23402,6 +23452,39 @@
         "required": [
           "source",
           "subject"
+        ],
+        "type": "object"
+      },
+      "RegisterFacility": {
+        "additionalProperties": false,
+        "properties": {
+          "facility": {
+            "description": "parking = car park; bicycleParking = bicycle stands; localPublicTransport = buses or trams at the station; publicFacilities = toilets; lockerSystem = luggage lockers; taxiRank = taxi rank; travelNecessities = shop for the journey; wifi = wireless internet; travelCentre = DB travel centre with ticket counters; railwayMission = Bahnhofsmission, help for travellers; dbLounge = DB lounge; lostAndFound = lost property office; carRental = car hire. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "parking",
+              "bicycleParking",
+              "localPublicTransport",
+              "publicFacilities",
+              "lockerSystem",
+              "taxiRank",
+              "travelNecessities",
+              "wifi",
+              "travelCentre",
+              "railwayMission",
+              "dbLounge",
+              "lostAndFound",
+              "carRental"
+            ],
+            "type": "string"
+          },
+          "present": {
+            "description": "True when the station has it, false when the register states that it has not.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "facility",
+          "present"
         ],
         "type": "object"
       },
@@ -29316,6 +29399,126 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "StationStaff": {
+        "additionalProperties": false,
+        "properties": {
+          "meetingPoint": {
+            "description": "For mobility_service: where its staff are met, in the register's own words (German); null when not stated.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "onSite": {
+            "description": "For mobility_service: whether its staff are at the station, or come to it; null when not stated.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "openUntil": {
+            "description": "Until when it is staffed; null when it is not now, always is, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "Its hours; null when none are stated.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether it is staffed now by its hours, the public holidays of the station's Land included; unknown when they do not say, and when the register lists the station no more.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "From when it is staffed next; null when it is now or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "information_desk = the DB information desk; local_service = the station's service staff; mobility_service = help with getting on and off trains. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "information_desk",
+              "local_service",
+              "mobility_service"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "onSite",
+          "meetingPoint",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours"
         ],
         "type": "object"
       },

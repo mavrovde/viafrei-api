@@ -365,9 +365,10 @@ func baseOf(view, column string) string {
 func TestStationRecordAndAlerts(t *testing.T) {
 	st, _ := private(t,
 		`insert into public.db_stations (station_no, name, eva_no, eva_nos, ifopt, category, federal_state, municipality_code, street, zipcode, city,
-		   geom, stepless_access, has_wifi, has_parking, content_hash, first_seen_at, last_seen_at, updated_at)
+		   geom, stepless_access, has_wifi, has_parking, content_hash, first_seen_at, last_seen_at, updated_at, service_phone, mobility_service, mobility_staff, db_information, local_service_staff)
 		 values ('99001', 'Teststadt Hbf', '8099001', '{8099001,8099002}', 'de:99999:1', 2, 'Hamburg', '02000000', 'Am Bahnhof 1', '20099', 'Teststadt',
-		   'SRID=4326;POINT(10 53.5)', 'yes', true, false, 'h', now(), now(), now())`,
+		   'SRID=4326;POINT(10 53.5)', 'yes', true, false, 'h', now(), now(), now(), '040/5550100', 'Nur nach Voranmeldung',
+		   '{"hours": {"monday1": ["06:00", "22:00"]}, "staffOnSite": true}', '{"monday": ["07:00", "21:00"]}', '{"monday": ["08:00", "20:00"]}')`,
 		`insert into public.station_slugs (slug, station_no, name, assigned_at) values ('teststadt-alt', '99001', 'x', now() - interval '1 day'), ('teststadt-hbf', '99001', 'x', now())`,
 		`insert into public.delfi_service_alerts (source_id, source_feed, alert_id, header, line_names, stop_ids, kreise, dedupe_key, content_hash, active_periods, last_seen_at)
 		 values ('delfi_rt_sa', 'delfi_rt_sa', 'a1', 'Bauarbeiten', '{RE1}', '{de:99999:1}', '{02000}', 'k1', 'h', '[]', now()),
@@ -383,9 +384,18 @@ func TestStationRecordAndAlerts(t *testing.T) {
 	fams := append(every(t), "delfi_rt_sa", "delfi_siri_sx")
 	for _, id := range []string{"99001", "8099002", "1:de:99999:1"} {
 		r, err := st.StationRecord(bounded(t), id, fams)
-		if err != nil || r.StationNo != "99001" || *r.Slug != "teststadt-hbf" || *r.Category != 2 || r.At == nil || !slices.Equal(r.Flags, []string{"wifi"}) ||
+		if err != nil || r.StationNo != "99001" || *r.Slug != "teststadt-hbf" || *r.Category != 2 || r.At == nil || !slices.Equal(r.Flags, []string{"wifi"}) || !slices.Equal(r.Lacks, []string{"parking"}) ||
 			r.Family != "db_stada" || *r.Land != "Hamburg" {
 			t.Fatalf("%s: %+v %v", id, r, err)
+		}
+		// each table of hours is its own service's
+		var staff []string
+		for _, v := range r.Service.Staff {
+			staff = append(staff, v.Service+" "+v.Hours.Times[0].Start)
+		}
+		if want := []string{"information_desk 07:00", "local_service 08:00", "mobility_service 06:00"}; !slices.Equal(staff, want) ||
+			*r.Service.Phone != "040/5550100" || *r.Service.Mobility != "Nur nach Voranmeldung" {
+			t.Fatalf("%s: %q %+v", id, staff, r.Service)
 		}
 	}
 	if _, err := st.StationRecord(bounded(t), "99001", []string{"x"}); !errors.Is(err, transit.ErrNotFound) {

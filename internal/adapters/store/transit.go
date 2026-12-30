@@ -1951,18 +1951,25 @@ func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]trans
 // newest slug g (stationRecordInto reads them).
 //
 //nolint:misspell // has_travel_center is the column
-const stationColumns = `s.station_no, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
+var stationColumns = func() string {
+	columns := []string{"has_parking", "has_bicycle_parking", "has_local_public_transport", "has_public_facilities", "has_locker_system", "has_taxi_rank",
+		"has_travel_necessities", "has_wifi", "has_travel_center", "has_railway_mission", "has_db_lounge", "has_lost_and_found", "has_car_rental"}
+	flags := func(when string) string {
+		cases := make([]string, len(columns))
+		for i, c := range columns {
+			cases[i] = `case when ` + when + ` s.` + c + ` then '` + transit.FacilityFlags[i] + `' end`
+		}
+		return `array_remove(array[` + strings.Join(cases, ", ") + `], null)`
+	}
+	return `s.station_no, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
        s.category::int, s.stepless_access, contract_stop_place_of(s.ifopt), st_y(s.geom::geometry), st_x(s.geom::geometry),
        s.last_seen_at, s.source_id,
        (s.source_id = 'delfi_static' and s.ifopt is not null
         and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)) osm,
-       array_remove(array[case when s.has_parking then 'parking' end, case when s.has_bicycle_parking then 'bicycleParking' end,
-         case when s.has_local_public_transport then 'localPublicTransport' end, case when s.has_public_facilities then 'publicFacilities' end,
-         case when s.has_locker_system then 'lockerSystem' end, case when s.has_taxi_rank then 'taxiRank' end,
-         case when s.has_travel_necessities then 'travelNecessities' end, case when s.has_wifi then 'wifi' end,
-         case when s.has_travel_center then 'travelCentre' end, case when s.has_railway_mission then 'railwayMission' end,
-         case when s.has_db_lounge then 'dbLounge' end, case when s.has_lost_and_found then 'lostAndFound' end,
-         case when s.has_car_rental then 'carRental' end], null)`
+       ` + flags("") + `,
+       ` + flags("not") + `,
+       s.service_phone, s.mobility_service, s.mobility_staff, s.db_information, s.local_service_staff`
+}()
 
 // stationRecord is DB's register row (today's STATION_RECORD_SQL over
 // station_index_live, on its tables) of the station $1 names: by register
@@ -2022,9 +2029,14 @@ func stationRecordInto(row pgx.Row, more ...any) (transit.StationRecord, error) 
 	var (
 		v        transit.StationRecord
 		lat, lon *float64
+
+		phone, mobility              *string
+		mobilityStaff, desk, onLocal []byte
 	)
 	err := row.Scan(append([]any{&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.DS100, &v.IFOPT, &v.Slug, &v.Street, &v.Zipcode,
-		&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.OSMDecided, &v.Flags}, more...)...)
+		&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.OSMDecided, &v.Flags,
+		&v.Lacks, &phone, &mobility, &mobilityStaff, &desk, &onLocal}, more...)...)
+	v.ReadService(phone, mobility, mobilityStaff, desk, onLocal)
 	if lat != nil && lon != nil {
 		v.At = &geo.Point{Lat: *lat, Lon: *lon}
 	}

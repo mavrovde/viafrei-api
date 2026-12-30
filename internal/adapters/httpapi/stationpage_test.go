@@ -43,6 +43,38 @@ func pageAnswer() features.StationPage {
 	}
 }
 
+// TestAStationStatesItsServices: the facilities it has and those it has not,
+// by the closed list; its telephone; and its staffed services with their hours
+// now, of which nothing is said once the register lists it no more.
+func TestAStationStatesItsServices(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-001")
+	f := everyAnswer()
+	r := &f.page.Record
+	r.Lacks = []string{"parking"}
+	r.ReadService(sp("040/5550100"), sp("Nur nach Voranmeldung"), []byte(`{"hours": {"sunday1": ["06:00", "22:00"]}, "staffOnSite": false, "meetingPoint": "Reisezentrum"}`),
+		[]byte(`{"sunday": ["00:00", "23:59"], "monday": ["06:00", "22:00"], "holiday": ["06:00", "22:00"]}`), nil)
+	h := featureHandler(t, config.Defaults(), f, nil)
+	ask := func() string {
+		t.Helper()
+		return do(t, h, http.MethodGet, "/v1/stations/8002549/page", bearer).Body.String()
+	}
+	// fixedNow is half past three on Sunday, 29 March 2026
+	for _, want := range []string{
+		`"flags":["wifi"],"facilities":[{"facility":"parking","present":false},{"facility":"wifi","present":true}],"servicePhone":"040/5550100","mobilityService":"Nur nach Voranmeldung"`,
+		`{"service":"information_desk","onSite":null,"meetingPoint":null,"openingState":"open","openUntil":"2026-03-29T22:00:00Z","opensAt":null,"openingHours":{"alwaysOpen":false,` +
+			`"times":[{"weekdays":["monday"],"publicHolidays":true,"from":"06:00","to":"22:00"},{"weekdays":["sunday"],"publicHolidays":false,"from":"00:00","to":"24:00"}],"publicHolidays":"stated","exceptions":[],`,
+		`{"service":"mobility_service","onSite":false,"meetingPoint":"Reisezentrum","openingState":"closed","openUntil":null,"opensAt":"2026-03-29T04:00:00Z"`,
+	} {
+		if body := ask(); !strings.Contains(body, want) {
+			t.Errorf("lacks %s: %s", want, body)
+		}
+	}
+	r.LastReported = &fixedNow
+	if body := ask(); strings.Count(body, `"openingState":"unknown","openUntil":null,"opensAt":null,"openingHours":{`) != 2 {
+		t.Errorf("a station the register lists no more: %s", body)
+	}
+}
+
 func TestStationPageAnswer(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-001")
 	f := everyAnswer()

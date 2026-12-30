@@ -254,3 +254,28 @@ func allPois(t *testing.T, st *store.Store) map[int64]bool {
 	}
 	return out
 }
+
+// chargingFactsSeed is a charging site that states facts and one that states
+// none.
+const chargingFactsSeed = `insert into public.charging_sites (source_feed, site_id, name, geom, opening_hours, phone, wheelchair, payment, facts) values
+	 ('vf_facts', 'a:1', 'x', 'SRID=4326;POINT(-31 71.5)', '24/7', '+49 30 5550100', 'yes', '{"app": "yes"}', '{"lit": "yes"}'),
+	 ('vf_facts', 'b', 'x', 'SRID=4326;POINT(-31 71.5)', null, null, null, null, null)`
+
+// TestAChargingSiteReadsItsFacts: what a site states of itself is read with it,
+// by its key, whatever statement lists it.
+func TestAChargingSiteReadsItsFacts(t *testing.T) {
+	st, pdb := private(t, chargingFactsSeed)
+	got, err := st.ChargingFacts(bounded(t), []string{"vf_facts:a:1", "vf_facts:b", "vf_other:b"})
+	if err != nil || len(got) != 1 || told(t, got["vf_facts:a:1"]) != `{"hours":"24/7","land":"","more":{"lit":"yes"},"phone":"+49 30 5550100","wheelchair":"yes"}` ||
+		!slices.Equal(got["vf_facts:a:1"].Payment.Accepted, []string{"app"}) {
+		t.Errorf("%+v %v", got, err)
+	}
+	if got, err = st.ChargingFacts(bounded(t), nil); err != nil || got != nil {
+		t.Errorf("no site: %+v %v", got, err)
+	}
+	fst, f := faultyOn(t, pdb.ReaderURL)
+	failEach(t, fst, f, "ChargingFacts", func(ctx context.Context, s *store.Store) error {
+		_, err := s.ChargingFacts(ctx, []string{"vf_facts:b"})
+		return err
+	})
+}

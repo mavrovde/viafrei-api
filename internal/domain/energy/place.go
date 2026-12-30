@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
@@ -553,6 +554,8 @@ type Elsewhere struct{ LocatedNear *string }
 type Place struct {
 	Members []Judged
 	Label   string
+	// Facts are what the place's records state alike of the site as a whole.
+	Facts placefacts.Facts
 	// Elsewhere is set when the lead record's address is not where it lies.
 	Elsewhere *Elsewhere
 }

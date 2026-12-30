@@ -583,7 +583,7 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 			t.Error("no site of the SID's own was listed")
 		}
 		for target, want := range map[string][]string{
-			near: {"accept_terms", "at", "facilities", "free_min", "include", "kind", "lang", "limit", "osm_cursor", "radius_m", "share_alike"},
+			near: {"accept_terms", "at", "cursor", "facilities", "free_min", "include", "kind", "lang", "limit", "osm_cursor", "radius_m", "share_alike"},
 			road: {"accept_terms", "facilities", "free_min", "kind", "lang", "limit"},
 		} {
 			if got := queryParameters(t, target); !slices.Equal(got, want) {

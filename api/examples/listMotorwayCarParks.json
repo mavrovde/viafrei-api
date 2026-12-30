@@ -20,6 +20,7 @@
         {
           "id": "way/690001",
           "name": "Parkplatz Autobahn",
+          "nearStreet": null,
           "street": "Rastweg",
           "houseNumber": "1",
           "location": {
@@ -39,7 +40,23 @@
           },
           "whoMayPark": null,
           "forVehicles": null,
-          "ruleStatedBy": null
+          "ruleStatedBy": null,
+          "openingState": "unknown",
+          "openUntil": null,
+          "opensAt": null,
+          "openingHours": null,
+          "fee": null,
+          "maxStay": null,
+          "capacityTotal": null,
+          "capacityDisabled": null,
+          "cuisine": null,
+          "website": null,
+          "phone": null,
+          "wheelchair": null,
+          "payment": null,
+          "maxHeight": null,
+          "moreFacts": null,
+          "factsStatedOn": null
         }
       ],
       "notListed": 0

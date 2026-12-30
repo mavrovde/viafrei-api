@@ -299,3 +299,28 @@ func TestParkingAroundLooksUpTheStreetOfTheUnnamed(t *testing.T) {
 		t.Errorf("looked up %v %v", f.gotStreets, err)
 	}
 }
+
+// The next page of a parking list: read up to its own end, cut where the page
+// before ended, and the car parks of OpenStreetMap that are sites of an earlier
+// page stay out of it.
+func TestTheNextPageOfAParkingList(t *testing.T) {
+	at := func(n float64) geo.Point { return geo.Point{Lat: 53 + n/10, Lon: 10} }
+	f := &fake{around: parking.AroundRead{CarParks: []parking.OSMCarPark{{ID: "way/1", Name: str("Eins"), At: at(1)}, {ID: "way/9", Name: str("Neun"), At: at(9)}}}}
+	for n, id := range []string{"a", "b", "c"} {
+		f.parks = append(f.parks, parking.Site{ID: id, Family: "p1", Kind: parking.KindGarage, Location: at(float64(n + 1))})
+	}
+	for _, c := range []struct {
+		from int
+		want []string
+		more bool
+	}{{0, []string{"a", "b"}, true}, {2, []string{"c"}, false}, {4, nil, false}} {
+		a, err := aroundAsk(t, f, parking.Query{At: at(1), RadiusM: 1000, Limit: 2, From: c.from, CarParks: true, Around: true}, "p1", parking.OSMFamily)
+		var ids []string
+		for _, s := range a.Items {
+			ids = append(ids, s.ID)
+		}
+		if err != nil || !slices.Equal(ids, c.want) || a.HasMore != c.more || len(a.Around.OSMCarParks) != 1 || a.Around.OSMCarParks[0].ID != "way/9" {
+			t.Errorf("from %d: %v %v %+v %v", c.from, ids, a.HasMore, a.Around, err)
+		}
+	}
+}

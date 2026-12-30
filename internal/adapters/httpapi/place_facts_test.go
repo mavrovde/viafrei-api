@@ -186,6 +186,47 @@ func TestACarParkWithoutANameSaysWhereItIs(t *testing.T) {
 	}
 }
 
+// TestAChargingSiteStatesItsHoursAndTelephone: the operator's hotline, the
+// hours, access and means of payment of the site as a whole; null where the
+// source states none.
+func TestAChargingSiteStatesItsHoursAndTelephone(t *testing.T) {
+	f := everyAnswer()
+	h := featureHandler(t, config.Defaults(), f, nil)
+	for stated, facts := range map[string]placefacts.Facts{
+		`"openingState":"open","openUntil":null,"opensAt":null,"openingHours":{"alwaysOpen":true`:                                                                                                          everyFact().Read("", nil),
+		`"phone":"+49 30 5550100","wheelchair":"limited","payment":{"accepted":["cash"]`:                                                                                                                   everyFact().Read("", nil),
+		`"openingState":"unknown","openUntil":null,"opensAt":null,"openingHours":null,"website":null,"phone":null,"wheelchair":null,"payment":null,"maxHeight":null,"moreFacts":null,"factsStatedOn":null`: {},
+	} {
+		f.charging.Items[0].Facts = facts
+		if body := do(t, h, http.MethodGet, "/v1/charging-options?at=50.94,6.96", bearer).Body.String(); !strings.Contains(body, stated) {
+			t.Errorf("no %s in %s", stated, body)
+		}
+	}
+}
+
+// TestTheParkingListGoesOnByItsCursor: the next page begins where the one
+// before ends; the last has no cursor, and neither has one past the farthest a
+// page may begin.
+func TestTheParkingListGoesOnByItsCursor(t *testing.T) {
+	f := everyAnswer()
+	h := featureHandler(t, config.Defaults(), f, nil)
+	for _, c := range []struct {
+		query string
+		more  bool
+		from  int
+		next  string
+	}{
+		{"&limit=100", true, 0, `"100"`}, {"&limit=100&cursor=100", true, 100, `"200"`}, {"&limit=100&cursor=100", false, 100, "null"}, {"&limit=100&cursor=950", true, 950, "null"},
+	} {
+		f.parking.HasMore = c.more
+		body := do(t, h, http.MethodGet, "/v1/parking-options?at=50.94,6.96"+c.query, bearer).Body.String()
+		if f.gotPark.From != c.from || !strings.Contains(body, `"nextCursor":`+c.next) {
+			t.Errorf("%s: from %d, %s", c.query, f.gotPark.From, body)
+		}
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/parking-options?at=50.94,6.96&cursor=1000", bearer), 400, "invalid-parameter")
+}
+
 // TestEveryFactTheSourcesFillIsNamed: the facts of OpenStreetMap's places and of
 // the published car parks that no member of their own holds are named in the
 // contract.

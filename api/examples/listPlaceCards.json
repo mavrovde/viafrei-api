@@ -410,7 +410,8 @@
             ],
             "page": {
               "limit": 20,
-              "hasMore": false
+              "hasMore": false,
+              "nextCursor": null
             },
             "query": {
               "at": {
@@ -462,7 +463,8 @@
             ],
             "page": {
               "limit": 3,
-              "hasMore": false
+              "hasMore": false,
+              "nextCursor": null
             },
             "query": {
               "at": {
@@ -504,7 +506,8 @@
             ],
             "page": {
               "limit": 3,
-              "hasMore": false
+              "hasMore": false,
+              "nextCursor": null
             },
             "query": {
               "at": {

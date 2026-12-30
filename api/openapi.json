@@ -5618,6 +5618,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "fromRegister": {
             "description": "True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone.",
             "type": "boolean"
@@ -5628,7 +5636,123 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
             "type": [
               "string",
               "null"
@@ -5645,6 +5769,85 @@
             "examples": [
               "enbw"
             ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
             "type": [
               "string",
               "null"
@@ -5702,6 +5905,27 @@
           "terms": {
             "$ref": "#/components/schemas/ChargeTerms",
             "description": "The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5722,7 +5946,18 @@
           "bay",
           "sourceVersion",
           "fromRegister",
-          "terms"
+          "terms",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -5831,6 +6066,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "fromRegister": {
             "description": "True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone.",
             "type": "boolean"
@@ -5840,6 +6083,40 @@
           },
           "location": {
             "$ref": "#/components/schemas/Position"
+          },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "name": {
             "type": [
@@ -5900,6 +6177,88 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "operator": {
             "type": [
               "string",
@@ -5911,6 +6270,85 @@
             "examples": [
               "enbw"
             ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
             "type": [
               "string",
               "null"
@@ -6008,6 +6446,27 @@
               "null"
             ]
           },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "whereabouts": {
             "$ref": "#/components/schemas/LocationData",
             "description": "The description of the site's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or none is read, and when its read fails, the page then partial with a warning saying so."
@@ -6033,7 +6492,18 @@
           "bay",
           "sourceVersion",
           "fromRegister",
-          "terms"
+          "terms",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -21458,6 +21928,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "side": {
+            "description": "Which trains the figure counts: dep the departures, arr the arrivals; absent where it counts neither. Open enumeration; without a known value say trains.",
+            "enum": [
+              "dep",
+              "arr"
+            ],
+            "type": "string"
+          },
           "sources": {
             "description": "What could not be read (sight).",
             "items": {
@@ -22897,7 +23375,7 @@
             "type": "object"
           },
           "page": {
-            "$ref": "#/components/schemas/Page"
+            "$ref": "#/components/schemas/CursorPage"
           },
           "query": {
             "$ref": "#/components/schemas/ParkingQuery"
@@ -37548,6 +38026,17 @@
                           "bay": null,
                           "sourceVersion": null,
                           "fromRegister": false,
+                          "openingState": "unknown",
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": null,
+                          "website": null,
+                          "phone": null,
+                          "wheelchair": null,
+                          "payment": null,
+                          "maxHeight": null,
+                          "moreFacts": null,
+                          "factsStatedOn": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -37658,6 +38147,17 @@
                           "bay": null,
                           "sourceVersion": null,
                           "fromRegister": false,
+                          "openingState": "unknown",
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": null,
+                          "website": null,
+                          "phone": null,
+                          "wheelchair": null,
+                          "payment": null,
+                          "maxHeight": null,
+                          "moreFacts": null,
+                          "factsStatedOn": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -37848,6 +38348,17 @@
                             "vatAddedByUs": false,
                             "updatedAt": "2026-03-27T00:00:00Z"
                           },
+                          "openingState": "unknown",
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": null,
+                          "website": null,
+                          "phone": null,
+                          "wheelchair": null,
+                          "payment": null,
+                          "maxHeight": null,
+                          "moreFacts": null,
+                          "factsStatedOn": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -37973,6 +38484,17 @@
                             "vatAddedByUs": true,
                             "updatedAt": "2026-03-27T00:00:00Z"
                           },
+                          "openingState": "unknown",
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": null,
+                          "website": null,
+                          "phone": null,
+                          "wheelchair": null,
+                          "payment": null,
+                          "maxHeight": null,
+                          "moreFacts": null,
+                          "factsStatedOn": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -38492,6 +39014,17 @@
                         "bay": null,
                         "sourceVersion": null,
                         "fromRegister": false,
+                        "openingState": "unknown",
+                        "openUntil": null,
+                        "opensAt": null,
+                        "openingHours": null,
+                        "website": null,
+                        "phone": null,
+                        "wheelchair": null,
+                        "payment": null,
+                        "maxHeight": null,
+                        "moreFacts": null,
+                        "factsStatedOn": null,
                         "terms": {
                           "open247": null,
                           "card": null,
@@ -39000,7 +39533,7 @@
                           {
                             "family": "hh_verkehrszaehlung",
                             "domain": "roads",
-                            "publisher": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+                            "publisher": "hh_verkehrszaehlung",
                             "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
                             "licence": "dl-de/by-2-0",
                             "licenceUrl": "https://licences.example/dl-de-by-2-0",
@@ -50531,6 +51064,7 @@
                           {
                             "id": "way/690001",
                             "name": "Parkplatz Autobahn",
+                            "nearStreet": null,
                             "street": "Rastweg",
                             "houseNumber": "1",
                             "location": {
@@ -50550,7 +51084,23 @@
                             },
                             "whoMayPark": null,
                             "forVehicles": null,
-                            "ruleStatedBy": null
+                            "ruleStatedBy": null,
+                            "openingState": "unknown",
+                            "openUntil": null,
+                            "opensAt": null,
+                            "openingHours": null,
+                            "fee": null,
+                            "maxStay": null,
+                            "capacityTotal": null,
+                            "capacityDisabled": null,
+                            "cuisine": null,
+                            "website": null,
+                            "phone": null,
+                            "wheelchair": null,
+                            "payment": null,
+                            "maxHeight": null,
+                            "moreFacts": null,
+                            "factsStatedOn": null
                           }
                         ],
                         "notListed": 0
@@ -53575,7 +54125,8 @@
                           "fee": {
                             "charged": true,
                             "text": "2 EUR",
-                            "hours": null
+                            "hours": null,
+                            "condition": null
                           },
                           "maxStay": {
                             "minutes": 780,
@@ -53588,7 +54139,14 @@
                           "capacityTotal": 120,
                           "capacityDisabled": 4,
                           "factsUpdatedAt": "2026-03-29T00:00:00Z",
-                          "factsReadAt": "2026-03-29T00:00:00Z"
+                          "factsReadAt": "2026-03-29T00:00:00Z",
+                          "website": null,
+                          "phone": null,
+                          "wheelchair": null,
+                          "payment": null,
+                          "maxHeight": null,
+                          "moreFacts": null,
+                          "factsStatedOn": null
                         }
                       ],
                       "meta": {
@@ -57324,7 +57882,25 @@
                                   "lon": 7.897242
                                 },
                                 "distanceM": 0,
-                                "sourceFamily": "osm"
+                                "sourceFamily": "osm",
+                                "brand": null,
+                                "operator": null,
+                                "openingState": "unknown",
+                                "openUntil": null,
+                                "opensAt": null,
+                                "openingHours": null,
+                                "fee": null,
+                                "maxStay": null,
+                                "capacityTotal": null,
+                                "capacityDisabled": null,
+                                "cuisine": null,
+                                "website": null,
+                                "phone": null,
+                                "wheelchair": null,
+                                "payment": null,
+                                "maxHeight": null,
+                                "moreFacts": null,
+                                "factsStatedOn": null
                               }
                             ],
                             "total": 1
@@ -58874,6 +59450,17 @@
             }
           },
           {
+            "description": "The meta.page.nextCursor of the answer before: the next sites of the list, the question otherwise the same.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The meta.page.nextCursor of the answer before: the next sites of the list, the question otherwise the same.",
+              "pattern": "^[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
             "explode": false,
             "in": "query",
@@ -59006,7 +59593,8 @@
                           "fee": {
                             "charged": true,
                             "text": "2 EUR",
-                            "hours": null
+                            "hours": null,
+                            "condition": null
                           },
                           "maxStay": {
                             "minutes": 780,
@@ -59019,7 +59607,14 @@
                           "capacityTotal": 120,
                           "capacityDisabled": 4,
                           "factsUpdatedAt": "2026-03-29T00:00:00Z",
-                          "factsReadAt": "2026-03-29T00:00:00Z"
+                          "factsReadAt": "2026-03-29T00:00:00Z",
+                          "website": null,
+                          "phone": null,
+                          "wheelchair": null,
+                          "payment": null,
+                          "maxHeight": null,
+                          "moreFacts": null,
+                          "factsStatedOn": null
                         }
                       ],
                       "meta": {
@@ -59066,7 +59661,8 @@
                         ],
                         "page": {
                           "limit": 2,
-                          "hasMore": false
+                          "hasMore": false,
+                          "nextCursor": null
                         },
                         "query": {
                           "at": {
@@ -59796,7 +60392,8 @@
                               ],
                               "page": {
                                 "limit": 20,
-                                "hasMore": false
+                                "hasMore": false,
+                                "nextCursor": null
                               },
                               "query": {
                                 "at": {
@@ -59848,7 +60445,8 @@
                               ],
                               "page": {
                                 "limit": 3,
-                                "hasMore": false
+                                "hasMore": false,
+                                "nextCursor": null
                               },
                               "query": {
                                 "at": {
@@ -59890,7 +60488,8 @@
                               ],
                               "page": {
                                 "limit": 3,
-                                "hasMore": false
+                                "hasMore": false,
+                                "nextCursor": null
                               },
                               "query": {
                                 "at": {
@@ -62306,7 +62905,8 @@
                         "districtCode": "01",
                         "state": null,
                         "kreis": null,
-                        "alternatives": []
+                        "alternatives": [],
+                        "poi": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -63637,6 +64237,7 @@
                         {
                           "id": 1,
                           "name": "Pharmacy Pößfül",
+                          "nearStreet": null,
                           "category": "amenity",
                           "kind": "pharmacy",
                           "brand": null,
@@ -63654,7 +64255,23 @@
                           "sourceFamily": "osm",
                           "whoMayPark": null,
                           "forVehicles": null,
-                          "ruleStatedBy": null
+                          "ruleStatedBy": null,
+                          "openingState": "unknown",
+                          "openUntil": null,
+                          "opensAt": null,
+                          "openingHours": null,
+                          "fee": null,
+                          "maxStay": null,
+                          "capacityTotal": null,
+                          "capacityDisabled": null,
+                          "cuisine": null,
+                          "website": null,
+                          "phone": null,
+                          "wheelchair": null,
+                          "payment": null,
+                          "maxHeight": null,
+                          "moreFacts": null,
+                          "factsStatedOn": null
                         }
                       ],
                       "meta": {
@@ -63948,6 +64565,7 @@
                       "data": {
                         "id": 1,
                         "name": "Pharmacy Pößfül",
+                        "nearStreet": null,
                         "category": "amenity",
                         "kind": "pharmacy",
                         "brand": null,
@@ -63966,6 +64584,22 @@
                         "whoMayPark": null,
                         "forVehicles": null,
                         "ruleStatedBy": null,
+                        "openingState": "unknown",
+                        "openUntil": null,
+                        "opensAt": null,
+                        "openingHours": null,
+                        "fee": null,
+                        "maxStay": null,
+                        "capacityTotal": null,
+                        "capacityDisabled": null,
+                        "cuisine": null,
+                        "website": null,
+                        "phone": null,
+                        "wheelchair": null,
+                        "payment": null,
+                        "maxHeight": null,
+                        "moreFacts": null,
+                        "factsStatedOn": null,
                         "town": "Kansilkamp"
                       },
                       "meta": {
@@ -67432,7 +68066,7 @@
                           {
                             "family": "gbfs_nextbike",
                             "domain": "transit",
-                            "publisher": "Bikesharing: nextbike GmbH (GBFS), CC0 1.0",
+                            "publisher": "gbfs_nextbike",
                             "text": "Bikesharing: nextbike GmbH (GBFS), CC0 1.0",
                             "licence": "CC0 1.0",
                             "licenceUrl": "https://licences.example/cc0-1-0",

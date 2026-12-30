@@ -12,6 +12,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -35,6 +36,7 @@ var (
 )
 
 type cpFake struct {
+	factsErr error
 	*fake
 	recs   []energy.PlaceRecord
 	atTown []int
@@ -77,6 +79,14 @@ func (f *cpFake) ChargingCorridor(ctx context.Context, road string, radiusM floa
 func (f *cpFake) ChargingLastBodies(_ context.Context, keys []string) (map[string]time.Time, error) {
 	f.gotLast = append(f.gotLast, keys)
 	return f.lastBodies, f.lastErr
+}
+
+func (f *cpFake) ChargingFacts(_ context.Context, ids []string) (map[string]placefacts.Facts, error) {
+	out := map[string]placefacts.Facts{}
+	for _, id := range ids {
+		out[id] = placefacts.Facts{Phone: &id}
+	}
+	return out, f.factsErr
 }
 
 func (f *cpFake) ChargingRegister(_ context.Context, fams []string) (energy.SourceRegister, error) {
@@ -247,6 +257,7 @@ func TestChargingPlacesRefusals(t *testing.T) {
 		"liveness":   {&cpFake{liveErr: errStore}, full, errStore},
 		"town point": {&cpFake{recs: cpRecords(), townErr: errStore}, full, errStore},
 		"addresses":  {town(&cpFake{addrErr: errStore}), full, errStore},
+		"facts":      {&cpFake{recs: cpRecords(), factsErr: errStore}, full, errStore},
 		"elsewhere":  {&cpFake{recs: cpRecords(), elseErr: errStore}, full, errStore},
 		"in radius":  {&cpFake{fake: &fake{inRadiusErr: errStore}}, full, errStore},
 		"provenance": {&cpFake{fake: &fake{provErr: errStore}, recs: cpRecords()}, full, errStore},

@@ -190,6 +190,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].fromRegister",
           "value": "false"
         },
@@ -206,8 +210,32 @@
           "value": "7.82827"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].operator",
@@ -216,6 +244,14 @@
         {
           "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].slug",
@@ -255,6 +291,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].wheelchair",
           "value": "null"
         },
         {
@@ -466,6 +510,10 @@
           "value": "3645"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].fromRegister",
           "value": "false"
         },
@@ -482,8 +530,32 @@
           "value": "7.75017"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].operator",
@@ -492,6 +564,14 @@
         {
           "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].slug",
@@ -531,6 +611,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0002].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].wheelchair",
           "value": "null"
         },
         {
@@ -788,6 +876,10 @@
           "value": "0"
         },
         {
+          "name": "data.factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data.fromRegister",
           "value": "false"
         },
@@ -804,11 +896,35 @@
           "value": "7.75017"
         },
         {
+          "name": "data.maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data.moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data.name",
           "value": "Kansilkamp Laden"
         },
         {
           "name": "data.nearestExit",
+          "value": "null"
+        },
+        {
+          "name": "data.openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data.openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data.openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data.opensAt",
           "value": "null"
         },
         {
@@ -818,6 +934,14 @@
         {
           "name": "data.operatorKey",
           "value": "raungul"
+        },
+        {
+          "name": "data.payment",
+          "value": "null"
+        },
+        {
+          "name": "data.phone",
+          "value": "null"
         },
         {
           "name": "data.slug",
@@ -861,6 +985,14 @@
         },
         {
           "name": "data.town",
+          "value": "null"
+        },
+        {
+          "name": "data.website",
+          "value": "null"
+        },
+        {
+          "name": "data.wheelchair",
           "value": "null"
         },
         {
@@ -1058,6 +1190,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].fromRegister",
           "value": "false"
         },
@@ -1074,8 +1210,32 @@
           "value": "7.82827"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].operator",
@@ -1084,6 +1244,14 @@
         {
           "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].slug",
@@ -1123,6 +1291,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].wheelchair",
           "value": "null"
         },
         {
@@ -1198,6 +1374,10 @@
           "value": "3645"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].fromRegister",
           "value": "false"
         },
@@ -1214,8 +1394,32 @@
           "value": "7.75017"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].operator",
@@ -1224,6 +1428,14 @@
         {
           "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].slug",
@@ -1263,6 +1475,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0002].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].wheelchair",
           "value": "null"
         },
         {
@@ -1468,6 +1688,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].fromRegister",
           "value": "false"
         },
@@ -1484,8 +1708,32 @@
           "value": "7.82827"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].operator",
@@ -1494,6 +1742,14 @@
         {
           "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].slug",
@@ -1533,6 +1789,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].wheelchair",
           "value": "null"
         },
         {
@@ -1744,6 +2008,10 @@
           "value": "3645"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].fromRegister",
           "value": "false"
         },
@@ -1760,8 +2028,32 @@
           "value": "7.75017"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].operator",
@@ -1770,6 +2062,14 @@
         {
           "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].slug",
@@ -1809,6 +2109,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0002].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].wheelchair",
           "value": "null"
         },
         {
@@ -2018,6 +2326,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].fromRegister",
           "value": "false"
         },
@@ -2034,8 +2346,32 @@
           "value": "7.82827"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].operator",
@@ -2044,6 +2380,14 @@
         {
           "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].slug",
@@ -2083,6 +2427,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].wheelchair",
           "value": "null"
         },
         {
@@ -2294,6 +2646,10 @@
           "value": "3645"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].fromRegister",
           "value": "false"
         },
@@ -2310,8 +2666,32 @@
           "value": "7.75017"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].operator",
@@ -2320,6 +2700,14 @@
         {
           "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].slug",
@@ -2359,6 +2747,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0002].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].wheelchair",
           "value": "null"
         },
         {
@@ -2440,6 +2836,10 @@
           "value": "2026-03-29T22:39:04Z"
         },
         {
+          "name": "data[p:27].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].factsUpdatedAt",
           "value": "null"
         },
@@ -2464,7 +2864,15 @@
           "value": "10.56199"
         },
         {
+          "name": "data[p:27].maxHeight",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].moreFacts",
           "value": "null"
         },
         {
@@ -2524,6 +2932,14 @@
           "value": "Biesem Parkraum"
         },
         {
+          "name": "data[p:27].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].phone",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].road",
           "value": "A105"
         },
@@ -2534,6 +2950,14 @@
         {
           "name": "data[p:27].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data[p:27].website",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].wheelchair",
+          "value": "null"
         },
         {
           "name": "meta.attribution[park_alpha].family",
@@ -2554,6 +2978,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.nextCursor",
+          "value": "null"
         }
       ]
     },
@@ -2606,6 +3034,10 @@
           "value": "2026-03-29T22:39:04Z"
         },
         {
+          "name": "data[p:27].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].factsUpdatedAt",
           "value": "null"
         },
@@ -2630,7 +3062,15 @@
           "value": "10.56199"
         },
         {
+          "name": "data[p:27].maxHeight",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].moreFacts",
           "value": "null"
         },
         {
@@ -2690,6 +3130,14 @@
           "value": "Biesem Parkraum"
         },
         {
+          "name": "data[p:27].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].phone",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].road",
           "value": "A105"
         },
@@ -2700,6 +3148,14 @@
         {
           "name": "data[p:27].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data[p:27].website",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].wheelchair",
+          "value": "null"
         },
         {
           "name": "data[sid:7].address",
@@ -2730,6 +3186,10 @@
           "value": "null"
         },
         {
+          "name": "data[sid:7].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].factsUpdatedAt",
           "value": "null"
         },
@@ -2754,7 +3214,15 @@
           "value": "10.42698"
         },
         {
+          "name": "data[sid:7].maxHeight",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].moreFacts",
           "value": "null"
         },
         {
@@ -2814,6 +3282,14 @@
           "value": "null"
         },
         {
+          "name": "data[sid:7].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].phone",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].road",
           "value": "null"
         },
@@ -2824,6 +3300,14 @@
         {
           "name": "data[sid:7].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data[sid:7].website",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].wheelchair",
+          "value": "null"
         },
         {
           "name": "meta.attribution[park_alpha].family",
@@ -2860,6 +3344,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.nextCursor",
+          "value": "null"
         }
       ]
     },
@@ -6578,6 +7066,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.nextCursor",
+          "value": "null"
         }
       ]
     },
@@ -7865,8 +8357,20 @@
           "value": "null"
         },
         {
+          "name": "data[0].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[0].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[0].category",
           "value": "amenity"
+        },
+        {
+          "name": "data[0].cuisine",
+          "value": "null"
         },
         {
           "name": "data[0].dataAsOf",
@@ -7874,6 +8378,14 @@
         },
         {
           "name": "data[0].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[0].factsStatedOn",
+          "value": "null"
+        },
+        {
+          "name": "data[0].fee",
           "value": "null"
         },
         {
@@ -7893,15 +8405,55 @@
           "value": "15.01056"
         },
         {
+          "name": "data[0].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[0].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[0].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[0].name",
           "value": "Pharmacy Bragrir"
+        },
+        {
+          "name": "data[0].nearStreet",
+          "value": "null"
         },
         {
           "name": "data[0].number",
           "value": "91"
         },
         {
+          "name": "data[0].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[0].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[0].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[0].opensAt",
+          "value": "null"
+        },
+        {
           "name": "data[0].operator",
+          "value": "null"
+        },
+        {
+          "name": "data[0].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[0].phone",
           "value": "null"
         },
         {
@@ -7925,6 +8477,14 @@
           "value": "Marktweg"
         },
         {
+          "name": "data[0].website",
+          "value": "null"
+        },
+        {
+          "name": "data[0].wheelchair",
+          "value": "null"
+        },
+        {
           "name": "data[0].whoMayPark",
           "value": "null"
         },
@@ -7933,8 +8493,20 @@
           "value": "null"
         },
         {
+          "name": "data[1].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[1].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[1].category",
           "value": "amenity"
+        },
+        {
+          "name": "data[1].cuisine",
+          "value": "null"
         },
         {
           "name": "data[1].dataAsOf",
@@ -7942,6 +8514,14 @@
         },
         {
           "name": "data[1].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[1].factsStatedOn",
+          "value": "null"
+        },
+        {
+          "name": "data[1].fee",
           "value": "null"
         },
         {
@@ -7961,15 +8541,55 @@
           "value": "9.08365"
         },
         {
+          "name": "data[1].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[1].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[1].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[1].name",
           "value": "Pharmacy Brümmäck"
+        },
+        {
+          "name": "data[1].nearStreet",
+          "value": "null"
         },
         {
           "name": "data[1].number",
           "value": "7"
         },
         {
+          "name": "data[1].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[1].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[1].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[1].opensAt",
+          "value": "null"
+        },
+        {
           "name": "data[1].operator",
+          "value": "null"
+        },
+        {
+          "name": "data[1].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[1].phone",
           "value": "null"
         },
         {
@@ -7993,6 +8613,14 @@
           "value": "Marktweg"
         },
         {
+          "name": "data[1].website",
+          "value": "null"
+        },
+        {
+          "name": "data[1].wheelchair",
+          "value": "null"
+        },
+        {
           "name": "data[1].whoMayPark",
           "value": "null"
         },
@@ -8001,8 +8629,20 @@
           "value": "null"
         },
         {
+          "name": "data[2].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[2].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[2].category",
           "value": "amenity"
+        },
+        {
+          "name": "data[2].cuisine",
+          "value": "null"
         },
         {
           "name": "data[2].dataAsOf",
@@ -8010,6 +8650,14 @@
         },
         {
           "name": "data[2].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[2].factsStatedOn",
+          "value": "null"
+        },
+        {
+          "name": "data[2].fee",
           "value": "null"
         },
         {
@@ -8029,15 +8677,55 @@
           "value": "7.06698"
         },
         {
+          "name": "data[2].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[2].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[2].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[2].name",
           "value": "Pharmacy Motklül"
+        },
+        {
+          "name": "data[2].nearStreet",
+          "value": "null"
         },
         {
           "name": "data[2].number",
           "value": "25"
         },
         {
+          "name": "data[2].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[2].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[2].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[2].opensAt",
+          "value": "null"
+        },
+        {
           "name": "data[2].operator",
+          "value": "null"
+        },
+        {
+          "name": "data[2].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[2].phone",
           "value": "null"
         },
         {
@@ -8061,6 +8749,14 @@
           "value": "Marktweg"
         },
         {
+          "name": "data[2].website",
+          "value": "null"
+        },
+        {
+          "name": "data[2].wheelchair",
+          "value": "null"
+        },
+        {
           "name": "data[2].whoMayPark",
           "value": "null"
         },
@@ -8069,8 +8765,20 @@
           "value": "null"
         },
         {
+          "name": "data[3].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[3].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[3].category",
           "value": "amenity"
+        },
+        {
+          "name": "data[3].cuisine",
+          "value": "null"
         },
         {
           "name": "data[3].dataAsOf",
@@ -8078,6 +8786,14 @@
         },
         {
           "name": "data[3].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[3].factsStatedOn",
+          "value": "null"
+        },
+        {
+          "name": "data[3].fee",
           "value": "null"
         },
         {
@@ -8097,15 +8813,55 @@
           "value": "10.96477"
         },
         {
+          "name": "data[3].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[3].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[3].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[3].name",
           "value": "Pharmacy Stunmel"
+        },
+        {
+          "name": "data[3].nearStreet",
+          "value": "null"
         },
         {
           "name": "data[3].number",
           "value": "85"
         },
         {
+          "name": "data[3].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[3].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[3].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[3].opensAt",
+          "value": "null"
+        },
+        {
           "name": "data[3].operator",
+          "value": "null"
+        },
+        {
+          "name": "data[3].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[3].phone",
           "value": "null"
         },
         {
@@ -8129,6 +8885,14 @@
           "value": "Marktweg"
         },
         {
+          "name": "data[3].website",
+          "value": "null"
+        },
+        {
+          "name": "data[3].wheelchair",
+          "value": "null"
+        },
+        {
           "name": "data[3].whoMayPark",
           "value": "null"
         },
@@ -8137,8 +8901,20 @@
           "value": "null"
         },
         {
+          "name": "data[4].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data[4].capacityTotal",
+          "value": "null"
+        },
+        {
           "name": "data[4].category",
           "value": "amenity"
+        },
+        {
+          "name": "data[4].cuisine",
+          "value": "null"
         },
         {
           "name": "data[4].dataAsOf",
@@ -8146,6 +8922,14 @@
         },
         {
           "name": "data[4].distanceM",
+          "value": "null"
+        },
+        {
+          "name": "data[4].factsStatedOn",
+          "value": "null"
+        },
+        {
+          "name": "data[4].fee",
           "value": "null"
         },
         {
@@ -8165,15 +8949,55 @@
           "value": "9.79931"
         },
         {
+          "name": "data[4].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[4].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[4].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[4].name",
           "value": "Pharmacy Tötpöng"
+        },
+        {
+          "name": "data[4].nearStreet",
+          "value": "null"
         },
         {
           "name": "data[4].number",
           "value": "55"
         },
         {
+          "name": "data[4].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[4].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[4].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[4].opensAt",
+          "value": "null"
+        },
+        {
           "name": "data[4].operator",
+          "value": "null"
+        },
+        {
+          "name": "data[4].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[4].phone",
           "value": "null"
         },
         {
@@ -8195,6 +9019,14 @@
         {
           "name": "data[4].street",
           "value": "Marktweg"
+        },
+        {
+          "name": "data[4].website",
+          "value": "null"
+        },
+        {
+          "name": "data[4].wheelchair",
+          "value": "null"
         },
         {
           "name": "data[4].whoMayPark",
@@ -8977,8 +9809,32 @@
           "value": "health"
         },
         {
+          "name": "data.needs[1].places[0].brand",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].capacityDisabled",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].capacityTotal",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].cuisine",
+          "value": "null"
+        },
+        {
           "name": "data.needs[1].places[0].distanceM",
           "value": "0"
+        },
+        {
+          "name": "data.needs[1].places[0].factsStatedOn",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].fee",
+          "value": "null"
         },
         {
           "name": "data.needs[1].places[0].houseNo",
@@ -8997,8 +9853,48 @@
           "value": "7.89724"
         },
         {
+          "name": "data.needs[1].places[0].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data.needs[1].places[0].name",
           "value": "Pharmacy Pößfül"
+        },
+        {
+          "name": "data.needs[1].places[0].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data.needs[1].places[0].opensAt",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].operator",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].payment",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].phone",
+          "value": "null"
         },
         {
           "name": "data.needs[1].places[0].sourceFamily",
@@ -9007,6 +9903,14 @@
         {
           "name": "data.needs[1].places[0].street",
           "value": "Marktweg"
+        },
+        {
+          "name": "data.needs[1].places[0].website",
+          "value": "null"
+        },
+        {
+          "name": "data.needs[1].places[0].wheelchair",
+          "value": "null"
         },
         {
           "name": "data.needs[1].radiusM",
@@ -9346,6 +10250,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].fromRegister",
           "value": "false"
         },
@@ -9362,8 +10270,32 @@
           "value": "7.82827"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].operator",
@@ -9372,6 +10304,14 @@
         {
           "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].slug",
@@ -9411,6 +10351,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].wheelchair",
           "value": "null"
         },
         {
@@ -9572,6 +10520,10 @@
           "value": "2985"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].fromRegister",
           "value": "false"
         },
@@ -9588,8 +10540,32 @@
           "value": "7.82827"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].operator",
@@ -9598,6 +10574,14 @@
         {
           "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].slug",
@@ -9637,6 +10621,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].wheelchair",
           "value": "null"
         },
         {
@@ -9800,6 +10792,10 @@
           "value": "3645"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].fromRegister",
           "value": "false"
         },
@@ -9816,8 +10812,32 @@
           "value": "7.75017"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].opensAt",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].operator",
@@ -9826,6 +10846,14 @@
         {
           "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].phone",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].slug",
@@ -9865,6 +10893,14 @@
         },
         {
           "name": "data[charge_alpha:cs-01-0002].terms.public",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].website",
+          "value": "null"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].wheelchair",
           "value": "null"
         },
         {
@@ -10126,6 +11162,10 @@
           "value": "null"
         },
         {
+          "name": "data[sid:7].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].factsUpdatedAt",
           "value": "null"
         },
@@ -10150,7 +11190,15 @@
           "value": "10.42698"
         },
         {
+          "name": "data[sid:7].maxHeight",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].moreFacts",
           "value": "null"
         },
         {
@@ -10210,6 +11258,14 @@
           "value": "null"
         },
         {
+          "name": "data[sid:7].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].phone",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].road",
           "value": "null"
         },
@@ -10220,6 +11276,14 @@
         {
           "name": "data[sid:7].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data[sid:7].website",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].wheelchair",
+          "value": "null"
         },
         {
           "name": "meta.attribution[truckpark_sid_dyn].family",
@@ -10252,6 +11316,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.nextCursor",
+          "value": "null"
         }
       ]
     },
@@ -10299,6 +11367,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.nextCursor",
+          "value": "null"
         }
       ]
     },
@@ -10351,6 +11423,10 @@
           "value": "2026-03-29T22:39:04Z"
         },
         {
+          "name": "data[p:27].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].factsUpdatedAt",
           "value": "null"
         },
@@ -10375,7 +11451,15 @@
           "value": "10.56199"
         },
         {
+          "name": "data[p:27].maxHeight",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].moreFacts",
           "value": "null"
         },
         {
@@ -10435,6 +11519,14 @@
           "value": "Biesem Parkraum"
         },
         {
+          "name": "data[p:27].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].phone",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].road",
           "value": "A105"
         },
@@ -10445,6 +11537,14 @@
         {
           "name": "data[p:27].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data[p:27].website",
+          "value": "null"
+        },
+        {
+          "name": "data[p:27].wheelchair",
+          "value": "null"
         },
         {
           "name": "meta.attribution[park_alpha].family",
@@ -10465,6 +11565,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.nextCursor",
+          "value": "null"
         }
       ]
     },
@@ -10522,6 +11626,10 @@
           "value": "2026-03-29T19:59:33Z"
         },
         {
+          "name": "data[p:9].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data[p:9].factsUpdatedAt",
           "value": "null"
         },
@@ -10546,7 +11654,15 @@
           "value": "9.16589"
         },
         {
+          "name": "data[p:9].maxHeight",
+          "value": "null"
+        },
+        {
           "name": "data[p:9].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].moreFacts",
           "value": "null"
         },
         {
@@ -10606,6 +11722,14 @@
           "value": "Maunklur Parkraum"
         },
         {
+          "name": "data[p:9].payment",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].phone",
+          "value": "null"
+        },
+        {
           "name": "data[p:9].road",
           "value": "A101"
         },
@@ -10616,6 +11740,14 @@
         {
           "name": "data[p:9].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data[p:9].website",
+          "value": "null"
+        },
+        {
+          "name": "data[p:9].wheelchair",
+          "value": "null"
         },
         {
           "name": "meta.attribution[bast_lcl].family",
@@ -13078,6 +14210,10 @@
           "value": "[]"
         },
         {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].fromRegister",
           "value": "false"
         },
@@ -13094,8 +14230,32 @@
           "value": "13.36477"
         },
         {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].name",
           "value": "Hölkönrode Laden"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].opensAt",
+          "value": "null"
         },
         {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].operator",
@@ -13104,6 +14264,14 @@
         {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].operatorKey",
           "value": "zisgom"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].payment",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].phone",
+          "value": "null"
         },
         {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].slug",
@@ -13146,6 +14314,14 @@
           "value": "null"
         },
         {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].website",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].wheelchair",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].address.city",
           "value": "null"
         },
@@ -13166,6 +14342,10 @@
           "value": "[]"
         },
         {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].fromRegister",
           "value": "false"
         },
@@ -13182,8 +14362,32 @@
           "value": "13.40736"
         },
         {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].maxHeight",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].moreFacts",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].name",
           "value": "Hölkönrode Laden"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].openUntil",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].openingHours",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].openingState",
+          "value": "unknown"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].opensAt",
+          "value": "null"
         },
         {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].operator",
@@ -13192,6 +14396,14 @@
         {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].operatorKey",
           "value": "stößgrir"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].payment",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].phone",
+          "value": "null"
         },
         {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].slug",
@@ -13234,6 +14446,14 @@
           "value": "null"
         },
         {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].website",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].wheelchair",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].address",
           "value": "null"
         },
@@ -13262,6 +14482,10 @@
           "value": "2026-03-28T18:29:33Z"
         },
         {
+          "name": "data.parking.sites[p:31].factsStatedOn",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].factsUpdatedAt",
           "value": "null"
         },
@@ -13282,7 +14506,15 @@
           "value": "13.38451"
         },
         {
+          "name": "data.parking.sites[p:31].maxHeight",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].maxStay",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].moreFacts",
           "value": "null"
         },
         {
@@ -13326,6 +14558,14 @@
           "value": "null"
         },
         {
+          "name": "data.parking.sites[p:31].payment",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].phone",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].road",
           "value": "null"
         },
@@ -13336,6 +14576,14 @@
         {
           "name": "data.parking.sites[p:31].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data.parking.sites[p:31].website",
+          "value": "null"
+        },
+        {
+          "name": "data.parking.sites[p:31].wheelchair",
+          "value": "null"
         },
         {
           "name": "data.place.id",
@@ -21507,6 +22755,10 @@
           "value": "1"
         },
         {
+          "name": "data.sections[rail_ampel].railAmpel.lines[1].reasons[0].side",
+          "value": "dep"
+        },
+        {
           "name": "data.sections[rail_ampel].railAmpel.lines[1].trips",
           "value": "1"
         },
@@ -21545,6 +22797,10 @@
         {
           "name": "data.sections[rail_ampel].railAmpel.reasons[0].of",
           "value": "3"
+        },
+        {
+          "name": "data.sections[rail_ampel].railAmpel.reasons[0].side",
+          "value": "dep"
         },
         {
           "name": "data.sections[rail_ampel].railAmpel.trips",
@@ -21770,6 +23026,10 @@
         {
           "name": "data.name",
           "value": "Matfienland"
+        },
+        {
+          "name": "data.poi",
+          "value": "null"
         },
         {
           "name": "meta.attribution[geonames].family",

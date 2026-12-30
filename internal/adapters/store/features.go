@@ -218,12 +218,13 @@ func (s *Store) chargingRead(ctx context.Context, st stmt, q energy.Query, which
 		total *int
 	}
 	rows, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]row, error) {
-		// One statement: the sites (one more than the limit, to tell whether
-		// there are more), then their points. A failed query surfaces through
+		// The sites (one more than the limit, to tell whether
+		// there are more) with their points, in one statement, then what they
+		// state of themselves, by their keys. A failed query surfaces through
 		// CollectRows.
 		res, _ := run(ctx, tx, st, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
 			connector, f.MaxKw, opKey, pointFiltered, terms, which, q.PageSlugs, sinceOrNil(q.ClosedSince))
-		return pgx.CollectRows(res, func(r pgx.CollectableRow) (row, error) {
+		read, err := pgx.CollectRows(res, func(r pgx.CollectableRow) (row, error) {
 			var (
 				v                       row
 				access                  string
@@ -249,6 +250,18 @@ func (s *Store) chargingRead(ctx context.Context, st stmt, q energy.Query, which
 			}
 			return v, err
 		})
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]string, len(read))
+		for i, r := range read {
+			ids[i] = r.site.ID
+		}
+		facts, err := chargingFactsOf(ctx, tx, slices.Compact(ids))
+		for i := range read {
+			read[i].site.Facts = facts[read[i].site.ID]
+		}
+		return read, err
 	})
 	for i, r := range rows {
 		if i == 0 {

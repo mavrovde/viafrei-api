@@ -193,7 +193,7 @@
         {
           "family": "hh_verkehrszaehlung",
           "domain": "roads",
-          "publisher": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
+          "publisher": "hh_verkehrszaehlung",
           "text": "Verkehrszählung: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet",
           "licence": "dl-de/by-2-0",
           "licenceUrl": "https://licences.example/dl-de-by-2-0",

@@ -868,7 +868,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// Twins are folded within the rows read, so twice the limit is read and
 	// the folded list cut to it (parking.FoldSites).
 	fq := q
-	fq.Limit = q.Limit * parking.TwinFetch
+	fq.Limit, fq.From = (q.From+q.Limit)*parking.TwinFetch, 0
 	fq.Withheld = pending
 	apart := q.ShareAlikeApart && q.Road == ""
 	if apart {
@@ -917,9 +917,11 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	var contributed, occupancy []string
 	// A query without a limit (0) is cut by its store alone.
 	sites = parking.FoldSites(withholdPending(sites, pending), now)
-	if q.Limit > 0 && len(sites) > q.Limit {
-		sites, more = sites[:q.Limit], true
+	if to := q.From + q.Limit; q.Limit > 0 && len(sites) > to {
+		sites, more = sites[:to], true
 	}
+	before := sites[:min(q.From, len(sites))]
+	sites = sites[len(before):]
 	for i, site := range sites {
 		contributed = append(append(contributed, site.Family), site.Also...)
 		sites[i].Unranged = q.Road != "" || gated[site.Family]
@@ -972,7 +974,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 			charging, partial = fams, partial || chargingPartial
 		}
 	}
-	around, aroundFams, err := s.parkingAround(ctx, reg, gate, permitted, charging, q, sites, shared, now)
+	around, aroundFams, err := s.parkingAround(ctx, reg, gate, permitted, charging, q, sites, append(slices.Clone(before), shared...), now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
@@ -1168,7 +1170,7 @@ var parkingKinds = []string{roads.ContextMotorhome, roads.ContextBikeParking}
 // the amenities near each (none its publisher states), OpenStreetMap's car
 // parks that are no listed site, and the road context near the place; with
 // the families of the rows it names, each checked against the gate.
-func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate access.Gate, permitted, charging []string, q parking.Query, sites, shared []parking.Site, now time.Time) (*parking.Around, []string, error) {
+func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate access.Gate, permitted, charging []string, q parking.Query, sites, known []parking.Site, now time.Time) (*parking.Around, []string, error) {
 	pattern, carParks := parking.OSMQuery(q)
 	carParks = carParks && q.CarParks
 	nearby := q.Around && len(sites) > 0
@@ -1227,8 +1229,9 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 	}
 	if out.OSMAsked {
 		// A car park OpenStreetMap maps where a listed site lies, of the
-		// list or of a share-alike block, is that site.
-		folded := parking.FoldOSM(read.CarParks, append(slices.Clone(sites), shared...))
+		// list or of what else is known (the pages before it, a share-alike
+		// block), is that site.
+		folded := parking.FoldOSM(read.CarParks, append(slices.Clone(sites), known...))
 		wanted := parking.StreetsWanted(folded, q.CarParksFrom, q.Limit)
 		var near []*string
 		if len(wanted) > 0 {

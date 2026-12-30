@@ -25,7 +25,8 @@
       "districtCode": "01",
       "state": null,
       "kreis": null,
-      "alternatives": []
+      "alternatives": [],
+      "poi": null
     },
     "meta": {
       "requestId": "example-request-0001",

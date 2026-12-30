@@ -67,6 +67,7 @@ type PageRailReason struct {
 	Lamp    string   `json:"lamp" enum:"red,yellow"`
 	N       int      `json:"n,omitempty" doc:"How many trains (cancelled, late, platform) or alerts."`
 	Of      int      `json:"of,omitempty" doc:"Of how many trains."`
+	Side    string   `json:"side,omitempty" enum:"dep,arr" doc:"Which trains the figure counts: dep the departures, arr the arrivals; absent where it counts neither. Open enumeration; without a known value say trains."`
 	Min     int      `json:"min,omitempty" doc:"The median delay in minutes."`
 	Sources []string `json:"sources,omitempty" doc:"What could not be read (sight)."`
 	Line    string   `json:"line,omitempty" doc:"The line whose lamp raised the station's (line)."`
@@ -226,7 +227,7 @@ func registerStationPage(api huma.API, s *server, op huma.Operation) {
 func pageReasons(rs []transit.RailReason) []PageRailReason {
 	out := make([]PageRailReason, len(rs))
 	for i, r := range rs {
-		out[i] = PageRailReason{Kind: r.Kind, Lamp: r.Lamp, N: r.N, Of: r.Of, Min: r.Min, Sources: r.Sources, Line: r.Line, Long: r.Long}
+		out[i] = PageRailReason{Kind: r.Kind, Lamp: r.Lamp, N: r.N, Of: r.Of, Side: r.Side, Min: r.Min, Sources: r.Sources, Line: r.Line, Long: r.Long}
 	}
 	return out
 }

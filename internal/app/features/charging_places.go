@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -35,6 +36,9 @@ type ChargingPlaces interface {
 	// ChargingRegisterElsewhere reads which register records were filed
 	// under an address elsewhere.
 	ChargingRegisterElsewhere(ctx context.Context, recs []energy.PlaceRecord, reg energy.SourceRegister, now time.Time) (map[string]energy.Elsewhere, error)
+	// ChargingFacts reads what the sites ids (source:site) state of themselves,
+	// by id; one that states nothing is not in the map.
+	ChargingFacts(ctx context.Context, ids []string) (map[string]placefacts.Facts, error)
 	// ChargingCorridor reads the site records along the motorway road
 	// within radiusM of a point of its line, at most limit, under the
 	// register, with the road's junctions when one is read.
@@ -199,10 +203,23 @@ func (s *Service) chargingPlaces(ctx context.Context, families []string, q Place
 	a.Items = lines.Places(elsewhere, q.Limit)
 	a.HasMore = lines.More
 	var shown []energy.PlaceRecord
+	var ids []string
 	for _, p := range a.Items {
 		for _, m := range p.Members {
 			shown = append(shown, m.Record)
+			ids = append(ids, m.Record.Source+":"+m.Record.SiteID)
 		}
+	}
+	facts, err := repo.ChargingFacts(ctx, ids)
+	if err != nil {
+		return PlacesAnswer{}, err
+	}
+	for i, p := range a.Items {
+		var stated []placefacts.Facts
+		for _, m := range p.Members {
+			stated = append(stated, facts[m.Record.Source+":"+m.Record.SiteID])
+		}
+		a.Items[i].Facts = placefacts.Common(stated)
 	}
 	a.RegisterReleasedOn = energy.RegisterReleaseOf(shown, fr)
 	return a, nil

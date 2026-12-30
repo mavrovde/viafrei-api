@@ -37,7 +37,25 @@
                 "lon": 7.897242
               },
               "distanceM": 0,
-              "sourceFamily": "osm"
+              "sourceFamily": "osm",
+              "brand": null,
+              "operator": null,
+              "openingState": "unknown",
+              "openUntil": null,
+              "opensAt": null,
+              "openingHours": null,
+              "fee": null,
+              "maxStay": null,
+              "capacityTotal": null,
+              "capacityDisabled": null,
+              "cuisine": null,
+              "website": null,
+              "phone": null,
+              "wheelchair": null,
+              "payment": null,
+              "maxHeight": null,
+              "moreFacts": null,
+              "factsStatedOn": null
             }
           ],
           "total": 1

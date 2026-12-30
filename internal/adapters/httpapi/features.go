@@ -973,7 +973,9 @@ type ChargingSite struct {
 	SourceVersion *string              `json:"sourceVersion" nullable:"true" example:"2026-07-01T00:00:16Z" doc:"The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none. It is the publisher's time of these standing data: never the time of a status (chargePoints[].availability.observedAt) nor of the service's own reading. Under group=place that of the place's first record, whose family sourceFamily names."`
 	FromRegister  bool                 `json:"fromRegister" doc:"True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone."`
 	BestPrice     *ChargingBestPrice   `json:"bestPrice,omitempty" doc:"Only with sort=price: the lowest compared price of the site's points, which the site stands in the order with; absent when none of its prices is compared: such a site is never called cheap."`
-	Terms         ChargeTerms          `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
+	StatedHours
+	SharedFacts
+	Terms ChargeTerms `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
 }
 
 // fromRegister reports whether the official register is among a site's sources.
@@ -1067,6 +1069,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			Slug:    v.Slug, SourceVersion: v.SourceVersion,
 			Address:      ChargingAddress{Street: v.Address.Street, Number: v.Address.HouseNumber, Postcode: v.Address.Postcode, City: v.Address.City},
 			FromRegister: fromRegister(v.Family, siteFamilies(v)),
+			StatedHours:  statedHours(ctx, v.ID, v.Facts.Hours, a.At), SharedFacts: sharedFacts(v.Facts),
 		}
 		lang := answerLanguage(ctx)
 		for _, p := range v.Points {
@@ -1254,6 +1257,7 @@ type ParkingInput struct {
 	TermsAcceptance
 	ParkingFilters
 	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays,nearest_charging,forecast" doc:"What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution), forecast (data[].forecast: how full the site's publisher forecasts it to be at this hour, where one does; its family credited in meta.attribution)."`
+	Cursor     string   `query:"cursor" pattern:"^[0-9]{1,3}$" doc:"The meta.page.nextCursor of the answer before: the next sites of the list, the question otherwise the same."`
 	OSMCursor  string   `query:"osm_cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones."`
 	ShareAlike string   `query:"share_alike" enum:"listed,apart" doc:"Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit."`
 }
@@ -1357,7 +1361,7 @@ func parkingFilterQuery(q parking.Query) ParkingFilterQuery {
 // ParkingMeta is the meta member of listParkingOptions.
 type ParkingMeta struct {
 	DataMeta
-	Page  Page         `json:"page"`
+	Page  CursorPage   `json:"page"`
 	Query ParkingQuery `json:"query"`
 	Terms []TermsOffer `json:"terms,omitempty" doc:"The terms of the sites this answer leaves out because the request does not accept them, with their text: show it to the end user, and pass accept_terms only once the user accepts. Absent when no such site would follow."`
 	// Around is what the platform's parking search shows beside its list.
@@ -1398,6 +1402,21 @@ func parkingSites(ctx context.Context, a features.Answer[parking.Site]) ([]Parki
 		out[i] = item
 	}
 	return out, withheld
+}
+
+// parkingLastFrom is the farthest a page of the parking list may begin: every
+// page reads the list up to its own end.
+const parkingLastFrom = 999
+
+// parkingPage is the page of q's list: the next one begins where it ends, none
+// after the last or beyond parkingLastFrom.
+func parkingPage(q parking.Query, more bool) CursorPage {
+	out := CursorPage{Page: Page{Limit: q.Limit, HasMore: more}}
+	if next := q.From + q.Limit; more && next <= parkingLastFrom {
+		cursor := strconv.Itoa(next)
+		out.NextCursor = &cursor
+	}
+	return out
 }
 
 // noteNextReport tells the cache that the answer may change when a report
@@ -1441,7 +1460,8 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		carParksFrom, _ := strconv.Atoi(in.OSMCursor)
-		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, CarParksFrom: carParksFrom, Around: true,
+		from, _ := strconv.Atoi(in.Cursor)
+		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), From: from, CarParks: true, CarParksFrom: carParksFrom, Around: true,
 			ShareAlikeApart: in.ShareAlike == "apart", NearestCharging: slices.Contains(in.Include, "nearest_charging"), ChargingRadiusM: s.cfg.Charging.ParkingNearestM,
 			Forecast: slices.Contains(in.Include, "forecast")})
 		var bays *features.BaysAnswer
@@ -1513,7 +1533,7 @@ func (s *server) parkingAnswer(ctx context.Context, q parking.Query, bays *featu
 	}
 	return a, ParkingMeta{
 		DataMeta: unanswered(s.dataMeta(ctx, fams, a.At, partial, detail), parkingUnanswered(a)...),
-		Page:     Page{Limit: q.Limit, HasMore: a.HasMore},
+		Page:     parkingPage(q, a.HasMore),
 		Terms:    termsOffers(a.Terms),
 	}, nil
 }
@@ -1593,7 +1613,7 @@ func registerMotorwayParking(api huma.API, s *server, op huma.Operation) {
 		data, _ := parkingSites(ctx, a)
 		return &MotorwayParkingOutput{CacheControl: noStore, Body: MotorwayParkingEnvelope{
 			Data:  data,
-			Meta:  MotorwayParkingMeta{DataMeta: meta.DataMeta, Page: meta.Page, Terms: meta.Terms, Scope: parkingScope(a.Scope), Query: MotorwayParkingQuery{Road: q.Road, ParkingFilterQuery: parkingFilterQuery(q)}},
+			Meta:  MotorwayParkingMeta{DataMeta: meta.DataMeta, Page: meta.Page.Page, Terms: meta.Terms, Scope: parkingScope(a.Scope), Query: MotorwayParkingQuery{Road: q.Road, ParkingFilterQuery: parkingFilterQuery(q)}},
 			Links: s.selfLink(ctx),
 		}}, nil
 	})

@@ -44,6 +44,7 @@
           "lastPublishedAt": null,
           "sourceFamily": "charge_alpha",
           "alsoFamilies": [],
+          "slug": null,
           "junction": {
             "id": "58:1:1001",
             "number": "1",
@@ -92,7 +93,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "charge_alpha",
@@ -104,7 +106,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/charge_alpha",
-          "sourceUrl": "https://alpha.example/terms/charge_alpha"
+          "sourceUrl": "https://alpha.example/terms/charge_alpha",
+          "creditPlacement": null
         }
       ],
       "notes": {

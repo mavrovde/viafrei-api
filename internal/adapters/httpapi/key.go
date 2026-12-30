@@ -43,6 +43,7 @@ type Attribution struct {
 	ShareAlikeOffer *string `json:"shareAlikeOffer" nullable:"true" format:"uri" doc:"Where the derived database is offered under the same licence; set when shareAlike."`
 	TermsURL        *string `json:"termsUrl" nullable:"true" format:"uri" doc:"The terms a client must follow or accept, when any."`
 	SourceURL       *string `json:"sourceUrl" nullable:"true" format:"uri" example:"https://mobilithek.info/offers/858688352316981248" doc:"Where the data comes from: the page the source's own configuration names for the family (its publisher's dataset or offer page), else the one the source register names, as a credit line links it; null when none is recorded."`
+	CreditPlacement *string `json:"creditPlacement" nullable:"true" enum:"at_data" doc:"Where the credit has to stand, when the source's terms say so: at_data (in view at the data it is for, never only once per page). null: the terms say nothing that is recorded, which allows nothing: the licence decides. Open enumeration."`
 }
 
 // KeyData describes the presenting key. It never carries the secret or its

@@ -118,7 +118,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/dortmund_parksensoren_bays",
-          "sourceUrl": "https://alpha.example/terms/dortmund_parksensoren_bays"
+          "sourceUrl": "https://alpha.example/terms/dortmund_parksensoren_bays",
+          "creditPlacement": null
         },
         {
           "family": "frankfurt_behindertenparkplaetze",
@@ -130,7 +131,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.govdata.de/daten/-/details/wfs-parken-in-der-stadt-frankfurt-am-main",
-          "sourceUrl": "https://www.govdata.de/daten/-/details/wfs-parken-in-der-stadt-frankfurt-am-main"
+          "sourceUrl": "https://www.govdata.de/daten/-/details/wfs-parken-in-der-stadt-frankfurt-am-main",
+          "creditPlacement": null
         }
       ],
       "notes": {

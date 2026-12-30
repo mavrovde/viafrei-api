@@ -83,7 +83,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "creditPlacement": null
         }
       ],
       "notes": {

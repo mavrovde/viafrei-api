@@ -23,6 +23,7 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 		RoadsRefreshAt: c.DB.KeptRoadsRefreshAt, RoadsStaleFor: c.DB.KeptRoadsStaleFor, RoadsTimeout: c.DB.KeptRoadsTimeout, RoadsLeastPercent: c.DB.KeptRoadsLeastPercent,
 		MaxEntries: c.DB.KeptMaxEntries, MaxBytes: int64(c.DB.KeptMaxBytes), ReservedPercent: c.DB.KeptReservedPercent,
 		FamilyRulings: c.DB.KeptFamilyRulings, NearRefreshAt: c.DB.KeptNearRefreshAt,
+		IndexRefreshAt: c.DB.KeptIndexRefreshAt, IndexStaleFor: c.DB.KeptIndexStaleFor, IndexTimeout: c.DB.KeptIndexTimeout,
 		PlacesMaxEntries: c.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(c.DB.KeptPlacesMaxBytes), PlacesFor: c.DB.KeptPlacesFor}) ||
 		k.PlacesMaxEntries != 10000 || k.PlacesMaxBytes != 32<<20 || k.PlacesFor != time.Hour || !k.FamilyRulings || k.NearRefreshAt != 30*time.Second || k.ReadsAtOnce != 2 ||
 		k.MaxEntries != 4000 || k.MaxBytes != 128<<20 || k.ReservedPercent != 50 ||
@@ -34,7 +35,10 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 		k.StopsRefreshAt != time.Hour || k.StopsStaleFor != 3*time.Hour || k.StopsTimeout != 30*time.Second ||
 		// The lasting roads change with the network: once a day, answered
 		// through a week of failing reads.
-		k.RoadsRefreshAt != 24*time.Hour || k.RoadsStaleFor != 7*24*time.Hour || k.RoadsTimeout != 30*time.Second || k.RoadsLeastPercent != 90 {
+		k.RoadsRefreshAt != 24*time.Hour || k.RoadsStaleFor != 7*24*time.Hour || k.RoadsTimeout != 30*time.Second || k.RoadsLeastPercent != 90 ||
+		// The energy index is one whole read: every half hour, answered
+		// through a day of failing ones.
+		k.IndexRefreshAt != 30*time.Minute || k.IndexStaleFor != 24*time.Hour || k.IndexTimeout != time.Minute {
 		t.Fatalf("kept settings %+v", k)
 	}
 	// #402: without the keepers' own pool the keepers' slots leave the

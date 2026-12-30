@@ -206,7 +206,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/roads_alpha",
-          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+          "sourceUrl": "https://alpha.example/terms/roads_alpha",
+          "creditPlacement": null
         },
         {
           "family": "bw_bedarfsumleitungen",
@@ -218,7 +219,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/roads_alpha",
-          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+          "sourceUrl": "https://alpha.example/terms/roads_alpha",
+          "creditPlacement": null
         },
         {
           "family": "hh_bedarfsumleitungen",
@@ -230,7 +232,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/roads_alpha",
-          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+          "sourceUrl": "https://alpha.example/terms/roads_alpha",
+          "creditPlacement": null
         }
       ],
       "notes": {

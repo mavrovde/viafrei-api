@@ -636,7 +636,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "dwd_road_catalogue",
@@ -648,7 +649,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://dwd-road-catalogue.example/terms",
-          "sourceUrl": "https://dwd-road-catalogue.example/terms"
+          "sourceUrl": "https://dwd-road-catalogue.example/terms",
+          "creditPlacement": null
         },
         {
           "family": "dwd_road_forecast",
@@ -660,7 +662,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://dwd-road-forecast.example/terms",
-          "sourceUrl": "https://dwd-road-forecast.example/terms"
+          "sourceUrl": "https://dwd-road-forecast.example/terms",
+          "creditPlacement": null
         }
       ],
       "notes": {

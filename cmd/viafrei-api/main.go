@@ -128,6 +128,7 @@ func serve(environ []string, stderr io.Writer) int {
 	kept := wire.KeptSettings(cfg)
 	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor).WithStopsKeeper(kept.StopsRefreshAt, kept.StopsStaleFor, kept.StopsTimeout).
 		WithRoadsKeeper(kept.RoadsRefreshAt, kept.RoadsStaleFor, kept.RoadsTimeout, kept.RoadsLeastPercent).
+		WithIndexKeeper(kept.IndexRefreshAt, kept.IndexStaleFor, kept.IndexTimeout).
 		WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).
 		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
 	go st.KeepRegister(ctx)
@@ -179,7 +180,7 @@ func serve(environ []string, stderr io.Writer) int {
 		Build:           buildinfo.Get(),
 		ContractVersion: dbcontract.ContractVersion,
 		Sources:         st,
-		Features: features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, CityTraffic: st, RoadContext: st, Coaches: st, Pages: st, Now: st, Motorways: st, MapLayers: st, Spots: st,
+		Features: features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, CityTraffic: st, RoadContext: st, Coaches: st, Pages: st, EnergyIndex: st, Now: st, Motorways: st, MapLayers: st, Spots: st,
 			Translations: st, TranslationFill: fill, TranslationService: wire.TranslationService(ctx, cfg, log)},
 			wire.FeatureSettings(cfg), at).WithLogger(log),
 		At:         at,

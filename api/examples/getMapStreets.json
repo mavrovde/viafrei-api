@@ -55,7 +55,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://www.openstreetmap.org/copyright",
-          "sourceUrl": "https://www.openstreetmap.org/copyright"
+          "sourceUrl": "https://www.openstreetmap.org/copyright",
+          "creditPlacement": null
         }
       ],
       "notes": {

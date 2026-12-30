@@ -61,7 +61,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://developers.deutschebahn.com",
-          "sourceUrl": "https://developers.deutschebahn.com"
+          "sourceUrl": "https://developers.deutschebahn.com",
+          "creditPlacement": null
         },
         {
           "family": "delfi_et_ex",
@@ -73,7 +74,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://delfi-et-ex.example/terms",
-          "sourceUrl": "https://delfi-et-ex.example/terms"
+          "sourceUrl": "https://delfi-et-ex.example/terms",
+          "creditPlacement": null
         }
       ],
       "notes": {

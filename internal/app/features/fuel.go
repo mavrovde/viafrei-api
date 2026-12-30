@@ -3,6 +3,7 @@ package features
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -56,6 +57,8 @@ type FuelStations struct {
 	// Coverage is the coverage read, where the query asked for it
 	// (energy.FuelQuery.Coverage); nil else.
 	Coverage *energy.FuelCoverage
+	// Town is the town asked for by its key; nil for a circle.
+	Town *FuelTownAnswer
 	// OSMWithoutPrice are the OpenStreetMap stations with no held station
 	// hold, where the key may read OpenStreetMap's places.
 	OSMWithoutPrice []energy.OSMFuelStation
@@ -84,7 +87,15 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	if err != nil {
 		return FuelStations{}, err
 	}
-	near, err := s.repos.Fuel.FuelNear(ctx, q, permitted)
+	var (
+		near []energy.FuelStation
+		town *FuelTownAnswer
+	)
+	if q.AGS != "" {
+		near, town, err = s.fuelInTown(ctx, gate, &q, permitted)
+	} else {
+		near, err = s.repos.Fuel.FuelNear(ctx, q, permitted)
+	}
 	if err != nil {
 		return FuelStations{}, err
 	}
@@ -108,7 +119,12 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 		}
 	}
 	var cover *energy.FuelCoverage
-	if q.Coverage && (q.Sort == "price" || len(a.Stations) == 0) {
+	switch {
+	case town != nil && town.Stations > 0:
+		c := energy.CoverageOf(near, q, now)
+		c.StationsInRadius = town.Stations
+		cover = &c
+	case q.Coverage && (q.Sort == "price" || len(a.Stations) == 0):
 		c, err := s.repos.Fuel.FuelCoverage(ctx, q, permitted, now)
 		if err != nil {
 			return FuelStations{}, err
@@ -123,7 +139,7 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	// at most the answer's limit and five, of the places families the key
 	// may read; none when it may read none.
 	var osm []energy.OSMFuelStation
-	if places, _, err := gate.Answer(access.Answering(reg, "places")); err == nil {
+	if places, _, err := gate.Answer(access.Answering(reg, "places")); err == nil && town == nil {
 		if osm, err = s.repos.Fuel.OSMFuelNear(ctx, q, places, min(q.Limit, energy.MaxOSMFuel)); err != nil {
 			return FuelStations{}, err
 		}
@@ -138,13 +154,16 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	// asked of (fuelAnswering), not every energy family (charging,
 	// hydrogen), as the platform's fuel search credits its own sources.
 	fams, err := s.provenanceOf(ctx, contributed, permitted)
+	if err == nil && town != nil {
+		fams, err = s.withCredits(ctx, fams, append(slices.Clone(town.Families), places.KreisFamily))
+	}
 	if err != nil {
 		return FuelStations{}, err
 	}
 	return FuelStations{
 		Answer:  Answer[energy.FuelStation]{Items: a.Stations, HasMore: a.Matched > len(a.Stations), Families: fams, Partial: partial, At: now},
 		Matched: a.Matched, DroppedClosed: a.DroppedClosed, DroppedUnknown: a.DroppedUnknown,
-		DroppedNotWholeDay: a.DroppedNotWholeDay, OpenAt: a.OpenAt, Coverage: cover, OSMWithoutPrice: osm,
+		DroppedNotWholeDay: a.DroppedNotWholeDay, OpenAt: a.OpenAt, Coverage: cover, OSMWithoutPrice: osm, Town: town,
 	}, nil
 }
 

@@ -67,6 +67,8 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		PageLiftLimit:        cfg.Transit.PageLiftLimit,
 		PageBoardLimit:       cfg.Transit.PageBoardLimit,
 		GoneAfter:            cfg.Pages.GoneAfter,
+		PriceBlock:           cfg.Charging.PriceBlock,
+		FuelTownMax:          cfg.Fuel.TownMax,
 		CoverageScan:         cfg.Parking.CoverageScan,
 		ContextOthers:        httpapi.ContextOthers(cfg.Roads),
 		MotorwaySearch: roads.SearchLimits{
@@ -151,6 +153,9 @@ type Kept struct {
 	// RoadsLeastPercent is how many percent of the roads held a read of them
 	// must give to replace them.
 	RoadsLeastPercent int
+	// IndexRefreshAt, IndexStaleFor and IndexTimeout are those of the kept
+	// index of charging places and filling stations.
+	IndexRefreshAt, IndexStaleFor, IndexTimeout time.Duration
 	// FamilyRulings is whether the outcome of the source rules is kept, and
 	// NearRefreshAt the cadence of the kept near lists.
 	FamilyRulings bool
@@ -174,6 +179,7 @@ func KeptSettings(cfg *config.Config) Kept {
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: cfg.DB.KeptStopsRefreshAt, StopsStaleFor: cfg.DB.KeptStopsStaleFor, StopsTimeout: cfg.DB.KeptStopsTimeout,
 		RoadsRefreshAt: cfg.DB.KeptRoadsRefreshAt, RoadsStaleFor: cfg.DB.KeptRoadsStaleFor, RoadsTimeout: cfg.DB.KeptRoadsTimeout, RoadsLeastPercent: cfg.DB.KeptRoadsLeastPercent,
+		IndexRefreshAt: cfg.DB.KeptIndexRefreshAt, IndexStaleFor: cfg.DB.KeptIndexStaleFor, IndexTimeout: cfg.DB.KeptIndexTimeout,
 		FamilyRulings: cfg.DB.KeptFamilyRulings, NearRefreshAt: cfg.DB.KeptNearRefreshAt,
 		PlacesMaxEntries: cfg.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(cfg.DB.KeptPlacesMaxBytes), PlacesFor: cfg.DB.KeptPlacesFor,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}

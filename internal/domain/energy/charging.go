@@ -170,6 +170,15 @@ type ChargePoint struct {
 	FurtherFee bool
 	// Prices are the point's published prices; nil for none.
 	Prices *Prices
+	// Ranking is its price as an order by price compares it; nil in any other.
+	Ranking *Ranking
+}
+
+// Indexed is whether the question is answered from the index of all charging
+// places (Index) instead of the read around a position: one about a whole town,
+// in an order other than the distance, of one class of points, or by pages.
+func (q Query) Indexed() bool {
+	return q.AGS != "" || q.Sort != "" && q.Sort != SortDistance || q.Class != "" || q.Paged
 }
 
 // Site is a charging site near the asked position.
@@ -187,6 +196,9 @@ type Site struct {
 	// Slug is the page slug of its place (the record the platform's charging
 	// page of its source and coordinate stands for); nil when none is assigned.
 	Slug *string
+	// Best is the lowest price of its points an order by price compares; nil
+	// when it compares none, and in any other order.
+	Best *BestPrice
 	// Bay is the tally of the on-street EV bays beside it whose sensors
 	// report; nil when none is near or none was read.
 	Bay *Bay
@@ -214,6 +226,12 @@ type SourceEnded struct {
 // its source last published (lastBody, by source), and yields endedYieldM
 // in the order, which stays by distance otherwise.
 func EndSources(sites []Site, ended map[string]bool, lastBody map[string]time.Time) {
+	MarkEnded(sites, ended, lastBody)
+	slices.SortStableFunc(sites, func(a, b Site) int { return a.rankM() - b.rankM() })
+}
+
+// MarkEnded is EndSources for sites in another order, which stays.
+func MarkEnded(sites []Site, ended map[string]bool, lastBody map[string]time.Time) {
 	for i := range sites {
 		s := &sites[i]
 		if !ended[s.Family] {
@@ -228,7 +246,6 @@ func EndSources(sites []Site, ended map[string]bool, lastBody map[string]time.Ti
 			s.Points[k].Availability = nil
 		}
 	}
-	slices.SortStableFunc(sites, func(a, b Site) int { return a.rankM() - b.rankM() })
 }
 
 // rankM is the distance a site is ordered by: an ended source's yields.
@@ -339,6 +356,17 @@ type Query struct {
 	// Filter narrows the points and sites further (the platform's filter).
 	Filter Filter
 	Limit  int
+	// AGS asks for the sites of a whole Gemeinde by its key instead of those
+	// within RadiusM of At.
+	AGS string
+	// Sort is the order (ChargingSorts); empty is by distance. Class keeps the
+	// points of one class (empty: every point); an order by price needs one.
+	Sort  string
+	Class PowerClass
+	// Paged asks for a page of the order by a cursor, Offset is how many of its
+	// sites come before the answer's.
+	Paged  bool
+	Offset int
 	// SiteID, when set, reads that one site by its id instead of the sites
 	// within the radius of At (the site's own page).
 	SiteID string

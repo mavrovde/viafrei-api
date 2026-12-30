@@ -113,12 +113,12 @@ func (s *Service) ChargingPlaces(ctx context.Context, key access.Record, q Place
 	return a, nil
 }
 
-// endedSources marks the sites whose source its publisher ended and that
-// still answer in its grace window (energy.EndSources), as the platform's
+// endedSources marks, with mark (energy.EndSources or MarkEnded), the sites
+// whose source its publisher ended and that still answer in its grace window, as the platform's
 // charging card does: their sources' register rows are read, and when one
 // ended, the day each last published. Nothing is read without a site or
 // without the place-grouped read wired.
-func (s *Service) endedSources(ctx context.Context, sites []energy.Site, now time.Time) error {
+func (s *Service) endedSources(ctx context.Context, sites []energy.Site, now time.Time, mark func([]energy.Site, map[string]bool, map[string]time.Time)) error {
 	repo := s.repos.ChargingPlaces
 	if repo == nil || len(sites) == 0 {
 		return nil
@@ -140,7 +140,7 @@ func (s *Service) endedSources(ctx context.Context, sites []energy.Site, now tim
 	if err != nil {
 		return err
 	}
-	energy.EndSources(sites, ended, last)
+	mark(sites, ended, last)
 	return nil
 }
 

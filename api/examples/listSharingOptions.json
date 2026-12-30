@@ -53,7 +53,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.nextbike.de",
-          "sourceUrl": "https://www.nextbike.de"
+          "sourceUrl": "https://www.nextbike.de",
+          "creditPlacement": null
         }
       ],
       "notes": {

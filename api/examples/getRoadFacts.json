@@ -174,7 +174,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "bkg_gvisys",
@@ -186,7 +187,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
         },
         {
           "family": "roadworks_bayern",
@@ -198,7 +200,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://roadworks-bayern.example/terms",
-          "sourceUrl": "https://roadworks-bayern.example/terms"
+          "sourceUrl": "https://roadworks-bayern.example/terms",
+          "creditPlacement": null
         },
         {
           "family": "tankerkoenig_gamma",
@@ -210,7 +213,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "creditPlacement": null
         }
       ],
       "notes": {

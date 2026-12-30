@@ -49,6 +49,11 @@ const (
 	UnitsAsPublished = "published"
 	UnitsByNumber    = "number"
 
+	// CreditAtData is a credit that stands in view at the data it is for. It is
+	// the one placement there is: a fact can only tighten where a credit may
+	// stand, never loosen it.
+	CreditAtData = "at_data"
+
 	ScopeNational = "national"
 	ScopeLand     = "land"
 	ScopeCity     = "city"
@@ -197,6 +202,10 @@ type Facts struct {
 	// three of its cadences.
 	ReadingStaleS int
 	LiveCaveat    bool
+	// CreditPlacement is where the source's credit stands when its terms say
+	// so (CreditAtData), CreditPlacementBasis the words they say it in; both
+	// empty where nothing is stated.
+	CreditPlacement, CreditPlacementBasis string
 	// DatabaseName is the name of the source's database, which its licence asks
 	// to be named beside the rows (ODbL); empty for one that asks none.
 	DatabaseName string
@@ -390,6 +399,8 @@ func Read(source string, object []byte) (Facts, []string) {
 	restrict(r, "live_caveat", &f.LiveCaveat, true, nil)
 	take(r, "database_name", &f.DatabaseName, "", text)
 	take(r, "withholds_confidential", &f.WithholdsConfidential, false, nil)
+	restrict(r, "credit_placement", &f.CreditPlacement, CreditAtData, oneOf(CreditAtData))
+	take(r, "credit_placement_basis", &f.CreditPlacementBasis, "", text)
 	restrict(r, "list_kind", &f.ListKind, ListYearlyStatistic, oneOf(ListCurrent, ListYearlyStatistic, ListCheckLog, ListAnnouncement))
 	take(r, "publisher_name", &f.PublisherName, "", text)
 	take(r, "motorway_operator", &f.MotorwayOperator, false, nil)

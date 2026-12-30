@@ -174,7 +174,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16",
-          "sourceUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16"
+          "sourceUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16",
+          "creditPlacement": null
         },
         {
           "family": "hh_verkehrszaehlstellen",
@@ -186,7 +187,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
-          "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+          "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+          "creditPlacement": null
         },
         {
           "family": "hh_verkehrszaehlung",
@@ -198,7 +200,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
-          "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+          "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+          "creditPlacement": null
         }
       ],
       "notes": {

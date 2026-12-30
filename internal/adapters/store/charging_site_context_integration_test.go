@@ -18,7 +18,7 @@ var siteContextAt = geo.Point{Lat: 46.0, Lon: 3.0}
 
 // siteContextSeed are the places a page at siteContextAt names or does not:
 // six open keyed Gemeinden at growing distances (one without a slug, the
-// sixth past the five weighed), one past 20 km, a closed one and a GeoNames
+// sixth weighed like the others), one past 20 km, a closed one and a GeoNames
 // city nearer than all; and the junctions of a motorway: the nearest named
 // one 1.1 km off, a farther one, and nearer still a point that is no
 // junction, an unnamed junction and a junction of a federal road.
@@ -59,8 +59,8 @@ func TestAChargingSitesPageReadsItsTownCandidatesAndNearestJunction(t *testing.T
 		}
 		got = append(got, fmt.Sprintf("%s/%s/%s/%.0f", c.AGS, c.Name, slug, c.DistanceM/100))
 	}
-	// Nearest first, the five weighed; distances in hundreds of metres.
-	if want := []string{"99200001/Ctx Stadt/ctx-stadt/8", "99200002/Ctx Dorf/-/15", "99200003/Ctx Drei/-/23", "99200004/Ctx Vier/-/31", "99200005/Ctx Fuenf/-/39"}; !slices.Equal(got, want) {
+	// Nearest first, every one within 20 km; distances in hundreds of metres.
+	if want := []string{"99200001/Ctx Stadt/ctx-stadt/8", "99200002/Ctx Dorf/-/15", "99200003/Ctx Drei/-/23", "99200004/Ctx Vier/-/31", "99200005/Ctx Fuenf/-/39", "99200006/Ctx Sechs/-/46"}; !slices.Equal(got, want) {
 		t.Errorf("towns %v", got)
 	}
 	// The town the page names among them (energy.TownOf).
@@ -75,7 +75,7 @@ func TestAChargingSitesPageReadsItsTownCandidatesAndNearestJunction(t *testing.T
 	if towns, exit, err := st.ChargingSiteContext(bounded(t), siteContextAt, nil, lcl); err != nil || len(towns) != 0 || exit == nil {
 		t.Errorf("no gazetteer: %v %+v %v", towns, exit, err)
 	}
-	if towns, exit, err := st.ChargingSiteContext(bounded(t), siteContextAt, gaz, []string{"osm"}); err != nil || len(towns) != 5 || exit != nil {
+	if towns, exit, err := st.ChargingSiteContext(bounded(t), siteContextAt, gaz, []string{"osm"}); err != nil || len(towns) != 6 || exit != nil {
 		t.Errorf("no list: %v %+v %v", towns, exit, err)
 	}
 	// Past 3 km no junction, past 20 km no town.

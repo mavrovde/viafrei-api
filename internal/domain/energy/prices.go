@@ -66,7 +66,9 @@ func (a Amount) Gross() (float64, PriceBasis) {
 type Prices struct {
 	PerKwh, PerMinute, PerSession *Amount
 	Fees                          []TimeFee
-	UpdatedAt                     *time.Time
+	// FeesUnread is set when a fee above zero could not be read (feeOf).
+	FeesUnread bool
+	UpdatedAt  *time.Time
 }
 
 // FeeStart is what the minutes of a fee count from.
@@ -201,9 +203,11 @@ func PricesOf(p *PublishedPrices) *Prices {
 	}
 	out := Prices{PerKwh: of(p.PerKwh), PerMinute: of(p.PerMinute), PerSession: of(p.PerSession), UpdatedAt: p.UpdatedAt}
 	for _, raw := range p.Fees {
-		if f, ok := feeOf(raw, currency); ok {
+		f, ok := feeOf(raw, currency)
+		if ok {
 			out.Fees = append(out.Fees, f)
 		}
+		out.FeesUnread = out.FeesUnread || !ok && !freeOfFee(raw)
 	}
 	if out.PerKwh == nil && out.PerMinute == nil && out.PerSession == nil && out.Fees == nil {
 		return nil
@@ -234,6 +238,14 @@ func feeOf(raw json.RawMessage, currency string) (TimeFee, bool) {
 		}
 	}
 	return f, true
+}
+
+// freeOfFee is whether a fee by time is stated and is none: one of zero.
+func freeOfFee(raw json.RawMessage) bool {
+	var p struct {
+		Value *float64 `json:"value"`
+	}
+	return json.Unmarshal(raw, &p) == nil && p.Value != nil && *p.Value <= 0
 }
 
 // feeStart is what a sentence says the minutes count from; not stated when it

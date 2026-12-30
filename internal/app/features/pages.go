@@ -92,7 +92,14 @@ func (s *Service) CataloguePage(ctx context.Context, key access.Record, q catalo
 		credit = transit.StationRecordCredits
 	}
 	return listedCredited(ctx, s, key, answering, "", true, credit, func(permitted []string) (catalogue.Page, []string, error) {
+		if q.Kind == catalogue.Charging && (q.MinKw > 0 || q.MinPoints > 0) {
+			p, err := s.strongSites(ctx, q, permitted)
+			return p, p.Families, err
+		}
 		p, err := s.repos.Pages.Catalogue(ctx, q, permitted, s.now())
+		if err == nil && q.Kind == catalogue.Places {
+			err = s.countEnergy(ctx, key, &p)
+		}
 		if credit != nil {
 			for i := range p.Items {
 				if f := p.Items[i].Family; f != nil {

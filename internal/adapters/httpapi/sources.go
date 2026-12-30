@@ -30,19 +30,21 @@ type SourceRow struct {
 	StaleAfterS     *int64     `json:"staleAfterS,omitempty" doc:"Its design threshold; absent for a source with no fixed interval."`
 	Status          string     `json:"status" enum:"green,red,grey" doc:"green: inside its freshness window (or no fixed interval and some data); red: stale; grey: never known current."`
 
-	Shown          bool              `json:"shown" doc:"True when the source's data is answered to this key (after its terms are accepted, where conditions holds accept_terms). False for a source that is only listed: its licence does not allow its data to be answered here."`
-	SourceName     *string           `json:"sourceName" nullable:"true" doc:"The name of the source, as its registration gives it; null when none is recorded."`
-	PublisherName  *string           `json:"publisherName" nullable:"true" doc:"The publisher's name alone, as the source's registration gives it; null when none is recorded: the attribution then names it. (publisher is the register's longer title.)"`
-	DatabaseName   *string           `json:"databaseName" nullable:"true" doc:"The name of the database, where the licence asks for it to be named; null otherwise."`
-	LicenceTextURL *string           `json:"licenceTextUrl" nullable:"true" doc:"Where the text of the licence can be read. Null when the licence has no text of its own: do not present licenceUrl as one, licenceUrlKind says what it leads to."`
-	LicenceURLKind *string           `json:"licenceUrlKind" nullable:"true" enum:"licence_text,statute,source_terms,provider_page,rights_class" doc:"What licenceUrl leads to: the licence's text, a statute, the source's own terms, a page of the provider, or the description of a class of use of the access point; null when not recorded."`
-	ChangesNote    *string           `json:"changesNote" nullable:"true" doc:"The statement that the data was changed, apart from the attribution (which may hold it as well); null when none is recorded."`
-	Conditions     []SourceCondition `json:"conditions" doc:"What the licence or the publisher asks beyond the attribution; empty when nothing is recorded."`
-	ExportURL      *string           `json:"exportUrl" nullable:"true" doc:"Where the share-alike version of the data is offered; null for a source without that duty."`
-	TermsCheckedAt *string           `json:"termsCheckedAt" nullable:"true" format:"date" doc:"The day the source's terms were last read; null when not recorded."`
-	CreditParts    []CreditPart      `json:"creditParts" doc:"Further sources a row of this source may also be credited to, such as the register of location codes that places it or the publisher it relays; an answer's meta.attribution names those it used. Empty when none."`
-	Usage          SourceUsage       `json:"usage" doc:"What the source's rows are, so that a client can word and order them without knowing the source by name."`
-	SummaryText    *string           `json:"summaryText" nullable:"true" doc:"The attribution to use instead where the source's texts are shown summarised or translated; null when none is recorded: attribution then applies."`
+	Shown                bool              `json:"shown" doc:"True when the source's data is answered to this key (after its terms are accepted, where conditions holds accept_terms). False for a source that is only listed: its licence does not allow its data to be answered here."`
+	SourceName           *string           `json:"sourceName" nullable:"true" doc:"The name of the source, as its registration gives it; null when none is recorded."`
+	PublisherName        *string           `json:"publisherName" nullable:"true" doc:"The publisher's name alone, as the source's registration gives it; null when none is recorded: the attribution then names it. (publisher is the register's longer title.)"`
+	DatabaseName         *string           `json:"databaseName" nullable:"true" doc:"The name of the database, where the licence asks for it to be named; null otherwise."`
+	CreditPlacement      *string           `json:"creditPlacement" nullable:"true" enum:"at_data" doc:"As meta.attribution[].creditPlacement."`
+	CreditPlacementBasis *string           `json:"creditPlacementBasis" nullable:"true" doc:"The words of the source's terms creditPlacement rests on; null when none are recorded."`
+	LicenceTextURL       *string           `json:"licenceTextUrl" nullable:"true" doc:"Where the text of the licence can be read. Null when the licence has no text of its own: do not present licenceUrl as one, licenceUrlKind says what it leads to."`
+	LicenceURLKind       *string           `json:"licenceUrlKind" nullable:"true" enum:"licence_text,statute,source_terms,provider_page,rights_class" doc:"What licenceUrl leads to: the licence's text, a statute, the source's own terms, a page of the provider, or the description of a class of use of the access point; null when not recorded."`
+	ChangesNote          *string           `json:"changesNote" nullable:"true" doc:"The statement that the data was changed, apart from the attribution (which may hold it as well); null when none is recorded."`
+	Conditions           []SourceCondition `json:"conditions" doc:"What the licence or the publisher asks beyond the attribution; empty when nothing is recorded."`
+	ExportURL            *string           `json:"exportUrl" nullable:"true" doc:"Where the share-alike version of the data is offered; null for a source without that duty."`
+	TermsCheckedAt       *string           `json:"termsCheckedAt" nullable:"true" format:"date" doc:"The day the source's terms were last read; null when not recorded."`
+	CreditParts          []CreditPart      `json:"creditParts" doc:"Further sources a row of this source may also be credited to, such as the register of location codes that places it or the publisher it relays; an answer's meta.attribution names those it used. Empty when none."`
+	Usage                SourceUsage       `json:"usage" doc:"What the source's rows are, so that a client can word and order them without knowing the source by name."`
+	SummaryText          *string           `json:"summaryText" nullable:"true" doc:"The attribution to use instead where the source's texts are shown summarised or translated; null when none is recorded: attribution then applies."`
 }
 
 // SourceUsage is what a source's rows are.
@@ -117,6 +119,8 @@ func conditionsOf(v features.ListedSource) []SourceCondition {
 // legal fills what is held of v's terms into r.
 func (r *SourceRow) legal(v features.ListedSource) {
 	r.Shown, r.SourceName, r.PublisherName, r.DatabaseName = v.Shown, v.Legal.SourceName, v.Legal.PublisherName, optional(v.DatabaseName)
+	how := answers.Of(v.Source.Family)
+	r.CreditPlacement, r.CreditPlacementBasis = optional(how.CreditPlacement), optional(how.CreditPlacementBasis)
 	r.LicenceTextURL, r.LicenceURLKind, r.ChangesNote = v.Legal.TextURL, v.Legal.URLKind, v.Legal.ChangesNote
 	r.Conditions, r.CreditParts, r.Usage = conditionsOf(v), []CreditPart{}, usageOf(v)
 	if r.PublisherName == nil {

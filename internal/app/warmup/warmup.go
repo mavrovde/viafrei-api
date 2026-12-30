@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	nowtiles "github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -122,6 +123,10 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 	// are not computed yet at the start.
 	if _, _, err = site.CataloguePage(ctx, key, catalogue.Query{Kind: catalogue.Roads, Limit: 1}); !errors.Is(err, catalogue.ErrNotComputed) {
 		asked("catalogue_roads", err)
+	}
+	// The large and fast charging sites: one page registers the energy index.
+	if _, _, err = site.CataloguePage(ctx, key, catalogue.Query{Kind: catalogue.Charging, Limit: 1, MinKw: 1}); !errors.Is(err, energy.ErrIndexNotComputed) {
+		asked("catalogue_charging", err)
 	}
 	// The motorway catalogue every Land page reads (#402): its question
 	// registers the list, and the lamps of the roads it names.

@@ -260,6 +260,9 @@ var Default = Rules{
 		{"data.chargePoints[*].current", "", "getChargingSite", "the MCP capability states no current per point"},
 		{"meta.freshness", "", "", "API-only: the per-family freshness block of the read contract (ENV-003)"},
 		{"meta.attribution[*].sourceUrl", "", "", sourceURLReason},
+		{"meta.attribution[*].creditPlacement", "", "", placementReason},
+		{"data[*].creditPlacement", "", "listSources", placementReason},
+		{"data[*].creditPlacementBasis", "", "listSources", placementReason},
 		{"data[*].sourceUrl", "", "listSources", sourceURLReason},
 		{"meta.warnings", "", "", "API-only: the warnings follow from API keys and licence classes, which the MCP capability has not got"},
 		{"meta.page.hasMore", "min_kw", "", "the MCP capability states no count of the sites a power filter keeps, so it cannot say whether there are more"},
@@ -382,6 +385,7 @@ var Default = Rules{
 		{"data.situations[*].blocked", "", "listRoadConditions", unprojectedReason},
 		{"data.situations[*].blocked", "", "listStateRoadConditions", unprojectedReason},
 		{"meta.page.nextCursor", "", "listRoadConditions", roadsCursorReason},
+		{"meta.page.nextCursor", "", "listChargingOptions", chargingCursorReason},
 		{"meta.page.nextCursor", "", "listStateRoadConditions", roadsCursorReason},
 		{"data[*].slug", "", "listStations", siteFieldsReason},
 		{"data.station.slug", "", "listStationDepartures", siteFieldsReason},
@@ -466,6 +470,10 @@ const familyCountsReason = "API-only until the platform's fold is in the read co
 const lampAccountReason = "API-only: the /v1 contract states every reason of the lamp with its count and the sight of every group read; the platform's road status names one reason and no sight"
 
 // sourceURLReason is why the source page of a credit is not compared yet.
+const placementReason = "API-only: where a credit has to stand comes from the source's own facts in the register, which the MCP capability does not state"
+
+const chargingCursorReason = "API-only: the pages of a list of charging sites (cursor); the MCP capability states one list"
+
 const sourceURLReason = "Not compared until a bundle the MCP side produced carries it: the credit's source page (the register's page for the family) is new in the /v1 contract, and no bundle recorded so far holds that fact; remove this exclusion with the first bundle that does"
 
 // lineCheckReason is why the timetable's word on a line asked is not

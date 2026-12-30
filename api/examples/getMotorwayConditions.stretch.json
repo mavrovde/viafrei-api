@@ -195,7 +195,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://eta.example/terms/dwd_eta",
-          "sourceUrl": "https://eta.example/terms/dwd_eta"
+          "sourceUrl": "https://eta.example/terms/dwd_eta",
+          "creditPlacement": null
         },
         {
           "family": "roads_alpha",
@@ -207,7 +208,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/roads_alpha",
-          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+          "sourceUrl": "https://alpha.example/terms/roads_alpha",
+          "creditPlacement": null
         }
       ],
       "notes": {

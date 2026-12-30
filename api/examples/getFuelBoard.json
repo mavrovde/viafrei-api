@@ -440,8 +440,12 @@
               "street": null,
               "houseNo": null,
               "postcode": null,
-              "city": null,
-              "town": null,
+              "city": "Ditmoau",
+              "town": {
+                "ags": "08002003",
+                "name": "Ditmoau",
+                "slug": null
+              },
               "prices": {
                 "e5": "1.662",
                 "e10": "2.034",
@@ -864,7 +868,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
         },
         {
           "family": "tankerkoenig_gamma",
@@ -876,7 +881,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "creditPlacement": null
         }
       ]
     },

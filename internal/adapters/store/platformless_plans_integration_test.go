@@ -286,6 +286,38 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	"api_roads_messages":        casesOf(`select f.f, 15000.0::float8, v.p from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f, (values ('^\s*B'), ('^\s*L'), ('^\s*S'), ('^X')) v(p)`),
 	"api_road_facts_messages":   casesOf(`select f.f, 15000.0::float8, v.k, 800.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f, (values ('L9803'), ('L9804'), ('B9899')) v(k)`),
 	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
+	// the energy index: whole reads without an argument but the instant, and
+	// what is read of the sites and stations chosen from it
+	"api_index_towns":           casesOf(`select`),
+	"api_index_charging_pages":  casesOf(`select`),
+	"api_index_charging_sites":  casesOf(`select`),
+	"api_index_charging_points": casesOf(`select now() union all select now() + interval '1 year'`),
+	"api_index_fuel_stations":   casesOf(`select`),
+	"api_index_families":        casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
+	"api_charging_of": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		var ids []string
+		if err := c.QueryRow(ctx, `select array_agg(source_feed || ':' || site_id order by 1) from (select source_feed, site_id from public.charging_sites
+  where deleted_at is null order by 1, 2 limit 30) s`).Scan(&ids); err != nil {
+			t.Fatal(err)
+		}
+		fams, ccs, now := platformlessFamilyList(t, ctx, c), "ccs2", time.Now()
+		public := []string{"public"}
+		var out [][]any
+		for _, v := range []struct {
+			fams      []string
+			minKw     float64
+			connector *string
+			maxKw     float64
+			terms     []string
+			ids       []string
+			slugs     bool
+		}{{fams, 0, nil, 0, nil, ids, true}, {fams, 50, &ccs, 0, nil, ids, false}, {fams, 0, nil, 50, []string{"open247"}, ids, false}, {[]string{}, 0, nil, 0, nil, ids, true}, {fams, 0, nil, 0, nil, []string{"no:site"}, true}} {
+			out = append(out, []any{52.52, 13.405, v.fams, 0.0, public, v.minKw, len(v.ids) + 1, now, v.connector, v.maxKw, nil, false, v.terms, v.ids, v.slugs, nil})
+		}
+		return out
+	},
+	"api_fuel_of": casesOf(`select 13.405::float8, 52.52::float8, i.i, f.f, 50 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (select array_agg(id order by id) i from (select id from public.fuel_stations where deleted_at is null order by id limit 30) s union all select '{none}'::text[]) i`),
 	"api_charging_site_towns": casesOf(`select v.lon, v.lat, f.f, 20000.0::float8, 5 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (select st_x(g.geom::geometry) + 0.01 lon, st_y(g.geom::geometry) lat from public.gazetteer_places g
     where g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.geom is not null order by g.admin_code limit 2) v`),
@@ -806,15 +838,16 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_charging_corridor": platformlessCopy(corridorSeed...),
 	// The A95 junctions and car parks TestCarParksAlongReadsTheNearestAtEachJunction plants.
 	// The A94 line and stations TestMotorwayFuelReadsAsThePlatformReads plants.
-	"api_motorway_fuel":       platformlessCopy(motorwayFuelSeed...),
-	"api_roads_lasting":       platformlessCopy(lastingSeed()...),
-	"api_road_facts_points":   platformlessCopy(lastingSeed()...),
-	"api_road_facts_objects":  platformlessCopy(lastingSeed()...),
-	"api_road_facts_kinds":    platformlessCopy(lastingSeed()...),
-	"api_roads_messages":      platformlessCopy(lastingSeed()...),
-	"api_road_facts_messages": platformlessCopy(lastingSeed()...),
-	"api_road_page":           platformlessCopy(roadPageSeed()...),
-	"api_motorway_car_parks":  platformlessCopy(carParksSeed...),
+	"api_motorway_fuel":        platformlessCopy(motorwayFuelSeed...),
+	"api_index_charging_pages": platformlessCopy(indexSeed()...),
+	"api_roads_lasting":        platformlessCopy(lastingSeed()...),
+	"api_road_facts_points":    platformlessCopy(lastingSeed()...),
+	"api_road_facts_objects":   platformlessCopy(lastingSeed()...),
+	"api_road_facts_kinds":     platformlessCopy(lastingSeed()...),
+	"api_roads_messages":       platformlessCopy(lastingSeed()...),
+	"api_road_facts_messages":  platformlessCopy(lastingSeed()...),
+	"api_road_page":            platformlessCopy(roadPageSeed()...),
+	"api_motorway_car_parks":   platformlessCopy(carParksSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),
 	"api_speed_osm_along":       platformlessCopy(speedAlongSeed...),

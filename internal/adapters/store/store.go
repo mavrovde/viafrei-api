@@ -31,6 +31,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -139,6 +140,9 @@ type Store struct {
 	// lastingLeast is how many percent of the roads held a read must give to
 	// replace them (lastingRead).
 	lastingLeast int
+	// indexKept keeps every charging place and filling station with its town
+	// (WithIndexKeeper); nil when off.
+	indexKept *kept[keptValue[*energy.Index]]
 	// motorwaysKept, lampsKept and alertsKept keep the motorway catalogue,
 	// its lamps and the Länder's service alerts off the request path (#402).
 	motorwaysKept *kept[keptValue[motorwayList]]
@@ -458,6 +462,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 			Fuel:      roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},
 			PerAnchor: cfg.Fuel.MotorwayPerAnchor,
 			FuelNear:  cfg.Fuel.NearMax,
+			Compare: energy.Comparison{Kwh: float64(cfg.Charging.CompareKwh), VATPercent: cfg.Charging.CompareVATPercent, MaxAge: cfg.Charging.CompareMaxAge,
+				ACKw: float64(cfg.Charging.CompareACKw), DCKw: float64(cfg.Charging.CompareDCKw)},
 			Related: roads.RelatedReach{BranchM: float64(cfg.Roads.RelatedBranchM), LeavesM: float64(cfg.Roads.RelatedLeavesM),
 				LeavesAlongM: float64(cfg.Roads.RelatedLeavesAlongM), BridgeM: float64(cfg.Roads.RelatedBridgeM)},
 			Lasting: catalogue.LastingRule{Junctions: cfg.Roads.LastingJunctions, Towns: cfg.Roads.LastingTowns,
@@ -484,6 +490,7 @@ type Reach struct {
 	Fuel      roads.FuelReach
 	PerAnchor int
 	FuelNear  int
+	Compare   energy.Comparison
 	Related   roads.RelatedReach
 	Lasting   catalogue.LastingRule
 }

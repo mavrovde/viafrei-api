@@ -58,7 +58,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/roads_alpha",
-          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+          "sourceUrl": "https://alpha.example/terms/roads_alpha",
+          "creditPlacement": null
         }
       ],
       "notes": {

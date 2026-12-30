@@ -56,7 +56,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/delfi_sa_alpha",
-          "sourceUrl": "https://alpha.example/terms/delfi_sa_alpha"
+          "sourceUrl": "https://alpha.example/terms/delfi_sa_alpha",
+          "creditPlacement": null
         }
       ],
       "notes": {

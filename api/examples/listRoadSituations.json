@@ -141,7 +141,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
         },
         {
           "family": "roadworks_bayern",
@@ -153,7 +154,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://roadworks-bayern.example/terms",
-          "sourceUrl": "https://roadworks-bayern.example/terms"
+          "sourceUrl": "https://roadworks-bayern.example/terms",
+          "creditPlacement": null
         }
       ],
       "notes": {

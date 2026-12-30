@@ -171,6 +171,7 @@ var restricting = map[string]func(f answers.Facts) bool{
 	"relayed":             func(f answers.Facts) bool { return f.NeverTranslate && f.Relayed == nil },
 	"units":               func(f answers.Facts) bool { return f.Units == answers.UnitsByNumber },
 	"no_map":              func(f answers.Facts) bool { return f.NoMap },
+	"credit_placement":    func(f answers.Facts) bool { return f.CreditPlacement == answers.CreditAtData },
 }
 
 // TestAWrongFieldIsNamedAndRestricts walks every field: a value of another
@@ -186,7 +187,7 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 		"parties":       {`{"owner": "x"}`, `{"client": ""}`, `[]`},
 		"works":         {`{"colour": "x"}`, `{"length_m": ""}`, `[]`},
 		"parking_twins": {`[{"source": "x"}]`, `[{"within_m": 5}]`, `[{"source": "x", "within_m": 5, "same_name_within_m": -1}]`}, "yields_within_m": {`-1`, `"3"`}, "reading_max_age_s": {`0`, `"3"`}, "reading_unchanged_max_s": {`0`, `"3"`, `172801`, `9000000000000`}, "reading_stale_s": {`0`, `"3"`, `3601`},
-		"live_caveat": {`"x"`}, "database_name": {`""`, `4`}, "withholds_confidential": {`"x"`, `1`}, "list_kind": {`"weekly"`},
+		"live_caveat": {`"x"`}, "database_name": {`""`, `4`}, "withholds_confidential": {`"x"`, `1`}, "credit_placement": {`"anywhere"`, `""`, `1`}, "credit_placement_basis": {`""`, `1`}, "list_kind": {`"weekly"`},
 		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "licence_covers_relayed": {`1`, `"yes"`}, "name_is_key": {`1`}, "statement": {`"x"`, `{"text": " "}`, `{"area": "09"}`, `{"text": "x", "area": "17"}`, `{"text": "x", "area": "0916"}`}, "no_such_field": {`1`},
 	} {
 		for _, v := range values {

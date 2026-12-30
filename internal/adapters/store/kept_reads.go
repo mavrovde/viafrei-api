@@ -90,6 +90,9 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	if s.lastingKept != nil {
 		wg.Go(func() { s.lastingKept.keep(ctx, tick) })
 	}
+	if s.indexKept != nil {
+		wg.Go(func() { s.indexKept.keep(ctx, tick) })
+	}
 	if s.rulingsKept != nil {
 		wg.Go(func() { s.rulingsKept.keep(ctx, tick) })
 	}
@@ -143,7 +146,10 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 	if s.sweepsKept != nil {
 		keepers = append(keepers, keeper{s.sweepsKept.name, s.sweepsKept.warm}, keeper{s.alertNamesKept.name, s.alertNamesKept.warm})
 	}
-	// The lasting roads last: the longest reads of the lap.
+	// The energy index and the lasting roads last: the longest reads of the lap.
+	if s.indexKept != nil {
+		keepers = append(keepers, keeper{s.indexKept.name, s.indexKept.warm})
+	}
 	if s.lastingKept != nil {
 		keepers = append(keepers, keeper{s.lastingKept.name, s.lastingKept.warm})
 	}

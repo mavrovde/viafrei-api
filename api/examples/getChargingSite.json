@@ -152,7 +152,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/charge_alpha",
-          "sourceUrl": "https://alpha.example/terms/charge_alpha"
+          "sourceUrl": "https://alpha.example/terms/charge_alpha",
+          "creditPlacement": null
         }
       ],
       "notes": {

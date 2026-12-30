@@ -145,7 +145,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://verkehr.autobahn.de",
-          "sourceUrl": "https://verkehr.autobahn.de"
+          "sourceUrl": "https://verkehr.autobahn.de",
+          "creditPlacement": null
         },
         {
           "family": "bkg_gvisys",
@@ -157,7 +158,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
         },
         {
           "family": "destatis_gv_laender",
@@ -169,7 +171,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html",
-          "sourceUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html"
+          "sourceUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html",
+          "creditPlacement": null
         }
       ],
       "notes": {

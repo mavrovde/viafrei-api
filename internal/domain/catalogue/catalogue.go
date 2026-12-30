@@ -61,6 +61,9 @@ type Entry struct {
 	// Permanent says whether a road page holds something lasting, whatever
 	// its situations; nil when it is not told, and for every other kind.
 	Permanent *bool
+	// ChargingSites and FuelStations count the charging places and filling
+	// stations of a Gemeinde; nil when not known, and for every other kind.
+	ChargingSites, FuelStations *int
 }
 
 // Page is one page of a kind's records, in slug order, with how many there
@@ -86,6 +89,11 @@ type Query struct {
 	// only; 0 keeps every size, a caller not asked passes
 	// PlacesMinPopulation).
 	MinPopulation int
+	// MinKw and MinPoints keep the charging sites with a point of at least that
+	// power or with at least that many points, either of them (charging only);
+	// 0 asks nothing.
+	MinKw     float64
+	MinPoints int
 	// Lasting are the road pages that hold something lasting (roads only),
 	// listed whatever their situations; nil when they are not told.
 	Lasting *[]LastingRoad

@@ -278,7 +278,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/charge_alpha",
-          "sourceUrl": "https://alpha.example/terms/charge_alpha"
+          "sourceUrl": "https://alpha.example/terms/charge_alpha",
+          "creditPlacement": null
         },
         {
           "family": "dwd_alpha",
@@ -290,7 +291,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/dwd_alpha",
-          "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+          "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+          "creditPlacement": null
         },
         {
           "family": "openstation_siri_fm",
@@ -302,7 +304,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/openstation_siri_fm",
-          "sourceUrl": "https://alpha.example/terms/openstation_siri_fm"
+          "sourceUrl": "https://alpha.example/terms/openstation_siri_fm",
+          "creditPlacement": null
         },
         {
           "family": "park_alpha",
@@ -314,7 +317,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/park_alpha",
-          "sourceUrl": "https://alpha.example/terms/park_alpha"
+          "sourceUrl": "https://alpha.example/terms/park_alpha",
+          "creditPlacement": null
         },
         {
           "family": "roads_alpha",
@@ -326,7 +330,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/roads_alpha",
-          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+          "sourceUrl": "https://alpha.example/terms/roads_alpha",
+          "creditPlacement": null
         },
         {
           "family": "tankerkoenig_gamma",
@@ -338,7 +343,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "creditPlacement": null
         }
       ],
       "notes": {

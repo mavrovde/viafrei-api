@@ -69,7 +69,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://developers.deutschebahn.com",
-          "sourceUrl": "https://developers.deutschebahn.com"
+          "sourceUrl": "https://developers.deutschebahn.com",
+          "creditPlacement": null
         }
       ],
       "notes": {

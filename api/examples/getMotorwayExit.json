@@ -123,7 +123,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://verkehr.autobahn.de",
-          "sourceUrl": "https://verkehr.autobahn.de"
+          "sourceUrl": "https://verkehr.autobahn.de",
+          "creditPlacement": null
         },
         {
           "family": "bast_lcl",
@@ -135,7 +136,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         }
       ],
       "notes": {

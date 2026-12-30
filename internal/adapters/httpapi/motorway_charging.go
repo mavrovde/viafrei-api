@@ -67,6 +67,7 @@ type MotorwayChargingSite struct {
 	LastPublishedAt *time.Time           `json:"lastPublishedAt" nullable:"true" format:"date-time" doc:"With sourceEnded: when its source last published (UTC); null otherwise or when unknown."`
 	SourceFamily    string               `json:"sourceFamily" doc:"The source family of the site; its attribution is in meta.attribution."`
 	AlsoFamilies    []string             `json:"alsoFamilies" doc:"The other families the site credits: the master sources whose copy of one of its points its own stands for, and the status sources whose reports decided a state; their attribution is in meta.attribution."`
+	Slug            *string              `json:"slug" nullable:"true" doc:"The slug of the site's charging page, the page of its place, as listChargingOptions states it: getChargingSite takes it as chargingId. null when none is assigned, and for a site whose source ended."`
 	Junction        *MotorwayJunction    `json:"junction" doc:"The junction nearest the site within 15 km, where the platform's page places it; null when none is, or the key may not read the junctions' register."`
 }
 
@@ -95,6 +96,9 @@ func motorwayChargingSite(v features.MotorwayChargingSite) MotorwayChargingSite 
 	out := MotorwayChargingSite{SiteID: r.SiteID, Name: r.Name, Operator: r.Operator, Address: addressOf(r), Location: position(r.Location),
 		DistanceM: int(math.Round(r.DistanceM)), MaxPowerKw: v.MaxPowerKw, Plugs: energy.PlugsOf(r), Status: placeStatus(energy.Place{Members: []energy.Judged{v.Judged}}),
 		SourceEnded: v.Ended, SourceFamily: r.Source, AlsoFamilies: append([]string{}, v.AlsoFamilies...)}
+	if !v.Ended {
+		out.Slug = r.Slug
+	}
 	if n := len(r.Points); n > 0 {
 		out.Points = &n
 	}

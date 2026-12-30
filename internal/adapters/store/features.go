@@ -178,6 +178,21 @@ func termsArray(cond string) string {
 // inRadius is ChargingInRadius's count of q, carried on the same statement
 // (mcp #292); nil when the read listed no site, as no row carried it.
 func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []string, now time.Time) (sites []energy.Site, more bool, next *time.Time, inRadius *int, err error) {
+	return s.chargingRead(ctx, chargingNear, q, q.SiteID, families, now)
+}
+
+// ChargingOf reads the charging sites ids of the given families whole, each with
+// the points q's filters keep, as ChargingNear does: at most q.Limit of them, by
+// distance from q's position. One that is closed since is left out.
+func (s *Store) ChargingOf(ctx context.Context, ids []string, q energy.Query, families []string, now time.Time) ([]energy.Site, *time.Time, error) {
+	q.Filter.OperatorKey, q.Limit = "", len(ids)
+	sites, _, next, _, err := s.chargingRead(ctx, chargingOf, q, ids, families, now)
+	return sites, next, err
+}
+
+// chargingRead runs st, the charging read of which (one site's id, or several)
+// (ChargingNear, ChargingOf).
+func (s *Store) chargingRead(ctx context.Context, st stmt, q energy.Query, which any, families []string, now time.Time) (sites []energy.Site, more bool, next *time.Time, inRadius *int, err error) {
 	var accessCodes []string
 	for _, a := range q.Access.Codes() {
 		accessCodes = append(accessCodes, string(a))
@@ -194,19 +209,19 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 	if len(f.Terms) > 0 {
 		terms = f.Terms
 	}
-	pointFiltered := q.MinKw > 0 || connector != nil || f.MaxKw > 0 || terms != nil
+	pointFiltered := st.Name == chargingNear.Name && (q.MinKw > 0 || connector != nil || f.MaxKw > 0 || terms != nil)
 	type row struct {
 		site  energy.Site
 		point *energy.ChargePoint
 		next  *time.Time
-		total int
+		total *int
 	}
 	rows, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]row, error) {
 		// One statement: the sites (one more than the limit, to tell whether
 		// there are more), then their points. A failed query surfaces through
 		// CollectRows.
-		res, _ := run(ctx, tx, chargingNear, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
-			connector, f.MaxKw, opKey, pointFiltered, terms, q.SiteID, q.PageSlugs, sinceOrNil(q.ClosedSince))
+		res, _ := run(ctx, tx, st, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
+			connector, f.MaxKw, opKey, pointFiltered, terms, which, q.PageSlugs, sinceOrNil(q.ClosedSince))
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (row, error) {
 			var (
 				v                       row
@@ -236,7 +251,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 	})
 	for i, r := range rows {
 		if i == 0 {
-			inRadius = &r.total
+			inRadius = r.total
 		}
 		if len(sites) == 0 || sites[len(sites)-1].ID != r.site.ID {
 			if len(sites) == q.Limit {
@@ -1045,14 +1060,7 @@ func chargingNearRead() stmt {
           select 1 from ` + chargePointRows + ` p
           where p.source_feed = ` + c + `.source_feed and p.raw_site = ` + c + `.origin_key and ` + pointFilter + `))`
 	}
-	q := `
-with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
-pairs as materialized (
-  select r.feed_key status_feed, r.points_from master_feed
-  from charging_feed_register r
-  where r.role <> 'site' and r.points_from is not null
-    and (r.feed_key = any((` + ruledFamilies("$3") + `)::text[])) is true),
-ring as materialized (
+	q := chargingHere + `ring as materialized (
   select c.source_feed, c.origin_key, c.access, c.operator_name, c.geom <-> here.g d
   from ` + chargingSiteRows + ` c, here
   where (c.source_feed in (select unnest(fm.f) from fams fm)) is true
@@ -1084,7 +1092,34 @@ near as (
     and ` + filters("c") + `
   order by c.geom <-> here.g
   fetch first $7 rows with ties)),
-sites as (
+` + chargingListed + `total as (
+  select case when $14::text = '' then (select count(*)::int from ring r)
+         else (select count(*)::int
+               from ` + chargingSiteRows + ` c, here
+               where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+                 and st_dwithin(c.geom, here.g, $4)) end n)
+` + chargingWhole
+	types := []string{"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
+		"timestamptz", "text", "float8", "text", "bool", "text[]", "text", "bool", "timestamptz"}
+	return named("api_charging_near", opaqued(familiesOnce(q), types...), types...)
+}
+
+// The parts chargingNearRead and chargingOfRead are both made of: chargingHere is
+// the position and the status sources of each site source, chargingListed the
+// sites of near that are listed, with the page slug of each place, and
+// chargingWhole reads them whole.
+//
+//nolint:misspell // materialized is the SQL keyword
+var (
+	chargingHere = `
+with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
+pairs as materialized (
+  select r.feed_key status_feed, r.points_from master_feed
+  from charging_feed_register r
+  where r.role <> 'site' and r.points_from is not null
+    and (r.feed_key = any((` + ruledFamilies("$3") + `)::text[])) is true),
+`
+	chargingListed = `sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
          n.street, n.house_number, n.postcode, n.city, n.source_version, n.geom, n.last_reported,
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
@@ -1096,13 +1131,8 @@ pages as materialized (
   from (select distinct on (n.source_ref, n.lat, n.lon) n.source_ref, n.lat, n.lon, n.geom, n.origin_key
         from sites n order by n.source_ref, n.lat, n.lon, n.origin_key) k
   where $15::boolean),
-total as (
-  select case when $14::text = '' then (select count(*)::int from ring r)
-         else (select count(*)::int
-               from ` + chargingSiteRows + ` c, here
-               where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
-                 and st_dwithin(c.geom, here.g, $4)) end n)
-select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
+`
+	chargingWhole = `select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types,
@@ -1112,9 +1142,29 @@ left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
 ` + chargeStatus + `
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
+)
+
+// chargingOfRead is the charging read of the sites $14 (chargingOf), each whole
+// whatever its access or operator, with the points the filters keep: the sites
+// the index (energy.Index) chose, by their ids; $4 and $7 bound nothing it does
+// not hold.
+func chargingOfRead() stmt {
+	q := chargingHere + `near as (
+  select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported,
+         st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
+         round(st_distance(c.geom, here.g))::int dist,
+         c.geom <-> here.g d
+  from unnest($14) w(id)
+  join ` + chargingSiteRows + ` c on c.source_feed = split_part(w.id, ':', 1) and c.origin_key = substr(w.id, length(split_part(w.id, ':', 1)) + 2)
+  cross join here
+  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+    and $4 >= 0 and ($5::text[] is null or c.access = any($5)) and $11::text is null and not $12::boolean and $16::timestamptz is null),
+` + chargingListed + `total as (select null::int n)
+` + chargingWhole
 	types := []string{"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
-		"timestamptz", "text", "float8", "text", "bool", "text[]", "text", "bool", "timestamptz"}
-	return named("api_charging_near", opaqued(familiesOnce(q), types...), types...)
+		"timestamptz", "text", "float8", "text", "bool", "text[]", "text[]", "bool", "timestamptz"}
+	return named("api_charging_of", opaqued(familiesOnce(q), types...), types...)
 }
 
 // chargingSiteRows are the charging sites a read may list: not deleted nor
@@ -1146,13 +1196,16 @@ const furtherFee = `(coalesce(price_per_minute > 0, false) or coalesce(price_per
 const publishedPrices = `jsonb_build_object('perKwh', price_per_kwh, 'perMinute', price_per_minute, 'perSession', price_per_session, 'taxIncluded', price_tax_included,
            'taxRate', price_tax_rate, 'currency', price_currency, 'updatedAt', price_last_updated, 'fees', case when jsonb_typeof(extras -> 'windowed_fees') = 'array' then extras -> 'windowed_fees' end)`
 
+// chargeCurrentKind is the current of a charge point p.
+const chargeCurrentKind = `case when p.current_type ~* '^ac' then 'ac' when p.current_type ~* '^dc' then 'dc' when p.current_type is not null then 'other' end`
+
 // chargePointRows are the charge points a read may list, with the
 // register's terms: not deleted, of a site, not confidential. The point's id
 // is its EVSE id, else its family and key. Its family is its site's, so its
 // source rule is the one the site was read under.
 const chargePointRows = `(
   select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.provider_point_id, p.source_feed, p.site_id raw_site,
-         case when p.current_type ~* '^ac' then 'ac' when p.current_type ~* '^dc' then 'dc' when p.current_type is not null then 'other' end current_kind,
+         ` + chargeCurrentKind + ` current_kind,
          p.max_power_kw::numeric(7,2) power_max_kw, p.connector_types,
          array_remove(array[
            case when p.connector_types && array['iec62196T2COMBO', 'iec62196T2Combo', 'iec62196t2combo', 'combo', 'ccs'] then 'ccs2' end,
@@ -1405,6 +1458,9 @@ func opaqued(sql string, types ...string) string {
 
 // chargingNear is the one charging read (chargingNearRead), built once.
 var chargingNear = chargingNearRead()
+
+// chargingOf is the charging read of named sites (chargingOfRead), built once.
+var chargingOf = chargingOfRead()
 
 // chargingInRadius counts the sites of the families $3 within $4 metres
 // of ($2, $1).

@@ -1081,3 +1081,36 @@ where it was 3.8. Every change it saw before it still sees
 (TestASourceHeldByItsFactsEndsTheAnswersBefore,
 TestTheRegisterFingerprintMovesWithEveryLicenceInput). The plan is the same:
 one pass of `source_facts`, 325 rows on 95 pages.
+
+## The energy index (2026-12-30)
+
+A question about a whole town, or in an order by price or power, is chosen from
+an index of every charging place and filling station, read off the request path
+every half hour (`db.kept_index_*`); what is answered of it is then read by key.
+The five reads of the index have no join: joined, they took more than 5 s under
+the generic plan, so the rows are put together in the process. Measured on
+production, read only, 30 December about 04:20 UTC, one read each but where more
+are named; "rows" are the rows read.
+
+| Statement | Time | Rows | Plan |
+|-|-|-|-|
+| api_index_towns | 98 and 127 ms | 10 956 | the Gemeinden's partial index |
+| api_index_charging_pages | 116 and 122 ms | 85 052 | the newest generation by the key |
+| api_index_charging_sites | 379 and 513 ms | 166 876 | the open sites in the order of the key |
+| api_index_charging_points | 4.6 s | 473 865 | one pass of the table; the inner read is a fence, so what is made of a point's further facts is made once (without it over 5 s) |
+| api_index_fuel_stations | 29 and 61 ms | 13 419 | the open stations in the order of the key |
+
+The reads by key, eight runs each (five custom plans, then the generic one):
+
+| Statement | Asked | First | Others |
+|-|-|-|-|
+| api_charging_of | 20 sites of Berlin | 35 ms | 10-17 ms |
+| api_charging_of | 50 sites of Berlin | 58 ms | 19-43 ms |
+| api_charging_of | 100 sites of Berlin | 80 ms | 33-58 ms |
+| api_fuel_of | 230 stations of Berlin with their prices | 30 ms | 2-6 ms |
+| api_index_families | every charging source | 7.9 ms | 5.1-5.7 ms |
+| api_charging_site_towns | up to 1000 towns within 20 km of Koblenz, in place of 5 | 20 ms | 4-10 ms |
+
+The index of those rows holds 34 MiB as the kept room counts it (37 MiB of
+heap). Made of a copy of them on a laptop, choosing the 3745 places of Berlin by
+price took 0.5 ms and their totals 0.8 ms.

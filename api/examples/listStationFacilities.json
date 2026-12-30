@@ -90,7 +90,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.opendata-oepnv.de",
-          "sourceUrl": "https://www.opendata-oepnv.de"
+          "sourceUrl": "https://www.opendata-oepnv.de",
+          "creditPlacement": null
         },
         {
           "family": "openstation_siri_fm",
@@ -102,7 +103,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/openstation_siri_fm",
-          "sourceUrl": "https://alpha.example/terms/openstation_siri_fm"
+          "sourceUrl": "https://alpha.example/terms/openstation_siri_fm",
+          "creditPlacement": null
         }
       ],
       "notes": {

@@ -204,6 +204,16 @@ func behaviours() map[string]behaviour {
 		"db.kept_roads_least_percent": {"70", func(t *testing.T, c *config.Config) string {
 			return strconv.Itoa(wire.KeptSettings(c).RoadsLeastPercent)
 		}},
+		"db.kept_index_refresh_at":     {"20m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).IndexRefreshAt.String() }},
+		"db.kept_index_stale_for":      {"12h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).IndexStaleFor.String() }},
+		"db.kept_index_timeout":        {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).IndexTimeout.String() }},
+		"charging.compare_kwh":         {"40", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"charging.compare_vat_percent": {"7", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"charging.compare_max_age":     {"720h", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"charging.compare_ac_kw":       {"22", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"charging.compare_dc_kw":       {"100", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"charging.price_block":         {"10", func(t *testing.T, c *config.Config) string { return fmt.Sprint(wire.FeatureSettings(c).PriceBlock) }},
+		"fuel.town_max":                {"600", func(t *testing.T, c *config.Config) string { return fmt.Sprint(wire.FeatureSettings(c).FuelTownMax) }},
 		"db.kept_family_rulings": {"false", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatBool(wire.KeptSettings(c).FamilyRulings)
 		}},

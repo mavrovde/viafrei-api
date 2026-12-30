@@ -170,6 +170,9 @@ func (s *Store) keepers() []roomed {
 	if s.lastingKept != nil {
 		all = append(all, s.lastingKept)
 	}
+	if s.indexKept != nil {
+		all = append(all, s.indexKept)
+	}
 	if s.rulingsKept != nil {
 		all = append(all, s.rulingsKept)
 	}

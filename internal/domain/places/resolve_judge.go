@@ -1,7 +1,6 @@
 package places
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -23,13 +22,13 @@ func answersAlone(best located, contenders []located) bool {
 	return true
 }
 
-var (
-	containerPrefix = regexp.MustCompile(`^(landkreis|kreis|lkr|lk|stadtkreis|regierungsbezirk|bundesland|freistaat)\s`)
-	landkreisPrefix = regexp.MustCompile(`^(landkreis|kreis|lkr|lk)\s`)
-)
+func namesContainer(query string) bool { return beginsWithTitle(query, containerTitles) }
+func namesLandkreis(query string) bool { return beginsWithTitle(query, kreisTitles) }
 
-func namesContainer(query string) bool { return containerPrefix.MatchString(normalizeName(query)) }
-func namesLandkreis(query string) bool { return landkreisPrefix.MatchString(normalizeName(query)) }
+func beginsWithTitle(query string, titles map[string]bool) bool {
+	first, _, more := strings.Cut(normalizeName(query), " ")
+	return more && titles[first]
+}
 
 func isCityKreis(c GazetteerRow, rows []GazetteerRow) bool {
 	if c.Kind != "district" {

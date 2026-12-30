@@ -126,9 +126,6 @@ func TestTownHelpers(t *testing.T) {
 		landmarkGrade(poi("1", "Alter Platz", "historic", "castle", 1, 1, 1, 1), []string{"dom"}, tw) != 0 {
 		t.Fatal("grades")
 	}
-	if afterEpithet("Hansestadt R") != nil {
-		t.Fatal("epithet before one letter")
-	}
 	rv := newResolver(&fakeReads{}, "de")
 	if r, err := rv.thingInTown("Lindau", townOf("", "Lindau", row("t", "city", "Lindau", 47.5, 9.7, 25_000, "geonames", 1)), true); err != nil || r.found != nil {
 		t.Fatal("no thing")

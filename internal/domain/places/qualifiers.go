@@ -21,6 +21,9 @@ type qualifiedText struct {
 	lands    []string
 	postcode string
 	kind     string
+	// titleLand is the only Land the title it names the place by is borne in;
+	// "" for one borne in several.
+	titleLand string
 	// short is set when it says something in a short form: a Land's, the
 	// country's code. What is said in full is an area's name too, and is read
 	// as one ("Mitte, Berlin").
@@ -31,7 +34,8 @@ func (q qualifiedText) qualifies() bool { return q.short || q.postcode != "" || 
 
 var (
 	postcodeWord = regexp.MustCompile(`(?i)(?:^|[\s,(]+)(?:DE?[\s-]*)?(\d{5})(?:[\s,)]+|$)`)
-	homeCode     = regexp.MustCompile(`^(.*\S)(?:\s*,\s*(?i:de|d|deu|ger)|\s+(?:DE|D|DEU|GER)|\s*\((?i:de|d|deu|ger)\))\.?$`)
+	homeCode     = regexp.MustCompile(`^(.*\S)(?:\s*,\s*(?i:de|d|deu|ger)\.?|\s+(?:DE|D|DEU|GER)|\s*\((?i:de|d|deu|ger)\.?\))$`)
+	joined       = regexp.MustCompile(`(?i)\s(?:a|am|an|d|der|in|i)\.?$`)
 	lastSegment  = regexp.MustCompile(`^(.*[^\s,(])\s*(?:,\s*([^,()]+)|\(([^()]+)\))$`)
 )
 
@@ -49,7 +53,7 @@ func readQualifiers(text string) qualifiedText {
 func (q *qualifiedText) takeOne() bool {
 	keep := func(rest string) bool {
 		// The word for a kind of area alone is no name ("Land Bayern").
-		if normalizeName(rest) == "" || areaKindOf(rest) != "" {
+		if kind, _ := titleOf(rest); kind != "" || normalizeName(rest) == "" {
 			return false
 		}
 		q.name = rest
@@ -58,7 +62,8 @@ func (q *qualifiedText) takeOne() bool {
 	if rest, ok := withoutHome(q.name); ok && keep(rest) {
 		return true
 	}
-	if m := homeCode.FindStringSubmatch(q.name); m != nil && keep(m[1]) {
+	// Behind a joining word a letter is a word of the name ("Neustadt a. D").
+	if m := homeCode.FindStringSubmatch(q.name); m != nil && !joined.MatchString(m[1]) && keep(m[1]) {
 		q.short = true
 		return true
 	}
@@ -88,32 +93,43 @@ func (q *qualifiedText) takeOne() bool {
 	}
 	if q.kind == "" {
 		ws := strings.Fields(q.name)
-		for _, cut := range [][2]int{{0, 1}, {len(ws) - 1, len(ws)}} {
-			if len(ws) < 2 {
-				break
-			}
-			if kind := areaKindOf(ws[cut[0]]); kind != "" && keep(strings.Join(slices.Delete(slices.Clone(ws), cut[0], cut[1]), " ")) {
-				q.kind = kind
-				return true
+		for n := min(titleWords, len(ws)-1); n > 0; n-- {
+			for _, at := range []int{0, len(ws) - n} {
+				kind, land := titleOf(strings.Join(ws[at:at+n], " "))
+				if kind != "" && keep(strings.Join(slices.Delete(slices.Clone(ws), at, at+n), " ")) {
+					q.kind, q.titleLand = kind, land
+					return true
+				}
 			}
 		}
 	}
 	return false
 }
 
-// areaKindOf is the kind of area a word is the word for ("Insel", "Stadt",
-// "Land"), or "".
-func areaKindOf(word string) string {
-	fold := normalizeName(word)
-	if fold == "land" {
-		return "admin"
+// titleWords is the most words a title has.
+var titleWords = func() int {
+	most := 1
+	for _, t := range germany.Titles {
+		most = max(most, len(strings.Fields(t.Words)))
+	}
+	return most
+}()
+
+// titleOf is the kind of area a text is a title of ("Insel", "Stadt", "Freie
+// Hansestadt"), "" for none, and the key of the only Land it is borne in.
+func titleOf(text string) (kind, land string) {
+	fold := normalizeName(text)
+	for _, t := range germany.Titles {
+		if t.Words == fold {
+			return t.Kind, t.Land
+		}
 	}
 	for kind := range areaKinds {
 		if isKindWord(fold, kind) {
-			return kind
+			return kind, ""
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // landsNamed are the keys of the Länder a text names: the one of that name, in
@@ -184,7 +200,7 @@ func shortensLand(letters string, name []string) bool {
 // trueOfLand reports whether a place of an official key, or of a Land's, lies
 // in the Land a text names.
 func (q qualifiedText) trueOfLand(key string) bool {
-	return q.lands == nil || slices.ContainsFunc(q.lands, func(l string) bool { return strings.HasPrefix(key, l) })
+	return strings.HasPrefix(key, q.titleLand) && (q.lands == nil || slices.ContainsFunc(q.lands, func(l string) bool { return strings.HasPrefix(key, l) }))
 }
 
 // spelledOut is a text without its abbreviated and its joining words, for the read of the
@@ -264,7 +280,7 @@ func (rv *resolver) namesake(query string) (*Resolution, error) {
 // inLands keeps the rows of which the Land a text names is true, reading it
 // for those whose key tells none.
 func (rv *resolver) inLands(rows []located, q qualifiedText) ([]located, error) {
-	if q.lands == nil || len(rows) == 0 {
+	if q.lands == nil && q.titleLand == "" || len(rows) == 0 {
 		return rows, nil
 	}
 	lands, err := rv.landsOf(rows)

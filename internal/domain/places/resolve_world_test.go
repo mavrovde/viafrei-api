@@ -174,10 +174,18 @@ func asRecorded(q string, got, want Resolution) (class string, ok bool) {
 		all, bare, asked := words(normalizeName(label)), words(normalizeName(inBrackets.ReplaceAllString(label, ""))), words(normalizeName(q))
 		return !slices.ContainsFunc(asked, func(w string) bool { return !slices.Contains(all, w) }) && !slices.ContainsFunc(bare, func(w string) bool { return !slices.Contains(asked, w) })
 	}
+	bearing := g.Options
+	if g.Kind == ResolvedPoint {
+		bearing = []Option{{Lat: g.Lat, Lon: g.Lon}}
+	}
 	switch {
 	case g.Via == "poi":
 		return "the thing of the very name asked for, in the town asked for", g.Kind == ResolvedPoint && says(g.Label) ||
 			g.Kind == ResolvedCandidates && !slices.ContainsFunc(g.Options, func(o Option) bool { return !says(o.Label) })
+	case want.Kind == ResolvedCandidates && g.Kind != ResolvedNone && len(bearing) < len(want.Options):
+		return "those of a list that bear the name", !slices.ContainsFunc(bearing, func(o Option) bool {
+			return !slices.ContainsFunc(want.Options, func(x Option) bool { return near(x.Lat, x.Lon, o, 0) })
+		})
 	case g.Kind == ResolvedNone && want.Kind == ResolvedNone:
 		return "a country's name with no mark before it", want.Reason == "outside_germany" && g.Reason == "not_found"
 	case g.Kind == ResolvedNone:
@@ -259,6 +267,7 @@ func TestResolveTheWorldAsThePlatformDoes(t *testing.T) {
 		"the island asked for, not the town of its name":              6,
 		"the town the text names, without a missing thing":            10,
 		"the towns of a Land by their official rows":                  2,
+		"those of a list that bear the name":                          4,
 	}
 	if !maps.Equal(departed, want) {
 		t.Errorf("departed from the record:\n got  %v\n want %v", departed, want)

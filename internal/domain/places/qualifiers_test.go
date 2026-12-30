@@ -101,7 +101,7 @@ func TestANameMayBeAbbreviated(t *testing.T) {
 	for q, want := range map[string]string{
 		"Frankweil a.M.": names[0], "Frankweil a. M.": names[0], "Frankweil a. Main": names[0], "Frankweil/Main": names[0], "Frankweil/M.": names[0], "Frankweil/Oder": names[1], "Frankweil a.d.O.": names[1],
 		"Halldorf Westfalen": names[2], "Halldorf/Westf.": names[2], "Halldorf i. Westf.": names[2], "Schwäb. Gmünden": names[3], "Rothweil o.d.T.": names[4], "Rothweil o.d. Tauber": names[4],
-		"Bad Homsen v.d.H.": names[5], "Neumarkt i.d.OPf.": "", "Frankweil a.d. Isar": "", "Rothweil a.M.": "", "Halldorf/Saale": "",
+		"Bad Homsen v.d.H.": names[5], "Neumarkt i.d.OPf.": names[6], "Frankweil a.d. Isar": "", "Rothweil a.M.": "", "Halldorf/Saale": "",
 	} {
 		got, err := Resolve(context.Background(), g, q, "de")
 		if err != nil || got.Label != want || (want == "") != (got.Kind == ResolvedNone) {

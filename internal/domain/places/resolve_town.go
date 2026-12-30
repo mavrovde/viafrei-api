@@ -8,7 +8,7 @@ import (
 
 // The place resolver's things in a town: its airport, a street, a landmark,
 // its centre (place.ts thingInTown, landmarkInTown, townCentre), and the
-// readings around them (afterEpithet, spellsOutTownName, townPart,
+// readings around them (spellsOutTownName, townPart,
 // withLandmarks, withLocalityLand).
 
 func isTownItself(r Resolution, town commaTown) bool {
@@ -388,26 +388,6 @@ func (rv *resolver) landmarkInTown(query, thing string, kind *landmarkKind, town
 	}
 	r := poiAnswer(best, label)
 	return thingInTown{found: &r, held: true}, nil
-}
-
-var nameEpithets = []string{
-	"lutherstadt", "hansestadt", "universitatsstadt", "universitaetsstadt", "reuterstadt", "barlachstadt", "fontanestadt",
-	"klingenstadt", "kreisstadt", "landeshauptstadt", "wissenschaftsstadt", "residenzstadt", "bergstadt", "kurstadt",
-}
-
-// afterEpithet is a town's name after an epithet ("Hansestadt Rostock").
-func afterEpithet(query string) *string {
-	fold := normalizeName(query)
-	for _, e := range nameEpithets {
-		if strings.HasPrefix(fold, e+" ") {
-			rest := strings.TrimSpace(fold[len(e)+1:])
-			if runeLen(rest) >= 2 {
-				return &rest
-			}
-			return nil
-		}
-	}
-	return nil
 }
 
 func spellsOutTownName(lead GazetteerRow, query string) bool {

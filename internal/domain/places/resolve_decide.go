@@ -442,6 +442,10 @@ func judgeCandidates(found []GazetteerRow, query, lang string, lands, kreise map
 			}
 		}
 	}
+	// The places that bear the name, before a better-known one that does not.
+	if named := bearersOf(plausible, query); len(named) > 0 {
+		plausible = named
+	}
 	all := locate(plausible)
 	if len(all) == 0 {
 		exact := slices.ContainsFunc(plausible, func(c GazetteerRow) bool { return c.Score >= 1 })
@@ -451,17 +455,34 @@ func judgeCandidates(found []GazetteerRow, query, lang string, lands, kreise map
 	folded := foldViews(ranked)
 	asked := FoldQuery(query)
 	res := decide(folded, lang, ranked, asked, lands, asked, kreise)
-	if res.similar = !res.isNamed(query); res.similar {
-		// The places that bear the name, before a better-known one that does not.
-		var named []GazetteerRow
-		for _, c := range plausible {
-			if namingOf(c).is(query) {
-				named = append(named, c)
-			}
-		}
-		if len(named) > 0 {
-			return judgeCandidates(named, query, lang, lands, kreise)
+	res.similar = !res.isNamed(query)
+	return &judged{res: res, exact: folded[0].Score >= 1 && !res.similar, rows: folded}
+}
+
+// bearersOf are the rows that bear the name a text says. Where a town does, a
+// station or a stop of it that is told from others by the same words is not
+// what was asked for, unless the text says a station. One of the very name of
+// its town stays beside it.
+func bearersOf(rows []GazetteerRow, query string) []GazetteerRow {
+	var named []GazetteerRow
+	for _, c := range rows {
+		if namingOf(c).is(query) {
+			named = append(named, c)
 		}
 	}
-	return &judged{res: res, exact: folded[0].Score >= 1 && !res.similar, rows: folded}
+	if saysStation(query) {
+		return named
+	}
+	fold := normalizeName(query)
+	towns := locate(slices.DeleteFunc(slices.Clone(named), func(c GazetteerRow) bool { return c.Kind != "city" }))
+	return slices.DeleteFunc(named, func(c GazetteerRow) bool {
+		at := locate([]GazetteerRow{c})
+		return transportKinds[c.Kind] && (c.NameNorm != fold || inBrackets.MatchString(c.Name)) && len(at) == 1 &&
+			slices.ContainsFunc(towns, func(t located) bool { return kmOf(t, at[0]) <= SameTownKm })
+	})
+}
+
+// saysStation reports whether a text asks for a station.
+func saysStation(text string) bool {
+	return stationWord.MatchString(text) || slices.ContainsFunc(words(normalizeName(germanStationQuery(text))), func(w string) bool { return w == "hbf" })
 }

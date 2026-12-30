@@ -30,6 +30,36 @@ func Resolve(ctx context.Context, reads ResolveReads, text, lang string) (Resolu
 	return rv.placed(r.answered(asked, lang))
 }
 
+// townOfStation is the town a station tells by its brackets, where the text
+// says neither a station nor the station's very name: "Minden i.W." is known
+// by the station Minden (Westf) alone, and asks for Minden.
+func (rv *resolver) townOfStation(r Resolution, query string) (Resolution, error) {
+	bare := strings.TrimSpace(inBrackets.ReplaceAllString(r.row.Name, " "))
+	if r.Kind != ResolvedPoint || r.similar || !transportKinds[r.PlaceKind] || bare == r.row.Name || saysStation(query) || strings.EqualFold(query, r.row.Name) {
+		return r, nil
+	}
+	if town := withoutStationWord(bare); town != nil {
+		bare = *town
+	}
+	bare = strings.Join(strings.Fields(hbfWord.ReplaceAllString(bare, " ")), " ")
+	found, err := rv.findCandidates(bare, partCandidates, CandidateOptions{})
+	if err != nil {
+		return Resolution{}, err
+	}
+	var towns []GazetteerRow
+	for _, c := range locate(found) {
+		if c.Kind == "city" && kmOf(c, r.row) <= SameTownKm && namingOf(c.GazetteerRow).is(bare) {
+			towns = append(towns, c.GazetteerRow)
+		}
+	}
+	if len(towns) == 0 {
+		return r, nil
+	}
+	town, err := rv.listedResolution(judgeCandidates(towns, bare, rv.lang, nil, nil), towns, bare)
+	town.SourceIDs = credit(append(town.SourceIDs, r.SourceIDs...)...)
+	return town, err
+}
+
 var exonymByFold = func() map[string]string {
 	own := map[string]bool{}
 	all := slices.Clone(germany.Towns)
@@ -120,7 +150,11 @@ func (rv *resolver) resolveInput(query string) (Resolution, error) {
 		}
 		return whole, nil
 	}
-	return rv.resolveAsWritten(query)
+	r, err := rv.resolveAsWritten(query)
+	if err != nil {
+		return Resolution{}, err
+	}
+	return rv.townOfStation(r, query)
 }
 
 func deref(r *Resolution) Resolution {
@@ -177,23 +211,6 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 	if len(spelled) > 0 {
 		if short := judgeCandidates(spelled, query, rv.lang, nil, nil); short != nil {
 			return rv.listedResolution(short, spelled, query)
-		}
-	}
-	if plain := afterEpithet(query); plain != nil {
-		rows, err := rv.findCandidates(*plain, MaxCandidates*2, CandidateOptions{})
-		if err != nil {
-			return Resolution{}, err
-		}
-		var towns []GazetteerRow
-		for _, c := range rows {
-			if c.Kind == "city" && c.NameNorm == *plain {
-				towns = append(towns, c)
-			}
-		}
-		if len(towns) > 0 {
-			if t := judgeCandidates(towns, *plain, rv.lang, nil, nil); t != nil && t.exact && t.res.Kind == ResolvedPoint {
-				return t.res, nil
-			}
 		}
 	}
 	if s, err := rv.resolveMainStation(query); err != nil || s != nil {

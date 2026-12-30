@@ -88,7 +88,7 @@ func TestResolveTheWorldOverTheStatements(t *testing.T) {
 	t.Cleanup(func() {
 		// As many as in the domain's replay, but for the four texts with a
 		// postcode, which its record holds no read of and these tables answer.
-		if n, o := none.Load(), other.Load(); n != 878 || o != 142 {
+		if n, o := none.Load(), other.Load(); n != 878 || o != 144 {
 			t.Errorf("%d texts of a place name none, %d have another answer", n, o)
 		}
 	})

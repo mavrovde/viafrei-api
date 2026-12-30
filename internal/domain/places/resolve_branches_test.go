@@ -58,7 +58,7 @@ func TestResolveAsWrittenPaths(t *testing.T) {
 	if r, err := resolveWith(h, "Hafen, Lindau", "de"); err != nil || r.Kind != ResolvedPoint || r.Label != "Lindau Hafen" {
 		t.Fatalf("bounded: %+v %v (asked %v)", r, err, h.asked)
 	}
-	two := []GazetteerRow{row("h1", "stop", "Lindau Hafen", 47.545, 9.685, 0, "delfi_zhv", 0.9), row("h2", "stop", "Lindau Hafen Ost", 47.57, 9.71, 0, "delfi_zhv", 0.9)}
+	two := []GazetteerRow{row("h1", "stop", "Lindau Hafen (West)", 47.545, 9.685, 0, "delfi_zhv", 0.9), row("h2", "stop", "Lindau Hafen (Ost)", 47.57, 9.71, 0, "delfi_zhv", 0.9)}
 	h = &fakeReads{cands: map[string][]GazetteerRow{"lindau": lindau, "hafen lindau": two}, fail: map[string]bool{"lands": true}}
 	if _, err := resolveWith(h, "Hafen, Lindau", "de"); err == nil {
 		t.Fatalf("bounded list, Lands failing: no error (asked %v)", h.asked)

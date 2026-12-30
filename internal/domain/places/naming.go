@@ -24,18 +24,21 @@ type rowNaming struct {
 	road     string
 	// lived is set for a place people live in or a train stops at.
 	lived bool
+	// holds is set for a Kreis, a Bezirk or a Land, a part of no town.
+	holds bool
 	// small is set for what is no Kreis, Bezirk or Land, so no text that asks
 	// for one of those names it ("Landkreis Sylt").
 	small bool
 }
 
 // nameWord is a word of a name: its fold, whether it is written as an
-// abbreviation (with a full stop; beside a slash or in brackets it may be
-// one), and whether it stands in brackets.
+// abbreviation (with a full stop), whether it is one that joins others, and
+// whether it only tells the place from its namesakes: behind a joining word
+// ("am Main"), beside a slash or in brackets.
 type nameWord struct {
-	fold              string
-	dotted, setApart  bool
-	bracketed, joiner bool
+	fold             string
+	dotted, joiner   bool
+	bracketed, tells bool
 }
 
 var (
@@ -63,13 +66,15 @@ func wordsOf(text string) []nameWord {
 			continue
 		}
 		dotted := strings.Contains(chunk, ".")
-		for _, w := range strings.Fields(normalizeName(chunk)) {
-			fold := w
-			if same, ok := sameWord[w]; ok {
-				fold = same
+		for part, side := range strings.Split(chunk, "/") {
+			for _, w := range strings.Fields(normalizeName(side)) {
+				fold := w
+				if same, ok := sameWord[w]; ok {
+					fold = same
+				}
+				tells := depth > 0 || part > 0 || len(out) > 0 && out[len(out)-1].joiner
+				out = append(out, nameWord{fold: fold, dotted: dotted, joiner: nameJoiners[w], bracketed: depth > 0, tells: tells})
 			}
-			out = append(out, nameWord{fold: fold, dotted: dotted, setApart: dotted || depth > 0 || strings.Contains(chunk, "/"),
-				bracketed: depth > 0, joiner: nameJoiners[w]})
 		}
 	}
 	for len(out) > 1 && prefixAdminWords[out[0].fold] {
@@ -79,16 +84,49 @@ func wordsOf(text string) []nameWord {
 }
 
 // abbreviates reports whether a word of a text is short for a word of a name
-// ("a.M.", "Westf.", "Schwäb."), or the name's word for the text's ("Halle
-// (Westf.)" for Westfalen). initials takes a single letter for one even
-// without a mark ("Frankfurt M").
+// ("Westf.", "Schwäb.", "Oldb."), or the name's word for the text's ("Halle
+// (Westf.)" for Westfalen). A word written in full is short for none, beside a
+// slash or not ("Stuttgart/Neckar" is no Neckarpark), and one or two letters
+// are only for a word that tells the place from its namesakes ("a.M." for am
+// Main, never for Mahndorf). initials takes a single letter for such a word
+// even without a full stop ("Frankfurt M").
 func (w nameWord) abbreviates(name nameWord, initials bool) bool {
-	short := runeLen(w.fold) == 1
-	if (w.setApart || short && initials) && strings.HasPrefix(name.fold, w.fold) {
-		return true
+	n := runeLen(w.fold)
+	if w.dotted || n == 1 && initials {
+		if strings.HasPrefix(name.fold, w.fold) && (n > 2 || name.tells) || n > 2 && name.tells && contracts(w.fold, name.fold) {
+			return true
+		}
 	}
-	saved := runeLen(w.fold) - runeLen(name.fold)
+	saved := n - runeLen(name.fold)
 	return (name.dotted || name.bracketed && runeLen(name.fold) >= 3 && saved >= 3) && strings.HasPrefix(w.fold, name.fold)
+}
+
+// contracts reports whether short is letters of long in their order, the first
+// among them: "Oldb." for Oldenburg.
+func contracts(short, long string) bool {
+	if short[0] != long[0] {
+		return false
+	}
+	for _, c := range []byte(long) {
+		if short != "" && short[0] == c {
+			short = short[1:]
+		}
+	}
+	return short == ""
+}
+
+// joins reports whether a word of a text is a joining word written short: the
+// "a." of "a.M.", the "o.d." of "o.d.T.".
+func (w nameWord) joins() bool {
+	if !w.dotted || runeLen(w.fold) > 2 {
+		return false
+	}
+	for j := range nameJoiners {
+		if strings.HasPrefix(j, w.fold) {
+			return true
+		}
+	}
+	return false
 }
 
 func namingOfNames(gemeinde bool, names ...string) rowNaming {
@@ -114,6 +152,7 @@ func namingOf(c GazetteerRow) rowNaming {
 		n.road = *c.Road
 	}
 	n.small = !containerKinds[c.Kind] && !namesContainer(c.Name) && (c.AdminCode == nil || !strings.HasSuffix(*c.AdminCode, "000"))
+	n.holds = containerKinds[c.Kind]
 	n.lived = c.Population != nil && *c.Population > 0 || transportKinds[c.Kind]
 	return n
 }
@@ -155,8 +194,10 @@ func (n rowNaming) is(text string) bool {
 // isIn reports whether a text names the row inside a place: by the row's name
 // less the words of that place's ("Dellbrück" for Köln Dellbrück), whose
 // further words may go unsaid as a Gemeinde's do ("Messe" for Köln
-// Messe/Deutz).
-func (n rowNaming) isIn(part string, place []string) bool { return n.said(part, true, place) }
+// Messe/Deutz). A Kreis or a Land lies in no place it holds.
+func (n rowNaming) isIn(part string, place []string) bool {
+	return !n.holds && n.said(part, true, place)
+}
 
 func (n rowNaming) said(text string, further bool, place []string) bool {
 	if n.small && namesContainer(text) {
@@ -183,24 +224,37 @@ func says(asked, name []nameWord, further bool, place []string) bool {
 		}
 		return false
 	}
+	// A joining word written short is one of the name's; where the name tells
+	// its place in brackets instead ("Frankfurt (Oder)") it has none.
+	unjoined, told := false, false
 	whole := 0
 	var rest []nameWord
-	for _, a := range asked {
+	for i, a := range asked {
 		switch {
-		case take(func(w nameWord) bool { return w.fold == a.fold }):
+		case i+1 < len(asked) && a.joins():
+			unjoined = !take(func(w nameWord) bool { return w.joiner && strings.HasPrefix(w.fold, a.fold) }) || unjoined
+		case take(func(w nameWord) bool {
+			told = told || w.fold == a.fold && w.tells && !w.joiner
+			return w.fold == a.fold
+		}):
 			if !a.joiner {
 				whole++
 			}
-		case !a.joiner:
+		case !a.joiner || i+1 == len(asked) && runeLen(a.fold) == 1:
+			// A letter at the end joins none: the "D." of "Mülheim/D.".
 			rest = append(rest, a)
 		}
 	}
 	for _, a := range rest {
-		if !take(func(w nameWord) bool { return !w.joiner && a.abbreviates(w, further) }) && !take(func(w nameWord) bool { return a.abbreviates(w, further) }) {
+		if !take(func(w nameWord) bool {
+			fits := !w.joiner && a.abbreviates(w, further)
+			told = told || fits && w.tells
+			return fits
+		}) {
 			return false
 		}
 	}
-	if whole == 0 {
+	if whole == 0 || unjoined && !told {
 		return false
 	}
 	return unsaidMayBe(asked, name, taken, further, place)

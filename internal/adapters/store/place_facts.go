@@ -95,14 +95,15 @@ cross join lateral (
   order by a.geom <-> st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography
   limit 1) a`, "float8[]", "float8[]", "text[]")
 
-// streetsNear reads nearStreets: the street of each point, nil for none.
+// streetsNear reads nearStreets: the street of each point, nil for none. It is
+// the last statement of every read that asks it.
 func streetsNear(ctx context.Context, tx pgx.Tx, at []geo.Point, families []string) ([]*string, error) {
 	out := make([]*string, len(at))
 	if len(at) == 0 {
 		return out, nil
 	}
 	lons, lats := lonsLats(at)
-	rows, _ := run(ctx, tx, nearStreets, lons, lats, families)
+	rows, _ := runLast(ctx, tx, nearStreets, lons, lats, families)
 	var (
 		ord    int
 		street string
@@ -156,7 +157,7 @@ func (s *Store) ChargingFacts(ctx context.Context, ids []string) (map[string]pla
 		for i, id := range ids {
 			sources[i], keys[i], _ = strings.Cut(id, ":")
 		}
-		rows, _ := run(ctx, tx, chargingFacts, sources, keys)
+		rows, _ := runLast(ctx, tx, chargingFacts, sources, keys)
 		out := map[string]placefacts.Facts{}
 		var (
 			source, key string

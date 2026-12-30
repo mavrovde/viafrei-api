@@ -385,7 +385,7 @@ limit (select $5::bigint)`, "float8", "float8", "float8", "text[]", "bigint", "t
 // within q's radius (features.FuelStations).
 func (s *Store) OSMFuelNear(ctx context.Context, q energy.FuelQuery, families []string, limit int) ([]energy.OSMFuelStation, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.OSMFuelStation, error) {
-		rows, _ := run(ctx, tx, osmFuelUnpriced, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, limit, nonEmpty(q.Brand), nonEmpty(q.Name))
+		rows, _ := runLast(ctx, tx, osmFuelUnpriced, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, limit, nonEmpty(q.Brand), nonEmpty(q.Name))
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.OSMFuelStation, error) {
 			var (
 				v     energy.OSMFuelStation

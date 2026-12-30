@@ -1078,7 +1078,7 @@ func dhidAmong(ref string) string {
 // the state).
 func (s *Store) Facilities(ctx context.Context, station string, families []string, now time.Time) ([]transit.Facility, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Facility, error) {
-		rows, _ := run(ctx, tx, stationFacilities, station, families, now)
+		rows, _ := runLast(ctx, tx, stationFacilities, station, families, now)
 		fs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Facility, error) {
 			return scanFacility(r.Scan)
 		})
@@ -1784,24 +1784,11 @@ order by m.ord, n.metres, n.gtfs_feed_key, n.root_id`
 // (stopBoardsDepartures), not by listing every fresh feed for each statement.
 //
 //nolint:misspell // materialized is the SQL keyword
-var stopBoardsCalls = named("api_stop_boards_calls", `
-with grp as materialized (
-  select g.ord, m.id member
-  from unnest((select $1::text[]), (select $2::int[])) g(root, ord)
-  cross join lateral (`+stationFamilyUnordered("g.root")+`) m(id)),
-fam as materialized (
-  select split_part(g.member, ':', 1)::smallint feed, substr(g.member, strpos(g.member, ':') + 1) id, min(g.ord) ord
-  from grp g group by g.member),
-keys as materialized (
-  select array(select distinct f.feed from fam f) feeds, array(select f.id from fam f) ids)
+var stopBoardsCalls = named("api_stop_boards_calls", stopBoardsStops+`
 select p.ord, d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.transport_mode, d.route_type,
        d.train_number, d.train_category, nullif(btrim(d.board_headsign), ''),
        coalesce(nullif(btrim(d.board_headsign), ''),
-                (select nullif(btrim(ls.name), '') from stop_times lc
-                   join stops ls on ls.gtfs_feed_key = lc.gtfs_feed_key and ls.id = lc.stop_id
-                  where lc.gtfs_feed_key = d.board_feed and lc.trip_id = d.board_trip and lc.deleted_at is null
-                    and ls.deleted_at is null and coalesce(ls.location_type::integer, 0) = 0
-                  order by lc.stop_sequence desc limit 1)),
+                `+stopBoardsLastStop+`),
        d.planned_departure_at, d.platform, d.planned_platform, d.platform_changed, d.realtime, d.realtime_source,
        d.cancelled, d.delay_s, d.expected_departure_at, d.no_forecast, d.source_ref, d.source_refs
 from (`+stopBoardsDepartures("(select $3::timestamptz)", "(select $4::timestamptz)")+`) d
@@ -1813,12 +1800,129 @@ where d.board_stop_feed = any((select y.feeds from keys y)::smallint[])
   and d.source_ref = any((select $5::text[])::text[])
   and d.source_refs <@ (select $5::text[])
   and `+permitted("d")+`
-  and exists (select 1 from stop_times nx
-                join stops np on np.gtfs_feed_key = nx.gtfs_feed_key and np.id = nx.stop_id
-               where nx.gtfs_feed_key = d.board_feed and nx.trip_id = d.board_trip and nx.stop_sequence > d.call_order
-                 and nx.deleted_at is null and np.deleted_at is null and coalesce(np.location_type::integer, 0) = 0
-                 and (p.ord, (np.gtfs_feed_key || ':') || np.id) not in (select g.ord, g.member from grp g))
+  and exists (`+stopBoardsGoesOn("d.board_feed", "d.board_trip", "d.call_order")+`)
 order by d.planned_departure_at, d.journey_id, d.call_order`, "text[]", "int[]", "timestamptz", "timestamptz", "text[]")
+
+// stopBoardsStops are the stop points of the listed stops: $1 their roots, $2
+// the stop each belongs to.
+//
+//nolint:misspell // materialized is the SQL keyword
+var stopBoardsStops = `
+with grp as materialized (
+  select g.ord, m.id member
+  from unnest((select $1::text[]), (select $2::int[])) g(root, ord)
+  cross join lateral (` + stationFamilyUnordered("g.root") + `) m(id)),
+fam as materialized (
+  select split_part(g.member, ':', 1)::smallint feed, substr(g.member, strpos(g.member, ':') + 1) id, min(g.ord) ord
+  from grp g group by g.member),
+keys as materialized (
+  select array(select distinct f.feed from fam f) feeds, array(select f.id from fam f) ids)`
+
+// stopBoardsLastStop is the name of the last stop of the call d's trip.
+const stopBoardsLastStop = `(select nullif(btrim(ls.name), '') from stop_times lc
+                   join stops ls on ls.gtfs_feed_key = lc.gtfs_feed_key and ls.id = lc.stop_id
+                  where lc.gtfs_feed_key = d.board_feed and lc.trip_id = d.board_trip and lc.deleted_at is null
+                    and ls.deleted_at is null and coalesce(ls.location_type::integer, 0) = 0
+                  order by lc.stop_sequence desc limit 1)`
+
+// stopBoardsGoesOn is a call of the trip after its call seq, outside the
+// listed stop p.
+func stopBoardsGoesOn(feed, trip, seq string) string {
+	return `select 1 from stop_times nx
+                join stops np on np.gtfs_feed_key = nx.gtfs_feed_key and np.id = nx.stop_id
+               where nx.gtfs_feed_key = ` + feed + ` and nx.trip_id = ` + trip + ` and nx.stop_sequence > ` + seq + `
+                 and nx.deleted_at is null and np.deleted_at is null and coalesce(np.location_type::integer, 0) = 0
+                 and (p.ord, (np.gtfs_feed_key || ':') || np.id) not in (select g.ord, g.member from grp g)`
+}
+
+// stopBoardsNext is stopBoardsCalls for a list that shows the first $6
+// departures of a stop: the timetable's part of every call of the window is
+// read as there (planned), and the real-time figures, which cost as much as
+// all the rest, of the calls of a stop's first $6 instants alone (head), a
+// superset of the ones shown: an instant gives a board one departure at
+// least, whatever rows of it are folded (transit.Board), and their order is
+// the timetable's. Of the later calls a stop's lines are told by (their mode:
+// transit.StopLines), so the first of each line and mode alone is a row
+// there, without its figures. The last column is null for such a row, and for
+// one of the head whether its sources may be told, which stopBoardsCalls asks
+// of every call: where one may not, the head no longer says what a board
+// shows first, and the caller reads that statement instead.
+//
+// A stop here is a stop place of a listed one (stopPlaceIn): the finest part
+// transit.CallStops gives a call to.
+//
+//nolint:misspell // materialized is the SQL keyword
+var stopBoardsNext = named("api_stop_boards_next", stopBoardsStops+`,
+points as materialized (
+  select f.ord, f.feed, f.id, `+stopPlaceIn("f.id")+` place from fam f),
+timed as materialized (
+  select p.ord, p.place, s.gtfs_feed_key feed, s.id stop, st.trip_id trip, st.stop_sequence seq, t.route_id route, d.service_date service_day, pl.dep, src.feed source_ref
+`+stopBoardsPlanned+`     JOIN points p ON p.feed = s.gtfs_feed_key AND p.id = s.id
+  where s.deleted_at is null
+    and s.gtfs_feed_key = any((select y.feeds from keys y)::smallint[])
+    and s.id = any((select y.ids from keys y)::text[])
+    and pl.dep >= (select $3::timestamptz) and pl.dep < (select $4::timestamptz)
+    and st.departure is not null and st.pickup_type <> 1
+    and src.feed = any((select $5::text[])::text[])),
+ways as materialized (
+  select r.gtfs_feed_key feed, r.id, COALESCE(NULLIF(btrim(r.short_name), ''), NULLIF(btrim(r.long_name), ''), r.id) line_name,
+         contract_transport_mode(r.route_type) transport_mode, r.route_type
+  from (select distinct p.feed, p.route from timed p) w
+  join routes r on r.gtfs_feed_key = w.feed and r.id = w.route and r.deleted_at is null),
+planned as materialized (
+  select p.ord, p.feed, p.stop, p.trip, p.seq, p.service_day, p.dep, (((p.feed::text || ':') || p.trip) || ':') || to_char(p.service_day::timestamp with time zone, 'YYYYMMDD') journey_id,
+         r.line_name, r.transport_mode, r.route_type, p.source_ref, p.place
+  from timed p
+  join ways r on r.feed = p.feed and r.id = p.route
+  where exists (`+stopBoardsGoesOn("p.feed", "p.trip", "p.seq")+`)),
+ranked as materialized (
+  select k.ord, k.feed, k.stop, k.trip, k.seq, k.service_day, k.dep, k.journey_id, k.line_name, k.transport_mode, k.route_type, k.source_ref,
+         dense_rank() over (partition by k.ord, k.place order by k.dep) <= (select $6::bigint) head,
+         row_number() over (partition by k.ord, k.place, k.line_name, k.transport_mode order by k.dep, k.journey_id, k.seq) = 1 opens
+  from planned k),
+head as materialized (
+  select k.ord, k.feed, k.stop, k.trip, k.seq, k.service_day from ranked k where k.head)
+select d.ord, d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.transport_mode, d.route_type,
+       d.train_number, d.train_category, nullif(btrim(d.board_headsign), ''),
+       coalesce(nullif(btrim(d.board_headsign), ''),
+                `+stopBoardsLastStop+`),
+       d.planned_departure_at, d.platform, d.planned_platform, d.platform_changed, d.realtime, d.realtime_source,
+       d.cancelled, d.delay_s, d.expected_departure_at, d.no_forecast, d.source_ref, d.source_refs,
+       d.source_refs <@ (select $5::text[]) and `+permitted("d")+`
+from (`+stopBoardsHead+`) d
+union all
+select k.ord, k.journey_id, (k.feed::text || ':') || k.stop, k.seq, k.line_name, k.transport_mode, k.route_type,
+       null, null, null, null, k.dep, null, null, false, false, null, false, null, null, false, k.source_ref, array[k.source_ref], null
+from ranked k where k.opens and not k.head
+order by 12, 2, 4`, "text[]", "int[]", "timestamptz", "timestamptz", "text[]", "bigint")
+
+// stopPlaceIn is transit.StopPlaceOf of the stop id expr, null for none.
+func stopPlaceIn(expr string) string {
+	return `substring(` + expr + ` from '^([a-z]{2}:[0-9]{5}:[A-Za-z0-9_.-]{1,60})(?:$|[[:space:]:])')`
+}
+
+// stopBoardsPlanned is the part of the departure relation the timetable alone
+// tells, of the stops s in the window ($3, $4): its stop times, trips and
+// service days with the planned instants (pl), its routes left out (ways).
+// stopBoardsHead is the whole relation of the calls head names.
+var stopBoardsPlanned, stopBoardsHead = func() (string, string) {
+	planned := departuresOfWindow("(select $3::timestamptz)", "(select $4::timestamptz)")
+	planned = "  " + sliceBetween(planned, stopsOfDeparture, "     LEFT JOIN LATERAL ( WITH run AS (")
+	planned = replaceOnce(planned, "     JOIN routes r ON r.gtfs_feed_key = t.gtfs_feed_key AND r.id = t.route_id AND r.deleted_at IS NULL\n", "")
+	q := siriRefsOfStop(replaceOnce(departuresOfTrips, siriFresh, freshFeedOfCall))
+	for _, r := range [][2]string{
+		{" SELECT t.gtfs_feed_key AS board_feed", " SELECT h.ord, t.gtfs_feed_key AS board_feed"},
+		{stopsOfDeparture, "   FROM head h\n     JOIN stops s ON s.gtfs_feed_key = h.feed AND s.id = h.stop\n"},
+		{stopTimesOfStop, stopTimesOfStop + " AND st.trip_id = h.trip AND st.stop_sequence = h.seq"},
+		{serviceDaysOfTrip, serviceDaysOfTrip + " AND d.service_date = h.service_day"},
+	} {
+		q = replaceOnce(q, r[0], r[1])
+	}
+	return planned, q
+}()
+
+// serviceDaysOfTrip is the departure relation's join of a trip's service days.
+const serviceDaysOfTrip = `JOIN gtfs_service_dates d ON d.gtfs_feed_key = t.gtfs_feed_key AND d.service_id = t.service_id`
 
 // stopBoardsDepartures is departuresOfWindow with each real-time call's
 // feed checked fresh for that call (freshFeedOfCall), the clock test
@@ -1836,6 +1940,11 @@ order by d.planned_departure_at, d.journey_id, d.call_order`, "text[]", "int[]",
 // lateral weighs none of them (s.gtfs_feed_key = 1).
 func stopBoardsDepartures(from, to string) string {
 	q := replaceOnce(departuresOfWindow(from, to), freshFeedsOnce, freshFeedOfCall)
+	return siriRefsOfStop(q)
+}
+
+// siriRefsOfStop has the relation q read a stop's stop refs once (sref).
+func siriRefsOfStop(q string) string {
 	q = replaceOnce(q, "FROM ("+siriRefs+") refs\n", "FROM unnest(sref.refs, sref.bridged) refs(ref, bridged)\n")
 	return replaceOnce(q, stopsOfDeparture, stopsOfDeparture+
 		"     CROSS JOIN LATERAL ( SELECT array_agg(u.ref) AS refs, array_agg(u.bridged) AS bridged FROM ("+
@@ -1861,11 +1970,13 @@ func (s *Store) StopCandidates() int { return s.stopCandidates }
 // StopBoards reads the stops around q.At with their departures
 // (features.Transit): the stop pick (transit.PickStops over stopsNear, the
 // platforms of a stop read up to transit.StopFoldM beyond the radius), then
-// the listed stops' departing calls in one statement, each stop's
-// board by transit.Board. A stop cut by the pick has no call read. With q.Key
-// the one stop that holds the key is read in place of the pick
-// (transit.StopOfKey). A call of a station of two stop places is the
-// one's its stop point names (transit.CallStops).
+// the listed stops' departing calls in one statement (stopBoardsNext, and
+// stopBoardsCalls where the question names modes or a source may not be told),
+// each stop's board by transit.Board: of the calls that statement read, so its
+// rows are the board's, its counts not the window's. A stop cut by the pick
+// has no call read. With q.Key the one stop that holds the key is read in
+// place of the pick (transit.StopOfKey). A call of a station of two stop
+// places is the one's its stop point names (transit.CallStops).
 func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, families []string) ([]transit.StopBoard, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StopBoard, error) {
 		rows, _ := run(ctx, tx, stopsNear, q.At.Lon, q.At.Lat, float64(q.RadiusM+transit.StopFoldM), transit.StopModes, s.stopCandidates, families)
@@ -1890,34 +2001,61 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 				roots, ords = append(roots, r), append(ords, int32(i))
 			}
 		}
-		calls := make([][]transit.Departure, len(stops))
 		stopOf := transit.CallStops(stops, near, float64(q.RadiusM))
-		rows, _ = run(ctx, tx, stopBoardsCalls, roots, ords, q.From, q.From.Add(q.Window), families)
-		var (
-			ord    int32
-			v      transit.Departure
-			mode   string
-			delayS *int
-		)
-		_, err = pgx.ForEachRow(rows, []any{&ord, &v.JourneyID, &v.StopPointID, &v.CallOrder, &v.Line, &mode, &v.RouteType, &v.TrainNumber,
-			&v.Category, &v.Headsign, &v.Destination, &v.PlannedAt, &v.Platform, &v.PlannedPlatform,
-			&v.PlatformChanged, &v.Live, &v.Source, &v.Cancelled, &delayS, &v.ExpectedAt, &v.NoForecast,
-			&v.Family, &v.Families}, func() error {
-			d := v
-			d.DelayMin, d.Mode = transit.DelayMinOf(delayS), transit.MapMode(mode)
-			if i := stopOf(d.StopPointID, int(ord)); i >= 0 {
-				calls[i] = append(calls[i], d)
-			}
-			// Each row scans into fresh pointers and slices.
-			v, delayS = transit.Departure{}, nil
-			return nil
-		})
+		args := []any{roots, ords, q.From, q.From.Add(q.Window), families}
+		var calls [][]transit.Departure
+		// The first calls of a mode are not the first ones, and where the
+		// Trip Updates may not be told, whose figures are nearly every call's,
+		// the read of the first ones would be refused and paid for besides. A
+		// source of one region's figures is judged by the calls read:
+		// elsewhere the first ones do.
+		whole := len(q.Modes) > 0 || q.NoTripUpdates
+		if !whole {
+			calls, whole, err = readBoards(ctx, tx, stopBoardsNext, append(slices.Clone(args), q.PerStop), len(stops), stopOf)
+		}
+		if whole && err == nil {
+			calls, _, err = readBoards(ctx, tx, stopBoardsCalls, args, len(stops), stopOf)
+		}
 		out := make([]transit.StopBoard, len(stops))
 		for i, st := range stops {
 			out[i] = transit.StopBoard{Stop: st, Lines: transit.StopLines(st, calls[i]), Board: transit.Board(calls[i], transit.DepartureQuery{From: q.From, Window: q.Window, Modes: q.Modes, Limit: q.PerStop})}
 		}
 		return out, err
 	})
+}
+
+// readBoards reads the calls of n listed stops by st (stopBoardsCalls or
+// stopBoardsNext), each its stop's by stopOf; refused tells that one of the
+// first calls stopBoardsNext reads is of a source that may not be told.
+func readBoards(ctx context.Context, tx pgx.Tx, st stmt, args []any, n int, stopOf func(string, int) int) (calls [][]transit.Departure, refused bool, err error) {
+	var (
+		ord    int32
+		v      transit.Departure
+		mode   string
+		delayS *int
+		told   *bool
+	)
+	into := []any{&ord, &v.JourneyID, &v.StopPointID, &v.CallOrder, &v.Line, &mode, &v.RouteType, &v.TrainNumber,
+		&v.Category, &v.Headsign, &v.Destination, &v.PlannedAt, &v.Platform, &v.PlannedPlatform,
+		&v.PlatformChanged, &v.Live, &v.Source, &v.Cancelled, &delayS, &v.ExpectedAt, &v.NoForecast,
+		&v.Family, &v.Families}
+	if st.Name == stopBoardsNext.Name {
+		into = append(into, &told)
+	}
+	calls = make([][]transit.Departure, n)
+	rows, _ := run(ctx, tx, st, args...)
+	_, err = pgx.ForEachRow(rows, into, func() error {
+		refused = refused || told != nil && !*told
+		d := v
+		d.DelayMin, d.Mode = transit.DelayMinOf(delayS), transit.MapMode(mode)
+		if i := stopOf(d.StopPointID, int(ord)); i >= 0 {
+			calls[i] = append(calls[i], d)
+		}
+		// Each row scans into fresh pointers and slices.
+		v, delayS, told = transit.Departure{}, nil, nil
+		return nil
+	})
+	return calls, refused, err
 }
 
 // platformAccess reads the inventory of the platforms of stations, of the
@@ -1937,7 +2075,7 @@ limit 2000`, "text[]", "text[]")
 // (features.Transit), as DB's station inventory states them.
 func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]transit.PlatformRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.PlatformRow, error) {
-		rows, _ := run(ctx, tx, platformAccess, evas, families)
+		rows, _ := runLast(ctx, tx, platformAccess, evas, families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.PlatformRow, error) {
 			var v transit.PlatformRow
 			err := r.Scan(&v.ElementID, &v.StopPlace, &v.StopPlaceID, &v.StationName, &v.QuayName, &v.PlateCode, &v.ParentQuayID,
@@ -2217,7 +2355,7 @@ order by b.dhid, b.source_feed`, "text[]", "text[]")
 // (features.Transit).
 func (s *Store) StopSurveys(ctx context.Context, dhids, families []string) ([]transit.SurveyRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.SurveyRow, error) {
-		rows, _ := run(ctx, tx, stopSurveys, dhids, families)
+		rows, _ := runLast(ctx, tx, stopSurveys, dhids, families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.SurveyRow, error) {
 			var v transit.SurveyRow
 			err := r.Scan(&v.Family, &v.DHID, &v.Validated, &v.Lifts, &v.Ramps, &v.Guidance, &v.Level, &v.RampBoarding, &v.Limited, &v.NoBoard, &v.StepFree)

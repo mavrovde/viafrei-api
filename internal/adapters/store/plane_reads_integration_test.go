@@ -89,7 +89,8 @@ func textOf(t *testing.T, name string) string {
 // The road context lists the same rows, counts and distances as when it
 // measured every row of the region: at the edge of the radius, for the kinds
 // asked 10 000 metres around (read by the place) and just above (by their
-// name), and for long lines that bend away from the plane's.
+// name), for long lines that bend away from the plane's, and for lines of so
+// many points that they are cut before they are measured (distanceNear).
 func TestTheRoadContextIsTheSameAtTheEdgeOfItsRadius(t *testing.T) {
 	radii := []int{500, 5000, 9999, 10000, 10001, 25000}
 	_, cp := private(t,
@@ -98,7 +99,15 @@ func TestTheRoadContextIsTheSameAtTheEdgeOfItsRadius(t *testing.T) {
 		`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
 		 `+edgeWith+`select 'edge', 'p', id, 'edge_' || l.r, 'plain', id, '{}', l.g, st_startpoint(l.g), id, now(), now()
 		   from `+edgeLines(strings.Trim(strings.ReplaceAll(fmt.Sprint(radii), " ", ","), "[]"))+` l
-		  cross join lateral (select l.r || '/' || l.f || '/' || l.az || '/' || l.half id) i`)
+		  cross join lateral (select l.r || '/' || l.f || '/' || l.az || '/' || l.half id) i`,
+		// The same lines with a point every 0.002 degrees, and with their
+		// last part alone so: one long segment before many short ones.
+		`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+		 select f.source_feed, f.source_publisher, replace(f.feature_id, '/', '-') || v.v, f.kind, f.variant, replace(f.name, '/', '-') || v.v, f.props, v.g, f.anchor, f.content_hash, f.first_seen_at, f.last_seen_at
+		   from public.road_context_features f
+		  cross join lateral (values ('/dense', st_segmentize(f.geom::geometry, 0.002)),
+		        ('/long', st_makeline(st_startpoint(f.geom::geometry), st_segmentize(st_linesubstring(f.geom::geometry, 0.6, 1), 0.002)))) v(v, g)
+		  where f.source_feed = 'edge'`)
 	q := roads.ContextQuery{At: edgeAt, Now: time.Now(), Limit: 10000, CameraM: 5000}
 	for _, r := range radii {
 		q.Rules = append(q.Rules, roads.ContextNearRule{Kind: fmt.Sprintf("edge_%d", r), RadiusM: float64(r), Nearest: true})

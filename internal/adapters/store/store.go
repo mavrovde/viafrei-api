@@ -5,6 +5,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -56,6 +57,11 @@ var (
 // Store reads the read contract.
 type Store struct {
 	pool *pgxpool.Pool
+	// pipelined: a read's begin and its first statement, and statements that
+	// need none of another's rows, are sent together (readTx).
+	pipelined bool
+	// heard counts the reads storage answered (transact).
+	heard atomic.Int64
 	// keeperPool is the keepers' own pool (db.keeper_pool_max, #338): the kept
 	// reads run on it, with no request permit (onKeeper). Nil runs them on
 	// pool under a request permit.
@@ -431,6 +437,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		rareQueue:         cfg.DB.RareQueueLen,
 		punctualityMaxAge: cfg.DB.PunctualitySnapshotMaxAge,
 		stopCandidates:    cfg.Transit.StopCandidates,
+		pipelined:         cfg.DB.QueryExecMode == "cache_statement",
 		reserve:           cfg.Deadline.Reserve,
 		floor:             cfg.DB.StatementTimeoutFloor,
 		step:              cfg.DB.StatementTimeoutStep,
@@ -520,11 +527,8 @@ func (s *Store) Close() {
 // by deadline: the remaining time minus the reserve. ok is false when the
 // budget is below the floor, so the read is refused without touching storage.
 // An allowed budget is rounded down to a multiple of step and never below the
-// floor (db.statement_timeout_step): the timeout is a literal of the opening
-// statement (BeginQuery), and a value per millisecond was one entry per value
-// in pg_stat_statements, evicting the entries the performance reads use.
-// The refusal is judged on the exact budget, so rounding never refuses a
-// read the floor allows.
+// floor (db.statement_timeout_step). The refusal is judged on the exact
+// budget, so rounding never refuses a read the floor allows.
 func StatementBudget(now, deadline time.Time, reserve, floor, step time.Duration) (budget time.Duration, ok bool) {
 	budget = deadline.Sub(now) - reserve
 	if budget < floor {
@@ -764,7 +768,7 @@ type outcome[T any] struct {
 type stage int
 
 const (
-	refused stage = iota // refused before storage was asked, or panicked: says nothing about it
+	refused stage = iota // refused before storage was asked, panicked, or cut while storage answered others: says nothing about it
 	begun                // the transaction could not be opened
 	opened               // the transaction was opened: storage answered
 )
@@ -1052,8 +1056,23 @@ var sourceWord = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // strategies is the value of strategiesSetting.
 func strategies() string {
-	return strings.Join(slices.DeleteFunc(roads.StrategyFamilies(), func(f string) bool { return !sourceWord.MatchString(f) }), ",")
+	set := answers.Current()
+	if k := keptStrategies.Load(); k != nil && k.of == set {
+		return k.value
+	}
+	k := &strategiesOf{of: set, value: strings.Join(slices.DeleteFunc(roads.StrategyFamilies(), func(f string) bool { return !sourceWord.MatchString(f) }), ",")}
+	keptStrategies.Store(k)
+	return k.value
 }
+
+// strategiesOf is the value of the set the sources are answered by, which
+// every read asks for; keptStrategies the last one worked out.
+type strategiesOf struct {
+	of    *answers.Set
+	value string
+}
+
+var keptStrategies atomic.Pointer[strategiesOf]
 
 // recommended is whether the traffic message e is a strategy its source
 // switched (roads.StrategyEventTypes of a source of strategiesSetting). Without
@@ -1087,7 +1106,14 @@ const heldRule = `%[1]s.hold_reason is null`
 // its tests (TestReadsStartNoParallelWorkers) hold it, on every database
 // the API is pointed at, whatever its role settings say. A role setting in
 // viafrei-database would be a second guard, never a replacement.
-const ReadSettings = "set local jit = off; set local max_parallel_workers_per_gather = 0"
+const ReadSettings = "set local jit = " + jitSetting + "; set local max_parallel_workers_per_gather = " + parallelSetting
+
+// jitSetting and parallelSetting are the values of ReadSettings, which a read
+// sets by setRead.
+const (
+	jitSetting      = "off"
+	parallelSetting = "0"
+)
 
 // transact runs fn in one read-only transaction whose statement timeout is
 // what is left of the budget, and says how far it got towards storage.
@@ -1098,30 +1124,44 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	if !ok {
 		return v, refused, ErrDeadlineExhausted
 	}
-	// One round trip opens the read-only transaction and sets its statement
-	// timeout and whether the key is an own key; the budget is an integer of
-	// milliseconds and the key setting on or off, never caller text.
-	// The isolation is repeatable read, so every statement of fn reads one
-	// snapshot (under read committed each statement takes its own): a page
-	// and the lamp over its scope cannot disagree. JIT compilation is off: a
-	// read answers within deadline.request, and a plan whose estimate crosses
-	// jit_above_cost (PostGIS functions are costed high, so a corridor read
-	// over a few rows does) spent over two seconds compiling for a millisecond
-	// of execution, so the read ran out of its deadline before it started.
-	// Parallel query is off (ReadSettings).
-	tx, err := s.poolOf(ctx).BeginTx(ctx, pgx.TxOptions{
-		BeginQuery: "begin transaction isolation level repeatable read read only; " + ReadSettings + "; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
-			"; set local " + ownKeySetting + " = " + ownKey(ctx) + "; set local " + strategiesSetting + " = '" + strategies() + "'; set local " + rulingsSetting + " = '" + s.rulings(ctx) + "'",
-	})
+	conn, err := s.poolOf(ctx).Acquire(ctx)
 	if err != nil {
 		return v, begun, classify(ctx, err)
 	}
+	// The transaction is begun with the read's first statement (readTx), and
+	// its settings are set with it: the statement timeout, whether the key is
+	// an own key, the switched strategies and the family rulings. JIT
+	// compilation is off: a read answers within deadline.request, and a plan
+	// whose estimate crosses jit_above_cost (PostGIS functions are costed
+	// high, so a corridor read over a few rows does) spent over two seconds
+	// compiling for a millisecond of execution, so the read ran out of its
+	// deadline before it started. Parallel query is off (ReadSettings).
+	tx := &readTx{conn: conn, pipelined: s.pipelined, settings: []any{strconv.FormatInt(budget.Milliseconds(), 10), ownKey(ctx), strategies(), s.rulings(ctx)}}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	if err := s.begin(ctx, tx, txPrepared{tx}, tx.Conn().PgConn().CustomData()); err != nil {
-		return v, opened, err
+	heard := s.heard.Load()
+	if err = s.begin(ctx, tx, txPrepared{tx}, tx.Conn().PgConn().CustomData()); err == nil {
+		if v, err = fn(ctx, tx); err != nil {
+			err = classify(ctx, err)
+		}
 	}
-	if v, err = fn(ctx, tx); err != nil {
-		return v, opened, classify(ctx, err)
+	// A read that never began its transaction, for it asked nothing or its
+	// first statement did not go out, learns here whether storage answers.
+	if tx.Tx == nil {
+		// The answers to a message sent together come together, so a deadline
+		// that comes before them does not say whether the begin was taken.
+		// The server cuts a statement before the read's deadline, so silence
+		// past it is a storage that does not answer, unless it answered
+		// another read meanwhile.
+		if err != nil && ctx.Err() != nil && s.heard.Load() != heard {
+			return v, refused, err
+		}
+		if _, oerr := tx.open(ctx); oerr != nil {
+			return v, begun, cmp.Or(err, classify(ctx, oerr))
+		}
+	}
+	s.heard.Add(1)
+	if err != nil {
+		return v, opened, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return v, opened, classify(ctx, err)

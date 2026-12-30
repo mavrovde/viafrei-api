@@ -90,17 +90,40 @@ func namedList() []stmt {
 // A statement that cannot be prepared answers rows that carry the error, as
 // a query that fails does, so a caller reads one error either way.
 func run(ctx context.Context, tx pgx.Tx, s stmt, args ...any) (pgx.Rows, error) {
+	return send(ctx, tx, s, false, args)
+}
+
+// runLast is run for the last statement of a read, after which it asks
+// nothing: as its first one too, it takes the commit along (readTx.last).
+func runLast(ctx context.Context, tx pgx.Tx, s stmt, args ...any) (pgx.Rows, error) {
+	return send(ctx, tx, s, true, args)
+}
+
+// send prepares s and runs it with args, the read's last statement with last.
+func send(ctx context.Context, tx pgx.Tx, s stmt, last bool, args []any) (pgx.Rows, error) {
 	noteRunning(ctx, s)
+	if err := prepare(ctx, tx, s, args); err != nil {
+		return failedRows{err: err}, err
+	}
+	if last {
+		endsWith(tx)
+	}
+	return tx.Query(ctx, s.Name, args...)
+}
+
+// prepare prepares s, which is about to run with args, on tx's connection,
+// unless it is there.
+func prepare(ctx context.Context, tx pgx.Tx, s stmt, args []any) error {
 	if beside != nil {
 		beside(ctx, tx, s, args)
 	}
 	if _, err := tx.Conn().Prepare(ctx, s.Name, s.SQL); err != nil {
-		return failedRows{err: err}, err
+		return err
 	}
 	if _, seen := ran.Load(s.Name); !seen {
 		ran.Store(s.Name, s)
 	}
-	return tx.Query(ctx, s.Name, args...)
+	return nil
 }
 
 // ran holds every named statement this process has prepared, by name: what

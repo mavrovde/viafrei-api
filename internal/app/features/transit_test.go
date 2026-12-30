@@ -379,6 +379,28 @@ func TestDeparturesRefusals(t *testing.T) {
 	}
 }
 
+// The boards are told when the key may not read the Trip Updates, so their
+// first departures are not read to be refused; where none are registered,
+// nobody's right to them is missing.
+func TestStopBoardsKnowAKeyWithoutTheTripUpdates(t *testing.T) {
+	timetable := access.Terms{Family: "t1", Domain: "transit", UseClasses: all, Version: "v1"}
+	updates := access.Terms{Family: transit.TripUpdatesFamily, Domain: "roads", UseClasses: all, Version: "v1"}
+	for name, c := range map[string]struct {
+		reg     []access.Terms
+		sources []string
+		want    bool
+	}{
+		"it may":          {[]access.Terms{timetable, updates}, []string{"t1", transit.TripUpdatesFamily}, false},
+		"it may not":      {[]access.Terms{timetable, updates}, []string{"t1"}, true},
+		"none registered": {[]access.Terms{timetable}, []string{"t1"}, false},
+	} {
+		f := &trFake{fake: &fake{reg: c.reg}}
+		if _, err := trService(f).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, c.sources...), transit.StopBoardsQuery{Limit: 8, PerStop: 4}); err != nil || f.gotStops.NoTripUpdates != c.want {
+			t.Errorf("%s: the boards are asked with NoTripUpdates %v, want %v (%v)", name, f.gotStops.NoTripUpdates, c.want, err)
+		}
+	}
+}
+
 // The stops around a position are read of the board's families, gated on
 // every stop's family and every departure's, and credited.
 func TestStopBoardsAreGatedAndAttributed(t *testing.T) {

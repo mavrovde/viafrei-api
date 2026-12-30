@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -560,6 +561,7 @@ var noPlatformRead = map[string]string{
 	"api_covered_city":                "the API's own read of the areas that hold a measured street or a counting site, so it asks storage only there; it answers no question, and what it leaves out is asserted (TestOutsideTheCoveredAreasNothingIsRead)",
 	"api_covered_coach":               "the API's own read of the areas that hold a coach stop, so it asks storage only there; it answers no question, and what it leaves out is asserted (TestOutsideTheCoveredAreasNothingIsRead)",
 	"api_coach_departures":            "a read the site's pages added in this API (the coach departures around a position, over the timetable's own tables); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCoachDeparturesAreThoseLeavingInTheWindow)",
+	"api_stop_boards_next":            "the first departures of several stops' boards, api_stop_boards_calls (which has a view twin) read for the rows a board shows; it replaced no view statement, so there is none to compare with; its boards are compared with that statement's (TestTheFirstDeparturesAreTheWholeBoards)",
 	"api_road_context_near":           "the road context the site's pages ask of this API, with its streets and routes counted by name; it replaced no view statement (api_parking_road_context, the read of the same text without that count, has one), and its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
 	"api_traffic_cameras_near":        "a read the site's pages added in this API (the public traffic cameras around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
 	"api_parking_forecast":            "a read the site's pages added in this API (the publisher's forecast of the listed parking sites); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestParkingForecastReadsTheEditionsInForce)",
@@ -1062,12 +1064,25 @@ func init() {
 // outlast waits for the end of ctx when s is the statement held, and says
 // whether it was.
 func outlast(ctx context.Context, s stmt) bool {
+	if f := toldRuns.Load(); f != nil {
+		(*f)(s.Name)
+	}
 	name := outlasted.Load()
 	if name == nil || *name != s.Name {
 		return false
 	}
 	<-ctx.Done()
 	return true
+}
+
+// toldRuns is told the name of each statement run; nil for none.
+var toldRuns atomic.Pointer[func(string)]
+
+// TellRuns tells f the name of every statement run, until the function it
+// returns is called.
+func TellRuns(f func(name string)) func() {
+	toldRuns.Store(&f)
+	return func() { toldRuns.Store(nil) }
 }
 
 // OutlastAt holds every run of the named statement until its read's time is
@@ -1165,4 +1180,42 @@ func PlaceReadsAsked(s *Store, name string) int {
 	s.placesKept.mu.Lock()
 	defer s.placesKept.mu.Unlock()
 	return s.placesKept.countLocked(name).asked
+}
+
+// RunAll is runAll over named statements without parameters.
+func RunAll(ctx context.Context, tx pgx.Tx, last bool, read func(int, pgx.Rows) error, names ...string) error {
+	if len(names) == 0 { // warmStatements stands for the place page's
+		return runAll(ctx, tx, nil, last, read)
+	}
+	stmts, err := warmStatements(names)
+	if err != nil {
+		return err
+	}
+	calls := make([]call, len(stmts))
+	for i, st := range stmts {
+		calls[i].stmt = st
+	}
+	return runAll(ctx, tx, calls, last, read)
+}
+
+// Simple is simple.
+func Simple(ctx context.Context, tx pgx.Tx, sql string) ([]*pgconn.Result, error) {
+	return simple(ctx, tx, sql)
+}
+
+// EndsWith is endsWith, and Ended whether tx's commit has gone out with its
+// last statement.
+func EndsWith(tx pgx.Tx)   { endsWith(tx) }
+func Ended(tx pgx.Tx) bool { return tx.(*readTx).ended }
+
+// Heard counts a read storage answered.
+func (s *Store) Heard() { s.heard.Add(1) }
+
+// JSONOf is v as JSON, for a comparison of values that hold pointers.
+func JSONOf(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
 }

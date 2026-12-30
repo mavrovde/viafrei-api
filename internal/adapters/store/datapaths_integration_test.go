@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -706,6 +707,19 @@ func TestStopBoardsMatchTheEstimatedTimetableByEveryRef(t *testing.T) {
 		if d, ok := call(); !ok || !d.Live || d.DelayMin == nil || *d.DelayMin != k.minutes {
 			t.Errorf("%s: the figure planted at %s is not the call's: %+v %v", k.kind, k.ref, d, ok)
 		}
+		// A key that may not read the figure's source has no such call, asked
+		// by the first calls or, naming every mode, by all of them.
+		untold := slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "delfi_sa_alpha" })
+		q := transit.StopBoardsQuery{At: at, RadiusM: 300, Limit: 4, PerStop: 15, From: dep, Window: time.Minute}
+		first, err := st.StopBoards(bounded(t), q, untold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q.Modes = transit.Modes
+		all, err := st.StopBoards(bounded(t), q, untold)
+		if err != nil || store.JSONOf(first) != store.JSONOf(all) || strings.Contains(store.JSONOf(first), journey) {
+			t.Errorf("%s: without the figure's source the boards are\n%s\nwant\n%s (%v)", k.kind, store.JSONOf(first), store.JSONOf(all), err)
+		}
 		plant(`delete from public.delfi_siri_et_calls_latest where journey_ref = 'planted'`)
 		if k.undo != "" {
 			plant(k.undo)
@@ -719,4 +733,83 @@ func nullable(s string) string {
 		return "null"
 	}
 	return quoted([]string{s})
+}
+
+// The first departures of the stops around a point (api_stop_boards_next)
+// make the boards every departure of the window makes: a question that names
+// every mode reads those (api_stop_boards_calls), and so does one whose
+// sources may not all be told.
+func TestTheFirstDeparturesAreTheWholeBoards(t *testing.T) {
+	st, cp := private(t, `refresh materialized view public.transit_stop_modes`) //nolint:misspell // the SQL keyword
+	ctx := bounded(t)
+	conn, err := cp.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	var from time.Time
+	var at geo.Point
+	// The stop with the most calls in an hour of the timetable.
+	if err := conn.QueryRow(ctx, `select date_trunc('hour', ((d.service_date + time '12:00') at time zone 'Europe/Berlin') - interval '12 hours' + st.departure) h,
+		       min(st_y(sp.geom::geometry)), min(st_x(sp.geom::geometry))
+		  from public.stop_times st
+		  join public.stops sp on sp.gtfs_feed_key = st.gtfs_feed_key and sp.id = st.stop_id and sp.deleted_at is null and sp.geom is not null
+		  join public.trips t on t.gtfs_feed_key = st.gtfs_feed_key and t.id = st.trip_id and t.deleted_at is null
+		  join public.gtfs_service_dates d on d.gtfs_feed_key = t.gtfs_feed_key and d.service_id = t.service_id
+		 where st.departure is not null and st.deleted_at is null and coalesce(st.pickup_type, 0) <> 1
+		 group by 1, st.gtfs_feed_key, st.stop_id order by count(*) desc, 1, 2 limit 1`).Scan(&from, &at.Lat, &at.Lon); err != nil {
+		t.Fatal(err)
+	}
+	fams := every(t)
+	some := slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f != transit.TimetableFamily && f != "db_stada" })
+	departures := 0
+	for name, families := range map[string][]string{"every source": fams, "the timetable alone": some} {
+		t.Run(name, func(t *testing.T) {
+			for _, perStop := range []int{1, 4, 15} {
+				q := transit.StopBoardsQuery{At: at, RadiusM: 5000, Limit: 20, PerStop: perStop, From: from, Window: 6 * time.Hour}
+				got, err := st.StopBoards(bounded(t), q, families)
+				if err != nil {
+					t.Fatal(err)
+				}
+				q.Modes = transit.Modes
+				want, err := st.StopBoards(bounded(t), q, families)
+				if err != nil || len(got) != len(want) || len(got) == 0 {
+					t.Fatalf("%s: %d boards, want %d (%v)", name, len(got), len(want), err)
+				}
+				for i := range want {
+					departures += len(want[i].Board.Rows)
+					if store.JSONOf(got[i].Board.Rows) != store.JSONOf(want[i].Board.Rows) || store.JSONOf(got[i].Lines) != store.JSONOf(want[i].Lines) {
+						t.Errorf("%s, %d a stop, %s:\n%s\n%s\nwant\n%s\n%s", name, perStop, want[i].Stop.Name, store.JSONOf(got[i].Board.Rows), store.JSONOf(got[i].Lines),
+							store.JSONOf(want[i].Board.Rows), store.JSONOf(want[i].Lines))
+					}
+				}
+			}
+		})
+	}
+	if departures < 15 {
+		t.Errorf("only %d departures compared", departures)
+	}
+	// Which statement read them: the one of the first departures, unless the
+	// question or the key's sources rule it out.
+	for _, c := range []struct {
+		q    transit.StopBoardsQuery
+		want string
+	}{
+		{transit.StopBoardsQuery{}, "api_stop_boards_next"},
+		{transit.StopBoardsQuery{Modes: transit.Modes}, "api_stop_boards_calls"},
+		{transit.StopBoardsQuery{NoTripUpdates: true}, "api_stop_boards_calls"},
+	} {
+		c.q.At, c.q.RadiusM, c.q.Limit, c.q.PerStop, c.q.From, c.q.Window = at, 5000, 20, 4, from, 6*time.Hour
+		t.Run(fmt.Sprintf("the statement of modes %v, no Trip Updates %v", len(c.q.Modes) > 0, c.q.NoTripUpdates), func(t *testing.T) {
+			var ran sync.Map
+			stop := store.TellRuns(func(name string) { ran.Store(name, true) })
+			_, err := st.StopBoards(bounded(t), c.q, fams)
+			stop()
+			for _, name := range []string{"api_stop_boards_next", "api_stop_boards_calls"} {
+				if _, did := ran.Load(name); err != nil || did != (name == c.want) {
+					t.Errorf("modes %v, no Trip Updates %v: %s ran %v, want %s alone (%v)", c.q.Modes, c.q.NoTripUpdates, name, did, c.want, err)
+				}
+			}
+		})
+	}
 }

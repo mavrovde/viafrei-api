@@ -537,17 +537,11 @@ b as (
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
          ` + messageKind + `,
-         case when ` + recommended + ` then 'info'
-              when e.event_type ~* '(closure|sperrung)' then 'road_closed'
-              when e.event_type ~* '(accident|unfall)' then 'major'
-              when e.event_type ~* '(maintenance|roadworks|construction)' then 'lane_closed'
-              when e.event_type ~* '(abnormaltraffic|speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'minor'
-              when e.event_type ~* '(weather|environment|obstruction|hazard|animal|vehicle|equipment)' then 'info'
-              else 'other' end,
+         ` + messageSeverity + `,
          e.road_number,
          case when e.road_number ~ '^A ?[0-9]' then 'motorway' when e.road_number ~ '^B ?[0-9]' then 'federal'
               when e.road_number ~ '^(L|S|St) ?[0-9]' then 'state' else 'other' end,
-         'unknown', null::text, st_pointonsurface(e.geom)::geometry(Point,4326),
+         'unknown', null::text, ` + messagePoint + `,
          coalesce(e.overall_start, e.first_seen_at), e.overall_end,
          null::int, null::int, null::int, null::int, coalesce(e.event_type, 'situation'), null::text, 'de',
          e.source_feed, e.publication_id, e.feed_ts, e.first_seen_at, e.updated_at, e.closed_at, 'traffic_message',
@@ -582,6 +576,19 @@ const messageKind = `case when ` + recommended + ` then 'recommendation'
               when e.event_type ~* '(speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'restriction'
               when e.event_type ~* '(obstruction|hazard|animal|vehicle|equipment)' then 'hazard'
               else 'other' end`
+
+// messageSeverity is the severity of the traffic message e, by its record type.
+const messageSeverity = `case when ` + recommended + ` then 'info'
+              when e.event_type ~* '(closure|sperrung)' then 'road_closed'
+              when e.event_type ~* '(accident|unfall)' then 'major'
+              when e.event_type ~* '(maintenance|roadworks|construction)' then 'lane_closed'
+              when e.event_type ~* '(abnormaltraffic|speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'minor'
+              when e.event_type ~* '(weather|environment|obstruction|hazard|animal|vehicle|equipment)' then 'info'
+              else 'other' end`
+
+// messagePoint is the point the traffic message e is placed at, as the index
+// road_events_contract_location has it.
+const messagePoint = `st_pointonsurface(e.geom)::geometry(Point,4326)`
 
 // autobahnLocation is an Autobahn situation's location: its point, as
 // stored. autobahn_events.geom is a geography(Point,4326), and a point's
@@ -1252,17 +1259,21 @@ func (s *Store) readList(ctx context.Context, tx pgx.Tx, shapes map[string]roadS
 // coverage. It answers the stored messages.
 func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, now time.Time, sc scope, out *roads.Page) ([]storedMessage, error) {
 	var stored []storedMessage
-	// The reads in order; the first that fails ends the snapshot.
-	for _, step := range []func() error{
-		func() error { return scanOne(run(ctx, tx, sc.messages, sc.args...))(&stored, &out.NextChange) },
-		func() error {
-			if len(fams.Weather) == 0 {
-				return nil
-			}
-			// One read of the warnings that have not ended: those in
-			// force are the lamp's, and the earliest start or end after
-			// now of any is when the scope changes.
-			res, _ := run(ctx, tx, sc.warnings, append(append([]any{fams.Weather, now}, sc.warningArgs...), s.sourceNames())...)
+	// The scope's situations, warnings and states need nothing of each other.
+	calls := []call{{sc.messages, sc.args}, {sc.states, sc.stateArgs}}
+	if len(fams.Weather) > 0 {
+		// One read of the warnings that have not ended: those in force are
+		// the lamp's, and the earliest start or end after now of any is when
+		// the scope changes.
+		calls = append(calls, call{sc.warnings, append(append([]any{fams.Weather, now}, sc.warningArgs...), s.sourceNames())})
+	}
+	scans := []func(pgx.Rows) error{
+		func(rows pgx.Rows) error { return scanOne(rows, nil)(&stored, &out.NextChange) },
+		func(rows pgx.Rows) (err error) {
+			out.States, err = pgx.CollectExactlyOneRow(rows, pgx.RowTo[[]string])
+			return err
+		},
+		func(res pgx.Rows) error {
 			// A read that found none is an empty list, never nil: nil
 			// means the warnings were not read.
 			out.Warnings = []roads.Warning{}
@@ -1280,13 +1291,14 @@ func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, n
 			})
 			return err
 		},
+	}
+	if err := runAll(ctx, tx, calls, false, func(i int, rows pgx.Rows) error { return scans[i](rows) }); err != nil {
+		return nil, err
+	}
+	// The other reads in order; the first that fails ends the snapshot.
+	for _, step := range []func() error{
 		func() (err error) {
 			out.Sources, err = s.readSources(ctx, tx, append(slices.Clone(fams.Roads), fams.Weather...), out.Confirmations)
-			return err
-		},
-		func() (err error) {
-			res, _ := run(ctx, tx, sc.states, sc.stateArgs...)
-			out.States, err = pgx.CollectExactlyOneRow(res, pgx.RowTo[[]string])
 			return err
 		},
 		func() error {
@@ -1373,10 +1385,10 @@ var (
 	situationsOnRoad        = roadSituations("api_road_situations", "")
 	situationsOnRoadStretch = roadSituations("api_road_situations_stretch", `
     and `+inStretch("e.location", 16), "float8[]", "float8[]", "int4", "int4")
-	situationsNear = areaSituations("api_area_situations", trafficEventsOf("", "$2::timestamptz"), areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"))
+	situationsNear = areaSituations("api_area_situations", trafficEventsOf("", "$2::timestamptz"), areaCityRows(cityWorksNear), areaCityRows(domainWorksNear))
 	// situationsNearSweeps is situationsNear with the Autobahn rows of the
 	// roads $29 alone (sweepRoadsNear).
-	situationsNearSweeps  = areaSituations("api_area_situations_sweeps", ofSweepRoads(trafficEventsOf("", "$2::timestamptz"), "$29"), areaCityRows(cityWorksNear, ", e.reach"), areaCityRows(domainWorksNear, ", e.reach"), "text[]")
+	situationsNearSweeps  = areaSituations("api_area_situations_sweeps", ofSweepRoads(trafficEventsOf("", "$2::timestamptz"), "$29"), areaCityRows(cityWorksNear), areaCityRows(domainWorksNear), "text[]")
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRowKind(stateKind)+`
@@ -1512,6 +1524,30 @@ b as (`, `
 b as (`)
 }
 
+// messagesBuiltNear is the situations q (trafficEventsOf) with the traffic messages
+// kept, before a situation is built of them, to those placed within r metres
+// of at (geography) that the list near a point keeps by its families $1 and
+// its window ($2, $15, $16). A message's kind and severity are regular
+// expressions over its record type, the kind of an abnormal traffic a path
+// through its payload, and the filter names them several times: each is found
+// once (offset 0).
+func messagesBuiltNear(q, at, r string) string {
+	return rewriteExactly(q,
+		rewrite{old: messageKind, times: 1, new: "e.kind"},
+		rewrite{old: messageSeverity, times: 1, new: "e.severity"},
+		rewrite{old: messagePoint, times: 1, new: "e.at"},
+		rewrite{old: `
+  from road_events e
+  where e.deleted_at is null)`, times: 1, new: `
+  from (select ` + strings.NewReplacer("r.payload, ", "", "r.", "e.").Replace(messageColumns) + `, ` + messageKind + ` kind, ` + messageSeverity + ` severity, ` + messagePoint + ` at
+    from road_events e
+    where e.deleted_at is null and e.closed_at is null and (e.source_feed = any($1::text[])) is true
+      and (e.overall_end is null or e.overall_end > $15)
+      and (coalesce(e.overall_start, e.first_seen_at) < $16 or coalesce(e.overall_start, e.first_seen_at) <= $2::timestamptz)
+      and st_dwithin(` + messagePoint + `::geography, ` + at + `, ` + r + `)
+    offset 0) e)`})
+}
+
 // areaMessages is the lamp's view sel (messagesSelect) near the point $3, $4
 // (latitude, longitude), within $5 metres.
 func areaMessages(sel string) string {
@@ -1522,13 +1558,13 @@ func areaMessages(sel string) string {
 }
 
 // areaCityRows are the city roadworks rel (cityWorksNear, domainWorksNear)
-// the list near a point keeps, each with its distance, then the columns more.
+// the list near a point keeps, each with its distance and its drawn geometry.
 //
 // A work that closes its road is told as a closure; where $3 names
 // closingWorks it is kept too (roads.Filter.ClosingWorks decides).
-func areaCityRows(rel, more string) string {
+func areaCityRows(rel string) string {
 	return `
-  select ` + eventRow + `, round(st_distance(e.reach::geography, ` + cityPoint + `::geography))::int dist` + more + `
+  select ` + eventRow + `, round(e.dist)::int dist, e.reach
   from ` + rel + ` e
   where ` + situationFilterKind(15, `case when e.event_kind = 'closure' and '`+closingWorks+`' = any($3) then '`+closingWorks+`' else e.event_kind end`) + `
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`
@@ -1560,13 +1596,13 @@ func areaSituations(name, traffic, city, domain string, more ...string) stmt {
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
 asked as materialized (
   select `+eventRowKind(planKind)+`, round(st_distance(e.location::geography, here.g))::int dist, null::geometry reach
-  from `+motorwayNear(traffic, "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
+  from `+messagesBuiltNear(motorwayNear(traffic, cityPoint+"::geography", "$10"), cityPoint+"::geography", "$10")+` e, here
   where `+situationFilterKind(15, planKindAsked)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))
   union all`+city+`),
-repeats as materialized (`+areaCopies+`),
+`+areaCopies+`,
 copies as materialized (select r.copy, r.family, r.original from repeats r where not exists (select from repeats q where q.copy = r.original)),
 listed as materialized (select `+eventRow+`, e.dist, e.reach from asked e where not exists (select from copies c where c.copy = e.event_id)),
 works as materialized (`+domain+`),
@@ -1582,12 +1618,13 @@ told as (
   select `+eventRow+`, e.dist, e.reach from works e where not exists (select from twins t where t.work = e.event_id and not t.stricter)),
 groups as materialized (`+workGroups+`),
 parts as materialized (select `+eventRow+`, e.dist, coalesce(g.stands, e.event_id) stands, coalesce(g.sections, 1) sections from told e left join groups g using (event_id)),
+credited as materialized (select f.stands, array_agg(distinct a.family) families from also a join parts f on f.event_id = a.shown group by f.stands),
 several as materialized (select e.event_id, e.source_ref, e.event_kind, e.severity, e.location, e.shown_from, e.valid_to, e.changed_at, e.origin_key, e.place_text, e.dist, e.stands
   from parts e where e.sections > 1),
 answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_id)
 `+situationSelectListed("$2::timestamptz", `null::float8 x1, e.dist x2,
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
-       (select array_agg(distinct a.family) from also a join parts f on f.event_id = a.shown where f.stands = e.event_id) x4,
+       (select c.families from credited c where c.stands = e.event_id) x4,
        case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
@@ -1612,20 +1649,31 @@ const planKindAsked = `case when e.source_ref = any($25::text[]) and e.event_kin
 // register's node (road_event_twins). An original the list does not hold, for
 // the key may not read it or it lies outside the circle, the window or the
 // filter, folds nothing; nor does one that is itself a copy.
-var areaCopies = `
-  select c.event_id copy, c.source_ref family, o.event_id original
-  from asked c join unnest($26::text[], $27::text[], $28::text[]) k(f, o, b) on k.f = c.source_ref and k.b <> 'place'
-  join asked o on o.source_ref = k.o and o.origin_key = c.origin_key
-  union
-  select c.event_id, c.source_ref, o.event_id
-  from asked c join unnest($26::text[], $27::text[], $28::text[]) k(f, o, b) on k.f = c.source_ref and k.b = 'place'
-  join road_events e on e.id = c.note_ref and ` + messagesGiven("e", "$1") + `
-  join asked o on o.source_ref = k.o and o.origin_key = e.payload ->> 'twinOf'
-  union
-  select c.event_id, c.source_ref, o.event_id
-  from asked c join unnest($26::text[], $27::text[], $28::text[]) k(f, o, b) on k.f = c.source_ref and k.b = 'node'
-  join road_event_twins t on t.twin_id = c.note_ref
-  join asked o on o.source_ref = k.o and o.note_ref = t.origin_id`
+//
+// copying are the rows of the copying sources with what they name of the
+// original: its publisher's key (id), its node's row (node). repeats finds
+// the originals by one sort of both by what is named, not by a join: the
+// planner takes a list for a row or two, and compared every copying row with
+// every row of the list, 200 with 900 in Berlin.
+//
+//nolint:misspell // materialized is the SQL keyword
+var areaCopies = `copying as materialized (
+  select c.event_id, c.source_ref, k.o,
+         case when k.b = 'place' then (select e.payload ->> 'twinOf' from road_events e where e.id = c.note_ref and ` + messagesGiven("e", "$1") + `) else c.origin_key end id,
+         case when k.b = 'node' then (select t.origin_id from road_event_twins t where t.twin_id = c.note_ref) end node
+  from asked c join unnest($26::text[], $27::text[], $28::text[]) k(f, o, b) on k.f = c.source_ref),
+repeats as materialized (
+  select distinct w.copy, w.family, o.original
+  from (select s.copy, s.family, array_agg(s.original) filter (where s.copy is null) over (partition by s.o, s.id, s.node) originals
+        from (select c.event_id copy, c.source_ref family, null::text original, c.o, c.id, null::bigint node from copying c where c.id is not null
+              union all
+              select c.event_id, c.source_ref, null, c.o, null, c.node from copying c where c.node is not null
+              union all
+              select null, null, o.event_id, o.source_ref, o.origin_key, null from asked o where o.source_ref = any($27::text[]) and o.origin_key is not null
+              union all
+              select null, null, o.event_id, o.source_ref, null, o.note_ref from asked o where o.source_ref = any($27::text[]) and o.note_ref is not null) s) w
+  cross join unnest(w.originals) o(original)
+  where w.copy is not null)`
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
 // $2 now): on a road $3 the road, $4 the direction, $5 the compass

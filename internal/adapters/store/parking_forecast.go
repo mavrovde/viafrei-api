@@ -51,7 +51,7 @@ func (s *Store) ParkingForecast(ctx context.Context, ids []string, dayType strin
 		return nil, nil
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]parking.ForecastRow, error) {
-		rows, _ := run(ctx, tx, parkingForecast, facilities, dayType, families, now)
+		rows, _ := runLast(ctx, tx, parkingForecast, facilities, dayType, families, now)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ForecastRow, error) {
 			var v parking.ForecastRow
 			err := r.Scan(&v.Site, &v.Family, &v.Class, &v.FromHour, &v.ToHour, &v.ValidFrom)

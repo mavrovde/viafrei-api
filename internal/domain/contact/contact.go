@@ -9,11 +9,15 @@ import (
 )
 
 var (
-	digits = regexp.MustCompile(`\d`)
-	trunk  = regexp.MustCompile(`^(?:\+|00)49`)
-	other  = regexp.MustCompile(`[^\d+]`)
-	// numbers are what may be a telephone number in a text.
-	numbers = regexp.MustCompile(`(?:\+|\b0)[\d\s()/.\-]{6,}\d`)
+	trunk = regexp.MustCompile(`^(?:\+|00)49`)
+	other = regexp.MustCompile(`[^\d+]`)
+	// one is a text that is a number and nothing else.
+	one = regexp.MustCompile(`^\s*(?:\+|\(?0)[\d\s()/.\-]*\d\s*$`)
+	// mobiles is a mobile number anywhere in a text, whatever stands before
+	// it: the trunk 0 or the country's code, with or without its + or 00, then
+	// 15, 16 or 17 and seven digits more. No dot parts the 1 from the digit
+	// after it, so a date ("01.7.2026") is none.
+	mobiles = regexp.MustCompile(`(?:^|\D)(?:(?:\+|00)?[\s(]*49[\s()/.\-]*(?:0[\s()/.\-]*)?|0[\s()/.\-]*)1[\s\-]?[567](?:[\s()/.\-]*\d){7}`)
 	email   = regexp.MustCompile(`(?i)[^\s@]+(?:@|\s*[(\[]at[)\]]\s*)[^\s@]+\.[a-z]{2,}`)
 )
 
@@ -33,13 +37,18 @@ func mobile(code string) bool {
 	return code[0] == '1' && code[1] >= '5' && code[1] <= '7'
 }
 
-// Phone is the published number as written; nil when there is none, when it is
-// a mobile's, or when its own prefix does not say that it is not.
+// nationalDigits is the most a German number has from its area code on; two
+// numbers in one text have more.
+const nationalDigits = 12
+
+// Phone is the published number as written; nil when there is none, when the
+// text is not exactly one number, when it is a mobile's, or when its own prefix
+// does not say that it is not.
 func Phone(number *string) *string {
-	if number == nil {
+	if number == nil || !one.MatchString(*number) || mobiles.MatchString(*number) {
 		return nil
 	}
-	if code, ok := national(*number); !ok || mobile(code) {
+	if code, ok := national(*number); !ok || mobile(code) || len(code) > nationalDigits {
 		return nil
 	}
 	return number
@@ -48,14 +57,8 @@ func Phone(number *string) *string {
 // Text is a published text as written; nil when there is none, or when it
 // holds a mobile number or an e-mail address.
 func Text(text *string) *string {
-	if text == nil || strings.TrimSpace(*text) == "" || email.MatchString(*text) {
+	if text == nil || strings.TrimSpace(*text) == "" || email.MatchString(*text) || mobiles.MatchString(*text) {
 		return nil
-	}
-	for _, n := range numbers.FindAllString(*text, -1) {
-		// a mobile number has nine digits at least; a date has fewer
-		if code, ok := national(n); ok && mobile(code) && len(digits.FindAllString(code, -1)) >= 9 {
-			return nil
-		}
 	}
 	return text
 }

@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.38.1](https://github.com/mavrovde/viafrei-api/compare/v2.38.0...v2.38.1) (2026-12-30)
+
+
+### Fixed
+
+* **energy:** opening hours of filling stations know public holidays and published exceptions ([#631](https://github.com/mavrovde/viafrei-api/issues/631)) ([9e00067](https://github.com/mavrovde/viafrei-api/commit/9e000676402e8a7e524b89c4e89f96db988bee51))
+
+
+### Build and CI
+
+* a bound on time judges the code, not the machine ([#630](https://github.com/mavrovde/viafrei-api/issues/630)) ([1cfb3e0](https://github.com/mavrovde/viafrei-api/commit/1cfb3e06d9b540951e8b73894ed558b031be9a9b))
+
 ## [2.38.0](https://github.com/mavrovde/viafrei-api/compare/v2.37.0...v2.38.0) (2026-12-30)
 
 

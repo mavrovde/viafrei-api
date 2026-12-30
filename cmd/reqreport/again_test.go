@@ -64,7 +64,7 @@ func TestAgainMeasuresWhatRanPastItsBound(t *testing.T) {
 		if code, out := do("again", "-results", slow, "-o", to, "--", "-race", "-p", "1"); code != 0 || !strings.Contains(out, "1 of 1 tests measured again") {
 			t.Fatalf("%s: %d %s", name, code, out)
 		}
-		if got := strings.Join(asked, " "); got != "test -json -count=2 -race -p 1 -run ^TestA$ m/p" {
+		if got := strings.Join(asked, " "); got != "test -json -count=1 -race -p 1 -shuffle=off -run ^TestA$ m/p" {
 			t.Errorf("%s: go %s", name, got)
 		}
 		if code, out := judge(slow); code != c.want || !strings.Contains(out, c.out) {
@@ -77,7 +77,7 @@ func TestAgainMeasuresWhatRanPastItsBound(t *testing.T) {
 	if code, out := judge(fast); code != 0 {
 		t.Errorf("an empty file of again: %d %s", code, out)
 	}
-	goTest = func(_ []string, out, _ io.Writer) error { return out.(io.Closer).Close() }
+	goTest = func(_ []string, out, _ io.Writer) error { _ = out.(io.Closer).Close(); return nil }
 	if code, out := do("again", "-results", slow, "-o", to); code != 2 {
 		t.Errorf("an output that was not kept: %d %s", code, out)
 	}

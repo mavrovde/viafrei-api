@@ -10,8 +10,8 @@ import (
 )
 
 // mostAgain is the most time the tests of one result file past their bounds
-// may have taken together to be measured again, so that measuring them ends
-// within the job: some sixty tests.
+// may have taken together, each with all its subtests, which run again with it,
+// so that measuring them ends within the job: some fifty leaf tests.
 const mostAgain = 60 * TestBound
 
 // Run is one `go test` run that measures tests of a package again.
@@ -45,7 +45,7 @@ func Again(tests []TestResult) (runs []Run, left int) {
 			continue
 		}
 		n++
-		total += t.judged()
+		total += t.Elapsed
 		i := slices.IndexFunc(runs, func(r Run) bool { return r.Package == t.Package })
 		if i < 0 {
 			i, runs = len(runs), append(runs, Run{Package: t.Package})

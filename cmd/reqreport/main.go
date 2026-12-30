@@ -16,6 +16,12 @@
 // machine, and measures three times what is still past its bound: check judges
 // the lower of the two machines' medians, so a slow machine alone is no finding.
 //
+// Each measurement is a process of its own, as the run that found the test slow
+// was: what a process does once (a sync.Once, a package's variable, a cache) is
+// paid in each, where -count would pay it in the first and call the rest quick.
+// The tests of a run keep one order (-shuffle=off), so what they share is paid
+// by the same one each time and not by each in turn.
+//
 // check exits 1 on a finding (an in-scope requirement without a passing test,
 // an unknown ID on a test, a failed or over-long test) and 2 when it cannot
 // read its inputs; it never passes over an empty input.
@@ -28,6 +34,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -121,12 +128,14 @@ func again(args []string, stdout, stderr io.Writer) int {
 	for _, r := range runs {
 		n += len(r.Tests)
 		fmt.Fprintf(stdout, "past its bound, measured again: %s %s\n", r.Package, strings.Join(r.Tests, ", "))
-		cmd := append([]string{"test", "-json", fmt.Sprintf("-count=%d", times)}, fs.Args()...)
-		var exit *exec.ExitError
-		// A test that fails now is in the output, and check says so.
-		if err := goTest(append(cmd, r.Args()...), out, stderr); err != nil && !errors.As(err, &exit) {
-			fmt.Fprintln(stderr, errors.Join(err, out.Close()))
-			return 2
+		cmd := slices.Concat([]string{"test", "-json", "-count=1"}, fs.Args(), []string{"-shuffle=off"}, r.Args())
+		for range times {
+			var exit *exec.ExitError
+			// A test that fails now is in the output, and check says so.
+			if err := goTest(cmd, out, stderr); err != nil && !errors.As(err, &exit) {
+				fmt.Fprintln(stderr, errors.Join(err, out.Close()))
+				return 2
+			}
 		}
 	}
 	if err := out.Close(); err != nil {

@@ -72,6 +72,11 @@ func TestManySlowTestsAreJudgedAsTheyAre(t *testing.T) {
 	if runs, left := Again(slow[1:]); len(runs) != 2 || len(runs[0].Tests) != 20 || len(runs[1].Tests) != 20 || left != 0 {
 		t.Errorf("%q, %d left", runs, left)
 	}
+	// A test with subtests runs again whole, and counts whole.
+	group := TestResult{Package: "m/p", Name: "TestGroup", Outcome: "pass", Elapsed: mostAgain + 1, own: []time.Duration{SetupBound + 1}}
+	if runs, left := Again([]TestResult{group}); runs != nil || left != 1 {
+		t.Errorf("%q, %d left", runs, left)
+	}
 }
 
 // A second machine is asked about what is past its bound on the first, and only

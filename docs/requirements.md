@@ -43,8 +43,11 @@ the test results to the requirement catalogue (TEST-002).
   the lower of the two medians is judged: a slow test is slow on both machines,
   and a slow machine alone fails nothing. A test the first machine alone found
   slow is named in the report. Neither bound is ever widened, and tests past
-  it that took more than two minutes together are judged by the time they
-  have.
+  it that took more than two minutes together, with their subtests, are judged
+  by the time they have. Each measurement is a process of its own, so what a
+  process does once counts in each. The leaf is held to 2 s and what a
+  parent takes itself to 10 s; the total of a table of subtests is held only by
+  the timeouts of its package and its job.
 
   The second machine can be slow as well. It is asked only about a test the
   first found slow, so it never fails one the first found quick, and it is not

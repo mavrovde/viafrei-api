@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -29,7 +30,8 @@ func (m *machine) factor() float64 {
 // The rule of the time bound from end to end, as the jobs of ci.yml run it: the
 // tests on one machine, those past the bound twice more on it, those still past
 // it three times on a second, and the verdict. The code is planted by what it
-// takes on a sound machine, the machines by how slow they are. Slow code is a
+// takes on a sound machine and by what a process does once, in the first test it
+// runs, the machines by how slow they are. Slow code is a
 // finding wherever it runs, and a slow machine alone is none.
 func TestSlowCodeIsAFindingAndASlowMachineIsNone(t *testing.T) {
 	req.Covers(t, "TST-012")
@@ -45,29 +47,49 @@ func TestSlowCodeIsAFindingAndASlowMachineIsNone(t *testing.T) {
 		first, second machine
 		finding       string // empty: the report passes
 		note          bool   // the report names a test the first machine alone found slow
-		again, there  int    // runs of go test on the first and on the second machine
+		again, there  int    // processes of go test on the first and on the second machine
+		once          float64
 	}{
-		"quick code":                           {map[string]float64{"TestA": 1.2}, sound, sound, "", false, 0, 0},
-		"slow code":                            {map[string]float64{"TestA": 2.1}, sound, sound, "TestA took 2.1s, over the 2s bound (TST-012), the median of 3; on a second machine 2.1s, the median of 3", false, 1, 1},
-		"slow code among quick code":           {map[string]float64{"TestA": 1.2, "TestB": 2.1}, slow, sound, "TestB took 3.78s", true, 1, 1},
-		"slow code and a slow machine":         {map[string]float64{"TestA": 2.1}, slow, sound, "TestA took 3.78s", false, 1, 1},
-		"a slow moment":                        {map[string]float64{"TestA": 1.2}, machine{1.8, 1}, slow, "", false, 1, 0},
-		"a slow machine":                       {map[string]float64{"TestA": 1.2}, slow, sound, "", true, 1, 1},
-		"a slow machine, all tests past it":    {many, slow, sound, "", true, 1, 1},
-		"a slow machine, then a slow moment":   {map[string]float64{"TestA": 1.2}, slow, machine{1.8, 1}, "", true, 1, 1},
-		"a slow second machine, quick code":    {map[string]float64{"TestA": 1.2}, sound, slow, "", false, 0, 0},
-		"two slow machines are not told apart": {map[string]float64{"TestA": 1.2}, slow, slow, "TestA took 2.16s, over the 2s bound (TST-012), the median of 3; on a second machine 2.16s", false, 1, 1},
-		"slow code, each machine quick once":   {map[string]float64{"TestA": 2.1}, machine{1, 0.5, 1}, machine{0.5, 1}, "TestA took 2.1s", false, 1, 1},
+		"quick code":                           {map[string]float64{"TestA": 1.2}, sound, sound, "", false, 0, 0, 0},
+		"slow code":                            {map[string]float64{"TestA": 2.1}, sound, sound, "TestA took 2.1s, over the 2s bound (TST-012), the median of 3; on a second machine 2.1s, the median of 3", false, 2, 3, 0},
+		"slow code among quick code":           {map[string]float64{"TestA": 1.2, "TestB": 2.1}, slow, sound, "TestB took 3.78s", true, 2, 3, 0},
+		"slow code and a slow machine":         {map[string]float64{"TestA": 2.1}, slow, sound, "TestA took 3.78s", false, 2, 3, 0},
+		"a slow moment":                        {map[string]float64{"TestA": 1.2}, machine{1.8, 1}, slow, "", false, 2, 0, 0},
+		"a slow machine":                       {map[string]float64{"TestA": 1.2}, slow, sound, "", true, 2, 3, 0},
+		"a slow machine, all tests past it":    {many, slow, sound, "", true, 2, 3, 0},
+		"a slow machine, then a slow moment":   {map[string]float64{"TestA": 1.2}, slow, machine{1.8, 1}, "", true, 2, 3, 0},
+		"a slow second machine, quick code":    {map[string]float64{"TestA": 1.2}, sound, slow, "", false, 0, 0, 0},
+		"two slow machines are not told apart": {map[string]float64{"TestA": 1.2}, slow, slow, "TestA took 2.16s, over the 2s bound (TST-012), the median of 3; on a second machine 2.16s", false, 2, 3, 0},
+		"slow code, each machine quick once":   {map[string]float64{"TestA": 2.1}, machine{1, 0.5, 1}, machine{0.5, 1}, "TestA took 2.1s", false, 2, 3, 0},
+		"slow once in each process":            {map[string]float64{"TestA": 0.1}, sound, sound, "TestA took 3.1s, over the 2s bound (TST-012), the median of 3; on a second machine 3.1s, the median of 3", false, 2, 3, 3},
+		"quick code, a little once":            {map[string]float64{"TestA": 0.1}, slow, sound, "", true, 2, 3, 1.5},
+		"slow once, shared by three tests":     {map[string]float64{"TestA": 1.2, "TestB": 1.2, "TestC": 1.2}, slow, sound, "TestA took", true, 2, 3, 1.5},
 	} {
 		dir := t.TempDir()
 		path := func(name string) string { return filepath.Join(dir, name) }
-		// measure is one run of go test: each test asked for, once more.
-		measure := func(m *machine, names string, out io.Writer) {
-			f := m.factor()
-			for test, took := range c.code {
+		// process is one run of go test: each test asked for, count times. What a
+		// process does once is in the first test's first time; which test is the
+		// first moves on from process to process unless the order is held.
+		processes := 0
+		process := func(m *machine, names string, count int, held bool, out io.Writer) {
+			var tests []string
+			for _, test := range slices.Sorted(maps.Keys(c.code)) {
 				if regexp.MustCompile(names).MatchString(test) {
+					tests = append(tests, test)
+				}
+			}
+			if !held {
+				first := processes % len(tests)
+				tests = slices.Concat(tests[first:], tests[:first])
+			}
+			processes++
+			once := c.once
+			for range count {
+				f := m.factor()
+				for _, test := range tests {
 					fmt.Fprintf(out, `{"Action":"output","Package":"m/p","Test":%q,"Output":"    a_test.go:9: REQ-ID: AAA-001\n"}`+"\n", test)
-					fmt.Fprintf(out, `{"Action":"pass","Package":"m/p","Test":%q,"Elapsed":%.2f}`+"\n", test, took*f)
+					fmt.Fprintf(out, `{"Action":"pass","Package":"m/p","Test":%q,"Elapsed":%.2f}`+"\n", test, (c.code[test]+once)*f)
+					once = 0
 				}
 			}
 		}
@@ -84,9 +106,7 @@ func TestSlowCodeIsAFindingAndASlowMachineIsNone(t *testing.T) {
 				if _, err := fmt.Sscanf(args[2], "-count=%d", &times); err != nil {
 					t.Fatal(args, err)
 				}
-				for range times {
-					measure(m, args[slices.Index(args, "-run")+1], out)
-				}
+				process(m, args[slices.Index(args, "-run")+1], times, slices.Contains(args, "-shuffle=off"), out)
 				return nil
 			}
 		}
@@ -99,7 +119,7 @@ func TestSlowCodeIsAFindingAndASlowMachineIsNone(t *testing.T) {
 		}
 		first, second := slices.Clone(c.first), slices.Clone(c.second)
 		var results bytes.Buffer
-		measure(&first, "", &results)
+		process(&first, "", 1, false, &results)
 		write("unit.json", results.String())
 		write("cat.tsv", "AAA-001\tMUST\tUnit\tComponent\tP\n")
 		write("scope.txt", "AAA-001\n")

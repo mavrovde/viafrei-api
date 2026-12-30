@@ -38,8 +38,19 @@ the test results to the requirement catalogue (TEST-002).
   subtests share, a database as a rule, made once. The machines that
   run the tests are shared: `reqreport again` runs each test past the bound
   twice more in the job that measured it, and the median of the three is judged
-  (`check -again`). Neither bound is ever widened, and more than twenty
-  tests past it at once are judged as they are.
+  (`check -again`). What is still past it is measured three times more in the
+  job that judges, on another machine (`again -first`, `check -elsewhere`), and
+  the lower of the two medians is judged: a slow test is slow on both machines,
+  and a slow machine alone fails nothing. A test the first machine alone found
+  slow is named in the report. Neither bound is ever widened, and tests past
+  it that took more than two minutes together are judged by the time they
+  have.
+
+  The second machine can be slow as well. It is asked only about a test the
+  first found slow, so it never fails one the first found quick, and it is not
+  excused: past the bound on both is a finding, which states both medians,
+  because nothing tells a slow machine from slow code there. Running the
+  `Coverage gate` job again measures on a third machine.
 
 It exits 2, never 0, when it cannot read an input: an empty or malformed
 catalogue, an empty scope, a result file with no test result or with a line

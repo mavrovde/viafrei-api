@@ -2,6 +2,10 @@
 // shared machine was in one moment: a measurement past its bound is taken
 // twice more, and the median of the three is judged. The bound itself is
 // never widened, so code that is slow is past it every time and fails.
+//
+// A machine can be slow for longer than a moment, and then each of its
+// measurements is: what is still past its bound is measured on a second
+// machine, and Across judges the two.
 package pace
 
 import (
@@ -36,6 +40,13 @@ func Median[T cmp.Ordered](measured []T) T {
 	}
 	return slices.Sorted(slices.Values(measured))[len(measured)/2]
 }
+
+// Across is the time judged of the medians of two machines: the lower one, so
+// a time is past its bound when it is on both. The machines' measurements are
+// not put together, where a slow machine's would outvote the other's. How fast
+// a machine is nobody knows, so it excuses nothing: past the bound on a second
+// machine that is slow too is past the bound.
+func Across(first, second time.Duration) time.Duration { return min(first, second) }
 
 // Within reports whether what measure times stays within the bound, and the
 // time judged: the first measurement when that does, else the median of

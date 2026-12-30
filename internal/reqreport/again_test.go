@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -27,10 +28,10 @@ func TestTheMedianOfATestsMeasurementsIsJudged(t *testing.T) {
 	}
 	first := read(event("pass", "TestMoment/a.b/c", 2.5), event("pass", "TestMoment/a.b", 2.5), event("pass", "TestMoment", 2.5),
 		event("pass", "TestSlow", 2.1), event("pass", "TestFlaky", 2.1), event("pass", "TestAtTheBound", 2), event("fail", "TestRed", 3))
-	runs := Again(first)
-	want := [][]string{{"-run", `^TestMoment$/^a\.b$/^c$`, "m/p"}, {"-run", "^TestSlow$", "m/p"}, {"-run", "^TestFlaky$", "m/p"}}
-	if !reflect.DeepEqual(runs, want) {
-		t.Fatalf("measured again: %q", runs)
+	runs, left := Again(first)
+	want := []string{"-run", `^TestMoment$/^a\.b$/^c$|^TestSlow$|^TestFlaky$`, "m/p"}
+	if len(runs) != 1 || left != 0 || !reflect.DeepEqual(runs[0].Args(), want) {
+		t.Fatalf("measured again: %q, %d left", runs, left)
 	}
 	again := read(event("pass", "TestMoment/a.b/c", 0.4), event("pass", "TestMoment/a.b/c", 0.5),
 		event("pass", "TestSlow", 1.9), event("pass", "TestSlow", 2.2),
@@ -62,13 +63,56 @@ func TestTheMedianOfATestsMeasurementsIsJudged(t *testing.T) {
 func TestManySlowTestsAreJudgedAsTheyAre(t *testing.T) {
 	req.Covers(t, "TST-012")
 	var slow []TestResult
-	for i := range mostAgain + 1 {
-		slow = append(slow, TestResult{Package: "m/p", Name: fmt.Sprintf("TestN%d", i), Outcome: "pass", Elapsed: 3 * time.Second, leaf: true})
+	for i := range 41 {
+		slow = append(slow, TestResult{Package: fmt.Sprint("m/p", i%2), Name: fmt.Sprintf("TestN%d", i), Outcome: "pass", Elapsed: mostAgain / 40, leaf: true})
 	}
-	if runs := Again(slow); runs != nil {
-		t.Errorf("%d runs", len(runs))
+	if runs, left := Again(slow); runs != nil || left != 41 {
+		t.Errorf("%d runs, %d left", len(runs), left)
 	}
-	if runs := Again(slow[1:]); len(runs) != mostAgain {
-		t.Errorf("%d runs, want %d", len(runs), mostAgain)
+	if runs, left := Again(slow[1:]); len(runs) != 2 || len(runs[0].Tests) != 20 || len(runs[1].Tests) != 20 || left != 0 {
+		t.Errorf("%q, %d left", runs, left)
+	}
+}
+
+// A second machine is asked about what is past its bound on the first, and only
+// what it measured counts.
+func TestTheSecondMachineIsAskedAboutTheSlowTests(t *testing.T) {
+	req.Covers(t, "TST-012")
+	at := func(name, outcome string, took ...time.Duration) TestResult {
+		return TestResult{Level: "unit", Package: "m/p", Name: name, Outcome: outcome, leaf: true, took: took, Elapsed: pace.Median(took)}
+	}
+	group := func(own ...time.Duration) TestResult {
+		return TestResult{Level: "unit", Package: "m/p", Name: "TestGroup", Outcome: "pass", took: own, own: own}
+	}
+	const slow, quick = TestBound + time.Second, TestBound / 2
+	for name, c := range map[string]struct {
+		first, second TestResult
+		finding, note string
+	}{
+		"slow on both":              {at("TestA", "pass", slow), at("TestA", "pass", quick, slow, slow+1), "TestA took 3s, over the 2s bound (TST-012), the median of 1; on a second machine 3s, the median of 3", ""},
+		"slow on the first":         {at("TestA", "pass", slow), at("TestA", "pass", slow, quick, quick), "", "TestA took 3s, over the 2s bound (TST-012), the median of 1; on a second machine 1s, the median of 3"},
+		"quick on the first":        {at("TestA", "pass", quick), at("TestA", "pass", slow, slow, slow), "", ""},
+		"skipped on the second":     {at("TestA", "pass", slow), at("TestA", "skip", 0, 0, 0), "TestA took 3s, over the 2s bound (TST-012), the median of 1", ""},
+		"not measured":              {at("TestA", "pass", slow), at("TestB", "pass", 0), "TestA took 3s, over the 2s bound (TST-012), the median of 1", ""},
+		"failed on the second":      {at("TestA", "pass", slow), at("TestA", "fail", quick), "failed: unit m/p.TestA", "TestA took 3s, over the 2s bound"},
+		"a slow set-up on both":     {group(6 * slow), group(5 * slow), "TestGroup took 18s beside its subtests, over the 10s bound (TST-012), the median of 1; on a second machine 15s", ""},
+		"a slow set-up on one only": {group(6 * slow), group(slow), "", "TestGroup took 18s beside its subtests, over the 10s bound"},
+	} {
+		r := Check(nil, nil, 1, Elsewhere([]TestResult{c.first}, []TestResult{c.second}))
+		if got := strings.Join(r.Findings, "\n"); !strings.Contains(got, c.finding) || (c.finding == "") != (got == "") {
+			t.Errorf("%s: findings %q", name, got)
+		}
+		if got := strings.Join(r.Notes, "\n"); !strings.Contains(got, c.note) || (c.note == "") != (got == "") {
+			t.Errorf("%s: notes %q", name, got)
+		}
+		var report strings.Builder
+		if err := WriteRequirementReport(&report, r, Meta{}); err != nil || !strings.Contains(report.String(), c.note) ||
+			strings.Contains(report.String(), "first machine alone") != (c.note != "") {
+			t.Errorf("%s: %v %s", name, err, report.String())
+		}
+	}
+	// A skipped run on the same machine measured nothing either.
+	if got := Remeasured([]TestResult{at("TestA", "pass", slow)}, []TestResult{at("TestA", "skip", 0, 0)}); !got[0].past() {
+		t.Errorf("skipped twice: %+v", got[0])
 	}
 }

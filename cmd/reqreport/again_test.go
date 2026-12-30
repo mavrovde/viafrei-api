@@ -82,16 +82,22 @@ func TestAgainMeasuresWhatRanPastItsBound(t *testing.T) {
 		t.Errorf("an output that was not kept: %d %s", code, out)
 	}
 	write("again.json", "")
+	// More than can be measured again in the job: said, and judged as it is.
+	if code, out := do("again", "-results", write("slowest.json", pass("121")), "-o", to); code != 0 || !strings.Contains(out, "1 tests are past their bounds, too many") {
+		t.Errorf("too many: %d %s", code, out)
+	}
 	measures("", errors.New("no go here"))
 	for name, args := range map[string][]string{
-		"an unknown flag": {"again", "-x"},
-		"no results":      {"again", "-o", to},
-		"no output":       {"again", "-results", slow},
-		"results gone":    {"again", "-results", filepath.Join(dir, "none.json"), "-o", to},
-		"output refused":  {"again", "-results", slow, "-o", filepath.Join(dir, "none", "x")},
-		"go gone":         {"again", "-results", slow, "-o", to},
-		"again unread":    {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit=" + filepath.Join(dir, "none.json")},
-		"again unnamed":   {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit"},
+		"an unknown flag":  {"again", "-x"},
+		"no results":       {"again", "-o", to},
+		"no output":        {"again", "-results", slow},
+		"results gone":     {"again", "-results", filepath.Join(dir, "none.json"), "-o", to},
+		"output refused":   {"again", "-results", slow, "-o", filepath.Join(dir, "none", "x")},
+		"go gone":          {"again", "-results", slow, "-o", to},
+		"again unread":     {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit=" + filepath.Join(dir, "none.json")},
+		"first unread":     {"again", "-results", slow, "-first", filepath.Join(dir, "none.json"), "-o", to},
+		"elsewhere unread": {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-elsewhere", "unit=" + filepath.Join(dir, "none.json")},
+		"again unnamed":    {"check", "-catalogue", cat, "-scope", scope, "-results", "unit=" + fast, "-again", "unit"},
 	} {
 		if code, out := do(args...); code != 2 {
 			t.Errorf("%s: %d %s", name, code, out)

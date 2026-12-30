@@ -104,6 +104,11 @@ func measureFindings(w ciJobs) []string {
 	// statement and runs before a release (parityGateFindings).
 	gate := runOf(w.Jobs["coverage"])
 	for _, want := range []string{
+		// What is past its bound on the machine that ran it is measured on this
+		// one, with the same flags, and judged on both (TST-012).
+		"go run ./cmd/reqreport again -results test-unit.json -first test-unit-again.json -o test-unit-elsewhere.json -- -race -p 1 -shuffle=on -covermode=atomic -coverpkg=./...\n",
+		"go run ./cmd/reqreport again -results test-integration.json -first test-integration-again.json -o test-integration-elsewhere.json -- -race -p 1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./...\n",
+		"-elsewhere unit=test-unit-elsewhere.json -elsewhere integration=test-integration-elsewhere.json",
 		"scripts/boot-coverage.sh coverage-boot.out",
 		"covergate -min 100 -exclusions test/coverage-exclusions.txt -o coverage.out",
 		"parts/test-unit-part-*/coverage-unit.out parts/test-integration-part-*/coverage-integration.out parts/test-integration-part-6/coverage-perf.out coverage-boot.out",
@@ -225,7 +230,10 @@ func TestCoverageGateIsWired(t *testing.T) {
 		"swallows a failure with || true":                        {"-coverprofile=coverage-integration.out", "-coverprofile=coverage-integration.out || :"},
 		"job integration-shard sets continue-on-error":           {"  integration-shard:\n", "  integration-shard:\n    continue-on-error: true\n"},
 		"job coverage does not need integration-shard":           {"needs: [test-shard, integration-shard]", "needs: [test-shard]"},
-		"job coverage does not run go run ./cmd/reqreport":       {"go run ./cmd/reqreport check", "echo"},
+		"job coverage does not run go run ./cmd/reqreport check": {"go run ./cmd/reqreport check", "echo"},
+		"again -results test-unit.json -first":                   {"-first test-unit-again.json ", ""},
+		"again -results test-integration.json -first":            {"-first test-integration-again.json ", ""},
+		"job coverage does not run -elsewhere":                   {"-elsewhere unit=test-unit-elsewhere.json ", ""},
 		"job coverage does not run go list":                      {`-alone "" -plan test/unit-shards.tsv -o`, `-plan test/unit-shards.tsv -o`},
 	} {
 		bad := strings.Replace(string(ci), plant[0], plant[1], 1)

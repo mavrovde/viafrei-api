@@ -102,9 +102,14 @@ func TestAFactIsReadFromItsNewHomeFirst(t *testing.T) {
 		"after, any stay":      {cols{Kind: []byte(`{"max_stay": "none"}`)}, ``, "- | - | unlimited=unlimited | - | - -"},
 		"both": {cols{OpeningHours: col("Mo-Fr 08:00-18:00"), Fee: col("no"), PriceText: col("frei"), Website: col("https://example.org/"), Kind: []byte(`{"max_stay_min": 30}`)},
 			old, "Mo-Fr 08:00-18:00 | false frei - - | 30 min=30 | https://example.org/ | - -"},
-		"mixed, fee moved":      {cols{Fee: col("yes")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
-		"mixed, price moved":    {cols{PriceText: col("siehe Aushang")}, old, "24/7 | true siehe Aushang Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
-		"mixed, a condition":    {cols{Fee: col("yes @ (stay > 2 hours)")}, old, "24/7 | - 1 € - yes @ (stay > 2 hours) | 02:00=120 | https://example.org/old | - -"},
+		"mixed, fee moved":   {cols{Fee: col("yes")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"mixed, price moved": {cols{PriceText: col("siehe Aushang")}, old, "24/7 | true siehe Aushang Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"mixed, a condition": {cols{Fee: col("yes @ (stay > 2 hours)")}, old, "24/7 | - 1 € - yes @ (stay > 2 hours) | 02:00=120 | https://example.org/old | - -"},
+		// hours a fee is due in say the same before, during and after their move
+		"fee hours, before": {cols{}, `{"fee_hours": "Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off"}`, "- | true - Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off - | - | - | - -"},
+		"fee hours, during": {cols{Fee: col("yes @ (Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off)")}, `{"fee_hours": "Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off"}`,
+			"- | true - Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off - | - | - | - -"},
+		"fee hours, after":      {cols{Fee: col("yes @ (Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off)")}, ``, "- | true - Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off - | - | - | - -"},
 		"mixed, stay moved":     {cols{Kind: []byte(`{"max_stay_min": 30}`)}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 30 min=30 | https://example.org/old | - -"},
 		"mixed, web page moved": {cols{Website: col("https://example.org/")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/ | - -"},
 	} {

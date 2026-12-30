@@ -106,37 +106,38 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	fs := flag.NewFlagSet(prog, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		api      = fs.String("api", "http://[::1]:8080", "base URL of the service under test")
-		proxy    = fs.String("proxy", "http://[::1]:8474", "base URL of the fault proxy's API")
-		allow    = fs.String("allow", "test/load/allow-list.txt", "the hosts the runner may reach, one per line")
-		budgets  = fs.String("budgets", "test/load/budgets.tsv", "latency budget per endpoint class (NFR-PERF-003)")
-		prof     = fs.String("profile", "", "pr or nightly")
-		only     = fs.String("scenarios", "", "comma-separated scenario names; empty runs every scenario")
-		report   = fs.String("report", "load-report.md", "the Markdown report to write; the figures go beside it, .json for .md (TST-021)")
-		shard    = fs.Bool("shard", false, "this run is one shard of a split run (load-nightly.yml): the report leaves the comparison to loadrun merge, which compares the whole run")
-		previous = fs.String("previous", "", "the previous main run's figures to compare with; empty compares with nothing, and the report says so (TST-021)")
-		tol      = fs.Float64("regression-tolerance", 0.10, "the growth of a class's p95 or p99 over the previous run that fails it, a fraction (TST-021)")
-		floor    = fs.Duration("regression-floor", 5*time.Millisecond, "a p95 or p99 growth no larger than this is never a regression (TST-021)")
-		place    = fs.String("place", "", "a place id of the fixture set, for the composed answer")
-		docker   = fs.String("docker", "docker", "the docker CLI")
-		project  = fs.String("project", "viafrei-api", "the compose project of the test stack")
-		files    = fs.String("compose-files", "compose.yaml,test/load/compose.yaml", "the compose files of the test stack, comma-separated")
-		poolMax  = fs.Int("pool-max", declared("db.pool_max"), "db.pool_max of the instance under test (NFR-CAP-002)")
-		keeper   = fs.Int("keeper-pool-max", declared("db.keeper_pool_max"), "db.keeper_pool_max of the instance under test: the keepers' own connections, counted with the pool's (NFR-CAP-002)")
-		status   = fs.Int("status-pool-max", declared("db.status_pool_max"), "db.status_pool_max of the instance under test: the status reads' own connections, counted with the pool's (NFR-CAP-002)")
-		deadline = fs.Duration("deadline", 2*time.Second, "deadline.request of the instance under test (NFR-PERF-001)")
-		grace    = fs.Duration("cancel-grace", 100*time.Millisecond, "db.cancel_grace of the instance under test (NFR-PERF-002)")
-		queued   = fs.Duration("queue-max-wait", 400*time.Millisecond, "tiers.standard.queue_max_wait of the instance under test (RATE-011)")
-		failures = fs.Int("breaker-failures", 5, "breaker.failure_threshold of the instance under test (NFR-RES-002)")
-		openFor  = fs.Duration("breaker-open-for", 2*time.Second, "breaker.open_for of the instance under test, as test/load/compose.yaml sets it (NFR-RES-002)")
-		probes   = fs.Int("breaker-probes", 2, "breaker.half_open_probes of the instance under test (NFR-RES-002)")
-		cached   = fs.String("cached-api", "http://[::1]:8081", "base URL of the instance with the result cache, behind the same fault proxy (NFR-RES-004)")
-		healthAt = fs.String("health", "http://[::1]:8082", "base URL of the health listener of the instance under test, where /readyz is asked")
-		staleFor = fs.Duration("stale-if-error", 4*time.Second, "cache.stale_if_error.parking of the instance with the result cache, as test/load/compose.yaml sets it (NFR-RES-004)")
-		app      = fs.String("application-name", "viafrei-api", "db.application_name of the instance under test: its storage connections are counted by it, apart from the instance with the result cache (NFR-CAP-002)")
-		ageP     = fs.Duration("max-age-parking", time.Second, "cache.max_age.parking of the instance with the result cache, as test/load/compose.yaml sets it")
-		ageE     = fs.Duration("max-age-energy", time.Second, "cache.max_age.energy of the instance with the result cache, as test/load/compose.yaml sets it")
-		ttl      = fs.Duration("versions-ttl", time.Second, "cache.versions_ttl of the instance with the result cache, as test/load/compose.yaml sets it")
+		api       = fs.String("api", "http://[::1]:8080", "base URL of the service under test")
+		proxy     = fs.String("proxy", "http://[::1]:8474", "base URL of the fault proxy's API")
+		allow     = fs.String("allow", "test/load/allow-list.txt", "the hosts the runner may reach, one per line")
+		budgets   = fs.String("budgets", "test/load/budgets.tsv", "latency budget per endpoint class (NFR-PERF-003)")
+		prof      = fs.String("profile", "", "pr or nightly")
+		only      = fs.String("scenarios", "", "comma-separated scenario names; empty runs every scenario")
+		report    = fs.String("report", "load-report.md", "the Markdown report to write; the figures go beside it, .json for .md (TST-021)")
+		shard     = fs.Bool("shard", false, "this run is one shard of a split run (load-nightly.yml): the report leaves the comparison to loadrun merge, which compares the whole run")
+		elsewhere = fs.String("elsewhere", "", "write here the scenarios that missed nothing but a share of what this machine answered, comma-separated, empty when none did: they fail this run no longer and are to be run with -scenarios on a second machine, which judges them")
+		previous  = fs.String("previous", "", "the previous main run's figures to compare with; empty compares with nothing, and the report says so (TST-021)")
+		tol       = fs.Float64("regression-tolerance", 0.10, "the growth of a class's p95 or p99 over the previous run that fails it, a fraction (TST-021)")
+		floor     = fs.Duration("regression-floor", 5*time.Millisecond, "a p95 or p99 growth no larger than this is never a regression (TST-021)")
+		place     = fs.String("place", "", "a place id of the fixture set, for the composed answer")
+		docker    = fs.String("docker", "docker", "the docker CLI")
+		project   = fs.String("project", "viafrei-api", "the compose project of the test stack")
+		files     = fs.String("compose-files", "compose.yaml,test/load/compose.yaml", "the compose files of the test stack, comma-separated")
+		poolMax   = fs.Int("pool-max", declared("db.pool_max"), "db.pool_max of the instance under test (NFR-CAP-002)")
+		keeper    = fs.Int("keeper-pool-max", declared("db.keeper_pool_max"), "db.keeper_pool_max of the instance under test: the keepers' own connections, counted with the pool's (NFR-CAP-002)")
+		status    = fs.Int("status-pool-max", declared("db.status_pool_max"), "db.status_pool_max of the instance under test: the status reads' own connections, counted with the pool's (NFR-CAP-002)")
+		deadline  = fs.Duration("deadline", 2*time.Second, "deadline.request of the instance under test (NFR-PERF-001)")
+		grace     = fs.Duration("cancel-grace", 100*time.Millisecond, "db.cancel_grace of the instance under test (NFR-PERF-002)")
+		queued    = fs.Duration("queue-max-wait", 400*time.Millisecond, "tiers.standard.queue_max_wait of the instance under test (RATE-011)")
+		failures  = fs.Int("breaker-failures", 5, "breaker.failure_threshold of the instance under test (NFR-RES-002)")
+		openFor   = fs.Duration("breaker-open-for", 2*time.Second, "breaker.open_for of the instance under test, as test/load/compose.yaml sets it (NFR-RES-002)")
+		probes    = fs.Int("breaker-probes", 2, "breaker.half_open_probes of the instance under test (NFR-RES-002)")
+		cached    = fs.String("cached-api", "http://[::1]:8081", "base URL of the instance with the result cache, behind the same fault proxy (NFR-RES-004)")
+		healthAt  = fs.String("health", "http://[::1]:8082", "base URL of the health listener of the instance under test, where /readyz is asked")
+		staleFor  = fs.Duration("stale-if-error", 4*time.Second, "cache.stale_if_error.parking of the instance with the result cache, as test/load/compose.yaml sets it (NFR-RES-004)")
+		app       = fs.String("application-name", "viafrei-api", "db.application_name of the instance under test: its storage connections are counted by it, apart from the instance with the result cache (NFR-CAP-002)")
+		ageP      = fs.Duration("max-age-parking", time.Second, "cache.max_age.parking of the instance with the result cache, as test/load/compose.yaml sets it")
+		ageE      = fs.Duration("max-age-energy", time.Second, "cache.max_age.energy of the instance with the result cache, as test/load/compose.yaml sets it")
+		ttl       = fs.Duration("versions-ttl", time.Second, "cache.versions_ttl of the instance with the result cache, as test/load/compose.yaml sets it")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -217,15 +218,30 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	} else {
 		text += cmp.render(*tol, *floor)
 	}
+	// The scenarios a second machine judges (-elsewhere).
+	var left []string
+	for _, o := range outs {
+		if *elsewhere != "" && o.missedShare() {
+			left = append(left, o.name)
+		}
+	}
+	if len(left) > 0 {
+		text += "\nMissed nothing but a share of what this machine answered, judged on a second machine: " + strings.Join(left, ", ") + ".\n"
+	}
 	if err := os.WriteFile(*report, []byte(text), 0o600); err != nil {
 		return fail("%v", err)
 	}
 	if err := writeFigures(figuresPath(*report), figs); err != nil {
 		return fail("%v", err)
 	}
+	if *elsewhere != "" {
+		if err := os.WriteFile(*elsewhere, []byte(strings.Join(left, ",")), 0o600); err != nil {
+			return fail("%v", err)
+		}
+	}
 	failed := 0
 	for _, o := range outs {
-		if !o.passed() {
+		if !o.passed() && !slices.Contains(left, o.name) {
 			failed++
 		}
 		fmt.Fprintf(stdout, "%s: %s: %d requests, %s\n", prog, o.name, len(o.results), o.verdict())
@@ -236,6 +252,9 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 				fmt.Fprintf(stdout, "%s: %s: FAIL: %s (%s)\n", prog, o.name, c.name, c.detail)
 			}
 		}
+	}
+	if len(left) > 0 {
+		fmt.Fprintf(stdout, "%s: a share of what this machine answered was missed, left to a second machine: %s\n", prog, strings.Join(left, ", "))
 	}
 	for _, r := range cmp.regressions {
 		fmt.Fprintf(stdout, "%s: regression: %s\n", prog, r)

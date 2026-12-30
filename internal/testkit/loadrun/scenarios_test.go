@@ -139,7 +139,7 @@ func TestStressFindsTheKnee(t *testing.T) {
 	}
 	// This server answers half of what it is asked from the knee on: measured
 	// on, it stays a drop.
-	if c := checkNamed(t, o, "throughput stays flat"); c.ok || !strings.Contains(c.detail, "medians of 7") {
+	if c := checkNamed(t, o, "throughput stays flat"); c.ok || !c.share || !strings.Contains(c.detail, "medians of 7") {
 		t.Errorf("throughput: %+v", c)
 	}
 	if len(o.notes) != 5 {

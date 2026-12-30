@@ -554,6 +554,8 @@ jobs:
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
       - name: Every scenario, pull-request budget
+        env:
+          LOADRUN_ELSEWHERE: load-elsewhere.txt # what load-judged runs on its own machine
         run: scripts/load-test.sh pr load-report.md
       - name: Report in the job summary
         if: always() && hashFiles('load-report.md') != ''
@@ -565,8 +567,56 @@ jobs:
           path: |
             load-report.md
             load-report.json
+            load-elsewhere.txt
           retention-days: 30
           if-no-files-found: ignore
+
+  load-judged:
+    # A share of what a machine answered (the throughput above the knee against
+    # the peak, NFR-CAP-003) is missed by the machine as well as by the server:
+    # the load generator, the service and its database share its cores. A miss
+    # after every measurement of the load job is measured again here, on a second
+    # runner, and fails when it is one here too. Everything else the load job
+    # judges alone. Running this job again measures on a third runner.
+    name: Load and faults, judged on two machines
+    needs: load
+    # A check others rely on always runs and fails when a job it needs did not
+    # pass: GitHub counts a skipped required check as passed
+    # (TestNoRequiredCheckCanBeSkipped).
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: load=${{ needs.load.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: load-report
+          path: first
+      - name: What missed a share on the first machine, on this one
+        run: |
+          missed=$(cat first/load-elsewhere.txt) # a missing file fails the step
+          if [ -z "$missed" ]; then echo "every share was kept on the first machine"; exit 0; fi
+          LOADRUN_SCENARIOS="$missed" scripts/load-test.sh pr load-judged.md
+      - name: Report in the job summary
+        if: always() && hashFiles('load-judged.md') != ''
+        run: cat load-judged.md >> "$GITHUB_STEP_SUMMARY"
 
   sonar:
     name: SonarCloud analysis
@@ -628,7 +678,7 @@ jobs:
     # part of its matrix, ended in success. A failed, cancelled or skipped one
     # fails it (TestTheLastJobNeedsEveryOther).
     name: CI passed
-    needs: [lint, test-shard, integration-shard, benchmark, coverage, docs-portal, image, fuzz, compose, load, sonar]
+    needs: [lint, test-shard, integration-shard, benchmark, coverage, docs-portal, image, fuzz, compose, load, load-judged, sonar]
     # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
@@ -638,7 +688,7 @@ jobs:
     steps:
       - name: Every needed job passed
         env:
-          NEEDED: lint=${{ needs.lint.result }} test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }} benchmark=${{ needs.benchmark.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }} image=${{ needs.image.result }} fuzz=${{ needs.fuzz.result }} compose=${{ needs.compose.result }} load=${{ needs.load.result }} sonar=${{ needs.sonar.result }}
+          NEEDED: lint=${{ needs.lint.result }} test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }} benchmark=${{ needs.benchmark.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }} image=${{ needs.image.result }} fuzz=${{ needs.fuzz.result }} compose=${{ needs.compose.result }} load=${{ needs.load.result }} load-judged=${{ needs.load-judged.result }} sonar=${{ needs.sonar.result }}
         run: |
           failed=0
           for n in $NEEDED; do

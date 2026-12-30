@@ -5,32 +5,39 @@ import (
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 )
 
-// The car parks read along a motorway: one per name within the same-site
-// reach (the first read kept), then by the junctions' order and the names
-// in German order, trimmed, each with its junction.
+// The car parks read along a motorway: each once, one per name and rule within
+// the same-site reach (the first read kept), then by the junctions' order,
+// those a visitor's car may use first, then by distance, each with its
+// junction.
 func TestFoldCarParksKeepsOnePerSiteInJunctionOrder(t *testing.T) {
 	exits := []Junction{{ID: "58:1:1", Name: "Nord"}, {ID: "58:1:2", Name: "Süd"}}
+	private := parking.Rule{Who: []string{parking.WhoPrivate}, Closed: true}
 	read := CarParksAlong{Exits: exits, CarParks: []JunctionCarPark{
-		{Junction: 1, ID: "w1", Name: " Rosengarten ", At: geo.Point{Lat: 50, Lon: 9}},
-		{Junction: 1, ID: "w2", Name: "Rosengarten", At: geo.Point{Lat: 50.0005, Lon: 9}},
-		{Junction: 1, ID: "w3", Name: "Ärztehaus", At: geo.Point{Lat: 50.01, Lon: 9}},
-		{Junction: 0, ID: "w4", Name: "Bahnhof", At: geo.Point{Lat: 51, Lon: 9}},
-		{Junction: 1, ID: "w5", Name: "Rosengarten", At: geo.Point{Lat: 50.02, Lon: 9}},
+		{Junction: 1, ID: "w1", Name: " Rosengarten ", Metres: 300, AtJunction: 9, At: geo.Point{Lat: 50, Lon: 9}},
+		{Junction: 1, ID: "w2", Name: "Rosengarten", Metres: 310, AtJunction: 9, At: geo.Point{Lat: 50.0005, Lon: 9}},
+		{Junction: 1, ID: "w3", Name: "Rosengarten", Metres: 10, AtJunction: 9, At: geo.Point{Lat: 50, Lon: 9}, Rule: private},
+		{Junction: 0, ID: "w4", Name: "Bahnhof", Metres: 5, AtJunction: 1, At: geo.Point{Lat: 51, Lon: 9}},
+		{Junction: 1, ID: "w4", Name: "Bahnhof", Metres: 900, AtJunction: 9, At: geo.Point{Lat: 51, Lon: 9}},
+		{Junction: 1, ID: "w5", Name: "Rosengarten", Metres: 200, AtJunction: 9, At: geo.Point{Lat: 50.02, Lon: 9}},
 	}}
 	got := FoldCarParks(read)
-	var ids, names []string
+	var ids []string
 	for _, p := range got {
-		ids, names = append(ids, p.ID), append(names, p.Name)
+		ids = append(ids, p.ID)
 	}
-	if !slices.Equal(ids, []string{"w4", "w3", "w1", "w5"}) || !slices.Equal(names, []string{"Bahnhof", "Ärztehaus", "Rosengarten", "Rosengarten"}) {
-		t.Errorf("folded %v %v", ids, names)
+	if !slices.Equal(ids, []string{"w4", "w5", "w1", "w3"}) || got[2].Name != "Rosengarten" {
+		t.Errorf("folded %v %+v", ids, got)
 	}
 	if got[0].Exit.Name != "Nord" || got[1].Exit.Name != "Süd" {
 		t.Errorf("junctions %+v", got)
 	}
-	if len(FoldCarParks(CarParksAlong{})) != 0 {
+	if n := CarParksNotRead(read); n != 4 {
+		t.Errorf("%d not read, want 9 + 1 - 6", n)
+	}
+	if len(FoldCarParks(CarParksAlong{})) != 0 || CarParksNotRead(CarParksAlong{}) != 0 {
 		t.Error("nothing read lists something")
 	}
 }

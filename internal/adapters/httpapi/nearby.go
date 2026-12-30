@@ -86,9 +86,11 @@ type NearbyData struct {
 	ChargingRegister *NearbyChargingRegister `json:"chargingRegister,omitempty" doc:"Only with charging_group=place, when a Bundesnetzagentur register row is among the charging places: the register's release."`
 	Parking          *[]ParkingListing       `json:"parking,omitempty" doc:"Parking sites, nearest first, three at most."`
 	// OSMParking are OpenStreetMap's car parks, beside the parking sites.
-	OSMParking *[]OSMCarPark     `json:"osmParking,omitempty" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, nearest first, same-named ones as one, three at most; with parking, when the key may read OpenStreetMap."`
-	Stations   *[]Station        `json:"stations,omitempty" doc:"Stations, nearest first, three at most."`
-	Junctions  *[]NearbyJunction `json:"junctions,omitempty" doc:"Motorway junctions, nearest first, three at most; services areas and car parks are none. OpenStreetMap's junction nodes, same-named ones within 1.5 km as one; with none, the gazetteer's junction points."`
+	OSMParking *[]OSMCarPark `json:"osmParking,omitempty" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, whoever may park there (whoMayPark): those a visitor's car may use first, then the others, each part nearest first, same-named ones of one rule as one, three at most (listParkingOptions pages the rest); with parking, when the key may read OpenStreetMap."`
+	// OSMParkingTotal counts them all.
+	OSMParkingTotal *int              `json:"osmParkingTotal,omitempty" doc:"The car parks OpenStreetMap maps within the radius, before any are taken as one; with osmParking."`
+	Stations        *[]Station        `json:"stations,omitempty" doc:"Stations, nearest first, three at most."`
+	Junctions       *[]NearbyJunction `json:"junctions,omitempty" doc:"Motorway junctions, nearest first, three at most; services areas and car parks are none. OpenStreetMap's junction nodes, same-named ones within 1.5 km as one; with none, the gazetteer's junction points."`
 	// JunctionsFrom is the source the junctions came from.
 	JunctionsFrom *string            `json:"junctionsFrom,omitempty" enum:"osm,gazetteer" doc:"Where the junctions came from: osm, or gazetteer, when no OpenStreetMap junction node is within the radius. With junctions only."`
 	Motorways     *[]NearbyMotorway  `json:"motorways,omitempty" doc:"With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row and the motorway operator's plans on it, as the platform's place page shows its motorway card."`
@@ -241,7 +243,7 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 		v, _ := parkingSites(*a.Parking)
 		data.Parking = &v
 		if p := parkingAround(a.Parking.Around, nil, ""); p != nil && p.OSMCarParks != nil {
-			data.OSMParking = &p.OSMCarParks
+			data.OSMParking, data.OSMParkingTotal = &p.OSMCarParks, &p.OSMPage.Total
 		}
 	}
 	if a.Stations != nil {

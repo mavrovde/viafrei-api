@@ -1239,6 +1239,7 @@ type ParkingInput struct {
 	TermsAcceptance
 	ParkingFilters
 	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays,nearest_charging,forecast" doc:"What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution), forecast (data[].forecast: how full the site's publisher forecasts it to be at this hour, where one does; its family credited in meta.attribution)."`
+	OSMCursor  string   `query:"osm_cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones."`
 	ShareAlike string   `query:"share_alike" enum:"listed,apart" doc:"Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit."`
 }
 
@@ -1422,7 +1423,8 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, Around: true,
+		carParksFrom, _ := strconv.Atoi(in.OSMCursor)
+		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, CarParksFrom: carParksFrom, Around: true,
 			ShareAlikeApart: in.ShareAlike == "apart", NearestCharging: slices.Contains(in.Include, "nearest_charging"), ChargingRadiusM: s.cfg.Charging.ParkingNearestM,
 			Forecast: slices.Contains(in.Include, "forecast")})
 		var bays *features.BaysAnswer

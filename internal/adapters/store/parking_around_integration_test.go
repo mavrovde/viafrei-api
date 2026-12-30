@@ -4,6 +4,9 @@ package store_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,9 +64,21 @@ func TestParkingAroundReadsTheToolsStatements(t *testing.T) {
 		r.Nearby[0].ExtractDate == nil || *r.Nearby[0].ExtractDate != "2026-10-27" {
 		t.Errorf("nearby %+v", r.Nearby)
 	}
-	// The private and the bicycle car parks are left out.
-	if len(r.CarParks) != 2 || r.CarParks[0].ID != "way/9104" || r.CarParks[1].ID != "way/9107" || r.CarParks[0].DistanceM < 100 {
-		t.Errorf("car parks %+v", r.CarParks)
+	// Those a visitor's car may use, nearest first, then the bicycle stand,
+	// each with its rule and the number of all.
+	var parks []string
+	for _, c := range r.CarParks {
+		parks = append(parks, fmt.Sprintf("%s %v %v %v %v %d", c.ID, c.Rule.Who, c.Rule.Vehicles, c.Rule.StatedBy, c.Rule.Closed, c.InRadius))
+	}
+	if want := []string{"way/9105 [customers private] [] [access] false 4", "way/9104 [public] [] [access] false 4", "way/9107 [] [] [] false 4",
+		"way/9106 [] [bicycle] [name] true 4"}; !slices.Equal(parks, want) || r.CarParks[1].DistanceM < 100 {
+		t.Errorf("car parks %q, want %q", parks, want)
+	}
+	// The count of all does not end with the rows read.
+	few := q
+	few.CarParkFetch = 1
+	if v, err := st.ParkingAround(bounded(t), few); err != nil || len(v.CarParks) != 1 || v.CarParks[0].InRadius != 4 {
+		t.Errorf("one read: %+v %v", v.CarParks, err)
 	}
 	// The bays count the parts inside 300 m; the coach place whose period
 	// has not begun and the feed not checked are left out.
@@ -87,4 +102,63 @@ func TestParkingAroundReadsTheToolsStatements(t *testing.T) {
 		CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 8, Context: true, ContextFamilies: []string{"ctx_now"}}
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	failEach(t, fst, f, "ParkingAround", func(ctx context.Context, s *store.Store) error { _, err := s.ParkingAround(ctx, q); return err })
+}
+
+// TestTheCarParkRuleInSQLIsTheDomains: what the statement reads of a name and
+// an access tag, over names as OpenStreetMap writes them: who may park, with
+// what, and whether a visitor's car is kept out.
+func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
+	cases := []struct{ name, access, want string }{
+		{"Kaufland", "customers", "[customers] [] open"},
+		{"Bahnhof", "", "[] [] open"},
+		{"Hof", "private", "[private] [] closed"},
+		{"Schranke", "NO ", "[not_public] [] closed"},
+		{"Ziel", "private;destination", "[visitors private] [] open"},
+		{"Anwohnerparkplatz", "", "[residents] [] closed"},
+		{"Lehrerparkplatz MPG", "permissive", "[employees] [] closed"},
+		{"Parkplatz Lehrerstraße", "", "[] [] open"},
+		{"Besucher und Mitarbeiter", "", "[visitors employees] [] open"},
+		{"Mitarbeiter", "customers", "[customers employees] [] closed"},
+		{"Behindertenparkplätze", "yes", "[disabled] [] closed"},
+		{"Parkplatz Feuerwehrhaus", "", "[emergency_services] [] closed"},
+		{"Feuerwehrmuseum", "", "[] [] open"},
+		{"Reserviert", "", "[other] [] closed"},
+		{"Privatparkplatz Tennisclub", "customers", "[customers] [] open"},
+		{"Privatparkplatz", "", "[private] [] closed"},
+		{"LKW Parkplatz Industriestraße", "yes", "[public] [lorry] closed"},
+		{"Pkw und Busparkplatz", "yes", "[public] [car coach] open"},
+		{"Wilhelma Busparkplatz", "bus", "[] [coach] closed"},
+		{"Elterntaxi-Haltestelle", "", "[] [] open"},
+		{"Taxi", "", "[] [taxi] closed"},
+		{"Carsharing", "yes", "[public] [shared_car] closed"},
+		{"Wohnmobilstellplatz", "", "[] [motorhome] closed"},
+		{"Fahrradparkhaus", "", "[] [bicycle] closed"},
+		{"Fahrrad Hahne", "customers", "[customers] [] open"},
+		{"Dienstfahrzeuge", "", "[] [service_vehicle] closed"},
+		{"Bau", "motorcar", "[] [car] open"},
+	}
+	var rows []string
+	for i, c := range cases {
+		rows = append(rows, fmt.Sprintf("('way', %d, '%s', 'x', 'amenity', 'parking', st_setsrid(st_makepoint(-19.5, 74.5 + %d * 0.0001), 4326)::geography, 'osm', '2026-10-27', nullif('%s', ''))", 9200+i, c.name, i, c.access))
+	}
+	st, _ := private(t, `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, access) values `+strings.Join(rows, ", "))
+	r, err := st.ParkingAround(bounded(t), parking.AroundQuery{At: aroundAt, Now: time.Now(), OSMFamilies: []string{parking.OSMFamily}, CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 100})
+	if err != nil || len(r.CarParks) != len(cases) {
+		t.Fatalf("%d read: %v", len(r.CarParks), err)
+	}
+	got, closed := map[string]string{}, false
+	for _, c := range r.CarParks {
+		part := "open"
+		if c.Rule.Closed {
+			part, closed = "closed", true
+		} else if closed {
+			t.Errorf("%s stands after one a visitor may not use", *c.Name)
+		}
+		got[*c.Name] = fmt.Sprintf("%v %v %s", c.Rule.Who, c.Rule.Vehicles, part)
+	}
+	for _, c := range cases {
+		if got[c.name] != c.want {
+			t.Errorf("%s (%s): %s, want %s", c.name, c.access, got[c.name], c.want)
+		}
+	}
 }

@@ -1,0 +1,58 @@
+package store
+
+import (
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+)
+
+// The rule of an OpenStreetMap car park o in SQL, written once from the
+// domain's own lists (parking.OSMAccessValues, parking.OSMNameRules) for every
+// statement that lists car parks.
+
+// osmAccessWords are the values of o's access tag, folded, none empty.
+const osmAccessWords = `array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')`
+
+// osmParkingClosed is whether a visitor's car may not park on o: its access
+// tag holds only values that keep it out, or its name says so (parking.RuleOf).
+var osmParkingClosed = func() string {
+	var values []string
+	for _, v := range slices.Sorted(maps.Keys(parking.OSMAccessValues)) {
+		if parking.OSMAccessValues[v].Closed {
+			values = append(values, sqlText(v))
+		}
+	}
+	named := func(keep func(parking.OSMNameRule) bool) string {
+		var words []string
+		for _, r := range parking.OSMNameRules {
+			if keep(r) {
+				words = append(words, r.Pattern)
+			}
+		}
+		return sqlText(strings.Join(words, "|"))
+	}
+	group := named(func(r parking.OSMNameRule) bool { return r.Who != "" && !r.Opens() && r.Who != parking.WhoPrivate })
+	private := named(func(r parking.OSMNameRule) bool { return r.Who == parking.WhoPrivate })
+	visitors := named(func(r parking.OSMNameRule) bool { return r.Who != "" && r.Opens() })
+	vehicle := named(func(r parking.OSMNameRule) bool { return r.Vehicle != "" && !r.Opens() })
+	car := named(func(r parking.OSMNameRule) bool { return r.Vehicle != "" && r.Opens() })
+	return `((` + osmAccessWords + ` <> '{}' and ` + osmAccessWords + ` <@ array[` + strings.Join(values, ", ") + `]::text[])
+    or ((o.name ~* ` + group + ` or (` + osmAccessWords + ` = '{}' and o.name ~* ` + private + `)) and o.name !~* ` + visitors + `)
+    or (o.name ~* ` + vehicle + ` and o.name !~* ` + car + `))`
+}()
+
+// osmParkingNames are the numbers of the parking.OSMNameRules the name of o
+// matches.
+var osmParkingNames = func() string {
+	rows := make([]string, len(parking.OSMNameRules))
+	for i, r := range parking.OSMNameRules {
+		rows[i] = `(` + strconv.Itoa(i+1) + `, ` + sqlText(r.Pattern) + `)`
+	}
+	return `array(select r.n from (values ` + strings.Join(rows, ", ") + `) r(n, p) where o.name ~* r.p order by r.n)::int[]`
+}()
+
+// sqlText is s as a text literal.
+func sqlText(s string) string { return `'` + strings.ReplaceAll(s, `'`, `''`) + `'` }

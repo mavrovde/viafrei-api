@@ -5,16 +5,18 @@ package store_test
 import (
 	"context"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 )
 
 // carParksSeed is an A95 of two junctions 0.1° apart and OpenStreetMap's car
-// parks: three at the first junction in reach, a fourth further (beyond the
-// three nearest), one named for residents, one closed to the public, one
-// closed in the extract and one 1.5 km off (none of those
-// listed), one other place kind, and one at the second junction.
+// parks: four at the first junction in reach for everybody, one named for
+// residents, one private and for customers, one closed in the extract and one
+// 1.5 km off (neither listed), one other place kind, and one at the second
+// junction.
 var carParksSeed = []string{
 	`insert into public.autobahn_roads (road) values ('A95') on conflict do nothing`,
 	`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
@@ -33,9 +35,10 @@ var carParksSeed = []string{
 	   ('node', 9511, 'Linde Süd', 'linde sud', 'amenity', 'parking', null, null, st_setsrid(st_makepoint(10.099, 48.0), 4326)::geography, 'osm', '2026-10-27', null, null)`,
 }
 
-// Along a motorway the car-park read takes, at each junction, the three
-// nearest OpenStreetMap car parks within 1 km that are named for cars and
-// open to the public, by the junctions' location codes, then distance.
+// Along a motorway the car-park read takes, at each junction, OpenStreetMap's
+// car parks within 1 km, those a visitor's car may use first, by the
+// junctions' location codes, then distance, each with its rule and the number
+// at its junction.
 func TestCarParksAlongReadsTheNearestAtEachJunction(t *testing.T) {
 	st, pdb := private(t, carParksSeed...)
 	fams := []string{"osm"}
@@ -45,13 +48,14 @@ func TestCarParksAlongReadsTheNearestAtEachJunction(t *testing.T) {
 	}
 	var read []string
 	for _, c := range got.CarParks {
-		read = append(read, got.Exits[c.Junction].Name+"|"+c.ID+"|"+c.Name)
+		read = append(read, got.Exits[c.Junction].Name+"|"+c.ID+"|"+c.Name+"|"+strings.Join(c.Rule.Who, ",")+"|"+strconv.Itoa(c.AtJunction))
 	}
-	want := []string{"Nordkreuz|way/9501|Parkplatz Nord", "Nordkreuz|node/9502|Rasthof Linde", "Nordkreuz|node/9503|Wiese", "Südende|node/9511|Linde Süd"}
+	want := []string{"Nordkreuz|node/9506|Hof|customers,private|6", "Nordkreuz|way/9501|Parkplatz Nord||6", "Nordkreuz|node/9502|Rasthof Linde|public|6",
+		"Nordkreuz|node/9503|Wiese||6", "Nordkreuz|node/9504|Vierter||6", "Nordkreuz|node/9505|Anwohnerparkplatz|residents|6", "Südende|node/9511|Linde Süd||1"}
 	if !slices.Equal(read, want) || len(got.Exits) != 2 {
 		t.Fatalf("read %v, want %v (%d exits)", read, want, len(got.Exits))
 	}
-	if c := got.CarParks[0]; *c.Street != "Ring" || *c.HouseNumber != "1" || *c.ExtractDate != "2026-10-27" || c.Metres < 70 || c.Metres > 78 || c.At.Lon != 10.001 {
+	if c := got.CarParks[1]; *c.Street != "Ring" || *c.HouseNumber != "1" || *c.ExtractDate != "2026-10-27" || c.Metres < 70 || c.Metres > 78 || c.At.Lon != 10.001 {
 		t.Errorf("columns %+v", c)
 	}
 	// a family not read lists none; a road with no junction reads none

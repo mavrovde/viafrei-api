@@ -195,6 +195,8 @@ type Query struct {
 	// CarParks asks for OpenStreetMap's car parks beside the list (OSMQuery
 	// says which questions list them).
 	CarParks bool
+	// CarParksFrom is where the page of those car parks begins, in their list.
+	CarParksFrom int
 	// Around asks for the amenities near each listed site and the road
 	// context near the place (ContextAsked says which questions read it).
 	Around bool

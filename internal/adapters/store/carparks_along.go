@@ -12,34 +12,29 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-// osmPublicParking is the platform's osmPublicParkingSql over o.access: a
-// car park whose access tags name only values closed to a driver who asks
-// is not listed.
-const osmPublicParking = `(cardinality(array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')) = 0 or not (array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '') <@ array['private', 'no', 'customers', 'permit', 'residents', 'delivery', 'agricultural', 'forestry', 'military', 'emergency', 'employees', 'staff']::text[]))`
-
 // motorwayCarParks reads, at each junction ($1 longitudes, $2 latitudes, $3
-// location codes), the $5 OpenStreetMap car parks nearest it within $4
-// metres (each named: the platform's table holds no blank name), not after $6, open to the public, of the families $7,
-// by location code, then distance (then id), as the platform's
-// MOTORWAY_OSM_PARKING_SQL. The junctions' points are a filter: no column
-// of their register is read.
+// location codes), OpenStreetMap's car parks within $4 metres of the families
+// $6 (each named: the table holds no blank name): those a visitor's car may
+// use first (osmParkingClosed), each part nearest first, at most $5, with what
+// states their rule and how many the junction has in all, by location code.
+// The junctions' points are a filter: no column of their register is read.
 var motorwayCarParks = named("api_motorway_car_parks", `
 select j.ord::int, o.osm_type || '/' || o.osm_id::text, o.name, o.street, o.house_number,
-       st_y(o.geom::geometry), st_x(o.geom::geometry), o.extract_date::text,
-       round(st_distance(o.geom, st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography))::int as metres
+       st_y(o.geom::geometry), st_x(o.geom::geometry), o.extract_date::text, o.metres,
+       o.access, `+osmParkingNames+`, o.closed, o.total
   from unnest((select $1::float8[]), (select $2::float8[]), (select $3::int[])) with ordinality as j(lon, lat, lcd, ord)
   cross join lateral (
-    select o.osm_type, o.osm_id, o.name, o.street, o.house_number, o.geom, o.extract_date
+    select o.id, o.osm_type, o.osm_id, o.name, o.street, o.house_number, o.geom, o.extract_date, o.access,
+           round(st_distance(o.geom, st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography))::int as metres,
+           `+osmParkingClosed+` as closed, count(*) over ()::int as total
       from osm_pois o
      where o.closed_at is null and o.category = 'amenity' and o.category_value = 'parking'
-       and o.name !~* (select $6::text)
-       and `+osmPublicParking+`
-       and `+ofFamilies("osm_pois", "o", "(select $7::text[])::text[]")+`
+       and `+ofFamilies("osm_pois", "o", "(select $6::text[])::text[]")+`
        and st_dwithin(o.geom, st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography, (select $4::float8))
-     order by o.geom <-> st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography
+     order by closed, metres, o.id
      limit (select $5::int)
   ) o
- order by j.lcd, metres, 2`, "float8[]", "float8[]", "int[]", "float8", "int", "text", "text[]")
+ order by j.lcd, o.closed, o.metres, 2`, "float8[]", "float8[]", "int[]", "float8", "int", "text[]")
 
 // lcdOf is the location code of a junction id (cid:tabcd:lcd), parsed
 // within int32, the int[] element the statement binds; a code that does not
@@ -70,13 +65,18 @@ func (s *Store) CarParksAlong(ctx context.Context, road string, families []strin
 		for i, j := range exits {
 			lons[i], lats[i], lcds[i] = j.Lon, j.Lat, lcdOf(j.ID)
 		}
-		rows, _ = run(ctx, tx, motorwayCarParks, lons, lats, lcds, float64(roads.CarParkJunctionM), roads.CarParksPerJunction, parking.OSMRestrictedNamePattern, families)
+		rows, _ = run(ctx, tx, motorwayCarParks, lons, lats, lcds, float64(roads.CarParkJunctionM), s.reach.CarParksPerJunction, families)
 		out.CarParks, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.JunctionCarPark, error) {
 			var c roads.JunctionCarPark
-			var at geo.Point
-			err := r.Scan(&c.Junction, &c.ID, &c.Name, &c.Street, &c.HouseNumber, &at.Lat, &at.Lon, &c.ExtractDate, &c.Metres)
+			var (
+				at     geo.Point
+				access *string
+				names  []int
+				closed bool
+			)
+			err := r.Scan(&c.Junction, &c.ID, &c.Name, &c.Street, &c.HouseNumber, &at.Lat, &at.Lon, &c.ExtractDate, &c.Metres, &access, &names, &closed, &c.AtJunction)
 			c.Junction--
-			c.At = at
+			c.At, c.Rule = at, parking.RuleOf(access, names, closed)
 			return c, err
 		})
 		out.Exits = exits

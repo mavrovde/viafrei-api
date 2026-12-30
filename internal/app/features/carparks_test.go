@@ -22,8 +22,8 @@ func TestCarParksAlongFoldsAndPlacesOpenStreetMapsCarParks(t *testing.T) {
 	r.carParks = roads.CarParksAlong{Exits: exitsOf3(), CarParks: []roads.JunctionCarPark{
 		{Junction: 2, ID: "node/1", Name: "Rasthof Gräfenhausen", At: geo.Point{Lat: 50.2, Lon: 8.0}, Metres: 10},
 		{Junction: 2, ID: "node/2", Name: " Parkplatz Rasthof Gräfenhausen ", At: geo.Point{Lat: 50.2005, Lon: 8.0}, Metres: 60},
-		{Junction: 0, ID: "node/3", Name: "Zeppelin", At: geo.Point{Lat: 50.0, Lon: 8.0}, Metres: 5},
-		{Junction: 0, ID: "node/4", Name: "Ahorn", At: geo.Point{Lat: 50.001, Lon: 8.0}, Metres: 100},
+		{Junction: 0, ID: "node/3", Name: "Zeppelin", At: geo.Point{Lat: 50.0, Lon: 8.0}, Metres: 5, AtJunction: 3},
+		{Junction: 0, ID: "node/4", Name: "Ahorn", At: geo.Point{Lat: 50.001, Lon: 8.0}, Metres: 100, AtJunction: 3},
 	}}
 	k := key("commercial", []access.Scope{"parking"}, parking.OSMFamily, features.CorridorFamily)
 	a, err := s.CarParksAlong(ctx, k, "a3")
@@ -36,8 +36,8 @@ func TestCarParksAlongFoldsAndPlacesOpenStreetMapsCarParks(t *testing.T) {
 		}
 		return out
 	}
-	// one per parking name within 150 m, then by junction and name
-	if want := []string{"node/4@j1", "node/3@j1", "node/1@j3"}; a.Road != "A3" || !slices.Equal(ids(a), want) || !a.Junctions ||
+	// one per parking name within 150 m, then by junction and distance
+	if want := []string{"node/3@j1", "node/4@j1", "node/1@j3"}; a.Road != "A3" || !slices.Equal(ids(a), want) || !a.Junctions ||
 		!slices.Equal(famNames(a.Meta.Families), []string{features.CorridorFamily, parking.OSMFamily}) || a.Meta.Partial {
 		t.Fatalf("answer %v %v %+v", ids(a), famNames(a.Meta.Families), a)
 	}

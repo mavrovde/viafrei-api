@@ -1962,21 +1962,6 @@ cross join lateral (` + site + `) b`
        order by k.amenity, k.metres, k.name
     ) x
    order by s.ord, x.metres, x.amenity`
-	legacyReads["api_parking_osm_near"] = `  select o.osm_type || '/' || o.osm_id::text as id, o.name, o.operator, o.street, o.house_number, o.postcode, o.place,
-         ST_Y(o.geom::geometry) as lat, ST_X(o.geom::geometry) as lon,
-         o.extract_date::text as extract_date,
-         ST_Distance(o.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) as distance_m
-  from osm_pois o
-  where o.closed_at is null
-    and o.category = 'amenity'
-    and o.category_value = 'parking'
-    and ($4::text is null or o.name ~* $4::text)
-    and o.name !~* $6::text
-    and o.source_id = any($7::text[])
-    and (cardinality(array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')) = 0 or not (array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '') <@ array['private', 'no', 'customers', 'permit', 'residents', 'delivery', 'agricultural', 'forestry', 'military', 'emergency', 'employees', 'staff']::text[]))
-    and ST_DWithin(o.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
-  order by distance_m asc, o.id asc
-  limit $5`
 	// The platform's text, with the publisher's own date the API reads beside it.
 	legacyReads["api_parking_road_context"] = `  select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
          st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged, x.provider_updated_at,

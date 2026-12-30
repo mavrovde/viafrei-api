@@ -16,7 +16,6 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
-	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -625,7 +624,10 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
        (values (259200), (1800)) h(h),
        (values (` + platformlessFamilies + `), ('{}'::text[])) f(f),
        (values (2), (1)) p(p)`),
-	"api_motorway_car_parks": casesOf(`select j.lons, j.lats, j.lcds, 1000::float8, 3, '` + parking.OSMRestrictedNamePattern + `', f.f
+	"api_parking_osm_near": casesOf(`select p.x, p.y, p.r, n.n, 80, f.f
+  from (values (10.0::float8, 48.0::float8, 1000::float8), (-19.0, 75.0, 5000)) p(x, y, r), (values (null::text), ('nord')) n(n),
+       (values ('{osm}'::text[]), ('{}'::text[])) f(f)`),
+	"api_motorway_car_parks": casesOf(`select j.lons, j.lats, j.lcds, 1000::float8, 3, f.f
   from (values ('{10.0,10.1}'::float8[], '{48.0,48.0}'::float8[], '{950010,950011}'::int[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{1}'::int[])) j(lons, lats, lcds),
        (values ('{osm}'::text[]), ('{}'::text[])) f(f)`),
 	// the planted line's corridor on the seed's day and today, every family
@@ -848,6 +850,7 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_road_facts_messages":  platformlessCopy(lastingSeed()...),
 	"api_road_page":            platformlessCopy(roadPageSeed()...),
 	"api_motorway_car_parks":   platformlessCopy(carParksSeed...),
+	"api_parking_osm_near":     platformlessCopy(carParksSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),
 	"api_speed_osm_along":       platformlessCopy(speedAlongSeed...),

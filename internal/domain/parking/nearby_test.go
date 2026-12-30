@@ -2,6 +2,7 @@ package parking_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -127,11 +128,11 @@ func TestFoldOSM(t *testing.T) {
 		{Name: sp("Anderes"), Location: at(50.0032)},
 	}
 	// way/3 is within 75 m of the third listed site.
-	got := parking.FoldOSM(rows, held, 2)
-	if len(got) != 2 || got[0].ID != "way/1" || got[1].ID != "way/7" {
+	got := parking.FoldOSM(rows, held)
+	if len(got) != 3 || got[2].ID != "way/8" || got[0].ID != "way/1" || got[1].ID != "way/7" {
 		t.Fatalf("got %+v", got)
 	}
-	if got := parking.FoldOSM(nil, nil, 3); got == nil || len(got) != 0 {
+	if got := parking.FoldOSM(nil, nil); got == nil || len(got) != 0 {
 		t.Fatalf("none: %+v", got)
 	}
 }
@@ -143,5 +144,54 @@ func TestOSMDataAsOf(t *testing.T) {
 	got := parking.OSMDataAsOf([]parking.OSMCarPark{{ExtractDate: sp("2026-10-01")}, {}, {ExtractDate: sp("2026-10-27")}, {ExtractDate: sp("2026-10-02")}})
 	if got == nil || *got != "2026-10-27" {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// Two rules are two entries, and a car park for one group is a listed site by
+// its name alone.
+func TestFoldOSMKeepsTheRulesApart(t *testing.T) {
+	at := func(lat float64) geo.Point { return geo.Point{Lat: lat, Lon: 10} }
+	customers, private := parking.Rule{Who: []string{parking.WhoCustomers}}, parking.Rule{Who: []string{parking.WhoPrivate}, Closed: true}
+	rows := []parking.OSMCarPark{
+		{ID: "way/1", Name: sp("Kaufland"), At: at(50), Rule: customers},
+		{ID: "way/2", Name: sp("Kaufland"), At: at(50.0002), Rule: customers},
+		{ID: "way/3", Name: sp("Kaufland"), At: at(50.0003), Rule: private},
+		{ID: "way/4", Name: sp("Hof"), At: at(50.0502), Rule: private},     // beside a listed garage: another place
+		{ID: "way/5", Name: sp("Rathaus"), At: at(50.0502), Rule: private}, // the listed garage by its name
+		{ID: "way/6", Name: sp("Markt"), At: at(50.0502), Rule: parking.Rule{Who: []string{parking.WhoPublic}}},
+	}
+	var ids []string
+	for _, r := range parking.FoldOSM(rows, []parking.Site{{Name: sp("Parkhaus Rathaus"), Location: at(50.05)}}) {
+		ids = append(ids, r.ID)
+	}
+	if want := []string{"way/1", "way/3", "way/4"}; !slices.Equal(ids, want) {
+		t.Errorf("folded %v, want %v", ids, want)
+	}
+}
+
+func TestPageOSM(t *testing.T) {
+	list := func(n, inRadius int) []parking.OSMCarPark {
+		out := make([]parking.OSMCarPark, n)
+		for i := range out {
+			out[i].InRadius = inRadius
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		folded, read, mapped, offset, limit, listed int
+		more                                        bool
+	}{
+		"none":                               {limit: 3},
+		"all on one page":                    {folded: 2, read: 3, mapped: 3, limit: 3, listed: 2},
+		"more in the folded list":            {folded: 4, read: 4, mapped: 4, limit: 3, listed: 3, more: true},
+		"the last page":                      {folded: 4, read: 4, mapped: 4, offset: 3, limit: 3, listed: 1},
+		"a full page and more in the radius": {folded: 3, read: 12, mapped: 13, limit: 3, listed: 3, more: true},
+		"a full page and all of it read":     {folded: 3, read: 12, mapped: 12, limit: 3, listed: 3},
+		"past the end":                       {folded: 4, read: 4, mapped: 9, offset: 6, limit: 3},
+	} {
+		got, page := parking.PageOSM(list(c.folded, c.mapped), list(c.read, c.mapped), c.offset, c.limit)
+		if len(got) != c.listed || page != (parking.OSMPage{Offset: c.offset, Limit: c.limit, HasMore: c.more, Mapped: c.mapped}) {
+			t.Errorf("%s: %d listed, %+v", name, len(got), page)
+		}
 	}
 }

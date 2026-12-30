@@ -113,10 +113,6 @@ func NearbyOf(rows []NearbyRow, site int, stated Stated) []Nearby {
 // question lists: those named P+R or park and ride.
 const OSMParkAndRidePattern = `(\mp\s*[+&]\s*r\M)|(\mpark\s*(\+|&|and|und|n)\s*ride\M)`
 
-// OSMRestrictedNamePattern leaves out the OpenStreetMap car parks whose name
-// says they are not for a visitor's car.
-const OSMRestrictedNamePattern = `(bewohner|anwohner|behinderten|mitarbeiter|personal|privat|dienstwagen|dienstfahrzeug|lehrer|reserviert|nur für|feuerwehr|polizei|taxi|wohnmobil|reisebus|bus ?parkplatz|lkw|fahrrad|\mrad(park|station|garage|abstell)|\mbike|\mvelo\M|jelbi|sharing|\mhunde(park|auslauf|wiese))`
-
 // OSMQuery is whether q lists OpenStreetMap's car parks, and the pattern
 // their name must match (nil: any name): a question at a place for any kind,
 // a car park or a park and ride; never along a road, for a rest area or for a
@@ -147,14 +143,19 @@ type OSMCarPark struct {
 	At          geo.Point
 	ExtractDate *string
 	DistanceM   float64
+	// Rule is who may park there.
+	Rule Rule
+	// InRadius is how many car parks OpenStreetMap maps in the radius asked.
+	InRadius int
 }
 
-// FoldOSM is the OpenStreetMap car parks as the platform lists them, from
-// rows nearest first: one per name within OSMSameSiteM by the name key, none
-// that is a listed site (within OSMTwinM, or within OSMNamedTwinM under the
-// same parking name), one per parking name within OSMSameSiteM, at most
-// limit.
-func FoldOSM(rows []OSMCarPark, held []Site, limit int) []OSMCarPark {
+// FoldOSM is the OpenStreetMap car parks of a list, from rows in its order:
+// one per name within OSMSameSiteM by the name key, none that is a listed
+// site (within OSMTwinM, or within OSMNamedTwinM under the same parking name),
+// one per parking name within OSMSameSiteM. Car parks of two rules are never
+// one, and one for a group only is a listed site by its name alone: a yard
+// beside a public garage is not the garage.
+func FoldOSM(rows []OSMCarPark, held []Site) []OSMCarPark {
 	type keyed struct {
 		row OSMCarPark
 		key string
@@ -165,7 +166,9 @@ func FoldOSM(rows []OSMCarPark, held []Site, limit int) []OSMCarPark {
 		if r.Name != nil {
 			key = nameKey(*r.Name)
 		}
-		if key == "" || !slices.ContainsFunc(named, func(k keyed) bool { return k.key == key && geo.MetresBetween(k.row.At, r.At) <= OSMSameSiteM }) {
+		if key == "" || !slices.ContainsFunc(named, func(k keyed) bool {
+			return k.key == key && k.row.Rule.Same(r.Rule) && geo.MetresBetween(k.row.At, r.At) <= OSMSameSiteM
+		}) {
 			named = append(named, keyed{r, key})
 		}
 	}
@@ -174,18 +177,42 @@ func FoldOSM(rows []OSMCarPark, held []Site, limit int) []OSMCarPark {
 		r := k.row
 		if slices.ContainsFunc(held, func(h Site) bool {
 			d := metresBetween(h.Location, r.At)
-			return d <= OSMTwinM || (d <= OSMNamedTwinM && SameParkingName(h.Name, r.Name))
+			return (d <= OSMTwinM && r.Rule.forAll()) || (d <= OSMNamedTwinM && SameParkingName(h.Name, r.Name))
 		}) {
 			continue
 		}
 		if slices.ContainsFunc(out, func(k OSMCarPark) bool {
-			return SameParkingName(k.Name, r.Name) && metresBetween(k.At, r.At) <= OSMSameSiteM
+			return SameSite(k.Name, k.At, k.Rule, r.Name, r.At, r.Rule)
 		}) {
 			continue
 		}
 		out = append(out, r)
 	}
-	return out[:min(len(out), limit)]
+	return out
+}
+
+// OSMPage is the page of OpenStreetMap's car parks an answer lists.
+type OSMPage struct {
+	// Offset is where the page begins in the folded list.
+	Offset, Limit int
+	HasMore       bool
+	// Mapped is how many car parks OpenStreetMap maps in the radius, before
+	// any are taken as one.
+	Mapped int
+}
+
+// PageOSM cuts the page of limit car parks from offset on out of the folded
+// list, of which read rows were read: it has more when the list goes on, or
+// when a full page ends what was read and the radius holds more.
+func PageOSM(folded []OSMCarPark, read []OSMCarPark, offset, limit int) ([]OSMCarPark, OSMPage) {
+	page := OSMPage{Offset: offset, Limit: limit}
+	if len(read) > 0 {
+		page.Mapped = read[0].InRadius
+	}
+	from := min(offset, len(folded))
+	to := min(from+limit, len(folded))
+	page.HasMore = to < len(folded) || (to-from == limit && len(read) < page.Mapped)
+	return folded[from:to], page
 }
 
 // OSMDataAsOf is the newest extract date of the car parks listed; nil when
@@ -288,9 +315,9 @@ func subset(a, b map[string]bool) bool {
 
 // SameSite is whether two OpenStreetMap car parks are one, as the
 // platform's foldOsmParking judges them: the same parking name within
-// OSMSameSiteM by the twin rule's own distance.
-func SameSite(an *string, a geo.Point, bn *string, b geo.Point) bool {
-	return SameParkingName(an, bn) && metresBetween(a, b) <= OSMSameSiteM
+// OSMSameSiteM by the twin rule's own distance, and one rule of who may park.
+func SameSite(an *string, a geo.Point, ar Rule, bn *string, b geo.Point, br Rule) bool {
+	return ar.Same(br) && metresBetween(a, b) <= OSMSameSiteM && SameParkingName(an, bn)
 }
 
 // SameParkingName is whether two names name one car park, as the platform's
@@ -383,6 +410,7 @@ func HasOccupancyCaveat(family string) bool { return answers.Of(family).LiveCave
 type Around struct {
 	Nearby      [][]Nearby
 	OSMCarParks []OSMCarPark
+	OSMPage     OSMPage
 	OSMAsked    bool
 	Context     []ContextRow
 	ContextRead bool

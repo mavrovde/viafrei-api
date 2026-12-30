@@ -37,24 +37,30 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
  order by s.ord, x.metres, x.amenity`, "float8[]", "float8[]", "float8[]", "text[]")
 
 // parkingOSMNear reads OpenStreetMap's car parks within $3 m of ($1, $2)
-// named after $4 (any name when null) and not after $6, open to the public,
-// of the families $7, nearest first, at most $5, as today's PARKING_OSM_NEAR.
+// named after $4 (any name when null), of the families $6: those a visitor's
+// car may use first (osmParkingClosed), each part nearest first, at most $5,
+// with what states their rule and how many the radius holds in all.
+//
+//nolint:misspell // materialized is the SQL keyword
 var parkingOSMNear = named("api_parking_osm_near", `
+with near as materialized (
+  select o.id, st_distance(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography) as distance_m,
+         `+osmParkingClosed+` as closed, count(*) over ()::int as total
+  from osm_pois o
+  where o.closed_at is null
+    and o.category = 'amenity'
+    and o.category_value = 'parking'
+    and ((select $4::text) is null or o.name ~* (select $4::text))
+    and `+ofFamilies("osm_pois", "o", "(select $6::text[])::text[]")+`
+    and st_dwithin(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, (select $3::float8))
+  order by closed, distance_m, o.id
+  limit (select $5::int8))
 select o.osm_type || '/' || o.osm_id::text as id, o.name, o.operator, o.street, o.house_number, o.postcode, o.place,
        st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon,
-       o.extract_date::text as extract_date,
-       st_distance(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography) as distance_m
-from osm_pois o
-where o.closed_at is null
-  and o.category = 'amenity'
-  and o.category_value = 'parking'
-  and ((select $4::text) is null or o.name ~* (select $4::text))
-  and o.name !~* (select $6::text)
-  and (cardinality(array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')) = 0 or not (array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '') <@ array['private', 'no', 'customers', 'permit', 'residents', 'delivery', 'agricultural', 'forestry', 'military', 'emergency', 'employees', 'staff']::text[]))
-  and `+ofFamilies("osm_pois", "o", "(select $7::text[])::text[]")+`
-  and st_dwithin(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, (select $3::float8))
-order by distance_m asc, o.id asc
-limit (select $5::int8)`, "float8", "float8", "float8", "text", "int8", "text", "text[]")
+       o.extract_date::text as extract_date, n.distance_m, o.access, `+osmParkingNames+` as names, n.closed, n.total
+from near n
+join osm_pois o on o.id = n.id
+order by n.closed, n.distance_m, n.id`, "float8", "float8", "float8", "text", "int8", "text[]")
 
 // roadContextNear reads, for each kind ($3, with its radius $4, count $5,
 // preferred variant $7, one per name $8, parts counted $9 and flag $10), the
@@ -248,7 +254,7 @@ func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parki
 		a.nearby = askHeld[parking.NearbyRow](ctx, s, placeAsk{name: parkingNearbyOSM.Name, asked: a.nearbyArgs, families: q.OSMFamilies, now: q.Now}, nil)
 	}
 	if q.CarParks && len(q.OSMFamilies) > 0 {
-		a.carParksArgs = []any{q.At.Lon, q.At.Lat, q.CarParkRadiusM, q.Pattern, q.CarParkFetch, parking.OSMRestrictedNamePattern, q.OSMFamilies}
+		a.carParksArgs = []any{q.At.Lon, q.At.Lat, q.CarParkRadiusM, q.Pattern, q.CarParkFetch, q.OSMFamilies}
 		a.carParks = askHeld[parking.OSMCarPark](ctx, s, placeAsk{name: parkingOSMNear.Name, asked: a.carParksArgs, families: q.OSMFamilies, now: q.Now}, nil)
 	}
 	if q.Context && len(q.ContextFamilies) > 0 {
@@ -317,8 +323,15 @@ func (a *aroundReads) readNow(ctx context.Context, s *Store) ([]parking.Charging
 			out.CarParks, errs[1] = a.carParks.read(func() ([]parking.OSMCarPark, error) {
 				rows, _ := run(ctx, tx, parkingOSMNear, a.carParksArgs...)
 				return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.OSMCarPark, error) {
-					var v parking.OSMCarPark
-					err := r.Scan(&v.ID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.DistanceM)
+					var (
+						v      parking.OSMCarPark
+						access *string
+						names  []int
+						closed bool
+					)
+					err := r.Scan(&v.ID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.DistanceM,
+						&access, &names, &closed, &v.InRadius)
+					v.Rule = parking.RuleOf(access, names, closed)
 					return v, err
 				})
 			})

@@ -412,7 +412,7 @@ func TestAWaitEndsWithItsRequest(t *testing.T) {
 			ctx, cancel := context.WithCancel(placeVersions(nil))
 			defer cancel()
 			parks := askHeld[parking.OSMCarPark](ctx, s, placeAsk{name: parkingOSMNear.Name, families: around.OSMFamilies, now: now,
-				asked: []any{0.0, 0.0, around.CarParkRadiusM, around.Pattern, 1, parking.OSMRestrictedNamePattern, around.OSMFamilies}}, nil)
+				asked: []any{0.0, 0.0, around.CarParkRadiusM, around.Pattern, 1, around.OSMFamilies}}, nil)
 			entries := s.askContext(ctx, roadContextNamed.Name, []any{near.At, near.Rules, near.Limit, ""}, []string{"a"}, now)
 			if c.cancel {
 				cancel()

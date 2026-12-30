@@ -12865,6 +12865,27 @@
               "null"
             ]
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "houseNumber": {
             "type": [
               "string",
@@ -12936,9 +12957,47 @@
           "name": {
             "type": "string"
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "street": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           }
@@ -12951,7 +13010,10 @@
           "location",
           "distanceM",
           "extractDate",
-          "junction"
+          "junction",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
         ],
         "type": "object"
       },
@@ -12959,11 +13021,16 @@
         "additionalProperties": false,
         "properties": {
           "carParks": {
-            "description": "By the road's junction order, then name in German order.",
+            "description": "By the road's junction order; at a junction those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first.",
             "items": {
               "$ref": "#/components/schemas/MotorwayCarPark"
             },
             "type": "array"
+          },
+          "notListed": {
+            "description": "How many car parks within 1 km of the junctions are left out by the bound per junction (parking.motorway_per_junction).",
+            "format": "int64",
+            "type": "integer"
           },
           "road": {
             "description": "The motorway, as the register names it.",
@@ -12972,7 +13039,8 @@
         },
         "required": [
           "road",
-          "carParks"
+          "carParks",
+          "notListed"
         ],
         "type": "object"
       },
@@ -16905,11 +16973,16 @@
             "type": "array"
           },
           "osmParking": {
-            "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, nearest first, same-named ones as one, three at most; with parking, when the key may read OpenStreetMap.",
+            "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, whoever may park there (whoMayPark): those a visitor's car may use first, then the others, each part nearest first, same-named ones of one rule as one, three at most (listParkingOptions pages the rest); with parking, when the key may read OpenStreetMap.",
             "items": {
               "$ref": "#/components/schemas/OSMCarPark"
             },
             "type": "array"
+          },
+          "osmParkingTotal": {
+            "description": "The car parks OpenStreetMap maps within the radius, before any are taken as one; with osmParking.",
+            "format": "int64",
+            "type": "integer"
           },
           "parking": {
             "description": "Parking sites, nearest first, three at most.",
@@ -18320,6 +18393,27 @@
             "format": "int64",
             "type": "integer"
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "houseNo": {
             "type": [
               "string",
@@ -18345,6 +18439,20 @@
               "null"
             ]
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "street": {
             "type": [
               "string",
@@ -18354,6 +18462,30 @@
           "town": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -18373,7 +18505,43 @@
           "zip",
           "town",
           "location",
-          "distanceM"
+          "distanceM",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
+        ],
+        "type": "object"
+      },
+      "OSMCarParksPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "True when more items lie within the radius than were returned.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "The limit applied.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "nextCursor": {
+            "description": "The cursor of the next page; null on the last.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "The car parks OpenStreetMap maps within the radius, for every group and vehicle, before same-named ones are listed as one and those that are a listed site are left out.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "nextCursor",
+          "limit",
+          "hasMore"
         ],
         "type": "object"
       },
@@ -20045,7 +20213,7 @@
                 "description": "With include=disabled_bays: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, with the counts of every one in that radius, as listParkingBays answers kind=disabled; their families are credited in meta.attribution when one is listed; absent when not asked. A bay is not a car park: never one of the list's sites."
               },
               "osmCarParks": {
-                "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed.",
+                "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, whoever may park there (whoMayPark): those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first; same-named ones of one rule as one; at most the limit, the rest by osmPage; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed.",
                 "items": {
                   "$ref": "#/components/schemas/OSMCarPark"
                 },
@@ -20061,6 +20229,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "osmPage": {
+                "$ref": "#/components/schemas/OSMCarParksPage",
+                "description": "The page osmCarParks is; the next one is asked with osm_cursor and otherwise the same question. Absent when osmCarParks is null."
               },
               "roadContext": {
                 "description": "The city's coach places within 2 km and on-street bay rules within 300 m, and, where a source brings them, motorhome places (within roads.context_motorhome_radius_m) and bicycle stands (within roads.context_other_radius_m) unless the source states a radius; three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities.",
@@ -45193,7 +45365,7 @@
     },
     "/v1/motorways/{road}/car-parks": {
       "get": {
-        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes the 3 nearest within 1 km that are named, not named for one group of users only (residents, staff, lorries, bicycles and the like) and open to the public by their access tags; two of one parking name within 150 m are one, the one read first (by the junctions' location codes, then distance). The page also drops a car park that is one of the parking sites it shows beside them (one within 75 m of such a site, or within 200 m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
+        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes those within 1 km, whoever may park there: whoMayPark and forVehicles say it where OpenStreetMap or the car park's name does. Two of one parking name and one rule within 150 m are one, the one read first (by the junctions' location codes, then as listed). The page also drops a car park that is one of the parking sites it shows beside them (one within 75 m of such a site, or within 200 m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
         "operationId": "listMotorwayCarParks",
         "parameters": [
           {
@@ -45280,9 +45452,13 @@
                               "state": null,
                               "lat": 50.840925,
                               "lon": 12.273215
-                            }
+                            },
+                            "whoMayPark": null,
+                            "forVehicles": null,
+                            "ruleStatedBy": null
                           }
-                        ]
+                        ],
+                        "notListed": 0
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -53552,6 +53728,17 @@
             }
           },
           {
+            "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
+            "explode": false,
+            "in": "query",
+            "name": "osm_cursor",
+            "schema": {
+              "description": "The meta.around.osmPage.nextCursor of the answer before: the next of OpenStreetMap's car parks, the question otherwise the same; the list itself is answered as before. Omit for the first ones.",
+              "pattern": "^[0-9]{1,4}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit.",
             "explode": false,
             "in": "query",
@@ -54427,6 +54614,12 @@
                               },
                               "around": {
                                 "osmCarParks": [],
+                                "osmPage": {
+                                  "limit": 20,
+                                  "hasMore": false,
+                                  "nextCursor": null,
+                                  "total": 0
+                                },
                                 "osmDataAsOf": null,
                                 "roadContext": [],
                                 "shareAlike": null

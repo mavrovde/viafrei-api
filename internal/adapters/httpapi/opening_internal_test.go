@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,5 +33,26 @@ func TestThePublishedExceptionsStandInTheAnswer(t *testing.T) {
 	}
 	if unread.Open != nil || unread.From != nil || unread.To != nil || unread.Text != nil {
 		t.Errorf("the exception nobody can read is %+v, want nulls alone", unread)
+	}
+}
+
+// TestHoursThatNeverChangeKeepNoAnswerShort: an answer notes when its hours
+// change next and what they say now; hours that say nothing of a next change
+// leave the time the answer may be kept, and its tag, as they are.
+func TestHoursThatNeverChangeKeepNoAnswerShort(t *testing.T) {
+	next := time.Date(2026, 12, 30, 21, 0, 0, 0, time.UTC)
+	for name, c := range map[string]struct {
+		s     openinghours.Status
+		until time.Time
+		shown []string
+	}{
+		"never":   {openinghours.Status{State: "open"}, time.Time{}, nil},
+		"tonight": {openinghours.Status{State: "open", Until: &next, AsksAgainAt: &next}, next, []string{"opening s:1 open 2026-12-30T21:00:00Z"}},
+	} {
+		n := &cacheNote{}
+		noteOpening(context.WithValue(t.Context(), cacheNoteKey{}, n), "s:1", c.s)
+		if !n.until.Equal(c.until) || !slices.Equal(n.shown, c.shown) {
+			t.Errorf("%s: kept until %v with %q, want %v with %q", name, n.until, n.shown, c.until, c.shown)
+		}
 	}
 }

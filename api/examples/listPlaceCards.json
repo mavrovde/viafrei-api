@@ -235,7 +235,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                "creditPlacement": null
               },
               {
                 "family": "dwd_eta",
@@ -247,7 +248,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://eta.example/terms/dwd_eta",
-                "sourceUrl": "https://eta.example/terms/dwd_eta"
+                "sourceUrl": "https://eta.example/terms/dwd_eta",
+                "creditPlacement": null
               },
               {
                 "family": "roads_alpha",
@@ -259,7 +261,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://alpha.example/terms/roads_alpha",
-                "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                "creditPlacement": null
               }
             ],
             "notes": {
@@ -341,7 +344,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                "creditPlacement": null
               },
               {
                 "family": "dwd_eta",
@@ -353,7 +357,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://eta.example/terms/dwd_eta",
-                "sourceUrl": "https://eta.example/terms/dwd_eta"
+                "sourceUrl": "https://eta.example/terms/dwd_eta",
+                "creditPlacement": null
               }
             ],
             "notes": {
@@ -536,6 +541,7 @@
             "page": {
               "limit": 5,
               "hasMore": false,
+              "nextCursor": null,
               "total": 0
             },
             "query": {
@@ -794,7 +800,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                "creditPlacement": null
               },
               {
                 "family": "bkg_gvisys",
@@ -806,7 +813,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                "creditPlacement": null
               },
               {
                 "family": "geonames",
@@ -818,7 +826,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://download.geonames.org/export/dump/",
-                "sourceUrl": "https://download.geonames.org/export/dump/"
+                "sourceUrl": "https://download.geonames.org/export/dump/",
+                "creditPlacement": null
               },
               {
                 "family": "osm",
@@ -830,7 +839,8 @@
                 "shareAlike": true,
                 "shareAlikeOffer": "https://viafrei.de/impressum",
                 "termsUrl": "https://www.openstreetmap.org/copyright",
-                "sourceUrl": "https://www.openstreetmap.org/copyright"
+                "sourceUrl": "https://www.openstreetmap.org/copyright",
+                "creditPlacement": null
               },
               {
                 "family": "roads_alpha",
@@ -842,7 +852,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://alpha.example/terms/roads_alpha",
-                "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                "creditPlacement": null
               }
             ],
             "notes": {
@@ -933,7 +944,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://www.opendata-oepnv.de",
-                "sourceUrl": "https://www.opendata-oepnv.de"
+                "sourceUrl": "https://www.opendata-oepnv.de",
+                "creditPlacement": null
               }
             ],
             "notes": {
@@ -1291,7 +1303,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://viafrei.de",
-                "sourceUrl": "https://viafrei.de"
+                "sourceUrl": "https://viafrei.de",
+                "creditPlacement": null
               }
             ],
             "notes": {
@@ -1356,7 +1369,8 @@
                 "shareAlike": false,
                 "shareAlikeOffer": null,
                 "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                "creditPlacement": null
               }
             ],
             "notes": {
@@ -1396,7 +1410,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/dwd_alpha",
-          "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+          "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+          "creditPlacement": null
         },
         {
           "family": "dwd_eta",
@@ -1408,7 +1423,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://eta.example/terms/dwd_eta",
-          "sourceUrl": "https://eta.example/terms/dwd_eta"
+          "sourceUrl": "https://eta.example/terms/dwd_eta",
+          "creditPlacement": null
         },
         {
           "family": "roads_alpha",
@@ -1420,7 +1436,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/roads_alpha",
-          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+          "sourceUrl": "https://alpha.example/terms/roads_alpha",
+          "creditPlacement": null
         },
         {
           "family": "bast_lcl",
@@ -1432,7 +1449,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "bkg_gvisys",
@@ -1444,7 +1462,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
         },
         {
           "family": "geonames",
@@ -1456,7 +1475,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://download.geonames.org/export/dump/",
-          "sourceUrl": "https://download.geonames.org/export/dump/"
+          "sourceUrl": "https://download.geonames.org/export/dump/",
+          "creditPlacement": null
         },
         {
           "family": "osm",
@@ -1468,7 +1488,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://www.openstreetmap.org/copyright",
-          "sourceUrl": "https://www.openstreetmap.org/copyright"
+          "sourceUrl": "https://www.openstreetmap.org/copyright",
+          "creditPlacement": null
         },
         {
           "family": "delfi_static",
@@ -1480,7 +1501,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.opendata-oepnv.de",
-          "sourceUrl": "https://www.opendata-oepnv.de"
+          "sourceUrl": "https://www.opendata-oepnv.de",
+          "creditPlacement": null
         },
         {
           "family": "viafrei_rules",
@@ -1492,7 +1514,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://viafrei.de",
-          "sourceUrl": "https://viafrei.de"
+          "sourceUrl": "https://viafrei.de",
+          "creditPlacement": null
         }
       ],
       "notesByFamily": {}

@@ -47,7 +47,7 @@ func placesAnswer() features.PlacesAnswer {
 		Answer: features.Answer[energy.Place]{
 			Items: []energy.Place{
 				{Label: "Q-Park Aquarée, Spandauer Str. 1, 10178 Berlin", Members: []energy.Judged{
-					{Record: op, Price: &energy.Price{Eur: 0.5700001}, JudgedPoints: energy.JudgedPoints{
+					{Record: op, Price: &energy.Price{Eur: 0.5700001, Basis: energy.PriceNet}, JudgedPoints: energy.JudgedPoints{
 						States:    []energy.Verdict{energy.VerdictAvailable, energy.VerdictOccupied, energy.VerdictOutOfOrder},
 						PointAsOf: []*time.Time{&t1, &t2, &t2}, PointReceived: []bool{false, true, false}, StatusAsOf: &t1, StaleAsOf: tp(fixedNow.Add(-time.Hour))}},
 					{Record: lsr, JudgedPoints: energy.JudgedPoints{States: []energy.Verdict{energy.VerdictUnknown}, PointAsOf: []*time.Time{nil}, PointReceived: []bool{false}}},
@@ -57,7 +57,7 @@ func placesAnswer() features.PlacesAnswer {
 						StaleAsOf: &seen, StaleStates: energy.StaleStates{Occupied: 1}}},
 				}},
 				{Label: "Ladepark", Members: []energy.Judged{
-					{Record: none, Ended: true, Price: &energy.Price{Eur: 0.6, IncludesVat: true}, JudgedPoints: energy.JudgedPoints{
+					{Record: none, Ended: true, Price: &energy.Price{Eur: 0.6, Basis: energy.PriceGross}, JudgedPoints: energy.JudgedPoints{
 						States: []energy.Verdict{energy.VerdictUnknown}, PointAsOf: []*time.Time{nil}, PointReceived: []bool{false}}},
 				}},
 			},

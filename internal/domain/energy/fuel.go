@@ -43,6 +43,18 @@ type FuelCoverage struct {
 	WithoutCurrent   int
 }
 
+// CoverageOf is the coverage of stations read whole, those of a town: how many
+// have no price for the grade q asks reported within its fresh window at now.
+func CoverageOf(stations []FuelStation, q FuelQuery, now time.Time) FuelCoverage {
+	c := FuelCoverage{StationsInRadius: len(stations)}
+	for _, s := range stations {
+		if p := s.Price(q.Fuel); q.Fuel != "" && (p == nil || !p.Current(now, q.Fresh)) {
+			c.WithoutCurrent++
+		}
+	}
+	return c
+}
+
 // State is the coverage state, the platform's one classification: held
 // when a station is held within the radius, else priced_beyond when one is
 // priced within the ceiling, else unknown.
@@ -142,6 +154,9 @@ func (s FuelStation) Label() string {
 type FuelQuery struct {
 	At      geo.Point
 	RadiusM int
+	// AGS asks for the stations of a whole Gemeinde by its key instead of those
+	// within RadiusM of At.
+	AGS     string
 	Fuel    string
 	Brand   string
 	Name    string

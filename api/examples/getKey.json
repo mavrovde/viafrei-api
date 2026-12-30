@@ -42,7 +42,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/charge_alpha",
-          "sourceUrl": null
+          "sourceUrl": null,
+          "creditPlacement": null
         },
         {
           "family": "geonames",
@@ -54,7 +55,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://download.geonames.org/export/dump/",
-          "sourceUrl": null
+          "sourceUrl": null,
+          "creditPlacement": null
         },
         {
           "family": "park_alpha",
@@ -66,7 +68,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/park_alpha",
-          "sourceUrl": null
+          "sourceUrl": null,
+          "creditPlacement": null
         }
       ]
     },

@@ -239,7 +239,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://verkehr.autobahn.de",
-          "sourceUrl": "https://verkehr.autobahn.de"
+          "sourceUrl": "https://verkehr.autobahn.de",
+          "creditPlacement": null
         }
       ],
       "notes": {

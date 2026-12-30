@@ -210,7 +210,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "lorry_ivm_vorrangnetz",
@@ -222,7 +223,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://mobilithek.info/offers/551813029077901312",
-          "sourceUrl": "https://mobilithek.info/offers/551813029077901312"
+          "sourceUrl": "https://mobilithek.info/offers/551813029077901312",
+          "creditPlacement": null
         },
         {
           "family": "lorry_sevas_nrw",
@@ -234,7 +236,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities",
-          "sourceUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities"
+          "sourceUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities",
+          "creditPlacement": null
         }
       ],
       "notes": {

@@ -286,13 +286,11 @@ func fmtKw(kw float64, lang string) string {
 }
 
 // fmtEur is a price per kWh as the platform prints it.
-func fmtEur(eur float64, includesVat bool, lang string) string {
-	vat := ""
-	if !includesVat {
-		vat = " net"
-		if lang == German {
-			vat = " netto"
-		}
+func fmtEur(p Price, lang string) string {
+	vat := map[PriceBasis][2]string{PriceNet: {" net", " netto"}, PriceNotStated: {" (tax not stated)", " (Steuerangabe fehlt)"}}[p.Basis]
+	text := localDecimal(toFixed(p.Eur, 2), lang) + " €/kWh"
+	if lang == German {
+		return text + vat[1]
 	}
-	return localDecimal(toFixed(eur, 2), lang) + " €/kWh" + vat
+	return text + vat[0]
 }

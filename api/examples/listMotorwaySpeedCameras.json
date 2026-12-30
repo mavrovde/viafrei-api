@@ -137,7 +137,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "osm_speed_cameras",
@@ -149,7 +150,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://www.openstreetmap.org/copyright",
-          "sourceUrl": "https://www.openstreetmap.org/copyright"
+          "sourceUrl": "https://www.openstreetmap.org/copyright",
+          "creditPlacement": null
         },
         {
           "family": "speed_alpha",
@@ -161,7 +163,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/speed_alpha",
-          "sourceUrl": "https://alpha.example/terms/speed_alpha"
+          "sourceUrl": "https://alpha.example/terms/speed_alpha",
+          "creditPlacement": null
         }
       ],
       "notes": {

@@ -86,6 +86,11 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "seeding the fixture set:", err)
 		os.Exit(1)
 	}
+	if err := plantTown(); err != nil {
+		fmt.Fprintln(os.Stderr, "planting the example's town:", err)
+		db.Stop()
+		os.Exit(1)
+	}
 	fake, err := startFake()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "starting the fake live refresher:", err)
@@ -155,6 +160,39 @@ func seedFixtures() error {
 	var err error
 	db, err = pgtest.Seeded(ctx, buf.String())
 	return err
+}
+
+// plantTown gives two charging sites and a filling station of the fixtures the
+// address of the Gemeinde they lie in, the sites a price and a charging site
+// list: the fixtures hold none of it, and the examples of a whole town are
+// answered on it.
+func plantTown() error {
+	ctx, cancel := context.WithTimeout(context.Background(), pgtest.SetupBound)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, db.OwnerURL)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	for _, q := range []string{
+		`update public.charging_sites set city = 'Ditmoau' where site_id in ('cs-08-0021', 'cs-08-0023')`,
+		`update public.fuel_stations set city = 'Ditmoau' where id = '00000000-0000-4000-8000-000000000022'`,
+		`update public.charging_points set price_per_kwh = 0.49, price_tax_included = false, price_currency = 'EUR', price_last_updated = $1 where site_id = 'cs-08-0021'`,
+		`update public.charging_points set price_per_kwh = 0.55, price_tax_included = true, price_currency = 'EUR', price_last_updated = $1 where site_id = 'cs-08-0023'`,
+		`insert into public.energy_page_key_heads (kind, generation, total, feed_counts, content_md5, built_at, checked_at, build_ms)
+ values ('charging', 1, 2, '{"charge_alpha": 1, "chargepool_gamma": 1}', 'x', $1, $1, 0)`,
+		`insert into public.energy_page_keys (kind, generation, ord, source_feed, item_id, slug, day) select 'charging', 1, row_number() over (order by site_id), source_feed, site_id,
+ 'beispiel-ditmoau-' || right(site_id, 2), to_char($1::timestamptz, 'YYYY-MM-DD') from public.charging_sites where site_id in ('cs-08-0021', 'cs-08-0023')`,
+	} {
+		var args []any
+		if strings.Contains(q, "$1") {
+			args = append(args, now.AddDate(0, 0, -3))
+		}
+		if _, err := conn.Exec(ctx, q, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // freshReports are, on the charging sites the examples document, reports
@@ -259,7 +297,7 @@ func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, CityTraffic: st, RoadContext: st, Coaches: st, Pages: st, Now: st, Motorways: st, MapLayers: st, Spots: st, Translations: st}, exampleSettings(cfg), clock)
+	svc := features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, CityTraffic: st, RoadContext: st, Coaches: st, Pages: st, EnergyIndex: st, Now: st, Motorways: st, MapLayers: st, Spots: st, Translations: st}, exampleSettings(cfg), clock)
 	refreshes, err := wire.Refreshes(cfg, writer(t, cfg), st.Lookup)
 	if err != nil {
 		t.Fatal(err)

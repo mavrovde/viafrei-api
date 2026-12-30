@@ -67,6 +67,8 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		PageLiftLimit:        cfg.Transit.PageLiftLimit,
 		PageBoardLimit:       cfg.Transit.PageBoardLimit,
 		GoneAfter:            cfg.Pages.GoneAfter,
+		PriceBlock:           cfg.Charging.PriceBlock,
+		FuelTownMax:          cfg.Fuel.TownMax,
 		CoverageScan:         cfg.Parking.CoverageScan,
 		ContextOthers:        httpapi.ContextOthers(cfg.Roads),
 		MotorwaySearch: roads.SearchLimits{
@@ -151,6 +153,10 @@ type Kept struct {
 	// RoadsLeastPercent is how many percent of the roads held a read of them
 	// must give to replace them.
 	RoadsLeastPercent int
+	// RetryMax is how long the keepers wait at most after reads that failed.
+	RetryMax time.Duration
+	// Index is how the index of charging places and filling stations is kept.
+	Index store.IndexKeeper
 	// FamilyRulings is whether the outcome of the source rules is kept, and
 	// NearRefreshAt the cadence of the kept near lists.
 	FamilyRulings bool
@@ -169,11 +175,13 @@ type Kept struct {
 
 // KeptSettings are the keepers' settings of cfg.
 func KeptSettings(cfg *config.Config) Kept {
-	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick,
+	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick, RetryMax: cfg.DB.KeptRetryMax,
 		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax, cfg.DB.KeeperPoolMax),
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: cfg.DB.KeptStopsRefreshAt, StopsStaleFor: cfg.DB.KeptStopsStaleFor, StopsTimeout: cfg.DB.KeptStopsTimeout,
 		RoadsRefreshAt: cfg.DB.KeptRoadsRefreshAt, RoadsStaleFor: cfg.DB.KeptRoadsStaleFor, RoadsTimeout: cfg.DB.KeptRoadsTimeout, RoadsLeastPercent: cfg.DB.KeptRoadsLeastPercent,
+		Index: store.IndexKeeper{RefreshAt: cfg.DB.KeptIndexRefreshAt, StaleFor: cfg.DB.KeptIndexStaleFor, Timeout: cfg.DB.KeptIndexTimeout,
+			Spread: cfg.DB.KeptIndexSpread, MaxBytes: int64(cfg.DB.KeptIndexMaxBytes)},
 		FamilyRulings: cfg.DB.KeptFamilyRulings, NearRefreshAt: cfg.DB.KeptNearRefreshAt,
 		PlacesMaxEntries: cfg.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(cfg.DB.KeptPlacesMaxBytes), PlacesFor: cfg.DB.KeptPlacesFor,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}

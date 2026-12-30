@@ -76,7 +76,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "osm",
@@ -88,7 +89,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://www.openstreetmap.org/copyright",
-          "sourceUrl": "https://www.openstreetmap.org/copyright"
+          "sourceUrl": "https://www.openstreetmap.org/copyright",
+          "creditPlacement": null
         }
       ],
       "notes": {

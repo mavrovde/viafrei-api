@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"sort"
 	"sync"
 	"time"
@@ -14,6 +15,13 @@ import (
 //     old.
 //   - staleFor: an entry answers until it is this old, even when its refresh
 //     failed; then it is dropped and the next request reads live.
+//   - spread: each read is due up to this much before refreshAt, by chance, so
+//     that two instances started together do not go on reading together; 0
+//     reads at refreshAt.
+//   - retryFirst, retryMost: how long after the start of a read that failed the
+//     next one begins, doubled with each further failure up to retryMost, and
+//     never more than half of refreshAt (WithKeptRetry); 0 reads again at every
+//     tick.
 //   - idle: an entry nobody asked for in this long is no longer refreshed;
 //     it is dropped and logged.
 //   - timeout: the bound of one background read, the keeper's own, not a
@@ -26,9 +34,10 @@ import (
 //     db.kept_max_bytes and db.kept_reserved_percent); nil holds any
 //     number.
 type keptSettings struct {
-	refreshAt, staleFor, idle, timeout time.Duration
-	slots                              chan struct{}
-	room                               *keptShare
+	refreshAt, staleFor, idle, timeout, spread time.Duration
+	retryFirst, retryMost                      time.Duration
+	slots                                      chan struct{}
+	room                                       *keptShare
 }
 
 // acquire waits for one of the keepers' read slots, until ctx ends.
@@ -68,6 +77,14 @@ type kept[V any] struct {
 	entries map[string]*keptEntry[V]
 }
 
+// setRetry makes k wait after a read that failed: first after one, up to most
+// after several (retryAfter).
+func (k *kept[V]) setRetry(first, most time.Duration) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.set.retryFirst, k.set.retryMost = first, most
+}
+
 // setRoom makes k hold its entries within its share of a room, from its
 // next entry on.
 func (k *kept[V]) setRoom(room *keptShare) {
@@ -87,6 +104,12 @@ type keptEntry[V any] struct {
 	flight chan struct{}
 	// due marks the entry for the next step, whatever its age.
 	due bool
+	// early is how long before refreshAt its next read is due (spread), and
+	// wait until when it is not read at all: its last answer did not fit into
+	// the room, and the next would not either, or its last fails reads failed.
+	early time.Duration
+	wait  time.Time
+	fails int
 	// key is the entry's key; room is the share that counts it (nil when
 	// none did) and size the bytes it counts for its answer (keptSize);
 	// gone marks an entry the keeper no longer holds, so a read in flight
@@ -153,6 +176,7 @@ type readInstant interface {
 // finish runs one read of e that started at at, keeps a good answer as of
 // its own read instant when it has one, else at, and releases the flight.
 func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read func() (V, error)) (V, time.Time, error) {
+	start := at
 	v, err := read()
 	// A value that does not state its instant is as of the read's start:
 	// a zero instant would make it stale the moment it is kept.
@@ -165,13 +189,37 @@ func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read
 	}
 	k.mu.Lock()
 	if err == nil && !e.gone {
-		e.value, e.has, e.at, e.due = v, true, at, false
-		k.resizeLocked(e, size)
+		e.due, e.fails, e.wait = false, 0, time.Time{}
+		if k.fitLocked(e, size) {
+			e.value, e.has, e.at, e.early = v, true, at, spreadOf(k.set.spread, rand.Float64()) //nolint:gosec // a spread of reads, no secret
+		} else {
+			e.wait = k.now().Add(k.set.refreshAt)
+		}
+	}
+	if err != nil {
+		e.fails++
+		e.wait = start.Add(k.set.retryAfter(e.fails))
 	}
 	e.flight = nil
 	k.mu.Unlock()
 	close(done)
 	return v, at, err
+}
+
+// retryAfter is how long after the start of the last of fails reads that failed
+// in a row the next one is not begun. It ends half a tick before the tick it is
+// meant for, which a read that began a little after its own tick would miss.
+func (s keptSettings) retryAfter(fails int) time.Duration {
+	most, after := min(s.retryMost, s.refreshAt/2), s.retryFirst
+	for i := 1; i < fails && after < most; i++ {
+		after *= 2
+	}
+	return min(after, most) - s.retryFirst/2
+}
+
+// spreadOf is the part of spread that chance, a number from 0 to 1, picks.
+func spreadOf(spread time.Duration, chance float64) time.Duration {
+	return time.Duration(chance * float64(spread))
 }
 
 // refresh reads key again under the keeper's own timeout, unless a read of
@@ -285,7 +333,9 @@ func (k *kept[V]) awaitFlight(ctx context.Context, key string) {
 // step is one tick of the keeper: every entry asked for within idle and due
 // (refreshAt old) is read again, one at a time; one that is due longer than
 // a tick is logged as lagging; one asked for longer ago than idle, or older
-// than staleFor with no newer answer, is dropped and logged.
+// than staleFor with no newer answer, is dropped and logged. One whose last
+// answer did not fit into the room is not read before refreshAt has passed, and
+// one whose reads fail is read less and less often (retryAfter).
 func (k *kept[V]) step(ctx context.Context, tick time.Duration) {
 	now := k.now()
 	var due []string
@@ -298,10 +348,13 @@ func (k *kept[V]) step(ctx context.Context, tick time.Duration) {
 		case e.has && now.Sub(e.at) >= k.set.staleFor && e.flight == nil:
 			var zero V
 			e.has, e.value = false, zero
-			k.resizeLocked(e, 0)
+			k.fitLocked(e, 0)
 			k.log.Warn("kept: dropped stale", "read", k.name, "key", key, "age_s", now.Sub(e.at).Seconds())
-			due = append(due, key)
-		case !e.has || e.due || now.Sub(e.at) >= k.set.refreshAt:
+			if !now.Before(e.wait) {
+				due = append(due, key)
+			}
+		case now.Before(e.wait):
+		case !e.has || e.due || now.Sub(e.at) >= k.set.refreshAt-e.early:
 			if e.has {
 				if behind := now.Sub(e.at) - k.set.refreshAt; behind > tick {
 					k.log.Warn("kept: refresh lagging", "read", k.name, "key", key, "behind_s", behind.Seconds())

@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -23,6 +24,9 @@ var at = time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
 
 // fake records the lap's steps in order.
 type fake struct {
+	// index is what a question of the energy index fails with, strong the last.
+	index    error
+	strong   catalogue.Query
 	steps    []string
 	land     []roads.AreaQuery
 	gotKey   string
@@ -70,6 +74,10 @@ func (f *fake) AffectedStations(_ context.Context, _ access.Record, limit int, _
 func (f *fake) CataloguePage(ctx context.Context, _ access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
 	f.steps = append(f.steps, string(q.Kind))
 	f.asked = append(f.asked, access.AudienceOf(ctx))
+	if q.Kind == catalogue.Charging {
+		f.strong = q
+		return catalogue.Page{}, features.Answer[struct{}]{}, f.index
+	}
 	if q.Kind == catalogue.Roads && f.roads != nil {
 		return catalogue.Page{}, features.Answer[struct{}]{}, f.roads
 	}
@@ -133,11 +141,15 @@ func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
 // reads every key they registered under its deadline, and only then opens.
 func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
 	// The lasting roads are not computed before the lap reads them.
-	f := &fake{roads: catalogue.ErrNotComputed}
+	f := &fake{roads: catalogue.ErrNotComputed, index: energy.ErrIndexNotComputed}
 	log, opened := run(t, f, set)
-	want := []string{"lookup", "land", "land", "land", "land", "land", "national", "affected", "exits", "roads", "motorways", "alerts", "now", "warm", "open"}
+	want := []string{"lookup", "land", "land", "land", "land", "land", "national", "affected", "exits", "roads", "charging", "motorways", "alerts", "now", "warm", "open"}
 	if !opened || !slices.Equal(f.steps, want) {
 		t.Fatalf("steps %v, want %v", f.steps, want)
+	}
+	// A question of the large sites registers the energy index.
+	if f.strong != (catalogue.Query{Kind: catalogue.Charging, Limit: 1, MinKw: 1}) || strings.Contains(log, "catalogue_charging") {
+		t.Fatalf("asked %+v for the energy index, log %q", f.strong, log)
 	}
 	if f.gotKey != "site" || f.win != time.Hour || f.limit != 10 || !f.deadline {
 		t.Fatalf("asked with key %q, window %v, limit %d, deadline %t", f.gotKey, f.win, f.limit, f.deadline)
@@ -219,7 +231,7 @@ func TestNoLapWithoutTheSiteKey(t *testing.T) {
 func TestTheLapAsksForTheSiteKeysAudience(t *testing.T) {
 	f := &fake{audience: access.AudienceOwn}
 	run(t, f, set)
-	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 10)) || f.page.Kind != catalogue.Roads {
+	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 11)) || f.page.Kind != catalogue.Roads {
 		t.Fatalf("asked for %v, want the own audience of the site key", f.asked)
 	}
 	// The lap reads the kept reads on a context of no audience: each runs

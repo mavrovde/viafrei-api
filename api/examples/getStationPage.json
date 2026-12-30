@@ -149,7 +149,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://developers.deutschebahn.com",
-          "sourceUrl": "https://developers.deutschebahn.com"
+          "sourceUrl": "https://developers.deutschebahn.com",
+          "creditPlacement": null
         },
         {
           "family": "delfi_static",
@@ -161,7 +162,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.opendata-oepnv.de",
-          "sourceUrl": "https://www.opendata-oepnv.de"
+          "sourceUrl": "https://www.opendata-oepnv.de",
+          "creditPlacement": null
         }
       ],
       "notes": {

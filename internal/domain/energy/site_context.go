@@ -14,8 +14,10 @@ const (
 	// SiteTownMaxM is how far a Gemeinde may lie and still be the site's
 	// town, whatever its name (the platform's FUEL_TOWN_MAX_M).
 	SiteTownMaxM = 20000
-	// SiteTownCandidates is how many of the nearest Gemeinden are weighed.
-	SiteTownCandidates = 5
+	// SiteTownCandidates is how many of the nearest Gemeinden are weighed:
+	// more than lie within SiteTownMaxM of any place, so that a site's page and
+	// its town's list name the same town (Index).
+	SiteTownCandidates = 1000
 	// SiteExitMaxM is how far the platform looks for the nearest junction.
 	SiteExitMaxM = 3000
 )
@@ -62,13 +64,13 @@ type SiteContext struct {
 // gemeindeKey is the only kind of key a place page is built for.
 var gemeindeKey = regexp.MustCompile(`^[0-9]{8}$`)
 
-// TownOf is the Gemeinde the town city names among the candidates, as the
-// platform links a page's town (fuelTownOf): the first, nearest first and
-// within SiteTownMaxM, under an eight-digit key, whose name is the town's
-// or starts with it, or with which it starts, at a word boundary
-// ("Frankfurt" and "Frankfurt am Main", "Berlin-Charlottenburg" and
-// "Berlin"), both compared as slugs. Nil when none matches: a town the
-// gazetteer cannot confirm is never put on a neighbour's page.
+// TownOf is the Gemeinde the town city names among the candidates, nearest
+// first, within SiteTownMaxM and under an eight-digit key: the nearest one of
+// that very name, else the nearest whose name starts with the town's or with
+// whose name the town starts, at a word boundary ("Frankfurt" and "Frankfurt
+// am Main", "Berlin-Charlottenburg" and "Berlin"), both compared as slugs. Nil
+// when none matches: a town the gazetteer cannot confirm is never put on a
+// neighbour's page.
 func TownOf(city *string, cands []TownCandidate) *SiteTown {
 	if city == nil {
 		return nil
@@ -77,17 +79,18 @@ func TownOf(city *string, cands []TownCandidate) *SiteTown {
 	if c == "" {
 		return nil
 	}
+	var named *SiteTown
 	for _, p := range cands {
 		if !(p.DistanceM <= SiteTownMaxM) || !gemeindeKey.MatchString(p.AGS) {
 			continue
 		}
 		g := catalogue.Slugify(p.Name)
-		if g == "" {
-			continue
-		}
-		if g == c || strings.HasPrefix(g, c+"-") || strings.HasPrefix(c, g+"-") {
+		if g == c {
 			return &SiteTown{AGS: p.AGS, Name: p.Name, Slug: p.Slug}
 		}
+		if named == nil && g != "" && (strings.HasPrefix(g, c+"-") || strings.HasPrefix(c, g+"-")) {
+			named = &SiteTown{AGS: p.AGS, Name: p.Name, Slug: p.Slug}
+		}
 	}
-	return nil
+	return named
 }

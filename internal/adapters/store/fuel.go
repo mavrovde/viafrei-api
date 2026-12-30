@@ -22,11 +22,18 @@ import (
 // own key. Each station carries its published address, as the platform's
 // fuel card names it; its page slug is read apart (fuelSlugs), for the
 // stations an answer keeps alone.
-var fuelNear = named("api_fuel_near", `
+var fuelNear = named("api_fuel_near", fuelRead(`st_dwithin(f.geom, here.g, (select $3::float8))`), "float8", "float8", "float8", "text[]", "bigint")
+
+// fuelOf reads the filling stations $3 as fuelNear does.
+var fuelOf = named("api_fuel_of", fuelRead(`f.id = any((select $3::text[])::text[])`), "float8", "float8", "text[]", "text[]", "bigint")
+
+// fuelRead is the statement of the filling stations which keeps.
+func fuelRead(which string) string {
+	return `
 with here as (select st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography g),
-fam as (`+ruledFamilies("(select $4::text[])")+`)
+fam as (` + ruledFamilies("(select $4::text[])") + `)
 select f.id, f.name, f.brand, st_y(f.geom::geometry), st_x(f.geom::geometry),
-       round(st_distance(f.geom, here.g))::int, coalesce(f.source_feed, f.source), `+fuelHours+`,
+       round(st_distance(f.geom, here.g))::int, coalesce(f.source_feed, f.source), ` + fuelHours + `,
        coalesce(p.products, '{}'), coalesce(p.prices, '{}'), coalesce(p.observed, '{}'), coalesce(p.open, '{}'),
        f.street, f.house_no, f.postcode, f.city
 from fuel_stations f
@@ -41,9 +48,10 @@ left join lateral (
   where l.station_id = f.id and l.deleted_at is null and l.price is not null and l.source_feed = any(fam.f)) p on true
 where f.deleted_at is null and f.geom is not null
   and coalesce(f.source_feed, f.source) = any(fam.f)
-  and st_dwithin(f.geom, here.g, (select $3::float8))
+  and ` + which + `
 order by st_distance(f.geom, here.g), f.id
-limit (select $5::bigint)`, "float8", "float8", "float8", "text[]", "bigint")
+limit (select $5::bigint)`
+}
 
 // fuelSlugs are the page slugs assigned to the filling stations $1 (a
 // station's page slug is keyed by its id alone, of no source), one primary-key
@@ -205,8 +213,19 @@ func fuelPrices(products []string, prices []float64, observed []time.Time, open 
 
 // FuelNear reads the filling stations within q's radius (features.Fuel).
 func (s *Store) FuelNear(ctx context.Context, q energy.FuelQuery, families []string) ([]energy.FuelStation, error) {
+	return s.fuelStations(ctx, fuelNear, q, float64(q.RadiusM), families, s.reach.FuelNear)
+}
+
+// FuelOf reads the filling stations ids (features.Fuel).
+func (s *Store) FuelOf(ctx context.Context, ids []string, q energy.FuelQuery, families []string) ([]energy.FuelStation, error) {
+	return s.fuelStations(ctx, fuelOf, q, ids, families, len(ids))
+}
+
+// fuelStations runs st, the read of the filling stations which says, at most
+// limit of them.
+func (s *Store) fuelStations(ctx context.Context, st stmt, q energy.FuelQuery, which any, families []string, limit int) ([]energy.FuelStation, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.FuelStation, error) {
-		rows, _ := run(ctx, tx, fuelNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, s.reach.FuelNear)
+		rows, _ := run(ctx, tx, st, q.At.Lon, q.At.Lat, which, families, limit)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.FuelStation, error) {
 			var (
 				v        energy.FuelStation

@@ -54,7 +54,7 @@ var nationalKeys = map[string]bool{
 	"grades": true, "grade": true, "medianEur": true, "cheapestEur": true, "stations": true, "observedFrom": true, "observedTo": true, "windowSeconds": true,
 	"cheapest": true, "brand": true, "name": true, "street": true, "houseNo": true, "postcode": true, "city": true, "town": true, "ags": true, "slug": true, "observedAt": true,
 	"credits": true, "family": true, "domain": true, "publisher": true, "text": true, "licence": true, "licenceUrl": true, "shareAlike": true,
-	"shareAlikeOffer": true, "termsUrl": true, "sourceUrl": true,
+	"shareAlikeOffer": true, "termsUrl": true, "sourceUrl": true, "creditPlacement": true,
 	"requestId": true, "generatedAt": true, "language": true, "attribution": true, "attributionUrl": true, "notes": true, "purpose": true,
 }
 

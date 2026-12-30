@@ -89,7 +89,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
         },
         {
           "family": "delfi_static",
@@ -101,7 +102,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.opendata-oepnv.de",
-          "sourceUrl": "https://www.opendata-oepnv.de"
+          "sourceUrl": "https://www.opendata-oepnv.de",
+          "creditPlacement": null
         }
       ],
       "notes": {

@@ -195,7 +195,7 @@ func newTermsGateRigOn(t *testing.T, rows []string, env ...string) termsGateRig 
 		}}
 	}
 	cfg := readerConfig(t, env...)
-	svc := features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, Now: st, Motorways: st, MapLayers: st}, wire.FeatureSettings(cfg), time.Now)
+	svc := features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, EnergyIndex: st, Now: st, Motorways: st, MapLayers: st}, wire.FeatureSettings(cfg), time.Now)
 	var log bytes.Buffer
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Config: cfg, Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: dbcontract.ContractVersion,

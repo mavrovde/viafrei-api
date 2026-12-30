@@ -234,6 +234,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"WarningArea", "geometry"},
 	{"WeatherWarning", "english"},
 	{"ChargePoint", "prices"}, {"ChargingPlace", "priceWithFees"}, {"ChargePrices", "perKwh"}, {"ChargePrices", "perMinute"}, {"ChargePrices", "perSession"},
+	{"ChargingClassPrice", "lowest"},
 	{"ZoneVerdict", "plaque"},
 	{"MotorwayAroundData", "entry"}, {"MotorwayAroundData", "near"}, {"MotorwayAroundData", "next"}, {"MotorwayAroundData", "piece"},
 	{"MotorwayAroundData", "other"}, {"MotorwayAroundData", "stretch"}, {"MotorwayAroundData", "trip"},
@@ -497,6 +498,7 @@ func attribution(r access.Source) Attribution {
 		Family: r.Family, Domain: r.Domain, Publisher: r.Publisher, Text: r.AttributionText,
 		Licence: r.Licence, LicenceURL: r.LicenceURL, ShareAlike: r.ShareAlike,
 		ShareAlikeOffer: r.ShareAlikeOffer, TermsURL: r.TermsURL, SourceURL: r.SourceURL,
+		CreditPlacement: optional(answers.Of(r.Family).CreditPlacement),
 	}
 }
 
@@ -646,6 +648,13 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		return newProblem(ctx, SlugNotFound, "No place with this id.", 0)
 	case errors.Is(err, roads.ErrUnknownRoad):
 		return newProblem(ctx, SlugNotFound, "No road with this reference.", 0)
+	case errors.Is(err, energy.ErrIndexNotComputed):
+		// The keeper reads the index at its next tick.
+		return newProblem(ctx, SlugNotReady, "The index of charging sites and filling stations is not computed yet after a start.", max(1, int(s.cfg.DB.KeptTick.Seconds())))
+	case errors.Is(err, energy.ErrUnknownTown):
+		return newProblem(ctx, SlugNotFound, "No Gemeinde with this key.", 0)
+	case errors.Is(err, features.ErrCommercialUse):
+		return newProblem(ctx, SlugSourceNotPermitted, "Charging prices are compared for consumer answers alone; the key's plan is for commercial use.", 0)
 	case errors.Is(err, refs.ErrNotComputed):
 		// The keeper reads the lasting roads at its next tick.
 		return newProblem(ctx, SlugNotReady, "Which roads hold something lasting is not computed yet after a start.", max(1, int(s.cfg.DB.KeptTick.Seconds())))
@@ -753,7 +762,12 @@ type NearQuery struct {
 
 // ChargingInput is the input of listChargingOptions.
 type ChargingInput struct {
-	Near
+	TownOrPosition
+	RadiusM       int      `query:"radius_m" minimum:"1" maximum:"50000" doc:"Search radius in metres, with at. Default: geo.default_radius_m."`
+	Limit         int      `query:"limit" minimum:"1" maximum:"100" doc:"Most items to return. Default: pagination.default_limit."`
+	Sort          string   `query:"sort" enum:"distance,price,power" doc:"distance (default, nearest first), power (the highest power of the points kept first) or price (the lowest price per kWh first, as chargePoints[].ranking compares it; then the sites whose price is shown and not compared; then those that publish none). price needs power_class, since slow charging is always cheaper than fast, and is for consumer answers alone (403 for a key of commercial use). Within blocks of the order by price (charging.price_block, 50 sites) a site whose live status says that no point is free yields to the others."`
+	PowerClass    string   `query:"power_class" enum:"ac,dc_below_150,from_150" doc:"Only points of this class, whose prices are compared with one another: ac, dc_below_150 (direct current below 150 kW) or from_150 (150 kW and more). A point whose source does not state enough to tell is in none."`
+	Cursor        string   `query:"cursor" pattern:"^[0-9]{1,7}$" doc:"Pages of the list: 0 for the first, then the meta.page.nextCursor of the page before. Not with only_available."`
 	MinKw         float64  `query:"min_kw" minimum:"0" maximum:"1000" doc:"Only sites with at least one point of at least this power, in kW, and of each only those points. Default 0."`
 	MaxKw         float64  `query:"max_kw" minimum:"0" maximum:"1000" doc:"Only points of at most this power, in kW, with a stated power; never below min_kw. Default 0, no upper limit."`
 	Connector     string   `query:"connector" enum:"ccs2,type2,chademo,mcs" doc:"Only points with this plug: ccs2 (CCS Combo 2), type2 (Typ 2, AC), chademo or mcs (Megawatt Charging System, for lorries)."`
@@ -768,7 +782,8 @@ type ChargingInput struct {
 // Resolve reads the position, refuses a lower power limit above the upper
 // one and an operator that names no brand, and keeps the operator's key.
 func (in *ChargingInput) Resolve(ctx huma.Context) []error {
-	errs := append(in.AtPosition.Resolve(ctx), in.refusedWithGroup()...)
+	errs := append(in.TownOrPosition.Resolve(ctx), in.refusedWithGroup()...)
+	errs = append(errs, in.refusedIndexed()...)
 	if in.MaxKw > 0 && in.MinKw > in.MaxKw {
 		errs = append(errs, &huma.ErrorDetail{Location: "query.max_kw", Message: "the upper power limit is below min_kw", Value: in.MaxKw})
 	}
@@ -778,6 +793,35 @@ func (in *ChargingInput) Resolve(ctx huma.Context) []error {
 			errs = append(errs, &huma.ErrorDetail{Location: "query.operator", Message: "names no operator, only legal-form or generic words: name the brand", Value: in.Operator})
 		}
 		in.operatorKey = k
+	}
+	return errs
+}
+
+// indexed is whether the question is one of the index (energy.Query.Indexed).
+func (in *ChargingInput) indexed() bool {
+	return energy.Query{AGS: in.AGS, Sort: in.Sort, Class: energy.PowerClass(in.PowerClass), Paged: in.Cursor != ""}.Indexed()
+}
+
+// refusedIndexed are the inputs a question of the index does not take.
+func (in *ChargingInput) refusedIndexed() []error {
+	var errs []error
+	refuse := func(name, why string, value any) {
+		errs = append(errs, &huma.ErrorDetail{Location: "query." + name, Message: why, Value: value})
+	}
+	if in.Sort == energy.SortPrice && in.PowerClass == "" {
+		refuse("power_class", "power_class is required with sort=price: prices of slow and fast charging are not compared", nil)
+	}
+	if in.Cursor != "" && in.OnlyAvailable {
+		refuse("cursor", "not with only_available, which examines the first sites alone", in.Cursor)
+	}
+	if !in.indexed() {
+		return errs
+	}
+	if in.Group != "" {
+		refuse("group", "not with ags, sort, power_class or cursor, whose items are one a place already", in.Group)
+	}
+	if in.Access != "" && in.Access != string(energy.FilterPublic) {
+		refuse("access", "ags, sort, power_class and cursor list public sites alone", in.Access)
 	}
 	return errs
 }
@@ -799,6 +843,7 @@ type ChargePoint struct {
 	Terms        ChargeTerms         `json:"terms" doc:"The point's terms of use as its register states them (the terms the conditions filter keeps by): true or false as stated, null when not stated."`
 	FurtherFee   bool                `json:"furtherFee" doc:"The operator publishes a fee above zero beside the price per kWh: a minute, a charging session, or for the time the point is taken (a blocking fee). false: none is published, which does not say that there is none."`
 	Prices       *ChargePrices       `json:"prices" doc:"Every price the operator publishes for the point; null when it publishes none."`
+	Ranking      *PointRanking       `json:"ranking,omitempty" doc:"Only with sort=price: whether and how the point's price is compared."`
 }
 
 // ChargeTerms are a charge point's terms of use, each true, false, or null
@@ -882,6 +927,7 @@ type ChargingSite struct {
 	Bay           *ChargingBay         `json:"bay" doc:"The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place."`
 	SourceVersion *string              `json:"sourceVersion" nullable:"true" example:"2026-07-01T00:00:16Z" doc:"The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none. It is the publisher's time of these standing data: never the time of a status (chargePoints[].availability.observedAt) nor of the service's own reading. Under group=place that of the place's first record, whose family sourceFamily names."`
 	FromRegister  bool                 `json:"fromRegister" doc:"True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone."`
+	BestPrice     *ChargingBestPrice   `json:"bestPrice,omitempty" doc:"Only with sort=price: the lowest compared price of the site's points, which the site stands in the order with; absent when none of its prices is compared: such a site is never called cheap."`
 	Terms         ChargeTerms          `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
 }
 
@@ -907,6 +953,9 @@ type ChargingBay struct {
 // ChargingQuery is meta.query of listChargingOptions.
 type ChargingQuery struct {
 	NearQuery
+	AGS           string   `json:"ags,omitempty" doc:"The town asked for; at is then its point and radiusM 0."`
+	Sort          string   `json:"sort,omitempty" enum:"distance,price,power" doc:"The order; absent for the default, by distance."`
+	PowerClass    string   `json:"powerClass,omitempty" enum:"ac,dc_below_150,from_150"`
 	MinKw         float64  `json:"minKw"`
 	MaxKw         *float64 `json:"maxKw,omitempty"`
 	Connector     string   `json:"connector,omitempty"`
@@ -932,6 +981,7 @@ type ChargingMeta struct {
 	Query    ChargingQuery            `json:"query"`
 	Dropped  *ChargingDropped         `json:"dropped,omitempty" doc:"With only_available: the examined sites left out."`
 	InRadius *int                     `json:"inRadius,omitempty" doc:"Only when data is empty: how many charging sites the key may read within the radius, every filter dropped (the platform's \"I know N charging sites in that circle\")."`
+	Area     *ChargingArea            `json:"area,omitempty" doc:"With ags, sort=price, sort=power, power_class or cursor: the whole town or circle, whatever the filters, whose items are then one a place (the records of one source at one position are one item, with the points of all of them)."`
 	Prices   *ChargingPricesPublished `json:"pricesPublished,omitempty" doc:"Only with group=place: how many of the places listed publish a price per kWh (\"published for 3 of 5 only\")."`
 }
 
@@ -939,7 +989,8 @@ type ChargingMeta struct {
 // match, and the sites in the circle.
 type ChargingPage struct {
 	Page
-	Total int `json:"total" minimum:"0" doc:"How many charging sites the key may read within the radius, every filter dropped (the platform's \"N charging sites in that circle\"), so an answer can say how many of them it lists; with group=place too, it counts sites, not places."`
+	NextCursor *string `json:"nextCursor" nullable:"true" doc:"The cursor of the next page, with ags, sort=price, sort=power, power_class or cursor; null when there is none, and for every other question: ask it with cursor=0 to read it by pages."`
+	Total      int     `json:"total" minimum:"0" doc:"How many charging sites the key may read within the radius, every filter dropped (the platform's \"N charging sites in that circle\"), so an answer can say how many of them it lists; with group=place too, it counts sites, not places. Where meta.area is given, its sites."`
 }
 
 // ChargingEnvelope is the enveloped answer of listChargingOptions.
@@ -974,7 +1025,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 		}
 		lang := answerLanguage(ctx)
 		for _, p := range v.Points {
-			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang), Terms: chargeTermsOf(p.Terms, p.TermsSaid), FurtherFee: p.FurtherFee, Prices: chargePrices(p.Prices)}
+			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang), Terms: chargeTermsOf(p.Terms, p.TermsSaid), FurtherFee: p.FurtherFee, Prices: chargePrices(p.Prices), Ranking: pointRanking(p.Ranking)}
 			if p.Current != nil {
 				c := string(*p.Current)
 				cp.Current = &c
@@ -992,7 +1043,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			item.ChargePoints = append(item.ChargePoints, cp)
 		}
 		item.Terms = siteTerms(item.ChargePoints)
-		item.Bay = chargingBay(ctx, v)
+		item.Bay, item.BestPrice = chargingBay(ctx, v), bestPrice(v.Best)
 		if v.Ended != nil {
 			item.SourceEnded = &ChargingSourceEnded{LastPublishedAt: utc(v.Ended.LastBodyAt)}
 		}
@@ -1066,9 +1117,9 @@ func chargingDropped(d *energy.Dropped) *ChargingDropped {
 
 func registerCharging(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Where to charge near a position"
-	op.Description = "Charging sites within the radius of a position, nearest first, then by id, each with its points and their last reported availability. Needs the scope energy."
+	op.Description = "Charging sites within the radius of a position, nearest first, then by id, each with its points and their last reported availability; or, with ags, in a whole town. With ags, another order (sort), a class of points (power_class) or cursor, the list is chosen from an index of all charging places kept in the background, one item a place, its sites, points, prices and availability read now; meta.area then states the whole town or circle, whatever the filters. While that index is not computed yet after a start, these questions answer 503 not-ready with a Retry-After. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search" // a keyed operation carries its scope extension already
-	featureResponses(api, &op, featureOffDoc)
+	featureResponses(api, &op, "No Gemeinde has the key ags, or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingInput) (*ChargingOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
@@ -1076,7 +1127,8 @@ func registerCharging(api huma.API, s *server, op huma.Operation) {
 		if in.Group == groupPlace {
 			return s.chargingByPlace(ctx, in)
 		}
-		q := energy.Query{At: in.point, RadiusM: s.radius(in.RadiusM), MinKw: in.MinKw, Access: energy.AccessFilter(in.Access), Limit: s.limit(in.Limit),
+		offset, _ := strconv.Atoi(in.Cursor)
+		q := energy.Query{At: in.point, RadiusM: s.radius(in.RadiusM), AGS: in.AGS, Sort: in.Sort, Class: energy.PowerClass(in.PowerClass), Paged: in.Cursor != "", Offset: offset, MinKw: in.MinKw, Access: energy.AccessFilter(in.Access), Limit: s.limit(in.Limit),
 			Filter: energy.Filter{Connector: in.Connector, MaxKw: in.MaxKw, OperatorKey: in.operatorKey, Terms: in.Conditions,
 				OnlyAvailable: in.OnlyAvailable, StatusMaxAge: s.cfg.Charging.StatusMaxAge}}
 		key := principalFrom(ctx).Key
@@ -1085,12 +1137,22 @@ func registerCharging(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
+		if a.Area != nil && a.Area.Town != nil {
+			q.At, q.RadiusM = a.Area.Town.At, 0
+		}
+		data, area := chargingSites(ctx, a, s.cfg.Charging.StatusMaxAge), chargingArea(a.Area)
+		if area != nil {
+			// The places and the totals are the index's, whose reads no family's
+			// version tells.
+			noteContent(ctx, []any{data, area})
+		}
 		return &ChargingOutput{CacheControl: noStore, Body: ChargingEnvelope{
-			Data: chargingSites(ctx, a, s.cfg.Charging.StatusMaxAge),
+			Data: data,
 			Meta: ChargingMeta{
 				DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
-				Page:     ChargingPage{Page: Page{Limit: q.Limit, HasMore: a.HasMore}, Total: a.InRadiusAll},
-				Query: ChargingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, MinKw: q.MinKw, Access: string(q.Access),
+				Page:     chargingPage(a, q),
+				Area:     area,
+				Query: ChargingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, AGS: q.AGS, Sort: q.Sort, PowerClass: string(q.Class), MinKw: q.MinKw, Access: string(q.Access),
 					MaxKw: positive(q.Filter.MaxKw), Connector: q.Filter.Connector, Operator: q.Filter.OperatorKey, Conditions: q.Filter.Terms,
 					OnlyAvailable: q.Filter.OnlyAvailable},
 				Dropped:  chargingDropped(a.Dropped),

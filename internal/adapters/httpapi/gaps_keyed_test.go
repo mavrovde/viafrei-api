@@ -95,9 +95,9 @@ func TestSourcesStateTheirTerms(t *testing.T) {
 	f.sourcesMeta = features.Answer[struct{}]{At: fixedNow}
 	body := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/sources", bearer).Body.String()
 	for _, want := range []string{
-		`"shown":true,"sourceName":null,"publisherName":null,"databaseName":null,"licenceTextUrl":null,"licenceUrlKind":null,"changesNote":null,"conditions":[],"exportUrl":null,"termsCheckedAt":null,"creditParts":[]`, `"summaryText":null`,
+		`"shown":true,"sourceName":null,"publisherName":null,"databaseName":null,"creditPlacement":null,"creditPlacementBasis":null,"licenceTextUrl":null,"licenceUrlKind":null,"changesNote":null,"conditions":[],"exportUrl":null,"termsCheckedAt":null,"creditParts":[]`, `"summaryText":null`,
 		`"usage":{"scope":"city","precedence":1000,"role":"reference","motorwayOperator":false,"plannedOnly":false,"programme":false,"strategy":false,"permit":false,"endIsNextRead":false,"timeIsPublication":false,"liveCaveat":false,"basis":"list","mapUse":true,"modes":[]}`, `"mapUse":false`,
-		`"shown":false,"sourceName":"Network","publisherName":"City","databaseName":"Network DB","licenceTextUrl":"https://example.org/text","licenceUrlKind":"licence_text","changesNote":"changed"`,
+		`"shown":false,"sourceName":"Network","publisherName":"City","databaseName":"Network DB","creditPlacement":null,"creditPlacementBasis":null,"licenceTextUrl":"https://example.org/text","licenceUrlKind":"licence_text","changesNote":"changed"`,
 		`"conditions":[{"kind":"no_redistribution","text":null,"textLanguage":null,"url":null},{"kind":"accept_terms","text":"Bitte zustimmen.","textLanguage":"de","url":"https://example.org/terms"},{"kind":"verbatim_note","text":"Nur so.","textLanguage":"de","url":null},{"kind":"share_alike","text":"Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: ODbL 1.0.","textLanguage":"de","url":"https://example.org/odbl"}`,
 		`"exportUrl":"https://example.org/export","termsCheckedAt":"2026-11-03","creditParts":[{"family":"codes","attribution":"© codes"},{"family":"other","attribution":null}]`, `"summaryText":"Based on full"`,
 	} {

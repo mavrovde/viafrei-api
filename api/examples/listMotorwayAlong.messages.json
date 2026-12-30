@@ -168,7 +168,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://bridges-sh.example/terms",
-          "sourceUrl": "https://bridges-sh.example/terms"
+          "sourceUrl": "https://bridges-sh.example/terms",
+          "creditPlacement": null
         },
         {
           "family": "traffic_sh",
@@ -180,7 +181,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://traffic-sh.example/terms",
-          "sourceUrl": "https://traffic-sh.example/terms"
+          "sourceUrl": "https://traffic-sh.example/terms",
+          "creditPlacement": null
         }
       ],
       "notes": {

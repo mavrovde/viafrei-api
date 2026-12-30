@@ -3239,6 +3239,17 @@
       "Attribution": {
         "additionalProperties": false,
         "properties": {
+          "creditPlacement": {
+            "description": "Where the credit has to stand, when the source's terms say so: at_data (in view at the data it is for, never only once per page). null: the terms say nothing that is recorded, which allows nothing: the licence decides. Open enumeration.",
+            "enum": [
+              "at_data",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "domain": {
             "description": "The domain the family answers for. Empty when the register gives the family none.",
             "type": "string"
@@ -3306,7 +3317,8 @@
           "shareAlike",
           "shareAlikeOffer",
           "termsUrl",
-          "sourceUrl"
+          "sourceUrl",
+          "creditPlacement"
         ],
         "type": "object"
       },
@@ -3747,7 +3759,7 @@
             ]
           },
           "total": {
-            "description": "How many records of the kind there are, of the families the key may read.",
+            "description": "How many records of the kind there are, of the families the key may read; with min_kw or min_points, of those they keep.",
             "format": "int64",
             "type": "integer"
           }
@@ -3775,6 +3787,16 @@
               "integer",
               "null"
             ]
+          },
+          "chargingSites": {
+            "description": "A place's: how many charging sites we know in the Gemeinde, those listChargingOptions lists with its key as ags. Absent for every other kind, for a key without the scope energy, and while the index of them is not computed yet after a start: absent is not zero.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "fuelStations": {
+            "description": "A place's: how many filling stations we know in the Gemeinde, as chargingSites; listFuelOptions states the same number with its key as ags.",
+            "format": "int64",
+            "type": "integer"
           },
           "land": {
             "description": "A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind.",
@@ -4341,6 +4363,10 @@
               "null"
             ]
           },
+          "ranking": {
+            "$ref": "#/components/schemas/PointRanking",
+            "description": "Only with sort=price: whether and how the point's price is compared."
+          },
           "terms": {
             "$ref": "#/components/schemas/ChargeTerms",
             "description": "The point's terms of use as its register states them (the terms the conditions filter keeps by): true or false as stated, null when not stated."
@@ -4525,6 +4551,242 @@
         ],
         "type": "object"
       },
+      "ChargingArea": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "$ref": "#/components/schemas/ChargingComparison",
+            "description": "What prices are compared by; name it wherever a site is called the cheapest."
+          },
+          "leavesOut": {
+            "description": "With ags, why sites near the town are not in these figures, so that nobody takes them for all of the town's: no_town_confirmed (within 20 km of it there are sites whose published address names no town that can be confirmed; they are in no town's figures). Empty: none is left out. Open enumeration.",
+            "items": {
+              "enum": [
+                "no_town_confirmed"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "matched": {
+            "description": "The charging sites the filters keep, over every page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxPowerKw": {
+            "description": "The highest power of any of them, in kW; null when none is published.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "openAroundTheClock": {
+            "description": "The sites with a point whose source states that it is open around the clock; the others are closed at times or do not say.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "points": {
+            "description": "Their charge points.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "prices": {
+            "description": "What the points publish as a price per kWh, one entry a power class; of every point there, whatever the filters. Absent for a key of commercial use.",
+            "items": {
+              "$ref": "#/components/schemas/ChargingClassPrice"
+            },
+            "type": "array"
+          },
+          "sites": {
+            "description": "The charging sites in the town or circle whatever the filters, the records of one source at one position counted once. Those we know of: never say that there are no others.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "sourceFamilies": {
+            "description": "The sources of these figures, credited in meta.attribution: a card that shows the figures alone credits these alone.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "town": {
+            "$ref": "#/components/schemas/EnergyTown",
+            "description": "With ags: the town."
+          }
+        },
+        "required": [
+          "matched",
+          "sites",
+          "points",
+          "maxPowerKw",
+          "openAroundTheClock",
+          "sourceFamilies",
+          "leavesOut",
+          "comparison"
+        ],
+        "type": "object"
+      },
+      "ChargingBestPrice": {
+        "additionalProperties": false,
+        "properties": {
+          "chargePointId": {
+            "description": "The point of the site it is the price of.",
+            "type": "string"
+          },
+          "perKwh": {
+            "description": "EUR per kWh as compared: VAT and a fee per charge in it (meta.area.comparison).",
+            "examples": [
+              0.59
+            ],
+            "format": "double",
+            "type": "number"
+          },
+          "powerClass": {
+            "enum": [
+              "ac",
+              "dc_below_150",
+              "from_150"
+            ],
+            "type": "string"
+          },
+          "published": {
+            "$ref": "#/components/schemas/ChargeAmount",
+            "description": "The price per kWh as its source states it."
+          },
+          "updatedAt": {
+            "description": "The date its source gives the price (UTC); show it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "vatAddedByUs": {
+            "description": "The source states the price without VAT, and we added it: say so beside it, with the published one.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chargePointId",
+          "powerClass",
+          "perKwh",
+          "published",
+          "vatAddedByUs",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ChargingClassPrice": {
+        "additionalProperties": false,
+        "properties": {
+          "lowest": {
+            "additionalProperties": false,
+            "description": "The lowest price compared; null when none is.",
+            "properties": {
+              "perKwh": {
+                "description": "EUR per kWh as compared: VAT and a fee per charge in it (meta.area.comparison).",
+                "examples": [
+                  0.49
+                ],
+                "format": "double",
+                "type": "number"
+              },
+              "sourceFamily": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "description": "The date its source gives the price (UTC).",
+                "format": "date-time",
+                "type": "string"
+              },
+              "vatAddedByUs": {
+                "description": "Its source states the price without VAT, and we added it: say so beside it.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "perKwh",
+              "vatAddedByUs",
+              "updatedAt",
+              "sourceFamily"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "points": {
+            "description": "The points of the class.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "powerClass": {
+            "description": "As the parameter power_class. Points whose source does not state enough to tell are in none.",
+            "enum": [
+              "ac",
+              "dc_below_150",
+              "from_150"
+            ],
+            "type": "string"
+          },
+          "priced": {
+            "description": "Those that publish a price per kWh; the others may be cheaper.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "ranked": {
+            "description": "Those whose price is compared (chargePoints[].ranking).",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "powerClass",
+          "points",
+          "priced",
+          "ranked",
+          "lowest"
+        ],
+        "type": "object"
+      },
+      "ChargingComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "adHoc": {
+            "description": "Always true: the prices are those of charging without a contract; others apply with one.",
+            "type": "boolean"
+          },
+          "kwh": {
+            "description": "One charge of so many kWh: a fee per charge is spread over it, and a price that has a fee by time which can fall due while it runs is not compared.",
+            "examples": [
+              30
+            ],
+            "format": "double",
+            "type": "number"
+          },
+          "maxAgeDays": {
+            "description": "An older price is shown and not compared.",
+            "examples": [
+              90
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "vatPercent": {
+            "description": "The VAT added to a price that is stated without it and names no rate.",
+            "examples": [
+              19
+            ],
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kwh",
+          "vatPercent",
+          "maxAgeDays",
+          "adHoc"
+        ],
+        "type": "object"
+      },
       "ChargingConnector": {
         "additionalProperties": false,
         "properties": {
@@ -4632,6 +4894,10 @@
       "ChargingMeta": {
         "additionalProperties": false,
         "properties": {
+          "area": {
+            "$ref": "#/components/schemas/ChargingArea",
+            "description": "With ags, sort=price, sort=power, power_class or cursor: the whole town or circle, whatever the filters, whose items are then one a place (the records of one source at one position are one item, with the points of all of them)."
+          },
           "asOf": {
             "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
             "format": "date-time",
@@ -4745,14 +5011,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "nextCursor": {
+            "description": "The cursor of the next page, with ags, sort=price, sort=power, power_class or cursor; null when there is none, and for every other question: ask it with cursor=0 to read it by pages.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "total": {
-            "description": "How many charging sites the key may read within the radius, every filter dropped (the platform's \"N charging sites in that circle\"), so an answer can say how many of them it lists; with group=place too, it counts sites, not places.",
+            "description": "How many charging sites the key may read within the radius, every filter dropped (the platform's \"N charging sites in that circle\"), so an answer can say how many of them it lists; with group=place too, it counts sites, not places. Where meta.area is given, its sites.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
           }
         },
         "required": [
+          "nextCursor",
           "total",
           "limit",
           "hasMore"
@@ -4849,10 +5123,11 @@
                 "type": "number"
               },
               "basis": {
-                "description": "gross: VAT included, as published or grossed up by the published rate; net: published without VAT and without a rate.",
+                "description": "gross: VAT included, as published or with VAT added by the published rate; net: published without VAT, and without a rate it could be added by; not_stated: the source does not say whether VAT is included, so never show the amount as either. The lowest price of a place is taken among its gross prices, else its net ones, else those not stated: prices of two kinds are never compared. Open enumeration.",
                 "enum": [
                   "net",
-                  "gross"
+                  "gross",
+                  "not_stated"
                 ],
                 "type": "string"
               },
@@ -5189,6 +5464,10 @@
             ],
             "type": "string"
           },
+          "ags": {
+            "description": "The town asked for; at is then its point and radiusM 0.",
+            "type": "string"
+          },
           "at": {
             "$ref": "#/components/schemas/Position"
           },
@@ -5222,10 +5501,27 @@
             "description": "The asked operator's brand key.",
             "type": "string"
           },
+          "powerClass": {
+            "enum": [
+              "ac",
+              "dc_below_150",
+              "from_150"
+            ],
+            "type": "string"
+          },
           "radiusM": {
             "description": "The radius applied, in metres.",
             "format": "int64",
             "type": "integer"
+          },
+          "sort": {
+            "description": "The order; absent for the default, by distance.",
+            "enum": [
+              "distance",
+              "price",
+              "power"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -5306,6 +5602,10 @@
               "object",
               "null"
             ]
+          },
+          "bestPrice": {
+            "$ref": "#/components/schemas/ChargingBestPrice",
+            "description": "Only with sort=price: the lowest compared price of the site's points, which the site stands in the order with; absent when none of its prices is compared: such a site is never called cheap."
           },
           "chargePoints": {
             "items": {
@@ -5515,6 +5815,10 @@
               "object",
               "null"
             ]
+          },
+          "bestPrice": {
+            "$ref": "#/components/schemas/ChargingBestPrice",
+            "description": "Only with sort=price: the lowest compared price of the site's points, which the site stands in the order with; absent when none of its prices is compared: such a site is never called cheap."
           },
           "chargePoints": {
             "items": {
@@ -7675,6 +7979,34 @@
         ],
         "type": "object"
       },
+      "EnergyTown": {
+        "additionalProperties": false,
+        "properties": {
+          "ags": {
+            "description": "Its official key.",
+            "examples": [
+              "05315000"
+            ],
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The point the gazetteer places it at; the distances of the items are from it."
+          },
+          "name": {
+            "examples": [
+              "Köln"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ags",
+          "name",
+          "location"
+        ],
+        "type": "object"
+      },
       "EventTranslation": {
         "additionalProperties": false,
         "properties": {
@@ -8621,6 +8953,10 @@
             },
             "type": "array"
           },
+          "town": {
+            "$ref": "#/components/schemas/FuelTown",
+            "description": "With ags: the town, and how many filling stations we know in it."
+          },
           "warnings": {
             "description": "Warnings about this answer; empty when there is none.",
             "items": {
@@ -8961,6 +9297,10 @@
       "FuelQueryMeta": {
         "additionalProperties": false,
         "properties": {
+          "ags": {
+            "description": "The town asked for; at is then its point, radiusM 0, and what this member says of the radius holds for the town.",
+            "type": "string"
+          },
           "areaCoverage": {
             "description": "What we hold around the position, by no filter but the grade: held = a station within the radius, priced or not; priced_beyond = none within the radius, but one with a price for the grade (any grade when none was asked) within 25 km; unknown = neither. Read on every answer under sort=price, else on an empty one; held when stations are listed.",
             "enum": [
@@ -9495,6 +9835,59 @@
           "newestPriceAt",
           "cheapest",
           "median"
+        ],
+        "type": "object"
+      },
+      "FuelTown": {
+        "additionalProperties": false,
+        "properties": {
+          "ags": {
+            "description": "Its official key.",
+            "examples": [
+              "05315000"
+            ],
+            "type": "string"
+          },
+          "leavesOut": {
+            "description": "Why stations near the town are not in the number: no_town_confirmed (within 20 km of it there are stations whose published address names no town that can be confirmed; they are in no town's number). Empty: none is left out. Open enumeration.",
+            "items": {
+              "enum": [
+                "no_town_confirmed"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The point the gazetteer places it at; the distances of the items are from it."
+          },
+          "name": {
+            "examples": [
+              "Köln"
+            ],
+            "type": "string"
+          },
+          "sourceFamilies": {
+            "description": "The sources of this number, credited in meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stations": {
+            "description": "The filling stations we know of in the town, priced or not, whatever the filters: say \"N stations we know in X\", never that there are no others. This number may be shown to anyone; prices only as the source's terms allow.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stations",
+          "sourceFamilies",
+          "leavesOut",
+          "ags",
+          "name",
+          "location"
         ],
         "type": "object"
       },
@@ -12773,6 +13166,13 @@
             "description": "The platform's key of the site within its source family.",
             "type": "string"
           },
+          "slug": {
+            "description": "The slug of the site's charging page, the page of its place, as listChargingOptions states it: getChargingSite takes it as chargingId. null when none is assigned, and for a site whose source ended.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceEnded": {
             "description": "Its source was ended by its publisher and answers until its window ends; its points carry no status.",
             "type": "boolean"
@@ -12844,6 +13244,7 @@
           "lastPublishedAt",
           "sourceFamily",
           "alsoFamilies",
+          "slug",
           "junction"
         ],
         "type": "object"
@@ -21364,6 +21765,71 @@
         ],
         "type": "object"
       },
+      "PointRanking": {
+        "additionalProperties": false,
+        "properties": {
+          "perKwh": {
+            "description": "EUR per kWh as compared: VAT and a fee per charge in it (meta.area.comparison); null when not compared.",
+            "examples": [
+              0.59
+            ],
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "powerClass": {
+            "description": "The class its price is compared in; null when its source does not state enough to tell.",
+            "enum": [
+              "ac",
+              "dc_below_150",
+              "from_150",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ranked": {
+            "description": "Whether its price is compared. false: show the price, and never call it cheap or cheapest.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why it is not compared: no price per kWh is published; a price is below zero or dated after now; its power class cannot be told; it is not in EUR; it is a price of zero that nothing confirms to be free of charge; its source does not say whether VAT is included; the price has no date, or one older than the limit; a price per minute or a fee by time can fall due while the compared charge runs; or a further fee could not be read. null when compared. Open enumeration.",
+            "enum": [
+              "no_price_per_kwh",
+              "price_not_plausible",
+              "class_not_stated",
+              "other_currency",
+              "zero_not_confirmed",
+              "tax_not_stated",
+              "price_date_not_stated",
+              "price_old",
+              "fee_by_time",
+              "fee_not_readable",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatAddedByUs": {
+            "description": "The source states the price without VAT, and we added it: say so beside the price, with the published one (prices.perKwh).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "powerClass",
+          "ranked",
+          "reason",
+          "perKwh",
+          "vatAddedByUs"
+        ],
+        "type": "object"
+      },
       "Position": {
         "additionalProperties": false,
         "properties": {
@@ -25601,6 +26067,24 @@
             },
             "type": "array"
           },
+          "creditPlacement": {
+            "description": "As meta.attribution[].creditPlacement.",
+            "enum": [
+              "at_data",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "creditPlacementBasis": {
+            "description": "The words of the source's terms creditPlacement rests on; null when none are recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "dataAsOf": {
             "description": "The instant up to which the source's data was last known current; null when never.",
             "format": "date-time",
@@ -25747,6 +26231,8 @@
           "sourceName",
           "publisherName",
           "databaseName",
+          "creditPlacement",
+          "creditPlacementBasis",
           "licenceTextUrl",
           "licenceUrlKind",
           "changesNote",
@@ -30457,7 +30943,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -30815,7 +31302,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -30827,7 +31315,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/openstation_siri_fm",
-                            "sourceUrl": "https://alpha.example/terms/openstation_siri_fm"
+                            "sourceUrl": "https://alpha.example/terms/openstation_siri_fm",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -31040,7 +31529,7 @@
     },
     "/v1/catalogue/{kind}": {
       "get": {
-        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the largest up to the service's cap (3,000 by default), each with its municipality key; min_population=0 lists every Gemeinde that has a page, uncapped; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads whose page holds something lasting (permanent), whatever happens on them, and those with a situation in force, or one ended in the last seven days; a permanent road's lastModified is its situations', null without one; while the lasting roads are not computed yet after a start the kind answers 503 not-ready with a Retry-After, never without them; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites; fuel: the open filling stations that have a page slug; stops: the stop pages under the station pages, each station's stop families of the bus, tram and U-Bahn within 400 m (eight a mode, the station's own left out, at most eight), as its page lists them, whose key the site answers. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations and stops transit, places places, charging and fuel energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
+        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the largest up to the service's cap (3,000 by default), each with its municipality key; min_population=0 lists every Gemeinde that has a page, uncapped; charging: the charging sites of the charging site list, a site once, or with min_kw or min_points the large or fast ones alone (503 not-ready with a Retry-After while the index they are chosen from is not computed yet after a start); roads: the federal and Land roads whose page holds something lasting (permanent), whatever happens on them, and those with a situation in force, or one ended in the last seven days; a permanent road's lastModified is its situations', null without one; while the lasting roads are not computed yet after a start the kind answers 503 not-ready with a Retry-After, never without them; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites; fuel: the open filling stations that have a page slug; stops: the stop pages under the station pages, each station's stop families of the bus, tram and U-Bahn within 400 m (eight a mode, the station's own left out, at most eight), as its page lists them, whose key the site answers. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations and stops transit, places places, charging and fuel energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
         "operationId": "listCatalogue",
         "parameters": [
           {
@@ -31099,6 +31588,32 @@
               "description": "Places only: the Gemeinden of at least this many people (one of unknown population counts as 0), the largest of them up to the service's cap (3,000 by default); default 10000 (the site's place index). 0 lists every Gemeinde that has a page, uncapped: the full catalogue, paged with limit and cursor. Another kind refuses it with 400.",
               "format": "int64",
               "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Charging only: the sites with a point of at least this power, in kW. With min_points a site that meets either of the two is listed. Another kind refuses it with 400.",
+            "explode": false,
+            "in": "query",
+            "name": "min_kw",
+            "schema": {
+              "description": "Charging only: the sites with a point of at least this power, in kW. With min_points a site that meets either of the two is listed. Another kind refuses it with 400.",
+              "format": "double",
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Charging only: the sites with at least this many charge points; see min_kw. Another kind refuses it with 400.",
+            "explode": false,
+            "in": "query",
+            "name": "min_points",
+            "schema": {
+              "description": "Charging only: the sites with at least this many charge points; see min_kw. Another kind refuses it with 400.",
+              "format": "int64",
+              "maximum": 1000,
               "minimum": 0,
               "type": "integer"
             }
@@ -31192,7 +31707,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -31214,6 +31730,122 @@
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/catalogue/places"
+                      }
+                    }
+                  },
+                  "strong": {
+                    "summary": "The charging sites with a point of at least 11 kW or with eight points",
+                    "value": {
+                      "data": {
+                        "kind": "charging",
+                        "total": 2,
+                        "items": [
+                          {
+                            "slug": "beispiel-ditmoau-21",
+                            "lastModified": "2026-03-27T00:00:00Z",
+                            "name": null,
+                            "town": null,
+                            "category": null,
+                            "land": null,
+                            "municipalityCode": null,
+                            "sourceFamily": null,
+                            "odblDatabases": []
+                          },
+                          {
+                            "slug": "beispiel-ditmoau-23",
+                            "lastModified": "2026-03-27T00:00:00Z",
+                            "name": null,
+                            "town": null,
+                            "category": null,
+                            "land": null,
+                            "municipalityCode": null,
+                            "sourceFamily": null,
+                            "odblDatabases": []
+                          }
+                        ],
+                        "odblOffer": null
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:55:00Z",
+                        "freshness": [
+                          {
+                            "family": "charge_alpha",
+                            "dataAsOf": "2026-03-29T23:55:00Z",
+                            "ageS": 300,
+                            "staleAfterS": 1800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
+                          },
+                          {
+                            "family": "chargepool_gamma",
+                            "dataAsOf": "2026-03-29T23:55:00Z",
+                            "ageS": 300,
+                            "staleAfterS": 1800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "charge_alpha",
+                            "domain": "energy",
+                            "publisher": "Kleber Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha",
+                            "creditPlacement": null
+                          },
+                          {
+                            "family": "chargepool_gamma",
+                            "domain": "energy",
+                            "publisher": "Longkein Datenwerk",
+                            "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gamma.example/terms/chargepool_gamma",
+                            "sourceUrl": "https://gamma.example/terms/chargepool_gamma",
+                            "creditPlacement": null
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": [
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                          ]
+                        },
+                        "notesByFamily": {
+                          "chargepool_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                            ]
+                          }
+                        },
+                        "warnings": [
+                          {
+                            "code": "withheld",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ],
+                        "page": {
+                          "limit": 3,
+                          "hasMore": false,
+                          "nextCursor": null
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/catalogue/charging"
                       }
                     }
                   }
@@ -31410,17 +32042,16 @@
     },
     "/v1/charging-options": {
       "get": {
-        "description": "Charging sites within the radius of a position, nearest first, then by id, each with its points and their last reported availability. Needs the scope energy.",
+        "description": "Charging sites within the radius of a position, nearest first, then by id, each with its points and their last reported availability; or, with ags, in a whole town. With ags, another order (sort), a class of points (power_class) or cursor, the list is chosen from an index of all charging places kept in the background, one item a place, its sites, points, prices and availability read now; meta.area then states the whole town or circle, whatever the filters. While that index is not computed yet after a start, these questions answer 503 not-ready with a Retry-After. Needs the scope energy.",
         "operationId": "listChargingOptions",
         "parameters": [
           {
-            "description": "The position: lat,lon in decimal degrees (WGS 84).",
+            "description": "The position: lat,lon in decimal degrees (WGS 84). Give at or ags, not both.",
             "explode": false,
             "in": "query",
             "name": "at",
-            "required": true,
             "schema": {
-              "description": "The position: lat,lon in decimal degrees (WGS 84).",
+              "description": "The position: lat,lon in decimal degrees (WGS 84). Give at or ags, not both.",
               "examples": [
                 "52.52,13.405"
               ],
@@ -31429,12 +32060,23 @@
             }
           },
           {
-            "description": "Search radius in metres. Default: geo.default_radius_m.",
+            "description": "A whole town in place of a circle: a Gemeinde by its official key (AGS). An object belongs to the town its published address names, among the Gemeinden within 20 km of it: the one of that very name first, else the nearest whose name begins the same way. One whose address names no town that can be confirmed is in no town (leavesOut says when there are any near).",
+            "explode": false,
+            "in": "query",
+            "name": "ags",
+            "schema": {
+              "description": "A whole town in place of a circle: a Gemeinde by its official key (AGS). An object belongs to the town its published address names, among the Gemeinden within 20 km of it: the one of that very name first, else the nearest whose name begins the same way. One whose address names no town that can be confirmed is in no town (leavesOut says when there are any near).",
+              "pattern": "^[0-9]{8}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search radius in metres, with at. Default: geo.default_radius_m.",
             "explode": false,
             "in": "query",
             "name": "radius_m",
             "schema": {
-              "description": "Search radius in metres. Default: geo.default_radius_m.",
+              "description": "Search radius in metres, with at. Default: geo.default_radius_m.",
               "format": "int64",
               "maximum": 50000,
               "minimum": 1,
@@ -31452,6 +32094,47 @@
               "maximum": 100,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "distance (default, nearest first), power (the highest power of the points kept first) or price (the lowest price per kWh first, as chargePoints[].ranking compares it; then the sites whose price is shown and not compared; then those that publish none). price needs power_class, since slow charging is always cheaper than fast, and is for consumer answers alone (403 for a key of commercial use). Within blocks of the order by price (charging.price_block, 50 sites) a site whose live status says that no point is free yields to the others.",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "distance (default, nearest first), power (the highest power of the points kept first) or price (the lowest price per kWh first, as chargePoints[].ranking compares it; then the sites whose price is shown and not compared; then those that publish none). price needs power_class, since slow charging is always cheaper than fast, and is for consumer answers alone (403 for a key of commercial use). Within blocks of the order by price (charging.price_block, 50 sites) a site whose live status says that no point is free yields to the others.",
+              "enum": [
+                "distance",
+                "price",
+                "power"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only points of this class, whose prices are compared with one another: ac, dc_below_150 (direct current below 150 kW) or from_150 (150 kW and more). A point whose source does not state enough to tell is in none.",
+            "explode": false,
+            "in": "query",
+            "name": "power_class",
+            "schema": {
+              "description": "Only points of this class, whose prices are compared with one another: ac, dc_below_150 (direct current below 150 kW) or from_150 (150 kW and more). A point whose source does not state enough to tell is in none.",
+              "enum": [
+                "ac",
+                "dc_below_150",
+                "from_150"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Pages of the list: 0 for the first, then the meta.page.nextCursor of the page before. Not with only_available.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "Pages of the list: 0 for the first, then the meta.page.nextCursor of the page before. Not with only_available.",
+              "pattern": "^[0-9]{1,7}$",
+              "type": "string"
             }
           },
           {
@@ -31822,7 +32505,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/charge_alpha",
-                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -31839,6 +32523,7 @@
                         "page": {
                           "limit": 2,
                           "hasMore": false,
+                          "nextCursor": null,
                           "total": 2
                         },
                         "query": {
@@ -31850,6 +32535,431 @@
                           "minKw": 0,
                           "onlyAvailable": false,
                           "access": "public"
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/charging-options"
+                      }
+                    }
+                  },
+                  "town": {
+                    "summary": "A whole town's charging sites, the cheapest slow charging first",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "charge_alpha:cs-08-0023",
+                          "name": "Ditmoau Laden",
+                          "operator": "Febück Strom",
+                          "operatorKey": "febück",
+                          "location": {
+                            "lat": 49.367307,
+                            "lon": 14.032245
+                          },
+                          "distanceM": 1884,
+                          "access": "public",
+                          "summary": {
+                            "chargePoints": 2,
+                            "availableNow": 0,
+                            "maxPowerKw": 22
+                          },
+                          "chargePoints": [
+                            {
+                              "id": "DE*SYN*E000230",
+                              "current": "ac",
+                              "maxPowerKw": 22,
+                              "availability": null,
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": false,
+                                "public": null
+                              },
+                              "furtherFee": false,
+                              "prices": {
+                                "perKwh": {
+                                  "amount": 0.55,
+                                  "currency": "EUR",
+                                  "tax": "included",
+                                  "taxRate": null
+                                },
+                                "perMinute": null,
+                                "perSession": null,
+                                "timeFees": [],
+                                "updatedAt": "2026-03-27T00:00:00Z"
+                              },
+                              "ranking": {
+                                "powerClass": "ac",
+                                "ranked": true,
+                                "reason": null,
+                                "perKwh": 0.55,
+                                "vatAddedByUs": false
+                              }
+                            },
+                            {
+                              "id": "DE*SYN*E000231",
+                              "current": "ac",
+                              "maxPowerKw": 22,
+                              "availability": {
+                                "state": "occupied",
+                                "observedAt": "2026-03-29T23:42:06Z",
+                                "received": true
+                              },
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": false,
+                                "public": null
+                              },
+                              "furtherFee": false,
+                              "prices": {
+                                "perKwh": {
+                                  "amount": 0.55,
+                                  "currency": "EUR",
+                                  "tax": "included",
+                                  "taxRate": null
+                                },
+                                "perMinute": null,
+                                "perSession": null,
+                                "timeFees": [],
+                                "updatedAt": "2026-03-27T00:00:00Z"
+                              },
+                              "ranking": {
+                                "powerClass": "ac",
+                                "ranked": true,
+                                "reason": null,
+                                "perKwh": 0.55,
+                                "vatAddedByUs": false
+                              }
+                            }
+                          ],
+                          "sourceFamily": "charge_alpha",
+                          "alsoFamilies": [],
+                          "slug": null,
+                          "address": {
+                            "street": null,
+                            "number": null,
+                            "postcode": null,
+                            "city": "Ditmoau"
+                          },
+                          "sourceEnded": null,
+                          "bay": null,
+                          "sourceVersion": null,
+                          "fromRegister": false,
+                          "bestPrice": {
+                            "chargePointId": "DE*SYN*E000230",
+                            "powerClass": "ac",
+                            "perKwh": 0.55,
+                            "published": {
+                              "amount": 0.55,
+                              "currency": "EUR",
+                              "tax": "included",
+                              "taxRate": null
+                            },
+                            "vatAddedByUs": false,
+                            "updatedAt": "2026-03-27T00:00:00Z"
+                          },
+                          "terms": {
+                            "open247": null,
+                            "card": null,
+                            "free": false,
+                            "public": null
+                          }
+                        },
+                        {
+                          "id": "chargepool_gamma:cs-08-0021",
+                          "name": "Ditmoau Laden",
+                          "operator": "Graurdaung Strom",
+                          "operatorKey": "graurdaung",
+                          "location": {
+                            "lat": 49.384693,
+                            "lon": 14.013643
+                          },
+                          "distanceM": 1855,
+                          "access": "public",
+                          "summary": {
+                            "chargePoints": 2,
+                            "availableNow": 0,
+                            "maxPowerKw": 22
+                          },
+                          "chargePoints": [
+                            {
+                              "id": "DE*SYN*E000210",
+                              "current": "ac",
+                              "maxPowerKw": 22,
+                              "availability": {
+                                "state": "stale",
+                                "observedAt": "2026-03-29T12:46:42Z",
+                                "received": true
+                              },
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": false,
+                                "public": null
+                              },
+                              "furtherFee": false,
+                              "prices": {
+                                "perKwh": {
+                                  "amount": 0.49,
+                                  "currency": "EUR",
+                                  "tax": "excluded",
+                                  "taxRate": null
+                                },
+                                "perMinute": null,
+                                "perSession": null,
+                                "timeFees": [],
+                                "updatedAt": "2026-03-27T00:00:00Z"
+                              },
+                              "ranking": {
+                                "powerClass": "ac",
+                                "ranked": true,
+                                "reason": null,
+                                "perKwh": 0.5831,
+                                "vatAddedByUs": true
+                              }
+                            },
+                            {
+                              "id": "DE*SYN*E000211",
+                              "current": "ac",
+                              "maxPowerKw": 22,
+                              "availability": {
+                                "state": "out_of_order",
+                                "observedAt": "2026-03-29T23:57:30Z",
+                                "received": true
+                              },
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": false,
+                                "public": null
+                              },
+                              "furtherFee": false,
+                              "prices": {
+                                "perKwh": {
+                                  "amount": 0.49,
+                                  "currency": "EUR",
+                                  "tax": "excluded",
+                                  "taxRate": null
+                                },
+                                "perMinute": null,
+                                "perSession": null,
+                                "timeFees": [],
+                                "updatedAt": "2026-03-27T00:00:00Z"
+                              },
+                              "ranking": {
+                                "powerClass": "ac",
+                                "ranked": true,
+                                "reason": null,
+                                "perKwh": 0.5831,
+                                "vatAddedByUs": true
+                              }
+                            }
+                          ],
+                          "sourceFamily": "chargepool_gamma",
+                          "alsoFamilies": [],
+                          "slug": null,
+                          "address": {
+                            "street": null,
+                            "number": null,
+                            "postcode": null,
+                            "city": "Ditmoau"
+                          },
+                          "sourceEnded": null,
+                          "bay": null,
+                          "sourceVersion": null,
+                          "fromRegister": false,
+                          "bestPrice": {
+                            "chargePointId": "DE*SYN*E000210",
+                            "powerClass": "ac",
+                            "perKwh": 0.5831,
+                            "published": {
+                              "amount": 0.49,
+                              "currency": "EUR",
+                              "tax": "excluded",
+                              "taxRate": null
+                            },
+                            "vatAddedByUs": true,
+                            "updatedAt": "2026-03-27T00:00:00Z"
+                          },
+                          "terms": {
+                            "open247": null,
+                            "card": null,
+                            "free": false,
+                            "public": null
+                          }
+                        }
+                      ],
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:55:00Z",
+                        "freshness": [
+                          {
+                            "family": "charge_alpha",
+                            "dataAsOf": "2026-03-29T23:55:00Z",
+                            "ageS": 300,
+                            "staleAfterS": 1800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
+                          },
+                          {
+                            "family": "chargepool_gamma",
+                            "dataAsOf": "2026-03-29T23:55:00Z",
+                            "ageS": 300,
+                            "staleAfterS": 1800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null,
+                            "role": "reference"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "charge_alpha",
+                            "domain": "energy",
+                            "publisher": "Kleber Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha",
+                            "creditPlacement": null
+                          },
+                          {
+                            "family": "chargepool_gamma",
+                            "domain": "energy",
+                            "publisher": "Longkein Datenwerk",
+                            "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gamma.example/terms/chargepool_gamma",
+                            "sourceUrl": "https://gamma.example/terms/chargepool_gamma",
+                            "creditPlacement": null
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": [
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                          ]
+                        },
+                        "notesByFamily": {
+                          "chargepool_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                            ]
+                          }
+                        },
+                        "warnings": [
+                          {
+                            "code": "withheld",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ],
+                        "page": {
+                          "limit": 2,
+                          "hasMore": false,
+                          "nextCursor": null,
+                          "total": 2
+                        },
+                        "query": {
+                          "at": {
+                            "lat": 49.368698,
+                            "lon": 14.00639
+                          },
+                          "radiusM": 0,
+                          "ags": "08002003",
+                          "sort": "price",
+                          "powerClass": "ac",
+                          "minKw": 0,
+                          "onlyAvailable": false,
+                          "access": "public"
+                        },
+                        "area": {
+                          "town": {
+                            "ags": "08002003",
+                            "name": "Ditmoau",
+                            "location": {
+                              "lat": 49.368698,
+                              "lon": 14.00639
+                            }
+                          },
+                          "matched": 2,
+                          "sites": 2,
+                          "points": 4,
+                          "maxPowerKw": 22,
+                          "openAroundTheClock": 0,
+                          "sourceFamilies": [
+                            "charge_alpha",
+                            "chargepool_gamma"
+                          ],
+                          "leavesOut": [],
+                          "prices": [
+                            {
+                              "powerClass": "ac",
+                              "points": 4,
+                              "priced": 4,
+                              "ranked": 4,
+                              "lowest": {
+                                "perKwh": 0.55,
+                                "vatAddedByUs": false,
+                                "updatedAt": "2026-03-27T00:00:00Z",
+                                "sourceFamily": "charge_alpha"
+                              }
+                            },
+                            {
+                              "powerClass": "dc_below_150",
+                              "points": 0,
+                              "priced": 0,
+                              "ranked": 0,
+                              "lowest": null
+                            },
+                            {
+                              "powerClass": "from_150",
+                              "points": 0,
+                              "priced": 0,
+                              "ranked": 0,
+                              "lowest": null
+                            }
+                          ],
+                          "comparison": {
+                            "kwh": 30,
+                            "vatPercent": 19,
+                            "maxAgeDays": 90,
+                            "adHoc": true
+                          }
                         }
                       },
                       "links": {
@@ -31948,7 +33058,7 @@
                 }
               }
             },
-            "description": "The operation is switched off on this instance (feature-disabled).",
+            "description": "No Gemeinde has the key ags, or the operation is switched off on this instance (feature-disabled).",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -32230,7 +33340,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/charge_alpha",
-                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -32682,7 +33793,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16",
-                            "sourceUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16"
+                            "sourceUrl": "https://suche.transparenz.hamburg.de/dataset/verkehrslage-hamburg16",
+                            "creditPlacement": null
                           },
                           {
                             "family": "hh_verkehrszaehlstellen",
@@ -32694,7 +33806,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
-                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+                            "creditPlacement": null
                           },
                           {
                             "family": "hh_verkehrszaehlung",
@@ -32706,7 +33819,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
-                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg"
+                            "sourceUrl": "https://www.govdata.de/daten/-/details/verkehrsdaten-kfz-infrarotdetektoren-hamburg",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -33145,7 +34259,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
-                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "creditPlacement": null
                           },
                           {
                             "family": "flix-routes",
@@ -33157,7 +34272,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
-                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "creditPlacement": null
                           },
                           {
                             "family": "flix-service-dates",
@@ -33169,7 +34285,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
-                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "creditPlacement": null
                           },
                           {
                             "family": "flix-stops",
@@ -33181,7 +34298,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
-                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "creditPlacement": null
                           },
                           {
                             "family": "flix-stop-times",
@@ -33193,7 +34311,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
-                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "creditPlacement": null
                           },
                           {
                             "family": "flix-trips",
@@ -33205,7 +34324,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
-                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "creditPlacement": null
                           },
                           {
                             "family": "flix-trip-updates",
@@ -33217,7 +34337,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
-                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1"
+                            "sourceUrl": "https://transport.data.gouv.fr/datasets/flixbus-horaires-theoriques-du-reseau-europeen-1",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -33576,7 +34697,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://viafrei.de",
-                            "sourceUrl": "https://viafrei.de"
+                            "sourceUrl": "https://viafrei.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -33715,7 +34837,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://viafrei.de",
-                            "sourceUrl": "https://viafrei.de"
+                            "sourceUrl": "https://viafrei.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -33923,17 +35046,16 @@
     },
     "/v1/fuel-options": {
       "get": {
-        "description": "The filling stations within the radius with the newest price each reported per grade, filtered by grade, brand, name and open state, ordered by distance, by price or by name. Needs the scope energy.",
+        "description": "The filling stations within the radius with the newest price each reported per grade, filtered by grade, brand, name and open state, ordered by distance, by price or by name; or, with ags, those of a whole town, chosen from an index kept in the background: while it is not computed yet after a start such a question answers 503 not-ready with a Retry-After. With ags osmWithoutPrice is empty. Needs the scope energy.",
         "operationId": "listFuelOptions",
         "parameters": [
           {
-            "description": "The position: lat,lon in decimal degrees (WGS 84).",
+            "description": "The position: lat,lon in decimal degrees (WGS 84). Give at or ags, not both.",
             "explode": false,
             "in": "query",
             "name": "at",
-            "required": true,
             "schema": {
-              "description": "The position: lat,lon in decimal degrees (WGS 84).",
+              "description": "The position: lat,lon in decimal degrees (WGS 84). Give at or ags, not both.",
               "examples": [
                 "52.52,13.405"
               ],
@@ -33942,12 +35064,23 @@
             }
           },
           {
-            "description": "Search radius in metres (1000 to 25000, the provider's ceiling); default 5000.",
+            "description": "A whole town in place of a circle: a Gemeinde by its official key (AGS). An object belongs to the town its published address names, among the Gemeinden within 20 km of it: the one of that very name first, else the nearest whose name begins the same way. One whose address names no town that can be confirmed is in no town (leavesOut says when there are any near).",
+            "explode": false,
+            "in": "query",
+            "name": "ags",
+            "schema": {
+              "description": "A whole town in place of a circle: a Gemeinde by its official key (AGS). An object belongs to the town its published address names, among the Gemeinden within 20 km of it: the one of that very name first, else the nearest whose name begins the same way. One whose address names no town that can be confirmed is in no town (leavesOut says when there are any near).",
+              "pattern": "^[0-9]{8}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search radius in metres (1000 to 25000, the provider's ceiling); default 5000. Not with ags.",
             "explode": false,
             "in": "query",
             "name": "radius_m",
             "schema": {
-              "description": "Search radius in metres (1000 to 25000, the provider's ceiling); default 5000.",
+              "description": "Search radius in metres (1000 to 25000, the provider's ceiling); default 5000. Not with ags.",
               "format": "int64",
               "maximum": 25000,
               "minimum": 1000,
@@ -34042,12 +35175,12 @@
             }
           },
           {
-            "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond).",
+            "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond); with ags at most 10 for every key.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond).",
+              "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond); with ags at most 10 for every key.",
               "format": "int64",
               "maximum": 25,
               "minimum": 1,
@@ -34131,7 +35264,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -34167,6 +35301,163 @@
                           "areaCoverage": "held",
                           "stationsInRadius": 1,
                           "stationsWithoutCurrentPrice": 0
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/fuel-options"
+                      }
+                    }
+                  },
+                  "town": {
+                    "summary": "A whole town's filling stations, nearest its point first",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "00000000-0000-4000-8000-000000000022",
+                          "name": "Belnan Ditmoau",
+                          "brand": "Belnan",
+                          "location": {
+                            "lat": 49.34276,
+                            "lon": 14.024869
+                          },
+                          "distanceM": 3200,
+                          "openingState": "unknown",
+                          "openingObservedAt": "2026-03-30T00:00:00Z",
+                          "openingHoursAsOf": null,
+                          "prices": [
+                            {
+                              "fuel": "diesel",
+                              "priceEur": 1.686,
+                              "reportedAt": "2026-03-30T00:00:00Z",
+                              "reportedAtLocal": "2026-03-30T02:00:00+02:00",
+                              "current": true
+                            },
+                            {
+                              "fuel": "e10",
+                              "priceEur": 2.034,
+                              "reportedAt": "2026-03-30T00:00:00Z",
+                              "reportedAtLocal": "2026-03-30T02:00:00+02:00",
+                              "current": true
+                            },
+                            {
+                              "fuel": "e5",
+                              "priceEur": 1.662,
+                              "reportedAt": "2026-03-30T00:00:00Z",
+                              "reportedAtLocal": "2026-03-30T02:00:00+02:00",
+                              "current": true
+                            }
+                          ],
+                          "sourceFamily": "tankerkoenig_gamma",
+                          "address": {
+                            "street": null,
+                            "number": null,
+                            "postcode": null,
+                            "place": "Ditmoau"
+                          },
+                          "slug": null
+                        }
+                      ],
+                      "osmWithoutPrice": [],
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null,
+                            "role": "reference"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "domain": "energy",
+                            "publisher": "Zausklaum Datenwerk",
+                            "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": [
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                          ]
+                        },
+                        "notesByFamily": {
+                          "tankerkoenig_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                            ]
+                          }
+                        },
+                        "warnings": [],
+                        "page": {
+                          "limit": 2,
+                          "hasMore": false
+                        },
+                        "query": {
+                          "at": {
+                            "lat": 49.368698,
+                            "lon": 14.00639
+                          },
+                          "radiusM": 0,
+                          "ags": "08002003",
+                          "sort": "distance",
+                          "matched": 1,
+                          "droppedClosed": 0,
+                          "droppedUnknown": 0,
+                          "droppedNotWholeDay": 0,
+                          "areaCoverage": "held",
+                          "stationsInRadius": 1,
+                          "stationsWithoutCurrentPrice": 0
+                        },
+                        "town": {
+                          "ags": "08002003",
+                          "name": "Ditmoau",
+                          "location": {
+                            "lat": 49.368698,
+                            "lon": 14.00639
+                          },
+                          "stations": 1,
+                          "sourceFamilies": [
+                            "tankerkoenig_gamma"
+                          ],
+                          "leavesOut": []
                         }
                       },
                       "links": {
@@ -34238,7 +35529,7 @@
                 }
               }
             },
-            "description": "Not used by this operation.",
+            "description": "No Gemeinde has the key ags.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -34450,7 +35741,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -35093,8 +36385,12 @@
                                 "street": null,
                                 "houseNo": null,
                                 "postcode": null,
-                                "city": null,
-                                "town": null,
+                                "city": "Ditmoau",
+                                "town": {
+                                  "ags": "08002003",
+                                  "name": "Ditmoau",
+                                  "slug": null
+                                },
                                 "prices": {
                                   "e5": "1.662",
                                   "e10": "2.034",
@@ -35517,7 +36813,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "tankerkoenig_gamma",
@@ -35529,7 +36826,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ]
                       },
@@ -35740,7 +37038,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "tankerkoenig_gamma",
@@ -35752,7 +37051,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ]
                       },
@@ -36204,7 +37504,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/charge_alpha",
-                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_alpha",
@@ -36216,7 +37517,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                            "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                            "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -36228,7 +37530,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/openstation_siri_fm",
-                            "sourceUrl": "https://alpha.example/terms/openstation_siri_fm"
+                            "sourceUrl": "https://alpha.example/terms/openstation_siri_fm",
+                            "creditPlacement": null
                           },
                           {
                             "family": "park_alpha",
@@ -36240,7 +37543,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/park_alpha",
-                            "sourceUrl": "https://alpha.example/terms/park_alpha"
+                            "sourceUrl": "https://alpha.example/terms/park_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -36252,7 +37556,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "tankerkoenig_gamma",
@@ -36264,7 +37569,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -36920,7 +38226,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://verkehr.autobahn.de",
-                            "sourceUrl": "https://verkehr.autobahn.de"
+                            "sourceUrl": "https://verkehr.autobahn.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bast_lcl",
@@ -36932,7 +38239,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_gvisys",
@@ -36944,7 +38252,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "db_stada",
@@ -36956,7 +38265,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://developers.deutschebahn.com",
-                            "sourceUrl": "https://developers.deutschebahn.com"
+                            "sourceUrl": "https://developers.deutschebahn.com",
+                            "creditPlacement": null
                           },
                           {
                             "family": "delfi_static",
@@ -36968,7 +38278,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "nms_events",
@@ -36980,7 +38291,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://nms-events.example/terms",
-                            "sourceUrl": "https://nms-events.example/terms"
+                            "sourceUrl": "https://nms-events.example/terms",
+                            "creditPlacement": null
                           },
                           {
                             "family": "tripupdates",
@@ -36992,7 +38304,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://tripupdates.example/terms",
-                            "sourceUrl": "https://tripupdates.example/terms"
+                            "sourceUrl": "https://tripupdates.example/terms",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -37358,7 +38671,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/charge_alpha",
-                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -37626,7 +38940,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/charge_alpha",
-                            "sourceUrl": null
+                            "sourceUrl": null,
+                            "creditPlacement": null
                           },
                           {
                             "family": "geonames",
@@ -37638,7 +38953,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": null
+                            "sourceUrl": null,
+                            "creditPlacement": null
                           },
                           {
                             "family": "park_alpha",
@@ -37650,7 +38966,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/park_alpha",
-                            "sourceUrl": null
+                            "sourceUrl": null,
+                            "creditPlacement": null
                           }
                         ]
                       },
@@ -37914,7 +39231,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "geonames",
@@ -37926,7 +39244,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                            "sourceUrl": "https://download.geonames.org/export/dump/",
+                            "creditPlacement": null
                           },
                           {
                             "family": "osm",
@@ -37938,7 +39257,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -38319,7 +39639,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Publikationen/Daten/Verkehrstechnik/Lang-Lkw.html",
-                            "sourceUrl": "https://www.bast.de/DE/Publikationen/Daten/Verkehrstechnik/Lang-Lkw.html"
+                            "sourceUrl": "https://www.bast.de/DE/Publikationen/Daten/Verkehrstechnik/Lang-Lkw.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -38652,7 +39973,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://viafrei.de",
-                            "sourceUrl": "https://viafrei.de"
+                            "sourceUrl": "https://viafrei.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -38967,7 +40289,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -39247,7 +40570,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://developers.deutschebahn.com",
-                            "sourceUrl": "https://developers.deutschebahn.com"
+                            "sourceUrl": "https://developers.deutschebahn.com",
+                            "creditPlacement": null
                           },
                           {
                             "family": "delfi_et_ex",
@@ -39259,7 +40583,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://delfi-et-ex.example/terms",
-                            "sourceUrl": "https://delfi-et-ex.example/terms"
+                            "sourceUrl": "https://delfi-et-ex.example/terms",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -39557,7 +40882,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://developers.deutschebahn.com",
-                            "sourceUrl": "https://developers.deutschebahn.com"
+                            "sourceUrl": "https://developers.deutschebahn.com",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -39900,7 +41226,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -40251,7 +41578,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -40649,7 +41977,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                            "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                            "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_eta",
@@ -40661,7 +41990,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -40966,7 +42296,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -41062,7 +42393,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://verkehr.autobahn.de",
-                            "sourceUrl": "https://verkehr.autobahn.de"
+                            "sourceUrl": "https://verkehr.autobahn.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bast_lcl",
@@ -41074,7 +42406,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -41521,7 +42854,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -41639,7 +42973,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -41706,7 +43041,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -41790,7 +43126,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -42275,7 +43612,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bw_bedarfsumleitungen",
@@ -42287,7 +43625,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "hh_bedarfsumleitungen",
@@ -42299,7 +43638,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -42399,7 +43739,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -42612,7 +43953,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "lorry_ivm_vorrangnetz",
@@ -42624,7 +43966,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://mobilithek.info/offers/551813029077901312",
-                            "sourceUrl": "https://mobilithek.info/offers/551813029077901312"
+                            "sourceUrl": "https://mobilithek.info/offers/551813029077901312",
+                            "creditPlacement": null
                           },
                           {
                             "family": "lorry_sevas_nrw",
@@ -42636,7 +43979,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities",
-                            "sourceUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities"
+                            "sourceUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -42808,7 +44152,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://bridges-sh.example/terms",
-                            "sourceUrl": "https://bridges-sh.example/terms"
+                            "sourceUrl": "https://bridges-sh.example/terms",
+                            "creditPlacement": null
                           },
                           {
                             "family": "traffic_sh",
@@ -42820,7 +44165,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://traffic-sh.example/terms",
-                            "sourceUrl": "https://traffic-sh.example/terms"
+                            "sourceUrl": "https://traffic-sh.example/terms",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -43631,7 +44977,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://verkehr.autobahn.de",
-                            "sourceUrl": "https://verkehr.autobahn.de"
+                            "sourceUrl": "https://verkehr.autobahn.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bast_lcl",
@@ -43643,7 +44990,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_vg250",
@@ -43655,7 +45003,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": null,
-                            "sourceUrl": "https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_1231/aktuell/"
+                            "sourceUrl": "https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_1231/aktuell/",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -43971,7 +45320,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "osm",
@@ -43983,7 +45333,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -44387,6 +45738,7 @@
                             "lastPublishedAt": null,
                             "sourceFamily": "charge_alpha",
                             "alsoFamilies": [],
+                            "slug": null,
                             "junction": {
                               "id": "58:1:1001",
                               "number": "1",
@@ -44435,7 +45787,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "charge_alpha",
@@ -44447,7 +45800,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/charge_alpha",
-                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -45118,7 +46472,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -45130,7 +46485,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -45344,7 +46700,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -45356,7 +46713,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -45721,7 +47079,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_eta",
@@ -45733,7 +47092,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -45745,7 +47105,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -46144,7 +47505,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://verkehr.autobahn.de",
-                            "sourceUrl": "https://verkehr.autobahn.de"
+                            "sourceUrl": "https://verkehr.autobahn.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bast_lcl",
@@ -46156,7 +47518,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -46507,7 +47870,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -46932,7 +48296,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/park_alpha",
-                            "sourceUrl": "https://alpha.example/terms/park_alpha"
+                            "sourceUrl": "https://alpha.example/terms/park_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -47418,7 +48783,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_gvisys",
@@ -47430,7 +48796,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_eta",
@@ -47442,7 +48809,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -47454,7 +48822,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -47941,7 +49310,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roadworks_akd",
@@ -47953,7 +49323,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://roadworks-akd.example/terms",
-                            "sourceUrl": "https://roadworks-akd.example/terms"
+                            "sourceUrl": "https://roadworks-akd.example/terms",
+                            "creditPlacement": null
                           },
                           {
                             "family": "routing_bab",
@@ -47965,7 +49336,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://routing-bab.example/terms",
-                            "sourceUrl": "https://routing-bab.example/terms"
+                            "sourceUrl": "https://routing-bab.example/terms",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -48834,7 +50206,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_road_catalogue",
@@ -48846,7 +50219,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://dwd-road-catalogue.example/terms",
-                            "sourceUrl": "https://dwd-road-catalogue.example/terms"
+                            "sourceUrl": "https://dwd-road-catalogue.example/terms",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_road_forecast",
@@ -48858,7 +50232,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://dwd-road-forecast.example/terms",
-                            "sourceUrl": "https://dwd-road-forecast.example/terms"
+                            "sourceUrl": "https://dwd-road-forecast.example/terms",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -49246,7 +50621,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "osm_speed_cameras",
@@ -49258,7 +50634,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           },
                           {
                             "family": "speed_alpha",
@@ -49270,7 +50647,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/speed_alpha",
-                            "sourceUrl": "https://alpha.example/terms/speed_alpha"
+                            "sourceUrl": "https://alpha.example/terms/speed_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -49754,7 +51132,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://verkehr.autobahn.de",
-                            "sourceUrl": "https://verkehr.autobahn.de"
+                            "sourceUrl": "https://verkehr.autobahn.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -50237,7 +51616,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_alpha",
@@ -50249,7 +51629,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                            "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                            "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_eta",
@@ -50261,7 +51642,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -50661,7 +52043,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -51023,7 +52406,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -51798,7 +53182,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/dortmund_parksensoren_bays",
-                            "sourceUrl": "https://alpha.example/terms/dortmund_parksensoren_bays"
+                            "sourceUrl": "https://alpha.example/terms/dortmund_parksensoren_bays",
+                            "creditPlacement": null
                           },
                           {
                             "family": "frankfurt_behindertenparkplaetze",
@@ -51810,7 +53195,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.govdata.de/daten/-/details/wfs-parken-in-der-stadt-frankfurt-am-main",
-                            "sourceUrl": "https://www.govdata.de/daten/-/details/wfs-parken-in-der-stadt-frankfurt-am-main"
+                            "sourceUrl": "https://www.govdata.de/daten/-/details/wfs-parken-in-der-stadt-frankfurt-am-main",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -52282,7 +53668,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/park_alpha",
-                            "sourceUrl": "https://alpha.example/terms/park_alpha"
+                            "sourceUrl": "https://alpha.example/terms/park_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -52853,7 +54240,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                                  "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                                  "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                                  "creditPlacement": null
                                 },
                                 {
                                   "family": "dwd_eta",
@@ -52865,7 +54253,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://eta.example/terms/dwd_eta",
-                                  "sourceUrl": "https://eta.example/terms/dwd_eta"
+                                  "sourceUrl": "https://eta.example/terms/dwd_eta",
+                                  "creditPlacement": null
                                 },
                                 {
                                   "family": "roads_alpha",
@@ -52877,7 +54266,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://alpha.example/terms/roads_alpha",
-                                  "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                                  "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                                  "creditPlacement": null
                                 }
                               ],
                               "notes": {
@@ -52959,7 +54349,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                                  "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                                  "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                                  "creditPlacement": null
                                 },
                                 {
                                   "family": "dwd_eta",
@@ -52971,7 +54362,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://eta.example/terms/dwd_eta",
-                                  "sourceUrl": "https://eta.example/terms/dwd_eta"
+                                  "sourceUrl": "https://eta.example/terms/dwd_eta",
+                                  "creditPlacement": null
                                 }
                               ],
                               "notes": {
@@ -53154,6 +54546,7 @@
                               "page": {
                                 "limit": 5,
                                 "hasMore": false,
+                                "nextCursor": null,
                                 "total": 0
                               },
                               "query": {
@@ -53412,7 +54805,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                                  "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                                  "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                                  "creditPlacement": null
                                 },
                                 {
                                   "family": "bkg_gvisys",
@@ -53424,7 +54818,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                                  "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                                  "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                                  "creditPlacement": null
                                 },
                                 {
                                   "family": "geonames",
@@ -53436,7 +54831,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://download.geonames.org/export/dump/",
-                                  "sourceUrl": "https://download.geonames.org/export/dump/"
+                                  "sourceUrl": "https://download.geonames.org/export/dump/",
+                                  "creditPlacement": null
                                 },
                                 {
                                   "family": "osm",
@@ -53448,7 +54844,8 @@
                                   "shareAlike": true,
                                   "shareAlikeOffer": "https://viafrei.de/impressum",
                                   "termsUrl": "https://www.openstreetmap.org/copyright",
-                                  "sourceUrl": "https://www.openstreetmap.org/copyright"
+                                  "sourceUrl": "https://www.openstreetmap.org/copyright",
+                                  "creditPlacement": null
                                 },
                                 {
                                   "family": "roads_alpha",
@@ -53460,7 +54857,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://alpha.example/terms/roads_alpha",
-                                  "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                                  "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                                  "creditPlacement": null
                                 }
                               ],
                               "notes": {
@@ -53551,7 +54949,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://www.opendata-oepnv.de",
-                                  "sourceUrl": "https://www.opendata-oepnv.de"
+                                  "sourceUrl": "https://www.opendata-oepnv.de",
+                                  "creditPlacement": null
                                 }
                               ],
                               "notes": {
@@ -53909,7 +55308,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://viafrei.de",
-                                  "sourceUrl": "https://viafrei.de"
+                                  "sourceUrl": "https://viafrei.de",
+                                  "creditPlacement": null
                                 }
                               ],
                               "notes": {
@@ -53974,7 +55374,8 @@
                                   "shareAlike": false,
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                                  "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                                  "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                                  "creditPlacement": null
                                 }
                               ],
                               "notes": {
@@ -54014,7 +55415,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/dwd_alpha",
-                            "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                            "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_eta",
@@ -54026,7 +55428,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -54038,7 +55441,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bast_lcl",
@@ -54050,7 +55454,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_gvisys",
@@ -54062,7 +55467,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "geonames",
@@ -54074,7 +55480,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                            "sourceUrl": "https://download.geonames.org/export/dump/",
+                            "creditPlacement": null
                           },
                           {
                             "family": "osm",
@@ -54086,7 +55493,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           },
                           {
                             "family": "delfi_static",
@@ -54098,7 +55506,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "viafrei_rules",
@@ -54110,7 +55519,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://viafrei.de",
-                            "sourceUrl": "https://viafrei.de"
+                            "sourceUrl": "https://viafrei.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notesByFamily": {}
@@ -54497,7 +55907,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                            "sourceUrl": "https://download.geonames.org/export/dump/",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -54797,7 +56208,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -55215,7 +56627,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "geonames",
@@ -55227,7 +56640,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                            "sourceUrl": "https://download.geonames.org/export/dump/",
+                            "creditPlacement": null
                           },
                           {
                             "family": "osm",
@@ -55239,7 +56653,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -55533,7 +56948,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                            "sourceUrl": "https://download.geonames.org/export/dump/",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -55968,7 +57384,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_gvisys",
@@ -55980,7 +57397,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "dwd_eta",
@@ -55992,7 +57410,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -56004,7 +57423,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -56399,7 +57819,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                            "sourceUrl": "https://download.geonames.org/export/dump/",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -56873,7 +58294,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -57180,7 +58602,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -58542,7 +59965,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -58554,7 +59978,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -59045,7 +60470,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           },
                           {
                             "family": "karlsruhe_winterdienst",
@@ -59057,7 +60483,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -59399,7 +60826,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -59813,7 +61241,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_gvisys",
@@ -59825,7 +61254,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roadworks_bayern",
@@ -59837,7 +61267,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://roadworks-bayern.example/terms",
-                            "sourceUrl": "https://roadworks-bayern.example/terms"
+                            "sourceUrl": "https://roadworks-bayern.example/terms",
+                            "creditPlacement": null
                           },
                           {
                             "family": "tankerkoenig_gamma",
@@ -59849,7 +61280,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -60262,7 +61694,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roadworks_bayern",
@@ -60274,7 +61707,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://roadworks-bayern.example/terms",
-                            "sourceUrl": "https://roadworks-bayern.example/terms"
+                            "sourceUrl": "https://roadworks-bayern.example/terms",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -60612,7 +62046,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.nextbike.de",
-                            "sourceUrl": "https://www.nextbike.de"
+                            "sourceUrl": "https://www.nextbike.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -60887,6 +62322,8 @@
                           "sourceName": null,
                           "publisherName": null,
                           "databaseName": null,
+                          "creditPlacement": null,
+                          "creditPlacementBasis": null,
                           "licenceTextUrl": "https://licences.example/dl-de-by-2-0",
                           "licenceUrlKind": "licence_text",
                           "changesNote": "Daten verändert",
@@ -60928,6 +62365,8 @@
                           "sourceName": null,
                           "publisherName": null,
                           "databaseName": null,
+                          "creditPlacement": null,
+                          "creditPlacementBasis": null,
                           "licenceTextUrl": "https://licences.example/cc-by-4-0",
                           "licenceUrlKind": "licence_text",
                           "changesNote": "bearbeitet",
@@ -60969,6 +62408,8 @@
                           "sourceName": null,
                           "publisherName": null,
                           "databaseName": null,
+                          "creditPlacement": null,
+                          "creditPlacementBasis": null,
                           "licenceTextUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
                           "licenceUrlKind": "licence_text",
                           "changesNote": null,
@@ -61053,7 +62494,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "geonames",
@@ -61065,7 +62507,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://download.geonames.org/export/dump/",
-                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                            "sourceUrl": "https://download.geonames.org/export/dump/",
+                            "creditPlacement": null
                           },
                           {
                             "family": "osm",
@@ -61077,7 +62520,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -61435,7 +62879,8 @@
                             "shareAlike": true,
                             "shareAlikeOffer": "https://viafrei.de/impressum",
                             "termsUrl": "https://www.openstreetmap.org/copyright",
-                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                            "sourceUrl": "https://www.openstreetmap.org/copyright",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -61715,7 +63160,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
-                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -62093,7 +63539,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://verkehr.autobahn.de",
-                            "sourceUrl": "https://verkehr.autobahn.de"
+                            "sourceUrl": "https://verkehr.autobahn.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_gvisys",
@@ -62105,7 +63552,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "destatis_gv_laender",
@@ -62117,7 +63565,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html",
-                            "sourceUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html"
+                            "sourceUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -62782,7 +64231,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "roads_alpha",
@@ -62794,7 +64244,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -63135,7 +64586,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/delfi_sa_alpha",
-                            "sourceUrl": "https://alpha.example/terms/delfi_sa_alpha"
+                            "sourceUrl": "https://alpha.example/terms/delfi_sa_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -63621,7 +65073,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://verkehr.autobahn.de",
-                            "sourceUrl": "https://verkehr.autobahn.de"
+                            "sourceUrl": "https://verkehr.autobahn.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "bkg_gvisys",
@@ -63633,7 +65086,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -63934,7 +65388,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -64336,7 +65791,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "delfi_static",
@@ -64348,7 +65804,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -64457,7 +65914,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "creditPlacement": null
                           },
                           {
                             "family": "delfi_static",
@@ -64469,7 +65927,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -64954,7 +66413,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -65336,7 +66796,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -65348,7 +66809,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/openstation_siri_fm",
-                            "sourceUrl": "https://alpha.example/terms/openstation_siri_fm"
+                            "sourceUrl": "https://alpha.example/terms/openstation_siri_fm",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -65769,7 +67231,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://developers.deutschebahn.com",
-                            "sourceUrl": "https://developers.deutschebahn.com"
+                            "sourceUrl": "https://developers.deutschebahn.com",
+                            "creditPlacement": null
                           },
                           {
                             "family": "delfi_static",
@@ -65781,7 +67244,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -66229,7 +67693,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -66580,7 +68045,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://developers.deutschebahn.com",
-                            "sourceUrl": "https://developers.deutschebahn.com"
+                            "sourceUrl": "https://developers.deutschebahn.com",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -66951,7 +68417,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/delfi_sa_alpha",
-                            "sourceUrl": "https://alpha.example/terms/delfi_sa_alpha"
+                            "sourceUrl": "https://alpha.example/terms/delfi_sa_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -67019,7 +68486,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.opendata-oepnv.de",
-                            "sourceUrl": "https://www.opendata-oepnv.de"
+                            "sourceUrl": "https://www.opendata-oepnv.de",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -67470,7 +68938,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
-                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {
@@ -67832,7 +69301,8 @@
                             "shareAlike": false,
                             "shareAlikeOffer": null,
                             "termsUrl": "https://eta.example/terms/dwd_eta",
-                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                            "sourceUrl": "https://eta.example/terms/dwd_eta",
+                            "creditPlacement": null
                           }
                         ],
                         "notes": {

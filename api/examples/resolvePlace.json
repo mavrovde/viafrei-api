@@ -54,7 +54,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://download.geonames.org/export/dump/",
-          "sourceUrl": "https://download.geonames.org/export/dump/"
+          "sourceUrl": "https://download.geonames.org/export/dump/",
+          "creditPlacement": null
         }
       ],
       "notes": {

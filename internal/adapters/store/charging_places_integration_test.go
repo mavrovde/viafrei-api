@@ -55,7 +55,7 @@ values (now() - interval '` + age + `', '` + evse + `', 'charge_zeta', '{}', '` 
 // placesSeed: an operator's site with a free and an occupied point and a
 // net price (100 m); three register rows of one operator's place (1000 to
 // 1040 m) at the town's point; a site of a stale status and a gross price
-// (2000 m); one wholly out of order (3000 m); one priced by its tax rate
+// (2000 m); one wholly out of order (3000 m); one priced net, its rate a fraction
 // (4000 m); a register row filed under a town 30 km off (5000 m); and a
 // register row at the town's point whose address lies at 7000 m.
 var placesSeed = []string{
@@ -87,7 +87,7 @@ var placesSeed = []string{
 	placePoint("charge_alpha", "a6", "a6k1", "XX*NUL*E1", "iec62196T2", "11", "", "", ""),
 	placeStatus("XX*NUL*E1", "FAULTED", "1 minute"),
 	placeSite("charge_alpha", "a7", "Südkai", "", "", "", "", "", "", "70.035973"),
-	placePoint("charge_alpha", "a7", "a7k1", "", "iec62196T2", "11", "0.40", "", "19"),
+	placePoint("charge_alpha", "a7", "a7k1", "", "iec62196T2", "11", "0.40", "false", "0.19"),
 	placeSite("charge_beta", "r9", "bnetza_lsr_70.04497_-30", "", "Ringstraße", "2", "11111", "Fernstadt", "2026-10-01", "70.044966"),
 	placePoint("charge_beta", "r9", "r9k1", "", "iec62196T2", "22", "", "", ""),
 	placeSite("charge_beta", "r10", "bnetza_lsr_70.00989_-30", "", "Kaiweg", "7", "99999", "Nordhafen", "2026-09-01", "70.009892"),
@@ -148,7 +148,7 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 	}
 	// The operator's site: one free, one occupied, its net price.
 	q := byID["a1"].Members[0]
-	if tl := energy.TallyOf(q.States); tl.Available != 1 || tl.Occupied != 1 || q.StatusAsOf == nil || *q.Price != (energy.Price{Eur: 0.57}) {
+	if tl := energy.TallyOf(q.States); tl.Available != 1 || tl.Occupied != 1 || q.StatusAsOf == nil || *q.Price != (energy.Price{Eur: 0.57, Basis: energy.PriceNet}) {
 		t.Errorf("a1: %+v %v %+v", tl, q.StatusAsOf, q.Price)
 	}
 	// Three register rows of one place: one line, no status, no price, the
@@ -165,14 +165,14 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 		t.Errorf("the answer's release %v", a.RegisterReleasedOn)
 	}
 	// Stale: the last state kept, as of its pull.
-	if s := byID["a5"].Members[0]; s.States[0] != energy.VerdictStale || s.StaleStates.Available != 1 || s.StaleAsOf == nil || !s.Price.IncludesVat {
+	if s := byID["a5"].Members[0]; s.States[0] != energy.VerdictStale || s.StaleStates.Available != 1 || s.StaleAsOf == nil || s.Price.Basis != energy.PriceGross {
 		t.Errorf("a5: %+v", s)
 	}
 	// Wholly out of order: last; zero free and zero occupied, a status.
 	if s := byID["a6"].Members[0]; energy.TallyOf(s.States) != (energy.Tally{OutOfOrder: 1, Total: 1}) || s.StatusAsOf == nil {
 		t.Errorf("a6: %+v", s)
 	}
-	if p := byID["a7"].Members[0].Price; p == nil || p.Eur < 0.4759 || p.Eur > 0.4761 || !p.IncludesVat {
+	if p := byID["a7"].Members[0].Price; p == nil || p.Eur < 0.4759 || p.Eur > 0.4761 || p.Basis != energy.PriceGross {
 		t.Errorf("a7's gross price %+v", p)
 	}
 	// Filed under a town 30 km off; placed at its address.

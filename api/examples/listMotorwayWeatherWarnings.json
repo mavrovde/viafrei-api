@@ -242,7 +242,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "dwd_alpha",
@@ -254,7 +255,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://alpha.example/terms/dwd_alpha",
-          "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+          "sourceUrl": "https://alpha.example/terms/dwd_alpha",
+          "creditPlacement": null
         },
         {
           "family": "dwd_eta",
@@ -266,7 +268,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://eta.example/terms/dwd_eta",
-          "sourceUrl": "https://eta.example/terms/dwd_eta"
+          "sourceUrl": "https://eta.example/terms/dwd_eta",
+          "creditPlacement": null
         }
       ],
       "notes": {

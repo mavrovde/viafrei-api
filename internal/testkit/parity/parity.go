@@ -260,6 +260,9 @@ var Default = Rules{
 		{"data.chargePoints[*].current", "", "getChargingSite", "the MCP capability states no current per point"},
 		{"meta.freshness", "", "", "API-only: the per-family freshness block of the read contract (ENV-003)"},
 		{"meta.attribution[*].sourceUrl", "", "", sourceURLReason},
+		{"meta.attribution[*].creditPlacement", "", "", placementReason},
+		{"data[*].creditPlacement", "", "listSources", placementReason},
+		{"data[*].creditPlacementBasis", "", "listSources", placementReason},
 		{"data[*].sourceUrl", "", "listSources", sourceURLReason},
 		{"meta.warnings", "", "", "API-only: the warnings follow from API keys and licence classes, which the MCP capability has not got"},
 		{"meta.page.hasMore", "min_kw", "", "the MCP capability states no count of the sites a power filter keeps, so it cannot say whether there are more"},
@@ -382,6 +385,7 @@ var Default = Rules{
 		{"data.situations[*].blocked", "", "listRoadConditions", unprojectedReason},
 		{"data.situations[*].blocked", "", "listStateRoadConditions", unprojectedReason},
 		{"meta.page.nextCursor", "", "listRoadConditions", roadsCursorReason},
+		{"meta.page.nextCursor", "", "listChargingOptions", chargingCursorReason},
 		{"meta.page.nextCursor", "", "listStateRoadConditions", roadsCursorReason},
 		{"data[*].slug", "", "listStations", siteFieldsReason},
 		{"data.station.slug", "", "listStationDepartures", siteFieldsReason},
@@ -458,12 +462,18 @@ const zoneRowsReason = "API-only: the MCP driving rules state the verdict at a p
 // at a position are not compared: the /v1 contract keeps both (VER-001).
 const weatherLampReason = "API-only: the /v1 contract states the lamp over every warning at the position and whether the list was cut (VER-001); the platform's weather warnings check states neither, and no digest route the site reads serves a lamp for a position"
 
-// lampAccountReason is why a lamp's account is not compared.
 // familyCountsReason is why a roads answer's counts per family are not
 // compared.
 const familyCountsReason = "API-only until the platform's fold is in the read contract: the /v1 contract counts the situations the filters keep by source family, before the limit; the platform's road status states its counts in its head sentence, by its folded lines, which the producer does not project"
 
+// lampAccountReason is why a lamp's account is not compared.
 const lampAccountReason = "API-only: the /v1 contract states every reason of the lamp with its count and the sight of every group read; the platform's road status names one reason and no sight"
+
+// placementReason is why the place of a credit is not compared.
+const placementReason = "API-only: where a credit has to stand comes from the source's own facts in the register, which the MCP capability does not state"
+
+// chargingCursorReason is why the next page of a charging list is not compared.
+const chargingCursorReason = "API-only: the pages of a list of charging sites (cursor); the MCP capability states one list"
 
 // sourceURLReason is why the source page of a credit is not compared yet.
 const sourceURLReason = "Not compared until a bundle the MCP side produced carries it: the credit's source page (the register's page for the family) is new in the /v1 contract, and no bundle recorded so far holds that fact; remove this exclusion with the first bundle that does"

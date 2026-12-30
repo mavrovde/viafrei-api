@@ -368,6 +368,30 @@ func TestTheLastingRoadsAnswerUntilTheyAreReadAgain(t *testing.T) {
 	}
 }
 
+// A keeper waits at least one tick after a read that failed.
+func TestTheKeepersWaitNoShorterThanATick(t *testing.T) {
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_TICK=20s", "VFAPI_DB_KEPT_RETRY_MAX=19s"}})
+	assertRefused(t, err, "db.kept_retry_max: 19s is shorter than db.kept_tick 20s")
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_TICK=20s", "VFAPI_DB_KEPT_RETRY_MAX=20s"}}); err != nil {
+		t.Errorf("one tick: %v", err)
+	}
+}
+
+// The index of a whole town's charging places and filling stations answers at
+// least until its next read.
+func TestTheEnergyIndexIsNotTooOldBeforeItsNextRead(t *testing.T) {
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_INDEX_REFRESH_AT=2h", "VFAPI_DB_KEPT_INDEX_STALE_FOR=119m"}})
+	assertRefused(t, err, "db.kept_index_stale_for: 1h59m0s is shorter than db.kept_index_refresh_at 2h0m0s")
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_INDEX_REFRESH_AT=2h", "VFAPI_DB_KEPT_INDEX_STALE_FOR=2h"}}); err != nil {
+		t.Errorf("as old as its next read: %v", err)
+	}
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_INDEX_REFRESH_AT=1h", "VFAPI_DB_KEPT_INDEX_SPREAD=1h"}})
+	assertRefused(t, err, "db.kept_index_spread: 1h0m0s is not shorter than db.kept_index_refresh_at 1h0m0s")
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_KEPT_INDEX_REFRESH_AT=1h", "VFAPI_DB_KEPT_INDEX_SPREAD=59m"}}); err != nil {
+		t.Errorf("a spread below the cadence: %v", err)
+	}
+}
+
 // A near list read less often than the keepers look would end before it is
 // read again: refused, unless it or the keepers are off.
 func TestTheNearListsAreReadNoFasterThanTheKeepersLook(t *testing.T) {

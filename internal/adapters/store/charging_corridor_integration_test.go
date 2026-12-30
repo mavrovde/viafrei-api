@@ -34,6 +34,7 @@ var corridorSeed = append(slices.Clone(placesSeed),
 	placeSite("charge_beta", "b2", "Kopie Kai", "", "", "", "", "", "", "70.0366"),
 	placePoint("charge_beta", "b2", "b2k1", "", "iec62196T2", "11", "", "", ""),
 	`update public.charging_points set provider_point_id = '0f8fad5b-d9cb-469f-a165-70867728950e' where point_key in ('a7k1', 'b2k1')`,
+	`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at) values ('charging', 'charge_alpha', 'a1', 'q-park-nordhafen', now())`,
 )
 
 // Along a motorway the charging read takes the four sites nearest each
@@ -73,7 +74,7 @@ func TestChargingCorridorReadsTheNearestSitesOfEachPoint(t *testing.T) {
 			t.Errorf("%s stands in for %v (read %v), want %v", id, got, ok, want)
 		}
 	}
-	if a1 := recs[0]; a1.DistanceM > 1 || len(a1.Points) != 2 {
+	if a1 := recs[0]; a1.DistanceM > 1 || len(a1.Points) != 2 || a1.Slug == nil || *a1.Slug != "q-park-nordhafen" || recs[1].Slug != nil {
 		t.Errorf("a1 %+v", a1)
 	}
 	if r2 := recs[3]; r2.DistanceM < 18 || r2.DistanceM > 21 {

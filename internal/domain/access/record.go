@@ -45,7 +45,10 @@ var Scopes = []Scope{"places", "roads", "energy", "parking", "transit", "accessi
 type UseClass string
 
 // UseClasses lists every use class.
-var UseClasses = []UseClass{"consumer", "non_commercial", "commercial"}
+var UseClasses = []UseClass{"consumer", "non_commercial", UseCommercial}
+
+// UseCommercial is the use of a key whose answers are sold.
+const UseCommercial UseClass = "commercial"
 
 // Tiers lists every priority tier.
 var Tiers = []string{"critical", "standard", "bulk"}

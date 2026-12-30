@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,14 +15,37 @@ import (
 // PublishedPrices are a charge point's prices as they are stored; Fees are its
 // fees by time, each read apart (feeOf).
 type PublishedPrices struct {
-	PerKwh      *float64          `json:"perKwh"`
-	PerMinute   *float64          `json:"perMinute"`
-	PerSession  *float64          `json:"perSession"`
-	TaxIncluded *bool             `json:"taxIncluded"`
-	TaxRate     *float64          `json:"taxRate"`
-	Currency    *string           `json:"currency"`
-	UpdatedAt   *time.Time        `json:"updatedAt"`
-	Fees        []json.RawMessage `json:"fees"`
+	PerKwh      *float64   `json:"perKwh"`
+	PerMinute   *float64   `json:"perMinute"`
+	PerSession  *float64   `json:"perSession"`
+	TaxIncluded *bool      `json:"taxIncluded"`
+	TaxRate     *float64   `json:"taxRate"`
+	Currency    *string    `json:"currency"`
+	UpdatedAt   *time.Time `json:"updatedAt"`
+	Fees        FeeList    `json:"fees"`
+}
+
+// FeeList are a point's fees by time in the publisher's form.
+type FeeList []json.RawMessage
+
+// unreadFee is a fee of no readable form.
+var unreadFee = json.RawMessage(`[]`)
+
+// FeesOf are the fees of a published value: none for null, and for a value that
+// is no list one that cannot be read, never none and never an error: a point
+// does not spoil the read of the others.
+func FeesOf(raw []byte) FeeList {
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) != nil {
+		return FeeList{unreadFee}
+	}
+	return list
+}
+
+// UnmarshalJSON is FeesOf.
+func (l *FeeList) UnmarshalJSON(raw []byte) error {
+	*l = FeesOf(raw)
+	return nil
 }
 
 // Amount is a published price: never converted, with what its source says of
@@ -35,11 +59,45 @@ type Amount struct {
 	TaxRate *float64
 }
 
+// The VAT rates, in percent, a stated rate is taken for. One outside them says
+// nothing that can be reckoned with: a zero is how sources fill a field they do
+// not use.
+const (
+	leastVATPercent = 2
+	mostVATPercent  = 30
+)
+
+// Gross is what is paid for the amount and what is known of the tax in it: the
+// amount itself when its source says that the tax is included, whatever rate
+// stands beside; with the tax of the stated rate added when the source says
+// that it is not. Without such a rate it stays net, and an amount whose source
+// does not say either stays as it is, its tax not stated: a rate alone does not
+// tell.
+func (a Amount) Gross() (float64, PriceBasis) {
+	if a.TaxIncluded == nil {
+		return a.Value, PriceNotStated
+	}
+	if *a.TaxIncluded {
+		return a.Value, PriceGross
+	}
+	if a.TaxRate == nil || !(*a.TaxRate >= leastVATPercent && *a.TaxRate <= mostVATPercent) {
+		return a.Value, PriceNet
+	}
+	return a.Value * (1 + *a.TaxRate/100), PriceGross
+}
+
 // Prices are all prices of one charge point; nil is not published.
 type Prices struct {
 	PerKwh, PerMinute, PerSession *Amount
 	Fees                          []TimeFee
-	UpdatedAt                     *time.Time
+	// FeesUnread is set when a fee above zero could not be read (feeOf).
+	FeesUnread bool
+	UpdatedAt  *time.Time
+}
+
+// negative is whether an amount published is below zero, which nobody pays.
+func (p *Prices) negative() bool {
+	return slices.ContainsFunc([]*Amount{p.PerKwh, p.PerMinute, p.PerSession}, func(a *Amount) bool { return a != nil && a.Value < 0 })
 }
 
 // FeeStart is what the minutes of a fee count from.
@@ -174,9 +232,11 @@ func PricesOf(p *PublishedPrices) *Prices {
 	}
 	out := Prices{PerKwh: of(p.PerKwh), PerMinute: of(p.PerMinute), PerSession: of(p.PerSession), UpdatedAt: p.UpdatedAt}
 	for _, raw := range p.Fees {
-		if f, ok := feeOf(raw, currency); ok {
+		f, ok := feeOf(raw, currency)
+		if ok {
 			out.Fees = append(out.Fees, f)
 		}
+		out.FeesUnread = out.FeesUnread || !ok && !freeOfFee(raw)
 	}
 	if out.PerKwh == nil && out.PerMinute == nil && out.PerSession == nil && out.Fees == nil {
 		return nil
@@ -207,6 +267,14 @@ func feeOf(raw json.RawMessage, currency string) (TimeFee, bool) {
 		}
 	}
 	return f, true
+}
+
+// freeOfFee is whether a fee by time is stated and is none: one of zero.
+func freeOfFee(raw json.RawMessage) bool {
+	var p struct {
+		Value *float64 `json:"value"`
+	}
+	return json.Unmarshal(raw, &p) == nil && p.Value != nil && *p.Value <= 0
 }
 
 // feeStart is what a sentence says the minutes count from; not stated when it
@@ -282,10 +350,10 @@ func percent(rate *float64) *float64 {
 func sixDecimals(v float64) float64 { return math.Round(v*1e6) / 1e6 }
 
 // PlacePrices are the prices of the one point of a place with the lowest price
-// per kWh, taxes in; at one price, of one with a further fee. Where no point
-// has a price per kWh, those of the first that publishes any; nil where none
-// does. differ is whether its points differ in the price per kWh, fees whether
-// they do in what comes beside it.
+// per kWh, taxes in where that can be told (Price.Cheaper); at one price, of
+// one with a further fee. Where no point has a price per kWh, those of the
+// first that publishes any; nil where none does. differ is whether its points
+// differ in the price per kWh, fees whether they do in what comes beside it.
 func (p Place) PlacePrices() (prices *Prices, differ, fees bool) {
 	var best *Price
 	var first *Prices
@@ -304,7 +372,7 @@ func (p Place) PlacePrices() (prices *Prices, differ, fees bool) {
 			}
 			g.Eur = sixDecimals(g.Eur)
 			differ = differ || best != nil && *best != *g
-			if best == nil || g.Eur < best.Eur || g.Eur == best.Eur && pt.FurtherFee && !hasFee(prices) {
+			if g.Cheaper(best) || *g == *best && pt.FurtherFee && !hasFee(prices) {
 				best, prices = g, pt.Prices
 			}
 		}

@@ -206,7 +206,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
-          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "creditPlacement": null
         },
         {
           "family": "roadworks_akd",
@@ -218,7 +219,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://roadworks-akd.example/terms",
-          "sourceUrl": "https://roadworks-akd.example/terms"
+          "sourceUrl": "https://roadworks-akd.example/terms",
+          "creditPlacement": null
         },
         {
           "family": "routing_bab",
@@ -230,7 +232,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://routing-bab.example/terms",
-          "sourceUrl": "https://routing-bab.example/terms"
+          "sourceUrl": "https://routing-bab.example/terms",
+          "creditPlacement": null
         }
       ],
       "notes": {

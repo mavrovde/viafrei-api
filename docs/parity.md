@@ -337,6 +337,23 @@ nothing, so that family contributed nothing and neither side credits it.
   A priority route is the nearest street of its stretch.
 - **Station facilities** name the station only and state no report
   instant per unit, as the platform's facilities check states them.
+- **A town's charging sites and filling stations.** The platform searches around
+  a position alone. With `ags`, `listChargingOptions` and `listFuelOptions` answer
+  a whole Gemeinde: the objects whose published address names it, among the
+  Gemeinden within 20 km of the object, the one of that very name first. An object
+  whose address names none that can be confirmed is in no town, and the answer
+  says when there are any near (`leavesOut`: `no_town_confirmed`). No boundary of
+  a Gemeinde is held, so nothing is placed by its position.
+- **Charging prices in an order.** `sort=price` compares what one charge costs
+  (`charging.compare_*`: 30 kWh by default, VAT and a fee per charge in it) within
+  one class of power. A price that cannot be compared is shown after those that
+  can and says why (`chargePoints[].ranking.reason`): VAT not stated, older than
+  90 days or without a date, a price or fee by time that can fall due while the
+  charge runs, a zero nothing confirms. It is refused for a key of commercial use.
+- **One place, one item.** These lists, and any page asked with `cursor`, are made
+  of the places of the charging site list: a site several records of one source
+  name is one item with the points of all of them, while the list around a
+  position has one item a record.
 - **The road catalogue lists the lasting roads too.** The platform lists a
   federal or Land road only while a situation on it is in force or ended in the
   last seven days. The catalogue kind `roads` also lists every such road whose

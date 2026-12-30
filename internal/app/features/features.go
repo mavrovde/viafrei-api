@@ -147,6 +147,8 @@ type Repositories struct {
 	Rules    Rules
 	Transit  Transit
 	Fuel     Fuel
+	// EnergyIndex is the index of the charging places and filling stations.
+	EnergyIndex EnergyIndex
 	// FuelBoards is the national fuel board's read.
 	FuelBoards  FuelBoards
 	Hydrogen    Hydrogen
@@ -297,6 +299,12 @@ type Settings struct {
 	// GoneAfter is how long what a page slug names must have been closed
 	// for the slug to be gone, not only not found (pages.gone_after).
 	GoneAfter time.Duration
+	// PriceBlock is in how many sites of an order by price, block by block,
+	// those with no free point yield (charging.price_block).
+	PriceBlock int
+	// FuelTownMax is the most filling stations a question about a town reads
+	// (fuel.town_max).
+	FuelTownMax int
 	// CoverageScan is how many sites a parking coverage read takes
 	// (parking.coverage_scan).
 	CoverageScan int
@@ -425,6 +433,8 @@ type Answer[T any] struct {
 	// InRadiusAll is, for a charging answer, how many sites the key may read
 	// within the radius, every filter dropped, whether or not it lists any.
 	InRadiusAll int
+	// Area is, for a charging answer from the index, the whole town or circle.
+	Area *ChargingArea
 }
 
 // ErrGateViolation wraps access.ErrForbiddenItem: storage returned an item
@@ -529,6 +539,9 @@ func (s *Service) Charging(ctx context.Context, key access.Record, q energy.Quer
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
+	if q.Indexed() {
+		return s.chargingIndexed(ctx, key, reg, gate, permitted, partial, q)
+	}
 	a, counted, err := s.chargingCounted(ctx, reg, gate, permitted, partial, q)
 	if err != nil {
 		return a, err
@@ -574,7 +587,7 @@ func (s *Service) chargingCounted(ctx context.Context, reg []access.Terms, gate 
 	if err != nil {
 		return Answer[energy.Site]{}, nil, err
 	}
-	if err := s.endedSources(ctx, sites, now); err != nil {
+	if err := s.endedSources(ctx, sites, now, energy.EndSources); err != nil {
 		return Answer[energy.Site]{}, nil, err
 	}
 	contributed := siteFamilies(sites)
@@ -589,6 +602,15 @@ func (s *Service) chargingCounted(ctx context.Context, reg []access.Terms, gate 
 	if q.Filter.OnlyAvailable {
 		onlyAvailable(&out, q)
 	}
+	if err := s.chargingBeside(ctx, reg, gate, &out, q); err != nil {
+		return Answer[energy.Site]{}, nil, err
+	}
+	return out, counted, nil
+}
+
+// chargingBeside completes the sites out answers: their fees' sentences
+// translated, the EV bays beside them, and which of the sources answered live.
+func (s *Service) chargingBeside(ctx context.Context, reg []access.Terms, gate access.Gate, out *Answer[energy.Site], q energy.Query) error {
 	var fees []freeText
 	for _, site := range out.Items {
 		for _, p := range site.Points {
@@ -597,24 +619,24 @@ func (s *Service) chargingCounted(ctx context.Context, reg []access.Terms, gate 
 	}
 	s.translateTexts(ctx, out.Families, fees)
 	// The EV bays beside the sites answered, credited when one is tallied.
-	bays, err := s.chargingBays(ctx, reg, gate, out.Items, now)
+	bays, err := s.chargingBays(ctx, reg, gate, out.Items, out.At)
 	if err != nil {
-		return Answer[energy.Site]{}, nil, err
+		return err
 	}
 	if len(bays) > 0 {
 		if err := gate.Check(bays); err != nil {
-			return Answer[energy.Site]{}, nil, err
+			return err
 		}
 		credits, err := s.creditsOf(ctx, bays)
 		if err != nil {
-			return Answer[energy.Site]{}, nil, err
+			return err
 		}
 		out.Families = append(out.Families, credits...)
 	}
 	// Live are the families of the reports the answer states, not of the
 	// sites only examined (#305).
-	out.Families = provenance.MarkLive(out.Families, liveStatusFamilies(out.Items, now, StatusLimits(q.Filter.StatusMaxAge, out.Families)))
-	return out, counted, nil
+	out.Families = provenance.MarkLive(out.Families, liveStatusFamilies(out.Items, out.At, StatusLimits(q.Filter.StatusMaxAge, out.Families)))
+	return nil
 }
 
 // liveStatusFamilies are the families of the point reports the sites state

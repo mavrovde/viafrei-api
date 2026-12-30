@@ -1,0 +1,171 @@
+{
+  "title": "A whole town's filling stations, nearest its point first",
+  "request": "/v1/fuel-options?ags=08002003\u0026limit=2",
+  "attribution": "Fuel stations and their prices come from the source families of the energy domain the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "energy"
+    ],
+    "sources": [
+      "tankerkoenig_gamma",
+      "bkg_gvisys"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "name": "Belnan Ditmoau",
+        "brand": "Belnan",
+        "location": {
+          "lat": 49.34276,
+          "lon": 14.024869
+        },
+        "distanceM": 3200,
+        "openingState": "unknown",
+        "openingObservedAt": "2026-03-30T00:00:00Z",
+        "openingHoursAsOf": null,
+        "prices": [
+          {
+            "fuel": "diesel",
+            "priceEur": 1.686,
+            "reportedAt": "2026-03-30T00:00:00Z",
+            "reportedAtLocal": "2026-03-30T02:00:00+02:00",
+            "current": true
+          },
+          {
+            "fuel": "e10",
+            "priceEur": 2.034,
+            "reportedAt": "2026-03-30T00:00:00Z",
+            "reportedAtLocal": "2026-03-30T02:00:00+02:00",
+            "current": true
+          },
+          {
+            "fuel": "e5",
+            "priceEur": 1.662,
+            "reportedAt": "2026-03-30T00:00:00Z",
+            "reportedAtLocal": "2026-03-30T02:00:00+02:00",
+            "current": true
+          }
+        ],
+        "sourceFamily": "tankerkoenig_gamma",
+        "address": {
+          "street": null,
+          "number": null,
+          "postcode": null,
+          "place": "Ditmoau"
+        },
+        "slug": null
+      }
+    ],
+    "osmWithoutPrice": [],
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:57:30Z",
+      "freshness": [
+        {
+          "family": "tankerkoenig_gamma",
+          "dataAsOf": "2026-03-29T23:57:30Z",
+          "ageS": 150,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:57:30Z",
+          "role": "source"
+        },
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null,
+          "role": "reference"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "tankerkoenig_gamma",
+          "domain": "energy",
+          "publisher": "Zausklaum Datenwerk",
+          "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "creditPlacement": null
+        },
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": [
+          "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        ]
+      },
+      "notesByFamily": {
+        "tankerkoenig_gamma": {
+          "condition": [],
+          "purpose": [
+            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+          ]
+        }
+      },
+      "warnings": [],
+      "page": {
+        "limit": 2,
+        "hasMore": false
+      },
+      "query": {
+        "at": {
+          "lat": 49.368698,
+          "lon": 14.00639
+        },
+        "radiusM": 0,
+        "ags": "08002003",
+        "sort": "distance",
+        "matched": 1,
+        "droppedClosed": 0,
+        "droppedUnknown": 0,
+        "droppedNotWholeDay": 0,
+        "areaCoverage": "held",
+        "stationsInRadius": 1,
+        "stationsWithoutCurrentPrice": 0
+      },
+      "town": {
+        "ags": "08002003",
+        "name": "Ditmoau",
+        "location": {
+          "lat": 49.368698,
+          "lon": 14.00639
+        },
+        "stations": 1,
+        "sourceFamilies": [
+          "tankerkoenig_gamma"
+        ],
+        "leavesOut": []
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/fuel-options"
+    }
+  }
+}

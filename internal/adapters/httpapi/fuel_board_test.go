@@ -164,7 +164,7 @@ var boardKeys = map[string]bool{
 	"summary": true, "grades": true, "grade": true, "cheapest": true, "price": true, "stationName": true, "land": true, "slug": true,
 	"median": true, "sampleStations": true, "qualifier": true, "sampleFrom": true, "sampleTo": true, "newestPriceAt": true, "label": true, "unit": true,
 	"credits": true, "family": true, "domain": true, "publisher": true, "text": true, "licence": true, "licenceUrl": true, "shareAlike": true,
-	"shareAlikeOffer": true, "termsUrl": true, "sourceUrl": true,
+	"shareAlikeOffer": true, "termsUrl": true, "sourceUrl": true, "creditPlacement": true,
 	"requestId": true, "generatedAt": true, "language": true, "attribution": true, "attributionUrl": true, "notes": true, "purpose": true,
 }
 

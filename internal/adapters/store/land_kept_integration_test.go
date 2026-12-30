@@ -415,7 +415,7 @@ func lapThenAsk(t *testing.T, land []roads.AreaQuery, others bool) {
 		Scopes: []access.Scope{"roads", "weather", "energy", "parking", "transit", "accessibility"}, Sources: every}}
 	cfg := config.Defaults()
 	svc := features.New(features.Repositories{Register: st, Roads: st, Weather: st, National: st, Affected: st, Rules: st, Transit: st,
-		Fuel: st, Charging: st, Parking: st, Places: st, Coverage: st, States: st, Motorways: st, Pages: st, Catalogue: st}, wire.FeatureSettings(cfg), time.Now)
+		Fuel: st, Charging: st, Parking: st, Places: st, Coverage: st, States: st, Motorways: st, Pages: st, EnergyIndex: st, Catalogue: st}, wire.FeatureSettings(cfg), time.Now)
 	set := warmup.Settings{KeyID: "site", Deadline: 2 * time.Minute, Land: land, FuelWindow: cfg.Fuel.PriceFresh, AffectedLimit: 10, MotorwaysLimit: roads.CatalogueDefaultLimit}
 	var site warmup.Site = svc
 	if !others {

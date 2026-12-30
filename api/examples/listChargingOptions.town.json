@@ -1,0 +1,439 @@
+{
+  "title": "A whole town's charging sites, the cheapest slow charging first",
+  "request": "/v1/charging-options?ags=08002003\u0026sort=price\u0026power_class=ac\u0026limit=2",
+  "attribution": "Charging sites and the availability of their charge points come from the source families of the energy domain the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "energy"
+    ],
+    "sources": [
+      "charge_alpha",
+      "chargepool_gamma",
+      "bkg_gvisys"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": [
+      {
+        "id": "charge_alpha:cs-08-0023",
+        "name": "Ditmoau Laden",
+        "operator": "Febück Strom",
+        "operatorKey": "febück",
+        "location": {
+          "lat": 49.367307,
+          "lon": 14.032245
+        },
+        "distanceM": 1884,
+        "access": "public",
+        "summary": {
+          "chargePoints": 2,
+          "availableNow": 0,
+          "maxPowerKw": 22
+        },
+        "chargePoints": [
+          {
+            "id": "DE*SYN*E000230",
+            "current": "ac",
+            "maxPowerKw": 22,
+            "availability": null,
+            "connectors": [],
+            "terms": {
+              "open247": null,
+              "card": null,
+              "free": false,
+              "public": null
+            },
+            "furtherFee": false,
+            "prices": {
+              "perKwh": {
+                "amount": 0.55,
+                "currency": "EUR",
+                "tax": "included",
+                "taxRate": null
+              },
+              "perMinute": null,
+              "perSession": null,
+              "timeFees": [],
+              "updatedAt": "2026-03-27T00:00:00Z"
+            },
+            "ranking": {
+              "powerClass": "ac",
+              "ranked": true,
+              "reason": null,
+              "perKwh": 0.55,
+              "vatAddedByUs": false
+            }
+          },
+          {
+            "id": "DE*SYN*E000231",
+            "current": "ac",
+            "maxPowerKw": 22,
+            "availability": {
+              "state": "occupied",
+              "observedAt": "2026-03-29T23:42:06Z",
+              "received": true
+            },
+            "connectors": [],
+            "terms": {
+              "open247": null,
+              "card": null,
+              "free": false,
+              "public": null
+            },
+            "furtherFee": false,
+            "prices": {
+              "perKwh": {
+                "amount": 0.55,
+                "currency": "EUR",
+                "tax": "included",
+                "taxRate": null
+              },
+              "perMinute": null,
+              "perSession": null,
+              "timeFees": [],
+              "updatedAt": "2026-03-27T00:00:00Z"
+            },
+            "ranking": {
+              "powerClass": "ac",
+              "ranked": true,
+              "reason": null,
+              "perKwh": 0.55,
+              "vatAddedByUs": false
+            }
+          }
+        ],
+        "sourceFamily": "charge_alpha",
+        "alsoFamilies": [],
+        "slug": null,
+        "address": {
+          "street": null,
+          "number": null,
+          "postcode": null,
+          "city": "Ditmoau"
+        },
+        "sourceEnded": null,
+        "bay": null,
+        "sourceVersion": null,
+        "fromRegister": false,
+        "bestPrice": {
+          "chargePointId": "DE*SYN*E000230",
+          "powerClass": "ac",
+          "perKwh": 0.55,
+          "published": {
+            "amount": 0.55,
+            "currency": "EUR",
+            "tax": "included",
+            "taxRate": null
+          },
+          "vatAddedByUs": false,
+          "updatedAt": "2026-03-27T00:00:00Z"
+        },
+        "terms": {
+          "open247": null,
+          "card": null,
+          "free": false,
+          "public": null
+        }
+      },
+      {
+        "id": "chargepool_gamma:cs-08-0021",
+        "name": "Ditmoau Laden",
+        "operator": "Graurdaung Strom",
+        "operatorKey": "graurdaung",
+        "location": {
+          "lat": 49.384693,
+          "lon": 14.013643
+        },
+        "distanceM": 1855,
+        "access": "public",
+        "summary": {
+          "chargePoints": 2,
+          "availableNow": 0,
+          "maxPowerKw": 22
+        },
+        "chargePoints": [
+          {
+            "id": "DE*SYN*E000210",
+            "current": "ac",
+            "maxPowerKw": 22,
+            "availability": {
+              "state": "stale",
+              "observedAt": "2026-03-29T12:46:42Z",
+              "received": true
+            },
+            "connectors": [],
+            "terms": {
+              "open247": null,
+              "card": null,
+              "free": false,
+              "public": null
+            },
+            "furtherFee": false,
+            "prices": {
+              "perKwh": {
+                "amount": 0.49,
+                "currency": "EUR",
+                "tax": "excluded",
+                "taxRate": null
+              },
+              "perMinute": null,
+              "perSession": null,
+              "timeFees": [],
+              "updatedAt": "2026-03-27T00:00:00Z"
+            },
+            "ranking": {
+              "powerClass": "ac",
+              "ranked": true,
+              "reason": null,
+              "perKwh": 0.5831,
+              "vatAddedByUs": true
+            }
+          },
+          {
+            "id": "DE*SYN*E000211",
+            "current": "ac",
+            "maxPowerKw": 22,
+            "availability": {
+              "state": "out_of_order",
+              "observedAt": "2026-03-29T23:57:30Z",
+              "received": true
+            },
+            "connectors": [],
+            "terms": {
+              "open247": null,
+              "card": null,
+              "free": false,
+              "public": null
+            },
+            "furtherFee": false,
+            "prices": {
+              "perKwh": {
+                "amount": 0.49,
+                "currency": "EUR",
+                "tax": "excluded",
+                "taxRate": null
+              },
+              "perMinute": null,
+              "perSession": null,
+              "timeFees": [],
+              "updatedAt": "2026-03-27T00:00:00Z"
+            },
+            "ranking": {
+              "powerClass": "ac",
+              "ranked": true,
+              "reason": null,
+              "perKwh": 0.5831,
+              "vatAddedByUs": true
+            }
+          }
+        ],
+        "sourceFamily": "chargepool_gamma",
+        "alsoFamilies": [],
+        "slug": null,
+        "address": {
+          "street": null,
+          "number": null,
+          "postcode": null,
+          "city": "Ditmoau"
+        },
+        "sourceEnded": null,
+        "bay": null,
+        "sourceVersion": null,
+        "fromRegister": false,
+        "bestPrice": {
+          "chargePointId": "DE*SYN*E000210",
+          "powerClass": "ac",
+          "perKwh": 0.5831,
+          "published": {
+            "amount": 0.49,
+            "currency": "EUR",
+            "tax": "excluded",
+            "taxRate": null
+          },
+          "vatAddedByUs": true,
+          "updatedAt": "2026-03-27T00:00:00Z"
+        },
+        "terms": {
+          "open247": null,
+          "card": null,
+          "free": false,
+          "public": null
+        }
+      }
+    ],
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:55:00Z",
+      "freshness": [
+        {
+          "family": "charge_alpha",
+          "dataAsOf": "2026-03-29T23:55:00Z",
+          "ageS": 300,
+          "staleAfterS": 1800,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:55:00Z",
+          "role": "source"
+        },
+        {
+          "family": "chargepool_gamma",
+          "dataAsOf": "2026-03-29T23:55:00Z",
+          "ageS": 300,
+          "staleAfterS": 1800,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:55:00Z",
+          "role": "source"
+        },
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null,
+          "role": "reference"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "charge_alpha",
+          "domain": "energy",
+          "publisher": "Kleber Datenwerk",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/charge_alpha",
+          "sourceUrl": "https://alpha.example/terms/charge_alpha",
+          "creditPlacement": null
+        },
+        {
+          "family": "chargepool_gamma",
+          "domain": "energy",
+          "publisher": "Longkein Datenwerk",
+          "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gamma.example/terms/chargepool_gamma",
+          "sourceUrl": "https://gamma.example/terms/chargepool_gamma",
+          "creditPlacement": null
+        },
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": [
+          "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        ]
+      },
+      "notesByFamily": {
+        "chargepool_gamma": {
+          "condition": [],
+          "purpose": [
+            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+          ]
+        }
+      },
+      "warnings": [
+        {
+          "code": "withheld",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ],
+      "page": {
+        "limit": 2,
+        "hasMore": false,
+        "nextCursor": null,
+        "total": 2
+      },
+      "query": {
+        "at": {
+          "lat": 49.368698,
+          "lon": 14.00639
+        },
+        "radiusM": 0,
+        "ags": "08002003",
+        "sort": "price",
+        "powerClass": "ac",
+        "minKw": 0,
+        "onlyAvailable": false,
+        "access": "public"
+      },
+      "area": {
+        "town": {
+          "ags": "08002003",
+          "name": "Ditmoau",
+          "location": {
+            "lat": 49.368698,
+            "lon": 14.00639
+          }
+        },
+        "matched": 2,
+        "sites": 2,
+        "points": 4,
+        "maxPowerKw": 22,
+        "openAroundTheClock": 0,
+        "sourceFamilies": [
+          "charge_alpha",
+          "chargepool_gamma"
+        ],
+        "leavesOut": [],
+        "prices": [
+          {
+            "powerClass": "ac",
+            "points": 4,
+            "priced": 4,
+            "ranked": 4,
+            "lowest": {
+              "perKwh": 0.55,
+              "vatAddedByUs": false,
+              "updatedAt": "2026-03-27T00:00:00Z",
+              "sourceFamily": "charge_alpha"
+            }
+          },
+          {
+            "powerClass": "dc_below_150",
+            "points": 0,
+            "priced": 0,
+            "ranked": 0,
+            "lowest": null
+          },
+          {
+            "powerClass": "from_150",
+            "points": 0,
+            "priced": 0,
+            "ranked": 0,
+            "lowest": null
+          }
+        ],
+        "comparison": {
+          "kwh": 30,
+          "vatPercent": 19,
+          "maxAgeDays": 90,
+          "adHoc": true
+        }
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/charging-options"
+    }
+  }
+}

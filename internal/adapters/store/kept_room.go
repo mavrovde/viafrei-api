@@ -107,6 +107,15 @@ func (s *keptShare) grow(delta int64) bool {
 	return s.bytes > s.reservedBytes && r.overBytes > r.sharedBytes
 }
 
+// most is how many bytes s could hold if it held nothing now: its reserve and
+// what the other shares leave of the shared rest of the room.
+func (s *keptShare) most() int64 {
+	r := s.room
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return s.reservedBytes + r.sharedBytes - (r.overBytes - max(0, s.bytes-s.reservedBytes))
+}
+
 // release gives back one entry of size bytes.
 func (s *keptShare) release(size int64) {
 	r := s.room
@@ -137,8 +146,10 @@ func (s *keptShare) held() (int, int64) {
 // ago (none with a read in flight); when it has none to drop, the
 // question is read on its request, as one asked of no keeper, and is not
 // kept. An answer that takes the keeper past its share drops its other
-// entries asked longest ago until it fits, or else is not kept itself.
-// Each drop is logged. A no-op without WithKeeper.
+// entries asked longest ago until it fits, or else is not kept: the answer
+// before it goes on, and the next is read once it is due again (fitLocked).
+// Each drop is logged. A no-op without WithKeeper. The energy index has a room
+// of its own (WithIndexKeeper).
 func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int) *Store {
 	if s.landKept == nil {
 		return s
@@ -154,11 +165,33 @@ func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int
 	return s
 }
 
-// roomed is a keeper that holds its entries within a share of a room.
-type roomed interface{ setRoom(share *keptShare) }
+// WithKeptRetry makes every keeper wait after a read that failed, before it reads
+// again: first after one failure, twice as long after each further one, up to
+// most (db.kept_retry_max) and never more than half of the keeper's own cadence.
+// Call it after every keeper is on. A no-op without WithKeeper.
+func (s *Store) WithKeptRetry(first, most time.Duration) *Store {
+	if s.landKept == nil {
+		return s
+	}
+	for _, k := range s.keepers() {
+		k.setRetry(first, most)
+	}
+	if s.indexKept != nil {
+		s.indexKept.setRetry(first, most)
+	}
+	return s
+}
+
+// roomed is a keeper that holds its entries within a share of a room, and waits
+// after a read that failed.
+type roomed interface {
+	setRoom(share *keptShare)
+	setRetry(first, most time.Duration)
+}
 
 // keepers are the store's keepers that are on (WithKeeper, and
-// WithMotorwayKeeper when it is), each once: the one list the room is
+// WithMotorwayKeeper when it is), each once, but the energy index's, whose room
+// is its own (WithIndexKeeper): the one list the room is
 // shared over, so the shares' count is never stated twice. A test reads
 // every kept field of Store against it. WithKeeper is on.
 func (s *Store) keepers() []roomed {
@@ -195,25 +228,39 @@ func (k *kept[V]) admitLocked(key string, now time.Time) bool {
 	return false
 }
 
-// resizeLocked counts size bytes for e's answer, and when the keeper is
-// past its share drops its other entries asked longest ago until it is
-// not, or else e itself. k.mu is held.
-func (k *kept[V]) resizeLocked(e *keptEntry[V], size int64) {
+// fitLocked counts size bytes for e's next answer in place of its last one's,
+// and when the keeper is past its share drops its other entries asked longest
+// ago until it is not. False when the answer does not fit even so: the bytes of
+// the last one stay counted, and the caller keeps that. An answer the share could
+// not hold even alone, beside what the other keepers hold, drops no other entry.
+// k.mu is held.
+func (k *kept[V]) fitLocked(e *keptEntry[V], size int64) bool {
 	share := e.room
 	if share == nil {
-		return
+		return true
 	}
-	over := share.grow(size - e.size)
-	e.size = size
 	now := k.now()
-	for over && k.evictLocked(e, now) {
-		over = share.grow(0)
+	fits := size <= share.most()
+	if fits {
+		over := share.grow(size - e.size)
+		for over && k.evictLocked(e, now) {
+			over = share.grow(0)
+		}
+		if fits = !over; over {
+			share.grow(e.size - size)
+		}
 	}
-	if over {
-		k.dropLocked(e.key, e)
-		entries, bytes := share.room.held()
-		k.log.Warn("kept: answer too large for the room", "read", k.name, "key", e.key, "bytes", size, "room_entries", entries, "room_bytes", bytes)
+	if fits {
+		e.size = size
+		return true
 	}
+	entries, bytes := share.room.held()
+	served := -1.0
+	if e.has {
+		served = now.Sub(e.at).Seconds()
+	}
+	k.log.Error("kept: answer too large for the room", "read", k.name, "key", e.key, "bytes", size, "room_entries", entries, "room_bytes", bytes, "served_age_s", served)
+	return false
 }
 
 // evictLocked drops the keeper's entry asked longest ago, other than

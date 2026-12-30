@@ -35,6 +35,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/fixtures"
@@ -110,8 +111,46 @@ func loadFixtures(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	if err := plantTowns(ctx, conn); err != nil {
+		return err
+	}
 	_, err = conn.Exec(ctx, "analyze") //nolint:misspell // the SQL keyword
 	return err
+}
+
+// plantTowns gives every charging site and filling station the address of the
+// Gemeinde nearest to it, every point a price and every open site its place in
+// the charging site list: what the questions about a whole town are chosen by,
+// and the fixtures do not hold.
+func plantTowns(ctx context.Context, conn *pgx.Conn) error {
+	nearest := `(select g.name from public.gazetteer_places g where g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.closed_at is null and g.admin_code ~ '^[0-9]{8}$'
+ and st_dwithin(g.geom, s.geom, 20000) order by g.geom <-> s.geom limit 1)`
+	for _, q := range []string{
+		`update public.charging_sites s set city = ` + nearest,
+		`update public.fuel_stations s set city = ` + nearest,
+		`update public.charging_points set price_per_kwh = 0.40 + (hashtext(point_key) & 15) * 0.02, price_tax_included = true, price_currency = 'EUR', price_last_updated = '` + fixtures.ReferenceInstant.Format(time.RFC3339) + `'`,
+		`insert into public.energy_page_key_heads (kind, generation, total, feed_counts, content_md5, built_at, checked_at, build_ms) values ('charging', 1, 1, '{}', 'x', now(), now(), 0)`,
+		`insert into public.energy_page_keys (kind, generation, ord, source_feed, item_id, slug, day)
+ select 'charging', 1, row_number() over (order by source_feed, site_id), source_feed, site_id, 'ort-' || row_number() over (order by source_feed, site_id), '2026-03-29' from public.charging_sites where deleted_at is null`,
+	} {
+		if _, err := conn.Exec(ctx, q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// heldIndex is the store with the energy index read once and held, as the
+// service's keeper holds it: no request reads it. It is read on a store of its
+// own, whose statements are no request's.
+type heldIndex struct {
+	*store.Store
+	x  *energy.Index
+	at time.Time
+}
+
+func (h heldIndex) EnergyIndex(context.Context) (*energy.Index, time.Time, error) {
+	return h.x, h.at, nil
 }
 
 // partitions names every partition of a partitioned relation the contract's
@@ -234,6 +273,7 @@ type rig struct {
 	// stats are the plan statistics, sampled twice before any request.
 	stats   *opsstats.Keeper
 	now     time.Time
+	index   heldIndex
 	targets map[string][]string
 }
 
@@ -314,6 +354,28 @@ func open(t *testing.T) *rig {
 		}
 	}
 	near("fuel_station", "/v1/fuel-options")
+	// The towns with the most charging sites, whole: by distance, by price and
+	// by pages, and their filling stations; and the large sites of the list.
+	off, err := store.Open(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(off.Close)
+	r.index = heldIndex{Store: r.st}
+	if r.index.x, r.index.at, err = off.EnergyIndex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	towns, err := pgx.CollectRows(must(conn.Query(ctx, `select g.admin_code from public.charging_sites s join public.gazetteer_places g on g.name = s.city
+ where g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.closed_at is null and g.admin_code ~ '^[0-9]{8}$' and s.deleted_at is null
+ group by 1 order by count(*) desc, 1 limit 8`)), pgx.RowTo[string])
+	if err != nil || len(towns) == 0 {
+		t.Fatalf("no town to ask: %v", err)
+	}
+	// Among the first, so that a run of few samples asks them too.
+	for _, ags := range towns {
+		r.targets["/v1/charging-options"] = slices.Insert(r.targets["/v1/charging-options"], 2, "/v1/charging-options?limit=50&ags="+ags, "/v1/charging-options?sort=price&power_class=ac&ags="+ags, "/v1/charging-options?sort=power&cursor=0&ags="+ags)
+		r.targets["/v1/fuel-options"] = slices.Insert(r.targets["/v1/fuel-options"], 2, "/v1/fuel-options?limit=10&ags="+ags)
+	}
 	near("hydrogen_station", "/v1/hydrogen-options")
 	near("stop_place", "/v1/nearby")
 	// Every third question around a place asks for the motorways nearest
@@ -602,7 +664,7 @@ on conflict (cid, tabcd, lcd) do update set road_number = excluded.road_number`)
 	r.targets["road-situations"] = []string{"/v1/roads/B1/situations", "/v1/roads/B27/situations?limit=200", "/v1/roads/L249/situations?state=05", "/v1/roads/S84/situations?state=14"}
 	r.targets["road-facts"] = []string{"/v1/roads/B9700/facts", "/v1/roads/B9701/facts", "/v1/roads/B9702/facts"}
 	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station", "/v1/germany/now?needs=reports", "/v1/germany/now?needs=jams"}
-	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100"}
+	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100", "/v1/catalogue/charging?min_kw=150&min_points=8"}
 	r.refreshes(ctx, t, conn)
 	r.statements(ctx, t, conn)
 	return r
@@ -713,7 +775,7 @@ func (r *rig) handler(t *testing.T, cached bool) http.Handler {
 		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now, SpotGuard: unlogged,
 		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged),
 		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st, Statements: r.stats,
-		Features: features.New(features.Repositories{Register: r.st, CityTraffic: r.st, RoadContext: r.st, Coaches: r.st, Charging: r.st, ChargingPlaces: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, FuelBoards: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st, Motorways: r.st, MapLayers: r.st, Spots: r.st, Translations: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
+		Features: features.New(features.Repositories{Register: r.st, CityTraffic: r.st, RoadContext: r.st, Coaches: r.st, Charging: r.st, ChargingPlaces: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, FuelBoards: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, EnergyIndex: r.index, Now: r.st, Motorways: r.st, MapLayers: r.st, Spots: r.st, Translations: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
 	}
 	h, err := httpapi.NewHandler(deps)
 	if err != nil {
@@ -938,7 +1000,8 @@ func call(h http.Handler, target, ifNoneMatch string) (int, string, time.Duratio
 // request is the request of target: a GET of the path, or an ask written
 // "POST <path> <body>". A refresh is asked and read, and a fuel station's
 // page the site's fuel board and national figure read, a motorway's fuel options (the site's alone) and plans (their sources serve no business use,
-// so the commercial benchmark key is refused them), with the own key;
+// so the commercial benchmark key is refused them) and charging prices in an
+// order (for consumer answers alone), with the own key;
 // everything else with the benchmark key.
 func request(ctx context.Context, target string) *http.Request {
 	if rest, ok := strings.CutPrefix(target, http.MethodPost+" "); ok {
@@ -950,7 +1013,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || target == "/v1/fuel/board" || target == "/v1/fuel/national" || strings.HasPrefix(target, "/v1/motorways/") && (strings.HasSuffix(target, "/plans") || strings.HasSuffix(target, "/fuel-options")) {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || strings.Contains(target, "sort=price") || target == "/v1/fuel/board" || target == "/v1/fuel/national" || strings.HasPrefix(target, "/v1/motorways/") && (strings.HasSuffix(target, "/plans") || strings.HasSuffix(target, "/fuel-options")) {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

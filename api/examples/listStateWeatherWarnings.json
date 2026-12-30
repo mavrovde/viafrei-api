@@ -60,7 +60,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://eta.example/terms/dwd_eta",
-          "sourceUrl": "https://eta.example/terms/dwd_eta"
+          "sourceUrl": "https://eta.example/terms/dwd_eta",
+          "creditPlacement": null
         }
       ],
       "notes": {

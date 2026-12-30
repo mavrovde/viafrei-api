@@ -2,6 +2,7 @@ package energy
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"testing"
 	"time"
@@ -133,6 +134,70 @@ func TestAPlacesPricesAreOfOnePoint(t *testing.T) {
 		}
 		if got != want || differ != c.differ || fees != c.fees {
 			t.Errorf("%s: %+v, price differs %v, fees differ %v", name, got, differ, fees)
+		}
+	}
+}
+
+// What an amount says of its tax is what its source says, however it writes the
+// rate: an amount is gross only when its tax is included or can be added, net
+// only when the source says that the tax is not in it, and else not stated.
+func TestTheTaxOfAPriceIsWhatItsSourceSays(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	const kwh = 0.5
+	// Every way a rate is written, with the percent it stands for; 0 for one
+	// that says nothing.
+	rates := map[string]struct {
+		rate    *float64
+		percent float64
+	}{
+		"absent": {nil, 0}, "zero": {fp(0), 0}, "negative": {fp(-19), 0}, "not a number": {fp(math.NaN()), 0},
+		"percent": {fp(19), 19}, "reduced, percent": {fp(7), 7}, "fraction": {fp(0.19), 19}, "reduced, fraction": {fp(0.07), 7},
+		"a fraction from a binary number": {fp(0.18999999761581421), 19}, "least": {fp(2), 2}, "most": {fp(30), 30},
+		"a factor": {fp(1.19), 0}, "below the least": {fp(1.99), 0}, "above the most": {fp(30.01), 0}, "per mille": {fp(190), 0},
+	}
+	for name, r := range rates {
+		for said, included := range map[string]*bool{"included": bp(true), "excluded": bp(false), "not said": nil} {
+			want := Price{Eur: kwh, Basis: PriceNotStated}
+			switch {
+			case said == "included":
+				want.Basis = PriceGross // whatever rate stands beside it
+			case said == "excluded" && r.percent > 0:
+				want = Price{Eur: kwh * (1 + r.percent/100), Basis: PriceGross}
+			case said == "excluded":
+				want.Basis = PriceNet
+			}
+			got := grossPrice(PlacePoint{PricePerKwh: fp(kwh), PriceTaxIncluded: included, PriceTaxRate: r.rate})
+			if got.Basis != want.Basis || math.Abs(got.Eur-want.Eur) > 1e-6 {
+				t.Errorf("tax %s, rate %s: %+v, want %+v", said, name, *got, want)
+			}
+		}
+	}
+}
+
+// The lowest price is one that can be compared: a gross price stands before a
+// net one that looks lower, and both before one whose tax is not stated.
+func TestPricesOfTwoKindsAreNotCompared(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	order := []Price{{0.59, PriceGross}, {0.79, PriceGross}, {0.4, PriceNet}, {0.5, PriceNet}, {0.1, PriceNotStated}, {0.2, PriceNotStated}}
+	for i, a := range order {
+		if !a.Cheaper(nil) {
+			t.Errorf("%+v is not taken when there is no other", a)
+		}
+		for k := range order {
+			if got := a.Cheaper(&order[k]); got != (i < k) {
+				t.Errorf("%+v before %+v: %v", a, order[k], got)
+			}
+		}
+	}
+	net := PlacePoint{PricePerKwh: fp(0.55), PriceTaxIncluded: bp(false), Prices: PricesOf(&PublishedPrices{PerKwh: fp(0.55), TaxIncluded: bp(false)})}
+	gross := PlacePoint{PricePerKwh: fp(0.59), PriceTaxIncluded: bp(true), Prices: PricesOf(&PublishedPrices{PerKwh: fp(0.59), TaxIncluded: bp(true)})}
+	for _, pts := range [][]PlacePoint{{net, gross}, {gross, net}} {
+		p := Place{Members: []Judged{{Record: PlaceRecord{Points: pts}}}}
+		if got, differ, _ := p.PlacePrices(); got != gross.Prices || !differ {
+			t.Errorf("the place's prices: %+v, differ %v", got, differ)
+		}
+		if j := Judge([]PlaceRecord{{Points: pts}}, SourceRegister{}, nil, judgeNow, German)[0]; *j.Price != (Price{0.59, PriceGross}) {
+			t.Errorf("the record's price: %+v", *j.Price)
 		}
 	}
 }

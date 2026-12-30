@@ -1,0 +1,131 @@
+{
+  "title": "The charging sites with a point of at least 11 kW or with eight points",
+  "request": "/v1/catalogue/charging?min_kw=11\u0026min_points=8\u0026limit=3",
+  "attribution": "Each entry is a page the key's families answer; every family the list is read from is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "energy",
+      "site"
+    ],
+    "sources": [
+      "charge_alpha",
+      "chargepool_gamma"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "kind": "charging",
+      "total": 2,
+      "items": [
+        {
+          "slug": "beispiel-ditmoau-21",
+          "lastModified": "2026-03-27T00:00:00Z",
+          "name": null,
+          "town": null,
+          "category": null,
+          "land": null,
+          "municipalityCode": null,
+          "sourceFamily": null,
+          "odblDatabases": []
+        },
+        {
+          "slug": "beispiel-ditmoau-23",
+          "lastModified": "2026-03-27T00:00:00Z",
+          "name": null,
+          "town": null,
+          "category": null,
+          "land": null,
+          "municipalityCode": null,
+          "sourceFamily": null,
+          "odblDatabases": []
+        }
+      ],
+      "odblOffer": null
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:55:00Z",
+      "freshness": [
+        {
+          "family": "charge_alpha",
+          "dataAsOf": "2026-03-29T23:55:00Z",
+          "ageS": 300,
+          "staleAfterS": 1800,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:55:00Z",
+          "role": "source"
+        },
+        {
+          "family": "chargepool_gamma",
+          "dataAsOf": "2026-03-29T23:55:00Z",
+          "ageS": 300,
+          "staleAfterS": 1800,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:55:00Z",
+          "role": "source"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "charge_alpha",
+          "domain": "energy",
+          "publisher": "Kleber Datenwerk",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/charge_alpha",
+          "sourceUrl": "https://alpha.example/terms/charge_alpha",
+          "creditPlacement": null
+        },
+        {
+          "family": "chargepool_gamma",
+          "domain": "energy",
+          "publisher": "Longkein Datenwerk",
+          "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gamma.example/terms/chargepool_gamma",
+          "sourceUrl": "https://gamma.example/terms/chargepool_gamma",
+          "creditPlacement": null
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": [
+          "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+        ]
+      },
+      "notesByFamily": {
+        "chargepool_gamma": {
+          "condition": [],
+          "purpose": [
+            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+          ]
+        }
+      },
+      "warnings": [
+        {
+          "code": "withheld",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ],
+      "page": {
+        "limit": 3,
+        "hasMore": false,
+        "nextCursor": null
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/catalogue/charging"
+    }
+  }
+}

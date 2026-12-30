@@ -195,7 +195,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
-          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "creditPlacement": null
         },
         {
           "family": "geonames",
@@ -207,7 +208,8 @@
           "shareAlike": false,
           "shareAlikeOffer": null,
           "termsUrl": "https://download.geonames.org/export/dump/",
-          "sourceUrl": "https://download.geonames.org/export/dump/"
+          "sourceUrl": "https://download.geonames.org/export/dump/",
+          "creditPlacement": null
         },
         {
           "family": "osm",
@@ -219,7 +221,8 @@
           "shareAlike": true,
           "shareAlikeOffer": "https://viafrei.de/impressum",
           "termsUrl": "https://www.openstreetmap.org/copyright",
-          "sourceUrl": "https://www.openstreetmap.org/copyright"
+          "sourceUrl": "https://www.openstreetmap.org/copyright",
+          "creditPlacement": null
         }
       ],
       "notes": {

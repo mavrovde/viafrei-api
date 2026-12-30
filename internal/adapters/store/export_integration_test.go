@@ -1064,12 +1064,25 @@ func init() {
 // outlast waits for the end of ctx when s is the statement held, and says
 // whether it was.
 func outlast(ctx context.Context, s stmt) bool {
+	if f := toldRuns.Load(); f != nil {
+		(*f)(s.Name)
+	}
 	name := outlasted.Load()
 	if name == nil || *name != s.Name {
 		return false
 	}
 	<-ctx.Done()
 	return true
+}
+
+// toldRuns is told the name of each statement run; nil for none.
+var toldRuns atomic.Pointer[func(string)]
+
+// TellRuns tells f the name of every statement run, until the function it
+// returns is called.
+func TellRuns(f func(name string)) func() {
+	toldRuns.Store(&f)
+	return func() { toldRuns.Store(nil) }
 }
 
 // OutlastAt holds every run of the named statement until its read's time is

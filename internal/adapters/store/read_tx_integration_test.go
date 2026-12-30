@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -124,14 +125,16 @@ func TestAReadThatCannotBeginFails(t *testing.T) {
 				return br.Close()
 			},
 		} {
-			b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, nil, nil)
-			err := st.WithBreaker(b).Read(bounded(t), func(ctx context.Context, tx pgx.Tx) error {
-				_ = tx.Conn().Close(ctx)
-				return ask(ctx, tx)
+			t.Run(mode+", "+name, func(t *testing.T) {
+				b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, nil, nil)
+				err := st.WithBreaker(b).Read(bounded(t), func(ctx context.Context, tx pgx.Tx) error {
+					_ = tx.Conn().Close(ctx)
+					return ask(ctx, tx)
+				})
+				if !errors.Is(err, store.ErrUnavailable) || b.State() != breaker.Open {
+					t.Errorf("%s: %s over a lost connection: %v, breaker %v", mode, name, err, b.State())
+				}
 			})
-			if !errors.Is(err, store.ErrUnavailable) || b.State() != breaker.Open {
-				t.Errorf("%s: %s over a lost connection: %v, breaker %v", mode, name, err, b.State())
-			}
 		}
 	}
 }
@@ -172,6 +175,7 @@ func TestStatementsSentTogetherAnswerInTheirOrder(t *testing.T) {
 // check of the connection's plans when it is due, or the slot of the shared
 // budget. The read says which statement was cut.
 func TestASilentStorageCountsUnlessItAnswersOthers(t *testing.T) {
+	const silent = 200 * time.Millisecond // the time of the read of a silent storage
 	for name, c := range map[string]struct {
 		env []string
 		cut string
@@ -182,58 +186,61 @@ func TestASilentStorageCountsUnlessItAnswersOthers(t *testing.T) {
 		"a slot and a due check": {[]string{"VFAPI_DB_SHARED_BUDGET_SLOTS=4", "VFAPI_DB_PLAN_HISTORY_CHECK=1ms"}, ""},
 	} {
 		for _, others := range []bool{false, true} {
-			st, p, _ := slowStore(t, bounded(t), c.env...)
-			// Twice: the first read on a connection books its check of plans.
-			for range 2 {
-				if err := st.Read(bounded(t), selectOne); err != nil {
-					t.Fatal(err)
+			t.Run(fmt.Sprintf("%s, others answered %v", name, others), func(t *testing.T) {
+				st, p, _ := slowStore(t, bounded(t), c.env...)
+				// Twice: the first read on a connection books its check of plans.
+				for range 2 {
+					if err := st.Read(bounded(t), selectOne); err != nil {
+						t.Fatal(err)
+					}
+					time.Sleep(2 * time.Millisecond)
 				}
-				time.Sleep(2 * time.Millisecond)
-			}
-			// One failure before: a success would set the count back.
-			b := breaker.New(breaker.Settings{FailureThreshold: 2, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, nil, nil)
-			before, err := b.Allow()
-			if err != nil {
-				t.Fatal(err)
-			}
-			before.Done(breaker.Failure)
-			st.WithBreaker(b)
-			ctx, cancel := context.WithTimeout(admission.WithTally(bounded(t)), 300*time.Millisecond)
-			p.delay.Store(int64(time.Second))
-			if others {
-				time.AfterFunc(100*time.Millisecond, st.Heard)
-			}
-			err = st.Read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-				return store.RunAll(ctx, tx, false, func(_ int, rows pgx.Rows) error { rows.Close(); return rows.Err() }, "api_family_rulings", "api_register_probe")
-			})
-			cancel()
-			if !errors.Is(err, store.ErrDeadlineExhausted) {
-				t.Fatalf("%s: a read of a silent storage: %v", name, err)
-			}
-			if cut := admission.TallyOf(ctx).Cut(); cut != c.cut {
-				t.Errorf("%s: the deadline is said to cut %q, want %q", name, cut, c.cut)
-			}
-			// The outcome is reported on the read's goroutine, a moment after.
-			for until := time.Now().Add(time.Second); b.State() != breaker.Open && time.Now().Before(until); {
-				time.Sleep(5 * time.Millisecond)
-			}
-			want := breaker.Open
-			if others {
-				want = breaker.Closed
-			}
-			if b.State() != want {
-				t.Errorf("%s: storage answers others %v: breaker %v, want %v", name, others, b.State(), want)
-			}
-			// Ignored, not a success: one more failure still opens it.
-			if others {
-				after, err := b.Allow()
+				// One failure before: a success would set the count back.
+				b := breaker.New(breaker.Settings{FailureThreshold: 2, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, nil, nil)
+				before, err := b.Allow()
 				if err != nil {
 					t.Fatal(err)
 				}
-				if after.Done(breaker.Failure); b.State() != breaker.Open {
-					t.Errorf("%s: a silence that says nothing set the failures back", name)
+				before.Done(breaker.Failure)
+				st.WithBreaker(b)
+				ctx, cancel := context.WithTimeout(admission.WithTally(bounded(t)), silent)
+				p.delay.Store(int64(2 * silent))
+				if others {
+					time.AfterFunc(silent/3, st.Heard)
 				}
-			}
+				err = st.Read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+					return store.RunAll(ctx, tx, false, func(_ int, rows pgx.Rows) error { rows.Close(); return rows.Err() }, "api_family_rulings", "api_register_probe")
+				})
+				cancel()
+				p.delay.Store(0) // the pool opens a connection again, and the store waits for it as it closes
+				if !errors.Is(err, store.ErrDeadlineExhausted) {
+					t.Fatalf("%s: a read of a silent storage: %v", name, err)
+				}
+				if cut := admission.TallyOf(ctx).Cut(); cut != c.cut {
+					t.Errorf("%s: the deadline is said to cut %q, want %q", name, cut, c.cut)
+				}
+				// The outcome is reported on the read's goroutine, a moment after.
+				for until := time.Now().Add(2 * silent); b.State() != breaker.Open && time.Now().Before(until); {
+					time.Sleep(5 * time.Millisecond)
+				}
+				want := breaker.Open
+				if others {
+					want = breaker.Closed
+				}
+				if b.State() != want {
+					t.Errorf("%s: storage answers others %v: breaker %v, want %v", name, others, b.State(), want)
+				}
+				// Ignored, not a success: one more failure still opens it.
+				if others {
+					after, err := b.Allow()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if after.Done(breaker.Failure); b.State() != breaker.Open {
+						t.Errorf("%s: a silence that says nothing set the failures back", name)
+					}
+				}
+			})
 		}
 	}
 }

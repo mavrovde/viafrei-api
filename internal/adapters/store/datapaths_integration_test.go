@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
-	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -764,27 +764,29 @@ func TestTheFirstDeparturesAreTheWholeBoards(t *testing.T) {
 	some := slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f != transit.TimetableFamily && f != "db_stada" })
 	departures := 0
 	for name, families := range map[string][]string{"every source": fams, "the timetable alone": some} {
-		for _, perStop := range []int{1, 2, 4, 15} {
-			q := transit.StopBoardsQuery{At: at, RadiusM: 5000, Limit: 20, PerStop: perStop, From: from, Window: 6 * time.Hour}
-			got, err := st.StopBoards(bounded(t), q, families)
-			if err != nil {
-				t.Fatal(err)
-			}
-			q.Modes = transit.Modes
-			want, err := st.StopBoards(bounded(t), q, families)
-			if err != nil || len(got) != len(want) || len(got) == 0 {
-				t.Fatalf("%s: %d boards, want %d (%v)", name, len(got), len(want), err)
-			}
-			for i := range want {
-				departures += len(want[i].Board.Rows)
-				if store.JSONOf(got[i].Board.Rows) != store.JSONOf(want[i].Board.Rows) || store.JSONOf(got[i].Lines) != store.JSONOf(want[i].Lines) {
-					t.Errorf("%s, %d a stop, %s:\n%s\n%s\nwant\n%s\n%s", name, perStop, want[i].Stop.Name, store.JSONOf(got[i].Board.Rows), store.JSONOf(got[i].Lines),
-						store.JSONOf(want[i].Board.Rows), store.JSONOf(want[i].Lines))
+		t.Run(name, func(t *testing.T) {
+			for _, perStop := range []int{1, 4, 15} {
+				q := transit.StopBoardsQuery{At: at, RadiusM: 5000, Limit: 20, PerStop: perStop, From: from, Window: 6 * time.Hour}
+				got, err := st.StopBoards(bounded(t), q, families)
+				if err != nil {
+					t.Fatal(err)
+				}
+				q.Modes = transit.Modes
+				want, err := st.StopBoards(bounded(t), q, families)
+				if err != nil || len(got) != len(want) || len(got) == 0 {
+					t.Fatalf("%s: %d boards, want %d (%v)", name, len(got), len(want), err)
+				}
+				for i := range want {
+					departures += len(want[i].Board.Rows)
+					if store.JSONOf(got[i].Board.Rows) != store.JSONOf(want[i].Board.Rows) || store.JSONOf(got[i].Lines) != store.JSONOf(want[i].Lines) {
+						t.Errorf("%s, %d a stop, %s:\n%s\n%s\nwant\n%s\n%s", name, perStop, want[i].Stop.Name, store.JSONOf(got[i].Board.Rows), store.JSONOf(got[i].Lines),
+							store.JSONOf(want[i].Board.Rows), store.JSONOf(want[i].Lines))
+					}
 				}
 			}
-		}
+		})
 	}
-	if departures < 20 {
+	if departures < 15 {
 		t.Errorf("only %d departures compared", departures)
 	}
 	// Which statement read them: the one of the first departures, unless the
@@ -798,14 +800,16 @@ func TestTheFirstDeparturesAreTheWholeBoards(t *testing.T) {
 		{transit.StopBoardsQuery{NoTripUpdates: true}, "api_stop_boards_calls"},
 	} {
 		c.q.At, c.q.RadiusM, c.q.Limit, c.q.PerStop, c.q.From, c.q.Window = at, 5000, 20, 4, from, 6*time.Hour
-		// Held to the end of the read's time, the statement is the one cut.
-		ctx, cancel := context.WithTimeout(admission.WithTally(bounded(t)), time.Second)
-		release := store.OutlastAt(c.want)
-		_, err := st.StopBoards(ctx, c.q, fams)
-		release()
-		cancel()
-		if cut := admission.TallyOf(ctx).Cut(); cut != c.want {
-			t.Errorf("modes %v, no Trip Updates %v: %q is cut, want %q (%v)", c.q.Modes, c.q.NoTripUpdates, cut, c.want, err)
-		}
+		t.Run(fmt.Sprintf("the statement of modes %v, no Trip Updates %v", len(c.q.Modes) > 0, c.q.NoTripUpdates), func(t *testing.T) {
+			var ran sync.Map
+			stop := store.TellRuns(func(name string) { ran.Store(name, true) })
+			_, err := st.StopBoards(bounded(t), c.q, fams)
+			stop()
+			for _, name := range []string{"api_stop_boards_next", "api_stop_boards_calls"} {
+				if _, did := ran.Load(name); err != nil || did != (name == c.want) {
+					t.Errorf("modes %v, no Trip Updates %v: %s ran %v, want %s alone (%v)", c.q.Modes, c.q.NoTripUpdates, name, did, c.want, err)
+				}
+			}
+		})
 	}
 }

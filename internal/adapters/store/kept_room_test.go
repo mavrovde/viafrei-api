@@ -89,8 +89,9 @@ func TestAQuestionWithNoEntryToDropIsNotKept(t *testing.T) {
 
 // TestAnAnswerPastTheRoomsBytesDropsTheOldestOrIsNotKept: an answer that
 // takes the room past its bytes drops the keeper's other entries asked
-// longest ago until it fits; one larger than the room is not kept, and
-// that is logged. A stale answer gives its bytes back.
+// longest ago until it fits; one larger than the room is not kept, drops no
+// other, is logged, and is not read again before refreshAt. A stale answer
+// gives its bytes back.
 func TestAnAnswerPastTheRoomsBytesDropsTheOldestOrIsNotKept(t *testing.T) {
 	room := newKeptRoom(100, 3000, 0, 1)
 	k, c, buf := newRoomKept(t, room)
@@ -104,12 +105,48 @@ func TestAnAnswerPastTheRoomsBytesDropsTheOldestOrIsNotKept(t *testing.T) {
 		t.Errorf("the room holds %d bytes past 3000", b)
 	}
 	ask(k, c, "huge", 4000)
-	if k.entries["huge"] != nil || !strings.Contains(buf.String(), "kept: answer too large for the room") {
+	if e := k.entries["huge"]; e == nil || e.has || e.size != 0 || !strings.Contains(buf.String(), "level=ERROR msg=\"kept: answer too large for the room\"") {
 		t.Errorf("an answer larger than the room was kept: %v; %s", keys(k), buf.String())
 	}
-	if n, b := room.held(); n != 0 || b != 0 {
-		t.Errorf("the room holds %d entries, %d bytes after every entry was dropped", n, b)
+	if n, _ := room.held(); n != 3 || k.entries["b"] == nil || k.entries["c"] == nil {
+		t.Errorf("an answer larger than the room dropped others: %v", keys(k))
 	}
+	reads := 0
+	k.entries["huge"].read = func(context.Context) ([]byte, error) { reads++; return make([]byte, 10), nil }
+	c.add(keptTestSet.refreshAt - 2*time.Second)
+	if k.step(context.Background(), 10*time.Second); reads != 0 {
+		t.Error("an answer that did not fit was read again before its time")
+	}
+	c.add(time.Second)
+	if k.step(context.Background(), 10*time.Second); reads != 1 || !k.entries["huge"].has {
+		t.Errorf("an answer that did not fit was read %d times at its time", reads)
+	}
+	// One that would fit alone, and not beside another keeper's.
+	other, oc, _ := newRoomKept(t, newKeptRoom(10, 3000, 0, 1))
+	theirs, tc, _ := newRoomKept(t, other.set.room.room)
+	ask(theirs, tc, "theirs", 2000)
+	ask(other, oc, "mine", 500)
+	mine := other.entries["mine"]
+	mine.read, mine.due = answer(2000), true
+	other.step(context.Background(), 10*time.Second)
+	if want := keptSize(make([]byte, 500)); len(mine.value) != 500 || mine.size != want || mine.due {
+		t.Errorf("the last answer did not go on: %d bytes counted as %d", len(mine.value), mine.size)
+	}
+	if _, b := other.set.room.held(); b != mine.size {
+		t.Errorf("the share counts %d bytes for %d", b, mine.size)
+	}
+	// Older than staleFor it ends, and is still not read before its time.
+	mine.at, mine.wait = oc.now().Add(-keptTestSet.staleFor), oc.now().Add(time.Second)
+	if other.step(context.Background(), 10*time.Second); mine.has || mine.size != 0 || mine.flight != nil {
+		t.Error("a stale answer went on, or was read before its time")
+	}
+	oc.add(time.Second)
+	mine.read = answer(10)
+	if other.step(context.Background(), 10*time.Second); !mine.has {
+		t.Error("not read at its time")
+	}
+	k, c, _ = newRoomKept(t, newKeptRoom(100, 3000, 0, 1))
+	room = k.set.room.room
 	// Stale: its bytes go back, its entry stays to be read again.
 	ask(k, c, "s", 500)
 	k.entries["s"].read = func(context.Context) ([]byte, error) { return nil, context.DeadlineExceeded }
@@ -174,7 +211,7 @@ func TestWithKeptRoomBoundsEveryKeeper(t *testing.T) {
 // list fails here rather than holding answers outside the room.
 func TestTheKeepersListEveryKeptFieldOfTheStore(t *testing.T) {
 	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).
-		WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithRoadsKeeper(24*time.Hour, 72*time.Hour, 30*time.Second, 90).WithIndexKeeper(30*time.Minute, 24*time.Hour, time.Minute).WithFamilyRulings(true).WithNearLists(30 * time.Second)
+		WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithRoadsKeeper(24*time.Hour, 72*time.Hour, 30*time.Second, 90).WithIndexKeeper(IndexKeeper{RefreshAt: 30 * time.Minute, StaleFor: 24 * time.Hour, Timeout: time.Minute, Spread: 10 * time.Minute, MaxBytes: 48 << 20}).WithFamilyRulings(true).WithNearLists(30 * time.Second)
 	listed := map[uintptr]int{}
 	for _, k := range s.keepers() {
 		listed[reflect.ValueOf(k).Pointer()]++
@@ -191,6 +228,13 @@ func TestTheKeepersListEveryKeptFieldOfTheStore(t *testing.T) {
 		case elem == reflect.TypeFor[landKeeper]():
 			f = f.Elem().FieldByName("kept")
 		default:
+			continue
+		}
+		if name == "indexKept" {
+			// Its room is its own (WithIndexKeeper).
+			if f.IsNil() || listed[f.Pointer()] != 0 || s.indexKept.set.room == nil {
+				t.Error("the energy index has no room of its own")
+			}
 			continue
 		}
 		fields++

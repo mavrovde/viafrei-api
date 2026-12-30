@@ -204,9 +204,11 @@ func behaviours() map[string]behaviour {
 		"db.kept_roads_least_percent": {"70", func(t *testing.T, c *config.Config) string {
 			return strconv.Itoa(wire.KeptSettings(c).RoadsLeastPercent)
 		}},
-		"db.kept_index_refresh_at":     {"20m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).IndexRefreshAt.String() }},
-		"db.kept_index_stale_for":      {"12h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).IndexStaleFor.String() }},
-		"db.kept_index_timeout":        {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).IndexTimeout.String() }},
+		"db.kept_index_refresh_at":     {"3h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Index.RefreshAt.String() }},
+		"db.kept_index_stale_for":      {"12h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Index.StaleFor.String() }},
+		"db.kept_index_timeout":        {"45s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Index.Timeout.String() }},
+		"db.kept_index_spread":         {"10m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Index.Spread.String() }},
+		"db.kept_index_max_bytes":      {"33554432", func(t *testing.T, c *config.Config) string { return fmt.Sprint(wire.KeptSettings(c).Index.MaxBytes) }},
 		"charging.compare_kwh":         {"40", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"charging.compare_vat_percent": {"7", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"charging.compare_max_age":     {"720h", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},

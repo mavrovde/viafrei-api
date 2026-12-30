@@ -72,19 +72,28 @@ order by f.id`)
 	indexFamilies = named("api_index_families", ruledFamilies("$1::text[]"), "text[]")
 )
 
-// WithIndexKeeper reads the energy index (EnergyIndex) again every refreshAt,
-// bound by timeout, and answers it until staleFor (at least refreshAt): the
-// sites, stations and prices in it change with the sources' own reads, while
-// whether a point is free is never in it. It is never dropped as idle, since
-// without it a town cannot be answered. It shares WithKeeper's slots; call it
-// after WithKeeper and before WithKeptRoom. A no-op without WithKeeper or with
-// refreshAt 0: the index is then read on the request.
-func (s *Store) WithIndexKeeper(refreshAt, staleFor, timeout time.Duration) *Store {
-	if s.nowKept == nil || refreshAt <= 0 {
+// IndexKeeper is how the energy index is kept (db.kept_index_*): read again every
+// RefreshAt, up to Spread before it, bound by Timeout, answered until StaleFor
+// (at least RefreshAt), and held within MaxBytes.
+type IndexKeeper struct {
+	RefreshAt, StaleFor, Timeout, Spread time.Duration
+	MaxBytes                             int64
+}
+
+// WithIndexKeeper keeps the energy index (EnergyIndex): the sites, stations and
+// prices in it change with the sources' own reads, while whether a point is free
+// is never in it. It is never dropped as idle, since without it a town cannot be
+// answered, and its room is its own: what the other keepers hold never takes the
+// place of its next read, nor it theirs. It shares WithKeeper's slots; call it
+// after WithKeeper. A no-op without WithKeeper or with RefreshAt 0: the index is
+// then read on the request.
+func (s *Store) WithIndexKeeper(k IndexKeeper) *Store {
+	if s.nowKept == nil || k.RefreshAt <= 0 {
 		return s
 	}
 	set := s.nowKept.set
-	set.refreshAt, set.staleFor, set.idle, set.timeout = refreshAt, max(staleFor, refreshAt), math.MaxInt64, timeout
+	set.refreshAt, set.staleFor, set.idle, set.timeout, set.spread = k.RefreshAt, max(k.StaleFor, k.RefreshAt), math.MaxInt64, k.Timeout, k.Spread
+	set.room = newKeptRoom(1, k.MaxBytes, 100, 1).share()
 	s.indexKept = newKept[keptValue[*energy.Index]]("energy_index", set, s.nowFn, s.log)
 	return s
 }

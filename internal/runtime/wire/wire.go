@@ -153,9 +153,8 @@ type Kept struct {
 	// RoadsLeastPercent is how many percent of the roads held a read of them
 	// must give to replace them.
 	RoadsLeastPercent int
-	// IndexRefreshAt, IndexStaleFor and IndexTimeout are those of the kept
-	// index of charging places and filling stations.
-	IndexRefreshAt, IndexStaleFor, IndexTimeout time.Duration
+	// Index is how the index of charging places and filling stations is kept.
+	Index store.IndexKeeper
 	// FamilyRulings is whether the outcome of the source rules is kept, and
 	// NearRefreshAt the cadence of the kept near lists.
 	FamilyRulings bool
@@ -179,7 +178,8 @@ func KeptSettings(cfg *config.Config) Kept {
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		StopsRefreshAt: cfg.DB.KeptStopsRefreshAt, StopsStaleFor: cfg.DB.KeptStopsStaleFor, StopsTimeout: cfg.DB.KeptStopsTimeout,
 		RoadsRefreshAt: cfg.DB.KeptRoadsRefreshAt, RoadsStaleFor: cfg.DB.KeptRoadsStaleFor, RoadsTimeout: cfg.DB.KeptRoadsTimeout, RoadsLeastPercent: cfg.DB.KeptRoadsLeastPercent,
-		IndexRefreshAt: cfg.DB.KeptIndexRefreshAt, IndexStaleFor: cfg.DB.KeptIndexStaleFor, IndexTimeout: cfg.DB.KeptIndexTimeout,
+		Index: store.IndexKeeper{RefreshAt: cfg.DB.KeptIndexRefreshAt, StaleFor: cfg.DB.KeptIndexStaleFor, Timeout: cfg.DB.KeptIndexTimeout,
+			Spread: cfg.DB.KeptIndexSpread, MaxBytes: int64(cfg.DB.KeptIndexMaxBytes)},
 		FamilyRulings: cfg.DB.KeptFamilyRulings, NearRefreshAt: cfg.DB.KeptNearRefreshAt,
 		PlacesMaxEntries: cfg.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(cfg.DB.KeptPlacesMaxBytes), PlacesFor: cfg.DB.KeptPlacesFor,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}

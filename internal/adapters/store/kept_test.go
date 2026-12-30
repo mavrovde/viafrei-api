@@ -448,3 +448,32 @@ func TestKeptRefreshThatPanicsFailsAndIsLogged(t *testing.T) {
 		}
 	}
 }
+
+// A read is due up to its spread before refreshAt, by the part that chance
+// picked, so that two instances do not read together for good.
+func TestAKeptReadIsDueWithinItsSpread(t *testing.T) {
+	if spreadOf(time.Hour, 0) != 0 || spreadOf(time.Hour, 0.5) != 30*time.Minute || spreadOf(0, 0.9) != 0 {
+		t.Error("the spread is not the part picked")
+	}
+	c := &clock{t: time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)}
+	set := keptTestSet
+	set.refreshAt, set.staleFor, set.spread = time.Hour, 5*time.Hour, 30*time.Minute
+	k := newKept[int]("test", set, c.now, nil)
+	reads := 0
+	k.lookup("a", func(context.Context) (int, error) { reads++; return reads, nil }, false)
+	k.step(t.Context(), time.Second)
+	e := k.entries["a"]
+	if e.early < 0 || e.early >= 30*time.Minute {
+		t.Fatalf("early by %v", e.early)
+	}
+	e.early = 20 * time.Minute
+	e.at = c.now()
+	c.add(40*time.Minute - time.Second)
+	if k.step(t.Context(), time.Second); reads != 1 {
+		t.Error("read before it was due")
+	}
+	c.add(time.Second)
+	if k.step(t.Context(), time.Second); reads != 2 {
+		t.Error("not read when due")
+	}
+}

@@ -144,7 +144,7 @@ func TestATownIsAnsweredFromTheEnergyIndex(t *testing.T) {
 	}
 
 	// Kept: not computed until the first read, then answered from it.
-	st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithIndexKeeper(30*time.Minute, 24*time.Hour, time.Minute).WithKeptRoom(4000, 128<<20, 50)
+	st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithIndexKeeper(store.IndexKeeper{RefreshAt: 30 * time.Minute, StaleFor: 24 * time.Hour, Timeout: time.Minute, Spread: 10 * time.Minute, MaxBytes: 48 << 20}).WithKeptRoom(4000, 128<<20, 50)
 	if _, _, err := st.EnergyIndex(ctx); !errors.Is(err, energy.ErrIndexNotComputed) {
 		t.Fatalf("before the first read: %v", err)
 	}

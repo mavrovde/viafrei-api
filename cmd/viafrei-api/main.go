@@ -128,7 +128,7 @@ func serve(environ []string, stderr io.Writer) int {
 	kept := wire.KeptSettings(cfg)
 	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor).WithStopsKeeper(kept.StopsRefreshAt, kept.StopsStaleFor, kept.StopsTimeout).
 		WithRoadsKeeper(kept.RoadsRefreshAt, kept.RoadsStaleFor, kept.RoadsTimeout, kept.RoadsLeastPercent).
-		WithIndexKeeper(kept.IndexRefreshAt, kept.IndexStaleFor, kept.IndexTimeout).
+		WithIndexKeeper(kept.Index).
 		WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).
 		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
 	go st.KeepRegister(ctx)

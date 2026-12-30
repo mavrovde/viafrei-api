@@ -137,8 +137,10 @@ func (s *keptShare) held() (int, int64) {
 // ago (none with a read in flight); when it has none to drop, the
 // question is read on its request, as one asked of no keeper, and is not
 // kept. An answer that takes the keeper past its share drops its other
-// entries asked longest ago until it fits, or else is not kept itself.
-// Each drop is logged. A no-op without WithKeeper.
+// entries asked longest ago until it fits, or else is not kept: the answer
+// before it goes on, and the next is read once it is due again (fitLocked).
+// Each drop is logged. A no-op without WithKeeper. The energy index has a room
+// of its own (WithIndexKeeper).
 func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int) *Store {
 	if s.landKept == nil {
 		return s
@@ -158,7 +160,8 @@ func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int
 type roomed interface{ setRoom(share *keptShare) }
 
 // keepers are the store's keepers that are on (WithKeeper, and
-// WithMotorwayKeeper when it is), each once: the one list the room is
+// WithMotorwayKeeper when it is), each once, but the energy index's, whose room
+// is its own (WithIndexKeeper): the one list the room is
 // shared over, so the shares' count is never stated twice. A test reads
 // every kept field of Store against it. WithKeeper is on.
 func (s *Store) keepers() []roomed {
@@ -169,9 +172,6 @@ func (s *Store) keepers() []roomed {
 	}
 	if s.lastingKept != nil {
 		all = append(all, s.lastingKept)
-	}
-	if s.indexKept != nil {
-		all = append(all, s.indexKept)
 	}
 	if s.rulingsKept != nil {
 		all = append(all, s.rulingsKept)
@@ -198,25 +198,38 @@ func (k *kept[V]) admitLocked(key string, now time.Time) bool {
 	return false
 }
 
-// resizeLocked counts size bytes for e's answer, and when the keeper is
-// past its share drops its other entries asked longest ago until it is
-// not, or else e itself. k.mu is held.
-func (k *kept[V]) resizeLocked(e *keptEntry[V], size int64) {
+// fitLocked counts size bytes for e's next answer in place of its last one's,
+// and when the keeper is past its share drops its other entries asked longest
+// ago until it is not. False when the answer does not fit even so: the bytes of
+// the last one stay counted, and the caller keeps that. An answer no share
+// could hold drops no other entry. k.mu is held.
+func (k *kept[V]) fitLocked(e *keptEntry[V], size int64) bool {
 	share := e.room
 	if share == nil {
-		return
+		return true
 	}
-	over := share.grow(size - e.size)
-	e.size = size
 	now := k.now()
-	for over && k.evictLocked(e, now) {
-		over = share.grow(0)
+	fits := size <= share.reservedBytes+share.room.sharedBytes
+	if fits {
+		over := share.grow(size - e.size)
+		for over && k.evictLocked(e, now) {
+			over = share.grow(0)
+		}
+		if fits = !over; over {
+			share.grow(e.size - size)
+		}
 	}
-	if over {
-		k.dropLocked(e.key, e)
-		entries, bytes := share.room.held()
-		k.log.Warn("kept: answer too large for the room", "read", k.name, "key", e.key, "bytes", size, "room_entries", entries, "room_bytes", bytes)
+	if fits {
+		e.size = size
+		return true
 	}
+	entries, bytes := share.room.held()
+	served := -1.0
+	if e.has {
+		served = now.Sub(e.at).Seconds()
+	}
+	k.log.Error("kept: answer too large for the room", "read", k.name, "key", e.key, "bytes", size, "room_entries", entries, "room_bytes", bytes, "served_age_s", served)
+	return false
 }
 
 // evictLocked drops the keeper's entry asked longest ago, other than

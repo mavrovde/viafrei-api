@@ -12,14 +12,14 @@ import (
 // no slow moment of the machine, and are judged as they are.
 const mostAgain = 20
 
-// Again are the `go test` runs that measure again each passed test past
-// TestBound, one with subtests with all of them, so that the report judges the
+// Again are the `go test` runs that measure again each passed test past its
+// bound, one with subtests with all of them, so that the report judges the
 // median of pace.Measures: per run the arguments after the caller's own flags. None when no test is past it,
 // or when more than mostAgain are.
 func Again(tests []TestResult) [][]string {
 	var runs [][]string
 	for _, t := range tests {
-		if t.Outcome != "pass" || t.judged() <= TestBound {
+		if t.Outcome != "pass" || t.judged() <= t.bound() {
 			continue
 		}
 		if len(runs) == mostAgain {

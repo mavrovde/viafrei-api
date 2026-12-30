@@ -151,28 +151,28 @@ func TestOnlyLeafTestsAreBounded(t *testing.T) {
 	}
 }
 
-// What a test with subtests does itself is bounded as a leaf is: its elapsed
-// time less that of the subtests it waited for. A parallel one runs after its
+// What a test with subtests does itself is bounded too, by SetupBound: its
+// elapsed time less that of the subtests it waited for. A parallel one runs after its
 // body, and go test counts it to neither.
 func TestTheBodyOfATestWithSubtestsIsBounded(t *testing.T) {
 	req.Covers(t, "TST-012")
-	stream := line("pass", "TestSlowBody/a", "", 1.5) + line("pass", "TestSlowBody/a/deep", "", 1.4) + line("pass", "TestSlowBody", "", 3.75) +
+	stream := line("pass", "TestSlowBody/a", "", 1.5) + line("pass", "TestSlowBody/a/deep", "", 1.4) + line("pass", "TestSlowBody", "", 11.75) +
 		line("pass", "TestQuickBody/a", "", 1.5) + line("pass", "TestQuickBody/b", "", 1.5) + line("pass", "TestQuickBody", "", 5.0) +
-		line("pause", "TestSideBySide/a", "", 0) + line("pass", "TestSideBySide/a", "", 1.9) + line("pass", "TestSideBySide", "", 2.25) +
+		line("pause", "TestSideBySide/a", "", 0) + line("pass", "TestSideBySide/a", "", 1.9) + line("pass", "TestSideBySide", "", 10.25) +
 		line("pause", "TestLongTail/a", "", 0) + line("pass", "TestLongTail/a", "", 1.9) + line("pass", "TestLongTail", "", 0.1)
 	// Many subtests printed as no time took some of it.
 	for i := range 100 {
 		stream += line("pass", fmt.Sprintf("TestManyShort/%d", i), "", 0)
 	}
-	stream += line("pass", "TestManyShort", "", 2.25)
+	stream += line("pass", "TestManyShort", "", 10.25) + line("pass", "TestSetup/a", "", 1.5) + line("pass", "TestSetup", "", 11.4)
 	ts := results(t, stream)
 	r := Check(catalogue(t), []string{"AAA-001"}, 1, ts)
-	for _, parent := range []string{"unit internal/p.TestSlowBody took 2.245s beside its subtests, over the 2s bound", "unit internal/p.TestSideBySide took 2.25s beside its subtests"} {
+	for _, parent := range []string{"unit internal/p.TestSlowBody took 10.245s beside its subtests, over the 10s bound", "unit internal/p.TestSideBySide took 10.25s beside its subtests"} {
 		if !hasFinding(r, parent) {
 			t.Errorf("no %q in %v", parent, r.Findings)
 		}
 	}
-	for _, other := range []string{"TestQuickBody", "TestLongTail", "TestManyShort", "TestSlowBody/a"} {
+	for _, other := range []string{"TestQuickBody", "TestLongTail", "TestManyShort", "TestSetup", "TestSlowBody/a"} {
 		if hasFinding(r, other) {
 			t.Errorf("%s: %v", other, r.Findings)
 		}

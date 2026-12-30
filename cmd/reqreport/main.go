@@ -99,7 +99,7 @@ func again(args []string, stdout, stderr io.Writer) int {
 	}
 	runs := reqreport.Again(tests)
 	for _, r := range runs {
-		fmt.Fprintf(stdout, "past the %s bound, measured again: %s %s\n", reqreport.TestBound, r[2], r[1])
+		fmt.Fprintf(stdout, "past its bound, measured again: %s %s\n", r[2], r[1])
 		cmd := append([]string{"test", "-json", fmt.Sprintf("-count=%d", pace.Measures-1)}, fs.Args()...)
 		var exit *exec.ExitError
 		// A test that fails now is in the output, and check says so.

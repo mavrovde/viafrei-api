@@ -21,6 +21,11 @@ const Marker = "REQ-ID:"
 // measurements where it was measured again (Again).
 const TestBound = pace.Bound
 
+// SetupBound is the ceiling on what a test with subtests does itself: the
+// world its subtests share, a database of its own as a rule, which is made
+// once and not per check. Each subtest keeps TestBound.
+const SetupBound = 5 * TestBound
+
 // TestResult is one test of one result file.
 type TestResult struct {
 	Level   string // the label of the result file: unit, integration, ...
@@ -45,6 +50,14 @@ func (t TestResult) judged() time.Duration {
 		return t.Elapsed
 	}
 	return pace.Median(t.own)
+}
+
+// bound is the ceiling on what judged says.
+func (t TestResult) bound() time.Duration {
+	if t.leaf {
+		return TestBound
+	}
+	return SetupBound
 }
 
 // Key names the test the way the report prints it.

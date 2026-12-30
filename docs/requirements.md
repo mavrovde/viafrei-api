@@ -33,11 +33,12 @@ the test results to the requirement catalogue (TEST-002).
   method that does not run on every pull request (Load, Docs, Review, Ops,
   Threat);
 - a failed test;
-- a leaf test that ran longer than 2 s (TST-012). A parent test's time is the
-  sum of its subtests, so only leaves are held to the bound. The machines that
+- a leaf test that ran longer than 2 s (TST-012), or a test with subtests that
+  took longer than 10 s beside them: what it does itself is the world its
+  subtests share, a database as a rule, made once. The machines that
   run the tests are shared: `reqreport again` runs each test past the bound
   twice more in the job that measured it, and the median of the three is judged
-  (`check -again`). The bound itself is never widened, and more than twenty
+  (`check -again`). Neither bound is ever widened, and more than twenty
   tests past it at once are judged as they are.
 
 It exits 2, never 0, when it cannot read an input: an empty or malformed

@@ -68,7 +68,7 @@ var domainWorksNear = citySituations(`
       and st_dwithin(w.geom::geography, `+cityPoint+`::geography, $10)) d
   where d.ends is null or d.ends > $2
   order by d.source_id, d.work, d.closed desc, coalesce(d.restriction = 'restricted', false) desc,
-           st_distance(d.geom::geography, `+cityPoint+`::geography), d.external_id`, domainNote)
+           st_distance(d.geom::geography, `+cityPoint+`::geography), d.external_id`, `st_distance(b.reach::geography, `+cityPoint+`::geography)`, domainNote)
 
 // domainNote is where a work's note is read for its translation: its own
 // point, so its description is translated as a traffic message's is, the

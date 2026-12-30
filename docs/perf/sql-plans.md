@@ -1154,6 +1154,18 @@ round.
   blocks), and measures a line of more than 200 points by its part near the
   place. A line with a segment longer than 4.5 km is measured whole.
 
+`api_area_situations_sweeps`, production on the evening of 2026-12-30, median of
+three runs in turn, 5 km, milliseconds and blocks, before and after: Berlin
+157, 17 398 and 84, 2 078; Hamburg 30, 8 396 and 21, 698; Munich 86, 1 087 and
+57, 1 038; Cologne 50, 925 and 38, 826. The repeated messages are found by a
+sort, not by comparing every copying row with every row of the list; a
+message's kind and a portal site's distance are found once; the families
+credited beside a row are gathered once, not per row. What is left in a large
+city is the distance to several hundred drawn areas on the ellipsoid. The same
+rows at 200 places, and at 60 with 25 km and two weeks. Two cheaper distances
+are not the same: in a plane of the middle latitude a rounded metre differs near
+.5 for one area in 230, and PostGIS's own uncached distance for one in 33 000.
+
 Both statements of each pair answered the same rows at 200 places and at 73
 points beside the lines of most points.
 

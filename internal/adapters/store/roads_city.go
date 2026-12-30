@@ -61,8 +61,14 @@ func cityClass(col string) string {
 // as the start of the day after it); one ended at $2 is not listed. A site
 // that states no start is in force since it was first seen. Each keeps its
 // own family, the one credited for it.
+//
+// A portal's site is an area of many points, and measuring it on the ellipsoid
+// is most of the read's cost in a large city: it is measured once (offset 0),
+// for the radius and for the list, and only if it is in the asked window and
+// no further north or south than the radius (cityBox reaches further; a degree
+// of latitude is never shorter than 110 570 metres).
 var cityWorksNear = citySituations(`
-  select hh.event_id, hh.event_kind, hh.severity, hh.road_ref, hh.road_class, hh.direction, hh.direction_label, hh.location, hh.valid_from, hh.valid_to, hh.lanes_closed, hh.lanes_total, hh.delay_min, hh.affected_length_m, hh.headline, hh.description, hh.text_lang, hh.source_ref, hh.origin_key, hh.published_at, hh.recorded_at, hh.changed_at, hh.withdrawn_at, hh.record_class, hh.subtitle, hh.place_text, hh.is_blocked, hh.traffic_type, hh.delay_s, hh.reach from (
+  select hh.event_id, hh.event_kind, hh.severity, hh.road_ref, hh.road_class, hh.direction, hh.direction_label, hh.location, hh.valid_from, hh.valid_to, hh.lanes_closed, hh.lanes_total, hh.delay_min, hh.affected_length_m, hh.headline, hh.description, hh.text_lang, hh.source_ref, hh.origin_key, hh.published_at, hh.recorded_at, hh.changed_at, hh.withdrawn_at, hh.record_class, hh.subtitle, hh.place_text, hh.is_blocked, hh.traffic_type, hh.delay_s, hh.reach, hh.dist from (
     select distinct on (h.title, st_astext(h.geom), h.starts_on, h.ends_on)
            'roadworks:' || h.source_feed || ':' || h.site_id event_id, 'roadworks' event_kind, 'lane_closed' severity,
            null::text road_ref, 'other' road_class, 'unknown' direction, null::text direction_label, h.geom location,
@@ -73,7 +79,7 @@ var cityWorksNear = citySituations(`
            h.source_feed source_ref, h.site_id origin_key, h.provider_updated_at published_at, h.first_seen_at recorded_at,
            coalesce(h.provider_updated_at, h.first_seen_at) changed_at, null::timestamptz withdrawn_at,
            'traffic_message' record_class, null::text subtitle, null::text place_text, null::boolean is_blocked,
-           null::text traffic_type, null::int delay_s, h.geom::geometry reach
+           null::text traffic_type, null::int delay_s, h.geom::geometry reach, st_distance(h.geom::geography, `+cityPoint+`::geography) dist
     from hh_roadworks h
     where h.closed_at is null and h.released
       and h.source_feed = any($1)
@@ -82,9 +88,9 @@ var cityWorksNear = citySituations(`
     order by h.title, st_astext(h.geom), h.starts_on, h.ends_on, h.site_id) hh
   union all
   select 'roadworks:' || w.source_feed || ':' || w.site_id,
-         case when `+cityClosure+` then 'closure' when w.kind = 'roadworks' then 'roadworks'
+         case when w.closed then 'closure' when w.kind = 'roadworks' then 'roadworks'
               when w.kind = 'event' then 'restriction' else 'other' end,
-         case when `+cityClosure+` then 'road_closed' when w.kind = 'roadworks' then 'lane_closed'
+         case when w.closed then 'road_closed' when w.kind = 'roadworks' then 'lane_closed'
               when w.kind = 'event' then 'minor' else 'other' end,
          w.road_number, `+cityClass("w.road_number")+`, 'unknown', null::text, w.anchor,
          coalesce(w.starts_at, w.first_seen_at), w.ends_at,
@@ -92,25 +98,32 @@ var cityWorksNear = citySituations(`
          w.title, w.detail_text, 'de',
          w.source_feed, w.site_id, w.provider_updated_at, w.first_seen_at,
          coalesce(w.provider_updated_at, w.first_seen_at), null::timestamptz,
-         'traffic_message', null::text, w.place_text, `+cityClosure+`,
-         null::text, null::int, w.geom
+         'traffic_message', null::text, w.place_text, w.closed,
+         null::text, null::int, w.geom, w.dist
+  from (select w.source_feed, w.site_id, w.kind, w.road_number, w.anchor, w.starts_at, w.ends_at, w.first_seen_at, w.title, w.detail_text, w.provider_updated_at, w.place_text, w.geom,
+               `+cityClosure+` closed, st_distance(w.geom::geography, `+cityPoint+`::geography) dist
   from opendata_roadworks w
   where w.closed_at is null and w.answerable and w.affects_traffic
     and w.source_feed = any($1)
     and (w.ends_at is null or w.ends_at > $2)
+    and (w.ends_at is null or w.ends_at > $15)
+    and (coalesce(w.starts_at, w.first_seen_at) < $16 or coalesce(w.starts_at, w.first_seen_at) <= $2)
     and `+cityBox("w.geom")+`
-    and st_dwithin(w.geom::geography, `+cityPoint+`::geography, $10)`, noNote)
+    and w.geom && st_expand(`+cityPoint+`, 180, $10 / 110570)
+  offset 0) w
+  where w.dist <= $10`, "b.dist", noNote)
 
 // noNote is no point to read a row's note at (citySituations).
 const noNote = `null::float8 note_lon, null::float8 note_lat`
 
 // citySituations is the city roadworks rows (a select of eventRow's columns
-// to delay_s, then reach) as situations: each under its family's rule, the
+// to delay_s, then reach) as situations, dist (over b) their distance to the
+// asked point: each under its family's rule, the
 // excluded families' left out. noteAt is the longitude and the latitude (over
 // b) their notes are read at for a translation (roads.NoteTranslated), noNote
 // for rows the cards never translate.
-func citySituations(rows, noteAt string) string {
-	return `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach,
+func citySituations(rows, dist, noteAt string) string {
+	return `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach, ` + dist + ` dist,
        array[b.source_ref] source_refs,
        coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
        null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope, null::text state_code,

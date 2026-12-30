@@ -73,7 +73,12 @@ func catalogue(args []string, stdout, stderr io.Writer) int {
 
 // goTest runs `go` with args, its standard output to out; tests replace it.
 var goTest = func(args []string, out, stderr io.Writer) error {
-	c := exec.Command("go", args...) // #nosec G204 -- the tests the caller's own run named
+	// by its full path: LookPath refuses a go that only a relative PATH entry finds
+	bin, err := exec.LookPath("go")
+	if err != nil {
+		return err
+	}
+	c := exec.Command(bin, args...) // #nosec G204 -- the go command, the tests the caller's own run named
 	c.Stdout, c.Stderr = out, stderr
 	return c.Run()
 }

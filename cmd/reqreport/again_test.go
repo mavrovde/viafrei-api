@@ -107,3 +107,12 @@ func TestGoTestRunsGo(t *testing.T) {
 		t.Errorf("%q %v", out.String(), err)
 	}
 }
+
+// Without a go command nothing is run and nothing is measured again.
+func TestNoGoCommandIsAnError(t *testing.T) {
+	req.Covers(t, "TST-012")
+	t.Setenv("PATH", "")
+	if err := goTest([]string{"env"}, io.Discard, io.Discard); err == nil {
+		t.Error("a go that is not there was run")
+	}
+}

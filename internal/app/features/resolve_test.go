@@ -18,7 +18,10 @@ type resolveFake struct {
 	rows    []places.GazetteerRow
 	readErr error
 	gotFams []string
+	kreise  map[string]string
 }
+
+func (f *resolveFake) PostcodeOf(context.Context, string) (*places.Postcode, error) { return nil, nil }
 
 func (f *resolveFake) ResolveReads(families []string) places.ResolveReads {
 	f.gotFams = slices.Clone(families)
@@ -38,7 +41,7 @@ func (f *resolveFake) LandsNear(context.Context, []float64, []float64, float64, 
 }
 
 func (f *resolveFake) KreisNames(context.Context, []string) (map[string]string, error) {
-	return nil, nil
+	return f.kreise, nil
 }
 
 func (f *resolveFake) ShownStops(context.Context, string, int) ([]places.GazetteerRow, error) {
@@ -121,5 +124,30 @@ func TestResolvePlaceRefusals(t *testing.T) {
 	}
 	if _, err := resolveService(&resolveFake{rows: town("zz")}).ResolvePlace(context.Background(), k, "Lindau"); !errors.Is(err, features.ErrGateViolation) {
 		t.Errorf("a family the key may not read: %v", err)
+	}
+}
+
+// A suggestion shows a place as the answer does: its families are credited,
+// and one the key may not read is refused.
+func TestResolvePlaceCreditsItsSuggestionsAndTheKreis(t *testing.T) {
+	k := key("commercial", []access.Scope{"places"}, "f1", "t1")
+	near := town("f1")
+	near[0].Score = 0.6
+	a, err := resolveService(&resolveFake{rows: near}).ResolvePlace(context.Background(), k, "Lindow")
+	if err != nil || a.Resolution.Kind != places.ResolvedNone || len(a.Resolution.Suggestions) != 1 || !slices.Equal(names(a.Meta.Families), []string{"f1"}) {
+		t.Fatalf("suggested %+v %v", a, err)
+	}
+	near[0].SourceID = "zz"
+	if _, err := resolveService(&resolveFake{rows: near}).ResolvePlace(context.Background(), k, "Lindow"); !errors.Is(err, features.ErrGateViolation) {
+		t.Errorf("a suggestion of a family the key may not read: %v", err)
+	}
+	code := "09776116"
+	keyed := town("f1")
+	keyed[0].AdminCode = &code
+	f := &resolveFake{fake: &fake{}, rows: keyed, kreise: map[string]string{"09776": "Lindau (Bodensee)"}}
+	f.reg = append(registerOf("places"), access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"})
+	a, err = resolveService(f).ResolvePlace(context.Background(), key("commercial", []access.Scope{"places"}, "f1", places.KreisFamily), "Lindau")
+	if err != nil || a.Resolution.Kreis == nil || !slices.Contains(names(a.Meta.Families), places.KreisFamily) {
+		t.Fatalf("the Kreis's credit: %+v %v", a, err)
 	}
 }

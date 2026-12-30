@@ -88,8 +88,8 @@ func (in *PlacesInput) districtByID() []error {
 	return errs
 }
 
-// PlaceItem is a place of a search.
-type PlaceItem struct {
+// PlaceFacts is what a list of places says of each.
+type PlaceFacts struct {
 	PlaceSummary
 	DistrictCode *string `json:"districtCode" nullable:"true" doc:"The official key of the district or Land the place lies in; null when not recorded."`
 	DistanceM    *int    `json:"distanceM,omitempty" doc:"Distance from at in metres. Present when at is."`
@@ -101,6 +101,12 @@ type PlaceItem struct {
 	Slug         *string `json:"slug,omitempty" doc:"For a municipality with a place page, that page's slug (koeln), the key getPlaceOverview takes and listCatalogue kind=places names. Absent for any other place."`
 	GeonameID    *int    `json:"geonameId,omitempty" minimum:"1" doc:"For a city district (kind locality), its GeoNames id: the key the platform's district picker names it by. Absent for any other place."`
 	Postcode     *string `json:"postcode,omitempty" pattern:"^[0-9]{5}$" example:"10115" doc:"For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. The row is computed from OpenStreetMap's addresses (ODbL), not one of them. Absent for any other place."`
+}
+
+// PlaceItem is a place of a search, marked by how its name answers.
+type PlaceItem struct {
+	PlaceFacts
+	Match string `json:"match" enum:"exact,similar" doc:"exact: the text asked names the place: every word of it is a word of one of the place's names (its own, its English one) or a usual abbreviation of one (Frankfurt a.M.), the word for what the place is (Insel Sylt), or something true of it (its Land: München, Bayern); a Gemeinde may be named without what its official name adds (Frankfurt for Frankfurt am Main). similar: the place's name resembles the text or holds a part of it (Wienhausen for Wien); it may or may not be what was meant. When no place is exact, offer the similar ones as a question, and do not take one for the answer."`
 }
 
 // PlacesQuery is meta.query of listPlaces.
@@ -136,14 +142,15 @@ type PlacesOutput struct {
 
 func registerPlaces(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The places a name means"
-	op.Description = "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first: a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the one German postcode the text names instead, computed from the OpenStreetMap addresses that carry it, credited with ODbL's share-alike offer in meta.attribution (a postcode's id is not one getPlaceOverview takes). Needs the scope places."
+	op.Description = "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first, each marked as bearing the name or only similar to it (match): a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the one German postcode the text names instead, computed from the OpenStreetMap addresses that carry it, credited with ODbL's share-alike offer in meta.attribution (a postcode's id is not one getPlaceOverview takes). Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "place search"
 	huma.Register(api, op, func(ctx context.Context, in *PlacesInput) (*PlacesOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := places.Query{Text: in.Q, Kind: places.Kind(in.Kind), At: in.point, Limit: in.Limit, GeonameID: in.GeonameID}
+		name, land := places.SearchText(in.Q)
+		q := places.Query{Text: name, Asked: in.Q, Region: land, Kind: places.Kind(in.Kind), At: in.point, Limit: in.Limit, GeonameID: in.GeonameID}
 		if q.Limit == 0 {
 			q.Limit = placesDefaultLimit
 			if q.Kind == places.KindPostcode || q.GeonameID != 0 {
@@ -157,9 +164,8 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 		if in.Kind != "" {
 			query.Kind = &in.Kind
 		}
-		q.Region = in.State
 		if in.State != "" {
-			query.State = &in.State
+			q.Region, query.State = in.State, &in.State
 		}
 		if in.Kreis != "" {
 			q.Region, query.Kreis = in.Kreis, &in.Kreis
@@ -178,10 +184,13 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 		}
 		data := make([]PlaceItem, len(a.Items))
 		for i, p := range a.Items {
-			data[i] = PlaceItem{
+			data[i] = PlaceItem{Match: "similar", PlaceFacts: PlaceFacts{
 				PlaceSummary: PlaceSummary{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Location: position(p.Location), SourceFamily: p.Family},
 				DistrictCode: p.RegionCode, DistanceM: p.DistanceM, AGS: p.AGS(), NameEn: p.NameEn, Kreis: p.Kreis,
 				PartOf: p.PartOf, Population: p.Population, Slug: p.Slug, GeonameID: p.GeonameID, Postcode: p.Postcode,
+			}}
+			if p.NamedBy(q) {
+				data[i].Match = "exact"
 			}
 		}
 		return &PlacesOutput{CacheControl: noStore, Body: PlacesEnvelope{

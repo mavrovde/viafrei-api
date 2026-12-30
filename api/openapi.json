@@ -3273,7 +3273,7 @@
             ]
           },
           "sourceUrl": {
-            "description": "Where the data comes from: the page the source register names for the family (its publisher's dataset or offer page), as a credit line links it; null when none is recorded.",
+            "description": "Where the data comes from: the page the source's own configuration names for the family (its publisher's dataset or offer page), else the one the source register names, as a credit line links it; null when none is recorded.",
             "examples": [
               "https://mobilithek.info/offers/858688352316981248"
             ],
@@ -8926,7 +8926,7 @@
         "additionalProperties": false,
         "properties": {
           "current": {
-            "description": "True when the price was reported inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices reported inside fuel.price_current (24 hours); an older price is the last known one, never ranked.",
+            "description": "True when the price was last checked inside fuel.price_fresh (30 minutes by default, the platform's price cache window). Under sort=price these are ranked first, then the prices checked inside fuel.price_current (24 hours); an older price is the last known one, never ranked.",
             "type": "boolean"
           },
           "fuel": {
@@ -8939,7 +8939,7 @@
             "type": "number"
           },
           "reportedAt": {
-            "description": "When the price was reported.",
+            "description": "When the price was last checked: it moves with every check, also when the price stayed the same, and is not the time of the last price change.",
             "format": "date-time",
             "type": "string"
           },
@@ -20322,6 +20322,14 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "match": {
+            "description": "exact: the text asked names the place: every word of it is a word of one of the place's names (its own, its English one) or a usual abbreviation of one (Frankfurt a.M.), the word for what the place is (Insel Sylt), or something true of it (its Land: München, Bayern); a Gemeinde may be named without what its official name adds (Frankfurt for Frankfurt am Main). similar: the place's name resembles the text or holds a part of it (Wienhausen for Wien); it may or may not be what was meant. When no place is exact, offer the similar ones as a question, and do not take one for the answer.",
+            "enum": [
+              "exact",
+              "similar"
+            ],
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -20355,6 +20363,7 @@
           }
         },
         "required": [
+          "match",
           "districtCode",
           "id",
           "name",
@@ -21423,7 +21432,7 @@
         "additionalProperties": false,
         "properties": {
           "expectedWaitMs": {
-            "description": "How long a read asked now would wait for a slot, in milliseconds: the reads that wait, at the measured time a read takes now; 0 while a slot is free. A server that answers people can compare it with the time it has for a page.",
+            "description": "How long a read asked now with the presented key would wait for a slot, in milliseconds: the waiting reads that are served before one of its plan's tier, at the measured time a read takes now; 0 while it would get a slot at once. Without a key, with one that is not valid and when the key cannot be checked just then, it is the wait of the standard tier. A server that answers people can compare it with the time it has for a page.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -21880,7 +21889,7 @@
         "properties": {
           "data": {
             "additionalProperties": false,
-            "description": "The place; null when the text names no one place (none, or several alike).",
+            "description": "The place; null when the text names no one place (none, or several alike): meta.unresolved then says why.",
             "properties": {
               "alternatives": {
                 "description": "The other places of the same name the label names; empty when none.",
@@ -21900,6 +21909,13 @@
                 "description": "The kind of the place.",
                 "type": "string"
               },
+              "kreis": {
+                "description": "The Kreis a town lies in, in German, as listPlaces states it; null for any other place.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "label": {
                 "description": "What the answer says of the place, with its kind and the alternatives where the name is shared.",
                 "type": "string"
@@ -21910,6 +21926,13 @@
               "name": {
                 "description": "The place's name: the label without the other places of the same name.",
                 "type": "string"
+              },
+              "state": {
+                "description": "The Land a town lies in, in the request's language; null for any other place. With kreis it tells a town from a better-known place of the same name elsewhere (Rom in Mecklenburg-Vorpommern).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -21918,6 +21941,8 @@
               "kind",
               "location",
               "districtCode",
+              "state",
+              "kreis",
               "alternatives"
             ],
             "type": [
@@ -21929,13 +21954,122 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/DataMeta"
+            "$ref": "#/components/schemas/ResolvePlaceMeta"
           }
         },
         "required": [
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "ResolvePlaceMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
+            "type": "object"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "statements": {
+            "description": "What the sources of the answer say of their own data (where one records little, so that no entry is no all-clear): show each beside its family's rows, and where the answer lists none. Each text also stands in meta.notes.condition and in the family's notesByFamily. Absent when no source says anything.",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "type": "array"
+          },
+          "suggestions": {
+            "description": "Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does not name as it stands: offer them as a question, and take none for the answer. Empty when there are none, and beside a place.",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPlace"
+            },
+            "type": "array"
+          },
+          "unresolved": {
+            "description": "Why data is null; null when a place is given. outside_germany: the text names another country, alone or beside the place (Wien, Österreich). ambiguous: several places alike bear the name (meta.suggestions). not_found: no place held is called what the text says; what is merely similar is in meta.suggestions. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration.",
+            "enum": [
+              "ambiguous",
+              "outside_germany",
+              "not_found",
+              "address_not_found",
+              "house_number",
+              "no_coordinate",
+              "gazetteer_empty",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unresolved",
+          "suggestions",
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "notesByFamily",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
         ],
         "type": "object"
       },
@@ -22588,6 +22722,13 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "sourceFamilies": {
+                "description": "The families of all of them, not only of the nearest, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "total": {
                 "description": "How many there are, of the sources the key may read.",
                 "format": "int64",
@@ -22596,6 +22737,7 @@
             },
             "required": [
               "total",
+              "sourceFamilies",
               "nearest"
             ],
             "type": [
@@ -22622,6 +22764,13 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "sourceFamilies": {
+                "description": "The families of all of them, not only of the nearest, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "total": {
                 "description": "How many there are, of the sources the key may read.",
                 "format": "int64",
@@ -22630,6 +22779,7 @@
             },
             "required": [
               "total",
+              "sourceFamilies",
               "nearest"
             ],
             "type": [
@@ -22650,7 +22800,7 @@
           },
           "messages": {
             "$ref": "#/components/schemas/RoadFactsMessages",
-            "description": "What the messages stored on the road and the roadworks a city or a Land publishes itself with its number sum up to (roadworks, closures, accidents), of the sources the key may read: open or ended, however long ago. listRoadSituations gives those in force or recently ended."
+            "description": "What was ever reported on the road, as far as it is stored, of the sources the key may read: the messages of the traffic centres (roadworks, closures, accidents) and the roadworks a city or a Land publishes itself with the road's number. It counts open and ended ones alike and says nothing about now: listRoadSituations gives those in force or recently ended."
           },
           "motorwayJunctions": {
             "description": "The motorway junctions within roads.lasting_motorway_m (800 m by default) of a point of the road, in road order.",
@@ -22671,6 +22821,13 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "sourceFamilies": {
+                "description": "The families of all of them, not only of the nearest, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "total": {
                 "description": "How many there are, of the sources the key may read.",
                 "format": "int64",
@@ -22679,6 +22836,7 @@
             },
             "required": [
               "total",
+              "sourceFamilies",
               "nearest"
             ],
             "type": [
@@ -22769,6 +22927,13 @@
             ],
             "type": "string"
           },
+          "sourceFamilies": {
+            "description": "The families the messages of this kind are of, sorted; each credited in meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "total": {
             "format": "int64",
             "type": "integer"
@@ -22776,7 +22941,8 @@
         },
         "required": [
           "kind",
-          "total"
+          "total",
+          "sourceFamilies"
         ],
         "type": "object"
       },
@@ -22792,7 +22958,7 @@
             ]
           },
           "kinds": {
-            "description": "How many of each kind, the most frequent first.",
+            "description": "How many of each kind, the most frequent first; together they are the total.",
             "items": {
               "$ref": "#/components/schemas/RoadFactsMessageKind"
             },
@@ -22806,8 +22972,15 @@
               "null"
             ]
           },
+          "sourceFamilies": {
+            "description": "The families of all of them, sorted: whom the total is to be credited to. Each is credited in meta.attribution; empty when there is none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "total": {
-            "description": "How many messages and city roadworks are stored, open or ended, a roadwork drawn twice at one spot once, as listRoadSituations lists it; 0 when none is.",
+            "description": "How many messages of the traffic centres and how many roadworks of the cities and Länder that affect traffic are stored with the road's number, open or ended, however long ago; a roadwork drawn twice at one spot counts once, as listRoadSituations lists it. 0 when there is none.",
             "format": "int64",
             "type": "integer"
           }
@@ -22816,7 +22989,8 @@
           "total",
           "firstSeen",
           "lastSeen",
-          "kinds"
+          "kinds",
+          "sourceFamilies"
         ],
         "type": "object"
       },
@@ -25012,15 +25186,16 @@
         "additionalProperties": false,
         "properties": {
           "database": {
-            "description": "The share-alike database the sites come from: trucklounge (ENMO's Trucklounge Ecopark lorry parks, ODbL 1.0, with their own occupancy), nrw_pr (P+R NRW, CC BY-SA). Open enumeration; treat an unknown value as other.",
+            "description": "A short key of two of the share-alike databases, other for every further one: the list does not grow with the sources. What names a database is databaseName, what tells it from another sourceFamily, and its licence is that family's in meta.attribution. Open enumeration; treat an unknown value as other.",
             "enum": [
               "trucklounge",
-              "nrw_pr"
+              "nrw_pr",
+              "other"
             ],
             "type": "string"
           },
           "databaseName": {
-            "description": "The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW).",
+            "description": "The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW), as its source states it; empty where it states none.",
             "type": "string"
           },
           "hasMore": {
@@ -25028,7 +25203,7 @@
             "type": "boolean"
           },
           "offer": {
-            "description": "The ODbL 1.0 offer to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a database that owes none (CC BY-SA).",
+            "description": "The offer of the database to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a source whose licence owes none (CC BY-SA).",
             "type": [
               "string",
               "null"
@@ -25510,7 +25685,7 @@
             ]
           },
           "sourceUrl": {
-            "description": "The page the source register names for the family; null when none is recorded.",
+            "description": "The page the source's own configuration names for the family (its publisher's dataset or offer page), else the one the source register names; null when none is recorded.",
             "type": [
               "string",
               "null"
@@ -28160,6 +28335,36 @@
           "level",
           "limited",
           "none"
+        ],
+        "type": "object"
+      },
+      "SuggestedPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "districtCode": {
+            "description": "The municipality key (AGS) of a town; null for any other place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Its kind.",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "description": "Its name, with the Land or the kind where several are alike.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "location",
+          "districtCode"
         ],
         "type": "object"
       },
@@ -54108,7 +54313,7 @@
     },
     "/v1/places": {
       "get": {
-        "description": "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first: a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the one German postcode the text names instead, computed from the OpenStreetMap addresses that carry it, credited with ODbL's share-alike offer in meta.attribution (a postcode's id is not one getPlaceOverview takes). Needs the scope places.",
+        "description": "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first, each marked as bearing the name or only similar to it (match): a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the one German postcode the text names instead, computed from the OpenStreetMap addresses that carry it, credited with ODbL's share-alike offer in meta.attribution (a postcode's id is not one getPlaceOverview takes). Needs the scope places.",
         "operationId": "listPlaces",
         "parameters": [
           {
@@ -54261,7 +54466,8 @@
                           },
                           "sourceFamily": "geonames",
                           "districtCode": "01",
-                          "ags": "01"
+                          "ags": "01",
+                          "match": "exact"
                         }
                       ],
                       "meta": {
@@ -55246,7 +55452,7 @@
     },
     "/v1/places/resolve": {
       "get": {
-        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place. Needs the scope places.",
+        "description": "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place, and meta.unresolved says why; a place whose name is only similar to the text is never the answer and stands in meta.suggestions. Needs the scope places.",
         "operationId": "resolvePlace",
         "parameters": [
           {
@@ -55296,6 +55502,8 @@
                           "lon": 7.01625
                         },
                         "districtCode": "01",
+                        "state": null,
+                        "kreis": null,
                         "alternatives": []
                       },
                       "meta": {
@@ -55338,7 +55546,9 @@
                             "code": "withheld",
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
-                        ]
+                        ],
+                        "unresolved": null,
+                        "suggestions": []
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/places/resolve"
@@ -57183,7 +57393,7 @@
     },
     "/v1/pressure": {
       "get": {
-        "description": "One word: saturated while every read slot is taken and a read waits for one, ok otherwise (the site's pressure word), and how long a read asked now would wait. It counts slots, never a request, an address or a key.",
+        "description": "One word: saturated while every read slot is taken and a read waits for one, ok otherwise (the site's pressure word), and how long a read asked now with the presented key would wait. No key is needed: without one, with one that is not valid, or when the key cannot be checked just then, the wait is the standard tier's; a key that is not valid or has expired counts as a failed key check of its address. It counts slots, never a request, an address or a key.",
         "operationId": "getPressure",
         "responses": {
           "200": {
@@ -59506,16 +59716,28 @@
                           "kinds": [
                             {
                               "kind": "roadworks",
-                              "total": 2
+                              "total": 2,
+                              "sourceFamilies": [
+                                "roadworks_bayern"
+                              ]
                             },
                             {
                               "kind": "accident",
-                              "total": 1
+                              "total": 1,
+                              "sourceFamilies": [
+                                "roadworks_bayern"
+                              ]
                             }
+                          ],
+                          "sourceFamilies": [
+                            "roadworks_bayern"
                           ]
                         },
                         "fuel": {
                           "total": 1,
+                          "sourceFamilies": [
+                            "tankerkoenig_gamma"
+                          ],
                           "nearest": [
                             {
                               "id": "fs-a101",
@@ -59532,6 +59754,7 @@
                         },
                         "charging": {
                           "total": 0,
+                          "sourceFamilies": [],
                           "nearest": []
                         },
                         "parking": null

@@ -313,8 +313,9 @@ type Source struct {
 	ShareAlike      bool
 	ShareAlikeOffer *string
 	TermsURL        *string
-	// SourceURL is the page the source register names for the family (its
-	// publisher's dataset or offer page); nil when none is recorded.
+	// SourceURL is the page the source's own configuration names for the
+	// family (its publisher's dataset or offer page), else the one the source
+	// register names; nil when none is recorded.
 	SourceURL *string
 }
 

@@ -87,14 +87,16 @@ var registerProbe = `md5(concat_ws('|',
 // same values) only reads them once more. The location code list and the
 // gazetteer the junctions' states are derived from are not probed, too
 // large to probe on every versions read (11 000 rows): a reload of them
-// reaches the lamp's fingerprint within db.reference_versions_ttl.
+// reaches the lamp's fingerprint within db.reference_versions_ttl. The
+// intervals are put together in the order of the families' bytes, whatever
+// order the status rows are read in.
 var referenceProbe = `md5(concat_ws('|', ` + registerProbe + `,
   ` + rowVersions("source_register_notes") + `,
   ` + rowVersions("licence_texts") + `,
   ` + rowVersions("message_coverage_sources") + `,
   ` + rowVersions("driving_rule_topics") + `,
   ` + rowVersions("driving_rule_facts") + `,
-  (select string_agg(f.source_ref || '=' || coalesce(f.confirm_interval_s::text, ''), ',' order by f.source_ref) from fresh f)))`
+  (select string_agg(f.source_ref || '=' || coalesce(f.confirm_interval_s::text, ''), ',' order by f.source_ref collate "C") from fresh f)))`
 
 // statusShape is, over the feed status as f (freshnessRows) grouped by
 // family, how many status rows the family has and the interval of its own
@@ -143,8 +145,36 @@ const junctionLandInputs = `(select md5(string_agg(t.cid || ':' || t.tabcd || ':
 // POI extract's.
 const statusOf = `(values ('osm', 'osm_pois'))`
 
-// freshnessRows are each family's feed status (control.data_status, the
-// platform's feed status view) whose source rule does not exclude it: the
+// confirmedLast is the order of the status rows x of one key by which the
+// first is the source's status. The platform's status view
+// (control.data_status) has a row per key and ledger: a source that moves
+// from one loader to another keeps the row of the loader it left, which is
+// confirmed no more. The row confirmed last is the source's status, its
+// interval and its pause among it; a row never confirmed is the status only
+// of a key that has no other. Every statement reads the view by this order,
+// through feedStatus or feedStatusOf (TestOneStatusPerKey).
+const confirmedLast = `x.held_since desc nulls last, x.last_changed_at desc nulls last, x.ledger`
+
+// feedStatus is the status of every key (confirmedLast), one row a key, as a
+// table. The keys are sorted by their bytes, which is a third of the time
+// their language's order takes.
+const feedStatus = `(select distinct on (x.key) x.key, x.last_changed_at, x.held_since, x.cadence_s, x.paused
+          from (select s.key collate "C" as key, s.ledger, s.last_changed_at, s.held_since, s.cadence_s, s.paused from control.data_status s) x
+         order by x.key, ` + confirmedLast + `)`
+
+// feedStatusOf is the status of one key (confirmedLast), an expression, as a
+// table of one row or none.
+func feedStatusOf(key string) string {
+	return `(select x.key, x.last_changed_at, x.held_since, x.cadence_s, x.paused from control.data_status x where x.key = ` + key + ` order by ` + confirmedLast + ` limit 1)`
+}
+
+// feedCadence is the interval (seconds) of the status of one key, as a
+// value.
+func feedCadence(key string) string {
+	return `(select v.cadence_s from ` + feedStatusOf(key) + ` v)`
+}
+
+// freshnessRows are each family's feed status (feedStatus) whose source rule does not exclude it: the
 // instant its data last changed and its version, its last confirmation,
 // the interval and whether its updates are paused.
 // A family's rule is the first matching one by priority (the priorities are
@@ -160,11 +190,11 @@ const statusOf = `(values ('osm', 'osm_pois'))`
 const freshnessRows = `select d.key source_ref, d.last_changed_at data_as_of,
        coalesce(extract(epoch from d.last_changed_at)::bigint::text, '0') freshness_version,
        d.held_since confirmed_at, d.cadence_s confirm_interval_s, d.paused updates_paused, d.own
-  from (select x.key, x.last_changed_at, x.held_since, x.cadence_s, x.paused, true own from control.data_status x
+  from (select x.key, x.last_changed_at, x.held_since, x.cadence_s, x.paused, true own from ` + feedStatus + ` x
         union all
         select a.family, x.last_changed_at, x.held_since, x.cadence_s, x.paused, false
           from ` + statusOf + ` a(family, status)
-          join control.data_status x on x.key = a.status
+          join ` + feedStatus + ` x on x.key = a.status
          where not exists (select from control.data_status y where y.key = a.family)) d
  where not exists (select from contract_source_rules k where k.excluded and d.key ~ k.pattern
                       and not exists (select from contract_source_rules j where j.priority < k.priority and d.key ~ j.pattern))`

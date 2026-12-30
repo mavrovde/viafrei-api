@@ -9,14 +9,22 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 )
 
 // Marker is the line req.Covers writes (internal/testkit/req).
 const Marker = "REQ-ID:"
 
 // TestBound is the ceiling on one test (TST-012): a leaf test that took
-// longer fails the report even when it passed.
-const TestBound = 2 * time.Second
+// longer fails the report even when it passed, judged on the median of its
+// measurements where it was measured again (Again).
+const TestBound = pace.Bound
+
+// SetupBound is the ceiling on what a test with subtests does itself: the
+// world its subtests share, a database of its own as a rule, which is made
+// once and not per check. Each subtest keeps TestBound.
+const SetupBound = 5 * TestBound
 
 // TestResult is one test of one result file.
 type TestResult struct {
@@ -27,6 +35,29 @@ type TestResult struct {
 	Elapsed time.Duration
 	IDs     []string
 	leaf    bool
+	took    []time.Duration // each measurement; Elapsed is their median
+	// own is, for a test with subtests, what each run of it took beside those
+	// it waited for; parallel is a subtest it did not wait for, which go test
+	// counts to neither.
+	own      []time.Duration
+	parallel bool
+}
+
+// judged is the time of a test the bound is on: a leaf's, and of a test with
+// subtests what it took itself.
+func (t TestResult) judged() time.Duration {
+	if t.leaf {
+		return t.Elapsed
+	}
+	return pace.Median(t.own)
+}
+
+// bound is the ceiling on what judged says.
+func (t TestResult) bound() time.Duration {
+	if t.leaf {
+		return TestBound
+	}
+	return SetupBound
 }
 
 // Key names the test the way the report prints it.
@@ -104,32 +135,51 @@ var markerLine = regexp.MustCompile(`^\s*[\w.-]+\.go:\d+: ` + regexp.QuoteMeta(M
 
 func record(t *TestResult, e event) {
 	switch e.Action {
+	case "pause":
+		t.parallel = true
 	case "output":
 		if m := markerLine.FindStringSubmatch(strings.TrimRight(e.Output, "\n")); m != nil {
 			t.IDs = append(t.IDs, strings.Fields(m[1])...)
 		}
 	case "pass", "fail", "skip":
-		t.Outcome = e.Action
-		t.Elapsed = time.Duration(e.Elapsed * float64(time.Second))
+		if t.Outcome != "fail" { // one failure of several runs is a failure
+			t.Outcome = e.Action
+		}
+		t.took = append(t.took, time.Duration(e.Elapsed*float64(time.Second)))
+		t.Elapsed = pace.Median(t.took)
 	}
 }
 
-// markLeaves flags the tests without subtests; a parent's elapsed time is
-// the sum of its children's, so only leaves are held to TestBound. A
-// subtest's own name may hold a slash (TestP runs "open/roads"), and then
-// TestP/open is no test: every part of a name that ends before a slash is a
-// parent, not the longest one alone.
+// markLeaves flags the tests without subtests, and reckons what each other one
+// took itself at the least: a parent's elapsed time holds its subtests', and
+// thousands of short ones are printed as none. A subtest's own
+// name may hold a slash (TestP runs "open/roads"), and then TestP/open is no
+// test: a parent is the longest part of a name before a slash that is a test.
 func markLeaves(ts []TestResult) {
-	parents := map[string]bool{}
-	for _, t := range ts {
-		for i, c := range t.Name {
-			if c == '/' {
-				parents[t.Package+"\x00"+t.Name[:i]] = true
+	at := map[string]int{}
+	for i := range ts {
+		at[ts[i].Package+"\x00"+ts[i].Name] = i
+		ts[i].leaf = true
+	}
+	children := map[int][]int{}
+	for i, t := range ts {
+		for end := strings.LastIndexByte(t.Name, '/'); end >= 0; end = strings.LastIndexByte(t.Name[:end], '/') {
+			if p, ok := at[t.Package+"\x00"+t.Name[:end]]; ok {
+				ts[p].leaf = false
+				children[p] = append(children[p], i)
+				break
 			}
 		}
 	}
-	for i := range ts {
-		ts[i].leaf = !parents[ts[i].Package+"\x00"+ts[i].Name]
+	for p, subs := range children {
+		for run, own := range ts[p].took {
+			for _, i := range subs {
+				if !ts[i].parallel && run < len(ts[i].took) {
+					own -= ts[i].took[run] + pace.Rounded
+				}
+			}
+			ts[p].own = append(ts[p].own, max(own, 0))
+		}
 	}
 }
 

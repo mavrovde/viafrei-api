@@ -10,7 +10,7 @@ import (
 
 // AlongPlace is a town along a motorway.
 type AlongPlace struct {
-	PlaceItem
+	PlaceFacts
 	Class     string              `json:"class" enum:"big,mid,small" doc:"The town's class by its population, as the platform's towns card marks it: big from 100,000 inhabitants, mid from 20,000, small any other."`
 	Exit      MotorwayExit        `json:"exit" doc:"The junction of the road the town is along: the road's junction nearest the town's point, with its kilometre and order along the road (listMotorways' exits)."`
 	ExitM     int                 `json:"exitM" minimum:"0" doc:"How far the town's point lies from that junction, in metres."`
@@ -52,7 +52,7 @@ func registerMotorwayPlaces(api huma.API, s *server, op huma.Operation) {
 		out := make([]AlongPlace, to-from)
 		for i, x := range a.Places[from:to] {
 			p := x.Place
-			out[i] = AlongPlace{PlaceItem: PlaceItem{
+			out[i] = AlongPlace{PlaceFacts: PlaceFacts{
 				PlaceSummary: PlaceSummary{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Location: position(p.Location), SourceFamily: p.Family},
 				DistrictCode: p.RegionCode, AGS: p.AGS(), Population: p.Population, Slug: p.Slug,
 			}, Class: roads.TownClass(p.Population), Exit: MotorwayExit{MotorwayJunction: motorwayJunction(x.Exit), Km: x.Exit.Km, Order: x.Exit.Order},

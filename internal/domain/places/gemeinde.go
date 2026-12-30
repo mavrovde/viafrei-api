@@ -1,6 +1,10 @@
 package places
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
+)
 
 // GemeindeByNameM and GemeindeNearestM are how far a Gemeinde named as the
 // nearest address's town, and else the nearest Gemeinde, may lie from the
@@ -57,15 +61,29 @@ func GemeindeFold(town *string) *string {
 	return &f
 }
 
-// suffixAdminWords are the type labels a name may carry after a comma, and
+// suffixAdminWords are the titles a name may carry after a comma, and
 // prefixAdminWords the unambiguous ones it may carry in front ("Markt
 // Schwaben" keeps its first word), as the platform's stripAdminWords lists
 // them.
 var (
-	suffixAdminWords = setOf("landkreis", "kreis", "stadtkreis", "kreisfreie stadt", "stadt", "gemeinde", "verbandsgemeinde",
-		"samtgemeinde", "markt", "regierungsbezirk", "bezirk", "land", "freistaat", "bundesland")
-	prefixAdminWords = setOf("landkreis", "kreis", "stadtkreis", "regierungsbezirk", "verbandsgemeinde", "samtgemeinde", "bundesland", "freistaat")
+	suffixAdminWords = titlesThat(func(t germany.Title) bool { return t.Behind })
+	prefixAdminWords = titlesThat(func(t germany.Title) bool { return t.Front })
+	// containerTitles ask for an area above a municipality, kreisTitles for a
+	// Kreis that is no town of its own.
+	containerTitles = titlesThat(func(t germany.Title) bool { return containerKinds[t.Kind] && t.Words != "land" })
+	kreisTitles     = titlesThat(func(t germany.Title) bool { return t.Kind == "district" && t.Words != "stadtkreis" })
 )
+
+// titlesThat are the words of the titles of which is holds.
+func titlesThat(is func(germany.Title) bool) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range germany.Titles {
+		if is(t) {
+			out[t.Words] = true
+		}
+	}
+	return out
+}
 
 func setOf(words ...string) map[string]bool {
 	out := map[string]bool{}

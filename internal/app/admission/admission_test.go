@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -303,13 +304,17 @@ func TestARequestIsRefusedAtOnceWhenItsWaitWillNotFit(t *testing.T) {
 	// Position 1 at 200 ms a read on one permit is 200 ms: a deadline of
 	// 240 ms minus the reserve of 50 ms leaves 190 ms, so it is refused
 	// without waiting.
-	ctx, cancel := context.WithDeadline(as(admission.Standard, "b"), clk.now().Add(240*time.Millisecond))
-	defer cancel()
-	start := time.Now()
-	_, err := c.AcquireRead(ctx)
 	var refusal *admission.Refusal
-	if !errors.As(err, &refusal) || time.Since(start) > 100*time.Millisecond {
-		t.Fatalf("not refused at once: %v after %v", err, time.Since(start))
+	if took, ok := pace.Within(100*time.Millisecond, func() time.Duration {
+		ctx, cancel := context.WithDeadline(as(admission.Standard, "b"), clk.now().Add(240*time.Millisecond))
+		defer cancel()
+		start := time.Now()
+		if _, err := c.AcquireRead(ctx); !errors.As(err, &refusal) {
+			t.Fatalf("not refused: %v", err)
+		}
+		return time.Since(start)
+	}); !ok {
+		t.Fatalf("not refused at once: after %v", took)
 	}
 	// Retry-After is the drain of what waits now plus this request.
 	if refusal.RetryAfter != 200*time.Millisecond {
@@ -325,6 +330,7 @@ func TestARequestIsRefusedAtOnceWhenItsWaitWillNotFit(t *testing.T) {
 	// deadline instead.
 	ctx3, cancel3 := context.WithDeadline(as(admission.Standard, "b"), clk.now().Add(300*time.Millisecond))
 	defer cancel3()
+	start := time.Now()
 	if _, err := c.AcquireRead(ctx3); !errors.Is(err, admission.ErrOverloaded) || time.Since(start) < 200*time.Millisecond {
 		t.Fatalf("a request that fits did not wait out its budget: %v", err)
 	}

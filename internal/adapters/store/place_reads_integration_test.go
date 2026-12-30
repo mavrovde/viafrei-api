@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -219,5 +220,44 @@ func until(t *testing.T, what string, ok func() bool) {
 		if time.Now().After(end) {
 			t.Fatalf("not within a second: %s", what)
 		}
+	}
+}
+
+// The names of the Kreise come from one kept read, whatever keys are asked;
+// a key that may not read their family is told none.
+func TestTheKreisNamesAreKept(t *testing.T) {
+	st, db := private(t, "delete from gazetteer_places where source_id = 'bkg_gvisys' and kind = 'district';"+
+		` insert into gazetteer_places (kind, name, name_norm, admin_code, source_id, external_id, geom) values
+		('district', 'Neuland', 'neuland', '01055', 'bkg_gvisys', 'kreis-01055', st_setsrid(st_makepoint(10, 53), 4326)),
+		('district', 'Altland', 'altland', '01056', 'bkg_gvisys', 'kreis-01056', st_setsrid(st_makepoint(11, 53), 4326));`)
+	st.WithKeeper(time.Minute, time.Hour, time.Hour, time.Second, 1)
+	ctx := context.Background()
+	ask := func(keys ...string) map[string]string {
+		t.Helper()
+		got, err := st.ResolveReads([]string{places.KreisFamily}).KreisNames(ctx, keys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := ask("01055"); len(got) != 1 || got["01055"] != "Neuland" {
+		t.Fatalf("read live: %v", got)
+	}
+	if cold := st.WarmKept(ctx); len(cold) != 0 {
+		t.Fatalf("cold: %v", cold)
+	}
+	conn, err := db.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, "update gazetteer_places set name = 'Anders' where source_id = 'bkg_gvisys' and kind = 'district'"); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask("01056", "09999"); len(got) != 1 || got["01056"] != "Altland" {
+		t.Errorf("not from the kept read: %v", got)
+	}
+	if got, err := st.ResolveReads([]string{"geonames"}).KreisNames(ctx, []string{"01055"}); err != nil || len(got) != 0 {
+		t.Errorf("a key without the family: %v %v", got, err)
 	}
 }

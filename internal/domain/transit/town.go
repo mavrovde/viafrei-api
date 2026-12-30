@@ -8,6 +8,8 @@ import (
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // TownRuns are the runs of one to three consecutive words of a station
@@ -48,10 +50,15 @@ var digraphs = strings.NewReplacer("oe", "o", "ue", "u", "ae", "a")
 // prefixAdminWords are the words that name only the kind of a region
 // before its name, as the gazetteer's stripAdminWords drops them in front:
 // "Stadt", "Markt", "Land" and "Gemeinde" begin real towns' names and stay.
-var prefixAdminWords = map[string]bool{
-	"landkreis": true, "kreis": true, "stadtkreis": true, "regierungsbezirk": true,
-	"verbandsgemeinde": true, "samtgemeinde": true, "bundesland": true, "freistaat": true,
-}
+var prefixAdminWords = func() map[string]bool {
+	out := map[string]bool{}
+	for _, t := range germany.Titles {
+		if t.Front {
+			out[t.Words] = true
+		}
+	}
+	return out
+}()
 
 // stripAdminWords is the run of words without the administrative words in
 // front of its last word.

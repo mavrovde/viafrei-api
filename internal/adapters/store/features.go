@@ -582,7 +582,7 @@ const parkingStatus = `case when o.status is null then 'unknown' when o.status ~
 // else the feed status's; no row when the family is not published.
 func parkingStale(sources, staleS string) string {
 	return `select coalesce((select nullif(k.s, 0) from unnest(` + sources + `, ` + staleS + `) k(f, s) where k.f = c.source_ref),
-               3 * coalesce(c.cadence_s, (select max(x.cadence_s) from control.data_status x where x.key = c.source_ref))) stale_after_s
+               3 * coalesce(c.cadence_s, ` + feedCadence("c.source_ref") + `)) stale_after_s
         from contract_sources c
         where c.source_ref = o.source_ref and coalesce(c.licence_code, '') !~* '^pending'
           and not coalesce((select k.excluded from contract_source_rules k where c.source_ref ~ k.pattern order by k.priority limit 1), false)`

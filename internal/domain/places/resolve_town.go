@@ -8,7 +8,7 @@ import (
 
 // The place resolver's things in a town: its airport, a street, a landmark,
 // its centre (place.ts thingInTown, landmarkInTown, townCentre), and the
-// readings around them (afterEpithet, spellsOutTownName, townPart,
+// readings around them (spellsOutTownName, townPart,
 // withLandmarks, withLocalityLand).
 
 func isTownItself(r Resolution, town commaTown) bool {
@@ -118,33 +118,25 @@ func thingOf(town commaTown) string {
 	return strings.Join(ws, " ")
 }
 
-func withCentreNote(r Resolution, town commaTown, lang string) Resolution {
-	if r.Kind != ResolvedPoint {
-		return r
-	}
+// asTheTown is a town given for a thing of it the text names: the answer
+// when the text means the town after all, by a centre word or by its name
+// ("Wittenberg, Lutherstadt"; "Köln, Köln"), else a suggestion.
+func asTheTown(r Resolution, town commaTown, query string) Resolution {
 	thing := thingOf(town)
-	if centreWords.MatchString(strings.TrimSpace(thing)) {
-		return r
-	}
-	if langIdx(lang) == 1 {
-		r.Label += ` (measured from the town centre — I found no "` + thing + `" there)`
-	} else {
-		r.Label += " (gemessen ab der Ortsmitte — „" + thing + "“ finde ich dort nicht)"
-	}
-	r.CentreOf = thing
+	r.similar = !centreWords.MatchString(thing) && !townPartWords.MatchString(thing) && !r.isNamed(query) && !r.isNamed(thing)
 	return r
 }
 
 func townPoint(town commaTown, label string) Resolution {
 	best := town.area.best
 	return Resolution{Kind: ResolvedPoint, Lat: best.lat, Lon: best.lon, Label: label, AGS: agsOf(best.GazetteerRow), SourceIDs: town.area.sourceIDs,
-		Via: "gazetteer", PlaceKind: best.Kind}
+		Via: "gazetteer", PlaceKind: best.Kind, names: namingOf(best.GazetteerRow), row: best}
 }
 
-func townCentre(town commaTown, lang string) Resolution {
+func townCentre(town commaTown, query string) Resolution {
 	p := townPoint(town, placeName(town.area.best.GazetteerRow))
 	p.ExtentKm, p.AreaCode = extentOf(town.area.best), areaOf(town.area.best)
-	return withCentreNote(p, town, lang)
+	return asTheTown(p, town, query)
 }
 
 type landmarkKind struct{ words, heads []string }
@@ -398,26 +390,6 @@ func (rv *resolver) landmarkInTown(query, thing string, kind *landmarkKind, town
 	return thingInTown{found: &r, held: true}, nil
 }
 
-var nameEpithets = []string{
-	"lutherstadt", "hansestadt", "universitatsstadt", "universitaetsstadt", "reuterstadt", "barlachstadt", "fontanestadt",
-	"klingenstadt", "kreisstadt", "landeshauptstadt", "wissenschaftsstadt", "residenzstadt", "bergstadt", "kurstadt",
-}
-
-// afterEpithet is a town's name after an epithet ("Hansestadt Rostock").
-func afterEpithet(query string) *string {
-	fold := normalizeName(query)
-	for _, e := range nameEpithets {
-		if strings.HasPrefix(fold, e+" ") {
-			rest := strings.TrimSpace(fold[len(e)+1:])
-			if runeLen(rest) >= 2 {
-				return &rest
-			}
-			return nil
-		}
-	}
-	return nil
-}
-
 func spellsOutTownName(lead GazetteerRow, query string) bool {
 	if !areaKinds[lead.Kind] || lead.Kind == "island" {
 		return false
@@ -552,14 +524,8 @@ func (rv *resolver) withLandmarks(query string, j *judged) (*Resolution, error) 
 	var options []Option
 	base := make([]string, len(landmarks))
 	for i, h := range landmarks {
-		var qs []string
-		if w := poiCategoryWord(h.Category, h.CategoryValue, rv.lang); w != "" {
-			qs = append(qs, w)
-		}
-		if l := osmLandName(h.Land, rv.lang); l != nil && *l != "" {
-			qs = append(qs, *l)
-		}
-		base[i] = h.Name + " (" + strings.Join(qs, ", ") + ")"
+		qs := landmarkRow(h, rv.lang).tiers
+		base[i] = bracketed(h.Name, present(qs[:len(qs)-1]))
 	}
 	for i, h := range landmarks {
 		label := base[i]

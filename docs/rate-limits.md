@@ -34,7 +34,10 @@ documents name no 429. What bounds readiness is its memo: one check
 answers every readiness call of an instance for `health.ready_cache_ttl`
 (default 1 s), and calls that arrive while it runs wait for it, so however
 many calls arrive, an instance reads storage for readiness at most once
-per interval.
+per interval. `/v1/pressure` needs no key, but one it is sent is checked, for the
+wait it states is that key's own: a key that is not valid or has expired is not
+refused there, but counts as a failed key check like anywhere else (it was not
+read there before).
 The gate charges every request to a keyed operation that presents neither
 `Authorization` nor `X-API-Key` (SEC-051). A request that presents a key
 where no key is checked (an unknown path, a method its path does not

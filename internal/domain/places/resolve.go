@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // The place resolver (place.ts resolvePlace for a name alone: no position
@@ -15,22 +17,63 @@ import (
 func Resolve(ctx context.Context, reads ResolveReads, text, lang string) (Resolution, error) {
 	rv := &resolver{ctx: ctx, reads: reads, lang: lang, memo: map[string][]GazetteerRow{}}
 	asked := strings.TrimSpace(text)
+	if _, home, ok := besideCountry(asked); ok && !home {
+		return unresolved("outside_germany", asked), nil
+	}
 	if _, query, ok := germanNameOf(asked); ok {
 		asked = query
 	}
-	return rv.resolveInput(asked)
+	r, err := rv.resolveInput(asked)
+	if err != nil {
+		return Resolution{}, err
+	}
+	return rv.placed(r.answered(asked, lang))
+}
+
+// townOfStation is the town a station tells by its brackets, where the text
+// says neither a station nor the station's very name: "Minden i.W." is known
+// by the station Minden (Westf) alone, and asks for Minden.
+func (rv *resolver) townOfStation(r Resolution, query string) (Resolution, error) {
+	bare := strings.TrimSpace(inBrackets.ReplaceAllString(r.row.Name, " "))
+	if r.Kind != ResolvedPoint || r.similar || !transportKinds[r.PlaceKind] || bare == r.row.Name || saysStation(query) || strings.EqualFold(query, r.row.Name) {
+		return r, nil
+	}
+	if town := withoutStationWord(bare); town != nil {
+		bare = *town
+	}
+	bare = strings.Join(strings.Fields(hbfWord.ReplaceAllString(bare, " ")), " ")
+	found, err := rv.findCandidates(bare, partCandidates, CandidateOptions{})
+	if err != nil {
+		return Resolution{}, err
+	}
+	var towns []GazetteerRow
+	for _, c := range locate(found) {
+		if c.Kind == "city" && kmOf(c, r.row) <= SameTownKm && namingOf(c.GazetteerRow).is(bare) {
+			towns = append(towns, c.GazetteerRow)
+		}
+	}
+	if len(towns) == 0 {
+		return r, nil
+	}
+	town, err := rv.listedResolution(judgeCandidates(towns, bare, rv.lang, nil, nil), towns, bare)
+	town.SourceIDs = credit(append(town.SourceIDs, r.SourceIDs...)...)
+	return town, err
 }
 
 var exonymByFold = func() map[string]string {
 	own := map[string]bool{}
-	for _, e := range exonyms {
-		own[normalizeName(e.de)] = true
+	all := slices.Clone(germany.Towns)
+	for _, l := range germany.Laender {
+		all = append(all, germany.Town{Name: l.Name, Others: append([]string{l.NameEn}, l.Others...)})
+	}
+	for _, t := range all {
+		own[normalizeName(t.Name)] = true
 	}
 	m := map[string]string{}
-	for _, e := range exonyms {
-		for _, n := range e.others {
-			if k := normalizeName(n); k != "" && !own[k] {
-				m[k] = e.de
+	for _, t := range all {
+		for _, n := range t.Others {
+			if k := normalizeName(n); !own[k] {
+				m[k] = t.Name
 			}
 		}
 	}
@@ -94,7 +137,7 @@ func (rv *resolver) resolveInput(query string) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, err
 		}
-		if b.Kind == ResolvedPoint {
+		if b.Kind == ResolvedPoint && !b.similar {
 			b.Label += ", " + hint
 			return b, nil
 		}
@@ -102,12 +145,16 @@ func (rv *resolver) resolveInput(query string) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, err
 		}
-		if b.Kind == ResolvedCandidates && whole.Kind != ResolvedPoint {
+		if b.Kind != ResolvedNone && (b.Kind == ResolvedCandidates && whole.Kind != ResolvedPoint || whole.similar && !b.similar || whole.Kind == ResolvedNone) {
 			return b, nil
 		}
 		return whole, nil
 	}
-	return rv.resolveAsWritten(query)
+	r, err := rv.resolveAsWritten(query)
+	if err != nil {
+		return Resolution{}, err
+	}
+	return rv.townOfStation(r, query)
 }
 
 func deref(r *Resolution) Resolution {
@@ -131,11 +178,6 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 			return Resolution{}, err
 		}
 	}
-	if ForeignPlaces[FoldQuery(query)] && !slices.ContainsFunc(found, func(c GazetteerRow) bool {
-		return c.Score >= 1 && c.Population != nil && *c.Population >= DominantPopulation
-	}) {
-		return unresolved("outside_germany", query), nil
-	}
 	name, labelled := junctionLabelName(query)
 	if core, prefixed := junctionCoreOf(name); prefixed || labelled {
 		if j, err := rv.resolveJunction(core, query); err != nil || j != nil {
@@ -157,6 +199,9 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		}
 		return rv.withLocalityLand(answer, asWritten.rows)
 	}
+	if r, err := rv.namesake(query); err != nil || r != nil {
+		return deref(r), err
+	}
 	var spelled []GazetteerRow
 	for _, c := range found {
 		if spellsOutTownName(c, query) {
@@ -166,23 +211,6 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 	if len(spelled) > 0 {
 		if short := judgeCandidates(spelled, query, rv.lang, nil, nil); short != nil {
 			return rv.listedResolution(short, spelled, query)
-		}
-	}
-	if plain := afterEpithet(query); plain != nil {
-		rows, err := rv.findCandidates(*plain, MaxCandidates*2, CandidateOptions{})
-		if err != nil {
-			return Resolution{}, err
-		}
-		var towns []GazetteerRow
-		for _, c := range rows {
-			if c.Kind == "city" && c.NameNorm == *plain {
-				towns = append(towns, c)
-			}
-		}
-		if len(towns) > 0 {
-			if t := judgeCandidates(towns, *plain, rv.lang, nil, nil); t != nil && t.exact && t.res.Kind == ResolvedPoint {
-				return t.res, nil
-			}
 		}
 	}
 	if s, err := rv.resolveMainStation(query); err != nil || s != nil {
@@ -215,6 +243,14 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 			}
 			return *o, nil
 		}
+		// What is held in the town by the very name asked for goes before what
+		// only resembles it.
+		if in.res == nil || in.res.similar {
+			bearers := slices.DeleteFunc(slices.Clone(named), func(h PoiHit) bool { return !poiNaming(h).is(town.reading.part) })
+			if b := judgePois(bearers, townName, rv.lang); b != nil && (b.Kind == ResolvedPoint || in.res != nil) {
+				return *b, nil
+			}
+		}
 	}
 	if in.res != nil {
 		return *in.res, nil
@@ -244,7 +280,7 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 				resolved = *w
 			}
 			if !isTownItself(resolved, *spaceTown) {
-				return resolved, nil
+				return resolved.ofPart(spaceTown.reading.part, query), nil
 			}
 			return rv.thingOrCentre(query, *spaceTown, resolved, true)
 		}
@@ -253,12 +289,13 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 			return deref(thing.found), err
 		}
 		if poi := judgePois(named, townName, rv.lang); poi != nil {
-			return *poi, nil
+			return poi.ofPoiPart(spaceTown.reading.part, query, named[0]), nil
 		}
 		if carriesTownName(asWritten.res, *spaceTown) {
-			return listed(asWritten)
+			all, err := listed(asWritten)
+			return all.ofPart(spaceTown.reading.part, query), err
 		}
-		return townCentre(*spaceTown, rv.lang), nil
+		return townCentre(*spaceTown, query), nil
 	}
 	if asWritten != nil && in.area == nil {
 		return listed(asWritten)
@@ -278,7 +315,10 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		commaName = townName
 	}
 	if poi := judgePois(hits, commaName, rv.lang); poi != nil {
-		return *poi, nil
+		if part, _, ok := strings.Cut(query, ","); ok {
+			return poi.ofPoiPart(part, query, hits[0]), nil
+		}
+		return poi.ofPoiName(query), nil
 	}
 	address, err := rv.resolveAddress(query)
 	if err != nil || address.Kind != ResolvedNone {
@@ -316,14 +356,14 @@ func (rv *resolver) boundedByComma(query string, asWritten *judged, found []Gaze
 		}
 	}
 	if commaTown == nil || !isTownItself(resolved, *commaTown) {
-		return resolved, true, nil
+		part, _, _ := strings.Cut(query, ",")
+		return resolved.ofPart(part, query), true, nil
 	}
 	r, err := rv.thingOrCentre(query, *commaTown, resolved, false)
 	return r, true, err
 }
 
-// thingOrCentre is the thing a town holds, else the town (with the centre
-// note when the town holds nothing of the name).
+// thingOrCentre is the thing a town holds, else the town (asTheTown).
 func (rv *resolver) thingOrCentre(query string, town commaTown, resolved Resolution, noComma bool) (Resolution, error) {
 	thing, err := rv.thingInTown(query, town, noComma)
 	if err != nil {
@@ -332,28 +372,15 @@ func (rv *resolver) thingOrCentre(query string, town commaTown, resolved Resolut
 	if thing.found != nil {
 		return *thing.found, nil
 	}
-	if thing.held {
-		return resolved, nil
-	}
-	return withCentreNote(resolved, town, rv.lang), nil
+	return asTheTown(resolved, town, query), nil
 }
 
 var (
 	hbfWord          = regexp.MustCompile(`(?i)\bhbf\b`)
 	edgeCommaSpace   = regexp.MustCompile(`^[\s,]+|[\s,]+$`)
-	englishTownForms = []struct {
-		re *regexp.Regexp
-		de string
-	}{
-		{regexp.MustCompile(`(?i)\bmunich\b`), "münchen"},
-		{regexp.MustCompile(`(?i)\bcologne\b`), "köln"},
-		{regexp.MustCompile(`(?i)\bnuremberg\b`), "nürnberg"},
-		{regexp.MustCompile(`(?i)\bhanover\b`), "hannover"},
-		{regexp.MustCompile(`(?i)\bbrunswick\b`), "braunschweig"},
-		{regexp.MustCompile(`(?i)\bfrankfort\b`), "frankfurt"},
-		{phrasesPattern(`\b(?:`, []string{"central railway station", "main railway station", "central station", "main station", "hauptbahnhof", "main st", "central"}, `)\b`), "hbf"},
-	}
-	stationWord = phrasesPattern(`(^|[\s,]+)(?:`, []string{"railway station", "train station", "bahnhof", "station", "bhf", "bf"}, `)\.?($|[\s,]+)`)
+	aWord            = regexp.MustCompile(`\pL+`)
+	mainStationWords = phrasesPattern(`\b(?:`, []string{"central railway station", "main railway station", "central station", "main station", "hauptbahnhof", "main st", "central"}, `)\b`)
+	stationWord      = phrasesPattern(`(^|[\s,]+)(?:`, []string{"railway station", "train station", "bahnhof", "station", "bhf", "bf"}, `)\.?($|[\s,]+)`)
 )
 
 // phrasesPattern is a case-blind alternation of phrases, the longest first,
@@ -368,10 +395,7 @@ func phrasesPattern(head string, phrases []string, tail string) *regexp.Regexp {
 }
 
 func germanStationQuery(query string) string {
-	out := strings.TrimSpace(query)
-	for _, f := range englishTownForms {
-		out = f.re.ReplaceAllString(out, f.de)
-	}
+	out := mainStationWords.ReplaceAllString(aWord.ReplaceAllStringFunc(strings.TrimSpace(query), germany.InGerman), "hbf")
 	return strings.Join(strings.Fields(out), " ")
 }
 
@@ -516,8 +540,46 @@ func (rv *resolver) resolveMainStation(query string) (*Resolution, error) {
 	if len(main) == 0 {
 		return nil, nil
 	}
-	// Every row scores 1 now, so the judgement is never empty.
-	return &judgeCandidates(main, query, rv.lang, nil, nil).res, nil
+	// Every row scores 1 now, so the judgement is never empty, and each is the
+	// town's main station (isQualifiedMainStationOf), so it is what was asked.
+	r := judgeCandidates(main, query, rv.lang, nil, nil).res
+	r.similar = false
+	return &r, nil
+}
+
+// placed is an answer with where a town or an island lies: the Land and the
+// Kreis its key names, else those of the Gemeinde it is part of, else the Land
+// it lies in.
+func (rv *resolver) placed(r Resolution) (Resolution, error) {
+	if r.Kind != ResolvedPoint || r.PlaceKind != "city" && r.PlaceKind != "island" {
+		return r, nil
+	}
+	key := r.AGS
+	if !eightDigits.MatchString(key) {
+		if _, read := rv.within[r.row.ID]; !read {
+			if _, err := rv.landsOf([]located{r.row}); err != nil {
+				return Resolution{}, err
+			}
+		}
+		key = rv.within[r.row.ID]
+	}
+	l, ok := germany.LandOf(func(l germany.Land) bool { return key != "" && strings.HasPrefix(key, l.Key) })
+	if !ok {
+		return r, nil
+	}
+	r.LandName = sp([2]string{l.Name, l.NameEn}[langIdx(rv.lang)])
+	names := map[string]string{}
+	kreis := KreisKey("municipality", &key)
+	if kreis != nil {
+		var err error
+		if names, err = rv.reads.KreisNames(rv.ctx, []string{*kreis}); err != nil {
+			return Resolution{}, err
+		}
+	}
+	if r.Kreis = KreisOf("municipality", &key, names); r.Kreis != nil && kreis != nil {
+		r.KreisFamily = KreisFamily
+	}
+	return r, nil
 }
 
 // ChosenName is a point's label without the namesakes it names after it

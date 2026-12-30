@@ -32,7 +32,7 @@ func RoadPageOf(road, land string) (RoadPage, error) {
 		return RoadPage{}, ErrRoadLand
 	}
 	if land != "" {
-		if _, ok := landISO[land]; !ok {
+		if _, ok := landISO(land); !ok {
 			return RoadPage{}, ErrRoadLand
 		}
 	}

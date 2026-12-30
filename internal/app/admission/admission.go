@@ -624,8 +624,13 @@ func (c *Controller) refusal(now time.Time) *Refusal {
 	for i := range tierCount { // a late read keeps no other waiting
 		waiting += c.queues[i].Len()
 	}
-	n := time.Duration(waiting + 1)
-	return &Refusal{RetryAfter: max(c.estimate(waiting+1), n*c.cutHold(now)/time.Duration(c.s.Permits))}
+	return &Refusal{RetryAfter: c.drain(waiting+1, now)}
+}
+
+// drain is the time n waiters take to be served, at the average or, when
+// longer, at the decayed hold time of the reads a deadline cut (refusal).
+func (c *Controller) drain(n int, now time.Time) time.Duration {
+	return max(c.estimate(n), time.Duration(n)*c.cutHold(now)/time.Duration(c.s.Permits))
 }
 
 // cutHold is the hold time of the newest cut read, halved for every
@@ -771,15 +776,20 @@ func (c *Controller) Snapshot() Snapshot {
 	return s
 }
 
-// ExpectedWait is how long a read asked now would wait for a slot: 0 while
-// one is free, else the time a refusal would name (refusal).
-func (c *Controller) ExpectedWait() time.Duration {
+// ExpectedWait is how long a new request's read of caller asked now would
+// wait for a slot: 0 while it would get one at once, else the time the reads
+// served before it (ahead) and itself take. The reads of the tiers below
+// caller's are not among them, unless a long wait has promoted them, and a
+// slot kept for the tiers above is none of caller's.
+func (c *Controller) ExpectedWait(caller Caller) time.Duration {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.free > 0 {
+	now := c.now()
+	w := &waiter{caller: caller, at: now}
+	if c.eligible(w, now) {
 		return 0
 	}
-	return c.refusal(c.now()).RetryAfter
+	return c.drain(c.ahead(w, now)+1, now)
 }
 
 // Saturated reports whether every slot is taken and a read waits for one:

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -159,13 +160,13 @@ func scanGazetteerRow(r pgx.CollectableRow) (places.GazetteerRow, error) {
 }
 
 // placeLandsNear is the platform's LAND_NEAR_POINTS: for each point ($1 the
-// longitudes, $2 the latitudes, $4 the row ids) the Land key of the
-// Gemeinde its row is part of, else of the keyed stop or station within
+// longitudes, $2 the latitudes, $4 the row ids) the key of the Gemeinde its
+// row is part of, else the Land key of the keyed stop or station within
 // 1 500 m, else of the keyed Gemeinde within $3 metres; by ordinality.
 var placeLandsNear = named("api_place_lands_near", `
 select p.i::int as i,
        coalesce(
-         (select left(o.part_of, 2)
+         (select o.part_of
             from gazetteer_places o
            where o.id = (case when p.id ~ '^[0-9]{1,18}$' then p.id::bigint end)
              and o.closed_at is null and o.part_of is not null),
@@ -184,13 +185,12 @@ select p.i::int as i,
            limit 1)) as land
   from unnest($1::float8[], $2::float8[], $4::text[]) with ordinality as p(lon, lat, id, i)`, "float8[]", "float8[]", "double precision", "text[]")
 
-// placeKreisNames is the platform's KREIS_NAMES_SQL: the open BKG Kreis rows
-// of the keys $1, of the families $2.
+// placeKreisNames is the platform's KREIS_NAMES_SQL for every key: the open
+// BKG Kreis rows, some four hundred.
 var placeKreisNames = named("api_place_kreis_names", `
 select g.admin_code, g.name
   from gazetteer_places g
- where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'district' and g.admin_code = any($1::text[])
-   and g.source_id = any((select $2::text[])::text[])`, "text[]", "text[]")
+ where g.closed_at is null and g.source_id = '`+places.KreisFamily+`' and g.kind = 'district' and g.admin_code is not null`)
 
 // placeShownStops is the platform's SHOWN_NAME_STOPS_SQL: the stops whose
 // search name ends with the fold $1, $2 of them, of the families $3.
@@ -218,14 +218,35 @@ func (r resolveReads) LandsNear(ctx context.Context, lons, lats []float64, withi
 	})
 }
 
+// kreisName is the name of the Kreis of a five-digit key.
+type kreisName struct{ key, name string }
+
+// KreisNames answers from the kept read of every Kreis's name when it holds
+// one (nowKeptRead): the names change with the municipality data alone, and
+// every town a text names asks one.
 func (r resolveReads) KreisNames(ctx context.Context, keys []string) (map[string]string, error) {
-	return ReadValue(ctx, r.s, func(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-		rows, _ := run(ctx, tx, placeKreisNames, keys, r.families)
-		out := map[string]string{}
-		var key, name string
-		_, err := pgx.ForEachRow(rows, []any{&key, &name}, func() error { out[key] = name; return nil })
-		return out, err
+	if !slices.Contains(r.families, places.KreisFamily) {
+		return map[string]string{}, nil
+	}
+	all, err := nowKeptRead(ctx, r.s, "kreis_names", nil, r.s.nowFn(), func(ctx context.Context, _ time.Time) ([]kreisName, error) {
+		return ReadValue(ctx, r.s, func(ctx context.Context, tx pgx.Tx) ([]kreisName, error) {
+			rows, _ := run(ctx, tx, placeKreisNames)
+			return pgx.CollectRows(rows, func(r pgx.CollectableRow) (k kreisName, err error) {
+				return k, r.Scan(&k.key, &k.name)
+			})
+		})
 	})
+	out := map[string]string{}
+	for _, k := range all {
+		if slices.Contains(keys, k.key) {
+			out[k.key] = k.name
+		}
+	}
+	return out, err
+}
+
+func (r resolveReads) PostcodeOf(ctx context.Context, code string) (*places.Postcode, error) {
+	return r.s.Postcode(ctx, places.PostcodeQuery{Code: code}, r.families)
 }
 
 func (r resolveReads) ShownStops(ctx context.Context, fold string, limit int) ([]places.GazetteerRow, error) {

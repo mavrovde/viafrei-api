@@ -36,7 +36,7 @@ where s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`, "text")
 
 // provenanceFreshRead is the data status of each family of $1, one row per
-// family and status row (a family without one has one row of nulls), as
+// family (one without a status has a row of nulls), as
 // provenanceRows reads it: the status interval the stale bound falls back
 // to, the instant the data last changed, the last confirmation and the
 // family's version and its confirmation's version (freshnessVersions', ” for
@@ -44,7 +44,7 @@ order by s.source_ref`, "text")
 var provenanceFreshRead = named("api_provenance_fresh", `
 with fresh as (`+freshnessRows+`
    and d.key = any((select $1::text[])::text[]))
-select k.ref, (select max(x.cadence_s) from control.data_status x where x.key = k.ref),
+select k.ref, case when f.own then f.confirm_interval_s end,
        f.data_as_of, f.confirmed_at, `+familyVersion+`, coalesce(`+confirmationVersion+`, '')
 from unnest((select $1::text[])::text[]) k(ref)
 left join fresh f on f.source_ref = k.ref`, "text[]")

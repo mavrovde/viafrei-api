@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -218,7 +219,7 @@ func TestRoadFactsCountTheCityRoadworks(t *testing.T) {
 	k := key("consumer", []access.Scope{"roads"}, "bast_lcl", "bkg_gvisys", "land_works", "town_works")
 	road := catalogue.RoadPage{Key: "L246", Land: "01"}
 	a, err := s.RoadFacts(ctx, k, road)
-	if err != nil || !slices.Equal(a.Kinds, []features.RoadMessageKind{{Kind: "roadworks", Total: 2}}) || len(a.Facts.Messages) != 1 || len(f.heldAsked) != 0 {
+	if err != nil || !reflect.DeepEqual(a.Kinds, []features.RoadMessageKind{{Kind: "roadworks", Total: 2, Families: []string{"land_works"}}}) || len(a.Facts.Messages) != 1 || len(f.heldAsked) != 0 {
 		t.Fatalf("%v %+v, asked %v", err, a, f.heldAsked)
 	}
 	if !slices.Equal(names(a.Meta.Families), []string{"bast_lcl", "bkg_gvisys", "land_works"}) || !slices.Equal(f.worksOf, []string{"land_works", "town_works"}) {

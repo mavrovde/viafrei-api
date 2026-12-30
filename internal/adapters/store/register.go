@@ -293,10 +293,10 @@ const (
 // (contract_source_rules, the first by priority); an excluded family and
 // one whose licence is pending are not published.
 // What a source's own configuration states of it (source_facts) decides its
-// use classes, its credit, the statement that its data was changed and its
-// notes, where a licence ruling is written first; the register row stands for
+// use classes, its credit and the page this links to, the statement that its
+// data was changed and its notes, where a licence ruling is written first; the register row stands for
 // a source without facts, and for a credit, a statement or a note the facts
-// leave out (statedUses, factCredit, statedChanges, notesRows). Of every other
+// leave out (statedUses, factCredit, sourcePage, statedChanges, notesRows). Of every other
 // term that both state the stricter one is taken, and a source rule holds back
 // what it names whatever the facts say: a family it does not give openly is
 // for consumers alone. A source with neither permits no use, so the gate
@@ -317,13 +317,13 @@ func sourceCTE(with srcColumns) string {
 		cols = `,
          ` + statedChanges + ` changes_statement, ` + factOf("x", "notes") + ` fact_notes,
          g.verified_on review_signed_on, coalesce(k.display_class, 'open') display_class, k.origin_restriction,
-         coalesce(g.source_url, s.terms_url) website, s.cadence_s register_cadence_s, s.register_id`
+         ` + sourcePage + ` website, s.cadence_s register_cadence_s, s.register_id`
 	}
 	if with >= srcFreshness {
 		cols += `,
          coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s`
 		joins = `
-  left join lateral (select max(x.cadence_s) cadence_s from control.data_status x where x.key = s.source_ref) f on true`
+  left join ` + feedStatus + ` f on f.key = s.source_ref`
 	}
 	return `src as (
   select s.source_ref, ` + sourceDomain + ` as domain, ` + domainUnstated + ` domain_unstated, s.licence_code, ` + factCredit + ` attribution_text, s.terms_url, s.publisher_name,

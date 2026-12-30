@@ -31,6 +31,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/runtime/logging"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -468,8 +469,8 @@ func TestAHigherTierKeepsItsLatencyUnderOverload(t *testing.T) {
 	if worst > target {
 		t.Errorf("the slowest critical answer took %v, over the %v target", worst, target)
 	}
-	if slowest > testBound {
-		t.Errorf("a bulk request ran %v, past the %v ceiling", slowest, testBound)
+	if slowest > pace.Bound {
+		t.Errorf("a bulk request ran %v, past the %v ceiling", slowest, pace.Bound)
 	}
 	if types["429 overloaded"] == 0 || len(shed) == 0 {
 		t.Fatalf("no bulk request was shed as overloaded: %v", types)

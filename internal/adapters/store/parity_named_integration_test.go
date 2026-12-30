@@ -127,8 +127,14 @@ func collect(t *testing.T, ctx context.Context, tx pgx.Tx, sql string, args []an
 	return out
 }
 
+// statesNoOrder reports whether the statement name leaves its rows' order to
+// the server: the versions read is a union without an order, whose rows the
+// store reads into maps by their kind and family.
+func statesNoOrder(name string) bool { return name == "api_freshness_versions" }
+
 // TestNamedStatementsAnswerAsTheViews: each named statement answers every
-// case with the rows of the view statement it replaced, in order, for a
+// case with the rows of the view statement it replaced, in order (as a set
+// where the statement states none, statesNoOrder), for a
 // public key and an own key; under the plan the server caches after its
 // custom plans (the generic plan) it answers the same rows, and with the
 // plan cache left to choose it settles on that generic plan.
@@ -248,7 +254,10 @@ func namedParity(t *testing.T, byName map[string]store.NamedRead, name string,
 		for _, args := range argSets {
 			matched += parityCase(t, tx, r.Name, legacy, own, args)
 		}
-		_ = tx.Rollback(ctx)
+		// Not under the setup's bound: the cases of one key may take longer
+		// than it, and a rollback under a bound that has ended closes the
+		// connection the next key needs.
+		_ = tx.Rollback(context.WithoutCancel(ctx))
 	}
 	if matched == 0 {
 		t.Error("no case answered a row: the parity proves nothing")
@@ -264,11 +273,18 @@ func parityCase(t *testing.T, tx pgx.Tx, name, legacy, own string, args []any) i
 	ctx, cancel := context.WithTimeout(context.Background(), caseBound)
 	defer cancel()
 	want := collect(t, ctx, tx, legacy, store.FrozenArgs(name, args))
+	if statesNoOrder(name) {
+		slices.Sort(want)
+	}
 	for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
 		if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
 			t.Fatal(err)
 		}
-		if got := collect(t, ctx, tx, name, store.WithNames(name, args)); !reflect.DeepEqual(got, want) {
+		got := collect(t, ctx, tx, name, store.WithNames(name, args))
+		if statesNoOrder(name) {
+			slices.Sort(got)
+		}
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("own %s %v, %s:\n got %q\nwant %q", own, args, plan, got, want)
 		}
 	}

@@ -25,7 +25,8 @@ func (r *Report) Failed() bool { return len(r.Findings) > 0 }
 //   - a scope entry that is not in the catalogue, not a MUST row, or not
 //     verified by an automated method;
 //   - an in-scope requirement without a passing test;
-//   - a leaf test that ran longer than TestBound;
+//   - a leaf test that ran longer than TestBound, or one with subtests that
+//     took longer than SetupBound beside them;
 //   - a test that failed.
 func Check(cat map[string]Requirement, scope []string, files int, tests []TestResult) *Report {
 	r := &Report{Catalogue: cat, Scope: scope, Tests: tests, Files: files, Covering: map[string][]TestResult{}}
@@ -50,8 +51,12 @@ func (r *Report) checkTest(t TestResult) {
 	if t.Outcome == "fail" {
 		r.Findings = append(r.Findings, "failed: "+t.Key())
 	}
-	if t.leaf && t.Elapsed > TestBound {
-		r.Findings = append(r.Findings, fmt.Sprintf("%s took %s, over the %s bound (TST-012)", t.Key(), t.Elapsed, TestBound))
+	if took := t.judged(); took > t.bound() {
+		beside := ""
+		if !t.leaf {
+			beside = " beside its subtests"
+		}
+		r.Findings = append(r.Findings, fmt.Sprintf("%s took %s%s, over the %s bound (TST-012), the median of %d", t.Key(), took, beside, t.bound(), len(t.took)))
 	}
 }
 

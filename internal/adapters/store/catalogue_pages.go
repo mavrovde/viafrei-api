@@ -11,6 +11,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -445,10 +446,10 @@ func catalogueStatesPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fami
 	if err := runRow(ctx, tx, catalogueStatesTick, families).Scan(&tick); err != nil {
 		return catalogue.Page{}, err
 	}
-	all := catalogue.LandSlugs
+	all := germany.Laender
 	p := catalogue.Page{Total: len(all)}
-	for _, slug := range all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))] {
-		p.Items = append(p.Items, catalogue.Entry{Slug: slug, LastModified: tick})
+	for _, l := range all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))] {
+		p.Items = append(p.Items, catalogue.Entry{Slug: l.Slug, LastModified: tick})
 	}
 	if tick != nil {
 		p.Families = []string{"autobahn"}

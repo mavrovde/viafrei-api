@@ -426,6 +426,40 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 			}
 		}
 	})
+	// So is the page the credit links to: a publisher that moves its page is
+	// followed with the configuration alone, the register row kept as it was.
+	t.Run("the page of the credit beside a register row", func(t *testing.T) {
+		kept, one := storeWith(t, cp.ReaderURL), storeWith(t, cp.ReaderURL, oneStatement)
+		page := func(t *testing.T) string {
+			t.Helper()
+			if err := store.RenewProvenance(bounded(t), kept); err != nil {
+				t.Fatal(err)
+			}
+			var pages []string
+			for name, s := range map[string]*store.Store{"kept": kept, "one statement": one} {
+				p, err := s.Provenance(bounded(t), []string{both}, "de")
+				if err != nil || len(p) != 1 || p[0].Source.SourceURL == nil {
+					t.Fatalf("%s: the provenance %+v, %v", name, p, err)
+				}
+				pages = append(pages, *p[0].Source.SourceURL)
+			}
+			if pages[0] != pages[1] {
+				t.Fatalf("the kept read and the one statement link to %q", pages)
+			}
+			return pages[0]
+		}
+		exec(t, `update public.source_register set source_url = 'https://town.example/old' where source_id = (select register_id from contract_sources where source_ref = '`+both+`')`)
+		exec(t, `delete from public.source_facts where source_id = '`+both+`'`)
+		if got := page(t); got != "https://town.example/old" {
+			t.Fatalf("without facts: %q, want the register's page", got)
+		}
+		for _, c := range []struct{ value, want string }{{`"https://town.example/new"`, "https://town.example/new"}, {`" "`, "https://town.example/old"}, {"null", "https://town.example/old"}} {
+			exec(t, factsOf(both, "{page}", c.value)...)
+			if got := page(t); got != c.want {
+				t.Errorf("with the page %s: %q, want %q", c.value, got, c.want)
+			}
+		}
+	})
 }
 
 // TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen walks every fact

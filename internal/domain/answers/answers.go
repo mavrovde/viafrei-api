@@ -200,7 +200,10 @@ type Facts struct {
 	// DatabaseName is the name of the source's database, which its licence asks
 	// to be named beside the rows (ODbL); empty for one that asks none.
 	DatabaseName string
-	ListKind     string
+	// WithholdsConfidential is a source whose publisher marks entries
+	// confidential, which its database is offered without.
+	WithholdsConfidential bool
+	ListKind              string
 
 	// PublisherName is the publisher's name alone, to print beside a row; empty
 	// when none is registered.
@@ -386,6 +389,7 @@ func Read(source string, object []byte) (Facts, []string) {
 	take(r, "reading_stale_s", &f.ReadingStaleS, 0, func(v int) bool { return v > 0 && v <= readingStaleMaxS })
 	restrict(r, "live_caveat", &f.LiveCaveat, true, nil)
 	take(r, "database_name", &f.DatabaseName, "", text)
+	take(r, "withholds_confidential", &f.WithholdsConfidential, false, nil)
 	restrict(r, "list_kind", &f.ListKind, ListYearlyStatistic, oneOf(ListCurrent, ListYearlyStatistic, ListCheckLog, ListAnnouncement))
 	take(r, "publisher_name", &f.PublisherName, "", text)
 	take(r, "motorway_operator", &f.MotorwayOperator, false, nil)

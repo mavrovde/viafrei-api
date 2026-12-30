@@ -19,6 +19,7 @@
 1	1	internal/domain/service
 1	1	internal/domain/weather
 1	1	internal/release/inventory
+1	1	internal/domain/germany
 1	1	internal/reqreport
 1	1	internal/runtime/logging
 1	1	internal/testkit/consolemem
@@ -36,6 +37,7 @@
 2	2	internal/runtime/config
 2	2	internal/testkit/mutgate
 2	1	cmd/reqreport
+2	1	internal/testkit/pace
 2	1	internal/adapters/livesources
 2	1	internal/app/auth
 2	1	internal/app/metering

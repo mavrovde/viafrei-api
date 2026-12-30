@@ -13,6 +13,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 )
 
 // diacritics is a new chain per call: a transform.Chain keeps its buffers in
@@ -142,20 +143,12 @@ const (
 	AbroadEmptyRun = 4
 )
 
-// landAreas are the Land keys of the names Germany's Land areas are held
-// under (the OpenStreetMap extracts' names of the Länder).
-var landAreas = map[string]string{
-	"schleswig-holstein": "01", "hamburg": "02", "niedersachsen": "03", "bremen": "04",
-	"nordrhein-westfalen": "05", "hessen": "06", "rheinland-pfalz": "07", "baden-wuerttemberg": "08",
-	"bayern": "09", "saarland": "10", "berlin": "11", "brandenburg": "12",
-	"mecklenburg-vorpommern": "13", "sachsen": "14", "sachsen-anhalt": "15", "thueringen": "16",
-}
-
-// LandOfArea is the Land key of the Land area held under name; false for a
-// name that is no Land's.
+// LandOfArea is the Land key of the Land area held under name, the Land's slug
+// (the OpenStreetMap extracts' names of the Länder); false for a name that is
+// no Land's.
 func LandOfArea(name string) (string, bool) {
-	key, ok := landAreas[name]
-	return key, ok
+	l, ok := germany.LandOf(func(l germany.Land) bool { return l.Slug == name })
+	return l.Key, ok
 }
 
 // LandArea is the Land area nearest a position: the name it is held under,

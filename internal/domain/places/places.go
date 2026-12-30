@@ -111,7 +111,10 @@ func (p Place) AGS() *string {
 // from At when given and kept within RadiusM of it when that is set; at
 // most Limit.
 type Query struct {
-	Text    string
+	Text string
+	// Asked is the text as it was asked, where Text is a part of it
+	// (SearchText).
+	Asked   string
 	Kind    Kind
 	At      *geo.Point
 	RadiusM int

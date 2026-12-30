@@ -4,7 +4,13 @@
 //	reqreport catalogue -wiki DIR > test/requirements/catalogue.tsv
 //	reqreport check -scope test/requirements/scope/0.2.0.txt \
 //	    -results unit=test-unit.json -results integration=test-integration.json \
+//	    -again unit=test-unit-again.json \
 //	    -report requirement-report.md -completion completion-report.md
+//	reqreport again -results test-unit.json -o test-unit-again.json -- -race
+//
+// again runs each passed test past its time bound twice more, with the given
+// `go test` flags, in the job that measured it: check judges the median, so a
+// slow moment of a shared machine is no finding and a slow test is.
 //
 // check exits 1 on a finding (an in-scope requirement without a passing test,
 // an unknown ID on a test, a failed or over-long test) and 2 when it cannot
@@ -17,10 +23,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/reqreport"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 )
 
 func main() {
@@ -29,16 +37,18 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: reqreport catalogue|check [flags]")
+		fmt.Fprintln(stderr, "usage: reqreport catalogue|again|check [flags]")
 		return 2
 	}
 	switch args[0] {
 	case "catalogue":
 		return catalogue(args[1:], stdout, stderr)
+	case "again":
+		return again(args[1:], stdout, stderr)
 	case "check":
 		return check(args[1:], stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "unknown command %q; known: catalogue, check\n", args[0])
+	fmt.Fprintf(stderr, "unknown command %q; known: catalogue, again, check\n", args[0])
 	return 2
 }
 
@@ -61,6 +71,66 @@ func catalogue(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// goTest runs `go` with args, its standard output to out; tests replace it.
+var goTest = func(args []string, out, stderr io.Writer) error {
+	// by its full path: LookPath refuses a go that only a relative PATH entry finds
+	bin, err := exec.LookPath("go")
+	if err != nil {
+		return err
+	}
+	c := exec.Command(bin, args...) // #nosec G204 -- the go command, the tests the caller's own run named
+	c.Stdout, c.Stderr = out, stderr
+	return c.Run()
+}
+
+func again(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("again", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	results := fs.String("results", "", "the `go test -json` output to measure again from")
+	to := fs.String("o", "", "write the new measurements (go test -json) here; empty when none was needed")
+	if err := fs.Parse(args); err != nil || *results == "" || *to == "" {
+		fmt.Fprintln(stderr, "again needs -results FILE and -o FILE, then -- and the flags of go test")
+		return 2
+	}
+	tests, err := readResults("again", *results)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	out, err := os.Create(*to)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	runs := reqreport.Again(tests)
+	for _, r := range runs {
+		fmt.Fprintf(stdout, "past its bound, measured again: %s %s\n", r[2], r[1])
+		cmd := append([]string{"test", "-json", fmt.Sprintf("-count=%d", pace.Measures-1)}, fs.Args()...)
+		var exit *exec.ExitError
+		// A test that fails now is in the output, and check says so.
+		if err := goTest(append(cmd, r...), out, stderr); err != nil && !errors.As(err, &exit) {
+			fmt.Fprintln(stderr, errors.Join(err, out.Close()))
+			return 2
+		}
+	}
+	if err := out.Close(); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	fmt.Fprintf(stdout, "reqreport: %d of %d tests measured again\n", len(runs), len(tests))
+	return 0
+}
+
+// readResults reads one file of `go test -json` output.
+func readResults(level, path string) ([]reqreport.TestResult, error) {
+	f, err := openNamed(path)
+	if err != nil {
+		return nil, err
+	}
+	ts, err := reqreport.ReadResults(level, f)
+	return ts, errors.Join(err, f.Close())
+}
+
 type resultFlags []string
 
 func (r *resultFlags) String() string     { return strings.Join(*r, ",") }
@@ -75,12 +145,13 @@ func check(args []string, stdout, stderr io.Writer) int {
 	completion := fs.String("completion", "", "write the draft test completion report (Markdown) here")
 	version := fs.String("version", "unreleased", "the release the report is for")
 	commit := fs.String("commit", "unknown", "commit the results belong to")
-	var results resultFlags
+	var results, measured resultFlags
 	fs.Var(&results, "results", "LEVEL=FILE of `go test -json` output; repeat per level")
+	fs.Var(&measured, "again", "LEVEL=FILE of what `reqreport again` measured; repeat per level, an empty file when nothing was")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	r, err := load(*cat, *scope, results)
+	r, err := load(*cat, *scope, results, measured)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
@@ -104,7 +175,7 @@ func check(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func load(catPath, scopePath string, results []string) (*reqreport.Report, error) {
+func load(catPath, scopePath string, results, measured []string) (*reqreport.Report, error) {
 	if scopePath == "" || len(results) == 0 {
 		return nil, errors.New("check needs -scope and at least one -results LEVEL=FILE")
 	}
@@ -126,24 +197,36 @@ func load(catPath, scopePath string, results []string) (*reqreport.Report, error
 	if err != nil {
 		return nil, err
 	}
+	tests, err := readAll("-results", results)
+	if err != nil {
+		return nil, err
+	}
+	more, err := readAll("-again", measured)
+	if err != nil {
+		return nil, err
+	}
+	return reqreport.Check(cat, scope, len(results), reqreport.Remeasured(tests, more)), nil
+}
+
+// readAll reads the files of a flag's LEVEL=FILE values. An empty file is an
+// error, but one of -again, where it says that nothing was measured again.
+func readAll(name string, specs []string) ([]reqreport.TestResult, error) {
 	var tests []reqreport.TestResult
-	for _, spec := range results {
+	for _, spec := range specs {
 		level, path, ok := strings.Cut(spec, "=")
 		if !ok || level == "" || path == "" {
-			return nil, fmt.Errorf("-results %q is not LEVEL=FILE", spec)
+			return nil, fmt.Errorf("%s %q is not LEVEL=FILE", name, spec)
 		}
-		rf, err := openNamed(path)
-		if err != nil {
-			return nil, err
+		if i, err := os.Stat(path); err == nil && i.Size() == 0 && name == "-again" {
+			continue
 		}
-		ts, err := reqreport.ReadResults(level, rf)
-		_ = rf.Close()
+		ts, err := readResults(level, path)
 		if err != nil {
 			return nil, err
 		}
 		tests = append(tests, ts...)
 	}
-	return reqreport.Check(cat, scope, len(results), tests), nil
+	return tests, nil
 }
 
 // openNamed opens a file the caller names on the command line.

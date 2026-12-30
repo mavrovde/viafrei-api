@@ -217,7 +217,6 @@ denylist	internal/adapters/store/along_lorry.go	-	owner decision 2026-11-23: the
 denylist	internal/adapters/store/along_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/along_lorry_integration_test.go	feed	the platform's lorry network tables' source column, which this test writes the restrictions and sections under
 denylist	internal/adapters/store/along_messages.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
-vocabulary	internal/adapters/store/along_messages.go	feed	the platform's status ledger (api_feed_checks), which this read asks when each police source was last checked, as the police sight along a motorway is judged
 denylist	internal/adapters/store/along_parts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/along_parts_integration_test.go	feed	the platform's status ledger name, which this test writes to state when the camera list was last checked
 denylist	internal/adapters/store/plans_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
@@ -474,3 +473,5 @@ denylist	internal/adapters/store/fuel_former_integration_test.go	-	owner decisio
 denylist	internal/adapters/store/fuel_former_internal_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/road_works.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/road_works_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
+vocabulary	internal/adapters/store/status_ledgers_integration_test.go	feed	the platform's status ledger names, which this test writes to give a source the row of two loaders
+vocabulary	internal/adapters/store/status_ledgers_integration_test.go	ingest	the platform's status ledger names, which this test writes to give a source the row of two loaders

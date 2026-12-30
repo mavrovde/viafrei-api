@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -104,7 +105,8 @@ func TestRoadFactsAreReadOfTheKeysDomains(t *testing.T) {
 	slug, works, accident := "tankstelle", "roadworks", "accident"
 	set := func() {
 		f.facts = catalogue.RoadFacts{Lands: []string{"09"}, Fuel: catalogue.RoadObjects{Total: 1, Families: []string{"charge"}, Nearest: []catalogue.RoadObject{{ID: "1", Slug: &slug}}},
-			Messages: []catalogue.RoadMessage{{Family: "roadworks_bayern", Total: 1}, {Family: "roadworks_bayern", EventType: &works, Total: 2}, {Family: "roadworks_bayern", EventType: &accident, Total: 1}}}
+			Messages: []catalogue.RoadMessage{{Family: "roadworks_bayern", Total: 1}, {Family: "roadworks_bayern", EventType: &works, Total: 2}, {Family: "roadworks_bayern", EventType: &accident, Total: 1},
+				{Family: "roadworks_bayern", EventType: &works, Total: 1}, {Family: "park", WorkKind: "roadworks", Total: 2}, {Family: "charge", WorkKind: "roadworks", Total: 1}}}
 	}
 	set()
 	f.lasting = []catalogue.LastingRoad{{Slug: "by/l249"}}
@@ -114,10 +116,10 @@ func TestRoadFactsAreReadOfTheKeysDomains(t *testing.T) {
 	if err != nil || a.Road != road || a.Permanent == nil || !*a.Permanent || !a.Meta.Partial || a.Facts.Fuel.Nearest[0].Slug != &slug {
 		t.Fatalf("%v %+v", err, a)
 	}
-	if !slices.Equal(f.factsOf, sources) || !slices.Equal(names(a.Meta.Families), []string{"bast_lcl", "bkg_gvisys", "charge", "roadworks_bayern"}) {
+	if !slices.Equal(f.factsOf, sources) || !slices.Equal(names(a.Meta.Families), []string{"bast_lcl", "bkg_gvisys", "charge", "park", "roadworks_bayern"}) {
 		t.Errorf("read of %v, credited %v", f.factsOf, names(a.Meta.Families))
 	}
-	if want := []features.RoadMessageKind{{Kind: "roadworks", Total: 2}, {Kind: "accident", Total: 1}, {Kind: "other", Total: 1}}; !slices.Equal(a.Kinds, want) {
+	if want := []features.RoadMessageKind{{Kind: "roadworks", Total: 6, Families: []string{"charge", "park", "roadworks_bayern"}}, {Kind: "accident", Total: 1, Families: []string{"roadworks_bayern"}}, {Kind: "other", Total: 1, Families: []string{"roadworks_bayern"}}}; !reflect.DeepEqual(a.Kinds, want) {
 		t.Errorf("kinds %v, want %v", a.Kinds, want)
 	}
 	a, err = s.RoadFacts(ctx, key("consumer", []access.Scope{"roads"}, sources...), catalogue.RoadPage{Key: "L249", Land: "01"})

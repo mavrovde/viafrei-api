@@ -3,6 +3,7 @@ package reqreport
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -147,6 +148,42 @@ func TestOnlyLeafTestsAreBounded(t *testing.T) {
 		if hasFinding(r, parent) {
 			t.Errorf("a parent was held to the leaf bound: %v", r.Findings)
 		}
+	}
+}
+
+// What a test with subtests does itself is bounded too, by SetupBound: its
+// elapsed time less that of the subtests it waited for. A parallel one runs after its
+// body, and go test counts it to neither.
+func TestTheBodyOfATestWithSubtestsIsBounded(t *testing.T) {
+	req.Covers(t, "TST-012")
+	stream := line("pass", "TestSlowBody/a", "", 1.5) + line("pass", "TestSlowBody/a/deep", "", 1.4) + line("pass", "TestSlowBody", "", 11.75) +
+		line("pass", "TestQuickBody/a", "", 1.5) + line("pass", "TestQuickBody/b", "", 1.5) + line("pass", "TestQuickBody", "", 5.0) +
+		line("pause", "TestSideBySide/a", "", 0) + line("pass", "TestSideBySide/a", "", 1.9) + line("pass", "TestSideBySide", "", 10.25) +
+		line("pause", "TestLongTail/a", "", 0) + line("pass", "TestLongTail/a", "", 1.9) + line("pass", "TestLongTail", "", 0.1)
+	// Many subtests printed as no time took some of it.
+	for i := range 100 {
+		stream += line("pass", fmt.Sprintf("TestManyShort/%d", i), "", 0)
+	}
+	stream += line("pass", "TestManyShort", "", 10.25) + line("pass", "TestSetup/a", "", 1.5) + line("pass", "TestSetup", "", 11.4)
+	ts := results(t, stream)
+	r := Check(catalogue(t), []string{"AAA-001"}, 1, ts)
+	for _, parent := range []string{"unit internal/p.TestSlowBody took 10.245s beside its subtests, over the 10s bound", "unit internal/p.TestSideBySide took 10.25s beside its subtests"} {
+		if !hasFinding(r, parent) {
+			t.Errorf("no %q in %v", parent, r.Findings)
+		}
+	}
+	for _, other := range []string{"TestQuickBody", "TestLongTail", "TestManyShort", "TestSetup", "TestSlowBody/a"} {
+		if hasFinding(r, other) {
+			t.Errorf("%s: %v", other, r.Findings)
+		}
+	}
+	// Both are run again, and the median of their own times is judged.
+	if runs := Again(ts); len(runs) != 2 {
+		t.Errorf("%q", runs)
+	}
+	quick := results(t, line("pass", "TestSlowBody/a", "", 1.5)+line("pass", "TestSlowBody", "", 1.6)+line("pass", "TestSlowBody/a", "", 1.5)+line("pass", "TestSlowBody", "", 1.7))
+	if r = Check(catalogue(t), []string{"AAA-001"}, 1, Remeasured(ts, quick)); hasFinding(r, "TestSlowBody took") {
+		t.Errorf("one slow moment is no finding: %v", r.Findings)
 	}
 }
 

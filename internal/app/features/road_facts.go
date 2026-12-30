@@ -24,21 +24,27 @@ type RoadFactsAnswer struct {
 	Meta  Answer[struct{}]
 }
 
-// RoadMessageKind is how many stored messages of a kind a road has.
+// RoadMessageKind is how many stored messages of a kind a road has, and the
+// families they are of, sorted.
 type RoadMessageKind struct {
-	Kind  string
-	Total int
+	Kind     string
+	Total    int
+	Families []string
 }
 
 // messageKinds are the kinds of ms, the most frequent first.
 func messageKinds(ms []catalogue.RoadMessage) []RoadMessageKind {
-	total := map[string]int{}
+	out := []RoadMessageKind{}
 	for _, m := range ms {
-		total[cmp.Or(m.WorkKind, now.MessageKind(m.Family, m.EventType))] += m.Total
-	}
-	out := make([]RoadMessageKind, 0, len(total))
-	for k, n := range total {
-		out = append(out, RoadMessageKind{k, n})
+		kind := cmp.Or(m.WorkKind, now.MessageKind(m.Family, m.EventType))
+		i := slices.IndexFunc(out, func(k RoadMessageKind) bool { return k.Kind == kind })
+		if i < 0 {
+			i, out = len(out), append(out, RoadMessageKind{Kind: kind})
+		}
+		out[i].Total += m.Total
+		if at, ok := slices.BinarySearch(out[i].Families, m.Family); !ok {
+			out[i].Families = slices.Insert(out[i].Families, at, m.Family)
+		}
 	}
 	slices.SortFunc(out, func(a, b RoadMessageKind) int {
 		return cmp.Or(cmp.Compare(b.Total, a.Total), cmp.Compare(a.Kind, b.Kind))

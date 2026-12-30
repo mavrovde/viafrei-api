@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -134,11 +135,13 @@ func TestAQueuedRequestIsShedWithinQueueMaxWait(t *testing.T) {
 			r()
 		}
 	}()
-	start := time.Now()
-	if _, err := c.AcquireRead(as(admission.Standard, "late")); !errors.Is(err, admission.ErrOverloaded) {
-		t.Fatalf("got %v", err)
-	}
-	if took := time.Since(start); took < 50*time.Millisecond || took > 50*time.Millisecond+200*time.Millisecond {
+	if took, ok := pace.Within(50*time.Millisecond+200*time.Millisecond, func() time.Duration {
+		start := time.Now()
+		if _, err := c.AcquireRead(as(admission.Standard, "late")); !errors.Is(err, admission.ErrOverloaded) {
+			t.Fatalf("got %v", err)
+		}
+		return time.Since(start)
+	}); took < 50*time.Millisecond || !ok {
 		t.Errorf("shed after %s, want queue_max_wait 50ms", took)
 	}
 	if _, err := c.AcquireRead(admission.WithCaller(cancelled(), admission.Caller{Tier: admission.Standard, Key: "gone"})); err == nil {

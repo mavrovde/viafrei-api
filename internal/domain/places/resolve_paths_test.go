@@ -106,27 +106,25 @@ func TestTownHelpers(t *testing.T) {
 	if ofThePart(list, "Süd") != nil || ofThePart(Resolution{Kind: ResolvedNone}, "Süd") == nil {
 		t.Fatal("no part")
 	}
-	if r := withCentreNote(list, town, "de"); r.CentreOf != "" {
-		t.Fatal("a list has no centre")
-	}
 	centre := townOf("Zentrum", "Lindau", row("t", "city", "Lindau", 47.5, 9.7, 25_000, "geonames", 1))
-	if r := townCentre(centre, "de"); r.CentreOf != "" || r.Kind != ResolvedPoint {
+	if r := townCentre(centre, "Lindau Zentrum"); r.similar || r.Kind != ResolvedPoint {
 		t.Fatalf("centre word: %+v", r)
 	}
-	if r := townCentre(town, "de"); r.CentreOf != "Dom" {
+	if r := townCentre(town, "Lindau Dom"); !r.similar || r.Label != "Lindau" {
 		t.Fatalf("centre: %+v", r)
 	}
 	if !isLandmarkPlace(poi("1", "Dom", "building", "cathedral", 1, 1, 1, 1)) {
 		t.Fatal("building landmark")
+	}
+	if !isLandmarkPlace(poi("1", "Dom", "leisure", "stadium", 1, 1, 1, 1)) || isLandmarkPlace(poi("1", "Dom", "tourism", "information", 1, 1, 1, 1)) ||
+		isLandmarkPlace(poi("1", "Dom", "shop", "bakery", 1, 1, 1, 1)) {
+		t.Fatal("a stadium is one, a board that informs and a shop are none")
 	}
 	tw := map[string]bool{"lindau": true}
 	if landmarkGrade(poi("1", "Lindau", "historic", "castle", 1, 1, 1, 1), []string{"dom"}, tw) != 0 ||
 		landmarkGrade(poi("1", "Alter Dom Platz", "historic", "castle", 1, 1, 1, 1), []string{"dom"}, tw) != 1 ||
 		landmarkGrade(poi("1", "Alter Platz", "historic", "castle", 1, 1, 1, 1), []string{"dom"}, tw) != 0 {
 		t.Fatal("grades")
-	}
-	if afterEpithet("Hansestadt R") != nil {
-		t.Fatal("epithet before one letter")
 	}
 	rv := newResolver(&fakeReads{}, "de")
 	if r, err := rv.thingInTown("Lindau", townOf("", "Lindau", row("t", "city", "Lindau", 47.5, 9.7, 25_000, "geonames", 1)), true); err != nil || r.found != nil {

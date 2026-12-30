@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"reflect"
@@ -23,6 +24,14 @@ type ResolvedAlternative struct {
 	Kind string `json:"kind" doc:"Its kind."`
 }
 
+// SuggestedPlace is a place near what a text says, never the answer to it.
+type SuggestedPlace struct {
+	Name         string   `json:"name" doc:"Its name, with the Land or the kind where several are alike."`
+	Kind         string   `json:"kind" doc:"Its kind."`
+	Location     Position `json:"location"`
+	DistrictCode *string  `json:"districtCode" nullable:"true" doc:"The municipality key (AGS) of a town; null for any other place."`
+}
+
 // ResolvedPlace is the one place a text names.
 type ResolvedPlace struct {
 	Name         string                `json:"name" doc:"The place's name: the label without the other places of the same name."`
@@ -30,6 +39,8 @@ type ResolvedPlace struct {
 	Kind         string                `json:"kind" doc:"The kind of the place."`
 	Location     Position              `json:"location"`
 	DistrictCode *string               `json:"districtCode" nullable:"true" doc:"The municipality key (AGS) of a town; null for any other place."`
+	State        *string               `json:"state" nullable:"true" doc:"The Land a town lies in, in the request's language; null for any other place. With kreis it tells a town from a better-known place of the same name elsewhere (Rom in Mecklenburg-Vorpommern)."`
+	Kreis        *string               `json:"kreis" nullable:"true" doc:"The Kreis a town lies in, in German, as listPlaces states it; null for any other place."`
 	Alternatives []ResolvedAlternative `json:"alternatives" doc:"The other places of the same name the label names; empty when none."`
 }
 
@@ -48,9 +59,17 @@ func (NullablePlace) Schema(r huma.Registry) *huma.Schema {
 
 // ResolvePlaceEnvelope is the enveloped answer of resolvePlace.
 type ResolvePlaceEnvelope struct {
-	Data  NullablePlace `json:"data" doc:"The place; null when the text names no one place (none, or several alike)."`
-	Meta  DataMeta      `json:"meta"`
-	Links Links         `json:"links"`
+	Data  NullablePlace    `json:"data" doc:"The place; null when the text names no one place (none, or several alike): meta.unresolved then says why."`
+	Meta  ResolvePlaceMeta `json:"meta"`
+	Links Links            `json:"links"`
+}
+
+// ResolvePlaceMeta is the meta member of resolvePlace.
+type ResolvePlaceMeta struct {
+	DataMeta
+	// Unresolved and Suggestions are additive.
+	Unresolved  *string          `json:"unresolved" nullable:"true" enum:"ambiguous,outside_germany,not_found,address_not_found,house_number,no_coordinate,gazetteer_empty" doc:"Why data is null; null when a place is given. outside_germany: the text names another country, alone or beside the place (Wien, Österreich). ambiguous: several places alike bear the name (meta.suggestions). not_found: no place held is called what the text says; what is merely similar is in meta.suggestions. address_not_found: no such address is held. house_number: a street with a house number, and no addresses are held. no_coordinate: the place is held without a position. gazetteer_empty: the places are not loaded. Open enumeration."`
+	Suggestions []SuggestedPlace `json:"suggestions" doc:"Where data is null: for ambiguous the places that bear the name; for not_found the places whose names are nearest the text, which the text does not name as it stands: offer them as a question, and take none for the answer. Empty when there are none, and beside a place."`
 }
 
 // ResolvePlaceOutput is the response of resolvePlace.
@@ -61,7 +80,7 @@ type ResolvePlaceOutput struct {
 
 func registerResolvePlace(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The one place a text names"
-	op.Description = "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place. Needs the scope places."
+	op.Description = "The one place a free text names, as the platform's resolver reads it: a town by its gazetteer point, a stop, station, landmark or other place of interest, an address or a motorway junction where the text names one ('Berlin Alexanderplatz'), the other places of the same name said as alternatives ('Sylt (town), also: Sylt (island)'). The label is what the answer says; meta.attribution credits the sources the place came from. data is null when the text names no one place, and meta.unresolved says why; a place whose name is only similar to the text is never the answer and stands in meta.suggestions. Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "place resolver"
 	huma.Register(api, op, func(ctx context.Context, in *ResolvePlaceInput) (*ResolvePlaceOutput, error) {
@@ -77,13 +96,23 @@ func registerResolvePlace(api huma.API, s *server, op huma.Operation) {
 }
 
 func resolvePlaceEnvelope(s *server, ctx context.Context, a features.ResolveAnswer) ResolvePlaceEnvelope {
-	env := ResolvePlaceEnvelope{Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}
+	env := ResolvePlaceEnvelope{Meta: ResolvePlaceMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Suggestions: []SuggestedPlace{}}, Links: s.selfLink(ctx)}
 	r := a.Resolution
 	if r.Kind != places.ResolvedPoint {
+		why := cmp.Or(r.Reason, "ambiguous")
+		env.Meta.Unresolved = &why
+		for _, o := range r.Suggestions {
+			p := SuggestedPlace{Name: o.Label, Kind: places.ResolvedKind(o.Kind, "", o.AGS), Location: position(geo.Point{Lat: o.Lat, Lon: o.Lon})}
+			if o.AGS != "" {
+				p.DistrictCode = &o.AGS
+			}
+			env.Meta.Suggestions = append(env.Meta.Suggestions, p)
+		}
 		return env
 	}
 	p := &ResolvedPlace{Name: places.ChosenName(r, a.Lang), Label: r.Label, Kind: places.ResolvedKind(r.PlaceKind, r.Via, r.AGS),
-		Location: position(geo.Point{Lat: r.Lat, Lon: r.Lon}), Alternatives: []ResolvedAlternative{}}
+		Location: position(geo.Point{Lat: r.Lat, Lon: r.Lon}), Alternatives: []ResolvedAlternative{},
+		State: r.LandName, Kreis: r.Kreis}
 	if r.AGS != "" {
 		p.DistrictCode = &r.AGS
 	}

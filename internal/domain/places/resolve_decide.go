@@ -25,6 +25,7 @@ type Option struct {
 	SourceID string
 	AGS      string
 	ExtentKm *float64
+	names    rowNaming
 }
 
 // Resolution is what a place text resolves to: a point with its label, the
@@ -42,12 +43,25 @@ type Resolution struct {
 	ExtentKm     *float64
 	AreaCode     string
 	AGS          string
-	// CentreOf is set when a thing in a town was not found and the town's
-	// centre answers: the thing missing.
-	CentreOf string
-	Options  []Option
-	Reason   string
-	Query    string
+	Options      []Option
+	Reason       string
+	Query        string
+	// Suggestions are, for a text that names nothing here, the places of the
+	// names nearest it: never the answer.
+	Suggestions []Option
+	// LandName and Kreis are where a municipality lies, so one named like a
+	// better-known place elsewhere is told from it: its Land in the language
+	// asked and its Kreis in German (KreisOf); nil when not known.
+	// KreisFamily is the family that named the Kreis, empty when none did.
+	LandName    *string
+	Kreis       *string
+	KreisFamily string
+	// names are the names of the row a point is, and similar is set when the
+	// text is none of the names of what is given (naming.go).
+	names   rowNaming
+	similar bool
+	// row is the gazetteer row a point is; its zero value for any other.
+	row located
 }
 
 func unresolved(reason, query string) Resolution {
@@ -270,12 +284,12 @@ func credit(ids ...string) []string {
 }
 
 func optionOf(c located, label string) Option {
-	return Option{Label: label, Kind: c.Kind, Lat: c.lat, Lon: c.lon, SourceID: c.SourceID, AGS: agsOf(c.GazetteerRow)}
+	return Option{Label: label, Kind: c.Kind, Lat: c.lat, Lon: c.lon, SourceID: c.SourceID, AGS: agsOf(c.GazetteerRow), names: namingOf(c.GazetteerRow)}
 }
 
 func pointOf(c located, label string) Resolution {
 	return Resolution{Kind: ResolvedPoint, Lat: c.lat, Lon: c.lon, Label: label, SourceIDs: credit(c.SourceID), Via: "gazetteer", PlaceKind: c.Kind,
-		ExtentKm: extentOf(c), AreaCode: areaOf(c)}
+		ExtentKm: extentOf(c), AreaCode: areaOf(c), names: namingOf(c.GazetteerRow), row: c}
 }
 
 func labelsOr(labels []string, i int, c located) string {
@@ -348,7 +362,7 @@ func decide(rows []located, lang string, all []located, asked string, lands map[
 	}
 	if field := oneStopFieldOf(best, contenders, wholeQuery); field != nil {
 		return Resolution{Kind: ResolvedPoint, Lat: field.lat, Lon: field.lon, Label: placeName(field.GazetteerRow), AGS: agsOf(field.GazetteerRow),
-			SourceIDs: credit(field.SourceID), Via: "gazetteer", PlaceKind: field.Kind}
+			SourceIDs: credit(field.SourceID), Via: "gazetteer", PlaceKind: field.Kind, names: namingOf(field.GazetteerRow), row: *field}
 	}
 	if kreisfreiAnswers(best, contenders, all) {
 		var others []located
@@ -428,6 +442,10 @@ func judgeCandidates(found []GazetteerRow, query, lang string, lands, kreise map
 			}
 		}
 	}
+	// The places that bear the name, before a better-known one that does not.
+	if named := bearersOf(plausible, query); len(named) > 0 {
+		plausible = named
+	}
 	all := locate(plausible)
 	if len(all) == 0 {
 		exact := slices.ContainsFunc(plausible, func(c GazetteerRow) bool { return c.Score >= 1 })
@@ -436,5 +454,35 @@ func judgeCandidates(found []GazetteerRow, query, lang string, lands, kreise map
 	ranked := rankTypos(all, query)
 	folded := foldViews(ranked)
 	asked := FoldQuery(query)
-	return &judged{res: decide(folded, lang, ranked, asked, lands, asked, kreise), exact: folded[0].Score >= 1, rows: folded}
+	res := decide(folded, lang, ranked, asked, lands, asked, kreise)
+	res.similar = !res.isNamed(query)
+	return &judged{res: res, exact: folded[0].Score >= 1 && !res.similar, rows: folded}
+}
+
+// bearersOf are the rows that bear the name a text says. Where a town does, a
+// station or a stop of it that is told from others by the same words is not
+// what was asked for, unless the text says a station. One of the very name of
+// its town stays beside it.
+func bearersOf(rows []GazetteerRow, query string) []GazetteerRow {
+	var named []GazetteerRow
+	for _, c := range rows {
+		if namingOf(c).is(query) {
+			named = append(named, c)
+		}
+	}
+	if saysStation(query) {
+		return named
+	}
+	fold := normalizeName(query)
+	towns := locate(slices.DeleteFunc(slices.Clone(named), func(c GazetteerRow) bool { return c.Kind != "city" }))
+	return slices.DeleteFunc(named, func(c GazetteerRow) bool {
+		at := locate([]GazetteerRow{c})
+		return transportKinds[c.Kind] && (c.NameNorm != fold || inBrackets.MatchString(c.Name)) && len(at) == 1 &&
+			slices.ContainsFunc(towns, func(t located) bool { return kmOf(t, at[0]) <= SameTownKm })
+	})
+}
+
+// saysStation reports whether a text asks for a station.
+func saysStation(text string) bool {
+	return stationWord.MatchString(text) || slices.ContainsFunc(words(normalizeName(germanStationQuery(text))), func(w string) bool { return w == "hbf" })
 }

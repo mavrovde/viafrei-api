@@ -297,7 +297,7 @@ select distinct x.admin_code, x.x, x.y
 var feedChecks = named("api_feed_checks", `
 select f.feed_key, f.checked_at, f.cadence_s, coalesce(d.paused, false)
 from feed_checks f
-left join control.data_status d on d.ledger = 'feed' and d.key = f.feed_key
+left join (select v.key, v.last_changed_at, v.held_since, v.cadence_s, v.paused from `+feedStatus+` v where v.key = any($1::text[])) d on d.key = f.feed_key
 where f.feed_key = any($1::text[])`, "text[]")
 
 // The platform's settings of the messages read: the road operator's sweep

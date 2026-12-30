@@ -115,13 +115,13 @@ func TestResolveALandmarkOfATownAdjective(t *testing.T) {
 	}
 }
 
-func TestResolveAThingTheTownDoesNotHoldIsItsCentre(t *testing.T) {
+func TestResolveAThingTheTownDoesNotHoldSuggestsTheTown(t *testing.T) {
 	f := &fakeReads{cands: map[string][]GazetteerRow{
 		"regensburg":     cityRows("Regensburg", 49.0178, 12.0974, 153094, "09362000"),
 		"regensburg dom": {withAdmin(row("b-r", "city", "Regensburg", 49.0178, 12.0974, 153094, "bkg_gvisys", 0.733), "09362000")},
 	}}
 	r, err := resolveWith(f, "Regensburg Dom", "en")
-	if err != nil || r.Kind != ResolvedPoint || r.CentreOf != "Dom" || r.Label != `Regensburg (measured from the town centre — I found no "Dom" there)` {
+	if err != nil || r.Kind != ResolvedNone || r.Reason != "not_found" || len(r.Suggestions) != 1 || r.Suggestions[0].Label != "Regensburg" || r.Suggestions[0].Kind != "city" {
 		t.Fatalf("got %+v %v", r, err)
 	}
 }

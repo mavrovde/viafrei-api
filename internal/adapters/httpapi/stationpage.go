@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/germany"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -141,14 +142,6 @@ type StationPageOutput struct {
 	Body         StationPageEnvelope
 }
 
-// landsEn are the Länder in English, as the station page names them.
-var landsEn = map[string]string{
-	"Baden-Württemberg": "Baden-Württemberg", "Bayern": "Bavaria", "Berlin": "Berlin", "Brandenburg": "Brandenburg", "Bremen": "Bremen",
-	"Hamburg": "Hamburg", "Hessen": "Hesse", "Mecklenburg-Vorpommern": "Mecklenburg-Western Pomerania", "Niedersachsen": "Lower Saxony",
-	"Nordrhein-Westfalen": "North Rhine-Westphalia", "Rheinland-Pfalz": "Rhineland-Palatinate", "Saarland": "Saarland", "Sachsen": "Saxony",
-	"Sachsen-Anhalt": "Saxony-Anhalt", "Schleswig-Holstein": "Schleswig-Holstein", "Thüringen": "Thuringia",
-}
-
 const stationPageOrigin = "https://viafrei.de/"
 
 func registerStationPage(api huma.API, s *server, op huma.Operation) {
@@ -199,8 +192,8 @@ func stepFreeRows(ps []transit.StepFreePlatform) []PageStepFreePlatform {
 func stationPageData(p features.StationPage, lang string) *StationPageData {
 	r := p.Record
 	land := r.Land
-	if en, ok := landsEn[strOr(land)]; ok && lang == "en" {
-		land = &en
+	if l, ok := germany.LandOf(func(l germany.Land) bool { return l.Name == strOr(land) }); ok && lang == "en" {
+		land = &l.NameEn
 	}
 	var url, stationNo, slug, ds100, ifopt *string
 	switch {

@@ -51,14 +51,6 @@ func TestResolveAnIslandTownNamesTheIsland(t *testing.T) {
 	}
 }
 
-func TestResolveAForeignTownIsOutsideGermany(t *testing.T) {
-	f := &fakeReads{cands: map[string][]GazetteerRow{"paris": {row("g1", "city", "Parin", 53.913, 11.189, 0, "geonames", 0.5)}}}
-	r, err := resolveWith(f, "Paris", "en")
-	if err != nil || r.Kind != ResolvedNone || r.Reason != "outside_germany" || r.Query != "Paris" {
-		t.Fatalf("got %+v %v", r, err)
-	}
-}
-
 func TestResolveNothingAsked(t *testing.T) {
 	r, err := resolveWith(&fakeReads{}, "  ", "de")
 	if err != nil || r.Kind != ResolvedNone || r.Reason != "not_found" {

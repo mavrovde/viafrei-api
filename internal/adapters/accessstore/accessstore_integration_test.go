@@ -30,12 +30,14 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/logging"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pace"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// testBound is the ceiling on every test body (TST-017).
-const testBound = 2 * time.Second
+// testBound ends a test body that hangs (TST-017); how long one may take is
+// judged on its own time (TST-012).
+const testBound = pace.Guard
 
 var db *pgtest.DB
 

@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -30,10 +31,10 @@ func TestRoadFactsAreAnsweredAsRead(t *testing.T) {
 		Meta: features.Answer[struct{}]{At: fixedNow},
 		Facts: pagecat.RoadFacts{Lands: []string{"05"}, Towns: []pagecat.RoadTown{{AGS: "05515000", Name: "Münster", Slug: "muenster"}}, Junctions: 2, From: "Anfang", To: "Ende",
 			Motorways: []pagecat.RoadMotorway{{Road: "A1", No: "77", Name: "Münster-Süd"}, {Road: "A43", Name: "Münster"}},
-			Fuel:      pagecat.RoadObjects{Known: true, Total: 7, Nearest: []pagecat.RoadObject{{ID: "f1", Family: "fuel", Name: &name, Slug: &slug, Lat: 52, Lon: 7.5, Metres: 41.6}}},
+			Fuel:      pagecat.RoadObjects{Known: true, Total: 7, Families: []string{"fuel", "fuel_two"}, Nearest: []pagecat.RoadObject{{ID: "f1", Family: "fuel", Name: &name, Slug: &slug, Lat: 52, Lon: 7.5, Metres: 41.6}}},
 			Charging:  pagecat.RoadObjects{Known: true},
 			Messages:  []pagecat.RoadMessage{{Total: 2, First: fixedNow.Add(-time.Hour), Last: fixedNow}, {Total: 1, First: fixedNow.Add(-2 * time.Hour), Last: fixedNow.Add(-time.Hour)}}},
-		Kinds: []features.RoadMessageKind{{Kind: "roadworks", Total: 3}}}
+		Kinds: []features.RoadMessageKind{{Kind: "roadworks", Total: 2, Families: []string{"land", "town"}}, {Kind: "closure", Total: 1, Families: []string{"another", "land"}}}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/roads/l249/facts?state=05", bearer)
 	if w.Code != http.StatusOK || f.gotRoadPage != (pagecat.RoadPage{Key: "L249", Land: "05"}) || w.Header().Get("Cache-Control") != "private, no-store" {
@@ -53,8 +54,13 @@ func TestRoadFactsAreAnsweredAsRead(t *testing.T) {
 		t.Errorf("motorways %v", ms)
 	}
 	ms1, _ := data["messages"].(map[string]any)
-	if kinds, _ := ms1["kinds"].([]any); ms1["total"] != 3.0 || ms1["firstSeen"] != "2026-03-28T23:30:00Z" || ms1["lastSeen"] != "2026-03-29T01:30:00Z" || len(kinds) != 1 {
+	if kinds, _ := ms1["kinds"].([]any); ms1["total"] != 3.0 || ms1["firstSeen"] != "2026-03-28T23:30:00Z" || ms1["lastSeen"] != "2026-03-29T01:30:00Z" || len(kinds) != 2 || fmt.Sprint(kinds[0].(map[string]any)["sourceFamilies"]) != "[land town]" {
 		t.Errorf("messages %v", ms1)
+	}
+	// Each count says whom to credit it to, the total of the messages every
+	// source of its kinds once.
+	if fmt.Sprint(ms1["sourceFamilies"]) != "[another land town]" || fmt.Sprint(fuel["sourceFamilies"]) != "[fuel fuel_two]" || fmt.Sprint(charging["sourceFamilies"]) != "[]" {
+		t.Errorf("sources %v, %v, %v", ms1["sourceFamilies"], fuel["sourceFamilies"], charging["sourceFamilies"])
 	}
 	if o := near[0].(map[string]any); o["slug"] != slug || o["distanceM"] != 42.0 || o["operator"] != nil || o["sourceFamily"] != "fuel" {
 		t.Errorf("fuel %v", o)
@@ -62,7 +68,7 @@ func TestRoadFactsAreAnsweredAsRead(t *testing.T) {
 
 	f.roadFacts = features.RoadFactsAnswer{Road: pagecat.RoadPage{Key: "B1"}, Facts: pagecat.RoadFactsOf(nil, nil), Meta: features.Answer[struct{}]{At: fixedNow}}
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/roads/B1/facts", bearer))["data"].(map[string]any)
-	if data["state"] != nil || data["permanent"] != nil || data["firstJunction"] != nil || data["fuel"] != nil || data["charging"] != nil || data["parking"] != nil || data["messages"].(map[string]any)["firstSeen"] != nil {
+	if data["state"] != nil || data["permanent"] != nil || data["firstJunction"] != nil || data["fuel"] != nil || data["charging"] != nil || data["parking"] != nil || data["messages"].(map[string]any)["firstSeen"] != nil || fmt.Sprint(data["messages"].(map[string]any)["sourceFamilies"]) != "[]" {
 		t.Errorf("without anything: %v", data)
 	}
 }

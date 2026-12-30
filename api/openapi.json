@@ -20840,7 +20840,7 @@
               },
               "osmPage": {
                 "$ref": "#/components/schemas/OSMCarParksPage",
-                "description": "The page osmCarParks is; the next one is asked with osm_cursor and otherwise the same question. Absent when osmCarParks is null."
+                "description": "The page osmCarParks is; the next one is asked with osm_cursor and otherwise the same question. Its total counts the car parks before same-named ones are joined and the listed sites are taken out, so all pages together may list fewer. Absent when osmCarParks is null."
               },
               "roadContext": {
                 "description": "The city's coach places within 2 km and on-street bay rules within 300 m, and, where a source brings them, motorhome places (within roads.context_motorhome_radius_m) and bicycle stands (within roads.context_other_radius_m) unless the source states a radius; three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities.",

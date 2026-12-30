@@ -141,9 +141,10 @@ func aroundTheClock(entries []entry) bool {
 	if contradict(entries) {
 		return false
 	}
+	daily := slices.ContainsFunc(entries, func(e entry) bool { return e.holiday == holidayDaily })
 	for _, e := range entries {
 		whole := e.start == 0 && e.end >= dayMinutes
-		if e.holiday == holidayExcluded || e.holiday == holidayNamed && !whole {
+		if e.holiday == holidayExcluded || !whole && (e.holiday == holidayNamed || e.holiday == holidaySilent && daily) {
 			return false
 		}
 		for _, d := range e.Week {

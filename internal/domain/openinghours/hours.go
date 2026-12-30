@@ -529,6 +529,8 @@ func rulesAt(hours []entry, minute int) (open, rules int) {
 // On a holiday these are the ones that name holidays, else those of every
 // day; silent is true when the entries do not say what holds: none speaks of
 // holidays, one for that weekday does not, or one that cannot be read may.
+// Hours of every day and an entry for that weekday that is silent on holidays
+// hold beside each other as two rules: only what both state is certain.
 // A Sunday that is a holiday keeps its Sunday hours unless an entry names
 // holidays; an entry that excludes holidays holds on none.
 func (s Schedule) hoursOf(weekday int, holiday bool) (hours []entry, silent bool) {
@@ -542,12 +544,22 @@ func (s Schedule) hoursOf(weekday int, holiday bool) (hours []entry, silent bool
 	if len(s.Unreadable) > 0 {
 		return nil, true
 	}
+	daily := s.entriesWhere(func(e entry) bool { return e.holiday == holidayDaily && (weekday != sunday || ordinary(e)) })
+	own := s.entriesWhere(func(e entry) bool { return e.holiday == holidaySilent && ordinary(e) })
+	if len(daily) > 0 {
+		// a rule of its own, whichever rule its entry came from
+		for i := range own {
+			own[i].rule = -1 - own[i].rule
+		}
+	}
 	if weekday == sunday {
-		return s.entriesWhere(func(e entry) bool { return ordinary(e) && e.holiday != holidayExcluded }), false
+		return slices.Concat(daily, own), false
 	}
 	spoken := slices.ContainsFunc(s.entries, func(e entry) bool { return e.holiday != holidaySilent })
-	unsaid := slices.ContainsFunc(s.entries, func(e entry) bool { return e.holiday == holidaySilent && ordinary(e) })
-	return s.entriesWhere(func(e entry) bool { return e.holiday == holidayDaily }), !spoken || unsaid
+	if len(daily) == 0 {
+		return nil, !spoken || len(own) > 0
+	}
+	return slices.Concat(daily, own), len(own) > 0
 }
 
 // entriesWhere are the entries keep holds for.

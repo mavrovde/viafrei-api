@@ -168,6 +168,38 @@ func TestUntilWhen(t *testing.T) {
 	}
 }
 
+// TestADayOfItsOwnOnAHoliday: Friday 1 January 2027 is a holiday everywhere.
+// Hours of every day and a Friday's own that say nothing of holidays are two
+// rules: open in the hours of both, unknown otherwise.
+func TestADayOfItsOwnOnAHoliday(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "FR-ENERGY-001")
+	entries := func(friday ...string) openinghours.Hours {
+		return openinghours.Hours{Times: []openinghours.OpeningTime{{Text: "täglich", Start: friday[0], End: friday[1]}, {Text: "Freitag", Start: friday[2], End: friday[3]}}}
+	}
+	for _, c := range []struct {
+		hours    openinghours.Hours
+		at, want string
+	}{
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, Freitag geschlossen"}, "2027-01-01 13:00", "unknown"},
+		{openinghours.Hours{Text: "24/7, Fr off"}, "2027-01-01 13:00", "unknown"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, Fr 10-14 Uhr"}, "2027-01-01 20:00", "unknown"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, Fr 10-14 Uhr"}, "2027-01-01 13:00", "open"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr; Fr 10-14 Uhr"}, "2027-01-01 20:00", "unknown"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, Fr 10-14 Uhr, Feiertag 8-21 Uhr"}, "2027-01-01 20:00", "open until 2027-01-01 21:00"},
+		{openinghours.Hours{Text: "täglich 6-22 Uhr, Sa 10-14 Uhr"}, "2027-01-01 20:00", "open until 2027-01-01 22:00"},
+		{entries("06:00:00", "22:00:00", "geschlossen", ""), "2027-01-01 13:00", "unknown"},
+		{entries("00:00:00", "24:00:00", "geschlossen", ""), "2027-01-01 13:00", "unknown"},
+		{entries("06:00:00", "22:00:00", "10:00:00", "14:00:00"), "2027-01-01 20:00", "unknown"},
+		{entries("06:00:00", "22:00:00", "10:00:00", "14:00:00"), "2027-01-01 13:00", "open"},
+		{entries("00:00:00", "24:00:00", "10:00:00", "14:00:00"), "2027-01-01 20:00", "unknown"},
+	} {
+		c.hours.Land = "05"
+		if got := status(c.hours.StatusAt(berlinTime(t, c.at))); got != c.want {
+			t.Errorf("%+v at %s: %s, want %s", c.hours, c.at, got, c.want)
+		}
+	}
+}
+
 // TestWhenToAskAgain: at the next change of any kind, a day later when none is
 // near, and never for a place that never shuts or whose hours are not read.
 func TestWhenToAskAgain(t *testing.T) {

@@ -34,7 +34,7 @@ type FuelStationData struct {
 	Brand        *string       `json:"brand" nullable:"true" doc:"The brand; null when not published."`
 	Address      PostalAddress `json:"address"`
 	Location     Position      `json:"location"`
-	OpenState    string        `json:"openingState" doc:"open, closed or unknown now, read from the published opening hours: unknown when there are none or they cannot be read, and while meta.page.lastReportedAt is set. Open enumeration."`
+	OpenState    string        `json:"openingState" doc:"open, closed or unknown now, read from the published opening hours, their published exceptions and the public holidays of its Land: unknown when there are none, they do not say what holds that day or they cannot be read, and while meta.page.lastReportedAt is set. Open enumeration."`
 	AroundClock  bool          `json:"aroundTheClock" doc:"True when the provider flags the station as open around the clock; false while meta.page.lastReportedAt is set, which then says nothing of its hours."`
 	Prices       []FuelPrice   `json:"prices" doc:"Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty while meta.page.lastReportedAt is set. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices."`
 	SourceFamily string        `json:"sourceFamily"`

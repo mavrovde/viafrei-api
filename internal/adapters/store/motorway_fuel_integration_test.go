@@ -17,6 +17,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -215,4 +216,71 @@ func TestMotorwayFuelReadsAsThePlatformReads(t *testing.T) {
 		_, _, err := s.MotorwayFuel(access.WithAudience(ctx, access.AudienceOwn), "A94", nil, []string{"tankerkoenig"}, at, held)
 		return err
 	})
+}
+
+// Each fuel read gives a station's hours with their exceptions and its Land,
+// so the state is the day's: the exception of New Year's Eve, and a holiday
+// of one Land. Hours never read from the provider carry no exception.
+func TestTheFuelReadsGiveTheExceptionsAndTheLand(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-002")
+	const usual = `[{"text": "Mo-Fr", "start": "06:00:00", "end": "22:00:00"}, {"text": "Sonntag, Feiertag", "start": "08:00:00", "end": "20:00:00"}]`
+	st, _ := private(t, append(slices.Clone(motorwayFuelSeed),
+		`update public.fuel_stations set opening_times = '`+usual+`', land = '09', detail_refreshed_at = now(),
+		        overrides = '["31.12.2026, 06:00:00 - 31.12.2026, 18:00:00: geöffnet"]' where id = 'mf-1'`,
+		`update public.fuel_stations set opening_times = '`+usual+`', overrides = '["31.12.2026, 06:00:00 - 31.12.2026, 18:00:00: geöffnet"]',
+		        land = null, detail_refreshed_at = null where id = 'mf-2'`,
+		`update public.fuel_stations set whole_day = true, overrides = '[7]', detail_refreshed_at = now() where id = 'mf-3'`)...)
+	ctx := func() context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
+	families, at := []string{"tankerkoenig"}, time.Now()
+	q := energy.FuelQuery{At: geo.Point{Lat: 70.001, Lon: -31}, RadiusM: 1000}
+	near, err := st.FuelNear(ctx(), q, families)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of, err := st.FuelOf(ctx(), []string{"mf-1", "mf-2"}, q, families)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, along, err := st.MotorwayFuel(ctx(), "A94", nil, families, at, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := map[string]map[string]energy.FuelStation{"near": {}, "of": {}, "motorway": {}, "page": {}}
+	for _, s := range near {
+		reads["near"][s.ID] = s
+	}
+	for _, s := range of {
+		reads["of"][s.ID] = s
+	}
+	for _, r := range along {
+		reads["motorway"][r.ID] = r.FuelStation
+	}
+	for _, id := range []string{"mf-1", "mf-2"} {
+		page, err := st.FuelStation(ctx(), id, families, at, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reads["page"][id] = page.FuelStation
+	}
+	// an exception that is no text makes its own station unknown and fails no list
+	if s, held := reads["near"]["mf-3"]; !held || s.OpenStateAt(at) != "unknown" {
+		t.Errorf("an exception that is no text: %v %+v", held, s.Hours)
+	}
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	for name, read := range reads {
+		for _, c := range []struct {
+			at   time.Time
+			want string
+		}{
+			{time.Date(2026, 12, 31, 17, 0, 0, 0, berlin), "open"}, {time.Date(2026, 12, 31, 19, 0, 0, 0, berlin), "closed"},
+			{time.Date(2027, 1, 6, 7, 0, 0, 0, berlin), "closed"}, {time.Date(2027, 1, 7, 7, 0, 0, 0, berlin), "open"},
+		} {
+			if got := read["mf-1"].OpenStateAt(c.at); got != c.want {
+				t.Errorf("%s, %v: %s, want %s (%+v)", name, c.at, got, c.want, read["mf-1"].Hours)
+			}
+		}
+		if s, held := read["mf-2"]; !held || s.Hours.Land != "" || s.Hours.Exceptions != nil || s.OpenStateAt(at) != "unknown" {
+			t.Errorf("%s, hours never read: %v %+v", name, held, s.Hours)
+		}
+	}
 }

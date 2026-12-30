@@ -19,7 +19,9 @@ const legacyWarningPlaced = `from contract.weather_warning w
 // the time they were read, from the station's own row.
 const legacyFuelHours = `(select case when x.detail_refreshed_at is not null then x.whole_day end from public.fuel_stations x where x.id = s.station_id),
        (select case when x.detail_refreshed_at is not null then x.opening_times end from public.fuel_stations x where x.id = s.station_id),
-       (select x.detail_refreshed_at from public.fuel_stations x where x.id = s.station_id)`
+       (select x.detail_refreshed_at from public.fuel_stations x where x.id = s.station_id),
+       (select case when x.detail_refreshed_at is not null then x.overrides end from public.fuel_stations x where x.id = s.station_id),
+       (select coalesce(x.land, '') from public.fuel_stations x where x.id = s.station_id)`
 
 // legacyFuelLatest is a station's newest price per grade with the open state
 // reported with it (#226, #237): fuel_price_latest's rows, a retracted one

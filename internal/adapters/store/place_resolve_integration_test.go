@@ -109,4 +109,21 @@ func TestResolveTheWorldOverTheStatements(t *testing.T) {
 			}
 		})
 	}
+	// What no place bears the name of is looked for by its kind, in the town
+	// and around it, and a misspelt name by what resembles it.
+	for q, want := range map[string]string{
+		"Apotheke, Lindau": "Apotheke am Markt, Lindau", "Neue Apotheke, Lindau": "Apotheke am Markt, Lindau", "Pizzeria Romma, Lindau": "Pizzeria Roma, Lindau",
+	} {
+		t.Run("kind/"+q, func(t *testing.T) {
+			t.Parallel()
+			got, err := places.Resolve(batch, reads, q, "de")
+			var first string
+			if len(got.Suggestions) > 0 {
+				first = got.Suggestions[0].Label
+			}
+			if err != nil || got.Label != want && first != want {
+				t.Errorf("%+v %v, want %s", got, err, want)
+			}
+		})
+	}
 }

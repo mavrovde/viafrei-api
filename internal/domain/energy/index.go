@@ -201,6 +201,19 @@ func (b *IndexBuilder) AddSite(s IndexSite, city *string) {
 	b.x.Sites = append(b.x.Sites, s)
 }
 
+// AddSites adds the charging places sites, the address of each naming the town
+// at its place in cities; one without a record is left out. The index is made
+// of sites itself, which the caller gives up: they are its first.
+func (b *IndexBuilder) AddSites(sites []IndexSite, cities []*string) {
+	b.x.Sites = sites[:0]
+	for i, s := range sites {
+		if len(s.Records) > 0 {
+			b.AddSite(s, cities[i])
+		}
+	}
+	clear(sites[len(b.x.Sites):])
+}
+
 // AddStation adds a filling station whose address names the town city.
 func (b *IndexBuilder) AddStation(s IndexStation, city *string) {
 	s.town = b.townOf(city, s.At)

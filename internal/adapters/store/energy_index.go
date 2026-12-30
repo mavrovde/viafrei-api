@@ -1,21 +1,26 @@
 package store
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
-// The reads the energy index (energy.Index) is made of, each of whole tables,
-// off the request path: the Gemeinden, the charging site list with the open
-// records of its places and their points, and the open filling stations. They
+// The reads the energy index (energy.Index) is made of, off the request path:
+// the Gemeinden, the charging site list, the open records of its places and
+// their points, a source at a time, and the open filling stations. They
 // take the rows of every source; an answer is filtered by the sources of its own
 // key (IndexFamilies). No row can fail them: a place without a position is left
 // out, and a value that is no number or no time is not published.
@@ -28,30 +33,31 @@ where `+keyedGemeinde+` and not st_isempty(g.geom::geometry) and g.source_id = '
 order by g.admin_code`)
 
 	// indexPages are the places of the newest charging site list, in its order,
-	// each by the record its page stands for.
+	// each by the record its page stands for, with how many there are.
 	indexPages = named("api_index_charging_pages", `
-select k.source_feed, k.item_id, k.slug, k.day
+select k.source_feed, k.item_id, k.slug, k.day, h.total::bigint
 from energy_page_key_heads h
 join energy_page_keys k on k.kind = h.kind and k.generation = h.generation
 where h.kind = 'charging'
 order by k.ord`)
 
-	// indexSites are the open public charging sites (chargingSiteRows).
+	// indexSites are the open public charging sites (chargingSiteRows) of the
+	// source $1.
 	indexSites = named("api_index_charging_sites", `
-select c.source_feed, c.origin_key, c.operator_name, c.city, st_y(c.geom::geometry), st_x(c.geom::geometry)
+select c.origin_key, c.operator_name, c.city, st_y(c.geom::geometry), st_x(c.geom::geometry)
 from `+chargingSiteRows+` c
-where not st_isempty(c.geom::geometry)
-order by c.source_feed, c.origin_key`)
+where c.source_feed = $1::text and not st_isempty(c.geom::geometry)
+order by c.origin_key`, "text")
 
-	// indexPoints are the charge points a read may list, each with what it is
+	// indexPoints are the charge points of the source $2 a read may list, each with what it is
 	// chosen, ordered and compared by, its terms at $1; its fees by time unless
 	// each is a number of zero or less, which is no fee. The inner read is a fence (offset 0): what it makes
 	// of a point's further facts is used more than once and made once.
 	indexPoints = named("api_index_charging_points", `
-select p.source_feed, p.raw_site, p.current_kind, p.power_max_kw::float8, p.connector_types, `+strings.ReplaceAll(termsHeld, "$8::timestamptz", "(select $1::timestamptz)")+`,
+select p.raw_site, p.current_kind, p.power_max_kw::float8, p.connector_types, `+strings.ReplaceAll(termsHeld, "$8::timestamptz", "(select $1::timestamptz)")+`,
        p.per_kwh, p.per_minute, p.per_session, p.tax_included, p.tax_rate, p.currency, p.price_updated_at, p.fees
 from (
-  select p.source_feed, p.site_id raw_site, `+chargeCurrentKind+` current_kind, `+publishedNumber("p.max_power_kw")+`::numeric(7,2) power_max_kw, array_remove(p.connector_types, null) connector_types,
+  select p.site_id raw_site, `+chargeCurrentKind+` current_kind, `+publishedNumber("p.max_power_kw")+`::numeric(7,2) power_max_kw, array_remove(p.connector_types, null) connector_types,
          charging_register_opening_hours(p.extras) opening_hours_kind, charging_register_payment_card(p.extras) payment_card,
          charging_register_free_of_charge(p.extras) free_of_charge, charging_register_parking(p.extras) parking_access,
          `+furtherFee+` further_fee, p.price_per_kwh, p.price_adhoc_zero, `+priceDated+` price_updated_at,
@@ -61,7 +67,7 @@ from (
                 or jsonb_path_exists(p.extras -> 'windowed_fees', 'strict $[*] ? ((@.value.type() == "number" && @.value <= 0) is unknown || !(@.value.type() == "number" && @.value <= 0))', '{}', true)
               then p.extras -> 'windowed_fees' end fees
   from charging_points p
-  where p.deleted_at is null and p.site_id is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction' offset 0) p`, "timestamptz")
+  where p.source_feed = $2::text and p.deleted_at is null and p.site_id is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction' offset 0) p`, "timestamptz", "text")
 
 	// indexStations are the open filling stations.
 	indexStations = named("api_index_fuel_stations", `
@@ -131,20 +137,48 @@ func (s *Store) IndexFamilies(ctx context.Context, families []string) ([]string,
 	})
 }
 
-// recordKey names a charging record: its source and the source's own id.
-type recordKey struct{ feed, id string }
-
-// coordKey is where a source has its records of one place.
-type coordKey struct {
-	feed     string
-	lat, lon float64
+// indexRecord is an open charging record of one source.
+type indexRecord struct {
+	id, operatorKey string
+	city            *string
+	at              geo.Point
+	points          []energy.IndexPoints
 }
 
-// indexRecord is an open charging record of the index.
-type indexRecord struct {
-	operator, city *string
-	at             coordKey
-	points         []energy.IndexPoints
+// indexSource is the open records of one source, in the order of their ids,
+// while the index is made of them.
+type indexSource struct {
+	records []indexRecord
+	// byID is where a record is in records, byPlace the records in the order of
+	// their coordinates.
+	byID    map[string]int32
+	byPlace []int32
+}
+
+// comparePlaces orders positions.
+func comparePlaces(a, b geo.Point) int {
+	return cmp.Or(cmp.Compare(a.Lat, b.Lat), cmp.Compare(a.Lon, b.Lon))
+}
+
+// newIndexSource is a source of the records given, in the order of their ids.
+func newIndexSource(records []indexRecord) *indexSource {
+	f := &indexSource{records: records, byID: make(map[string]int32, len(records)), byPlace: make([]int32, len(records))}
+	for i := range records {
+		n := int32(i)
+		f.byID[records[i].id], f.byPlace[i] = n, n
+	}
+	slices.SortStableFunc(f.byPlace, func(a, b int32) int { return comparePlaces(records[a].at, records[b].at) })
+	return f
+}
+
+// there are the records at the position at.
+func (f *indexSource) there(at geo.Point) []int32 {
+	from, _ := slices.BinarySearchFunc(f.byPlace, at, func(n int32, at geo.Point) int { return comparePlaces(f.records[n].at, at) })
+	to := from
+	for to < len(f.byPlace) && f.records[f.byPlace[to]].at == at {
+		to++
+	}
+	return f.byPlace[from:to]
 }
 
 // readEnergyIndex reads the index at now, in one snapshot.
@@ -179,99 +213,138 @@ func (s *Store) readEnergyIndex(ctx context.Context, now time.Time) (*energy.Ind
 
 // indexCharging adds the charging places to b: those of the site list whose
 // record is still open, each with every open record of its source at its
-// coordinate, as its page folds them.
+// coordinate, as its page folds them. The records and points are read and put
+// together a source at a time, so that what is held beside the index is never
+// more than one source's.
 func (s *Store) indexCharging(ctx context.Context, tx pgx.Tx, b *energy.IndexBuilder, now time.Time) error {
-	records := map[recordKey]*indexRecord{}
-	at := map[coordKey][]recordKey{}
 	var (
-		key recordKey
-		rec indexRecord
+		sites          []energy.IndexSite
+		of             = map[string][]int32{}
+		feed, id, slug string
+		day            *string
+		total, unread  int
+		names          = texts{}
 	)
-	rows, _ := run(ctx, tx, indexSites)
-	if _, err := pgx.ForEachRow(rows, []any{&key.feed, &key.id, &rec.operator, &rec.city, &rec.at.lat, &rec.at.lon}, func() error {
-		rec.at.feed = key.feed
-		r := rec
-		records[key] = &r
-		at[r.at] = append(at[r.at], key)
-		rec = indexRecord{}
+	rows, _ := run(ctx, tx, indexPages)
+	if _, err := pgx.ForEachRow(rows, []any{&feed, &id, &slug, &day, &total}, func() error {
+		if sites == nil {
+			sites = make([]energy.IndexSite, 0, min(total, 1<<20)) // as many as the list says it has, within reason
+		}
+		v := energy.IndexSite{Family: names.of(feed), Slug: slug, Records: []string{feed + ":" + id}}
+		if day != nil {
+			v.Day, _ = time.Parse(time.DateOnly, *day) // the zero time, unknown, for one that is no day
+		}
+		of[v.Family] = append(of[v.Family], int32(len(sites))) //nolint:gosec // some hundred thousand sites
+		sites = append(sites, v)
+		day = nil
 		return nil
 	}); err != nil {
 		return err
 	}
-	if err := s.indexPointsInto(ctx, tx, records, now); err != nil {
-		return err
-	}
-	var (
-		page recordKey
-		slug string
-		day  *string
-	)
-	rows, _ = run(ctx, tx, indexPages)
-	_, err := pgx.ForEachRow(rows, []any{&page.feed, &page.id, &slug, &day}, func() error {
-		if lead := records[page]; lead != nil {
-			b.AddSite(indexSite(page, slug, day, records, at[lead.at]), townNamed(lead, records, at[lead.at]))
+	cities := make([]*string, len(sites))
+	for _, feed := range slices.Sorted(maps.Keys(of)) {
+		f, n, err := s.indexSourceOf(ctx, tx, feed, names, now)
+		if err != nil {
+			return err
 		}
-		day = nil
-		return nil
-	})
-	return err
+		unread += n
+		for _, i := range of[feed] {
+			cities[i] = f.place(&sites[i])
+		}
+	}
+	b.AddSites(sites, cities)
+	if unread > 0 {
+		s.log.WarnContext(ctx, "energy index: points with a fee by time that cannot be read, their prices are not compared", "points", unread)
+	}
+	return nil
 }
 
-// indexSite is the place page stands for, of the records there.
-func indexSite(page recordKey, slug string, day *string, records map[recordKey]*indexRecord, there []recordKey) energy.IndexSite {
-	lead := records[page]
-	v := energy.IndexSite{Family: page.feed, Slug: slug, OperatorKey: energy.NoOperatorKey, Records: []string{page.feed + ":" + page.id}}
-	v.At.Lat, v.At.Lon = lead.at.lat, lead.at.lon
-	if day != nil {
-		v.Day, _ = time.Parse(time.DateOnly, *day) // the zero time, unknown, for one that is no day
+// texts holds each text once: a source names an operator or a town for many of
+// its records.
+type texts map[string]*string
+
+// of is text, held once.
+func (t texts) of(text string) string { return *t.at(text) }
+
+// at is where text is held once.
+func (t texts) at(text string) *string {
+	p := t[text]
+	if p == nil {
+		text = strings.Clone(text) // not the longer text it may be cut from
+		p = &text
+		t[text] = p
 	}
-	if lead.operator != nil {
-		if k, ok := energy.OperatorKey(*lead.operator); ok {
-			v.OperatorKey = k
-		}
+	return p
+}
+
+// place completes v, whose first record its page stands for, by the records of
+// its source at its position, and is the town its address names: that record's,
+// else the first that another one names. A place whose record is no longer open
+// has no records then.
+func (f *indexSource) place(v *energy.IndexSite) *string {
+	page, ok := f.byID[v.Records[0][len(v.Family)+1:]]
+	if !ok {
+		v.Records = nil
+		return nil
 	}
-	v.Points = append(v.Points, lead.points...)
-	for _, k := range there {
-		if k == page {
+	lead := &f.records[page]
+	v.At, v.OperatorKey = lead.at, lead.operatorKey
+	v.Points = slices.Clone(lead.points)
+	city := lead.city
+	for _, n := range f.there(lead.at) {
+		if n == page {
 			continue
 		}
-		v.Records = append(v.Records, k.feed+":"+k.id)
-		for _, p := range records[k].points {
+		r := &f.records[n]
+		v.Records = append(v.Records, v.Family+":"+r.id)
+		for _, p := range r.points {
 			v.Points = energy.AddIndexPoints(v.Points, p)
 		}
-	}
-	return v
-}
-
-// townNamed is the town the address of a place names: its page's record's, else
-// the first that one of its other records names.
-func townNamed(lead *indexRecord, records map[recordKey]*indexRecord, there []recordKey) *string {
-	city := lead.city
-	for _, k := range there {
-		if city != nil && strings.TrimSpace(*city) != "" {
-			break
+		if city == nil {
+			city = r.city
 		}
-		city = records[k].city
 	}
 	return city
 }
 
-// indexPointsInto adds the points read at now to their records. A point with a
-// fee that cannot be read is kept with that reason; how many there are is
-// logged.
-func (s *Store) indexPointsInto(ctx context.Context, tx pgx.Tx, records map[recordKey]*indexRecord, now time.Time) error {
+// indexSourceOf reads the open records of the source feed with their points at
+// now. A point with a fee that cannot be read is kept with that reason; unread
+// is how many there are.
+func (s *Store) indexSourceOf(ctx context.Context, tx pgx.Tx, feed string, names texts, now time.Time) (f *indexSource, unread int, err error) {
 	var (
-		key     recordKey
+		records        []indexRecord
+		rec            indexRecord
+		operator, city *string
+	)
+	rows, _ := run(ctx, tx, indexSites, feed)
+	if _, err := pgx.ForEachRow(rows, []any{&rec.id, &operator, &city, &rec.at.Lat, &rec.at.Lon}, func() error {
+		rec.operatorKey = energy.NoOperatorKey
+		if operator != nil {
+			if k, ok := energy.OperatorKey(*operator); ok {
+				rec.operatorKey = names.of(k)
+			}
+		}
+		if city != nil && strings.TrimSpace(*city) != "" {
+			rec.city = names.at(*city)
+		}
+		records = append(records, rec)
+		operator, city, rec = nil, nil, indexRecord{}
+		return nil
+	}); err != nil {
+		return nil, 0, err
+	}
+	f = newIndexSource(records)
+	var (
+		site    pgtype.DriverBytes
 		current *string
 		point   energy.ChargePoint
 		prices  energy.PublishedPrices
 		fees    []byte
-		unread  int
 	)
-	rows, _ := run(ctx, tx, indexPoints, now)
-	_, err := pgx.ForEachRow(rows, []any{&key.feed, &key.id, &current, &point.MaxPowerKw, &point.ConnectorTypes, &point.Terms,
+	rows, _ = run(ctx, tx, indexPoints, now, feed)
+	_, err = pgx.ForEachRow(rows, []any{&site, &current, &point.MaxPowerKw, &point.ConnectorTypes, &point.Terms,
 		&prices.PerKwh, &prices.PerMinute, &prices.PerSession, &prices.TaxIncluded, &prices.TaxRate, &prices.Currency, &prices.UpdatedAt, &fees}, func() error {
-		if r := records[key]; r != nil {
+		if n, ok := f.byID[string(site)]; ok {
 			if fees != nil {
 				prices.Fees = energy.FeesOf(fees)
 			}
@@ -279,13 +352,11 @@ func (s *Store) indexPointsInto(ctx context.Context, tx pgx.Tx, records map[reco
 			if point.Prices != nil && point.Prices.FeesUnread {
 				unread++
 			}
+			r := &f.records[n]
 			r.points = energy.AddIndexPoints(r.points, energy.IndexPointsOf(point, 1, s.reach.Compare, now))
 		}
 		current, point, prices, fees = nil, energy.ChargePoint{}, energy.PublishedPrices{}, nil
 		return nil
 	})
-	if unread > 0 {
-		s.log.WarnContext(ctx, "energy index: points with a fee by time that cannot be read, their prices are not compared", "points", unread)
-	}
-	return err
+	return f, unread, err
 }

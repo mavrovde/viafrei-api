@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 )
 
@@ -92,38 +93,39 @@ func TestTheEnergyIndexKeepsItsPlaceWhateverTheOthersHold(t *testing.T) {
 }
 
 // A place is its page's record first, then the others there with their points;
-// a day that is none is unknown, a name of no brand has no key.
+// its town is the page's record's, else the first that another names.
 func TestAPlaceOfTheIndexIsAllItsRecords(t *testing.T) {
-	brand, none, city, blank := "Volt GmbH", "GmbH", "Köln", " "
-	there := []recordKey{{"f", "1"}, {"f", "2"}, {"f", "3"}}
-	records := map[recordKey]*indexRecord{
-		there[0]: {operator: &none, city: &blank, points: []energy.IndexPoints{{N: 1, Kw: 50}}},
-		there[1]: {operator: &brand, at: coordKey{"f", 51, 7}, points: []energy.IndexPoints{{N: 2, Kw: 11}}},
-		there[2]: {city: &city, points: []energy.IndexPoints{{N: 1, Kw: 11}}},
+	köln, bonn, at, near := "Köln", "Bonn", geo.Point{Lat: 51, Lon: 7}, geo.Point{Lat: 51, Lon: 7.1}
+	f := newIndexSource([]indexRecord{
+		{id: "1", operatorKey: "eins", at: at, points: []energy.IndexPoints{{N: 1, Kw: 50}}},
+		{id: "2", operatorKey: "volt", at: at, points: []energy.IndexPoints{{N: 2, Kw: 11}}},
+		{id: "3", city: &köln, at: near, points: []energy.IndexPoints{{N: 9, Kw: 9}}},
+		{id: "4", city: &köln, at: at, points: []energy.IndexPoints{{N: 1, Kw: 11}}},
+		{id: "5", city: &bonn, at: at},
+	})
+	site := func(id string) energy.IndexSite { return energy.IndexSite{Family: "f", Records: []string{"f:" + id}} }
+	v := site("2")
+	if c := f.place(&v); c == nil || *c != köln || !slices.Equal(v.Records, []string{"f:2", "f:1", "f:4", "f:5"}) || v.At != at || v.OperatorKey != "volt" ||
+		len(v.Points) != 2 || v.Points[0].N != 3 || v.PointCount() != 4 {
+		t.Errorf("place %+v in %v", v, c)
 	}
-	day, bad := "2026-12-01", "gestern"
-	v := indexSite(there[1], "seite", &day, records, there)
-	if !slices.Equal(v.Records, []string{"f:2", "f:1", "f:3"}) || v.Slug != "seite" || v.Family != "f" || v.At.Lat != 51 || v.At.Lon != 7 || v.OperatorKey == energy.NoOperatorKey ||
-		!v.Day.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) || len(v.Points) != 2 || v.Points[0].N != 3 || v.PointCount() != 4 {
-		t.Errorf("place %+v", v)
-	}
-	if records[there[1]].points[0].N != 2 {
+	if f.records[1].points[0].N != 2 {
 		t.Error("the record's own points were changed")
 	}
-	if v = indexSite(there[0], "s", &bad, records, there[:1]); !v.Day.IsZero() || v.OperatorKey != energy.NoOperatorKey || len(v.Points) != 1 {
-		t.Errorf("place %+v", v)
+	if v = site("5"); *f.place(&v) != bonn {
+		t.Error("the town of the page's own record is not its town")
 	}
-	if v = indexSite(there[2], "s", nil, records, nil); !v.Day.IsZero() || v.OperatorKey != energy.NoOperatorKey {
-		t.Errorf("place %+v", v)
+	if v = site("3"); *f.place(&v) != köln || !slices.Equal(v.Records, []string{"f:3"}) || v.PointCount() != 9 {
+		t.Errorf("a place alone %+v", v)
 	}
-	// The town of the page's record, else the first another names.
-	if c := townNamed(records[there[2]], records, there); c == nil || *c != "Köln" {
-		t.Errorf("its own town %v", c)
+	if v = site("9"); f.place(&v) != nil || v.Records != nil {
+		t.Errorf("a place whose record is gone %+v", v)
 	}
-	if c := townNamed(records[there[1]], records, there); c == nil || *c != "Köln" {
-		t.Errorf("another's town %v", c)
+	if got := f.there(geo.Point{Lat: 50, Lon: 7}); len(got) != 0 {
+		t.Errorf("nowhere: %v", got)
 	}
-	if c := townNamed(records[there[1]], records, there[1:2]); c != nil {
-		t.Errorf("no town %v", *c)
+	names := texts{}
+	if a, b := names.at("Köln"), names.at("Kö"+"ln"); a != b || names.of("Köln") != "Köln" || len(names) != 1 {
+		t.Error("a text is held twice")
 	}
 }

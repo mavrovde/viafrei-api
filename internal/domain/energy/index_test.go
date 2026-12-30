@@ -359,3 +359,21 @@ func TestTheNewerDateOfTheLowestPriceStands(t *testing.T) {
 		}
 	}
 }
+
+// Sites given together are those added one by one, in their order, but for one
+// that has no record.
+func TestSitesGivenTogetherAreTheIndexs(t *testing.T) {
+	b := energy.NewIndex(slices.Clone(indexTowns), compare)
+	given := []energy.IndexSite{{Records: []string{"a"}, At: at(0)}, {}, {Records: []string{"b"}, At: at(1)}, {Records: []string{"c"}, At: at(2)}}
+	b.AddSites(given, []*string{ptr("Neustadt"), ptr("Neustadt"), nil, ptr("Neustadt")})
+	x := b.Index()
+	if got := idsOf(x.Find(town(t, x, "00000001"), energy.Query{}, rankNow)); len(x.Sites) != 3 || x.Sites[1].Records[0] != "b" || !slices.Equal(got, nil) {
+		t.Errorf("%d sites, found %v", len(x.Sites), got)
+	}
+	if sites, _ := x.TownCounts("00000001", anyFamily); sites.N != 2 {
+		t.Errorf("the town has %d", sites.N)
+	}
+	if given[3].Records != nil {
+		t.Error("the place of one left out is not given back")
+	}
+}

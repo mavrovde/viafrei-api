@@ -1086,19 +1086,20 @@ one pass of `source_facts`, 325 rows on 95 pages.
 
 A question about a whole town, or in an order by price or power, is chosen from
 an index of every charging place and filling station, read off the request path
-every half hour (`db.kept_index_*`); what is answered of it is then read by key.
-The five reads of the index have no join: joined, they took more than 5 s under
-the generic plan, so the rows are put together in the process. Measured on
-production, read only, 30 December about 04:20 UTC, one read each but where more
-are named; "rows" are the rows read.
+every two hours, up to half an hour earlier by chance (`db.kept_index_*`); what is
+answered of it is then read by key. Its reads have no join: joined, they took more
+than 5 s under the generic plan, so the rows are put together in the process. The
+charging records and their points are read a source at a time, which keeps the
+memory of a read small (below) and each statement short. Measured on production,
+read only, 30 December about 09:15 UTC, one read each; "rows" are the rows read.
 
 | Statement | Time | Rows | Plan |
 |-|-|-|-|
-| api_index_towns | 98 and 127 ms | 10 956 | the Gemeinden's partial index |
-| api_index_charging_pages | 116 and 122 ms | 85 052 | the newest generation by the key |
-| api_index_charging_sites | 379 and 513 ms | 166 876 | the open sites in the order of the key |
-| api_index_charging_points | 4.6 s | 473 865 | one pass of the table; the inner read is a fence, so what is made of a point's further facts is made once (without it over 5 s) |
-| api_index_fuel_stations | 29 and 61 ms | 13 419 | the open stations in the order of the key |
+| api_index_towns | 83 ms | 10 956 | the Gemeinden's partial index |
+| api_index_charging_pages | 227 ms | 85 052 | the newest generation by the key |
+| api_index_charging_sites | 1.6 s over 54 sources; the largest 272 ms | 166 876 | the sources' sites by the key |
+| api_index_charging_points | 6.5 s over 54 sources; the largest 3.9 s | 473 865 | the source's points by its index; the inner read is a fence, so what is made of a point's further facts is made once |
+| api_index_fuel_stations | 102 ms | 13 419 | the open stations in the order of the key |
 
 The reads by key, eight runs each (five custom plans, then the generic one):
 
@@ -1111,6 +1112,18 @@ The reads by key, eight runs each (five custom plans, then the generic one):
 | api_index_families | every charging source | 7.9 ms | 5.1-5.7 ms |
 | api_charging_site_towns | up to 1000 towns within 20 km of Koblenz, in place of 5 | 20 ms | 4-10 ms |
 
-The index of those rows holds 34 MiB as the kept room counts it (37 MiB of
-heap). Made of a copy of them on a laptop, choosing the 3745 places of Berlin by
-price took 0.5 ms and their totals 0.8 ms.
+Memory, measured on a laptop with a test database holding a copy of those rows,
+by the read itself. "Whole" is the first form, which held the records and points
+of every source at once; "by source" is the one in use.
+
+| MiB of heap | Whole | By source |
+|-|-|-|
+| the index alone | 38 | 31 |
+| old and new index together | 75 | 63 |
+| highest during a refresh, old and new index included (what is live, collected at every 5 %) | 168 | 84 |
+| of that, beside the two indexes | 93 | 21 |
+| highest of the whole process, 300 MiB of other live data beside it, `GOMEMLIMIT` 400 MiB | 522 | 454 |
+
+The 13 MiB the test itself holds are taken off, but for the last line.
+A read takes 3 to 5.5 s there. Choosing the 3745 places of Berlin by price took
+0.5 ms and their totals 0.8 ms.

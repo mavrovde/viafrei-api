@@ -290,8 +290,8 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	// what is read of the sites and stations chosen from it
 	"api_index_towns":           casesOf(`select`),
 	"api_index_charging_pages":  casesOf(`select`),
-	"api_index_charging_sites":  casesOf(`select`),
-	"api_index_charging_points": casesOf(`select now() union all select now() + interval '1 year'`),
+	"api_index_charging_sites":  casesOf(`select 'charge_alpha'`),
+	"api_index_charging_points": casesOf(`select now(), 'charge_alpha' union all select now() + interval '1 year', 'charge_alpha'`),
 	"api_index_fuel_stations":   casesOf(`select`),
 	"api_index_families":        casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	"api_charging_of": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {

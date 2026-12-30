@@ -92,17 +92,25 @@ func (r Ranking) Ranked() bool { return r.Reason == "" }
 // Rank is the price of the point p as it is compared at now.
 func (c Comparison) Rank(p ChargePoint, now time.Time) Ranking {
 	r := c.rankUndated(p, now)
-	switch {
-	case r.Reason != "" && slices.Index(UnrankedReasons, r.Reason) < slices.Index(UnrankedReasons, PriceDateNotStated):
-	case r.PricedAt == nil:
-		r.Reason = PriceDateNotStated
-	case r.PricedAt.Before(now.Add(-c.MaxAge)):
-		r.Reason = PriceOld
+	if r.Reason == "" || slices.Index(UnrankedReasons, r.Reason) > slices.Index(UnrankedReasons, PriceDateNotStated) {
+		r.Reason = cmp.Or(c.dated(r.PricedAt, now), r.Reason)
 	}
 	if r.Reason != "" {
 		r.PerKwh, r.VATAdded = 0, false
 	}
 	return r
+}
+
+// dated is why a price last changed at at is not compared at now; empty when its
+// date lets it.
+func (c Comparison) dated(at *time.Time, now time.Time) UnrankedReason {
+	switch {
+	case at == nil:
+		return PriceDateNotStated
+	case at.Before(now.Add(-c.MaxAge)):
+		return PriceOld
+	}
+	return ""
 }
 
 // rankUndated is Rank without the age of the price.

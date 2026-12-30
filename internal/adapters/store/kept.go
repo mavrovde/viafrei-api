@@ -176,7 +176,7 @@ func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read
 	if err == nil && !e.gone {
 		e.due = false
 		if k.fitLocked(e, size) {
-			e.value, e.has, e.at, e.early = v, true, at, spreadOf(k.set.spread, rand.Float64())
+			e.value, e.has, e.at, e.early = v, true, at, spreadOf(k.set.spread, rand.Float64()) //nolint:gosec // a spread of reads, no secret
 		} else {
 			e.wait = k.now().Add(k.set.refreshAt)
 		}

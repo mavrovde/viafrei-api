@@ -60,7 +60,9 @@ func IndexPointsOf(p ChargePoint, n int, c Comparison, now time.Time) IndexPoint
 	if p.MaxPowerKw != nil {
 		out.Kw = *p.MaxPowerKw
 	}
-	if r.PricedAt != nil {
+	// Only a price that is compared has an age to judge; the others are
+	// counted together whatever their dates.
+	if r.Reason == "" {
 		out.priced = r.PricedAt.Unix()
 	}
 	for i, c := range Connectors {
@@ -93,10 +95,20 @@ func place[T comparable](of []T, v T) uint8 {
 	return uint8(slices.Index(of, v) + 1) //nolint:gosec // a list of a few values
 }
 
+// ReasonAt is why the points' price is not compared by c at now; empty when it
+// is.
+func (p IndexPoints) ReasonAt(c Comparison, now time.Time) UnrankedReason {
+	if p.reason != 0 {
+		return UnrankedReasons[p.reason-1]
+	}
+	at := time.Unix(p.priced, 0)
+	return c.dated(&at, now)
+}
+
 // priceAt is whether the points publish a price per kWh, and whether it is
 // compared at now.
 func (p IndexPoints) priceAt(c Comparison, now time.Time) (published, ranked bool) {
-	return p.reason != place(UnrankedReasons, NoPricePerKwh), p.reason == 0 && p.priced >= now.Add(-c.MaxAge).Unix()
+	return p.reason != place(UnrankedReasons, NoPricePerKwh), p.ReasonAt(c, now) == ""
 }
 
 // IndexSite is one charging place of the charging site list: the records of

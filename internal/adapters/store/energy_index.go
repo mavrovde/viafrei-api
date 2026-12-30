@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"math"
 	"strings"
 	"time"
@@ -18,13 +17,14 @@ import (
 // off the request path: the Gemeinden, the charging site list with the open
 // records of its places and their points, and the open filling stations. They
 // take the rows of every source; an answer is filtered by the sources of its own
-// key (IndexFamilies).
+// key (IndexFamilies). No row can fail them: a place without a position is left
+// out, and a value that is no number or no time is not published.
 var (
 	// indexTowns are the open Gemeinden with a key, at their points.
 	indexTowns = named("api_index_towns", `
 select g.admin_code, g.name, st_y(g.geom::geometry), st_x(g.geom::geometry)
 from gazetteer_places g
-where `+keyedGemeinde+` and g.geom is not null and g.source_id = '`+places.KreisFamily+`'
+where `+keyedGemeinde+` and not st_isempty(g.geom::geometry) and g.source_id = '`+places.KreisFamily+`'
 order by g.admin_code`)
 
 	// indexPages are the places of the newest charging site list, in its order,
@@ -40,23 +40,26 @@ order by k.ord`)
 	indexSites = named("api_index_charging_sites", `
 select c.source_feed, c.origin_key, c.operator_name, c.city, st_y(c.geom::geometry), st_x(c.geom::geometry)
 from `+chargingSiteRows+` c
+where not st_isempty(c.geom::geometry)
 order by c.source_feed, c.origin_key`)
 
 	// indexPoints are the charge points a read may list, each with what it is
-	// chosen, ordered and compared by, its terms at $1; its fees by time only
-	// where one is above zero. The inner read is a fence (offset 0): what it makes
+	// chosen, ordered and compared by, its terms at $1; its fees by time unless
+	// each is a number of zero or less, which is no fee. The inner read is a fence (offset 0): what it makes
 	// of a point's further facts is used more than once and made once.
 	indexPoints = named("api_index_charging_points", `
 select p.source_feed, p.raw_site, p.current_kind, p.power_max_kw::float8, p.connector_types, `+strings.ReplaceAll(termsHeld, "$8::timestamptz", "(select $1::timestamptz)")+`,
        p.per_kwh, p.per_minute, p.per_session, p.tax_included, p.tax_rate, p.currency, p.price_updated_at, p.fees
 from (
-  select p.source_feed, p.site_id raw_site, `+chargeCurrentKind+` current_kind, p.max_power_kw::numeric(7,2) power_max_kw, p.connector_types,
+  select p.source_feed, p.site_id raw_site, `+chargeCurrentKind+` current_kind, `+publishedNumber("p.max_power_kw")+`::numeric(7,2) power_max_kw, array_remove(p.connector_types, null) connector_types,
          charging_register_opening_hours(p.extras) opening_hours_kind, charging_register_payment_card(p.extras) payment_card,
          charging_register_free_of_charge(p.extras) free_of_charge, charging_register_parking(p.extras) parking_access,
-         `+furtherFee+` further_fee, p.price_per_kwh, p.price_adhoc_zero, p.price_last_updated price_updated_at,
-         p.price_per_kwh::float8 per_kwh, p.price_per_minute::float8 per_minute, p.price_per_session::float8 per_session,
-         p.price_tax_included tax_included, p.price_tax_rate::float8 tax_rate, p.price_currency currency,
-         case when jsonb_path_exists(p.extras, '$.windowed_fees[*] ? (@.value > 0)') then p.extras -> 'windowed_fees' end fees
+         `+furtherFee+` further_fee, p.price_per_kwh, p.price_adhoc_zero, `+priceDated+` price_updated_at,
+         `+publishedNumber("p.price_per_kwh")+`::float8 per_kwh, `+publishedNumber("p.price_per_minute")+`::float8 per_minute, `+publishedNumber("p.price_per_session")+`::float8 per_session,
+         p.price_tax_included tax_included, `+publishedNumber("p.price_tax_rate")+`::float8 tax_rate, p.price_currency currency,
+         case when jsonb_typeof(p.extras -> 'windowed_fees') <> 'array'
+                or jsonb_path_exists(p.extras -> 'windowed_fees', 'strict $[*] ? ((@.value.type() == "number" && @.value <= 0) is unknown || !(@.value.type() == "number" && @.value <= 0))', '{}', true)
+              then p.extras -> 'windowed_fees' end fees
   from charging_points p
   where p.deleted_at is null and p.site_id is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction' offset 0) p`, "timestamptz")
 
@@ -64,7 +67,7 @@ from (
 	indexStations = named("api_index_fuel_stations", `
 select f.id, coalesce(f.source_feed, f.source), f.city, st_y(f.geom::geometry), st_x(f.geom::geometry)
 from fuel_stations f
-where f.deleted_at is null and f.geom is not null
+where f.deleted_at is null and not st_isempty(f.geom::geometry)
 order by f.id`)
 
 	// indexFamilies are the families of $1 whose source rule gives their rows
@@ -253,7 +256,9 @@ func townNamed(lead *indexRecord, records map[recordKey]*indexRecord, there []re
 	return city
 }
 
-// indexPointsInto adds the points read at now to their records.
+// indexPointsInto adds the points read at now to their records. A point with a
+// fee that cannot be read is kept with that reason; how many there are is
+// logged.
 func (s *Store) indexPointsInto(ctx context.Context, tx pgx.Tx, records map[recordKey]*indexRecord, now time.Time) error {
 	var (
 		key     recordKey
@@ -261,21 +266,26 @@ func (s *Store) indexPointsInto(ctx context.Context, tx pgx.Tx, records map[reco
 		point   energy.ChargePoint
 		prices  energy.PublishedPrices
 		fees    []byte
+		unread  int
 	)
 	rows, _ := run(ctx, tx, indexPoints, now)
 	_, err := pgx.ForEachRow(rows, []any{&key.feed, &key.id, &current, &point.MaxPowerKw, &point.ConnectorTypes, &point.Terms,
 		&prices.PerKwh, &prices.PerMinute, &prices.PerSession, &prices.TaxIncluded, &prices.TaxRate, &prices.Currency, &prices.UpdatedAt, &fees}, func() error {
 		if r := records[key]; r != nil {
 			if fees != nil {
-				if err := json.Unmarshal(fees, &prices.Fees); err != nil {
-					return err
-				}
+				prices.Fees = energy.FeesOf(fees)
 			}
 			point.Current, point.Prices = energy.MapCurrent(current), energy.PricesOf(&prices)
+			if point.Prices != nil && point.Prices.FeesUnread {
+				unread++
+			}
 			r.points = energy.AddIndexPoints(r.points, energy.IndexPointsOf(point, 1, s.reach.Compare, now))
 		}
 		current, point, prices, fees = nil, energy.ChargePoint{}, energy.PublishedPrices{}, nil
 		return nil
 	})
+	if unread > 0 {
+		s.log.WarnContext(ctx, "energy index: points with a fee by time that cannot be read, their prices are not compared", "points", unread)
+	}
 	return err
 }

@@ -1192,9 +1192,18 @@ func chargingSitesWhen(listed string) string {
 // it is taken (a blocking fee, windowed_fees).
 const furtherFee = `(coalesce(price_per_minute > 0, false) or coalesce(price_per_session > 0, false) or coalesce(jsonb_path_exists(extras, '$.windowed_fees[*] ? (@.value > 0)'), false))`
 
-// publishedPrices are a charge point's prices as stored (energy.PublishedPrices).
-const publishedPrices = `jsonb_build_object('perKwh', price_per_kwh, 'perMinute', price_per_minute, 'perSession', price_per_session, 'taxIncluded', price_tax_included,
-           'taxRate', price_tax_rate, 'currency', price_currency, 'updatedAt', price_last_updated, 'fees', case when jsonb_typeof(extras -> 'windowed_fees') = 'array' then extras -> 'windowed_fees' end)`
+// publishedPrices are a charge point's prices as stored (energy.PublishedPrices):
+// a value that is no number, or a date that is none, is not published, and the
+// fees come in whatever form they have (energy.FeesOf).
+var publishedPrices = `jsonb_build_object('perKwh', ` + publishedNumber("price_per_kwh") + `, 'perMinute', ` + publishedNumber("price_per_minute") + `, 'perSession', ` + publishedNumber("price_per_session") + `, 'taxIncluded', price_tax_included,
+           'taxRate', ` + publishedNumber("price_tax_rate") + `, 'currency', price_currency, 'updatedAt', ` + priceDated + `, 'fees', extras -> 'windowed_fees')`
+
+// priceDated is when a charge point's price last changed; null for a time that
+// is none.
+const priceDated = `case when isfinite(price_last_updated) then price_last_updated end`
+
+// publishedNumber is the numeric column col; null where it holds no number.
+func publishedNumber(col string) string { return `nullif(` + col + `, 'NaN')` }
 
 // chargeCurrentKind is the current of a charge point p.
 const chargeCurrentKind = `case when p.current_type ~* '^ac' then 'ac' when p.current_type ~* '^dc' then 'dc' when p.current_type is not null then 'other' end`
@@ -1203,10 +1212,10 @@ const chargeCurrentKind = `case when p.current_type ~* '^ac' then 'ac' when p.cu
 // register's terms: not deleted, of a site, not confidential. The point's id
 // is its EVSE id, else its family and key. Its family is its site's, so its
 // source rule is the one the site was read under.
-const chargePointRows = `(
+var chargePointRows = `(
   select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.provider_point_id, p.source_feed, p.site_id raw_site,
          ` + chargeCurrentKind + ` current_kind,
-         p.max_power_kw::numeric(7,2) power_max_kw, p.connector_types,
+         ` + publishedNumber("p.max_power_kw") + `::numeric(7,2) power_max_kw, array_remove(p.connector_types, null) connector_types,
          array_remove(array[
            case when p.connector_types && array['iec62196T2COMBO', 'iec62196T2Combo', 'iec62196t2combo', 'combo', 'ccs'] then 'ccs2' end,
            case when p.connector_types && array['iec62196T2', 'iec62196t2', 'type2'] then 'type2' end,

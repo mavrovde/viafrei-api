@@ -14,14 +14,37 @@ import (
 // PublishedPrices are a charge point's prices as they are stored; Fees are its
 // fees by time, each read apart (feeOf).
 type PublishedPrices struct {
-	PerKwh      *float64          `json:"perKwh"`
-	PerMinute   *float64          `json:"perMinute"`
-	PerSession  *float64          `json:"perSession"`
-	TaxIncluded *bool             `json:"taxIncluded"`
-	TaxRate     *float64          `json:"taxRate"`
-	Currency    *string           `json:"currency"`
-	UpdatedAt   *time.Time        `json:"updatedAt"`
-	Fees        []json.RawMessage `json:"fees"`
+	PerKwh      *float64   `json:"perKwh"`
+	PerMinute   *float64   `json:"perMinute"`
+	PerSession  *float64   `json:"perSession"`
+	TaxIncluded *bool      `json:"taxIncluded"`
+	TaxRate     *float64   `json:"taxRate"`
+	Currency    *string    `json:"currency"`
+	UpdatedAt   *time.Time `json:"updatedAt"`
+	Fees        FeeList    `json:"fees"`
+}
+
+// FeeList are a point's fees by time in the publisher's form.
+type FeeList []json.RawMessage
+
+// unreadFee is a fee of no readable form.
+var unreadFee = json.RawMessage(`[]`)
+
+// FeesOf are the fees of a published value: none for null, and for a value that
+// is no list one that cannot be read, never none and never an error: a point
+// does not spoil the read of the others.
+func FeesOf(raw []byte) FeeList {
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) != nil {
+		return FeeList{unreadFee}
+	}
+	return list
+}
+
+// UnmarshalJSON is FeesOf.
+func (l *FeeList) UnmarshalJSON(raw []byte) error {
+	*l = FeesOf(raw)
+	return nil
 }
 
 // Amount is a published price: never converted, with what its source says of

@@ -3,9 +3,13 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -174,9 +178,110 @@ func TestATownIsAnsweredFromTheEnergyIndex(t *testing.T) {
 		_, err := s.FuelOf(ctx, []string{"ix-1"}, energy.FuelQuery{}, indexSources)
 		return err
 	})
-	// A fee that is no list is an error, never no fee.
-	ownerExec(t, pdb, `update public.charging_points set extras = '{"windowed_fees": {"value": 1}}' where point_key = 'i2p1'`)
-	if _, _, err := fst.EnergyIndex(ctx); err == nil {
-		t.Error("a fee that is no list was read as none")
+}
+
+// The index and the answer give a point the same verdict whatever the form of
+// its fees by time, and no row of an odd form spoils the read of the others.
+func TestEveryFormOfARowIsJudgedAlikeAndSpoilsNoOther(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	const price = "price_per_kwh = 0.5"
+	cases := []struct {
+		fees, set string
+		want      energy.UnrankedReason
+	}{
+		{`{}`, price, ""},
+		{`{"windowed_fees": null}`, price, ""},
+		{`{"windowed_fees": []}`, price, ""},
+		{`{"windowed_fees": [{"value": 0}]}`, price, ""},
+		{`{"windowed_fees": [{"value": 0}, {"value": -1}]}`, price, ""},
+		{`{"windowed_fees": [{"value": 0, "priceType": 5}]}`, price, ""},
+		{`{"windowed_fees": [{"value": 0.1, "timeBasedApplicability": {"fromMinute": 240}}]}`, price, ""},
+		{`{"windowed_fees": [{"value": 0}, {"value": 0.1}]}`, price, energy.FeeByTime},
+		{`{"windowed_fees": [{"value": null}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [{}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [{"value": "0.1"}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [{"value": "0"}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [{"value": [0]}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [{"value": 0}, {"value": true}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [{"value": 0.1, "priceType": {"value": "other"}}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [{"value": 0.1, "timeBasedApplicability": {"fromMinute": "early"}}]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [0]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [null]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": [[{"value": 0}]]}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": {"value": 1}}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": {"value": 0}}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": "none"}`, price, energy.FeeNotReadable},
+		{`{"windowed_fees": 0}`, price, energy.FeeNotReadable},
+		{`[]`, price, ""},
+		{`"text"`, price, ""},
+		{`{"device": 7}`, price, ""},
+		// The other columns: no number, no time, a list with a gap.
+		{`{}`, "price_per_kwh = 'NaN'", energy.NoPricePerKwh},
+		{`{}`, "price_per_minute = 'NaN', price_per_session = 'NaN', price_tax_rate = 'NaN'", ""},
+		{`{}`, "price_last_updated = 'infinity'", energy.PriceDateNotStated},
+		{`{}`, "price_last_updated = '-infinity'", energy.PriceDateNotStated},
+		{`{}`, "max_power_kw = 'NaN'", energy.ClassNotStated},
+		{`{}`, "connector_types = array['iec62196T2COMBO', null]", ""},
+		{`{}`, "price_currency = ''", energy.OtherCurrency},
+	}
+	rows := indexSeed()
+	for i, c := range cases {
+		id := fmt.Sprintf("odd%02d", i)
+		rows = append(rows, fmt.Sprintf(`insert into public.charging_sites (source_feed, site_id, name, operator, city, geom) values ('charge_alpha', '%[1]s', 'x', 'Volt GmbH', 'Ladestadt', st_setsrid(st_makepoint(-25, 71.02 + %[2]d * 0.0001), 4326)::geography)`, id, i),
+			fmt.Sprintf(`insert into public.charging_points (source_feed, site_id, point_key, connector_types, max_power_kw, current_type, price_per_kwh, price_tax_included, price_currency, price_last_updated, extras, geom)
+values ('charge_alpha', '%[1]s', '%[1]s', array['iec62196T2COMBO'], 50, 'dc', 0.5, true, 'EUR', now() - interval '1 day', '%[2]s'::jsonb, st_setsrid(st_makepoint(-25, 71.02), 4326)::geography)`, id, c.fees),
+			fmt.Sprintf(`update public.charging_points set %s where point_key = '%s'`, c.set, id),
+			fmt.Sprintf(`insert into public.energy_page_keys (kind, generation, ord, source_feed, item_id, slug, day) values ('charging', 981, %d, 'charge_alpha', '%s', 'lade-%s', 'gestern')`, 100+i, id, id))
+	}
+	// Places without a position are in no town and spoil none.
+	rows = append(rows, `update public.charging_sites set geom = 'SRID=4326;POINT EMPTY'::geography where site_id = 'i4'`,
+		`update public.fuel_stations set geom = 'SRID=4326;POINT EMPTY'::geography where id = 'ix-1'`,
+		`update public.gazetteer_places set geom = 'SRID=4326;POINT EMPTY'::geography where admin_code = '`+indexOther+`'`)
+	st, _ := private(t, rows...)
+	var log bytes.Buffer
+	st.WithLogger(slog.New(slog.NewTextHandler(&log, nil)))
+	ctx, now := own(t), time.Now()
+	x, _, err := st.EnergyIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	town, err := x.Town(indexTown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.Town(indexOther); !errors.Is(err, energy.ErrUnknownTown) {
+		t.Errorf("a town without a position: %v", err)
+	}
+	in := energy.IndexArea{AGS: indexTown, At: town.At, Allows: func(string) bool { return true }}
+	inIndex := map[string]energy.UnrankedReason{}
+	for _, s := range x.Find(in, energy.Query{}, now) {
+		inIndex[s.Records[0]] = s.Points[0].ReasonAt(x.Compare, now)
+	}
+	if len(x.StationsIn(in)) != 1 {
+		t.Errorf("stations %+v", x.StationsIn(in))
+	}
+	var ids []string
+	unread := 0
+	for i, c := range cases {
+		ids = append(ids, fmt.Sprintf("charge_alpha:odd%02d", i))
+		if c.want == energy.FeeNotReadable {
+			unread++
+		}
+	}
+	sites, _, err := st.ChargingOf(ctx, ids, energy.Query{At: town.At, Access: energy.FilterPublic}, indexSources, now)
+	if err != nil || len(sites) != len(cases) {
+		t.Fatalf("answered %d of %d: %v", len(sites), len(cases), err)
+	}
+	inAnswer := map[string]energy.UnrankedReason{}
+	for _, s := range sites {
+		inAnswer[s.ID] = x.Compare.Rank(s.Points[0], now).Reason
+	}
+	for i, c := range cases {
+		if a, b := inIndex[ids[i]], inAnswer[ids[i]]; a != c.want || b != c.want {
+			t.Errorf("%s with %s: the index says %q, the answer %q, want %q", c.fees, c.set, a, b, c.want)
+		}
+	}
+	if n := strings.Count(log.String(), "points="+strconv.Itoa(unread)); n != 1 || strings.Count(log.String(), "cannot be read") != 1 {
+		t.Errorf("%d unread fees logged as: %s", unread, log.String())
 	}
 }

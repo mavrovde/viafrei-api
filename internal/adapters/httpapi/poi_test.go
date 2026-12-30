@@ -8,6 +8,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -38,7 +39,13 @@ func TestPoiAnswer(t *testing.T) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}
 	}
-	f.pois.Total = 1
+	if !strings.Contains(body, `"whoMayPark":null,"forVehicles":null,"ruleStatedBy":null`) {
+		t.Errorf("a pharmacy has a car park's rule: %s", body)
+	}
+	f.pois.Total, f.pois.Pois[0].Rule = 1, &parking.Rule{Who: []string{"private"}, StatedBy: []string{"access"}, Closed: true}
+	if w = do(t, h, http.MethodGet, "/v1/pois?name=apotheke", bearer); !strings.Contains(w.Body.String(), `"whoMayPark":["private"],"forVehicles":null,"ruleStatedBy":["access"]`) {
+		t.Errorf("a car park without its rule: %s", w.Body.String())
+	}
 	if w = do(t, h, http.MethodGet, "/v1/pois?name=apotheke&in=Fulda", bearer); w.Code != http.StatusOK || f.gotPoi.At != nil || f.gotPoi.Limit != 10 || !strings.Contains(w.Body.String(), `"nextCursor":null`) {
 		t.Errorf("in a town: %d %s %+v", w.Code, w.Body.String(), f.gotPoi)
 	}

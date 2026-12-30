@@ -25,7 +25,8 @@ import (
 // only the branch the parameters name runs (a one-time filter on them).
 var poiMatchText = `select ` + poiRef("p") + ` poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
        p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.distance_m,
-       p.extract_date, p.source_id, p.id
+       p.extract_date, p.source_id, p.id,
+       ` + osmRuleOf + `
 from (
   select ` + poiColumns + `, case when $3::float8 is null then null
                    else round(st_distance(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography))::int end distance_m
@@ -103,7 +104,7 @@ const poiShortIndexed = `
 
 // poiColumns are the columns of a place the match reads.
 const poiColumns = `p.osm_type, p.osm_id, p.name, p.name_norm, p.category, p.category_value, p.brand, p.operator, p.street,
-         p.house_number, p.postcode, p.place, p.place_norm, p.geom, p.extract_date, p.source_id, p.closed_at, p.id`
+         p.house_number, p.postcode, p.place, p.place_norm, p.geom, p.extract_date, p.source_id, p.closed_at, p.id, p.access`
 
 // poiRef is the answer's id of the place of interest p: osm:, its
 // OpenStreetMap type and its id.
@@ -129,9 +130,14 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 		rows, _ := run(ctx, tx, match, places.NameFold(q.Name), nullText(places.NameFold(q.In)), lon, lat, float64(q.RadiusM),
 			nullText(q.Category), families, places.PoiReach+1)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Poi, error) {
-			var v places.Poi
+			var (
+				v    places.Poi
+				rule osmRule
+			)
 			err := r.Scan(&v.ID, &v.Name, &v.Category, &v.CategoryValue, &v.Brand, &v.Operator, &v.Street, &v.HouseNumber,
-				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.DataAsOf, &v.Family, &v.Key)
+				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.DataAsOf, &v.Family, &v.Key,
+				&rule.access, &rule.names, &rule.closed)
+			v.Rule = rule.rule()
 			return v, err
 		})
 	})
@@ -141,7 +147,8 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 // the families $2, as the platform's pick reads it (POI_BY_ID_SQL): a road
 // or rail feature is never a pick.
 var poiByKey = named("api_poi_by_key", `select `+poiRef("p")+` poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
-       p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.extract_date, p.source_id, p.id
+       p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.extract_date, p.source_id, p.id,
+       `+osmRuleOf+`
 from osm_pois p
 where p.id = (select $1::int8) and p.closed_at is null and p.geom is not null and p.category not in ('highway', 'railway')
   and `+heldBy("osm_pois", "(select $2::text[])::text[]")+` and p.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])`, "int8", "text[]")
@@ -154,9 +161,14 @@ func (s *Store) Poi(ctx context.Context, key int64, families []string) (places.P
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (places.PoiPick, error) {
 		rows, _ := run(ctx, tx, poiByKey, key, families)
 		v, err := pgx.CollectExactlyOneRow(rows, func(r pgx.CollectableRow) (places.PoiPick, error) {
-			var v places.PoiPick
+			var (
+				v    places.PoiPick
+				rule osmRule
+			)
 			err := r.Scan(&v.ID, &v.Name, &v.Category, &v.CategoryValue, &v.Brand, &v.Operator, &v.Street, &v.HouseNumber,
-				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DataAsOf, &v.Family, &v.Key)
+				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DataAsOf, &v.Family, &v.Key,
+				&rule.access, &rule.names, &rule.closed)
+			v.Rule = rule.rule()
 			return v, err
 		})
 		if errors.Is(err, pgx.ErrNoRows) {

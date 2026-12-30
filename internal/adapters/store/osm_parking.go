@@ -11,7 +11,9 @@ import (
 
 // The rule of an OpenStreetMap car park o in SQL, written once from the
 // domain's own lists (parking.OSMAccessValues, parking.OSMNameRules) for every
-// statement that lists car parks.
+// statement that lists car parks. A list is cut in the database, so its order,
+// the usable ones first, must be known there; the words of the answer are the
+// domain's (parking.RuleOf), read from the same lists.
 
 // osmAccessWords are the values of o's access tag, folded, none empty.
 const osmAccessWords = `array_remove(array(select lower(btrim(v)) from unnest(string_to_array(o.access, ';')) v), '')`
@@ -53,6 +55,35 @@ var osmParkingNames = func() string {
 	}
 	return `array(select r.n from (values ` + strings.Join(rows, ", ") + `) r(n, p) where o.name ~* r.p order by r.n)::int[]`
 }()
+
+// osmRuleOf are the columns a car park's rule is read from (osmRule), for the
+// place of interest p of a list that names places of every kind: its access
+// tag, the numbers of the words its name matches, and whether a visitor's car
+// may not park there; all null for a place that is no car park.
+var osmRuleOf = func() string {
+	of := func(expr string) string {
+		return `case when p.category = 'amenity' and p.category_value = 'parking' then (select ` + expr + ` from (select p.access, p.name) o) end`
+	}
+	return of(`o.access`) + `,
+       ` + of(osmParkingNames) + `,
+       ` + of(osmParkingClosed)
+}()
+
+// osmRule is what osmRuleOf's columns scan into.
+type osmRule struct {
+	access *string
+	names  []int
+	closed *bool
+}
+
+// rule is the car park's rule; nil for a place that is no car park.
+func (r osmRule) rule() *parking.Rule {
+	if r.closed == nil {
+		return nil
+	}
+	v := parking.RuleOf(r.access, r.names, *r.closed)
+	return &v
+}
 
 // sqlText is s as a text literal.
 func sqlText(s string) string { return `'` + strings.ReplaceAll(s, `'`, `''`) + `'` }

@@ -21583,6 +21583,27 @@
               "null"
             ]
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "id": {
             "description": "The place of interest's stable id, the key a client links it by (poi:\u003cid\u003e), as the platform's place search keys it.",
             "format": "int64",
@@ -21634,6 +21655,20 @@
               "null"
             ]
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -21641,6 +21676,30 @@
             "description": "The street; null when not mapped.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           }
@@ -21659,7 +21718,10 @@
           "location",
           "distanceM",
           "dataAsOf",
-          "sourceFamily"
+          "sourceFamily",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
         ],
         "type": "object"
       },
@@ -21849,6 +21911,27 @@
               "null"
             ]
           },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "id": {
             "description": "The place of interest's stable id, the key a client links it by (poi:\u003cid\u003e), as the platform's place search keys it.",
             "format": "int64",
@@ -21900,6 +21983,20 @@
               "null"
             ]
           },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -21914,6 +22011,30 @@
             "description": "The town the place lies in, as the site labels a picked place: the town it maps (place), else the nearest Gemeinde within 15 km; null when neither names one.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           }
@@ -21933,7 +22054,10 @@
           "location",
           "distanceM",
           "dataAsOf",
-          "sourceFamily"
+          "sourceFamily",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy"
         ],
         "type": "object"
       },
@@ -58301,7 +58425,7 @@
     },
     "/v1/pois": {
       "get": {
-        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. Pages of up to 25, at most 50 in all. Needs the scope places.",
+        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles). Pages of up to 25, at most 50 in all. Needs the scope places.",
         "operationId": "listPois",
         "parameters": [
           {

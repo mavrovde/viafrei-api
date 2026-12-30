@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 )
 
 // PoiCategories are the OpenStreetMap families a place of interest is
@@ -33,6 +34,9 @@ type Poi struct {
 	DistanceM *int
 	DataAsOf  *time.Time
 	Family    string
+	// Rule is who may park there and with what, for a car park; nil for a
+	// place of any other kind.
+	Rule *parking.Rule
 }
 
 // PoiQuery asks for the places of interest whose name or brand holds Name:

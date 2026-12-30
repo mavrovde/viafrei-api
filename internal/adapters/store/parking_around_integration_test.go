@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
 // aroundAt is a point no fixture row is near.
@@ -141,6 +143,7 @@ func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
 	for i, c := range cases {
 		rows = append(rows, fmt.Sprintf("('way', %d, '%s', 'x', 'amenity', 'parking', st_setsrid(st_makepoint(-19.5, 74.5 + %d * 0.0001), 4326)::geography, 'osm', '2026-10-27', nullif('%s', ''))", 9200+i, c.name, i, c.access))
 	}
+	rows = append(rows, `('node', 9299, 'Hotel Privat', 'x', 'tourism', 'hotel', st_setsrid(st_makepoint(-19.5, 74.5), 4326)::geography, 'osm', '2026-10-27', 'private')`)
 	st, _ := private(t, `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, access) values `+strings.Join(rows, ", "))
 	r, err := st.ParkingAround(bounded(t), parking.AroundQuery{At: aroundAt, Now: time.Now(), OSMFamilies: []string{parking.OSMFamily}, CarParks: true, CarParkRadiusM: 1000, CarParkFetch: 100})
 	if err != nil || len(r.CarParks) != len(cases) {
@@ -159,6 +162,25 @@ func TestTheCarParkRuleInSQLIsTheDomains(t *testing.T) {
 	for _, c := range cases {
 		if got[c.name] != c.want {
 			t.Errorf("%s (%s): %s, want %s", c.name, c.access, got[c.name], c.want)
+		}
+	}
+	// The search of places by name and a place picked by its id state the
+	// same rule, and none for a place of another kind.
+	pois, err := st.Pois(bounded(t), places.PoiQuery{Name: "x", At: &aroundAt, RadiusM: 1000}, []string{parking.OSMFamily})
+	if err != nil || len(pois) != len(cases)+1 {
+		t.Fatalf("%d places: %v", len(pois), err)
+	}
+	for _, p := range pois {
+		picked, err := st.Poi(bounded(t), p.Key, []string{parking.OSMFamily})
+		if err != nil || !reflect.DeepEqual(picked.Rule, p.Rule) || (p.Rule == nil) != (*p.Name == "Hotel Privat") {
+			t.Fatalf("%s: %+v, picked %+v, %v", *p.Name, p.Rule, picked.Rule, err)
+		}
+		if p.Rule == nil {
+			continue
+		}
+		part := map[bool]string{false: "open", true: "closed"}[p.Rule.Closed]
+		if rule := fmt.Sprintf("%v %v %s", p.Rule.Who, p.Rule.Vehicles, part); rule != got[*p.Name] {
+			t.Errorf("%s: the search says %s, the car parks %s", *p.Name, rule, got[*p.Name])
 		}
 	}
 }

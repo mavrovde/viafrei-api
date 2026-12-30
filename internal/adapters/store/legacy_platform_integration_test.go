@@ -3841,6 +3841,11 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
 // id of the same record (its open row), the id the view never had.
 var legacyPoiKey = `(select o.id from public.osm_pois o where ` + poiRef("o") + ` = p.poi_id and o.closed_at is null limit 1)`
 
+// legacyPoiRule joins to the view's place of interest p the columns a car
+// park's rule is read from (osmRuleOf), of the same record's open row (u).
+var legacyPoiRule = `left join lateral (select q.* from (select ` + poiRef("p") + `, ` + osmRuleOf + ` from public.osm_pois p where p.closed_at is null) q(ref, access, names, closed)
+                   where q.ref = p.poi_id limit 1) u on true`
+
 // webcamsCorridorSQL is the platform's hhCamerasCorridorSql over relation,
 // as it states it.
 func webcamsCorridorSQL(relation string) string {

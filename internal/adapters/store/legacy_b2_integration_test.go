@@ -21,8 +21,11 @@ var legacyPoi = `select p.poi_id, p.name, p.category, p.category_value, p.brand,
        p.data_as_of, p.source_ref,
        -- the platform's own id the view never had, read from the same
        -- record's row, as the named statement reads it
-       ` + legacyPoiKey + `
+       ` + legacyPoiKey + `,
+       -- nor a car park's rule, read from the same row
+       u.access, u.names, u.closed
 from contract.poi p
+` + legacyPoiRule + `
 where (p.name_fold like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%')
   and ($2::text is null or p.place_fold = $2::text)
   and ($3::float8 is null or st_dwithin(p.location::geography, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, $5::float8))

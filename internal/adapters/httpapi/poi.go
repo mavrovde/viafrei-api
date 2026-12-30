@@ -75,6 +75,19 @@ type Poi struct {
 	DistanceM    *int     `json:"distanceM" nullable:"true" doc:"Distance from at in metres; null when no position was asked."`
 	DataAsOf     *string  `json:"dataAsOf" nullable:"true" doc:"The day of the OpenStreetMap extract (YYYY-MM-DD)."`
 	SourceFamily string   `json:"sourceFamily"`
+	// The rule of a car park; null for a place of any other kind.
+	CarParkRule
+}
+
+// poi states a place of interest.
+func poi(p places.Poi) Poi {
+	out := Poi{ID: p.Key, Name: p.Name, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
+		Street: p.Street, Number: p.HouseNumber, Postcode: p.Postcode, Place: p.Place, Location: position(p.Location),
+		DistanceM: p.DistanceM, DataAsOf: day(p.DataAsOf), SourceFamily: p.Family}
+	if p.Rule != nil {
+		out.CarParkRule = carParkRule(*p.Rule)
+	}
+	return out
 }
 
 // PoiPage is the page of a places-of-interest answer.
@@ -105,7 +118,7 @@ type PoiOutput struct {
 
 func registerPois(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Places of interest by name"
-	op.Description = "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. Pages of up to 25, at most 50 in all. Needs the scope places."
+	op.Description = "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles). Pages of up to 25, at most 50 in all. Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "place of interest search"
 	huma.Register(api, op, func(ctx context.Context, in *PoiInput) (*PoiOutput, error) {
@@ -130,9 +143,7 @@ func registerPois(api huma.API, s *server, op huma.Operation) {
 func poiEnvelope(s *server, ctx context.Context, a features.PoiAnswer, q places.PoiQuery) PoiEnvelope {
 	data := make([]Poi, len(a.Pois))
 	for i, p := range a.Pois {
-		data[i] = Poi{ID: p.Key, Name: p.Name, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
-			Street: p.Street, Number: p.HouseNumber, Postcode: p.Postcode, Place: p.Place, Location: position(p.Location),
-			DistanceM: p.DistanceM, DataAsOf: day(p.DataAsOf), SourceFamily: p.Family}
+		data[i] = poi(p)
 	}
 	page := PoiPage{Limit: q.Limit, Total: a.Total}
 	if end := q.Offset + len(a.Pois); end < a.Total {
@@ -181,9 +192,7 @@ func registerPoi(api huma.API, s *server, op huma.Operation) {
 		}
 		p := a.Poi
 		return &PoiPickOutput{CacheControl: noStore, Body: PoiPickEnvelope{
-			Data: PoiPicked{Poi: Poi{ID: p.Key, Name: p.Name, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
-				Street: p.Street, Number: p.HouseNumber, Postcode: p.Postcode, Place: p.Place, Location: position(p.Location),
-				DataAsOf: day(p.DataAsOf), SourceFamily: p.Family}, Town: p.Town},
+			Data:  PoiPicked{Poi: poi(p.Poi), Town: p.Town},
 			Meta:  s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail),
 			Links: s.selfLink(ctx),
 		}}, nil

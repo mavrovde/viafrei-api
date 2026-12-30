@@ -80,7 +80,7 @@ func (p *slowPath) relay(c net.Conn, upstream string) {
 
 // slowStore opens a store whose storage is reached through a slowPath, with
 // a one-permit admission in front of it, and answers that admission too.
-func slowStore(t *testing.T, ctx context.Context) (*store.Store, *slowPath, *admission.Controller) {
+func slowStore(t *testing.T, ctx context.Context, extra ...string) (*store.Store, *slowPath, *admission.Controller) {
 	t.Helper()
 	u, err := url.Parse(db.ReaderURL)
 	if err != nil {
@@ -88,10 +88,10 @@ func slowStore(t *testing.T, ctx context.Context) (*store.Store, *slowPath, *adm
 	}
 	p := newSlowPath(t, u.Host)
 	u.Host = p.ln.Addr().String()
-	cfg, err := config.Load(config.Options{Environ: []string{
+	cfg, err := config.Load(config.Options{Environ: append([]string{
 		"VFAPI_DB_URL=" + u.String(), "VFAPI_DB_CANCEL_GRACE=100ms",
 		"VFAPI_DB_POOL_MAX=2", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1",
-	}, RequireSecrets: true})
+	}, extra...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func slowStore(t *testing.T, ctx context.Context) (*store.Store, *slowPath, *adm
 	}
 	t.Cleanup(st.Close)
 	c := admission.New(wire.AdmissionSettings(cfg), nil)
-	return st.WithAdmission(c), p, c
+	return st.WithSharedBudget(wire.SharedBudget(cfg)).WithAdmission(c), p, c
 }
 
 func selectOne(ctx context.Context, tx pgx.Tx) error {

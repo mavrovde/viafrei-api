@@ -1145,8 +1145,10 @@ round.
 - api_stop_boards_next reads the real-time figures of a stop's first departures
   alone. The board is ordered by the timetable, so those are the ones shown; of
   the later calls only the first of each line and mode is a row, which the
-  stop's lines are told by. A question that names modes, and a stop with a
-  source that may not be told, read api_stop_boards_calls as before.
+  stop's lines are told by. A question that names modes, and a key that may
+  not read the Trip Updates, read api_stop_boards_calls as before; so does, after
+  this statement, a question with a first departure of another source that may
+  not be told.
 - The road context asks whether a source is open and checked for the sources of
   the rows found, not for every source of the question (1 486 of the 2 293
   blocks), and measures a line of more than 200 points by its part near the

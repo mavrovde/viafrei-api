@@ -1138,11 +1138,12 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	// deadline before it started. Parallel query is off (ReadSettings).
 	tx := &readTx{conn: conn, pipelined: s.pipelined, settings: []any{strconv.FormatInt(budget.Milliseconds(), 10), ownKey(ctx), strategies(), s.rulings(ctx)}}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	if err := s.begin(ctx, tx, txPrepared{tx}, tx.Conn().PgConn().CustomData()); err != nil {
-		return v, opened, err
-	}
 	heard := s.heard.Load()
-	v, err = fn(ctx, tx)
+	if err = s.begin(ctx, tx, txPrepared{tx}, tx.Conn().PgConn().CustomData()); err == nil {
+		if v, err = fn(ctx, tx); err != nil {
+			err = classify(ctx, err)
+		}
+	}
 	// A read that never began its transaction, for it asked nothing or its
 	// first statement did not go out, learns here whether storage answers.
 	if tx.Tx == nil {
@@ -1152,15 +1153,15 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 		// past it is a storage that does not answer, unless it answered
 		// another read meanwhile.
 		if err != nil && ctx.Err() != nil && s.heard.Load() != heard {
-			return v, refused, classify(ctx, err)
+			return v, refused, err
 		}
 		if _, oerr := tx.open(ctx); oerr != nil {
-			return v, begun, classify(ctx, cmp.Or(err, oerr))
+			return v, begun, cmp.Or(err, classify(ctx, oerr))
 		}
 	}
 	s.heard.Add(1)
 	if err != nil {
-		return v, opened, classify(ctx, err)
+		return v, opened, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return v, opened, classify(ctx, err)

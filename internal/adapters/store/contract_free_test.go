@@ -214,10 +214,6 @@ var rawAllowed = map[string][]string{
 	// The begin and the settings of a read, and the messages its named
 	// statements (run, runAll) go out in.
 	"read_tx.go": {"setRead", "sql", "a batch"},
-	// The explain of a named statement's own text (the plan statistics,
-	// #340): it plans the statement and runs nothing; a utility statement
-	// cannot be prepared.
-	"opsstats.go": {`"explain (verbose, generic_plan, format json) "+st.SQL`},
 }
 
 // rawCalls are the calls of Query, QueryRow, Exec and QueryFunc in files,
@@ -312,5 +308,72 @@ func e() { tx.Query(ctx, s.Name, args...) }`,
 	}
 	if got := unnamed(rawCalls(t, planted)); len(got) != 4 {
 		t.Errorf("the planted calls: %q", got)
+	}
+}
+
+// pastTx are the uses of a connection itself (Conn, PgConn) in files that
+// could run a statement on it past a read's transaction, each as "file: the
+// use": every one but a call that prepares a statement or asks the
+// connection's state.
+func pastTx(t *testing.T, files map[string]string) []string {
+	t.Helper()
+	harmless := []string{"Prepare", "Deallocate", "CustomData", "TxStatus", "PID"}
+	conn := func(x ast.Node) *ast.CallExpr {
+		if c, ok := x.(*ast.CallExpr); ok {
+			if sel, ok := c.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Conn" || sel.Sel.Name == "PgConn") {
+				return c
+			}
+		}
+		return nil
+	}
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		fset, src := token.NewFileSet(), files[name]
+		file, err := parser.ParseFile(fset, name, src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fine := map[ast.Node]bool{}
+		ast.Inspect(file, func(x ast.Node) bool {
+			if sel, ok := x.(*ast.SelectorExpr); ok {
+				if c := conn(sel.X); c != nil {
+					// What is asked of it decides; PgConn of it is looked at itself.
+					fine[c] = sel.Sel.Name == "PgConn" || slices.Contains(harmless, sel.Sel.Name)
+					if !fine[c] {
+						fine[c] = true
+						out = append(out, name+": "+src[fset.Position(sel.Pos()).Offset:fset.Position(sel.End()).Offset])
+					}
+				}
+			}
+			if c := conn(x); c != nil && !fine[c] {
+				out = append(out, name+": "+src[fset.Position(c.Pos()).Offset:fset.Position(c.End()).Offset])
+			}
+			return true
+		})
+	}
+	return out
+}
+
+// TestNoStatementGoesPastTheReadsTransaction: a read's transaction is begun
+// with its first statement (readTx), so one sent on the connection itself
+// would run without it: writable, unbounded and under other plan settings
+// than the reads. Only the transaction itself, and the warm-up, which
+// prepares statements on a connection no read holds, take the connection.
+func TestNoStatementGoesPastTheReadsTransaction(t *testing.T) {
+	want := []string{
+		"read_tx.go: r.conn.Conn().BeginTx", "read_tx.go: r.conn.Conn().SendBatch", "read_tx.go: tx.Conn().PgConn().Exec", "read_tx.go: r.conn.Conn()",
+		"store.go: c.Conn()",
+	}
+	if got := pastTx(t, storeSources(t)); !slices.Equal(got, want) {
+		t.Errorf("the connection itself is taken by\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	planted := map[string]string{"x.go": `package store
+func a() { tx.Conn().PgConn().Exec(ctx, q) }
+func b() { tx.Conn().Query(ctx, q) }
+func c() { c := tx.Conn(); c.Query(ctx, q) }
+func d() { f(tx.Conn().PgConn()) }
+func e() { tx.Conn().Prepare(ctx, n, q); tx.Conn().PgConn().TxStatus() }`}
+	if got := pastTx(t, planted); len(got) != 4 {
+		t.Errorf("the planted uses: %q", got)
 	}
 }

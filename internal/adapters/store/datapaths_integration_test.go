@@ -706,6 +706,19 @@ func TestStopBoardsMatchTheEstimatedTimetableByEveryRef(t *testing.T) {
 		if d, ok := call(); !ok || !d.Live || d.DelayMin == nil || *d.DelayMin != k.minutes {
 			t.Errorf("%s: the figure planted at %s is not the call's: %+v %v", k.kind, k.ref, d, ok)
 		}
+		// A key that may not read the figure's source has no such call, asked
+		// by the first calls or, naming every mode, by all of them.
+		untold := slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "delfi_sa_alpha" })
+		q := transit.StopBoardsQuery{At: at, RadiusM: 300, Limit: 4, PerStop: 15, From: dep, Window: time.Minute}
+		first, err := st.StopBoards(bounded(t), q, untold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q.Modes = transit.Modes
+		all, err := st.StopBoards(bounded(t), q, untold)
+		if err != nil || store.JSONOf(first) != store.JSONOf(all) || strings.Contains(store.JSONOf(first), journey) {
+			t.Errorf("%s: without the figure's source the boards are\n%s\nwant\n%s (%v)", k.kind, store.JSONOf(first), store.JSONOf(all), err)
+		}
 		plant(`delete from public.delfi_siri_et_calls_latest where journey_ref = 'planted'`)
 		if k.undo != "" {
 			plant(k.undo)

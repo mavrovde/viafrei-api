@@ -149,7 +149,20 @@ func (b failedBatch) QueryRow() pgx.Row                { return oneRow{failedRow
 func (b failedBatch) Close() error                     { return b.err }
 func (failedBatch) Tx() pgx.Tx                         { return nil }
 
-// Conn is the connection the read holds.
+// simple runs sql, which a prepared statement cannot be, in the read's
+// transaction, begun for it if need be, as a simple query.
+func simple(ctx context.Context, tx pgx.Tx, sql string) ([]*pgconn.Result, error) {
+	if r, ok := tx.(*readTx); ok {
+		if _, err := r.open(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return tx.Conn().PgConn().Exec(ctx, sql).ReadAll()
+}
+
+// Conn is the connection the read holds: to prepare a statement on and to ask
+// its state, never to run one, which would run outside the read's transaction
+// (TestNoStatementGoesPastTheReadsTransaction).
 func (r *readTx) Conn() *pgx.Conn { return r.conn.Conn() }
 
 // Begin begins a savepoint.
@@ -206,6 +219,9 @@ type call struct {
 // the first statement that fails and at the first error of read. With last they
 // are the last the read asks.
 func runAll(ctx context.Context, tx pgx.Tx, calls []call, last bool, read func(i int, rows pgx.Rows) error) error {
+	if len(calls) == 0 {
+		return nil
+	}
 	r, _ := tx.(*readTx)
 	if r == nil || !r.pipelined {
 		for i, a := range calls {
@@ -218,6 +234,7 @@ func runAll(ctx context.Context, tx pgx.Tx, calls []call, last bool, read func(i
 	}
 	b := &pgx.Batch{}
 	for _, a := range calls {
+		noteRunning(ctx, a.stmt)
 		if err := prepare(ctx, tx, a.stmt, a.args); err != nil {
 			return err
 		}
@@ -226,6 +243,9 @@ func runAll(ctx context.Context, tx pgx.Tx, calls []call, last bool, read func(i
 	if last {
 		endsWith(tx)
 	}
+	// Sending waits for the answer to the begin, which comes with the first
+	// statement's: a deadline there cuts that one.
+	noteRunning(ctx, calls[0].stmt)
 	br := tx.SendBatch(ctx, b)
 	for i, a := range calls {
 		noteRunning(ctx, a.stmt)

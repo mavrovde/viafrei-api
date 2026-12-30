@@ -144,7 +144,7 @@ func flatten(n planNode, out []opsstats.Node) []opsstats.Node {
 // statement cannot be prepared.
 func (s *Store) Explain(ctx context.Context, st opsstats.Statement) (opsstats.Plan, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (opsstats.Plan, error) {
-		res, err := tx.Conn().PgConn().Exec(ctx, "explain (verbose, generic_plan, format json) "+st.SQL).ReadAll()
+		res, err := simple(ctx, tx, "explain (verbose, generic_plan, format json) "+st.SQL)
 		if err != nil {
 			return opsstats.Plan{}, fmt.Errorf("store: explain %s: %w", st.Name, err)
 		}

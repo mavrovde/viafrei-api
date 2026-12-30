@@ -1171,6 +1171,9 @@ func PlaceReadsAsked(s *Store, name string) int {
 
 // RunAll is runAll over named statements without parameters.
 func RunAll(ctx context.Context, tx pgx.Tx, last bool, read func(int, pgx.Rows) error, names ...string) error {
+	if len(names) == 0 { // warmStatements stands for the place page's
+		return runAll(ctx, tx, nil, last, read)
+	}
 	stmts, err := warmStatements(names)
 	if err != nil {
 		return err
@@ -1180,6 +1183,11 @@ func RunAll(ctx context.Context, tx pgx.Tx, last bool, read func(int, pgx.Rows) 
 		calls[i].stmt = st
 	}
 	return runAll(ctx, tx, calls, last, read)
+}
+
+// Simple is simple.
+func Simple(ctx context.Context, tx pgx.Tx, sql string) ([]*pgconn.Result, error) {
+	return simple(ctx, tx, sql)
 }
 
 // EndsWith is endsWith, and Ended whether tx's commit has gone out with its

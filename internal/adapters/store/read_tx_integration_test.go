@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/app/breaker"
 )
 
@@ -75,6 +76,9 @@ func TestAReadsFirstStatementRunsInItsTransaction(t *testing.T) {
 				t.Errorf("%s: %s first: %v", mode, name, err)
 			}
 		}
+		if err := st.Read(bounded(t), func(ctx context.Context, tx pgx.Tx) error { return store.RunAll(ctx, tx, true, nil) }); err != nil {
+			t.Errorf("%s: no statements together: %v", mode, err)
+		}
 		// A read that asks nothing answers, and one whose first statement
 		// fails says why, as storage answered it.
 		if err := st.Read(bounded(t), func(context.Context, pgx.Tx) error { return nil }); err != nil {
@@ -105,6 +109,7 @@ func TestAReadThatCannotBeginFails(t *testing.T) {
 			"statements together": func(ctx context.Context, tx pgx.Tx) error {
 				return store.RunAll(ctx, tx, false, func(_ int, rows pgx.Rows) error { rows.Close(); return rows.Err() }, "api_family_rulings")
 			},
+			"a simple query": func(ctx context.Context, tx pgx.Tx) error { _, err := store.Simple(ctx, tx, "select 1"); return err },
 			"a batch": func(ctx context.Context, tx pgx.Tx) error {
 				b := &pgx.Batch{}
 				b.Queue("select 1")
@@ -162,40 +167,96 @@ func TestStatementsSentTogetherAnswerInTheirOrder(t *testing.T) {
 }
 
 // A begin that storage leaves unanswered past the read's deadline counts
-// against the breaker, unless storage answered another read meanwhile.
+// against the breaker, unless storage answered another read meanwhile,
+// whichever statement takes the begin along: the read's own first one, the
+// check of the connection's plans when it is due, or the slot of the shared
+// budget. The read says which statement was cut.
 func TestASilentStorageCountsUnlessItAnswersOthers(t *testing.T) {
-	for _, others := range []bool{false, true} {
-		st, p, _ := slowStore(t, bounded(t))
-		if err := st.Read(bounded(t), selectOne); err != nil {
-			t.Fatal(err)
-		}
-		b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, nil, nil)
-		st.WithBreaker(b)
-		ctx, cancel := context.WithTimeout(bounded(t), 300*time.Millisecond)
-		reported := make(chan struct{})
-		err := st.Read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-			defer close(reported)
+	for name, c := range map[string]struct {
+		env []string
+		cut string
+	}{
+		"the first statements":   {nil, "api_family_rulings"},
+		"a due check of plans":   {[]string{"VFAPI_DB_PLAN_HISTORY_CHECK=1ms"}, "api_plan_drifted"},
+		"a slot":                 {[]string{"VFAPI_DB_SHARED_BUDGET_SLOTS=4"}, ""},
+		"a slot and a due check": {[]string{"VFAPI_DB_SHARED_BUDGET_SLOTS=4", "VFAPI_DB_PLAN_HISTORY_CHECK=1ms"}, ""},
+	} {
+		for _, others := range []bool{false, true} {
+			st, p, _ := slowStore(t, bounded(t), c.env...)
+			// Twice: the first read on a connection books its check of plans.
+			for range 2 {
+				if err := st.Read(bounded(t), selectOne); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(2 * time.Millisecond)
+			}
+			// One failure before: a success would set the count back.
+			b := breaker.New(breaker.Settings{FailureThreshold: 2, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, nil, nil)
+			before, err := b.Allow()
+			if err != nil {
+				t.Fatal(err)
+			}
+			before.Done(breaker.Failure)
+			st.WithBreaker(b)
+			ctx, cancel := context.WithTimeout(admission.WithTally(bounded(t)), 300*time.Millisecond)
 			p.delay.Store(int64(time.Second))
 			if others {
-				st.Heard()
+				time.AfterFunc(100*time.Millisecond, st.Heard)
 			}
-			return selectOne(ctx, tx)
-		})
-		cancel()
-		<-reported
-		if !errors.Is(err, store.ErrDeadlineExhausted) {
-			t.Fatalf("a read of a silent storage: %v", err)
+			err = st.Read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+				return store.RunAll(ctx, tx, false, func(_ int, rows pgx.Rows) error { rows.Close(); return rows.Err() }, "api_family_rulings", "api_register_probe")
+			})
+			cancel()
+			if !errors.Is(err, store.ErrDeadlineExhausted) {
+				t.Fatalf("%s: a read of a silent storage: %v", name, err)
+			}
+			if cut := admission.TallyOf(ctx).Cut(); cut != c.cut {
+				t.Errorf("%s: the deadline is said to cut %q, want %q", name, cut, c.cut)
+			}
+			// The outcome is reported on the read's goroutine, a moment after.
+			for until := time.Now().Add(time.Second); b.State() != breaker.Open && time.Now().Before(until); {
+				time.Sleep(5 * time.Millisecond)
+			}
+			want := breaker.Open
+			if others {
+				want = breaker.Closed
+			}
+			if b.State() != want {
+				t.Errorf("%s: storage answers others %v: breaker %v, want %v", name, others, b.State(), want)
+			}
+			// Ignored, not a success: one more failure still opens it.
+			if others {
+				after, err := b.Allow()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if after.Done(breaker.Failure); b.State() != breaker.Open {
+					t.Errorf("%s: a silence that says nothing set the failures back", name)
+				}
+			}
 		}
-		// The outcome is reported on the read's goroutine, a moment after.
-		want := breaker.Open
-		if others {
-			want = breaker.Closed
-		}
-		for until := time.Now().Add(2 * time.Second); b.State() != breaker.Open && time.Now().Before(until); {
-			time.Sleep(5 * time.Millisecond)
-		}
-		if b.State() != want {
-			t.Errorf("storage answers others %v: breaker %v, want %v", others, b.State(), want)
+	}
+}
+
+// The plan statistics explain a statement as the reads plan it: in a read's
+// transaction, with its settings and its time.
+func TestAnExplainRunsInTheReadsTransaction(t *testing.T) {
+	for _, mode := range readModes {
+		if err := openStore(t, bounded(t), mode).Read(bounded(t), func(ctx context.Context, tx pgx.Tx) error {
+			res, err := store.Simple(ctx, tx, settingsOfARead)
+			if err != nil {
+				return err
+			}
+			var got []string
+			for _, v := range res[0].Rows[0] {
+				got = append(got, string(v))
+			}
+			if want := []string{"repeatable read", "on", "off", "0", "t", "off"}; !slices.Equal(got, want) {
+				t.Errorf("%s: an explain runs under %v, want %v", mode, got, want)
+			}
+			return nil
+		}); err != nil {
+			t.Error(err)
 		}
 	}
 }

@@ -49,8 +49,8 @@ func TestARiverBesideATownNamesNoOtherPlace(t *testing.T) {
 	const initials = 6 // the first form of a letter
 	bears := map[string]string{"Main": "Neuhausen am Main", "Aisch": "Neuhausen an der Aisch", "Donau": "Neuhausen/Donau", "Saale": "Neuhausen (Saale)"}
 	for _, town := range append(large, "Neuhausen") {
-		t.Run(town, func(t *testing.T) {
-			for _, river := range testRivers {
+		for _, river := range testRivers {
+			t.Run(town+" "+river, func(t *testing.T) {
 				for i, form := range forms {
 					q := fmt.Sprintf(form, town, river)
 					got, err := Resolve(context.Background(), g, q, "de")
@@ -73,8 +73,8 @@ func TestARiverBesideATownNamesNoOtherPlace(t *testing.T) {
 						t.Errorf("%q: %s %s %q %d options, want %q", q, got.Kind, got.PlaceKind, got.Label, len(got.Options), right)
 					}
 				}
-			}
-		})
+			})
+		}
 	}
 }
 

@@ -1221,7 +1221,7 @@ var chargePointRows = `(
            case when p.connector_types && array['iec62196T2', 'iec62196t2', 'type2'] then 'type2' end,
            case when p.connector_types && array['chademo', 'chaDemo', 'CHAdeMO'] then 'chademo' end,
            case when p.connector_types && array['mcs'] then 'mcs' end], null) connectors,
-         p.price_per_kwh, p.price_adhoc_zero, p.price_last_updated price_updated_at,
+         p.price_per_kwh, p.price_adhoc_zero, ` + priceDated + ` price_updated_at,
          charging_register_opening_hours(p.extras) opening_hours_kind, charging_register_payment_card(p.extras) payment_card,
          charging_register_free_of_charge(p.extras) free_of_charge, charging_register_parking(p.extras) parking_access,
          ` + furtherFee + ` further_fee, ` + publishedPrices + ` prices

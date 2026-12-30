@@ -226,10 +226,19 @@ func TestEveryFormOfARowIsJudgedAlikeAndSpoilsNoOther(t *testing.T) {
 		// Below zero, dated after now, and zero with and without its tax.
 		{`{}`, "price_per_kwh = -0.1", energy.PriceNotPlausible},
 		{`{}`, "price_last_updated = now() + interval '2 hours'", energy.PriceNotPlausible},
-		{`{"windowed_fees": [{"value": 0}]}`, "price_per_kwh = 0, price_per_session = 0, price_tax_included = null", ""},
-		{`{}`, "price_per_kwh = 0, price_per_session = 1, price_tax_included = null", energy.TaxNotStated},
-		{`{"windowed_fees": [{"value": "0"}]}`, "price_per_kwh = 0, price_tax_included = null", energy.TaxNotStated},
-		{`{}`, "price_per_kwh = 0", ""},
+		{`{"windowed_fees": [{"value": 0}]}`, "price_per_kwh = 0, price_adhoc_zero = true, price_per_session = 0, price_tax_included = null", ""},
+		{`{}`, "price_per_kwh = 0, price_adhoc_zero = true, price_tax_included = null", ""},
+		{`{}`, "price_per_kwh = 0, price_adhoc_zero = true", ""},
+		{`{"device": {"payment": "Kostenlos"}}`, "price_per_kwh = 0, price_tax_included = null", ""},
+		{`{}`, "price_per_kwh = 0", energy.ZeroNotConfirmed},
+		{`{}`, "price_per_kwh = 0, price_tax_included = null", energy.ZeroNotConfirmed},
+		{`{}`, "price_per_kwh = 0, price_adhoc_zero = false", energy.ZeroNotConfirmed},
+		{`{}`, "price_per_kwh = 0, price_adhoc_zero = false, price_tax_included = null", energy.ZeroNotConfirmed},
+		{`{"device": {"payment": "Kreditkarte"}}`, "price_per_kwh = 0, price_adhoc_zero = true", energy.ZeroNotConfirmed},
+		{`{}`, "price_per_kwh = 0, price_adhoc_zero = true, price_per_session = 1", energy.ZeroNotConfirmed},
+		{`{}`, "price_per_kwh = 0, price_adhoc_zero = true, price_last_updated = null", energy.ZeroNotConfirmed},
+		{`{}`, "price_per_kwh = 0, price_adhoc_zero = true, price_last_updated = 'infinity'", energy.ZeroNotConfirmed},
+		{`{"windowed_fees": [{"value": "0"}]}`, "price_per_kwh = 0, price_adhoc_zero = true", energy.FeeNotReadable},
 	}
 	rows := indexSeed()
 	for i, c := range cases {
@@ -268,7 +277,7 @@ values ('charge_alpha', '%[1]s', '%[1]s', array['iec62196T2COMBO'], 50, 'dc', 0.
 		t.Errorf("stations %+v", x.StationsIn(in))
 	}
 	var ids []string
-	unread := 1 // the price of zero beside a fee that is text
+	unread := 0
 	for i, c := range cases {
 		ids = append(ids, fmt.Sprintf("charge_alpha:odd%02d", i))
 		if c.want == energy.FeeNotReadable {

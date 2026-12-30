@@ -21797,18 +21797,18 @@
             "type": "boolean"
           },
           "reason": {
-            "description": "Why it is not compared: no price per kWh is published; a price is below zero or dated after now; its power class cannot be told; it is not in EUR; its source does not say whether VAT is included; the price has no date, or one older than the limit; a price per minute or a fee by time can fall due while the compared charge runs; a further fee could not be read; or it is zero per kWh beside another price, and nothing confirms it to be free of charge. null when compared. Open enumeration.",
+            "description": "Why it is not compared: no price per kWh is published; a price is below zero or dated after now; its power class cannot be told; it is not in EUR; it is a price of zero that nothing confirms to be free of charge; its source does not say whether VAT is included; the price has no date, or one older than the limit; a price per minute or a fee by time can fall due while the compared charge runs; or a further fee could not be read. null when compared. Open enumeration.",
             "enum": [
               "no_price_per_kwh",
               "price_not_plausible",
               "class_not_stated",
               "other_currency",
+              "zero_not_confirmed",
               "tax_not_stated",
               "price_date_not_stated",
               "price_old",
               "fee_by_time",
               "fee_not_readable",
-              "zero_not_confirmed",
               null
             ],
             "type": [

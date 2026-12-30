@@ -95,12 +95,6 @@ type Prices struct {
 	UpdatedAt  *time.Time
 }
 
-// free is whether every price published is zero, and each could be read: a part
-// that is not listed is not charged.
-func (p *Prices) free() bool {
-	return p.PerKwh != nil && p.PerKwh.Value == 0 && !hasFee(p) && !p.FeesUnread
-}
-
 // negative is whether an amount published is below zero, which nobody pays.
 func (p *Prices) negative() bool {
 	return slices.ContainsFunc([]*Amount{p.PerKwh, p.PerMinute, p.PerSession}, func(a *Amount) bool { return a != nil && a.Value < 0 })

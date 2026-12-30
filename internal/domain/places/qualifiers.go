@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/germany"
@@ -132,6 +133,26 @@ func titleOf(text string) (kind, land string) {
 	return "", ""
 }
 
+// landFolds are the folds of a Land's names: every one kept, in any language,
+// and the words of its German one.
+type landFolds struct {
+	names map[string]bool
+	words []string
+}
+
+// foldsOfLaender are the folds of each Land, by its key.
+var foldsOfLaender = sync.OnceValue(func() map[string]landFolds {
+	out := map[string]landFolds{}
+	for _, l := range germany.Laender {
+		f := landFolds{map[string]bool{normalizeName(l.NameEn): true}, strings.Fields(normalizeName(l.Name))}
+		for _, n := range append([]string{l.Name}, l.Others...) {
+			f.names[normalizeName(n)] = true
+		}
+		out[l.Key] = f
+	}
+	return out
+})
+
 // landsNamed are the keys of the Länder a text names: the one of that name, in
 // any of the languages kept; else, short, the one of that ISO code or every one
 // it is short for. A short form with no mark before it (apart false) counts
@@ -139,9 +160,8 @@ func titleOf(text string) (kind, land string) {
 func landsNamed(text string, apart bool) (lands []string, short bool) {
 	text = strings.TrimSpace(text)
 	fold := normalizeName(text)
-	if l, ok := germany.LandOf(func(l germany.Land) bool {
-		return slices.ContainsFunc(append([]string{l.Name, l.NameEn}, l.Others...), func(n string) bool { return normalizeName(n) == fold })
-	}); ok {
+	folds := foldsOfLaender()
+	if l, ok := germany.LandOf(func(l germany.Land) bool { return folds[l.Key].names[fold] }); ok {
 		return []string{l.Key}, false
 	}
 	letters := strings.ReplaceAll(fold, " ", "")
@@ -159,7 +179,7 @@ func landsNamed(text string, apart bool) (lands []string, short bool) {
 		return []string{l.Key}, true
 	}
 	for _, l := range germany.Laender {
-		if shortensLand(letters, strings.Fields(normalizeName(l.Name))) {
+		if shortensLand(letters, folds[l.Key].words) {
 			lands = append(lands, l.Key)
 		}
 	}

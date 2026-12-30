@@ -2,7 +2,6 @@ package places
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 
@@ -138,11 +137,21 @@ func endsInCountry(text string) (place string, home, ok bool) {
 	return "", false, false
 }
 
+// kindFolds are the folds of what German and English call each kind of place.
+var kindFolds = sync.OnceValue(func() map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	for kind, said := range kindWords {
+		out[kind] = map[string]bool{normalizeName(said[1]): true}
+		for _, w := range strings.Split(said[0], "/") {
+			out[kind][normalizeName(w)] = true
+		}
+	}
+	return out
+})
+
 // isKindWord reports whether a fold is what German or English calls a kind of
 // place.
-func isKindWord(fold, kind string) bool {
-	return slices.ContainsFunc(append(strings.Split(kindWords[kind][0], "/"), kindWords[kind][1]), func(w string) bool { return normalizeName(w) == fold })
-}
+func isKindWord(fold, kind string) bool { return kindFolds()[kind][fold] }
 
 // homeShort is the short form of the home country no register of names holds.
 var homeShort = regexp.MustCompile(`(?i)^(.+?)[\s,]+brd[.\s]*$`)

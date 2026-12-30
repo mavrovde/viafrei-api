@@ -84,6 +84,23 @@ func namesContract(lit string) bool {
 	return contractRead.MatchString(contractKey.ReplaceAllString(lit, ""))
 }
 
+// holdsContract reports whether src holds "contract." in any case. It looks at
+// the dots alone: folding or matching every byte of the repository took a
+// second under the race detector.
+func holdsContract(src []byte) bool {
+	word := []byte("contract")
+	for at := 0; ; at++ {
+		i := bytes.IndexByte(src[at:], '.')
+		if i < 0 {
+			return false
+		}
+		at += i
+		if at >= len(word) && bytes.EqualFold(src[at-len(word):at], word) {
+			return true
+		}
+	}
+}
+
 // contractReaders are the repository's Go files (relative, slash-separated)
 // with a string literal naming a contract relation.
 func contractReaders(t *testing.T, root string) map[string]bool {
@@ -111,7 +128,7 @@ func contractReaders(t *testing.T, root string) map[string]bool {
 		}
 		// A literal naming a contract relation holds the word and its dot, in any
 		// case: a file without it is not parsed.
-		if !bytes.Contains(bytes.ToLower(src), []byte("contract.")) {
+		if !holdsContract(src) {
 			return nil
 		}
 		file, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
@@ -173,6 +190,9 @@ func TestContractReadCatchesEveryForm(t *testing.T) {
 		`"from contract_source_rules k"`:        false,
 		`"dbcontract.ContractVersion"`:          false,
 	} {
+		if namesContract(lit) && !holdsContract([]byte(lit)) {
+			t.Errorf("%s: its file would not be parsed", lit)
+		}
 		if got := namesContract(lit); got != want {
 			t.Errorf("%s: %v, want %v", lit, got, want)
 		}

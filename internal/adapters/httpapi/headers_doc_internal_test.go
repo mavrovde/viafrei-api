@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"reflect"
 	"strings"
@@ -98,5 +99,35 @@ func TestReachedSchemasFollowsEveryReference(t *testing.T) {
 	}
 	if err := everySchemaReached(o); err == nil || !strings.Contains(err.Error(), "[Lost]") {
 		t.Errorf("err %v, want Lost refused", err)
+	}
+}
+
+// The document is written as huma writes it, each field of its own among them:
+// one huma adds later fails here, and is to be added to documentJSON.
+func TestTheDocumentIsWrittenAsHumaWritesIt(t *testing.T) {
+	reg := huma.NewMapRegistry(schemaPrefix, huma.DefaultSchemaNamer)
+	path := &huma.PathItem{Get: &huma.Operation{OperationID: "getOrphan", Responses: map[string]*huma.Response{
+		"200": {Description: "<&>", Content: map[string]*huma.MediaType{"application/json": {Schema: reg.Schema(reflect.TypeFor[orphan](), true, "")}}},
+	}}}
+	full := &huma.OpenAPI{
+		OpenAPI: "3.1.0", Info: &huma.Info{Title: "T", Version: "1"}, JSONSchemaDialect: "https://example.test/d",
+		Servers: []*huma.Server{{URL: "https://example.test"}}, Paths: map[string]*huma.PathItem{"/o": path}, Webhooks: map[string]*huma.PathItem{"w": path},
+		Components: &huma.Components{Schemas: reg}, Security: []map[string][]string{{"k": {}}}, Tags: []*huma.Tag{{Name: "t"}},
+		ExternalDocs: &huma.ExternalDocs{URL: "https://example.test/e"}, Extensions: map[string]any{"x-a": 1},
+	}
+	v := reflect.ValueOf(*full)
+	for i := range v.NumField() {
+		if f := v.Type().Field(i); f.IsExported() && v.Field(i).IsZero() && f.Name != "OnAddOperation" {
+			t.Errorf("the document sets no %s: the test does not compare it", f.Name)
+		}
+	}
+	for name, o := range map[string]*huma.OpenAPI{"every field": full, "none": {}} {
+		want, err := json.Marshal(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := documentJSON(o); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("%s: %v\n%s\nwant\n%s", name, err, got, want)
+		}
 	}
 }

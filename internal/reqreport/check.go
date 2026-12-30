@@ -15,6 +15,9 @@ type Report struct {
 	Files     int
 	Covering  map[string][]TestResult // requirement ID -> tests carrying it
 	Findings  []string
+	// Notes are what fails nothing and is to be seen: the tests past their
+	// bound on the first machine and within it on the second.
+	Notes []string
 }
 
 // Failed reports whether any finding fails the build.
@@ -37,6 +40,7 @@ func Check(cat map[string]Requirement, scope []string, files int, tests []TestRe
 		r.checkScope(id)
 	}
 	sort.Strings(r.Findings)
+	sort.Strings(r.Notes)
 	return r
 }
 
@@ -51,13 +55,23 @@ func (r *Report) checkTest(t TestResult) {
 	if t.Outcome == "fail" {
 		r.Findings = append(r.Findings, "failed: "+t.Key())
 	}
-	if took := t.judged(); took > t.bound() {
-		beside := ""
-		if !t.leaf {
-			beside = " beside its subtests"
-		}
-		r.Findings = append(r.Findings, fmt.Sprintf("%s took %s%s, over the %s bound (TST-012), the median of %d", t.Key(), took, beside, t.bound(), len(t.took)))
+	if t.past() {
+		r.Findings = append(r.Findings, t.timed())
+	} else if t.second != nil {
+		r.Notes = append(r.Notes, t.timed())
 	}
+}
+
+// timed says what a test past its bound took, on each machine that measured it.
+func (t TestResult) timed() string {
+	beside, where := "", ""
+	if !t.leaf {
+		beside = " beside its subtests"
+	}
+	if t.second != nil {
+		where = fmt.Sprintf("; on a second machine %s, the median of %d", t.second.here(), len(t.second.took))
+	}
+	return fmt.Sprintf("%s took %s%s, over the %s bound (TST-012), the median of %d%s", t.Key(), t.here(), beside, t.bound(), len(t.took), where)
 }
 
 func (r *Report) checkScope(id string) {

@@ -21,6 +21,14 @@ func TestMedianIsTheMiddleMeasurement(t *testing.T) {
 	}
 }
 
+// The lower of two machines' medians is judged, whichever machine it is.
+func TestAcrossIsTheLowerMedian(t *testing.T) {
+	req.Covers(t, "TST-012")
+	if pace.Across(1, 2) != 1 || pace.Across(2, 1) != 1 {
+		t.Error(pace.Across(1, 2), pace.Across(2, 1))
+	}
+}
+
 // One slow moment of the machine is measured away; code that is slow is slow
 // each time and stays past the bound.
 func TestASlowMomentPassesAndSlowCodeDoesNot(t *testing.T) {

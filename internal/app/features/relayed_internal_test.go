@@ -180,16 +180,18 @@ func TestTheRelaysFactsHideAndDoubleNoMessage(t *testing.T) {
 				if f.land == "" {
 					continue
 				}
-				got, was := list(t, f.land, source, f.id), before[f.id]
-				if !slices.Equal(got.families, was.families) || got.told != was.told || (got.told == 1) != (f.land == land) {
-					t.Errorf("%q beside %s: %+v, before %+v", f.id, source, got, was)
-				}
-				// the same message in the Land's own source is one, and stays German
-				// where that source forbids a change
-				m := alongRoad(t, f.land, [2]string{source, f.id}, [2]string{nationalRelay, f.id})
-				if len(m.Items) != 1 || m.Items[0].Family != source || m.ToldByLand != 0 || (m.Items[0].Translation != nil) != (source == "traffic_lms_berlin") || slices.Contains(m.Credits, roads.UnknownAuthor) {
-					t.Errorf("%q in %s too: %+v", f.id, source, m)
-				}
+				t.Run(f.id, func(t *testing.T) {
+					got, was := list(t, f.land, source, f.id), before[f.id]
+					if !slices.Equal(got.families, was.families) || got.told != was.told || (got.told == 1) != (f.land == land) {
+						t.Errorf("%q beside %s: %+v, before %+v", f.id, source, got, was)
+					}
+					// the same message in the Land's own source is one, and stays German
+					// where that source forbids a change
+					m := alongRoad(t, f.land, [2]string{source, f.id}, [2]string{nationalRelay, f.id})
+					if len(m.Items) != 1 || m.Items[0].Family != source || m.ToldByLand != 0 || (m.Items[0].Translation != nil) != (source == "traffic_lms_berlin") || slices.Contains(m.Credits, roads.UnknownAuthor) {
+						t.Errorf("%q in %s too: %+v", f.id, source, m)
+					}
+				})
 			}
 		})
 	}

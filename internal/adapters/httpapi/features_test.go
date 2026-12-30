@@ -352,8 +352,45 @@ func featureHandlerAs(t *testing.T, cfg *config.Config, f httpapi.Features, log 
 	return featureHandlerGuarded(t, cfg, f, log, p, unloggedGuard(true))
 }
 
-// featureHandlerGuarded is featureHandlerAs with locateSpot's guard.
+// built is a handler of a test and what it was built from.
+type built struct {
+	h     http.Handler
+	cfg   *config.Config
+	was   config.Config // what cfg said then
+	f     httpapi.Features
+	p     auth.Principal
+	guard httpapi.SpotGuard
+}
+
+// builtFor are the handlers each running test has built.
+var builtFor sync.Map
+
+// featureHandlerGuarded is featureHandlerAs with locateSpot's guard. A test
+// that asks for the handler of the same features, settings, key and guard again
+// is given the one it has: building one registers every operation twice (a
+// tenth of a second under the race detector), and it holds no answer between
+// two requests, as it reads no freshness versions.
 func featureHandlerGuarded(t *testing.T, cfg *config.Config, f httpapi.Features, log *bytes.Buffer, p auth.Principal, guard httpapi.SpotGuard) http.Handler {
+	t.Helper()
+	if log != nil {
+		return buildFeatureHandler(t, cfg, f, log, p, guard)
+	}
+	held, _ := builtFor.LoadOrStore(t, &[]built{})
+	have := held.(*[]built)
+	if len(*have) == 0 {
+		t.Cleanup(func() { builtFor.Delete(t) })
+	}
+	for _, b := range *have {
+		if b.f == f && b.guard == guard && reflect.DeepEqual(b.p, p) && reflect.DeepEqual(b.was, *cfg) && reflect.DeepEqual(b.was, *b.cfg) {
+			return b.h
+		}
+	}
+	h := buildFeatureHandler(t, cfg, f, nil, p, guard)
+	*have = append(*have, built{h, cfg, *cfg, f, p, guard})
+	return h
+}
+
+func buildFeatureHandler(t *testing.T, cfg *config.Config, f httpapi.Features, log *bytes.Buffer, p auth.Principal, guard httpapi.SpotGuard) http.Handler {
 	t.Helper()
 	d := httpapi.Deps{
 		Config: cfg, Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1",

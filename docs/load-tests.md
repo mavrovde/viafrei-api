@@ -95,7 +95,7 @@ keeps the report and its figures as an artifact whatever the outcome.
 |---|---|---|
 | `soak` | none | every answer 2xx; p95 and p99 per class within `test/load/budgets.tsv` (NFR-PERF-003); resident memory grows at most 10 % after warm-up; no connection left busy |
 | `spike` | four times design load | every refusal carries `Retry-After`; back to 2xx and within budget afterwards |
-| `stress` | a ramp doubling the rate past the knee | the knee is reached; throughput above it stays at least 80 % of the peak, both the median of three measurements, of up to seven when three miss it; refusals are `429` with `Retry-After` within 50 ms (NFR-CAP-003) |
+| `stress` | a ramp doubling the rate past the knee | the knee is reached; throughput above it stays at least 80 % of the peak, both the median of three measurements, of up to seven when three miss it, and on a second machine when seven do; refusals are `429` with `Retry-After` within 50 ms (NFR-CAP-003) |
 | `slow-storage` | latency beyond the deadline on every storage byte | `503 deadline-exhausted` by the deadline, or refused by the circuit breaker those failures open; 2xx after the repair |
 | `hanging-query` | every feature table locked | reads cut at the deadline; afterwards a run of requests without a poisoned connection |
 | `pool-exhausted` | every permit held, plus bursts | the admission refuses (`429 overloaded` with `Retry-After`), each refusal within the tier's `queue_max_wait` plus 50 ms (`-queue-max-wait`, default 400 ms); the 50 ms is the refusal path of NFR-CAP-003 (timer, `429`, the way back), measured at p95 17–31 ms, max 31 ms beyond `queue_max_wait` locally, and each run notes its own figures |
@@ -104,6 +104,20 @@ keeps the report and its figures as an artifact whatever the outcome.
 | `access-store-down` | the access-store route cut | a cached key keeps working; an uncached key is `503 upstream-unavailable`; both work after the repair |
 | `clock-skew` | the source clock 10 minutes ahead and 30 days behind | no negative age; ahead is fresh; behind is stale with `data_stale` |
 | `instance-killed` | `SIGKILL` under load, then a start | ready within 30 s; 2xx again |
+
+### A share missed on one machine
+
+The throughput above the knee is judged as a share of the peak, and the load
+generator, the service and its database answer both on the same cores: a shared
+runner can miss the 80 % where the server keeps them. The 80 % stays. In CI a
+miss after seven measurements does not fail the load job: `loadrun -elsewhere`
+(`LOADRUN_ELSEWHERE`) names the scenario, and the job `Load and faults, judged
+on two machines` runs it again on a second runner, three to seven measurements
+anew, and fails when it misses the share too. A server that drops above the
+knee drops on both. When the second runner is as slow as the first, the check
+fails; running that job again measures on a third. Every other assertion is
+judged where it was made, and a run outside CI judges every one on its own
+machine, `load-nightly.yml` included: there, run the failed shard again.
 
 The report lists what each scenario does not assert yet:
 

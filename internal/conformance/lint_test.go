@@ -1,10 +1,12 @@
 package conformance_test
 
 import (
+	"bytes"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -101,7 +103,16 @@ func TestNoLiteralTunables(t *testing.T) {
 		if p := filepath.ToSlash(path); strings.Contains(p, "internal/runtime/config/") || strings.Contains(p, "internal/fixtures/") || strings.Contains(p, "internal/testkit/pace/") || strings.Contains(p, "internal/testkit/loadrun/") || strings.Contains(p, "internal/testkit/pgtest/") {
 			continue
 		}
-		file, err := parser.ParseFile(fset, path, nil, 0)
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A literal duration is written with the package's name: a file without
+		// it is not parsed.
+		if !bytes.Contains(src, []byte("time.")) {
+			continue
+		}
+		file, err := parser.ParseFile(fset, path, src, parser.SkipObjectResolution)
 		if err != nil {
 			t.Fatal(err)
 		}

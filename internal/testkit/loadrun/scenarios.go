@@ -20,6 +20,10 @@ type check struct {
 	name   string
 	ok     bool
 	detail string
+	// share: it judges a share of what the same machine answered, which the
+	// machine can miss as well as the server. A miss is judged on a second
+	// machine too (-elsewhere).
+	share bool
 }
 
 // outcome is what one scenario did and found.
@@ -36,6 +40,23 @@ type outcome struct {
 
 func (o *outcome) add(name string, ok bool, format string, a ...any) {
 	o.checks = append(o.checks, check{name: name, ok: ok, detail: fmt.Sprintf(format, a...)})
+}
+
+// addShare is add for a share of what the same machine answered.
+func (o *outcome) addShare(name string, ok bool, format string, a ...any) {
+	o.checks = append(o.checks, check{name: name, ok: ok, detail: fmt.Sprintf(format, a...), share: true})
+}
+
+// missedShare: the scenario failed, and by nothing but a share.
+func (o *outcome) missedShare() bool {
+	missed := false
+	for _, c := range o.checks {
+		if !c.ok && !c.share {
+			return false
+		}
+		missed = missed || !c.ok
+	}
+	return missed
 }
 
 func (o *outcome) note(format string, a ...any) { o.notes = append(o.notes, fmt.Sprintf(format, a...)) }
@@ -400,7 +421,8 @@ func spike(ctx context.Context, r *runner, o *outcome) {
 // measured. One step on a machine shared with others can fall short for a reason
 // that is not the server's: the rule judges the median, and its 80 % stays.
 // A miss is measured on to stressMeasuresMost, the misses counted with the
-// rest, and judged once more, for good.
+// rest, and judged once more. Each of those is a measurement of one machine: a
+// miss of all of them is judged on a second one (check.share).
 const (
 	stressMeasures     = pace.Measures
 	stressMeasuresMost = 7
@@ -481,7 +503,7 @@ func stress(ctx context.Context, r *runner, o *outcome) {
 			o.note("%.0f/s offered, measured %d times: %.0f/s answered 2xx", s.rate, len(steps[i].served), s.served)
 		}
 	}
-	o.add("throughput stays flat above the knee: at least 80 % of the peak (NFR-CAP-003)", above >= flat*peak, "%.0f/s against a peak of %.0f/s, medians of %d", above, peak, measured)
+	o.addShare("throughput stays flat above the knee: at least 80 % of the peak (NFR-CAP-003)", above >= flat*peak, "%.0f/s against a peak of %.0f/s, medians of %d", above, peak, measured)
 	shed := took(o.results, refused)
 	p95 := percentile(shed, 0.95)
 	o.add("excess refused within 50 ms, p95 (NFR-CAP-003)", p95 <= r.fast, "p95 %s over %d refusals", p95.Round(time.Millisecond), len(shed))

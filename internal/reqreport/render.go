@@ -31,6 +31,9 @@ func WriteRequirementReport(w io.Writer, r *Report, m Meta) error {
 	if len(r.Findings) > 0 {
 		b.WriteString("\n")
 	}
+	if len(r.Notes) > 0 {
+		fmt.Fprintf(&b, "Past the bound on the first machine alone, no finding:\n\n- %s\n\n", strings.Join(r.Notes, "\n- "))
+	}
 	b.WriteString("## In scope\n\n| Requirement | Method | Tests | Passing |\n|---|---|---|---|\n")
 	for _, id := range r.Scope {
 		req := r.Catalogue[id]

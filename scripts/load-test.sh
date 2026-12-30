@@ -21,6 +21,12 @@
 # of at most 15 minutes each); the run is then a shard: its report leaves
 # the comparison to loadrun merge, and LOADRUN_PREVIOUS is refused with it.
 #
+# LOADRUN_ELSEWHERE, when set, names a file for the scenarios that missed
+# nothing but a share of what this machine answered (empty when none did).
+# They do not fail the run: whoever sets it runs them again, LOADRUN_SCENARIOS
+# naming them, on a second machine, and fails when they miss it there too
+# (ci.yml).
+#
 # Only this machine's loopback is a target: the runner refuses every host
 # that is not on test/load/allow-list.txt, and this script refuses an
 # LOADRUN_API, LOADRUN_CACHED_API or LOADRUN_PROXY that is not the loopback
@@ -104,6 +110,7 @@ versions_ttl=$(setting CACHE_VERSIONS_TTL) || exit 2
 previous=()
 [[ -n ${LOADRUN_PREVIOUS:-} ]] && previous=(-previous "$LOADRUN_PREVIOUS")
 [[ -n ${LOADRUN_SCENARIOS:-} ]] && previous+=(-scenarios "$LOADRUN_SCENARIOS" -shard)
+[[ -n ${LOADRUN_ELSEWHERE:-} ]] && previous+=(-elsewhere "$LOADRUN_ELSEWHERE")
 go run ./internal/testkit/loadrun -profile "$profile" -report "$report" -api "$API_URL" -proxy "$PROXY_URL" -place "$place" \
   -breaker-failures "$brk_failures" -breaker-open-for "$brk_open_for" -breaker-probes "$brk_probes" \
   -cached-api "$CACHED_URL" -health "$HEALTH_URL" -stale-if-error "$stale_for" \

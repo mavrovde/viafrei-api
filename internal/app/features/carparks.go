@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -74,4 +75,28 @@ func (s *Service) CarParksAlong(ctx context.Context, key access.Record, road str
 	}
 	out.Meta = meta
 	return out, nil
+}
+
+// CarParkPage is a page of the car parks of CarParksAlong with what each
+// states of itself, and for one without a name the street that says where it
+// is; the unnamed spaces along one street are one entry
+// (roads.Detailed).
+func (s *Service) CarParkPage(ctx context.Context, page []roads.PlacedCarPark) ([]roads.PlacedCarPark, error) {
+	if len(page) == 0 {
+		return page, nil
+	}
+	keys := make([]int64, len(page))
+	for i, c := range page {
+		keys[i] = c.Key
+	}
+	wanted := roads.StreetsWanted(page)
+	at := make([]geo.Point, len(wanted))
+	for i, n := range wanted {
+		at[i] = page[n].At
+	}
+	d, err := s.repos.Parking.CarParkDetails(ctx, keys, at, []string{parking.OSMFamily})
+	if err != nil {
+		return nil, err
+	}
+	return roads.Detailed(page, wanted, d), nil
 }

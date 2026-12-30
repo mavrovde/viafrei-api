@@ -279,3 +279,23 @@ func TestParkingNearestCharging(t *testing.T) {
 		t.Errorf("no site: %+v %+v %v", f.gotAround, a.Around, err)
 	}
 }
+
+// A car park without a name says a street near it: looked up for the ones the
+// page may show, once, and not at all where every one has a name.
+func TestParkingAroundLooksUpTheStreetOfTheUnnamed(t *testing.T) {
+	at := geo.Point{Lat: 53.55, Lon: 10}
+	f := &fake{around: parking.AroundRead{CarParks: []parking.OSMCarPark{{ID: "way/1", Name: str("Oper"), At: at}, {ID: "way/2", At: at}}}, streets: []*string{str("Ring")}}
+	q := parking.Query{At: at, RadiusM: 1000, Limit: 3, CarParks: true, Around: true}
+	a, err := aroundAsk(t, f, q, "p1", parking.OSMFamily)
+	if err != nil || !slices.Equal(f.gotStreets, []geo.Point{at}) || len(a.Around.OSMCarParks) != 2 || *a.Around.OSMCarParks[1].NearStreet != "Ring" {
+		t.Errorf("around %+v %v, looked up %v", a.Around, err, f.gotStreets)
+	}
+	f.streetsErr = errStore
+	if _, err = aroundAsk(t, f, q, "p1", parking.OSMFamily); err == nil {
+		t.Error("a failed look-up is answered")
+	}
+	f.gotStreets, f.around.CarParks = nil, f.around.CarParks[:1]
+	if _, err = aroundAsk(t, f, q, "p1", parking.OSMFamily); err != nil || f.gotStreets != nil {
+		t.Errorf("looked up %v %v", f.gotStreets, err)
+	}
+}

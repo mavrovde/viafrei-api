@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -50,7 +51,7 @@ type ListedAddress struct {
 	OSMType    string   `json:"osmType" enum:"node,way,relation" doc:"The OpenStreetMap object the point is: node (an address point), way or relation (an outline, usually the building; the point is its centre)."`
 	MergedFrom Merged   `json:"mergedFrom" doc:"The OpenStreetMap objects of this address folded into this one point: one door mapped more than once (street and number alike, postcode and town not contradicting, at most 150 m apart). A door mapped once has count 1 and spread 0."`
 	FromFirstM *int     `json:"fromFirstM" nullable:"true" minimum:"0" doc:"How far in metres this address lies from the first one listed: the same street and number mapped again further than one door spans (150 m) is an address of its own, saying where it is. Null for the first."`
-	Objects    []Object `json:"objects" doc:"The named things OpenStreetMap maps at this address: those whose own tags carry it, then those with no house number of their own within 30 m whose nearest address it is; one name's rows folded. Empty, never null, when none."`
+	Objects    []Object `json:"objects" doc:"The named things OpenStreetMap maps at this address: those whose own tags carry it, then those with no house number of their own within 30 m whose nearest address it is; one name's rows folded, with what they state alike (a place's own statement goes before that of its car park) and, for a car park, who may park there. Empty, never null, when none."`
 }
 
 // Merged is what an address's point was folded from.
@@ -76,6 +77,11 @@ type Object struct {
 	OwnAddress   bool     `json:"ownAddress" doc:"Whether its own tags carry this address; false: it has no house number of its own and this is its nearest address."`
 	Location     Position `json:"location"`
 	SourceFamily string   `json:"sourceFamily"`
+	// The rule is that of the car parks among kinds.
+	CarParkRule
+	HasSeveralRules bool `json:"hasSeveralRules" doc:"True when car parks of this name at the address have different rules: whoMayPark, forVehicles and ruleStatedBy are then null."`
+	// The facts are those the rows agree on.
+	StatedFacts
 }
 
 // AddressData is the data of listAddresses: the addresses, as the
@@ -131,8 +137,13 @@ func addressEnvelope(s *server, ctx context.Context, a features.AddressAnswer, q
 			data.Addresses[i].MergedFrom.Points[j] = MergedPoint{OSMType: p.OSMType, Location: position(p.Location), DistanceM: p.DistanceM}
 		}
 		for j, o := range v.Objects {
-			data.Addresses[i].Objects[j] = Object{Name: o.Name, AlsoNamed: o.AlsoNamed, Kinds: o.Kinds, DistanceM: o.DistanceM,
-				OwnAddress: o.OwnAddress, Location: position(o.Location), SourceFamily: o.Family}
+			v := Object{Name: o.Name, AlsoNamed: o.AlsoNamed, Kinds: o.Kinds, DistanceM: o.DistanceM,
+				OwnAddress: o.OwnAddress, Location: position(o.Location), SourceFamily: o.Family,
+				HasSeveralRules: o.HasSeveralRules, StatedFacts: statedFacts(ctx, fmt.Sprint("address object ", o.Keys), o.Facts, a.Meta.At)}
+			if o.Rule != nil {
+				v.CarParkRule = carParkRule(*o.Rule)
+			}
+			data.Addresses[i].Objects[j] = v
 		}
 	}
 	return AddressEnvelope{Data: data,

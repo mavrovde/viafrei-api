@@ -250,3 +250,39 @@ C	getPlaceOverview	extra	data.parking.sites[*].payment	the means of payment it s
 C	getPlaceOverview	extra	data.parking.sites[*].phone	the telephone it states
 C	getPlaceOverview	extra	data.parking.sites[*].website	the web page it states
 C	getPlaceOverview	extra	data.parking.sites[*].wheelchair	whether a wheelchair gets in
+C	listPois	extra	data[*].capacityDisabled	the spaces for disabled people
+C	listPois	extra	data[*].capacityTotal	all spaces
+C	listPois	extra	data[*].cuisine	the kinds of food it states
+C	listPois	extra	data[*].factsStatedOn	the day the facts were last confirmed at the place
+C	listPois	extra	data[*].fee	whether it costs, its words and hours
+C	listPois	extra	data[*].maxHeight	the greatest height of a vehicle
+C	listPois	extra	data[*].maxStay	the longest stay
+C	listPois	extra	data[*].moreFacts	what else the place states of itself, by name
+C	listPois	extra	data[*].nearStreet	a named street near a car park without a name
+C	listPois	extra	data[*].openUntil	until when it is open now
+C	listPois	extra	data[*].openingHours	the opening hours as a table, null where they are not read
+C	listPois	extra	data[*].openingState	open, closed or unknown now, a doubt never open
+C	listPois	extra	data[*].opensAt	when it opens next
+C	listPois	extra	data[*].payment	the means of payment it states
+C	listPois	extra	data[*].phone	the telephone it states
+C	listPois	extra	data[*].website	the web page it states
+C	listPois	extra	data[*].wheelchair	whether a wheelchair gets in
+C	listNearby	extra	data.needs[*].places[*].brand	its brand
+C	listNearby	extra	data.needs[*].places[*].capacityDisabled	the spaces for disabled people
+C	listNearby	extra	data.needs[*].places[*].capacityTotal	all spaces
+C	listNearby	extra	data.needs[*].places[*].cuisine	the kinds of food it states
+C	listNearby	extra	data.needs[*].places[*].factsStatedOn	the day the facts were last confirmed at the place
+C	listNearby	extra	data.needs[*].places[*].fee	whether it costs, its words and hours
+C	listNearby	extra	data.needs[*].places[*].maxHeight	the greatest height of a vehicle
+C	listNearby	extra	data.needs[*].places[*].maxStay	the longest stay
+C	listNearby	extra	data.needs[*].places[*].moreFacts	what else the place states of itself, by name
+C	listNearby	extra	data.needs[*].places[*].openUntil	until when it is open now
+C	listNearby	extra	data.needs[*].places[*].openingHours	the opening hours as a table, null where they are not read
+C	listNearby	extra	data.needs[*].places[*].openingState	open, closed or unknown now, a doubt never open
+C	listNearby	extra	data.needs[*].places[*].opensAt	when it opens next
+C	listNearby	extra	data.needs[*].places[*].operator	who runs it
+C	listNearby	extra	data.needs[*].places[*].payment	the means of payment it states
+C	listNearby	extra	data.needs[*].places[*].phone	the telephone it states
+C	listNearby	extra	data.needs[*].places[*].website	the web page it states
+C	listNearby	extra	data.needs[*].places[*].wheelchair	whether a wheelchair gets in
+C	resolvePlace	extra	data.poi	the place of interest the text names: a car park with its rule, and what it states

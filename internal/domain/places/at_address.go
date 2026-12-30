@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 // SameDoorM is how far apart two rows of one address may lie and still be
@@ -52,6 +54,40 @@ type AddressObject struct {
 	OwnAddress bool
 	Location   geo.Point
 	Family     string
+	// Keys are the keys of the folded rows.
+	Keys []int64
+	// Rule is who may park there where one of the folded rows is a car park:
+	// nil when none is, and when two differ, which HasSeveralRules says.
+	Rule            *parking.Rule
+	HasSeveralRules bool
+	// Facts are what the folded rows state alike (Tell).
+	Facts placefacts.Facts
+}
+
+// Tell gives the object what its folded rows state, by their keys: the rule
+// all its car parks have, and the facts no two of its rows contradict. Where a
+// place shares its name with its car park, the facts are the place's.
+func (o *AddressObject) Tell(stated map[int64]parking.OfPlace) {
+	var place, carPark []placefacts.Facts
+	for _, k := range o.Keys {
+		s := stated[k]
+		if s.Rule == nil {
+			place = append(place, s.Facts)
+			continue
+		}
+		carPark = append(carPark, s.Facts)
+		switch {
+		case o.HasSeveralRules:
+		case o.Rule == nil:
+			o.Rule = s.Rule
+		case !o.Rule.Same(*s.Rule):
+			o.Rule, o.HasSeveralRules = nil, true
+		}
+	}
+	if len(place) == 0 {
+		place = carPark
+	}
+	o.Facts = placefacts.Common(place)
 }
 
 // AddressCandidate is a named place of interest near a point of an
@@ -59,6 +95,7 @@ type AddressObject struct {
 // the nearest point of the address.
 type AddressCandidate struct {
 	ID, Name, Kind      string
+	Key                 int64
 	Street, HouseNumber *string
 	Postcode, Place     *string
 	Location            geo.Point
@@ -179,10 +216,12 @@ func ObjectsAt(a Address, candidates []AddressCandidate) []AddressObject {
 		if !ok {
 			index[name] = len(out)
 			out = append(out, AddressObject{Name: k.c.Name, AlsoNamed: []string{}, Kinds: []string{k.c.Kind},
-				DistanceM: int(math.Round(k.c.DistanceM)), OwnAddress: k.own, Location: k.c.Location, Family: k.c.Family})
+				DistanceM: int(math.Round(k.c.DistanceM)), OwnAddress: k.own, Location: k.c.Location, Family: k.c.Family,
+				Keys: []int64{k.c.Key}})
 			continue
 		}
 		o := &out[i]
+		o.Keys = append(o.Keys, k.c.Key)
 		if !slices.Contains(o.Kinds, k.c.Kind) {
 			o.Kinds = append(o.Kinds, k.c.Kind)
 		}

@@ -4,6 +4,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -21,6 +22,12 @@ type PoiHit struct {
 	DistanceM                                                   *float64
 	Score                                                       float64
 	Tier, Vicinity                                              int
+}
+
+// Key is the place's key; 0 for an id that is none.
+func (h PoiHit) Key() int64 {
+	key, _ := strconv.ParseInt(h.ID, 10, 64)
+	return key
 }
 
 // PoiRead is one read of a POI statement: which statement, and its

@@ -10824,7 +10824,7 @@
             ]
           },
           "objects": {
-            "description": "The named things OpenStreetMap maps at this address: those whose own tags carry it, then those with no house number of their own within 30 m whose nearest address it is; one name's rows folded. Empty, never null, when none.",
+            "description": "The named things OpenStreetMap maps at this address: those whose own tags carry it, then those with no house number of their own within 30 m whose nearest address it is; one name's rows folded, with what they state alike (a place's own statement goes before that of its car park) and, for a car park, who may park there. Empty, never null, when none.",
             "items": {
               "$ref": "#/components/schemas/Object"
             },
@@ -13005,6 +13005,32 @@
       "MotorwayCarPark": {
         "additionalProperties": false,
         "properties": {
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from its junction, in metres.",
             "format": "int64",
@@ -13014,6 +13040,58 @@
             "description": "The date of the OpenStreetMap extract the car park was read from.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
               "null"
             ]
           },
@@ -13106,8 +13184,245 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
+            "description": "Null for a car park without a name: nearStreet then says where it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
             "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ruleStatedBy": {
             "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
@@ -13124,6 +13439,27 @@
             ]
           },
           "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -13157,6 +13493,7 @@
         "required": [
           "id",
           "name",
+          "nearStreet",
           "street",
           "houseNumber",
           "location",
@@ -13165,7 +13502,23 @@
           "junction",
           "whoMayPark",
           "forVehicles",
-          "ruleStatedBy"
+          "ruleStatedBy",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -13173,7 +13526,7 @@
         "additionalProperties": false,
         "properties": {
           "carParks": {
-            "description": "By the road's junction order; at a junction those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first.",
+            "description": "By the road's junction order; at a junction those a visitor's car may use first (public, visitors, customers, not stated), then the others, in each part unnamed spaces along a street last, then nearest first. The unnamed spaces along one street of a junction under one rule are one entry of a page, so a page may hold fewer than its limit.",
             "items": {
               "$ref": "#/components/schemas/MotorwayCarPark"
             },
@@ -17201,7 +17554,7 @@
             "type": "array"
           },
           "osmParking": {
-            "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, whoever may park there (whoMayPark): those a visitor's car may use first, then the others, each part nearest first, same-named ones of one rule as one, three at most (listParkingOptions pages the rest); with parking, when the key may read OpenStreetMap.",
+            "description": "OpenStreetMap's car parks (ODbL; no occupancy) in the radius that are none of the parking sites, whoever may park there (whoMayPark), with or without a name: those a visitor's car may use first, then the others, in each part unnamed spaces along a street last, then nearest first, same-named ones of one rule as one, three at most (listParkingOptions pages the rest); with parking, when the key may read OpenStreetMap.",
             "items": {
               "$ref": "#/components/schemas/OSMCarPark"
             },
@@ -17630,10 +17983,95 @@
       "NeedPlace": {
         "additionalProperties": false,
         "properties": {
+          "brand": {
+            "description": "The brand; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance in metres, to 0.1 km as the platform's nearby search states it.",
             "format": "int64",
             "type": "integer"
+          },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "houseNo": {
             "type": [
@@ -17648,13 +18086,267 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
+          },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "description": "The operator; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sourceFamily": {
             "type": "string"
           },
           "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -17668,7 +18360,25 @@
           "houseNo",
           "location",
           "distanceM",
-          "sourceFamily"
+          "sourceFamily",
+          "brand",
+          "operator",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -18616,10 +19326,88 @@
       "OSMCarPark": {
         "additionalProperties": false,
         "properties": {
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from the asked position, in metres.",
             "format": "int64",
             "type": "integer"
+          },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "forVehicles": {
             "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
@@ -18655,13 +19443,247 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
+            "description": "Null for a car park without a name: nearStreet then says where it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
             "type": [
               "string",
               "null"
             ]
           },
           "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
             "type": [
               "string",
               "null"
@@ -18688,6 +19710,27 @@
             ]
           },
           "town": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -18727,6 +19770,7 @@
         "required": [
           "id",
           "name",
+          "nearStreet",
           "operator",
           "street",
           "houseNo",
@@ -18736,7 +19780,23 @@
           "distanceM",
           "whoMayPark",
           "forVehicles",
-          "ruleStatedBy"
+          "ruleStatedBy",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -18786,20 +19846,352 @@
               "null"
             ]
           },
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from the asked position in metres, to the nearest 100 m, as the stations' distanceM.",
             "format": "int64",
             "type": "integer"
           },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "location": {
             "$ref": "#/components/schemas/Position"
+          },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
           },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "description": "The operator; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -18808,7 +20200,24 @@
           "address",
           "location",
           "distanceM",
-          "sourceFamily"
+          "sourceFamily",
+          "operator",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -18822,11 +20231,114 @@
             },
             "type": "array"
           },
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Its distance in metres from the nearest point of the address.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
+          },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "forVehicles": {
+            "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+            "items": {
+              "enum": [
+                "car",
+                "electric_car",
+                "shared_car",
+                "taxi",
+                "service_vehicle",
+                "lorry",
+                "coach",
+                "motorhome",
+                "bicycle"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hasSeveralRules": {
+            "description": "True when car parks of this name at the address have different rules: whoMayPark, forVehicles and ruleStatedBy are then null.",
+            "type": "boolean"
           },
           "kinds": {
             "description": "Its OpenStreetMap kinds (key=value, such as building=house or office=ngo), in the order met.",
@@ -18838,15 +20350,300 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
+          },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ownAddress": {
             "description": "Whether its own tags carry this address; false: it has no house number of its own and this is its nearest address.",
             "type": "boolean"
           },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ruleStatedBy": {
+            "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+            "items": {
+              "enum": [
+                "access",
+                "name"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
+          },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoMayPark": {
+            "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+            "items": {
+              "enum": [
+                "public",
+                "visitors",
+                "customers",
+                "permit",
+                "residents",
+                "employees",
+                "disabled",
+                "delivery",
+                "emergency_services",
+                "private",
+                "not_public",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -18856,7 +20653,27 @@
           "distanceM",
           "ownAddress",
           "location",
-          "sourceFamily"
+          "sourceFamily",
+          "hasSeveralRules",
+          "whoMayPark",
+          "forVehicles",
+          "ruleStatedBy",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -20978,7 +22795,7 @@
                 "description": "With include=disabled_bays: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, with the counts of every one in that radius, as listParkingBays answers kind=disabled; their families are credited in meta.attribution when one is listed; absent when not asked. A bay is not a car park: never one of the list's sites."
               },
               "osmCarParks": {
-                "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, whoever may park there (whoMayPark): those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first; same-named ones of one rule as one; at most the limit, the rest by osmPage; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed.",
+                "description": "OpenStreetMap's car parks (ODbL; no occupancy) within the radius that are none of the listed sites, whoever may park there (whoMayPark), with or without a name: those a visitor's car may use first (public, visitors, customers, not stated), then the others, in each part unnamed spaces along a street (moreFacts.parking) last, then nearest first; same-named ones of one rule as one, and the unnamed spaces along one street under one rule as one, the nearest of them; at most the limit, the rest by osmPage; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed.",
                 "items": {
                   "$ref": "#/components/schemas/OSMCarPark"
                 },
@@ -22738,9 +24555,35 @@
               "null"
             ]
           },
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "category": {
             "description": "The OpenStreetMap family.",
             "type": "string"
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "dataAsOf": {
             "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
@@ -22754,6 +24597,58 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
               "null"
             ]
           },
@@ -22794,8 +24689,80 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
-            "description": "The name; null when not mapped.",
+            "description": "The name; null for a car park without one: nearStreet then says where it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
             "type": [
               "string",
               "null"
@@ -22808,8 +24775,169 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "operator": {
             "description": "The operator; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
             "type": [
               "string",
               "null"
@@ -22853,6 +24981,27 @@
               "null"
             ]
           },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "whoMayPark": {
             "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
             "items": {
@@ -22881,6 +25030,7 @@
         "required": [
           "id",
           "name",
+          "nearStreet",
           "category",
           "kind",
           "brand",
@@ -22895,7 +25045,23 @@
           "sourceFamily",
           "whoMayPark",
           "forVehicles",
-          "ruleStatedBy"
+          "ruleStatedBy",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -23066,9 +25232,35 @@
               "null"
             ]
           },
+          "capacityDisabled": {
+            "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacityTotal": {
+            "description": "The place's spaces as mapped, not a live count; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "category": {
             "description": "The OpenStreetMap family.",
             "type": "string"
+          },
+          "cuisine": {
+            "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "dataAsOf": {
             "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
@@ -23082,6 +25274,58 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "factsStatedOn": {
+            "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "additionalProperties": false,
+            "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+            "properties": {
+              "charged": {
+                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "condition": {
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "description": "The hours a fee is due in, as published; null when they are not stated.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "charged",
+              "text",
+              "hours",
+              "condition"
+            ],
+            "type": [
+              "object",
               "null"
             ]
           },
@@ -23122,8 +25366,80 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "maxHeight": {
+            "additionalProperties": false,
+            "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+            "properties": {
+              "centimetres": {
+                "description": "The height in centimetres; null when there is no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "unlimited": {
+                "description": "True when it is stated that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "centimetres",
+              "unlimited"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "maxStay": {
+            "additionalProperties": false,
+            "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+            "properties": {
+              "minutes": {
+                "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                "type": "string"
+              },
+              "unlimited": {
+                "description": "True when the publisher states that there is no limit.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "minutes",
+              "unlimited",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
-            "description": "The name; null when not mapped.",
+            "description": "The name; null for a car park without one: nearStreet then says where it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
             "type": [
               "string",
               "null"
@@ -23136,8 +25452,169 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The stated opening hours; null when none are.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "operator": {
             "description": "The operator; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "additionalProperties": false,
+            "description": "The means of payment stated; null when none is.",
+            "properties": {
+              "accepted": {
+                "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refused": {
+                "description": "The means it states it does not take. One in neither list is not stated.",
+                "items": {
+                  "enum": [
+                    "cash",
+                    "coins",
+                    "notes",
+                    "cards",
+                    "girocard",
+                    "debit_cards",
+                    "credit_cards",
+                    "visa",
+                    "mastercard",
+                    "maestro",
+                    "american_express",
+                    "contactless",
+                    "apple_pay",
+                    "google_pay",
+                    "app",
+                    "electronic_purses",
+                    "fuel_cards",
+                    "account_cards",
+                    "invoice",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "accepted",
+              "refused"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
             "type": [
               "string",
               "null"
@@ -23188,6 +25665,27 @@
               "null"
             ]
           },
+          "website": {
+            "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair": {
+            "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+            "enum": [
+              "yes",
+              "limited",
+              "no",
+              "designated",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "whoMayPark": {
             "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
             "items": {
@@ -23217,6 +25715,7 @@
           "town",
           "id",
           "name",
+          "nearStreet",
           "category",
           "kind",
           "brand",
@@ -23231,7 +25730,23 @@
           "sourceFamily",
           "whoMayPark",
           "forVehicles",
-          "ruleStatedBy"
+          "ruleStatedBy",
+          "fee",
+          "maxStay",
+          "capacityTotal",
+          "capacityDisabled",
+          "cuisine",
+          "openingState",
+          "openUntil",
+          "opensAt",
+          "openingHours",
+          "website",
+          "phone",
+          "wheelchair",
+          "payment",
+          "maxHeight",
+          "moreFacts",
+          "factsStatedOn"
         ],
         "type": "object"
       },
@@ -23896,6 +26411,530 @@
                 "description": "The place's name: the label without the other places of the same name.",
                 "type": "string"
               },
+              "poi": {
+                "additionalProperties": false,
+                "description": "Where kind is poi, the place of interest as getPoi answers it: its kind (a car park among them), who may park there, and all it states; null for any other place.",
+                "properties": {
+                  "brand": {
+                    "description": "The brand; null when not mapped.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "capacityDisabled": {
+                    "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "capacityTotal": {
+                    "description": "The place's spaces as mapped, not a live count; null when not stated.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "category": {
+                    "description": "The OpenStreetMap family.",
+                    "type": "string"
+                  },
+                  "cuisine": {
+                    "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "dataAsOf": {
+                    "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "distanceM": {
+                    "description": "Distance from at in metres; null when no position was asked.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "factsStatedOn": {
+                    "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fee": {
+                    "additionalProperties": false,
+                    "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+                    "properties": {
+                      "charged": {
+                        "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "condition": {
+                        "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "hours": {
+                        "description": "The hours a fee is due in, as published; null when they are not stated.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "text": {
+                        "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "charged",
+                      "text",
+                      "hours",
+                      "condition"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "forVehicles": {
+                    "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+                    "items": {
+                      "enum": [
+                        "car",
+                        "electric_car",
+                        "shared_car",
+                        "taxi",
+                        "service_vehicle",
+                        "lorry",
+                        "coach",
+                        "motorhome",
+                        "bicycle"
+                      ],
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "The place of interest's stable id, the key a client links it by (poi:\u003cid\u003e), as the platform's place search keys it.",
+                    "format": "int64",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "description": "The value in the family (pharmacy, hotel); null when not mapped.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "location": {
+                    "$ref": "#/components/schemas/Position"
+                  },
+                  "maxHeight": {
+                    "additionalProperties": false,
+                    "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+                    "properties": {
+                      "centimetres": {
+                        "description": "The height in centimetres; null when there is no limit.",
+                        "format": "int64",
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "unlimited": {
+                        "description": "True when it is stated that there is no limit.",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "centimetres",
+                      "unlimited"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "maxStay": {
+                    "additionalProperties": false,
+                    "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+                    "properties": {
+                      "minutes": {
+                        "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                        "format": "int64",
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "text": {
+                        "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                        "type": "string"
+                      },
+                      "unlimited": {
+                        "description": "True when the publisher states that there is no limit.",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "minutes",
+                      "unlimited",
+                      "text"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "moreFacts": {
+                    "additionalProperties": {},
+                    "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "description": "The name; null for a car park without one: nearStreet then says where it is.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "nearStreet": {
+                    "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "number": {
+                    "description": "The house number; null when not mapped.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "openUntil": {
+                    "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "openingHours": {
+                    "additionalProperties": false,
+                    "description": "The stated opening hours; null when none are.",
+                    "properties": {
+                      "alwaysOpen": {
+                        "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "exceptions": {
+                        "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                        "items": {
+                          "$ref": "#/components/schemas/OpeningException"
+                        },
+                        "type": "array"
+                      },
+                      "publicHolidays": {
+                        "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                        "enum": [
+                          "stated",
+                          "closed",
+                          "not_stated"
+                        ],
+                        "type": "string"
+                      },
+                      "text": {
+                        "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "times": {
+                        "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                        "items": {
+                          "$ref": "#/components/schemas/OpeningTimes"
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "alwaysOpen",
+                      "times",
+                      "publicHolidays",
+                      "exceptions",
+                      "text"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "openingState": {
+                    "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+                    "enum": [
+                      "open",
+                      "closed",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "opensAt": {
+                    "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "operator": {
+                    "description": "The operator; null when not mapped.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "payment": {
+                    "additionalProperties": false,
+                    "description": "The means of payment stated; null when none is.",
+                    "properties": {
+                      "accepted": {
+                        "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                        "items": {
+                          "enum": [
+                            "cash",
+                            "coins",
+                            "notes",
+                            "cards",
+                            "girocard",
+                            "debit_cards",
+                            "credit_cards",
+                            "visa",
+                            "mastercard",
+                            "maestro",
+                            "american_express",
+                            "contactless",
+                            "apple_pay",
+                            "google_pay",
+                            "app",
+                            "electronic_purses",
+                            "fuel_cards",
+                            "account_cards",
+                            "invoice",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "refused": {
+                        "description": "The means it states it does not take. One in neither list is not stated.",
+                        "items": {
+                          "enum": [
+                            "cash",
+                            "coins",
+                            "notes",
+                            "cards",
+                            "girocard",
+                            "debit_cards",
+                            "credit_cards",
+                            "visa",
+                            "mastercard",
+                            "maestro",
+                            "american_express",
+                            "contactless",
+                            "apple_pay",
+                            "google_pay",
+                            "app",
+                            "electronic_purses",
+                            "fuel_cards",
+                            "account_cards",
+                            "invoice",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "accepted",
+                      "refused"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "phone": {
+                    "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "description": "The town; null when not mapped.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "postcode": {
+                    "description": "The postcode; null when not mapped.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "ruleStatedBy": {
+                    "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+                    "items": {
+                      "enum": [
+                        "access",
+                        "name"
+                      ],
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "sourceFamily": {
+                    "type": "string"
+                  },
+                  "street": {
+                    "description": "The street; null when not mapped.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "website": {
+                    "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "wheelchair": {
+                    "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+                    "enum": [
+                      "yes",
+                      "limited",
+                      "no",
+                      "designated",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "whoMayPark": {
+                    "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+                    "items": {
+                      "enum": [
+                        "public",
+                        "visitors",
+                        "customers",
+                        "permit",
+                        "residents",
+                        "employees",
+                        "disabled",
+                        "delivery",
+                        "emergency_services",
+                        "private",
+                        "not_public",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "nearStreet",
+                  "category",
+                  "kind",
+                  "brand",
+                  "operator",
+                  "street",
+                  "number",
+                  "postcode",
+                  "place",
+                  "location",
+                  "distanceM",
+                  "dataAsOf",
+                  "sourceFamily",
+                  "whoMayPark",
+                  "forVehicles",
+                  "ruleStatedBy",
+                  "fee",
+                  "maxStay",
+                  "capacityTotal",
+                  "capacityDisabled",
+                  "cuisine",
+                  "openingState",
+                  "openUntil",
+                  "opensAt",
+                  "openingHours",
+                  "website",
+                  "phone",
+                  "wheelchair",
+                  "payment",
+                  "maxHeight",
+                  "moreFacts",
+                  "factsStatedOn"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
               "state": {
                 "description": "The Land a town lies in, in the request's language; null for any other place. With kreis it tells a town from a better-known place of the same name elsewhere (Rom in Mecklenburg-Vorpommern).",
                 "type": [
@@ -23912,7 +26951,8 @@
               "districtCode",
               "state",
               "kreis",
-              "alternatives"
+              "alternatives",
+              "poi"
             ],
             "type": [
               "object",
@@ -30467,13 +33507,538 @@
           "name": {
             "description": "Its name, with the Land or the kind where several are alike.",
             "type": "string"
+          },
+          "poi": {
+            "additionalProperties": false,
+            "description": "The place of interest it is, as getPoi answers it: its kind (a car park among them), who may park there, and all it states; null for any other place.",
+            "properties": {
+              "brand": {
+                "description": "The brand; null when not mapped.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "capacityDisabled": {
+                "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "capacityTotal": {
+                "description": "The place's spaces as mapped, not a live count; null when not stated.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "category": {
+                "description": "The OpenStreetMap family.",
+                "type": "string"
+              },
+              "cuisine": {
+                "description": "What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "dataAsOf": {
+                "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "distanceM": {
+                "description": "Distance from at in metres; null when no position was asked.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "factsStatedOn": {
+                "description": "The day the place's facts were last confirmed on the spot, where the source says so; null when it does not. Not the day we read them.",
+                "format": "date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fee": {
+                "additionalProperties": false,
+                "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
+                "properties": {
+                  "charged": {
+                    "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "condition": {
+                    "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hours": {
+                    "description": "The hours a fee is due in, as published; null when they are not stated.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "description": "The fee in the publisher's own words, mostly German; null when only its hours are published.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "charged",
+                  "text",
+                  "hours",
+                  "condition"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "forVehicles": {
+                "description": "The vehicles it is for, where that is stated (a bicycle stand mapped as a car park names bicycle); null when not stated. Open enumeration.",
+                "items": {
+                  "enum": [
+                    "car",
+                    "electric_car",
+                    "shared_car",
+                    "taxi",
+                    "service_vehicle",
+                    "lorry",
+                    "coach",
+                    "motorhome",
+                    "bicycle"
+                  ],
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "The place of interest's stable id, the key a client links it by (poi:\u003cid\u003e), as the platform's place search keys it.",
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "kind": {
+                "description": "The value in the family (pharmacy, hotel); null when not mapped.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "location": {
+                "$ref": "#/components/schemas/Position"
+              },
+              "maxHeight": {
+                "additionalProperties": false,
+                "description": "The greatest height of a vehicle; null when it is not stated, which is not that there is no limit.",
+                "properties": {
+                  "centimetres": {
+                    "description": "The height in centimetres; null when there is no limit.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "unlimited": {
+                    "description": "True when it is stated that there is no limit.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "centimetres",
+                  "unlimited"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "maxStay": {
+                "additionalProperties": false,
+                "description": "The longest stay allowed; null when it is not stated, which is not that it is unlimited.",
+                "properties": {
+                  "minutes": {
+                    "description": "The longest stay in minutes; null when it is unlimited or could not be read.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "description": "The longest stay in the publisher's own words; a source that states a number of minutes alone is given as 120 min, one that states no limit as unlimited.",
+                    "type": "string"
+                  },
+                  "unlimited": {
+                    "description": "True when the publisher states that there is no limit.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "minutes",
+                  "unlimited",
+                  "text"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "moreFacts": {
+                "additionalProperties": {},
+                "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "The name; null for a car park without one: nearStreet then says where it is.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nearStreet": {
+                "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "number": {
+                "description": "The house number; null when not mapped.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openUntil": {
+                "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openingHours": {
+                "additionalProperties": false,
+                "description": "The stated opening hours; null when none are.",
+                "properties": {
+                  "alwaysOpen": {
+                    "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "exceptions": {
+                    "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                    "items": {
+                      "$ref": "#/components/schemas/OpeningException"
+                    },
+                    "type": "array"
+                  },
+                  "publicHolidays": {
+                    "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                    "enum": [
+                      "stated",
+                      "closed",
+                      "not_stated"
+                    ],
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "times": {
+                    "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                    "items": {
+                      "$ref": "#/components/schemas/OpeningTimes"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "alwaysOpen",
+                  "times",
+                  "publicHolidays",
+                  "exceptions",
+                  "text"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "openingState": {
+                "description": "Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read.",
+                "enum": [
+                  "open",
+                  "closed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "opensAt": {
+                "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "operator": {
+                "description": "The operator; null when not mapped.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment": {
+                "additionalProperties": false,
+                "description": "The means of payment stated; null when none is.",
+                "properties": {
+                  "accepted": {
+                    "description": "The means it takes; empty when none is stated. Open enumeration; treat an unknown value as other.",
+                    "items": {
+                      "enum": [
+                        "cash",
+                        "coins",
+                        "notes",
+                        "cards",
+                        "girocard",
+                        "debit_cards",
+                        "credit_cards",
+                        "visa",
+                        "mastercard",
+                        "maestro",
+                        "american_express",
+                        "contactless",
+                        "apple_pay",
+                        "google_pay",
+                        "app",
+                        "electronic_purses",
+                        "fuel_cards",
+                        "account_cards",
+                        "invoice",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "refused": {
+                    "description": "The means it states it does not take. One in neither list is not stated.",
+                    "items": {
+                      "enum": [
+                        "cash",
+                        "coins",
+                        "notes",
+                        "cards",
+                        "girocard",
+                        "debit_cards",
+                        "credit_cards",
+                        "visa",
+                        "mastercard",
+                        "maestro",
+                        "american_express",
+                        "contactless",
+                        "apple_pay",
+                        "google_pay",
+                        "app",
+                        "electronic_purses",
+                        "fuel_cards",
+                        "account_cards",
+                        "invoice",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "accepted",
+                  "refused"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "phone": {
+                "description": "The telephone number for the public, as its source states it, never a mobile number; null when none is stated or it may not be given (small practices, one-person firms).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "place": {
+                "description": "The town; null when not mapped.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "postcode": {
+                "description": "The postcode; null when not mapped.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ruleStatedBy": {
+                "description": "What whoMayPark and forVehicles were read from: OpenStreetMap's access tag, or words of the car park's name (Mitarbeiterparkplatz, LKW Parkplatz); null when both are null.",
+                "items": {
+                  "enum": [
+                    "access",
+                    "name"
+                  ],
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "sourceFamily": {
+                "type": "string"
+              },
+              "street": {
+                "description": "The street; null when not mapped.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "website": {
+                "description": "The place's own web page, as its source states it; null when none is stated or it may not be given.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wheelchair": {
+                "description": "Whether a wheelchair user can use the place: limited = in part, or with help; designated = made for wheelchair users. Null when not stated, which is not no. Open enumeration; leave out an unknown value.",
+                "enum": [
+                  "yes",
+                  "limited",
+                  "no",
+                  "designated",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "whoMayPark": {
+                "description": "Who may park there, one or several: public = everybody; visitors = who has business there; customers = customers of the shop or house; permit = holders of a permit; residents; employees; disabled = holders of a disabled parking permit; delivery; emergency_services = fire brigade or police; private = only with the owner's leave; not_public = closed to the public, more is not said; other = another group. Null when it is not stated, which is not that everybody may. Open enumeration; treat an unknown value as other.",
+                "items": {
+                  "enum": [
+                    "public",
+                    "visitors",
+                    "customers",
+                    "permit",
+                    "residents",
+                    "employees",
+                    "disabled",
+                    "delivery",
+                    "emergency_services",
+                    "private",
+                    "not_public",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "nearStreet",
+              "category",
+              "kind",
+              "brand",
+              "operator",
+              "street",
+              "number",
+              "postcode",
+              "place",
+              "location",
+              "distanceM",
+              "dataAsOf",
+              "sourceFamily",
+              "whoMayPark",
+              "forVehicles",
+              "ruleStatedBy",
+              "fee",
+              "maxStay",
+              "capacityTotal",
+              "capacityDisabled",
+              "cuisine",
+              "openingState",
+              "openUntil",
+              "opensAt",
+              "openingHours",
+              "website",
+              "phone",
+              "wheelchair",
+              "payment",
+              "maxHeight",
+              "moreFacts",
+              "factsStatedOn"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "required": [
           "name",
           "kind",
           "location",
-          "districtCode"
+          "districtCode",
+          "poi"
         ],
         "type": "object"
       },
@@ -59930,7 +63495,7 @@
     },
     "/v1/pois": {
       "get": {
-        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles). Pages of up to 25, at most 50 in all. Needs the scope places.",
+        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places.",
         "operationId": "listPois",
         "parameters": [
           {

@@ -20,12 +20,16 @@ func (f *fakeFeatures) CarParksAlong(_ context.Context, key access.Record, road 
 	return f.carParks, f.err
 }
 
+func (f *fakeFeatures) CarParkPage(_ context.Context, page []roads.PlacedCarPark) ([]roads.PlacedCarPark, error) {
+	return page, f.pageErr
+}
+
 func TestMotorwayCarParksListEachAtItsJunction(t *testing.T) {
 	f := everyAnswer()
 	no := "12"
 	j := roads.Junction{ID: "58:1:100", Name: "Köln-Ost", Kind: "junction", Number: &no, Lat: 50.95, Lon: 7.05}
 	f.carParks = features.CarParksAlongAnswer{Road: "A3", Junctions: true,
-		CarParks: []roads.PlacedCarPark{{JunctionCarPark: roads.JunctionCarPark{ID: "node/7", Name: "P+R Ost", Street: sp("Ring"), At: geo.Point{Lat: 50.951, Lon: 7.05}, Metres: 120, ExtractDate: sp("2026-03-01"),
+		CarParks: []roads.PlacedCarPark{{JunctionCarPark: roads.JunctionCarPark{ID: "node/7", Name: sp("P+R Ost"), Street: sp("Ring"), At: geo.Point{Lat: 50.951, Lon: 7.05}, Metres: 120, ExtractDate: sp("2026-03-01"),
 			Rule: parking.Rule{Vehicles: []string{"lorry"}, StatedBy: []string{"name"}}}, Exit: j}},
 		NotListed: 4,
 		Meta:      features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}

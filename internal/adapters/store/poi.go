@@ -2,11 +2,11 @@ package store
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
@@ -16,7 +16,7 @@ import (
 // first (a pharmacy asked near a point is the closest one, whatever its
 // name); else the name spelt as asked first, then one that begins with it,
 // then the closest in trigrams and by name, as the platform ranks equal
-// matches; at most
+// matches, one without a name (found by its brand) after them; at most
 // places.PoiReach+1 from the start, so the total says whether more matched;
 // $7 the families.
 // Every parameter is opaque (opaqued), as in every other read, so the plan
@@ -38,7 +38,7 @@ from (
     and ` + heldBy("osm_pois", "$7::text[]") + ` and p.source_id = any((` + ruledFamilies("$7::text[]") + `)::text[])) p
 order by case when $3::float8 is not null then p.distance_m end nulls last,
          case when p.name_norm = $1::text then 0 when p.name_norm like $1::text || '%' then 1 else 2 end,
-         p.distance_m nulls last, similarity(p.name_norm, $1::text) desc, p.name, poi_id
+         p.distance_m nulls last, similarity(p.name_norm, $1::text) desc nulls last, p.name, poi_id
 limit $8::int`
 
 // poiMatch is the match (poiMatchText); poiMatchBigrams its twin whose
@@ -129,7 +129,7 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 		}
 		rows, _ := run(ctx, tx, match, places.NameFold(q.Name), nullText(places.NameFold(q.In)), lon, lat, float64(q.RadiusM),
 			nullText(q.Category), families, places.PoiReach+1)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Poi, error) {
+		out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Poi, error) {
 			var (
 				v    places.Poi
 				rule osmRule
@@ -140,18 +140,87 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 			v.Rule = rule.rule()
 			return v, err
 		})
+		if err != nil {
+			return nil, err
+		}
+		keys := make([]int64, len(out))
+		for i, p := range out {
+			keys[i] = p.Key
+		}
+		stated, err := factsOfPlaces(ctx, tx, keys)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out {
+			out[i].Facts = stated[out[i].Key].Facts
+		}
+		return out, poiStreets(ctx, tx, out, families)
 	})
 }
 
-// poiByKey reads the open place of interest whose key is $1 (poi:<key>) of
-// the families $2, as the platform's pick reads it (POI_BY_ID_SQL): a road
+// poiStreets sets the street that says where each place without a name is.
+func poiStreets(ctx context.Context, tx pgx.Tx, pois []places.Poi, families []string) error {
+	var (
+		at     []geo.Point
+		wanted []int
+	)
+	for i, p := range pois {
+		if p.Name != nil {
+			continue
+		}
+		if pois[i].NearStreet = p.Street; p.Street == nil {
+			at, wanted = append(at, p.Location), append(wanted, i)
+		}
+	}
+	streets, err := streetsNear(ctx, tx, at, families)
+	for i, n := range wanted {
+		pois[n].NearStreet = streets[i]
+	}
+	return err
+}
+
+// poiByKey reads the open places of interest whose keys are $1 (poi:<key>) of
+// the families $2, as the platform's pick reads one (POI_BY_ID_SQL): a road
 // or rail feature is never a pick.
 var poiByKey = named("api_poi_by_key", `select `+poiRef("p")+` poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
        p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.extract_date, p.source_id, p.id,
-       `+osmRuleOf+`
+       `+osmRuleOf+`, `+osmFacts("p")+`
 from osm_pois p
-where p.id = (select $1::int8) and p.closed_at is null and p.geom is not null and p.category not in ('highway', 'railway')
-  and `+heldBy("osm_pois", "(select $2::text[])::text[]")+` and p.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])`, "int8", "text[]")
+where p.id = any($1::int8[]) and p.closed_at is null and p.geom is not null and p.category not in ('highway', 'railway')
+  and `+heldBy("osm_pois", "(select $2::text[])::text[]")+` and p.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])`, "int8[]", "text[]")
+
+// PoisByKey reads the places of interest with the keys of the families, by key
+// (features.Pois); one that is closed, or no place of theirs, is left out.
+func (s *Store) PoisByKey(ctx context.Context, keys []int64, families []string) (map[int64]places.Poi, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[int64]places.Poi, error) {
+		read, err := poisByKey(ctx, tx, keys, families)
+		out := make(map[int64]places.Poi, len(read))
+		for _, p := range read {
+			out[p.Key] = p
+		}
+		return out, err
+	})
+}
+
+func poisByKey(ctx context.Context, tx pgx.Tx, keys []int64, families []string) ([]places.Poi, error) {
+	rows, _ := run(ctx, tx, poiByKey, keys, families)
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Poi, error) {
+		var (
+			v     places.Poi
+			rule  osmRule
+			facts factsRow
+		)
+		err := r.Scan(append([]any{&v.ID, &v.Name, &v.Category, &v.CategoryValue, &v.Brand, &v.Operator, &v.Street, &v.HouseNumber,
+			&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DataAsOf, &v.Family, &v.Key,
+			&rule.access, &rule.names, &rule.closed}, facts.dest()...)...)
+		v.Rule, v.Facts = rule.rule(), facts.facts()
+		return v, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, poiStreets(ctx, tx, out, families)
+}
 
 // Poi reads the place of interest whose key is key of the families, with
 // its town (places.PoiPick): the town it maps, trimmed, or else its
@@ -159,30 +228,21 @@ where p.id = (select $1::int8) and p.closed_at is null and p.geom is not null an
 // when none of theirs is open with that key.
 func (s *Store) Poi(ctx context.Context, key int64, families []string) (places.PoiPick, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (places.PoiPick, error) {
-		rows, _ := run(ctx, tx, poiByKey, key, families)
-		v, err := pgx.CollectExactlyOneRow(rows, func(r pgx.CollectableRow) (places.PoiPick, error) {
-			var (
-				v    places.PoiPick
-				rule osmRule
-			)
-			err := r.Scan(&v.ID, &v.Name, &v.Category, &v.CategoryValue, &v.Brand, &v.Operator, &v.Street, &v.HouseNumber,
-				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DataAsOf, &v.Family, &v.Key,
-				&rule.access, &rule.names, &rule.closed)
-			v.Rule = rule.rule()
-			return v, err
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return v, places.ErrNotFound
-		}
+		var v places.PoiPick
+		found, err := poisByKey(ctx, tx, []int64{key}, families)
 		if err != nil {
 			return v, err
 		}
+		if len(found) == 0 {
+			return v, places.ErrNotFound
+		}
+		v.Poi = found[0]
 		if v.Place != nil && strings.TrimSpace(*v.Place) != "" {
 			t := strings.TrimSpace(*v.Place)
 			v.Town = &t
 			return v, nil
 		}
-		rows, _ = run(ctx, tx, postcodeTown, v.Location.Lon, v.Location.Lat, families)
+		rows, _ := run(ctx, tx, postcodeTown, v.Location.Lon, v.Location.Lat, families)
 		var name string
 		_, err = pgx.ForEachRow(rows, []any{&name}, func() error {
 			town := name

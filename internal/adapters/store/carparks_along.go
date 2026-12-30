@@ -14,27 +14,27 @@ import (
 
 // motorwayCarParks reads, at each junction ($1 longitudes, $2 latitudes, $3
 // location codes), OpenStreetMap's car parks within $4 metres of the families
-// $6 (each named: the table holds no blank name): those a visitor's car may
-// use first (osmParkingClosed), each part nearest first, at most $5, with what
-// states their rule and how many the junction has in all, by location code.
+// $6: those a visitor's car may use first (osmParkingClosed), in each part
+// spaces along a street last (osmKerb), then nearest first, at most $5, with
+// what states their rule and how many the junction has in all, by location code.
 // The junctions' points are a filter: no column of their register is read.
 var motorwayCarParks = named("api_motorway_car_parks", `
 select j.ord::int, o.osm_type || '/' || o.osm_id::text, o.name, o.street, o.house_number,
        st_y(o.geom::geometry), st_x(o.geom::geometry), o.extract_date::text, o.metres,
-       o.access, `+osmParkingNames+`, o.closed, o.total
+       o.access, `+osmParkingNames+`, o.closed, o.total, o.id, o.kerb
   from unnest((select $1::float8[]), (select $2::float8[]), (select $3::int[])) with ordinality as j(lon, lat, lcd, ord)
   cross join lateral (
     select o.id, o.osm_type, o.osm_id, o.name, o.street, o.house_number, o.geom, o.extract_date, o.access,
            round(st_distance(o.geom, st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography))::int as metres,
-           `+osmParkingClosed+` as closed, count(*) over ()::int as total
+           `+osmParkingClosed+` as closed, `+osmKerb+` as kerb, count(*) over ()::int as total
       from osm_pois o
      where o.closed_at is null and o.category = 'amenity' and o.category_value = 'parking'
        and `+ofFamilies("osm_pois", "o", "(select $6::text[])::text[]")+`
        and st_dwithin(o.geom, st_setsrid(st_makepoint(j.lon, j.lat), 4326)::geography, (select $4::float8))
-     order by closed, metres, o.id
+     order by closed, kerb, metres, o.id
      limit (select $5::int)
   ) o
- order by j.lcd, o.closed, o.metres, 2`, "float8[]", "float8[]", "int[]", "float8", "int", "text[]")
+ order by j.lcd, o.closed, o.kerb, o.metres, 2`, "float8[]", "float8[]", "int[]", "float8", "int", "text[]")
 
 // lcdOf is the location code of a junction id (cid:tabcd:lcd), parsed
 // within int32, the int[] element the statement binds; a code that does not
@@ -74,7 +74,7 @@ func (s *Store) CarParksAlong(ctx context.Context, road string, families []strin
 				names  []int
 				closed bool
 			)
-			err := r.Scan(&c.Junction, &c.ID, &c.Name, &c.Street, &c.HouseNumber, &at.Lat, &at.Lon, &c.ExtractDate, &c.Metres, &access, &names, &closed, &c.AtJunction)
+			err := r.Scan(&c.Junction, &c.ID, &c.Name, &c.Street, &c.HouseNumber, &at.Lat, &at.Lon, &c.ExtractDate, &c.Metres, &access, &names, &closed, &c.AtJunction, &c.Key, &c.StreetSide)
 			c.Junction--
 			c.At, c.Rule = at, parking.RuleOf(access, names, closed)
 			return c, err

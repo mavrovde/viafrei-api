@@ -156,12 +156,12 @@ func (r *replay) IsLoaded(_ context.Context, what string) (v bool, err error) {
 // recorded is a resolution as the platform's record holds one: without what
 // this resolver says besides, and an empty list as none.
 func recorded(r Resolution) Resolution {
-	r.names, r.similar, r.LandName, r.Kreis, r.KreisFamily, r.Suggestions = rowNaming{}, false, nil, nil, "", nil
+	r.names, r.similar, r.LandName, r.Kreis, r.KreisFamily, r.Suggestions, r.PoiKey = rowNaming{}, false, nil, nil, "", nil, 0
 	r.row = located{}
 	bare := func(all []Option) []Option {
 		var out []Option
 		for _, o := range all {
-			o.names = rowNaming{}
+			o.names, o.PoiKey = rowNaming{}, 0
 			out = append(out, o)
 		}
 		return out

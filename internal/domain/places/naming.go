@@ -394,5 +394,5 @@ func (r Resolution) suggested(lang string) []Option {
 	if kind == "" {
 		kind = r.Via
 	}
-	return append([]Option{{Label: ChosenName(r, lang), Kind: kind, Lat: r.Lat, Lon: r.Lon, AGS: r.AGS, ExtentKm: r.ExtentKm}}, r.Alternatives...)
+	return append([]Option{{Label: ChosenName(r, lang), Kind: kind, Lat: r.Lat, Lon: r.Lon, AGS: r.AGS, ExtentKm: r.ExtentKm, PoiKey: r.PoiKey}}, r.Alternatives...)
 }

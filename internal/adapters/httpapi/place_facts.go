@@ -1,6 +1,12 @@
 package httpapi
 
-import "github.com/mavrovde/viafrei-api/internal/domain/placefacts"
+import (
+	"context"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
+)
 
 // SharedFacts are the facts a place of any kind and source may state.
 type SharedFacts struct {
@@ -25,6 +31,26 @@ type PlaceHeight struct {
 	Unlimited   bool `json:"unlimited" doc:"True when it is stated that there is no limit."`
 }
 
+// StatedFacts are what OpenStreetMap states of a place beside its name, kind
+// and address, whatever its kind; its credit is that of the place.
+type StatedFacts struct {
+	StatedHours
+	Fee              *ParkingFee     `json:"fee" doc:"What using the place costs, as stated; null when it is not stated, which is not that it is free."`
+	MaxStay          *ParkingMaxStay `json:"maxStay" doc:"The longest stay allowed; null when it is not stated, which is not that it is unlimited."`
+	CapacityTotal    *int            `json:"capacityTotal" nullable:"true" doc:"The place's spaces as mapped, not a live count; null when not stated."`
+	CapacityDisabled *int            `json:"capacityDisabled" nullable:"true" doc:"The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some."`
+	Cuisine          []string        `json:"cuisine" nullable:"true" doc:"What is cooked, in OpenStreetMap's words (pizza, italian, regional); null when not stated. An open vocabulary."`
+	SharedFacts
+}
+
+// StatedHours are the opening hours a place states.
+type StatedHours struct {
+	OpeningState string        `json:"openingState" enum:"open,closed,unknown" doc:"Whether the place is open now by its stated hours, the public holidays of its Land included: unknown when none are stated, when they do not say what holds today, or when they cannot be read."`
+	OpenUntil    *time.Time    `json:"openUntil" nullable:"true" doc:"When an open place closes; null when it is not open, never closes, or the hours do not say."`
+	OpensAt      *time.Time    `json:"opensAt" nullable:"true" doc:"When a closed place opens next; null when it is not closed or the hours do not say."`
+	OpeningHours *OpeningHours `json:"openingHours" doc:"The stated opening hours; null when none are."`
+}
+
 // sharedFacts states the facts of a place of any kind.
 func sharedFacts(f placefacts.Facts) SharedFacts {
 	out := SharedFacts{Website: f.Website, Phone: f.Phone, Wheelchair: f.Wheelchair, MoreFacts: f.More, FactsStatedOn: day(f.StatedOn)}
@@ -35,6 +61,22 @@ func sharedFacts(f placefacts.Facts) SharedFacts {
 		out.MaxHeight = &PlaceHeight{Centimetres: h.Centimetres, Unlimited: h.Unlimited}
 	}
 	return out
+}
+
+// statedFacts states the facts of the place id at the instant of the answer.
+func statedFacts(ctx context.Context, id string, f placefacts.Facts, at time.Time) StatedFacts {
+	return StatedFacts{StatedHours: statedHours(ctx, id, f.Hours, at), Fee: parkingFee(f.Fee), MaxStay: parkingMaxStay(f.MaxStay),
+		CapacityTotal: f.Spaces, CapacityDisabled: f.SpacesDisabled, Cuisine: f.Cuisine, SharedFacts: sharedFacts(f)}
+}
+
+// statedHours states the hours of the place id at the instant of the answer.
+func statedHours(ctx context.Context, id string, h *openinghours.Hours, at time.Time) StatedHours {
+	if h == nil {
+		return StatedHours{OpeningState: openinghours.Unknown}
+	}
+	s := h.StatusAt(at)
+	noteOpening(ctx, id, s)
+	return StatedHours{OpeningState: s.State, OpenUntil: utc(s.Until), OpensAt: utc(s.OpensAt), OpeningHours: openingHours(*h, at)}
 }
 
 func parkingFee(f *placefacts.Fee) *ParkingFee {

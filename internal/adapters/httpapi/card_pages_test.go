@@ -80,7 +80,7 @@ func cardRig(t *testing.T, n int, version string, versions *fakeVersions) (http.
 	f.mcharging = features.MotorwayChargingAnswer{Road: "A3"}
 	f.mwPlaces = features.PlacesAlongAnswer{Road: "A3"}
 	for i := range n {
-		f.carParks.CarParks = append(f.carParks.CarParks, roads.PlacedCarPark{JunctionCarPark: roads.JunctionCarPark{ID: fmt.Sprintf("node/%d", i), Name: "P", At: geo.Point{Lat: 50, Lon: 7}}})
+		f.carParks.CarParks = append(f.carParks.CarParks, roads.PlacedCarPark{JunctionCarPark: roads.JunctionCarPark{ID: fmt.Sprintf("node/%d", i), Name: sp("P"), At: geo.Point{Lat: 50, Lon: 7}}})
 		f.mwCrossings.Crossings = append(f.mwCrossings.Crossings, roads.Crossing{Junction: roads.Junction{ID: fmt.Sprintf("58:1:%d", i), Kind: "interchange"}})
 		f.mwPlaces.Places = append(f.mwPlaces.Places, roads.AlongPlace{Place: places.Place{ID: fmt.Sprint(i), Name: "Ort", Kind: "municipality"}, Exit: roads.Junction{ID: "58:1:1", Kind: "junction"}})
 		f.mcharging.Sites = append(f.mcharging.Sites, features.MotorwayChargingSite{Judged: energy.Judged{Record: energy.PlaceRecord{Source: "src-alpha-energy", SiteID: fmt.Sprintf("s%d", i), Location: geo.Point{Lat: 52, Lon: 7}}}})

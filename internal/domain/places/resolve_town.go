@@ -538,7 +538,7 @@ func (rv *resolver) withLandmarks(query string, j *judged) (*Resolution, error) 
 		if twice > 1 {
 			label = label[:len(label)-1] + ", " + coordinateWord(h.Lat, h.Lon) + ")"
 		}
-		options = append(options, Option{Label: label, Kind: "poi", Lat: h.Lat, Lon: h.Lon, SourceID: "osm"})
+		options = append(options, Option{Label: label, Kind: "poi", Lat: h.Lat, Lon: h.Lon, SourceID: "osm", PoiKey: h.Key()})
 	}
 	for i, c := range settlements {
 		label := labelsOr(labels, i, c)

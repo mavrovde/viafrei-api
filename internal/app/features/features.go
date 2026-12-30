@@ -100,6 +100,12 @@ type Parking interface {
 	// CarParksAlong reads the junctions of road and, at each, OpenStreetMap's
 	// car parks of the families given (roads.CarParksAlong).
 	CarParksAlong(ctx context.Context, road string, families []string) (roads.CarParksAlong, error)
+	// NearStreets returns the street nearest each point, within
+	// parking.NearStreetM, by the addresses of the families; nil for none.
+	NearStreets(ctx context.Context, at []geo.Point, families []string) ([]*string, error)
+	// CarParkDetails returns what OpenStreetMap's car parks with the keys state
+	// of themselves, and the street nearest each point as NearStreets.
+	CarParkDetails(ctx context.Context, keys []int64, at []geo.Point, families []string) (parking.Details, error)
 }
 
 // Places is the port to the places store.
@@ -1223,6 +1229,18 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 		// A car park OpenStreetMap maps where a listed site lies, of the
 		// list or of a share-alike block, is that site.
 		folded := parking.FoldOSM(read.CarParks, append(slices.Clone(sites), shared...))
+		wanted := parking.StreetsWanted(folded, q.CarParksFrom, q.Limit)
+		var near []*string
+		if len(wanted) > 0 {
+			at := make([]geo.Point, len(wanted))
+			for i, n := range wanted {
+				at[i] = folded[n].At
+			}
+			if near, err = s.repos.Parking.NearStreets(ctx, at, aq.OSMFamilies); err != nil {
+				return nil, nil, err
+			}
+		}
+		folded = parking.OfStreets(folded, wanted, near)
 		out.OSMCarParks, out.OSMPage = parking.PageOSM(folded, read.CarParks, q.CarParksFrom, q.Limit)
 		if len(out.OSMCarParks) > 0 {
 			fams = append(fams, parking.OSMFamily)

@@ -68,7 +68,7 @@ func TestNearbyAnswer(t *testing.T) {
 	}
 	// OpenStreetMap's stations without a price come beside the fuel, as
 	// listFuelOptions states them (#241).
-	for _, want := range []string{`"id":"fu:1"`, `"osmFuel":[{"name":"Tank Ost","brand":null,`, `"distanceM":1300,"sourceFamily":"src-alpha-places"}]`, `"id":"j:1"`, `"need":"food"`, `"radiusM":3000`, `"total":12`, `"kind":"amenity=cafe"`, `"part":"needs"`, `"stations":[`} {
+	for _, want := range []string{`"id":"fu:1"`, `"osmFuel":[{"name":"Tank Ost","brand":null,`, `"distanceM":1300,"sourceFamily":"src-alpha-places"`, `"id":"j:1"`, `"need":"food"`, `"radiusM":3000`, `"total":12`, `"kind":"amenity=cafe"`, `"part":"needs"`, `"stations":[`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}

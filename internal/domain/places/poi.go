@@ -5,6 +5,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 // PoiCategories are the OpenStreetMap families a place of interest is
@@ -37,6 +38,11 @@ type Poi struct {
 	// Rule is who may park there and with what, for a car park; nil for a
 	// place of any other kind.
 	Rule *parking.Rule
+	// NearStreet, for a car park without a name, is its own street or one of
+	// the nearest to it; nil when none is known.
+	NearStreet *string
+	// Facts are what it states of itself.
+	Facts placefacts.Facts
 }
 
 // PoiQuery asks for the places of interest whose name or brand holds Name:

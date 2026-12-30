@@ -19,6 +19,8 @@ type resolveFake struct {
 	readErr error
 	gotFams []string
 	kreise  map[string]string
+	hits    []places.PoiHit
+	pois    *poiFake
 }
 
 func (f *resolveFake) PostcodeOf(context.Context, string) (*places.Postcode, error) { return nil, nil }
@@ -57,7 +59,7 @@ func (f *resolveFake) LCLNear(_ context.Context, lons, _ []float64) ([][]places.
 }
 
 func (f *resolveFake) PoiRows(context.Context, places.PoiRead) ([]places.PoiHit, error) {
-	return nil, nil
+	return f.hits, nil
 }
 
 func (f *resolveFake) PlaceWords(context.Context, []string) ([]string, bool, error) {
@@ -81,7 +83,7 @@ func resolveService(f *resolveFake) *features.Service {
 	if f.reg == nil {
 		f.reg = append(registerOf("places"), access.Terms{Family: "t1", Domain: "transit", UseClasses: all, Version: "v1"})
 	}
-	return features.New(features.Repositories{Register: f, Resolver: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	return features.New(features.Repositories{Register: f, Resolver: f, Pois: f.pois}, features.Settings{Language: "en"}, func() time.Time { return now })
 }
 
 func town(source string) []places.GazetteerRow {
@@ -149,5 +151,23 @@ func TestResolvePlaceCreditsItsSuggestionsAndTheKreis(t *testing.T) {
 	a, err = resolveService(f).ResolvePlace(context.Background(), key("commercial", []access.Scope{"places"}, "f1", places.KreisFamily), "Lindau")
 	if err != nil || a.Resolution.Kreis == nil || !slices.Contains(names(a.Meta.Families), places.KreisFamily) {
 		t.Fatalf("the Kreis's credit: %+v %v", a, err)
+	}
+}
+
+// A place of interest an answer names is read by its key and credited; what it
+// states rides along, and a failed read fails.
+func TestAResolvedPlaceOfInterestIsReadWhole(t *testing.T) {
+	k := key("commercial", []access.Scope{"places"}, "f1", "osm")
+	hit := places.PoiHit{ID: "7", Name: "Turmhaus Mitte", Category: "amenity", CategoryValue: "parking", Lat: 50, Lon: 9, Tier: 9, Score: 1}
+	f := &resolveFake{hits: []places.PoiHit{hit}, pois: &poiFake{byKey: map[int64]places.Poi{7: {Key: 7, Family: "f1"}}}}
+	f.fake = &fake{reg: registerOf("places")}
+	f.reg = append(f.reg, access.Terms{Family: "osm", Domain: "places", UseClasses: all, Version: "v1"})
+	a, err := resolveService(f).ResolvePlace(context.Background(), k, "Turmhaus Mitte")
+	if err != nil || a.Pois[7].Family != "f1" || !slices.Contains(names(a.Meta.Families), "f1") {
+		t.Fatalf("answer %+v %v", a, err)
+	}
+	f.pois.err = errStore
+	if _, err = resolveService(f).ResolvePlace(context.Background(), k, "Turmhaus Mitte"); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
 	}
 }

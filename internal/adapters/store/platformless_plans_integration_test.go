@@ -162,9 +162,16 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		}
 		out := make([][]any, len(keys))
 		for i, k := range keys {
-			out[i] = []any{k, fams}
+			out[i] = []any{[]int64{k}, fams}
 		}
 		return out
+	},
+	// The planted places and a key of none; a point near a planted address and
+	// one near none.
+	"api_place_facts": casesOf(`select array_agg(p.id) from public.osm_pois p union all select '{0}'::int8[]`),
+	"api_near_streets": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		return [][]any{{[]float64{factsAt.Lon, 0}, []float64{factsAt.Lat, 0}, fams}, {[]float64{0}, []float64{0}, fams}}
 	},
 	"api_postcode_town": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		fams := platformlessFamilyList(t, ctx, c)
@@ -866,6 +873,9 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_road_page":            platformlessCopy(roadPageSeed()...),
 	"api_motorway_car_parks":   platformlessCopy(carParksSeed...),
 	"api_parking_osm_near":     platformlessCopy(carParksSeed...),
+	// The places TestEveryReadOfAPlaceReadsItsFacts plants.
+	"api_place_facts":  platformlessCopy(factsSeed...),
+	"api_near_streets": platformlessCopy(factsSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),
 	"api_speed_osm_along":       platformlessCopy(speedAlongSeed...),

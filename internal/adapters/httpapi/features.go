@@ -86,6 +86,7 @@ type Features interface {
 	SpeedCameras(ctx context.Context, key access.Record, q roads.SpeedQuery) (features.SpeedAnswer, error)
 	SpeedAlong(ctx context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error)
 	CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error)
+	CarParkPage(ctx context.Context, page []roads.PlacedCarPark) ([]roads.PlacedCarPark, error)
 	MotorwayCharging(ctx context.Context, key access.Record, road string, f energy.HeldFilter) (features.MotorwayChargingAnswer, error)
 	MotorwayFuel(ctx context.Context, key access.Record, road string, q *roads.StretchQuery, window time.Duration) (features.MotorwayFuelAnswer, error)
 	RoadSituations(ctx context.Context, key access.Record, p refs.RoadPage, limit int) (features.RoadSituationsAnswer, error)
@@ -213,6 +214,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"ParkingSite", "occupancy"},
 	{"ParkingListing", "occupancy"},
 	{"ParkingSite", "address"}, {"ParkingListing", "address"},
+	{"ResolvePlaceEnvelope", "data"}, {"ResolvedPlace", "poi"}, {"SuggestedPlace", "poi"},
 	{"ParkingMeta", "around"},
 	{"TrainBoardData", "capped"},
 	{"TrainBoardData", "interchange"},
@@ -1456,7 +1458,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		meta.Query = ParkingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, ParkingFilterQuery: parkingFilterQuery(q)}
-		meta.Around = parkingAround(ctx, a.Around, a.Families, answerLanguage(ctx))
+		meta.Around = parkingAround(ctx, a.Around, a.Families, answerLanguage(ctx), a.At)
 		s.noteForecast(ctx, a.Around, a.At, &meta.DataMeta)
 		if bays != nil {
 			if meta.Around == nil {

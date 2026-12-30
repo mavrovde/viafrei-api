@@ -40,6 +40,10 @@ var register = []access.Terms{
 var errStore = errors.New("store down")
 
 type fake struct {
+	streets    []*string
+	streetsErr error
+	gotStreets []geo.Point
+	gotKeys    []int64
 	// mu guards the recordings: an answer's parts read on goroutines of their own (the station page's, LCP 3)
 	mu                                   sync.Mutex
 	agsGemeinde                          places.AgsGemeinde
@@ -341,6 +345,16 @@ func (f *fake) CarParksAlong(_ context.Context, road string, fams []string) (roa
 func (f *fake) ParkingForecast(_ context.Context, ids []string, dayType string, fams []string, at time.Time) ([]parking.ForecastRow, error) {
 	f.gotForecast = append(slices.Clone(ids), dayType, strings.Join(fams, "+"), at.Format(time.RFC3339))
 	return f.forecast, f.forecastErr
+}
+
+func (f *fake) NearStreets(_ context.Context, at []geo.Point, _ []string) ([]*string, error) {
+	f.gotStreets = at
+	return f.streets, f.streetsErr
+}
+
+func (f *fake) CarParkDetails(_ context.Context, keys []int64, at []geo.Point, _ []string) (parking.Details, error) {
+	f.gotKeys, f.gotStreets = keys, at
+	return parking.Details{Streets: f.streets}, f.streetsErr
 }
 
 func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.AroundRead, error) {

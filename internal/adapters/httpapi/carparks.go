@@ -12,7 +12,8 @@ import (
 // MotorwayCarPark is an OpenStreetMap car park at a junction of a motorway.
 type MotorwayCarPark struct {
 	ID          string            `json:"id" doc:"OpenStreetMap's element (node/123, way/456)."`
-	Name        string            `json:"name"`
+	Name        *string           `json:"name" nullable:"true" doc:"Null for a car park without a name: nearStreet then says where it is."`
+	NearStreet  *string           `json:"nearStreet" nullable:"true" doc:"For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known."`
 	Street      *string           `json:"street" nullable:"true"`
 	HouseNumber *string           `json:"houseNumber" nullable:"true"`
 	Location    Position          `json:"location"`
@@ -20,12 +21,13 @@ type MotorwayCarPark struct {
 	ExtractDate *string           `json:"extractDate" nullable:"true" doc:"The date of the OpenStreetMap extract the car park was read from."`
 	Junction    *MotorwayJunction `json:"junction" doc:"The junction it is listed at; null when the key may not read the junctions' register."`
 	CarParkRule
+	StatedFacts
 }
 
 // MotorwayCarParksData is the data of listMotorwayCarParks.
 type MotorwayCarParksData struct {
 	Road      string            `json:"road" doc:"The motorway, as the register names it."`
-	CarParks  []MotorwayCarPark `json:"carParks" doc:"By the road's junction order; at a junction those a visitor's car may use first (public, visitors, customers, not stated), then the others, each part nearest first."`
+	CarParks  []MotorwayCarPark `json:"carParks" doc:"By the road's junction order; at a junction those a visitor's car may use first (public, visitors, customers, not stated), then the others, in each part unnamed spaces along a street last, then nearest first. The unnamed spaces along one street of a junction under one rule are one entry of a page, so a page may hold fewer than its limit."`
 	NotListed int               `json:"notListed" doc:"How many car parks within 1 km of the junctions are left out by the bound per junction (parking.motorway_per_junction)."`
 }
 
@@ -59,10 +61,15 @@ func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, err
 		}
-		out := make([]MotorwayCarPark, to-from)
-		for i, c := range a.CarParks[from:to] {
-			out[i] = MotorwayCarPark{ID: c.ID, Name: c.Name, Street: c.Street, HouseNumber: c.HouseNumber,
-				Location: position(c.At), DistanceM: c.Metres, ExtractDate: c.ExtractDate, CarParkRule: carParkRule(c.Rule)}
+		listed, err := s.features.CarParkPage(ctx, a.CarParks[from:to])
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		out := make([]MotorwayCarPark, len(listed))
+		for i, c := range listed {
+			out[i] = MotorwayCarPark{ID: c.ID, Name: c.Name, NearStreet: c.NearStreet, Street: c.Street, HouseNumber: c.HouseNumber,
+				Location: position(c.At), DistanceM: c.Metres, ExtractDate: c.ExtractDate, CarParkRule: carParkRule(c.Rule),
+				StatedFacts: statedFacts(ctx, c.ID, c.Facts, a.Meta.At)}
 			if a.Junctions {
 				j := motorwayJunction(c.Exit)
 				out[i].Junction = &j

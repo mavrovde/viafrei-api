@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 // Needs are the everyday needs of the platform's place cards, each answered
@@ -55,6 +56,11 @@ type NeedPlace struct {
 	Location    geo.Point
 	DistanceM   int
 	Family      string
+	// Key is the place's key, Facts what it states of itself.
+	Key   int64
+	Facts placefacts.Facts
+	// Brand and Operator are the place's own.
+	Brand, Operator *string
 }
 
 // NeedFound is what a need's read found: its nearest places within

@@ -378,3 +378,20 @@ func TestAThingIsWhatWasAskedByItsNameOrItsKind(t *testing.T) {
 		t.Error("a brand is a name")
 	}
 }
+
+// An answer names the places of interest it gives by their keys: the point and
+// the suggestions; a town, and an id that is no key, have none.
+func TestPoiKeysOfAnAnswer(t *testing.T) {
+	r := poiAnswer(PoiHit{ID: "7", Name: "Mitte"}, "Mitte")
+	r.Suggestions = append(r.suggested("de"), Option{Label: "Lindau"}, Option{Label: "Nord", PoiKey: 9})
+	if got := r.PoiKeys(); !slices.Equal(got, []int64{7, 7, 9}) {
+		t.Errorf("keys %v", got)
+	}
+	r.Kind = ResolvedNone
+	if got := r.PoiKeys(); !slices.Equal(got, []int64{7, 9}) {
+		t.Errorf("keys of suggestions %v", got)
+	}
+	if k := (PoiHit{ID: "node/1"}).Key(); k != 0 {
+		t.Errorf("no key: %d", k)
+	}
+}

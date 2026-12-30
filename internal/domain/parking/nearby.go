@@ -10,6 +10,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
@@ -43,6 +44,12 @@ const (
 	// OSMSameSiteM: two OpenStreetMap car parks of one name this near are
 	// one car park.
 	OSMSameSiteM = 150
+	// OSMSameStreetM: spaces along the kerb of streets of one name this near
+	// are those of one street; farther off lies another town's.
+	OSMSameStreetM = 1000
+	// NearStreetM is how far from a car park without a name the street that
+	// says where it is may lie.
+	NearStreetM = 100
 )
 
 // NearbyAmenities are the amenities read near a site, in the platform's
@@ -145,6 +152,13 @@ type OSMCarPark struct {
 	DistanceM   float64
 	// Rule is who may park there.
 	Rule Rule
+	// StreetSide is whether it is spaces along a street without a name of
+	// their own; NearStreet, for a car park without a name, is its own street
+	// or one of the nearest to it, nil when none is known.
+	StreetSide bool
+	NearStreet *string
+	// Facts are what it states of itself.
+	Facts placefacts.Facts
 	// InRadius is how many car parks OpenStreetMap maps in the radius asked.
 	InRadius int
 }
@@ -189,6 +203,79 @@ func FoldOSM(rows []OSMCarPark, held []Site) []OSMCarPark {
 		out = append(out, r)
 	}
 	return out
+}
+
+// KerbKinds are how a car park is built (its fact "parking") that is spaces
+// along a street.
+var KerbKinds = []string{"street_side", "lane", "on_kerb", "half_on_kerb", "shoulder"}
+
+// OfPlace is what a place states of itself, and who may park there; no rule for
+// a place that is no car park.
+type OfPlace struct {
+	Facts placefacts.Facts
+	Rule  *Rule
+}
+
+// Details are what a page of car parks is told further: what each states, by
+// its key, and the street nearest each point asked (nil for none).
+type Details struct {
+	Stated  map[int64]OfPlace
+	Streets []*string
+}
+
+// Unnamed is whether nothing names a place.
+func Unnamed(name *string) bool { return name == nil || strings.TrimSpace(*name) == "" }
+
+// StreetsWanted are the numbers of the car parks of a folded list whose street
+// is to be looked up before the page of limit from offset on is cut: those
+// without a name or a street that the page may hold, and, where it reaches the
+// spaces along streets, all of these, for they are joined by their street.
+func StreetsWanted(folded []OSMCarPark, offset, limit int) []int {
+	to := min(offset+limit, len(folded))
+	kerbs := 0
+	if slices.ContainsFunc(folded[:to], func(r OSMCarPark) bool { return r.StreetSide }) {
+		for _, r := range folded {
+			if r.StreetSide {
+				kerbs++
+			}
+		}
+	}
+	var out []int
+	for i, r := range folded {
+		if Unnamed(r.Name) && r.Street == nil && (r.StreetSide && kerbs > 0 || !r.StreetSide && i >= offset && i < to+kerbs) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// OfStreets sets the street of each car park without a name, its own or the one
+// looked up (near, by the numbers wanted), and joins the spaces along one street
+// under one rule into one entry, the first of them.
+func OfStreets(folded []OSMCarPark, wanted []int, near []*string) []OSMCarPark {
+	for i, r := range folded {
+		if Unnamed(r.Name) {
+			folded[i].NearStreet = r.Street
+		}
+	}
+	for i, n := range wanted {
+		folded[n].NearStreet = near[i]
+	}
+	out := []OSMCarPark{}
+	for _, r := range folded {
+		if !slices.ContainsFunc(out, func(k OSMCarPark) bool {
+			return k.StreetSide && r.StreetSide && SameKerb(k.NearStreet, k.At, k.Rule, r.NearStreet, r.At, r.Rule)
+		}) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// SameKerb is whether two groups of spaces along a street are those of one
+// street under one rule.
+func SameKerb(as *string, a geo.Point, ar Rule, bs *string, b geo.Point, br Rule) bool {
+	return as != nil && bs != nil && nameKey(*as) == nameKey(*bs) && ar.Same(br) && metresBetween(a, b) <= OSMSameStreetM
 }
 
 // OSMPage is the page of OpenStreetMap's car parks an answer lists.

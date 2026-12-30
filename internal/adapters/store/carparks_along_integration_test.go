@@ -48,7 +48,7 @@ func TestCarParksAlongReadsTheNearestAtEachJunction(t *testing.T) {
 	}
 	var read []string
 	for _, c := range got.CarParks {
-		read = append(read, got.Exits[c.Junction].Name+"|"+c.ID+"|"+c.Name+"|"+strings.Join(c.Rule.Who, ",")+"|"+strconv.Itoa(c.AtJunction))
+		read = append(read, got.Exits[c.Junction].Name+"|"+c.ID+"|"+*c.Name+"|"+strings.Join(c.Rule.Who, ",")+"|"+strconv.Itoa(c.AtJunction))
 	}
 	want := []string{"Nordkreuz|node/9506|Hof|customers,private|6", "Nordkreuz|way/9501|Parkplatz Nord||6", "Nordkreuz|node/9502|Rasthof Linde|public|6",
 		"Nordkreuz|node/9503|Wiese||6", "Nordkreuz|node/9504|Vierter||6", "Nordkreuz|node/9505|Anwohnerparkplatz|residents|6", "Südende|node/9511|Linde Süd||1"}

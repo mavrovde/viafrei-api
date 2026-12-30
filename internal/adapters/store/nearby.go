@@ -83,7 +83,7 @@ with k as materialized (
   order by p.geom <-> `+atPosition+` limit (select $5::int8)),
 shown as materialized (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
-         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id,
+         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id, p.id key, p.brand, p.operator,
          p.geom <-> `+atPosition+` knn
   from osm_pois p
   where `+where+`
@@ -104,7 +104,7 @@ t as materialized (
   where `+where+`
     and st_dwithin(p.geom, `+atPosition+`, r.m + 1)
     and round(st_distance(p.geom, `+atPosition+`))::int <= r.m)
-select s.id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_id, r.m, t.n, t.f
+select s.id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_id, r.m, t.n, t.f, s.key, s.brand, s.operator
 from shown s, r, t
 order by s.knn, s.id`, "float8", "float8", "float8", "text[]", "int8")
 }
@@ -185,6 +185,7 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 		out := map[string]places.NeedFound{}
 		var needs []string
 		var calls []call
+		var keys []int64
 		for _, n := range q.Needs {
 			st, ok := needPlaces[n]
 			if !ok {
@@ -194,14 +195,15 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 			}
 			needs, calls = append(needs, n), append(calls, call{st, []any{q.At.Lon, q.At.Lat, places.NeedMaxM, families, places.NeedRows}})
 		}
-		err := runAll(ctx, tx, calls, true, func(i int, rows pgx.Rows) (err error) {
+		err := runAll(ctx, tx, calls, false, func(i int, rows pgx.Rows) (err error) {
 			// Every row carries the need's count; no row is no place within
 			// the widest radius, so none counted.
 			f := places.NeedFound{}
 			f.Places, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.NeedPlace, error) {
 				var p places.NeedPlace
 				err := r.Scan(&p.ID, &p.Name, &p.Kind, &p.Street, &p.HouseNumber, &p.Location.Lat, &p.Location.Lon, &p.DistanceM, &p.Family,
-					&f.CountedM, &f.Total, &f.Counted)
+					&f.CountedM, &f.Total, &f.Counted, &p.Key, &p.Brand, &p.Operator)
+				keys = append(keys, p.Key)
 				return p, err
 			})
 			out[needs[i]] = f
@@ -210,7 +212,13 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 		if err != nil {
 			return nil, err
 		}
-		return out, nil
+		stated, err := factsOfPlaces(ctx, tx, keys)
+		for _, f := range out {
+			for i, p := range f.Places {
+				f.Places[i].Facts = stated[p.Key].Facts
+			}
+		}
+		return out, err
 	})
 }
 

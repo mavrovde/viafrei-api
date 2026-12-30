@@ -236,6 +236,10 @@ func (laterFeatures) ResolvePlace(context.Context, access.Record, string) (featu
 	return features.ResolveAnswer{}, nil
 }
 
+func (laterFeatures) CarParkPage(_ context.Context, page []roads.PlacedCarPark) ([]roads.PlacedCarPark, error) {
+	return page, nil
+}
+
 func (laterFeatures) CarParksAlong(context.Context, access.Record, string) (features.CarParksAlongAnswer, error) {
 	return features.CarParksAlongAnswer{}, nil
 }

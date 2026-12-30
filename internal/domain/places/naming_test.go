@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"golang.org/x/text/language"
@@ -22,7 +23,14 @@ type gazetteerReads struct {
 	rows []GazetteerRow
 }
 
+// triplesOf keeps the letter triples of a name: a test asks the same rows
+// thousands of times.
+var triplesOf sync.Map
+
 func triples(s string) map[string]bool {
+	if held, ok := triplesOf.Load(s); ok {
+		return held.(map[string]bool)
+	}
 	out := map[string]bool{}
 	for _, w := range strings.Fields(s) {
 		r := []rune("  " + w + " ")
@@ -30,6 +38,7 @@ func triples(s string) map[string]bool {
 			out[string(r[i:i+3])] = true
 		}
 	}
+	triplesOf.Store(s, out)
 	return out
 }
 

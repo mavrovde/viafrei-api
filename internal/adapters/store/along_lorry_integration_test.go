@@ -157,10 +157,14 @@ func TestPlaceLorryReadsEachNetworkAroundThePoint(t *testing.T) {
 }
 
 // manyRuns are a ledger as production has it: a few runs of each lorry source
-// among very many of the others, and its statistics.
+// among very many of the others, and its statistics. They are planted without
+// the trigger that bumps a feed's version for each run: it took ten seconds for
+// them, and no plan asked about here reads the versions.
 var manyRuns = []string{
+	`alter table public.feed_runs disable trigger feed_versions_bump_insert`,
 	`insert into public.feed_runs (feed_key, started_at, finished_at, status)
 	 select 'busy_' || f, t, t, 'ok' from generate_series(1, 20) f, (select now() - make_interval(mins => m) t from generate_series(1, 1000) m) r`,
+	`alter table public.feed_runs enable trigger feed_versions_bump_insert`,
 	`analyze public.feed_runs`, //nolint:misspell // the SQL keyword
 }
 

@@ -174,7 +174,7 @@ func derive(ctx context.Context) error {
 		}
 	}
 	for _, tb := range stamped {
-		if _, err := conn.Exec(ctx, "update public."+tb+" set last_seen_at = updated_at"); err != nil { //nolint:misspell // the SQL keyword
+		if _, err := conn.Exec(ctx, "update public."+tb+" set last_seen_at = updated_at"); err != nil {
 			return fmt.Errorf("the reading times of %s: %w", tb, err)
 		}
 	}

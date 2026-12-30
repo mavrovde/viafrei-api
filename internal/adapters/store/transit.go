@@ -2004,7 +2004,12 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 		stopOf := transit.CallStops(stops, near, float64(q.RadiusM))
 		args := []any{roots, ords, q.From, q.From.Add(q.Window), families}
 		var calls [][]transit.Departure
-		whole := wholeBoards(q, families)
+		// The first calls of a mode are not the first ones, and where the
+		// Trip Updates may not be told, whose figures are nearly every call's,
+		// the read of the first ones would be refused and paid for besides. A
+		// source of one region's figures is judged by the calls read:
+		// elsewhere the first ones do.
+		whole := len(q.Modes) > 0 || q.NoTripUpdates
 		if !whole {
 			calls, whole, err = readBoards(ctx, tx, stopBoardsNext, append(slices.Clone(args), q.PerStop), len(stops), stopOf)
 		}
@@ -2017,16 +2022,6 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 		}
 		return out, err
 	})
-}
-
-// wholeBoards tells that a question reads every call of its boards at once
-// (stopBoardsCalls): one that names modes, whose first calls are not the
-// first ones, and one of a key that may not read the Trip Updates, whose
-// figures are nearly every call's, so that a read of the first calls alone
-// (stopBoardsNext) would be refused and paid for besides. A source of one
-// region's figures is not asked for: elsewhere the first calls do.
-func wholeBoards(q transit.StopBoardsQuery, families []string) bool {
-	return len(q.Modes) > 0 || !slices.Contains(families, transit.TripUpdatesFamily)
 }
 
 // readBoards reads the calls of n listed stops by st (stopBoardsCalls or

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -785,5 +786,26 @@ func TestTheFirstDeparturesAreTheWholeBoards(t *testing.T) {
 	}
 	if departures < 20 {
 		t.Errorf("only %d departures compared", departures)
+	}
+	// Which statement read them: the one of the first departures, unless the
+	// question or the key's sources rule it out.
+	for _, c := range []struct {
+		q    transit.StopBoardsQuery
+		want string
+	}{
+		{transit.StopBoardsQuery{}, "api_stop_boards_next"},
+		{transit.StopBoardsQuery{Modes: transit.Modes}, "api_stop_boards_calls"},
+		{transit.StopBoardsQuery{NoTripUpdates: true}, "api_stop_boards_calls"},
+	} {
+		c.q.At, c.q.RadiusM, c.q.Limit, c.q.PerStop, c.q.From, c.q.Window = at, 5000, 20, 4, from, 6*time.Hour
+		// Held to the end of the read's time, the statement is the one cut.
+		ctx, cancel := context.WithTimeout(admission.WithTally(bounded(t)), time.Second)
+		release := store.OutlastAt(c.want)
+		_, err := st.StopBoards(ctx, c.q, fams)
+		release()
+		cancel()
+		if cut := admission.TallyOf(ctx).Cut(); cut != c.want {
+			t.Errorf("modes %v, no Trip Updates %v: %q is cut, want %q (%v)", c.q.Modes, c.q.NoTripUpdates, cut, c.want, err)
+		}
 	}
 }

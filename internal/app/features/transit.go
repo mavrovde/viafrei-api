@@ -294,10 +294,12 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	permitted, partial, err := gate.Answer(boardFamilies(reg))
+	answering := boardFamilies(reg)
+	permitted, partial, err := gate.Answer(answering)
 	if err != nil {
 		return StopBoards{}, err
 	}
+	q.NoTripUpdates = slices.Contains(answering, transit.TripUpdatesFamily) && !slices.Contains(permitted, transit.TripUpdatesFamily)
 	bs, err := s.repos.Transit.StopBoards(ctx, q, permitted)
 	if err != nil {
 		return StopBoards{}, err

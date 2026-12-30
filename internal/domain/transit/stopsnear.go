@@ -76,6 +76,9 @@ type StopBoardsQuery struct {
 	Key string
 	// Survey asks each stop's step-free survey (StopBoard.Survey).
 	Survey bool
+	// NoTripUpdates tells that the key may not read the Trip Updates' family
+	// (TripUpdatesFamily), so a departure with its figure is left out.
+	NoTripUpdates bool
 }
 
 // union is a with each of b it does not hold appended, a not changed.

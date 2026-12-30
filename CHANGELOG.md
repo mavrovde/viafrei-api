@@ -10,6 +10,23 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.38.0](https://github.com/mavrovde/viafrei-api/compare/v2.37.0...v2.38.0) (2026-12-30)
+
+
+### Added
+
+* **catalogue:** listCatalogue lists the large or fast charging sites alone (min_kw, min_points) and states chargingSites and fuelStations of each place ([dfdcb0a](https://github.com/mavrovde/viafrei-api/commit/dfdcb0aa02c4baf44e15e0fe072eb5c7163eb199))
+* **charging:** listChargingOptions orders by price within one power class (sort=price with power_class) or by power, gives pages (cursor) and states the whole town or circle in meta.area; ranking.reason says why a price is shown and not compared; the order by price is refused (403) for a key of commercial use ([dfdcb0a](https://github.com/mavrovde/viafrei-api/commit/dfdcb0aa02c4baf44e15e0fe072eb5c7163eb199))
+* **energy:** listChargingOptions and listFuelOptions answer a whole town by its official key (ags) in place of a position ([dfdcb0a](https://github.com/mavrovde/viafrei-api/commit/dfdcb0aa02c4baf44e15e0fe072eb5c7163eb199))
+* **motorways:** the charging sites of a motorway carry the slug of their page ([dfdcb0a](https://github.com/mavrovde/viafrei-api/commit/dfdcb0aa02c4baf44e15e0fe072eb5c7163eb199))
+* **sources:** creditPlacement says where a credit has to stand when the source's terms say so ([dfdcb0a](https://github.com/mavrovde/viafrei-api/commit/dfdcb0aa02c4baf44e15e0fe072eb5c7163eb199))
+
+
+### Fixed
+
+* **charging:** the town of a charging site is the one of exactly that name within 20 km, else the nearest whose name begins the same way ([dfdcb0a](https://github.com/mavrovde/viafrei-api/commit/dfdcb0aa02c4baf44e15e0fe072eb5c7163eb199))
+* **charging:** with group=place a price whose source does not say whether VAT is included has the basis not_stated (was net, or gross where a rate stood beside it); a rate written as a fraction (0.19) is read as 19 percent; the lowest price of a place is taken among its gross prices, else its net ones, else those not stated ([dfdcb0a](https://github.com/mavrovde/viafrei-api/commit/dfdcb0aa02c4baf44e15e0fe072eb5c7163eb199))
+
 ## [2.37.0](https://github.com/mavrovde/viafrei-api/compare/v2.36.0...v2.37.0) (2026-12-30)
 
 

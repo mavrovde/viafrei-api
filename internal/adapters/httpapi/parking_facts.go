@@ -29,11 +29,11 @@ type ParkingFacts struct {
 
 // ParkingFee is what parking costs.
 type ParkingFee struct {
-	Charged *bool   `json:"charged" nullable:"true" doc:"True when parking costs money, false when it is free, null when the published words do not say."`
+	Charged *bool   `json:"charged" nullable:"true" doc:"True when parking costs money, false when it is free, null when the published words do not say, or say both."`
 	Text    *string `json:"text" nullable:"true" doc:"The fee in the publisher's own words, mostly German; null when only its hours are published."`
 	Hours   *string `json:"hours" nullable:"true" doc:"The hours a fee is due in, as published; null when they are not stated."`
 	// Condition is additive.
-	Condition *string `json:"condition" nullable:"true" doc:"The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay < 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none."`
+	Condition *string `json:"condition" nullable:"true" doc:"The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay < 2 hours). charged is then null unless every part of the statement says the same. Null when there is none."`
 }
 
 // ParkingMaxStay is the longest stay allowed.

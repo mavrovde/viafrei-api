@@ -3,7 +3,6 @@ package parking
 import (
 	"cmp"
 	"encoding/json"
-	"regexp"
 	"strings"
 	"time"
 
@@ -65,9 +64,6 @@ func (w words) first(names ...string) *string {
 	return nil
 }
 
-// webAddress is what may stand as a site's web page.
-var webAddress = regexp.MustCompile(`^https?://\S+$`)
-
 // ReadFacts reads the stored facts of a site into f. shared are the columns
 // every table of places has, the home of each fact; opening holds the hours and,
 // of a source not yet moved, what those columns now hold: an old key is read only
@@ -89,18 +85,17 @@ func (f *Facts) ReadFacts(shared placefacts.Columns, opening, address []byte) {
 	switch {
 	case shared.Fee != nil:
 		f.Fee.Text = text
-		if c := f.Fee.Charged; c != nil && *c && f.Fee.Condition == nil {
+		if f.Fee.Condition == nil {
 			f.Fee.Hours = cmp.Or(f.Fee.Hours, hours)
 		}
+		f.Fee.Settled()
 	case text != nil || hours != nil:
 		f.Fee = &placefacts.Fee{Text: text, Hours: hours, Charged: placefacts.Charged(text, hours)}
 	}
 	if stay := w.first("max_stay"); f.MaxStay == nil && stay != nil {
 		f.MaxStay = placefacts.StayOf(*stay)
 	}
-	if link := w.first("url"); f.Website == nil && link != nil && webAddress.MatchString(*link) {
-		f.Website = link
-	}
+	f.Website = cmp.Or(f.Website, contact.Web(w.first("url")))
 	f.CapacityTotal, f.CapacityDisabled = cmp.Or(f.CapacityTotal, f.Spaces), cmp.Or(f.CapacityDisabled, f.SpacesDisabled)
 	f.Note = w.first("note")
 	a := wordsOf(address)

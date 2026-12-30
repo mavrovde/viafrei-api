@@ -81,8 +81,14 @@ func TestTheFeeInEveryForm(t *testing.T) {
 		{"yes @ Mo-Fr 08:00-18:00", "", "true - Mo-Fr 08:00-18:00 -"},
 		{"no @ (stay < 2 hours)", "", "- - - no @ (stay < 2 hours)"},
 		{"no @ (Mo-Fr 08:00-18:00)", "", "- - - no @ (Mo-Fr 08:00-18:00)"},
-		{"yes; no @ (stay < 30 min)", "", "true - - yes; no @ (stay < 30 min)"},
-		{"no; yes @ (Mo-Fr 08:00-18:00)", "", "false - - no; yes @ (Mo-Fr 08:00-18:00)"},
+		// a condition that says the opposite: neither yes nor no holds always
+		{"yes; no @ (stay < 30 min)", "", "- - - yes; no @ (stay < 30 min)"},
+		{"no; yes @ (Mo-Fr 08:00-18:00)", "", "- - - no; yes @ (Mo-Fr 08:00-18:00)"},
+		{"yes @ (Mo-Fr 08:00-18:00); no", "", "- - - yes @ (Mo-Fr 08:00-18:00); no"},
+		{"yes; yes @ (Mo-Fr 08:00-18:00)", "", "true - - yes; yes @ (Mo-Fr 08:00-18:00)"},
+		{"yes;no", "", "- - - yes;no"}, {"no;no", "", "false - - -"},
+		{"no", "2 € je Stunde", "- 2 € je Stunde - -"}, {"yes", "kostenlos", "- kostenlos - -"}, {"no", "frei", "false frei - -"},
+		{"no @ (Tel. 0171 5550100)", "", "none"}, {"no @ (Tel. 0171 5550100)", "1 €", "true 1 € - -"},
 		{"ticket", "1 €", "- 1 € - ticket"},
 		{"", "kostenlos", "false kostenlos - -"}, {"", "siehe Aushang", "- siehe Aushang - -"},
 		{"", "Info: wart@example.org", "none"},
@@ -183,6 +189,32 @@ func TestCommonKeepsWhatNoneContradicts(t *testing.T) {
 	for name, rows := range map[string][]placefacts.Facts{"two": {all, other}, "three": {all, other, all}, "none": nil} {
 		if got := placefacts.Common(rows); !reflect.DeepEqual(got, placefacts.Facts{}) {
 			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+// TestNoContactDetailLeavesByAnyFact: whatever a column holds, no mobile number
+// and no e-mail address leaves, and a web page is a page.
+func TestNoContactDetailLeavesByAnyFact(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	for _, bad := range []string{"+491715550100", "0171 5550100", "+49 171 5550100; +49 30 5550100", "wart@example.org", "mailto:wart@example.org", "https://example.org/wart@example.org",
+		"https://wa.me/491715550100", "Mo-Fr 08:00-18:00 \"0171 5550100\""} {
+		quoted, _ := json.Marshal(bad)
+		got := placefacts.Columns{OpeningHours: &bad, Phone: &bad, Website: &bad, Fee: &bad, PriceText: &bad,
+			Kind: []byte(`{"access_condition": ` + string(quoted) + `, "cuisine": ` + string(quoted) + `, "lit": "yes"}`)}.Read("", nil)
+		if want := (placefacts.Facts{More: map[string]any{"lit": "yes"}}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q leaves in %+v", bad, got)
+		}
+	}
+	for address, given := range map[string]bool{"https://example.org/a?b=1": true, "http://example.org": true, "tel:+49305550100": false, "www.example.org": false,
+		"javascript:alert(1)": false, "https://example.org/a b": false, "": false} {
+		if got := (placefacts.Columns{Website: &address}).Read("", nil).Website; (got != nil) != given {
+			t.Errorf("%q given %v", address, got != nil)
+		}
+	}
+	for _, number := range []string{"+49305550100", "+49 30 5550100; +49 30 5550200", "+43 1 5550100"} {
+		if got := (placefacts.Columns{Phone: &number}).Read("", nil).Phone; got == nil {
+			t.Errorf("%q is not given", number)
 		}
 	}
 }

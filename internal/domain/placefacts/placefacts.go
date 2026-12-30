@@ -30,7 +30,8 @@ type Columns struct {
 type Facts struct {
 	Hours *openinghours.Hours
 	// Phone and Website are given as stored: which may be, was decided before
-	// they were written.
+	// they were written. No mobile number and no e-mail address leaves in any
+	// text all the same (package contact).
 	Phone, Website *string
 	// Wheelchair is one of Wheelchairs.
 	Wheelchair *string
@@ -68,8 +69,8 @@ type Payment struct{ Accepted, Refused []string }
 
 // Fee is what the use of a place costs.
 type Fee struct {
-	// Charged is whether it costs money; nil when that is not said, or not
-	// said for every time.
+	// Charged is whether it costs money, whenever and for everybody; nil when
+	// that is not said, or when the statement says both.
 	Charged *bool
 	Text    *string
 	// Hours are the hours a fee is due in, as published; nil when not stated.
@@ -100,9 +101,9 @@ const none = "none"
 // Read reads the columns of a place in the Land of the two-digit key land (""
 // when not known), last read at readAt.
 func (c Columns) Read(land string, readAt *time.Time) Facts {
-	out := Facts{Phone: c.Phone, Website: c.Website, Payment: paymentOf(c.Payment), Fee: feeOf(c.Fee, c.PriceText), StatedOn: c.StatedOn}
-	if c.OpeningHours != nil && openinghours.Stated(*c.OpeningHours) {
-		out.Hours = &openinghours.Hours{Text: *c.OpeningHours, Land: land, AsOf: readAt}
+	out := Facts{Phone: contact.Text(c.Phone), Website: contact.Web(c.Website), Payment: paymentOf(c.Payment), Fee: feeOf(c.Fee, c.PriceText), StatedOn: c.StatedOn}
+	if hours := contact.Text(c.OpeningHours); hours != nil && openinghours.Stated(*hours) {
+		out.Hours = &openinghours.Hours{Text: *hours, Land: land, AsOf: readAt}
 	}
 	if c.Wheelchair != nil && slices.Contains(Wheelchairs, *c.Wheelchair) {
 		out.Wheelchair = c.Wheelchair
@@ -152,7 +153,7 @@ func (f *Facts) kind(raw []byte) {
 	if height != nil || anyHeight {
 		f.MaxHeight = &MaxHeight{Centimetres: height, Unlimited: height == nil}
 	}
-	if text, ok := take("cuisine").(string); ok {
+	if text, ok := take("cuisine").(string); ok && contact.Text(&text) != nil {
 		for word := range strings.SplitSeq(text, ";") {
 			if word = strings.TrimSpace(word); word != "" && !slices.Contains(f.Cuisine, word) {
 				f.Cuisine = append(f.Cuisine, word)
@@ -269,7 +270,7 @@ var feePart = regexp.MustCompile(`^\s*;?\s*(yes|no)(?:\s*@\s*(?:\(([^()]*)\)|([^
 // feeOf reads a fee and its price; nil when neither is stated. A price alone
 // says that the use costs money where its words do.
 func feeOf(fee, price *string) *Fee {
-	price = contact.Text(price)
+	price, fee = contact.Text(price), contact.Text(fee)
 	if fee == nil && price == nil {
 		return nil
 	}
@@ -277,27 +278,51 @@ func feeOf(fee, price *string) *Fee {
 		return &Fee{Text: price, Charged: Charged(price, nil)}
 	}
 	out := &Fee{Text: price}
-	conditions, last := 0, ""
+	// said are the statements by their form: plain, and under a condition
+	said, last := map[bool][]bool{}, ""
 	for rest := *fee; strings.TrimSpace(rest) != ""; {
 		m := feePart.FindStringSubmatch(rest)
 		if m == nil {
 			return &Fee{Text: price, Condition: fee}
 		}
 		rest = rest[len(m[0]):]
-		charged := m[1] == "yes"
 		if last = strings.TrimSpace(m[2] + m[3]); last == "" {
-			out.Charged = &charged
-			continue
-		}
-		conditions++
-		if out.Charged == nil && conditions == 1 && charged && strings.TrimSpace(rest) == "" && isHours(last) {
-			return &Fee{Text: price, Charged: &charged, Hours: &last}
+			said[true] = append(said[true], m[1] == "yes")
+		} else {
+			said[false] = append(said[false], m[1] == "yes")
 		}
 	}
-	if conditions > 0 {
+	plain, under := said[true], said[false]
+	if len(plain) == 0 && len(under) == 1 && under[0] && isHours(last) {
+		out.Charged, out.Hours = &under[0], &last
+		return out.Settled()
+	}
+	if len(plain) > 0 && !slices.Contains(append(plain, under...), !plain[0]) {
+		out.Charged = &plain[0]
+	}
+	if len(under) > 0 || out.Charged == nil {
 		out.Condition = fee
 	}
-	return out
+	return out.Settled()
+}
+
+// Settled is the fee f, which says neither yes nor no where its parts
+// contradict each other: free beside the hours a fee is due in or a price, or
+// a fee beside a word for nothing.
+func (f *Fee) Settled() *Fee {
+	if f.Charged == nil {
+		return f
+	}
+	if f.Text != nil {
+		if words := Charged(f.Text, nil); words != nil && *words != *f.Charged {
+			f.Charged = nil
+			return f
+		}
+	}
+	if f.Hours != nil && !*f.Charged {
+		f.Charged = nil
+	}
+	return f
 }
 
 // isHours is whether a condition is hours alone.

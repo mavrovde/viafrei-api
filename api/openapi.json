@@ -13526,14 +13526,14 @@
             "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -18504,14 +18504,14 @@
             "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -19840,14 +19840,14 @@
             "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -20360,14 +20360,14 @@
             "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -20746,14 +20746,14 @@
             "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -22797,14 +22797,14 @@
             "description": "What parking costs, as published; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -23616,14 +23616,14 @@
             "description": "What parking costs, as published; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -25091,14 +25091,14 @@
             "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -25768,14 +25768,14 @@
             "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
             "properties": {
               "charged": {
-                "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                 "type": [
                   "boolean",
                   "null"
                 ]
               },
               "condition": {
-                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -26958,14 +26958,14 @@
                     "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
                     "properties": {
                       "charged": {
-                        "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                        "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                         "type": [
                           "boolean",
                           "null"
                         ]
                       },
                       "condition": {
-                        "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                        "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                         "type": [
                           "string",
                           "null"
@@ -34055,14 +34055,14 @@
                 "description": "What using the place costs, as stated; null when it is not stated, which is not that it is free.",
                 "properties": {
                   "charged": {
-                    "description": "True when parking costs money, false when it is free, null when the published words do not say.",
+                    "description": "True when parking costs money, false when it is free, null when the published words do not say, or say both.",
                     "type": [
                       "boolean",
                       "null"
                     ]
                   },
                   "condition": {
-                    "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then what holds beside the condition, null when that is not said. Null when there is none.",
+                    "description": "The fee's condition as stated, in the notation of OpenStreetMap, where it is more than hours: no @ (stay \u003c 2 hours). charged is then null unless every part of the statement says the same. Null when there is none.",
                     "type": [
                       "string",
                       "null"

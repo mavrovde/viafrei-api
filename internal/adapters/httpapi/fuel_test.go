@@ -106,10 +106,13 @@ func TestFuelStationsAnswer(t *testing.T) {
 	if s0, _ = data[0].(map[string]any); s0["openingState"] != "closed" || len(s0["prices"].([]any)) != 0 {
 		t.Errorf("by distance, closed: %v", s0)
 	}
-	// no price of the asked grade: no reported state
+	if s0["opensAt"] != "2026-03-30T06:00:00Z" {
+		t.Errorf("by distance, when it opens: %v", s0)
+	}
+	// no price of the asked grade: no reported state, and no time beside it
 	f.fuel.Items[0].Prices = f.fuel.Items[0].Prices[1:]
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&fuel=e5&sort=price&limit=1", bearer))["data"].([]any)
-	if s0, _ = data[0].(map[string]any); s0["openingState"] != "unknown" || s0["openingObservedAt"] != nil {
+	if s0, _ = data[0].(map[string]any); s0["openingState"] != "unknown" || s0["openingObservedAt"] != nil || s0["opensAt"] != nil || s0["openingHours"] == nil {
 		t.Errorf("by price, no price of the grade: %v", s0)
 	}
 	f.fuel = features.FuelStations{}

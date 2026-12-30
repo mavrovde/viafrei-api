@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/contact"
 	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
 )
 
@@ -30,29 +31,36 @@ type OpeningException struct {
 	From *time.Time `json:"from" nullable:"true" doc:"When it begins; null when the exception could not be read: the opening state is then unknown."`
 	To   *time.Time `json:"to" nullable:"true" doc:"When it ends; null with from."`
 	Open *bool      `json:"open" nullable:"true" doc:"True when it is open then, false when it is closed, null when that could not be read."`
-	Text string     `json:"text" doc:"The exception in the publisher's own words, mostly German."`
+	Text *string    `json:"text" nullable:"true" doc:"The exception in the publisher's own words, mostly German; null when they hold a mobile number or an e-mail address."`
+}
+
+// FuelOpening are a filling station's hours beside its opening state.
+type FuelOpening struct {
+	OpenUntil    *time.Time    `json:"openUntil" nullable:"true" doc:"When an open station closes, by its published hours, their exceptions and the public holidays of its Land; null when openingState is not open or is another than the hours state (sort=price), it never closes, or the hours do not say what holds then."`
+	OpensAt      *time.Time    `json:"opensAt" nullable:"true" doc:"When a closed station opens next, by the same hours; null when openingState is not closed or the hours do not say."`
+	OpeningHours *OpeningHours `json:"openingHours" doc:"The station's published opening hours; null when it publishes none."`
+}
+
+// fuelOpening states a station's opening state at at and its hours.
+func fuelOpening(h openinghours.Hours, at time.Time) (string, FuelOpening) {
+	s := h.StatusAt(at)
+	return s.State, FuelOpening{OpenUntil: utc(s.Until), OpensAt: utc(s.OpensAt), OpeningHours: openingHours(h, at)}
 }
 
 // openingHours states the hours at the instant of the answer; nil when none
 // are published.
 func openingHours(h openinghours.Hours, at time.Time) *OpeningHours {
-	if h.WholeDay == nil && h.Text == "" && len(h.Times)+len(h.Exceptions) == 0 {
-		return nil
-	}
 	s, _ := openinghours.ReadSchedule(h)
 	if !s.WholeDay && s.Words == "" && len(h.Exceptions) == 0 {
-		return nil // no more than that it is not always open
+		return nil // none, or no more than that it is not always open
 	}
 	x := h.TableAt(at)
-	out := &OpeningHours{AlwaysOpen: x.AlwaysOpen, PublicHolidays: x.Holidays, Exceptions: make([]OpeningException, len(x.Exceptions))}
-	if s.Words != "" {
-		out.Text = &s.Words
-	}
+	out := &OpeningHours{AlwaysOpen: x.AlwaysOpen, PublicHolidays: x.Holidays, Text: contact.Text(&s.Words), Exceptions: make([]OpeningException, len(x.Exceptions))}
 	for _, r := range x.Rows {
 		out.Times = append(out.Times, OpeningTimes{Weekdays: r.Weekdays, PublicHolidays: r.Holidays, From: r.From, To: r.To})
 	}
 	for i, e := range x.Exceptions {
-		out.Exceptions[i] = OpeningException{From: e.From, To: e.To, Open: e.Open, Text: e.Text}
+		out.Exceptions[i] = OpeningException{From: utc(e.From), To: utc(e.To), Open: e.Open, Text: contact.Text(&e.Text)}
 	}
 	return out
 }

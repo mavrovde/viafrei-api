@@ -9446,6 +9446,71 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open station closes, by its published hours, their exceptions and the public holidays of its Land; null when openingState is not open or is another than the hours state (sort=price), it never closes, or the hours do not say what holds then.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The station's published opening hours; null when it publishes none.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "openingHoursAsOf": {
             "description": "When the station's published opening hours were last read from the provider. Null when never: then the station has no published hours and no claim of being open around the clock is made.",
             "format": "date-time",
@@ -9465,6 +9530,14 @@
           "openingState": {
             "description": "open, closed or unknown at the answer's instant (open_at's, when asked), read from the published opening hours, their published exceptions and the public holidays of its Land: unknown when there are none, they do not say what holds that day or they cannot be read. Under sort=price, the state the station reported, as the platform's cheapest-fuel search states it. Open enumeration.",
             "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed station opens next, by the same hours; null when openingState is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "prices": {
             "description": "The newest price per grade the station reported, by grade; empty when it reported none, and for a key with the scope site when openingState is closed (the site shows a closed station no price). Under sort=price, the asked grade's only.",
@@ -9497,7 +9570,10 @@
           "prices",
           "sourceFamily",
           "address",
-          "slug"
+          "slug",
+          "openUntil",
+          "opensAt",
+          "openingHours"
         ],
         "type": "object"
       },
@@ -9535,9 +9611,82 @@
                   "null"
                 ]
               },
+              "openUntil": {
+                "description": "When an open station closes, by its published hours, their exceptions and the public holidays of its Land; null when openingState is not open or is another than the hours state (sort=price), it never closes, or the hours do not say what holds then.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openingHours": {
+                "additionalProperties": false,
+                "description": "The station's published opening hours; null when it publishes none.",
+                "properties": {
+                  "alwaysOpen": {
+                    "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "exceptions": {
+                    "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                    "items": {
+                      "$ref": "#/components/schemas/OpeningException"
+                    },
+                    "type": "array"
+                  },
+                  "publicHolidays": {
+                    "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                    "enum": [
+                      "stated",
+                      "closed",
+                      "not_stated"
+                    ],
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "times": {
+                    "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                    "items": {
+                      "$ref": "#/components/schemas/OpeningTimes"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "alwaysOpen",
+                  "times",
+                  "publicHolidays",
+                  "exceptions",
+                  "text"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
               "openingState": {
                 "description": "open, closed or unknown now, read from the published opening hours, their published exceptions and the public holidays of its Land: unknown when there are none, they do not say what holds that day or they cannot be read, and while meta.page.lastReportedAt is set. Open enumeration.",
                 "type": "string"
+              },
+              "opensAt": {
+                "description": "When a closed station opens next, by the same hours; null when openingState is not closed or the hours do not say.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "prices": {
                 "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty while meta.page.lastReportedAt is set. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
@@ -9567,7 +9716,10 @@
               "aroundTheClock",
               "prices",
               "sourceFamily",
-              "slug"
+              "slug",
+              "openUntil",
+              "opensAt",
+              "openingHours"
             ],
             "type": [
               "object",
@@ -14577,9 +14729,82 @@
               "null"
             ]
           },
+          "openUntil": {
+            "description": "When an open station closes, by its published hours, their exceptions and the public holidays of its Land; null when openingState is not open or is another than the hours state (sort=price), it never closes, or the hours do not say what holds then.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "additionalProperties": false,
+            "description": "The station's published opening hours; null when it publishes none.",
+            "properties": {
+              "alwaysOpen": {
+                "description": "True when it is open around the clock on every day, but for exceptions; null when the published hours could not be read whole: then show text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "exceptions": {
+                "description": "The published exceptions that are not over, by day and time; empty when there are none.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningException"
+                },
+                "type": "array"
+              },
+              "publicHolidays": {
+                "description": "What the hours say of public holidays: stated = the rows with publicHolidays hold then (or it is always open); closed = closed then; not_stated = they do not say, and the opening state is unknown on such a day. Open enumeration.",
+                "enum": [
+                  "stated",
+                  "closed",
+                  "not_stated"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "The hours in the publisher's own words, mostly German; null when it publishes only that it is always open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "times": {
+                "description": "The hours by day; a weekday in no row is a closed day. Null when alwaysOpen is true or null.",
+                "items": {
+                  "$ref": "#/components/schemas/OpeningTimes"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "alwaysOpen",
+              "times",
+              "publicHolidays",
+              "exceptions",
+              "text"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "openingState": {
             "description": "open, closed or unknown now, read from the published opening hours, as getFuelStation states it: unknown when there are none, they do not say what holds that day or they cannot be read. Open enumeration.",
             "type": "string"
+          },
+          "opensAt": {
+            "description": "When a closed station opens next, by the same hours; null when openingState is not closed or the hours do not say.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "prices": {
             "description": "Per grade, the newest price it reported in the held window (72 hours, or fuel.price_fresh when longer), by grade; current marks one inside fuel.price_fresh, an older one is the last known price. Empty when none was reported in it.",
@@ -14624,7 +14849,10 @@
           "reportedClosed",
           "current",
           "prices",
-          "sourceFamily"
+          "sourceFamily",
+          "openUntil",
+          "opensAt",
+          "openingHours"
         ],
         "type": "object"
       },

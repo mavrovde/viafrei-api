@@ -67,6 +67,7 @@ type MotorwayFuelStation struct {
 	Current      bool                         `json:"current" doc:"True when one of its prices is current (inside fuel.price_fresh)."`
 	Prices       []FuelPrice                  `json:"prices" doc:"Per grade, the newest price it reported in the held window (72 hours, or fuel.price_fresh when longer), by grade; current marks one inside fuel.price_fresh, an older one is the last known price. Empty when none was reported in it."`
 	SourceFamily string                       `json:"sourceFamily"`
+	FuelOpening
 }
 
 // MotorwayFuelData is the data member of listMotorwayFuelOptions.
@@ -120,9 +121,10 @@ func motorwayFuelStation(a features.MotorwayFuelAnswer, st energy.MotorwayFuelSt
 	for i, p := range st.Prices {
 		prices[i] = FuelPrice{Fuel: p.Product, PriceEur: p.Price, ReportedAt: p.ObservedAt.UTC(), ReportedAtLocal: local(p.ObservedAt), Current: p.Current(a.Meta.At, a.Window)}
 	}
+	state, opening := fuelOpening(st.Hours, a.Meta.At)
 	out := MotorwayFuelStation{ID: st.ID, Slug: st.Slug, Brand: st.Brand, Name: st.Name, Location: position(st.Location),
 		Address:   PostalAddress{Street: st.Address.Street, Number: st.Address.HouseNumber, Postcode: st.Address.Postcode, Place: st.Address.City},
-		DistanceM: int(math.Round(st.Metres)), OpenState: st.OpenStateAt(a.Meta.At), Closed: st.Closed, Current: st.Current, Prices: prices, SourceFamily: st.Family}
+		DistanceM: int(math.Round(st.Metres)), OpenState: state, FuelOpening: opening, Closed: st.Closed, Current: st.Current, Prices: prices, SourceFamily: st.Family}
 	if st.Service {
 		if n, ok := a.Along.ServiceNames[st.Code]; ok {
 			out.ServiceArea = &n

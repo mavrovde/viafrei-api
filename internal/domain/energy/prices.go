@@ -35,6 +35,33 @@ type Amount struct {
 	TaxRate *float64
 }
 
+// The VAT rates, in percent, a stated rate is taken for. One outside them says
+// nothing that can be reckoned with: a zero is how sources fill a field they do
+// not use.
+const (
+	leastVATPercent = 2
+	mostVATPercent  = 30
+)
+
+// Gross is what is paid for the amount and what is known of the tax in it: the
+// amount itself when its source says that the tax is included, whatever rate
+// stands beside; with the tax of the stated rate added when the source says
+// that it is not. Without such a rate it stays net, and an amount whose source
+// does not say either stays as it is, its tax not stated: a rate alone does not
+// tell.
+func (a Amount) Gross() (float64, PriceBasis) {
+	if a.TaxIncluded == nil {
+		return a.Value, PriceNotStated
+	}
+	if *a.TaxIncluded {
+		return a.Value, PriceGross
+	}
+	if a.TaxRate == nil || !(*a.TaxRate >= leastVATPercent && *a.TaxRate <= mostVATPercent) {
+		return a.Value, PriceNet
+	}
+	return a.Value * (1 + *a.TaxRate/100), PriceGross
+}
+
 // Prices are all prices of one charge point; nil is not published.
 type Prices struct {
 	PerKwh, PerMinute, PerSession *Amount
@@ -282,10 +309,10 @@ func percent(rate *float64) *float64 {
 func sixDecimals(v float64) float64 { return math.Round(v*1e6) / 1e6 }
 
 // PlacePrices are the prices of the one point of a place with the lowest price
-// per kWh, taxes in; at one price, of one with a further fee. Where no point
-// has a price per kWh, those of the first that publishes any; nil where none
-// does. differ is whether its points differ in the price per kWh, fees whether
-// they do in what comes beside it.
+// per kWh, taxes in where that can be told (Price.Cheaper); at one price, of
+// one with a further fee. Where no point has a price per kWh, those of the
+// first that publishes any; nil where none does. differ is whether its points
+// differ in the price per kWh, fees whether they do in what comes beside it.
 func (p Place) PlacePrices() (prices *Prices, differ, fees bool) {
 	var best *Price
 	var first *Prices
@@ -304,7 +331,7 @@ func (p Place) PlacePrices() (prices *Prices, differ, fees bool) {
 			}
 			g.Eur = sixDecimals(g.Eur)
 			differ = differ || best != nil && *best != *g
-			if best == nil || g.Eur < best.Eur || g.Eur == best.Eur && pt.FurtherFee && !hasFee(prices) {
+			if g.Cheaper(best) || *g == *best && pt.FurtherFee && !hasFee(prices) {
 				best, prices = g, pt.Prices
 			}
 		}

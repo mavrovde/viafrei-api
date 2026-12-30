@@ -193,11 +193,14 @@ func TestPlugNamesAndNumbers(t *testing.T) {
 	}
 	for _, c := range []struct {
 		eur        float64
-		vat        bool
+		basis      PriceBasis
 		lang, want string
-	}{{0.57, false, "de", "0,57 €/kWh netto"}, {0.57, false, "en", "0.57 €/kWh net"}, {0.599, true, "de", "0,60 €/kWh"}} {
-		if got := fmtEur(c.eur, c.vat, c.lang); got != c.want {
-			t.Errorf("fmtEur(%v, %v, %s) = %q", c.eur, c.vat, c.lang, got)
+	}{
+		{0.57, PriceNet, "de", "0,57 €/kWh netto"}, {0.57, PriceNet, "en", "0.57 €/kWh net"}, {0.599, PriceGross, "de", "0,60 €/kWh"},
+		{0.57, PriceNotStated, "de", "0,57 €/kWh (Steuerangabe fehlt)"}, {0.57, PriceNotStated, "en", "0.57 €/kWh (tax not stated)"},
+	} {
+		if got := fmtEur(Price{c.eur, c.basis}, c.lang); got != c.want {
+			t.Errorf("fmtEur(%v, %v, %s) = %q", c.eur, c.basis, c.lang, got)
 		}
 	}
 }

@@ -443,25 +443,47 @@ func PlaceAtAddresses(recs []PlaceRecord, moved map[string]geo.Point, centre geo
 	return placed[:min(limit, len(placed))]
 }
 
-// Price is a price per kWh, and whether it includes VAT.
+// PriceBasis is what is known of the tax in a price.
+type PriceBasis string
+
+// The bases, in the order one price is preferred to another by: only a gross
+// price says what is paid.
+const (
+	PriceGross     PriceBasis = "gross"
+	PriceNet       PriceBasis = "net"
+	PriceNotStated PriceBasis = "not_stated"
+)
+
+// priceBases are the bases in their order.
+var priceBases = []PriceBasis{PriceGross, PriceNet, PriceNotStated}
+
+// Price is a price per kWh and what is known of the tax in it.
 type Price struct {
-	Eur         float64
-	IncludesVat bool
+	Eur   float64
+	Basis PriceBasis
 }
 
-// grossPrice is a point's ad-hoc price per kWh, gross where the row says
-// how; nil when none is published.
+// Cheaper is whether p is taken before o as the lowest. Prices of one basis are
+// compared by their amount, those of two never: a net price would look cheaper
+// than a gross one that is less to pay.
+func (p Price) Cheaper(o *Price) bool {
+	if o == nil {
+		return true
+	}
+	if p.Basis != o.Basis {
+		return slices.Index(priceBases, p.Basis) < slices.Index(priceBases, o.Basis)
+	}
+	return p.Eur < o.Eur
+}
+
+// grossPrice is a point's ad-hoc price per kWh, gross where its source says
+// how (Amount.Gross); nil when none is published.
 func grossPrice(p PlacePoint) *Price {
 	if p.PricePerKwh == nil {
 		return nil
 	}
-	if p.PriceTaxIncluded != nil && *p.PriceTaxIncluded {
-		return &Price{Eur: *p.PricePerKwh, IncludesVat: true}
-	}
-	if p.PriceTaxRate == nil {
-		return &Price{Eur: *p.PricePerKwh}
-	}
-	return &Price{Eur: *p.PricePerKwh * (1 + *p.PriceTaxRate/100), IncludesVat: true}
+	v, basis := Amount{Value: *p.PricePerKwh, TaxIncluded: p.PriceTaxIncluded, TaxRate: percent(p.PriceTaxRate)}.Gross()
+	return &Price{Eur: v, Basis: basis}
 }
 
 // Judged is a place record judged at now.
@@ -492,7 +514,7 @@ func Judge(recs []PlaceRecord, reg SourceRegister, liveness []SourceLiveness, no
 				v := *p.MaxPowerKw
 				j.MaxPowerKw = &v
 			}
-			if g := grossPrice(p); g != nil && (j.Price == nil || g.Eur < j.Price.Eur) {
+			if g := grossPrice(p); g != nil && g.Cheaper(j.Price) {
 				j.Price = g
 			}
 			for _, c := range p.ConnectorTypes {
@@ -609,7 +631,7 @@ func (l Lines) body(j Judged) (facts, operator string) {
 		bits = append(bits, upTo+" "+fmtKw(*j.MaxPowerKw, l.lang))
 	}
 	if j.Price != nil {
-		bits = append(bits, fmtEur(j.Price.Eur, j.Price.IncludesVat, l.lang))
+		bits = append(bits, fmtEur(*j.Price, l.lang))
 	}
 	if j.Ended {
 		bits = append(bits, "\x00ended\x00"+j.Record.Source)

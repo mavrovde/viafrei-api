@@ -36,7 +36,7 @@ type ChargingPlaceStatus struct {
 // ChargingPrice is a place's cheapest ad-hoc price per kWh.
 type ChargingPrice struct {
 	Amount   float64 `json:"amount" doc:"EUR per kWh, three decimals."`
-	Basis    string  `json:"basis" enum:"net,gross" doc:"gross: VAT included, as published or grossed up by the published rate; net: published without VAT and without a rate."`
+	Basis    string  `json:"basis" enum:"net,gross,not_stated" doc:"gross: VAT included, as published or with VAT added by the published rate; net: published without VAT, and without a rate it could be added by; not_stated: the source does not say whether VAT is included, so never show the amount as either. The lowest price of a place is taken among its gross prices, else its net ones, else those not stated: prices of two kinds are never compared. Open enumeration."`
 	Currency string  `json:"currency" enum:"EUR"`
 }
 
@@ -140,22 +140,18 @@ func placeStatus(p energy.Place) *ChargingPlaceStatus {
 	return nil
 }
 
-// placePrice is the cheapest price of the place's records.
+// placePrice is the cheapest price of the place's records (Price.Cheaper).
 func placePrice(p energy.Place) *ChargingPrice {
 	var best *energy.Price
 	for _, m := range p.Members {
-		if m.Price != nil && (best == nil || m.Price.Eur < best.Eur) {
+		if m.Price != nil && m.Price.Cheaper(best) {
 			best = m.Price
 		}
 	}
 	if best == nil {
 		return nil
 	}
-	basis := "net"
-	if best.IncludesVat {
-		basis = "gross"
-	}
-	return &ChargingPrice{Amount: math.Round(best.Eur*1000) / 1000, Basis: basis, Currency: "EUR"}
+	return &ChargingPrice{Amount: math.Round(best.Eur*1000) / 1000, Basis: string(best.Basis), Currency: "EUR"}
 }
 
 // placeConnectors are the place's plugs, in the order first met, with the

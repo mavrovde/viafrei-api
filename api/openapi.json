@@ -4849,10 +4849,11 @@
                 "type": "number"
               },
               "basis": {
-                "description": "gross: VAT included, as published or grossed up by the published rate; net: published without VAT and without a rate.",
+                "description": "gross: VAT included, as published or with VAT added by the published rate; net: published without VAT, and without a rate it could be added by; not_stated: the source does not say whether VAT is included, so never show the amount as either. The lowest price of a place is taken among its gross prices, else its net ones, else those not stated: prices of two kinds are never compared. Open enumeration.",
                 "enum": [
                   "net",
-                  "gross"
+                  "gross",
+                  "not_stated"
                 ],
                 "type": "string"
               },

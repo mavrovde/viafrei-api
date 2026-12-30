@@ -176,9 +176,10 @@ func TestJudgedRecords(t *testing.T) {
 		want *Price
 	}{
 		{PlacePoint{}, nil},
-		{PlacePoint{PricePerKwh: fp(0.59), PriceTaxIncluded: bp(true), PriceTaxRate: fp(19)}, &Price{0.59, true}},
-		{PlacePoint{PricePerKwh: fp(0.5), PriceTaxIncluded: bp(false)}, &Price{0.5, false}},
-		{PlacePoint{PricePerKwh: fp(0.5), PriceTaxRate: fp(19)}, &Price{0.595, true}},
+		{PlacePoint{PricePerKwh: fp(0.59), PriceTaxIncluded: bp(true), PriceTaxRate: fp(19)}, &Price{0.59, PriceGross}},
+		{PlacePoint{PricePerKwh: fp(0.5), PriceTaxIncluded: bp(false)}, &Price{0.5, PriceNet}},
+		{PlacePoint{PricePerKwh: fp(0.5), PriceTaxIncluded: bp(false), PriceTaxRate: fp(0.19)}, &Price{0.595, PriceGross}},
+		{PlacePoint{PricePerKwh: fp(0.5), PriceTaxRate: fp(19)}, &Price{0.5, PriceNotStated}},
 	} {
 		if got := grossPrice(c.p); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("grossPrice(%+v) = %+v", c.p, got)
@@ -190,14 +191,14 @@ func TestJudgedRecords(t *testing.T) {
 	}
 	points := []PlacePoint{
 		status(PlacePoint{ConnectorTypes: []string{"iec62196T2COMBO", "iec62196T2"}, MaxPowerKw: fp(150), PricePerKwh: fp(0.69), PriceTaxIncluded: bp(true)}),
-		{ConnectorTypes: []string{"IEC62196T2COMBO"}, MaxPowerKw: fp(50), PricePerKwh: fp(0.5), PriceTaxRate: fp(19)},
+		{ConnectorTypes: []string{"IEC62196T2COMBO"}, MaxPowerKw: fp(50), PricePerKwh: fp(0.5), PriceTaxIncluded: bp(false), PriceTaxRate: fp(19)},
 		{MaxPowerKw: fp(300)},
 	}
 	j := Judge([]PlaceRecord{{Source: "op", Points: points}, {Source: "old", Points: points[:1], DistanceM: 10}}, placeReg, nil, judgeNow, "en")
 	if !reflect.DeepEqual(j[0].States, []Verdict{VerdictAvailable, VerdictUnknown, VerdictUnknown}) || j[0].Ended {
 		t.Errorf("the operator's record: %v, ended %v", j[0].States, j[0].Ended)
 	}
-	if *j[0].MaxPowerKw != 300 || *j[0].Price != (Price{0.595, true}) || !reflect.DeepEqual(j[0].Connectors, []string{"CCS2", "Type 2"}) {
+	if *j[0].MaxPowerKw != 300 || *j[0].Price != (Price{0.595, PriceGross}) || !reflect.DeepEqual(j[0].Connectors, []string{"CCS2", "Type 2"}) {
 		t.Errorf("the operator's record: %v %+v %v", *j[0].MaxPowerKw, *j[0].Price, j[0].Connectors)
 	}
 	if !reflect.DeepEqual(j[1].States, []Verdict{VerdictUnknown}) || !j[1].Ended || j[1].rankM() != 110 || j[0].rankM() != 0 {
@@ -256,7 +257,7 @@ func TestLabels(t *testing.T) {
 func TestTheLineBody(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
 	j := Judged{Record: PlaceRecord{Source: "lsr", Operator: sp("Q-Park"), Reported: &mitte}, Connectors: []string{"CCS2", "Typ 2"},
-		MaxPowerKw: fp(150), Price: &Price{0.57, false}}
+		MaxPowerKw: fp(150), Price: &Price{0.57, PriceNet}}
 	facts, op := Lines{reg: placeReg, lang: "de"}.body(j)
 	if facts != "CCS2/Typ 2, bis 150 kW, 0,57 €/kWh netto, "+statusSlot+", laut Ladesäulenregister, Lage nach Anschrift" || op != " (Q-Park)" {
 		t.Errorf("de: %q %q", facts, op)

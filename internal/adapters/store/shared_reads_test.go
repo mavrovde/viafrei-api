@@ -255,7 +255,9 @@ func TestOnlyWhatIsTakenBackEndsTheCopiesAtOnce(t *testing.T) {
 			}
 			now = now.Add(time.Second)
 			if c.ends {
-				// The register cannot be read again: its context is over.
+				// The register is not read again in time: a read is in progress
+				// and does not end.
+				s.reg.flight = &flight[access.Terms]{done: make(chan struct{})}
 				ctx, cancel := context.WithCancel(t.Context())
 				cancel()
 				if got := s.registerMoved(ctx, "2", c.permits); got != "2" || s.reg.answers(now) || attribution.answers(now) {

@@ -40,17 +40,27 @@ is "arguments with spaces stay whole" "$("$here/again.sh" printf '[%s]' 'a b' c)
 if [[ -f $here/sonar-again.sh ]]; then
   stub sonar-scanner
   CODE=3
-  SAY="Caused by: HttpResponseException: POST https://api.example.invalid/analyses failed with HTTP 502"
+  engine='17:09:01.828 ERROR Error during SonarScanner Engine execution'
+  SAY="$engine"$'\n''Caused by: HttpResponseException: POST https://api.example.invalid/analyses failed with HTTP 502'
   is "SonarCloud answers on the second try" "$(run 2 "$here/sonar-again.sh")" "0 2"
   is "and nothing is said of it" "$(< "$GITHUB_STEP_SUMMARY")" ""
   is "SonarCloud never answers" "$(run 9 "$here/sonar-again.sh")" "0 3"
   is "and the summary says so" "$(grep -c 'not reachable (failed with HTTP 502, 3 times)' "$GITHUB_STEP_SUMMARY")" 1
-  for SAY in "Unable to create analysis: HTTP code 503" "java.net.UnknownHostException: sonarcloud.io" "HTTP code 429" "Connection reset"; do
-    is "no answer: $SAY" "$(run 9 "$here/sonar-again.sh")" "0 3"
+  for why in "Unable to create analysis: HTTP code 503" "java.net.UnknownHostException: sonarcloud.io" "HTTP code 429" "Connection reset"; do
+    SAY="$engine"$'\n'"Caused by: $why"
+    is "no answer: $why" "$(run 9 "$here/sonar-again.sh")" "0 3"
   done
-  for SAY in "ERROR Could not find the pullrequest with key '1'" "HTTP code 401" "ERROR Not authorized" "the report coverage/lcov.info is missing" ""; do
+  for SAY in "ERROR Could not find the pullrequest with key '1'" "ERROR the report coverage/lcov.info is missing" "17:09:01.828 ERROR QUALITY GATE STATUS: FAILED" \
+    "$engine"$'\n'"Caused by: HTTP code 401" "a failure that names no reason" ""; do
     is "a fault of ours: $SAY" "$(run 9 "$here/sonar-again.sh")" "1 1"
   done
+  # both in one log
+  SAY=$'17:09:00.100 WARN Connection reset, trying again\n17:09:00.200 INFO HTTP code 503\n17:09:01.828 ERROR the report coverage/lcov.info is missing'
+  is "a warning of the network before a fault of ours" "$(run 9 "$here/sonar-again.sh")" "1 1"
+  SAY="$engine"$'\nCaused by: HTTP code 503\nCaused by: failed with HTTP 401'
+  is "no answer and a refused token" "$(run 9 "$here/sonar-again.sh")" "1 1"
+  SAY=$'Connection reset\nHTTP code 503'
+  is "no answer, but no ERROR line" "$(run 9 "$here/sonar-again.sh")" "1 1"
   rm "$dir/bin/sonar-scanner"
   # the tools the script needs, and no scanner
   for t in bash mktemp rm grep tee sleep; do ln -s "$(command -v "$t")" "$dir/bin/$t"; done

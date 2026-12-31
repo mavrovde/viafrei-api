@@ -8,6 +8,8 @@
 #     exit 0. Our own tests are the proof of the code; SonarCloud's verdict is a check of its own on the pull request,
 #     and without an analysis it says nothing there;
 #   - anything else is a fault of ours (a wrong setting, a missing report, a refused token): exit 1, at once.
+# Read from the first ERROR line of the scanner on: a connection lost and made again before it is no reason. A fault of
+# ours that is named there wins over a service that did not answer, and a failure without an ERROR line is ours.
 # Exit 2: a wrong setting of this script.
 set -uo pipefail
 
@@ -24,16 +26,21 @@ unreachable() { # what did not answer
 
 if ! command -v sonar-scanner > /dev/null; then
   # not installed: the place it is downloaded from does not answer, or the action refused what it got
-  curl -sSI --max-time 20 --retry 3 -o /dev/null https://binaries.sonarsource.com/ || unreachable "its scanner could not be downloaded"
+  curl -fsSI --max-time 20 --retry 3 -o /dev/null https://binaries.sonarsource.com/ || unreachable "its scanner could not be downloaded"
   echo "::error::the scan action did not install the scanner (its step above says why)"
   exit 1
 fi
 
 away='failed with HTTP (5[0-9]{2}|429)|HTTP code (5[0-9]{2}|429)|(SocketTimeout|Connect|ConnectTimeout|HttpTimeout|HttpConnectTimeout|UnknownHost|NoRouteToHost|SSLHandshake)Exception|Connection (reset|refused|timed out)|Read timed out|unexpected end of stream'
+ours='(failed with HTTP|HTTP code) (401|403|404)|Not authorized|Could not find|QUALITY GATE STATUS: FAILED'
 for ((i = 1; ; i++)); do
   sonar-scanner -Dsonar.projectBaseDir=. 2>&1 | tee "$log" && exit 0
-  why=$(grep -oE "$away" "$log" | tail -n 1)
-  [[ -n $why ]] || { echo "::error::the SonarCloud analysis failed, and not because SonarCloud did not answer (the lines above say why)"; exit 1; }
+  errors=$(sed -nE '/^([0-9:.]+ +)?ERROR /,$p' "$log")
+  why=$(grep -oE "$away" <<<"$errors" | tail -n 1)
+  if [[ -z $why ]] || grep -qE "$ours" <<<"$errors"; then
+    echo "::error::the SonarCloud analysis failed, and not because SonarCloud did not answer (the lines above say why)"
+    exit 1
+  fi
   (( i < tries )) || break
   echo "SonarCloud did not answer ($why), try $i of $tries; again in $pause s"
   sleep "$pause"

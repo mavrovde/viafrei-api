@@ -39,6 +39,9 @@ func TestAnOutsideServiceIsAskedAgain(t *testing.T) {
 	if f := outsideFindings(files); len(f) > 0 {
 		t.Fatal(strings.Join(f, "\n"))
 	}
+	if !strings.Contains(readText(t, "sonar-project.properties"), "\nsonar.host.url=https://sonarcloud.io\n") {
+		t.Error("sonar-project.properties does not name the server scripts/sonar-again.sh asks")
+	}
 	for _, p := range [][3]string{
 		{"ci.yml", "scripts/again.sh docker pull ", "docker pull "},
 		{"release.yml", "run: scripts/again.sh cosign sign ", "run: cosign sign "},

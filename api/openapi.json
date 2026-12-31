@@ -37313,7 +37313,7 @@
                           {
                             "slug": "berlin",
                             "lastModified": null,
-                            "name": null,
+                            "name": "Berlin",
                             "town": null,
                             "category": null,
                             "land": null,
@@ -37324,7 +37324,7 @@
                           {
                             "slug": "hamburg",
                             "lastModified": null,
-                            "name": null,
+                            "name": "Hamburg",
                             "town": null,
                             "category": null,
                             "land": null,
@@ -37335,7 +37335,7 @@
                           {
                             "slug": "muenchen",
                             "lastModified": null,
-                            "name": null,
+                            "name": "München",
                             "town": null,
                             "category": null,
                             "land": null,

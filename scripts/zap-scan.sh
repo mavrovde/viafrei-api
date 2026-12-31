@@ -50,9 +50,12 @@ rm -rf zap-report
 mkdir -p zap-report
 zap_cid="${PROJECT}-zap-$$"
 
+# -P: by itself the scan draws ZAP's port from 32768-61000, the range the kernel also gives to outgoing connections. ZAP
+# binds it only after it has fetched its add-ons, and any connection of the container can hold it by then: ZAP then ends
+# with "Address already in use", and the scan waits 600 s for it. 8090 is outside that range.
 set +e
 docker run --interactive --name "$zap_cid" --network "${PROJECT}_frontend" --entrypoint sh "$ZAP_IMAGE" -c \
-  'mkdir -p /zap/wrk && cat >/zap/wrk/rules.tsv && exec zap-api-scan.py -t http://api:8080/v1/openapi.json -f openapi -O http://api:8080 -c rules.tsv -r zap.html -J zap.json -I' \
+  'mkdir -p /zap/wrk && cat >/zap/wrk/rules.tsv && exec zap-api-scan.py -P 8090 -t http://api:8080/v1/openapi.json -f openapi -O http://api:8080 -c rules.tsv -r zap.html -J zap.json -I' \
   <scripts/zap-rules.tsv
 code=$?
 set -e

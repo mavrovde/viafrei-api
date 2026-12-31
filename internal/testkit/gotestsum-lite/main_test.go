@@ -17,6 +17,8 @@ func TestSummaryVerdicts(t *testing.T) {
 		tfail = `{"Action":"output","Package":"p","Test":"TestB","Output":"boom\n"}` + "\n" + `{"Action":"fail","Package":"p","Test":"TestB"}`
 		pfail = `{"Action":"output","Package":"q","Output":"build failed\n"}` + "\n" + `{"Action":"fail","Package":"q"}`
 		skip  = `{"Action":"skip","Package":"p","Test":"TestC"}`
+		start = `{"Action":"run","Package":"p","Test":"TestA"}` + "\n" + `{"Action":"run","Package":"p","Test":"TestC"}` + "\n" + skip
+		cut   = `{"Action":"run","Package":"p","Test":"TestD"}` + "\n" + `{"Action":"output","Package":"p","Test":"TestD","Output":"panic: test timed out after 10m0s\n"}` + "\n" + `{"Action":"output","Package":"p","Output":"FAIL p 619s\n"}` + "\n" + `{"Action":"fail","Package":"p"}`
 	)
 	for _, c := range []struct {
 		name, in, want string
@@ -25,6 +27,7 @@ func TestSummaryVerdicts(t *testing.T) {
 		{"a passing run", ok + "\n\n" + skip, "1 passed, 0 failed, 1 skipped", 0},
 		{"a failing test", ok + "\n" + tfail, "--- FAIL p TestB\nboom", 1},
 		{"a package that did not build", ok + "\n" + pfail, "--- FAIL package q\nbuild failed", 1},
+		{"a test the time limit ended", start + "\n" + ok + "\n" + cut, "--- NEVER ENDED p TestD\npanic: test timed out after 10m0s\n\n--- FAIL package p\n", 1},
 		{"nothing ran", "", "a run that executed nothing is not a pass", 1},
 		{"only skips", skip, "a run that executed nothing is not a pass", 1},
 		{"a line that is not JSON", ok + "\nFAIL plain text", "not test JSON: FAIL plain text", 1},

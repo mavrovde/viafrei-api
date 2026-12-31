@@ -1,5 +1,6 @@
 // Command gotestsum-lite reads `go test -json` on stdin and prints a short
-// summary: every failing test with its output, then the counts. It exits 1
+// summary: every failing test with its output, and every test that never
+// ended (the package's time limit ends it so), then the counts. It exits 1
 // when a test or a package failed, when a line is not test JSON, or when no
 // test ran at all, because a run that executed nothing is not a pass (TST-011).
 package main
@@ -9,7 +10,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -27,6 +30,7 @@ type tally struct {
 	pass, fail, skip, bad int
 	failed, pkgFail       []string
 	output                map[string]*strings.Builder
+	open                  map[string]bool // started, not ended
 }
 
 func main() {
@@ -34,7 +38,7 @@ func main() {
 }
 
 func run(in io.Reader, out io.Writer) int {
-	t := &tally{output: map[string]*strings.Builder{}}
+	t := &tally{output: map[string]*strings.Builder{}, open: map[string]bool{}}
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 1024*1024), 16*1024*1024)
 	for sc.Scan() {
@@ -67,11 +71,16 @@ func (t *tally) line(line []byte, out io.Writer) {
 		if e.Action == "fail" {
 			t.pkgFail = append(t.pkgFail, e.Package)
 		}
+	case e.Action == "run":
+		t.open[key] = true
 	case e.Action == "pass":
+		delete(t.open, key)
 		t.pass++
 	case e.Action == "skip":
+		delete(t.open, key)
 		t.skip++
 	case e.Action == "fail":
+		delete(t.open, key)
 		t.fail++
 		t.failed = append(t.failed, key)
 	}
@@ -91,6 +100,9 @@ func (t *tally) report(out io.Writer) {
 	sort.Strings(t.failed)
 	for _, k := range t.failed {
 		fmt.Fprintf(out, "--- FAIL %s\n%s\n", k, t.output[k])
+	}
+	for _, k := range slices.Sorted(maps.Keys(t.open)) {
+		fmt.Fprintf(out, "--- NEVER ENDED %s\n%s\n", k, t.buffer(k))
 	}
 	for _, p := range t.pkgFail {
 		if b, ok := t.output[p+" "]; ok {

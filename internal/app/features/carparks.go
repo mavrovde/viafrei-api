@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
-	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -80,26 +79,16 @@ func (s *Service) CarParksAlong(ctx context.Context, key access.Record, road str
 // CarParkPage is the page from the entry from up to to of the car parks of
 // CarParksAlong with what each states of itself, and for one without a name the
 // street that says where it is; the unnamed spaces along one street are one
-// entry, on the page of the first of them (roads.Detailed), so a page may hold
+// entry, on the page of the first of them (roads.CarParkPage), so a page may hold
 // fewer than were asked.
 func (s *Service) CarParkPage(ctx context.Context, list []roads.PlacedCarPark, from, to int) ([]roads.PlacedCarPark, error) {
-	if from >= to {
+	p := roads.PageOfCarParks(list, from, to, s.set.StreetLookups)
+	if len(p.Keys) == 0 {
 		return nil, nil
 	}
-	keys := make([]int64, 0, to-from)
-	for _, c := range list[from:to] {
-		keys = append(keys, c.Key)
-	}
-	before := roads.KerbsBefore(list, from)
-	all := slices.Concat(before, list[from:to])
-	wanted := roads.StreetsWanted(all)
-	at := make([]geo.Point, len(wanted))
-	for i, n := range wanted {
-		at[i] = all[n].At
-	}
-	d, err := s.repos.Parking.CarParkDetails(ctx, keys, at, []string{parking.OSMFamily})
+	d, err := s.repos.Parking.CarParkDetails(ctx, p.Keys, p.At, []string{parking.OSMFamily})
 	if err != nil {
 		return nil, err
 	}
-	return roads.Detailed(all, len(before), wanted, d), nil
+	return p.Detailed(d), nil
 }

@@ -2,6 +2,7 @@ package roads
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -73,13 +74,13 @@ func TestDetailedSaysWhereACarParkWithoutANameIs(t *testing.T) {
 		{Junction: 1, ID: "kerb4", Key: 6, Metres: 5, StreetSide: true, At: geo.Point{Lat: 50, Lon: 9}},
 	}}
 	page := FoldCarParks(read)
-	wanted := StreetsWanted(page)
-	if page[0].ID != "lot" || page[0].Name != nil || page[1].ID != "named" || !slices.Equal(wanted, []int{2, 3, 4, 5}) {
-		t.Fatalf("page %+v wanted %v", page, wanted)
+	plan := PageOfCarParks(page, 0, len(page), 150)
+	if page[0].ID != "lot" || page[0].Name != nil || page[1].ID != "named" || len(plan.At) != 3 || !slices.Equal(plan.Keys, []int64{4, 5, 1, 2, 3, 6}) {
+		t.Fatalf("page %+v plan %+v", page, plan)
 	}
 	hill := ptr("Hügelweg")
 	phone := ptr("+49 30 5550100")
-	got := Detailed(page, 0, wanted, parking.Details{Streets: []*string{hill, hill, hill, hill}, Stated: map[int64]parking.OfPlace{5: {Facts: placefacts.Facts{Phone: phone}}}})
+	got := plan.Detailed(parking.Details{Streets: []*string{hill, hill, hill, hill}, Stated: map[int64]parking.OfPlace{5: {Facts: placefacts.Facts{Phone: phone}}}})
 	var ids []string
 	for _, c := range got {
 		near := "-"
@@ -94,7 +95,54 @@ func TestDetailedSaysWhereACarParkWithoutANameIs(t *testing.T) {
 	if page[2].NearStreet != nil {
 		t.Error("the list handed in is changed")
 	}
-	if got := Detailed(page[2:4], 0, []int{0, 1}, parking.Details{Streets: []*string{nil, nil}}); len(got) != 2 {
+	if got := PageOfCarParks(page, 2, 4, 150).Detailed(parking.Details{Streets: []*string{nil, nil}}); len(got) != 2 {
 		t.Errorf("spaces along no known street are joined: %+v", got)
+	}
+}
+
+// Of a motorway's list at most so many streets are looked up, the first of every
+// junction before the second of any, and each car park says the same whatever
+// the page.
+func TestTheStreetsOfAMotorwayAreBounded(t *testing.T) {
+	var list []PlacedCarPark
+	for j, n := range []int{4, 1, 3} {
+		for i := range n {
+			list = append(list, PlacedCarPark{JunctionCarPark: JunctionCarPark{Junction: j, Key: int64(10*j + i), ID: strconv.Itoa(10*j + i), At: geo.Point{Lat: 50 + float64(j) + float64(i)*0.01, Lon: 9}}})
+		}
+	}
+	// beside the first space of the last junction, and takes its street
+	list[5].StreetSide = true
+	beside := list[5]
+	beside.ID, beside.Rule = "beside", parking.Rule{Who: []string{parking.WhoResidents}}
+	list = append(list, beside)
+	for most, want := range map[int][]string{
+		0:  {},
+		2:  {"0", "10"},
+		3:  {"0", "10", "20", "beside"},
+		4:  {"0", "1", "10", "20", "beside"},
+		6:  {"0", "1", "2", "10", "20", "21", "beside"},
+		99: {"0", "1", "2", "3", "10", "20", "21", "22", "beside"},
+	} {
+		for _, limit := range []int{1, 3, len(list)} {
+			got, asked := []string{}, map[geo.Point]bool{}
+			for from := 0; from < len(list); from += limit {
+				p := PageOfCarParks(list, from, min(from+limit, len(list)), most)
+				d := parking.Details{Streets: make([]*string, len(p.At))}
+				for i, at := range p.At {
+					d.Streets[i], asked[at] = ptr("Ring"), true
+				}
+				for _, c := range p.Detailed(d) {
+					if c.NearStreet != nil {
+						got = append(got, c.ID)
+					}
+				}
+			}
+			if !slices.Equal(got, want) || len(asked) > most {
+				t.Errorf("at most %d, limit %d: %q of %d look-ups, want %q", most, limit, got, len(asked), want)
+			}
+		}
+	}
+	if p := PageOfCarParks(list, 2, 2, 5); len(p.Keys) != 0 || len(p.At) != 0 {
+		t.Errorf("no page: %+v", p)
 	}
 }

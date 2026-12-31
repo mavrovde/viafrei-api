@@ -470,6 +470,8 @@ type Parking struct {
 	CoverageScan int `koanf:"coverage_scan" default:"200" validate:"min=20,max=2000" desc:"Most sites, nearest first, one coverage read of listParkingOptions takes to name the families that hold data in the asked area when the filtered list is empty or partial (its provenance). Larger names a family whose nearest site lies farther out, at the cost of a longer read."`
 	// MotorwayPerJunction bounds listMotorwayCarParks.
 	MotorwayPerJunction int `koanf:"motorway_per_junction" default:"20" validate:"min=1,max=100" desc:"The most OpenStreetMap car parks listMotorwayCarParks takes at each junction (within 1 km), those a visitor may use first, 20 by default: nineteen of twenty junctions have at most 11. How many are left out is stated in the answer (notListed)."`
+	// StreetLookups bounds the lists of car parks without a name.
+	StreetLookups int `koanf:"street_lookups" default:"200" validate:"min=0,max=2000" desc:"The most streets one list of car parks looks up to say where those without a name are, a look-up being up to a millisecond: of listMotorwayCarParks all, the first of every junction, then the second of every junction and so on; of listParkingOptions those of spaces along streets. A car park beyond it says no street. 0 looks none up."`
 }
 
 // Refresh holds the settings of the on-demand refreshes of live sources

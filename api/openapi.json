@@ -13727,7 +13727,7 @@
             ]
           },
           "nearStreet": {
-            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+            "description": "For a car park without a name, its own street, or one of the nearest within 130 m: say \"near\" it, never \"in\" it. Null when it has a name, no street is known, or the list holds more such car parks than the streets one list looks up (parking.street_lookups): the first of every junction come first, then the second of every junction and so on, the same on every page.",
             "type": [
               "string",
               "null"
@@ -19986,7 +19986,7 @@
             ]
           },
           "nearStreet": {
-            "description": "For a car park without a name, its own street, or one of the nearest within 130 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+            "description": "For a car park without a name, its own street, or one of the nearest within 130 m: say \"near\" it, never \"in\" it. Null when it has a name, no street is known, or the list holds more such car parks than the streets one list looks up (parking.street_lookups): then the later unnamed spaces along streets say none, the same on every page, and are entries of their own.",
             "type": [
               "string",
               "null"

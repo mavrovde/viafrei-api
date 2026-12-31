@@ -13,7 +13,7 @@ import (
 type MotorwayCarPark struct {
 	ID          string            `json:"id" doc:"OpenStreetMap's element (node/123, way/456)."`
 	Name        *string           `json:"name" nullable:"true" doc:"Null for a car park without a name: nearStreet then says where it is."`
-	NearStreet  *string           `json:"nearStreet" nullable:"true" doc:"For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known."`
+	NearStreet  *string           `json:"nearStreet" nullable:"true" doc:"For a car park without a name, its own street, or one of the nearest within 130 m: say \"near\" it, never \"in\" it. Null when it has a name, no street is known, or the list holds more such car parks than the streets one list looks up (parking.street_lookups): the first of every junction come first, then the second of every junction and so on, the same on every page."`
 	Street      *string           `json:"street" nullable:"true"`
 	HouseNumber *string           `json:"houseNumber" nullable:"true"`
 	Location    Position          `json:"location"`

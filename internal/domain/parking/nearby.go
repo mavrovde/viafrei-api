@@ -178,18 +178,24 @@ func FoldOSM(rows []OSMCarPark, held []Site) []OSMCarPark {
 		key string
 	}
 	var named []keyed
+	kept := siteGrid[keyed]{}
 	for _, r := range rows {
 		key := ""
 		if r.Name != nil {
 			key = nameKey(*r.Name)
 		}
-		if key == "" || !slices.ContainsFunc(named, func(k keyed) bool {
+		if key == "" {
+			named = append(named, keyed{row: r})
+			continue
+		}
+		if !kept.any(r.At, func(k keyed) bool {
 			return k.key == key && k.row.Rule.Same(r.Rule) && geo.MetresBetween(k.row.At, r.At) <= OSMSameSiteM
 		}) {
 			named = append(named, keyed{r, key})
+			kept.add(r.At, keyed{r, key})
 		}
 	}
-	out := []OSMCarPark{}
+	out, listed := []OSMCarPark{}, siteGrid[OSMCarPark]{}
 	for _, k := range named {
 		r := k.row
 		if slices.ContainsFunc(held, func(h Site) bool {
@@ -198,14 +204,40 @@ func FoldOSM(rows []OSMCarPark, held []Site) []OSMCarPark {
 		}) {
 			continue
 		}
-		if slices.ContainsFunc(out, func(k OSMCarPark) bool {
-			return SameSite(k.Name, k.At, k.Rule, r.Name, r.At, r.Rule)
-		}) {
-			continue
+		if r.Name != nil {
+			if listed.any(r.At, func(k OSMCarPark) bool { return SameSite(k.Name, k.At, k.Rule, r.Name, r.At, r.Rule) }) {
+				continue
+			}
+			listed.add(r.At, r)
 		}
 		out = append(out, r)
 	}
 	return out
+}
+
+// siteGrid holds car parks by where they lie, so that one is compared with those
+// within OSMSameSiteM alone and not with every other: a wide radius holds
+// thousands.
+type siteGrid[T any] map[[2]int][]T
+
+// cell is the field of p, in Germany more than OSMSameSiteM wide and high.
+func (g siteGrid[T]) cell(p geo.Point) [2]int {
+	return [2]int{int(math.Floor(p.Lat / 0.002)), int(math.Floor(p.Lon / 0.004))}
+}
+
+func (g siteGrid[T]) add(p geo.Point, v T) { g[g.cell(p)] = append(g[g.cell(p)], v) }
+
+// any is whether is holds for one of those near p.
+func (g siteGrid[T]) any(p geo.Point, is func(T) bool) bool {
+	c := g.cell(p)
+	for lat := c[0] - 1; lat <= c[0]+1; lat++ {
+		for lon := c[1] - 1; lon <= c[1]+1; lon++ {
+			if slices.ContainsFunc(g[[2]int{lat, lon}], is) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // KerbKinds are how a car park is built (its fact "parking") that is spaces
@@ -229,21 +261,53 @@ type Details struct {
 // Unnamed is whether nothing names a place.
 func Unnamed(name *string) bool { return name == nil || strings.TrimSpace(*name) == "" }
 
+// StreetPoints are the points a list asks the streets of, for its car parks
+// without a name and a street, in the list's order and at most so many: a
+// look-up is most of what such a list costs. Spaces along a street within
+// SameStreetPointM of others before them share their point. Which point a car
+// park takes rests on nothing but those before it, so it is the same on every
+// page of the list.
+type StreetPoints struct {
+	At    []geo.Point
+	most  int
+	kerbs []int // the numbers of the points of spaces along streets
+}
+
+// NewStreetPoints takes at most so many points.
+func NewStreetPoints(most int) *StreetPoints { return &StreetPoints{most: most} }
+
+// Of is the number of the point whose street says where the car park at p is;
+// -1 beyond the bound, where nothing says it.
+func (s *StreetPoints) Of(p geo.Point, streetSide bool) int {
+	if streetSide {
+		if i := slices.IndexFunc(s.kerbs, func(k int) bool { return metresBetween(p, s.At[k]) <= SameStreetPointM }); i >= 0 {
+			return s.kerbs[i]
+		}
+	}
+	if len(s.At) >= s.most {
+		return -1
+	}
+	if streetSide {
+		s.kerbs = append(s.kerbs, len(s.At))
+	}
+	s.At = append(s.At, p)
+	return len(s.At) - 1
+}
+
 // OfStreets is the folded list with the street of each car park without a name,
 // its own or the one look answers, as far as the page of limit from offset on
 // needs it: the spaces along one street under one rule are one entry, the first
 // of them, so those before the page's end are looked up, a page at a time until
 // the page is full; of the others without a name those of the page alone.
 //
-// A look-up is most of what the list costs, so spaces within SameStreetPointM of
-// others looked up before them take their street. That decides which are one
-// entry, so it rests on nothing but the spaces before them in the list: the
-// pages of a list are the parts of one list, whatever their size. What follows
-// the page is as it was read.
-func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([]*string, error)) ([]OSMCarPark, error) {
+// At most so many points of spaces along streets are looked up (StreetPoints);
+// spaces beyond them say no street and are entries of their own. The pages of
+// a list are the parts of one list, whatever their size. What follows the page
+// is as it was read.
+func OfStreets(folded []OSMCarPark, offset, limit, most int, look func([]geo.Point) ([]*string, error)) ([]OSMCarPark, error) {
 	var (
 		out     = []OSMCarPark{}
-		asked   []geo.Point // of spaces along streets
+		asked   = NewStreetPoints(most) // of spaces along streets
 		streets []*string
 		need    = offset + limit
 		kerbs   int
@@ -267,16 +331,14 @@ func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([
 			case r.Street != nil:
 			case r.StreetSide:
 				kerbs++
-				p := slices.IndexFunc(asked, func(q geo.Point) bool { return metresBetween(r.At, q) <= SameStreetPointM })
-				if p < 0 {
-					p, asked = len(asked), append(asked, r.At)
+				if p := asked.Of(r.At, true); p >= 0 {
+					shared[i] = p
 				}
-				shared[i] = p
 			case len(out)+i >= offset:
 				own = append(own, i)
 			}
 		}
-		at := slices.Clone(asked[len(streets):])
+		at := slices.Clone(asked.At[len(streets):])
 		for _, i := range own {
 			at = append(at, step[i].At)
 		}
@@ -285,7 +347,7 @@ func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([
 			if err != nil {
 				return nil, err
 			}
-			fresh := len(asked) - len(streets)
+			fresh := len(asked.At) - len(streets)
 			streets = append(streets, near[:fresh]...)
 			for n, i := range own {
 				step[i].NearStreet = near[fresh+n]
@@ -449,7 +511,8 @@ func subset(a, b map[string]bool) bool {
 // platform's foldOsmParking judges them: the same parking name within
 // OSMSameSiteM by the twin rule's own distance, and one rule of who may park.
 func SameSite(an *string, a geo.Point, ar Rule, bn *string, b geo.Point, br Rule) bool {
-	return ar.Same(br) && metresBetween(a, b) <= OSMSameSiteM && SameParkingName(an, bn)
+	// Names first: most car parks have none, and a list compares each with all.
+	return an != nil && bn != nil && ar.Same(br) && metresBetween(a, b) <= OSMSameSiteM && SameParkingName(an, bn)
 }
 
 // SameParkingName is whether two names name one car park, as the platform's

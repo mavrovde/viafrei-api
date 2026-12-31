@@ -130,22 +130,40 @@ func streetsOf(rows pgx.Rows, out []*string) error {
 
 // NearStreets reads the street nearest each point (features.ParkingReader).
 func (s *Store) NearStreets(ctx context.Context, at []geo.Point, families []string) ([]*string, error) {
-	lons, lats := lonsLats(at)
-	h := askHeld[*string](ctx, s, placeAsk{name: nearStreets.Name, asked: []any{lons, lats, families}, families: families, now: s.nowFn()}, nil)
-	return heldOf(ctx, s, h, func() ([]*string, error) {
-		return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]*string, error) {
-			d, err := detailsOfPlaces(ctx, tx, nil, at, families)
-			return d.Streets, err
-		})
-	})
+	d, err := s.CarParkDetails(ctx, nil, at, families)
+	return d.Streets, err
 }
 
 // CarParkDetails reads, for a page of a list, what the car parks with the keys
-// state of themselves and the street nearest each point.
-func (s *Store) CarParkDetails(ctx context.Context, keys []int64, at []geo.Point, families []string) (parking.Details, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Details, error) {
-		return detailsOfPlaces(ctx, tx, keys, at, families)
+// state of themselves and the street nearest each point. The streets are held:
+// they change with the addresses alone (askHeld).
+func (s *Store) CarParkDetails(ctx context.Context, keys []int64, at []geo.Point, families []string) (out parking.Details, err error) {
+	read := func(at []geo.Point) (parking.Details, error) {
+		return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Details, error) {
+			return detailsOfPlaces(ctx, tx, keys, at, families)
+		})
+	}
+	if len(at) == 0 {
+		return read(nil)
+	}
+	lons, lats := lonsLats(at)
+	h := askHeld[*string](ctx, s, placeAsk{name: nearStreets.Name, asked: []any{lons, lats, families}, families: families, now: s.nowFn()}, nil)
+	var told bool // whether the read of the streets told the facts, too
+	streets, err := heldOf(ctx, s, h, func() ([]*string, error) {
+		out, err = read(at)
+		told = err == nil
+		return out.Streets, err
 	})
+	if err != nil {
+		return parking.Details{}, err
+	}
+	if !told && len(keys) > 0 {
+		if out, err = read(nil); err != nil {
+			return parking.Details{}, err
+		}
+	}
+	out.Streets = streets
+	return out, nil
 }
 
 // siteStated is what the charging site k of chargingPlacesNear states of itself

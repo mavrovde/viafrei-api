@@ -420,7 +420,7 @@ func (f *fake) Places(_ context.Context, q places.Query, fams, stops, roads []st
 
 func service(f *fake, isTimeout func(error) bool) *features.Service {
 	return features.New(features.Repositories{Register: f, Charging: f, Parking: f, Places: f},
-		features.Settings{Language: "en", PartDeadline: 50 * time.Millisecond, IsTimeout: isTimeout},
+		features.Settings{Language: "en", PartDeadline: 50 * time.Millisecond, IsTimeout: isTimeout, StreetLookups: 60},
 		func() time.Time { return now })
 }
 

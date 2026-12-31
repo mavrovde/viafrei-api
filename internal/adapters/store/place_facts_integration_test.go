@@ -306,7 +306,21 @@ func TestTheStreetsNearAreReadOnceForAPlace(t *testing.T) {
 			t.Errorf("%v %v, want %v", got, err, want)
 		}
 	}
-	if n := since(before, count.read())["api_near_streets"].calls; n != 1 {
+	// a page of a list takes the streets held, and its places' own facts
+	ctx := provenance.WithVersions(bounded(t), vs)
+	alone, err := st.CarParkDetails(bounded(t), []int64{1}, at, []string{"osm"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := kept.CarParkDetails(ctx, []int64{1}, at, []string{"osm"}); err != nil || !reflect.DeepEqual(got, alone) {
+		t.Errorf("%+v %v, want %+v", got, err, alone)
+	}
+	ended, end := context.WithCancel(ctx)
+	end()
+	if _, err := kept.CarParkDetails(ended, []int64{1}, at, []string{"osm"}); err == nil {
+		t.Error("facts of an ended request are answered")
+	}
+	if n := since(before, count.read())["api_near_streets"].calls; n != 2 {
 		t.Errorf("looked up %d times", n)
 	}
 }

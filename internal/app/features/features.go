@@ -269,7 +269,10 @@ type Settings struct {
 	// still name it (translation.street_near_m); StreetReads how many
 	// messages of one answer get a street read (translation.street_reads).
 	StreetNearM float64
-	StreetReads int
+	// StreetLookups is how many streets one list of car parks looks up
+	// (parking.street_lookups).
+	StreetLookups int
+	StreetReads   int
 	// FurtherTextsOff leaves the further texts of an answer in German
 	// (translation.further_texts).
 	FurtherTextsOff bool
@@ -1210,7 +1213,7 @@ func (s *Service) osmCarParks(ctx context.Context, aq parking.AroundQuery, read 
 		return out, nil
 	}
 	for {
-		folded, err := parking.OfStreets(parking.FoldOSM(read, known), offset, limit, look)
+		folded, err := parking.OfStreets(parking.FoldOSM(read, known), offset, limit, s.set.StreetLookups, look)
 		if err != nil {
 			return nil, parking.OSMPage{}, err
 		}

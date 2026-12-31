@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -98,6 +99,17 @@ var nights = map[string][]string{
 	"checks-nightly.yml":   {"parity-shard", "parity", "zap"},
 }
 
+// judging are the steps of the nights that judge the code: one of them red is a
+// finding, which stops a release. Every other step has a name that
+// scripts/night.sh knows as no finding (stepFindings).
+var judging = map[string][]string{
+	"mutation-nightly.yml": nil,
+	"mutation.yml":         {"The units of the shard", "Mutation testing"},
+	"fuzz-nightly.yml":     {"The job's fuzz target", "One report over every target", "Long run against the compose stack, every answer within 2.05 s"},
+	"load-nightly.yml":     {"The shard's scenarios on a test stack of its own", "Merge the shards and compare", "What was missed on the first machine, on this one"},
+	"checks-nightly.yml":   {"go test -tags integration (store parity against the frozen views)", "Every named statement ran and compared rows, over the shards", "The scan"},
+}
+
 // heavy are the commands of a heavy test. No workflow but a night's, or one a
 // night calls, may run one.
 var heavy = []string{"scripts/mutation.sh", "scripts/fuzz.sh", "scripts/load-test.sh", "scripts/zap-scan.sh", "make compose-test", "scripts/compose-smoke.sh", "-args -parity"}
@@ -153,8 +165,12 @@ func nightFindings(files map[string][]byte) []string {
 	if !strings.Contains(string(files["checks-nightly.yml"]), "        id: scan\n        run: scripts/night.sh try scripts/zap-scan.sh\n") || !strings.Contains(string(files["checks-nightly.yml"]), "      - name: The check could be made\n        env:\n          UNCHECKED: ${{ steps.scan.outputs.unchecked }}\n        run: test -z \"$UNCHECKED\"\n") {
 		out = append(out, "checks-nightly.yml: a scan that could not be made is lost or a finding")
 	}
-	for _, name := range append(slices.Collect(maps.Keys(nights)), "mutation.yml") {
-		out = append(out, unnamedCommands(name, files[name])...)
+	broken, err := noFinding()
+	if err != nil {
+		return append(out, err.Error())
+	}
+	for name, judges := range judging {
+		out = append(out, stepFindings(name, files[name], judges, broken)...)
 	}
 	for name, b := range files {
 		wf := string(b)
@@ -189,15 +205,33 @@ func nightFindings(files map[string][]byte) []string {
 	return out
 }
 
-// unnamedCommands: a command without a name is called "Run <its first line>" by
-// GitHub, and scripts/night.sh would read "Run scripts/x.sh" as an action that
-// broke, not as a finding.
-func unnamedCommands(name string, src []byte) []string {
+// noFinding is the pattern of the step names that scripts/night.sh takes for no
+// finding when they fail (BROKEN), read from the script itself.
+func noFinding() (*regexp.Regexp, error) {
+	b, err := os.ReadFile(filepath.Join(root, "scripts", "night.sh"))
+	if err != nil {
+		return nil, err
+	}
+	report := regexp.MustCompile(`(?m)^REPORT_STEP='(.+)'$`).FindSubmatch(b)
+	broken := regexp.MustCompile(`(?m)^BROKEN="(.+)"$`).FindSubmatch(b)
+	if report == nil || broken == nil {
+		return nil, fmt.Errorf("scripts/night.sh does not say which steps are no finding")
+	}
+	return regexp.Compile(strings.NewReplacer("$REPORT_STEP", string(report[1]), `\$`, "$").Replace(string(broken[1])))
+}
+
+// stepFindings: each step of a night is one of those that judge, or has a name
+// by which its failure is no finding. GitHub calls an action without a name
+// "Run <action>", which is none; a command without a name is called "Run <its
+// first line>", and scripts/night.sh would read "Run scripts/x.sh" as an action
+// that broke, so every command needs a name.
+func stepFindings(name string, src []byte, judges []string, broken *regexp.Regexp) []string {
 	var w struct {
 		Jobs map[string]struct {
 			Steps []struct {
 				Name string `yaml:"name"`
 				Run  string `yaml:"run"`
+				Uses string `yaml:"uses"`
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
@@ -205,11 +239,26 @@ func unnamedCommands(name string, src []byte) []string {
 		return []string{name + " does not parse"}
 	}
 	var out []string
+	judged := map[string]bool{}
 	for id, j := range w.Jobs {
 		for i, s := range j.Steps {
-			if s.Run != "" && s.Name == "" {
-				out = append(out, fmt.Sprintf("%s: step %d of the job %s is a command without a name", name, i+1, id))
+			called := s.Name
+			if called == "" {
+				called = "Run " + s.Uses
 			}
+			switch {
+			case s.Run != "" && s.Name == "":
+				out = append(out, fmt.Sprintf("%s: step %d of the job %s is a command without a name", name, i+1, id))
+			case s.Run != "" && slices.Contains(judges, s.Name):
+				judged[s.Name] = true
+			case !broken.MatchString(called):
+				out = append(out, fmt.Sprintf("%s: the step %q of the job %s neither judges nor says that it does not", name, called, id))
+			}
+		}
+	}
+	for _, s := range judges {
+		if !judged[s] {
+			out = append(out, fmt.Sprintf("%s: no step %q judges", name, s))
 		}
 	}
 	return out
@@ -239,6 +288,10 @@ func TestEveryHeavyTestRunsOnceANight(t *testing.T) {
 		{"mutation-nightly.yml", "\njobs:\n", "\njobs: [\n"},
 		{"checks-nightly.yml", "      - name: The scan\n        id: scan\n        run:", "      - run:"},
 		{"mutation.yml", "      - name: Mutation testing\n        env:", "      - env:"},
+		{"mutation.yml", "name: Prepare the plan, every", "name: The plan, every"},                                                       // a plan that reads as a finding
+		{"fuzz-nightly.yml", "name: Prepare the targets", "name: The targets"},                                                           // the same
+		{"load-nightly.yml", "      - uses: actions/upload-artifact", "      - name: The report\n        uses: actions/upload-artifact"}, // a named upload
+		{"mutation.yml", "name: The units of the shard", "name: Prepare the units of the shard"},                                         // a finding that is none
 		{"ci.yml", "make compose-ready ", "make compose-test "},
 		{"mutation.yml", "  workflow_call:\n", "  workflow_dispatch:\n  workflow_call:\n"},
 		{"release.yml", "\non:\n", "\non:\n  schedule:\n    - cron: \"1 1 * * *\"\n"},

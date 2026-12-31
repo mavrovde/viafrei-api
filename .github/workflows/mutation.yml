@@ -73,7 +73,7 @@ jobs:
           since=$(scripts/night.sh since mutation)
           echo "commit=$since" >> "$GITHUB_OUTPUT"
       - id: select
-        name: Every package, or what a repeat has to judge again
+        name: Prepare the plan, every package or what a repeat has to judge again
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

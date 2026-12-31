@@ -48,20 +48,21 @@ order by p.slug collate "C"`, "text[]", "integer", "integer")
 // gazetteer with at least $4 people (one of unknown population counts as 0),
 // the $5 largest (the site's place index: the 3,000 largest of 10,000 people;
 // null lists every one), each by its stored page slug with its municipality
-// key, the largest first, when $1 holds the gazetteer's family. A Gemeinde
+// key and the gazetteer's name, which the place's own page shows (placeByID),
+// the largest first, when $1 holds the gazetteer's family. A Gemeinde
 // without a stored slug has no page.
 //
 //nolint:misspell // materialized is the SQL keyword
 var cataloguePlaces = namedOpaque("api_catalogue_places", `
 with g as materialized (
-  select g.admin_code, g.population
+  select g.admin_code, g.name, g.population
   from gazetteer_places g
   where `+keyedGemeinde+` and g.geom is not null and coalesce(g.population, 0) >= $4::int4 and 'bkg_gvisys' = any((`+ruledFamilies("$1::text[]")+`)::text[])
   order by g.population desc nulls last, g.admin_code
   limit $5::int4),
-k as materialized (select s.slug, g.admin_code, row_number() over (order by g.population desc nulls last, g.admin_code) o from g join place_slugs s on s.ags = g.admin_code),
-p as (select k.slug, k.admin_code, k.o from k order by k.o limit $2::int4 offset $3::int4)
-select t.n, p.slug, p.admin_code
+k as materialized (select s.slug, g.admin_code, g.name, row_number() over (order by g.population desc nulls last, g.admin_code) o from g join place_slugs s on s.ags = g.admin_code),
+p as (select k.slug, k.admin_code, k.name, k.o from k order by k.o limit $2::int4 offset $3::int4)
+select t.n, p.slug, p.admin_code, p.name
 from (select count(*)::int n from k) t
 left join p on true
 order by p.o`, "text[]", "integer", "integer", "integer", "integer")
@@ -294,17 +295,17 @@ func catalogueStationsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fa
 
 func cataloguePlacesPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string) (catalogue.Page, error) {
 	var (
-		p          catalogue.Page
-		slug, muni *string
-		largest    *int
+		p                catalogue.Page
+		slug, muni, name *string
+		largest          *int
 	)
 	if q.PlacesLargest > 0 {
 		largest = &q.PlacesLargest
 	}
 	rows, _ := run(ctx, tx, cataloguePlaces, families, q.Limit, q.Offset, q.MinPopulation, largest)
-	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug, &muni}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug, &muni, &name}, func() error {
 		if slug != nil {
-			p.Items = append(p.Items, catalogue.Entry{Slug: *slug, Municipality: muni})
+			p.Items = append(p.Items, catalogue.Entry{Slug: *slug, Name: name, Municipality: muni})
 			p.Families = append(p.Families, "bkg_gvisys")
 		}
 		return nil
@@ -449,7 +450,7 @@ func catalogueStatesPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fami
 	all := germany.Laender
 	p := catalogue.Page{Total: len(all)}
 	for _, l := range all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))] {
-		p.Items = append(p.Items, catalogue.Entry{Slug: l.Slug, LastModified: tick})
+		p.Items = append(p.Items, catalogue.Entry{Slug: l.Slug, Name: &l.Name, LastModified: tick})
 	}
 	if tick != nil {
 		p.Families = []string{"autobahn"}

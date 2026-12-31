@@ -3827,7 +3827,7 @@
             ]
           },
           "name": {
-            "description": "A station's name, as the station register states it; null for every other kind.",
+            "description": "The record's own name, as its register states it: a station's, a place's (as its own page shows it), a junction's (kind exits; null when the list names none) or a Land's in German; null for every other kind.",
             "examples": [
               "Köln Hbf"
             ],

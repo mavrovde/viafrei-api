@@ -200,7 +200,7 @@ func TestPlacesComeLargestFirstAboveTheirFloor(t *testing.T) {
 		 values ('city', 'x', 'x', 'bkg_gvisys', 'vfr-` + ags + `', '` + ags + `', ` + pop + `, vf_test.point(null))`
 	}
 	ownerExec(t, cp,
-		place("99000011", "50000"), place("99000012", "2000000"), place("99000013", "9000"), place("99000014", "300"), place("99000015", "null"),
+		place("99000011", "50000"), strings.Replace(place("99000012", "2000000"), "'x'", "'Groß (Ort)'", 1), place("99000013", "9000"), place("99000014", "300"), place("99000015", "null"),
 		`insert into public.place_slugs (ags, slug, name, assigned_at) values
 		 ('99000011', 'vfr-a-mittel', 'x', now()), ('99000012', 'vfr-b-gross', 'x', now()), ('99000013', 'vfr-c-klein', 'x', now()), ('99000014', 'vfr-d-dorf', 'x', now()),
 		 ('99000015', 'vfr-e-ungezaehlt', 'x', now())`)
@@ -227,8 +227,12 @@ func TestPlacesComeLargestFirstAboveTheirFloor(t *testing.T) {
 	}
 	every := read(0, 0)
 	for _, e := range every.Items {
-		var ags string
+		var ags, name string
 		ownerOf(t, cp, `select ags from public.place_slugs where slug = '`+e.Slug+`'`, &ags)
+		ownerOf(t, cp, `select name from public.gazetteer_places where closed_at is null and kind = 'city' and source_id = 'bkg_gvisys' and admin_code = '`+ags+`'`, &name)
+		if e.Name == nil || *e.Name != name {
+			t.Errorf("%s: name %v, the gazetteer's is %s", e.Slug, e.Name, name)
+		}
 		if e.Municipality == nil || *e.Municipality != ags {
 			t.Errorf("%s: municipality %v, its page stands for %s", e.Slug, e.Municipality, ags)
 		}

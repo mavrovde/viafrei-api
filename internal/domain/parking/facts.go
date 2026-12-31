@@ -83,7 +83,7 @@ func (f *Facts) ReadFacts(shared placefacts.Columns, opening, address []byte) {
 		text = cmp.Or(f.Fee.Text, text)
 	}
 	switch {
-	case shared.Fee != nil:
+	case contact.Text(shared.Fee) != nil:
 		f.Fee.Text = text
 		if f.Fee.Condition == nil {
 			f.Fee.Hours = cmp.Or(f.Fee.Hours, hours)

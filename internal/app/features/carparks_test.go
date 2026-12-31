@@ -3,7 +3,9 @@ package features_test
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -75,15 +77,48 @@ func TestACarParkPageIsReadByItsKeys(t *testing.T) {
 	f := &fake{streets: []*string{sp("Ring")}}
 	s := features.New(features.Repositories{Parking: f}, features.Settings{}, func() time.Time { return now })
 	page := []roads.PlacedCarPark{{JunctionCarPark: roads.JunctionCarPark{Key: 7, Name: sp("Mitte")}}, {JunctionCarPark: roads.JunctionCarPark{Key: 8, At: geo.Point{Lat: 50, Lon: 9}}}}
-	got, err := s.CarParkPage(context.Background(), page)
+	got, err := s.CarParkPage(context.Background(), page, 0, len(page))
 	if err != nil || len(got) != 2 || got[0].NearStreet != nil || *got[1].NearStreet != "Ring" || !slices.Equal(f.gotKeys, []int64{7, 8}) || !slices.Equal(f.gotStreets, []geo.Point{{Lat: 50, Lon: 9}}) {
 		t.Errorf("page %+v %v, asked %v %v", got, err, f.gotKeys, f.gotStreets)
 	}
 	f.streetsErr = errStore
-	if _, err = s.CarParkPage(context.Background(), page); !errors.Is(err, errStore) {
+	if _, err = s.CarParkPage(context.Background(), page, 0, len(page)); !errors.Is(err, errStore) {
 		t.Errorf("a failed read: %v", err)
 	}
-	if got, err = s.CarParkPage(context.Background(), nil); err != nil || got != nil {
+	if got, err = s.CarParkPage(context.Background(), nil, 0, 0); err != nil || got != nil {
 		t.Errorf("an empty page reads nothing: %v %v", got, err)
+	}
+}
+
+// The pages of a motorway's car parks are the parts of one list, too: the spaces
+// along one street of a junction are on the page of the first of them alone.
+func TestThePagesOfAMotorwaysCarParksAreOneList(t *testing.T) {
+	var list []roads.PlacedCarPark
+	for i := range 40 {
+		list = append(list, roads.PlacedCarPark{JunctionCarPark: roads.JunctionCarPark{ID: strconv.Itoa(i), Key: int64(i), Junction: i / 13, StreetSide: i%13 > 3,
+			At: geo.Point{Lat: 50 + float64(i)*0.0005, Lon: 9}}})
+	}
+	f := &fake{streetAt: func(p geo.Point) *string { return sp("Weg " + strconv.Itoa(int(math.Round((p.Lat-50)/0.0005))%3)) }}
+	s := features.New(features.Repositories{Parking: f}, features.Settings{}, func() time.Time { return now })
+	pages := func(limit int) (out []string) {
+		for from := 0; from < len(list); from += limit {
+			got, err := s.CarParkPage(context.Background(), list, from, min(from+limit, len(list)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range got {
+				out = append(out, c.ID+" "+*c.NearStreet)
+			}
+		}
+		return out
+	}
+	whole := pages(len(list))
+	if len(whole) != 3*4+3*3+1 {
+		t.Fatalf("whole %q", whole)
+	}
+	for _, limit := range []int{1, 3, 20} {
+		if got := pages(limit); !slices.Equal(got, whole) {
+			t.Errorf("limit %d: %q, want %q", limit, got, whole)
+		}
 	}
 }

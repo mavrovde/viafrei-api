@@ -24,7 +24,7 @@ type NearbyAmenity struct {
 type OSMCarPark struct {
 	ID          string   `json:"id" doc:"The OpenStreetMap element (node/1, way/2, relation/3)."`
 	Name        *string  `json:"name" nullable:"true" doc:"Null for a car park without a name: nearStreet then says where it is."`
-	NearStreet  *string  `json:"nearStreet" nullable:"true" doc:"For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known."`
+	NearStreet  *string  `json:"nearStreet" nullable:"true" doc:"For a car park without a name, its own street, or one of the nearest within 130 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known."`
 	Operator    *string  `json:"operator" nullable:"true"`
 	Street      *string  `json:"street" nullable:"true"`
 	HouseNumber *string  `json:"houseNo" nullable:"true"`

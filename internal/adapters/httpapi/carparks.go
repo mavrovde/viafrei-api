@@ -46,7 +46,7 @@ type MotorwayCarParksOutput struct {
 
 func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "OpenStreetMap's car parks at a motorway's junctions"
-	op.Description = fmt.Sprintf("OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes those within 1 km, whoever may park there: whoMayPark and forVehicles say it where OpenStreetMap or the car park's name does. Two of one parking name and one rule within 150 m are one, the one read first (by the junctions' location codes, then as listed). The page also drops a car park that is one of the parking sites it shows beside them (one within %d m of such a site, or within %d m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.", parking.OSMTwinM, parking.OSMNamedTwinM)
+	op.Description = fmt.Sprintf("OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes those within 1 km, whoever may park there: whoMayPark and forVehicles say it where OpenStreetMap or the car park's name does. Two of one parking name and one rule within 150 m are one, the one read first (by the junctions' location codes, then as listed). The unnamed spaces along one street of a junction under one rule are one entry, on the page of the first of them, so a page may list fewer than limit, or none, while page.nextCursor names the next. The page also drops a car park that is one of the parking sites it shows beside them (one within %d m of such a site, or within %d m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.", parking.OSMTwinM, parking.OSMNamedTwinM)
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	cardResponses(api, &op)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayCardInput) (*MotorwayCarParksOutput, error) {
@@ -61,7 +61,7 @@ func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, err
 		}
-		listed, err := s.features.CarParkPage(ctx, a.CarParks[from:to])
+		listed, err := s.features.CarParkPage(ctx, a.CarParks, from, to)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

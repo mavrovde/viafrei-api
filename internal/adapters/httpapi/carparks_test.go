@@ -20,8 +20,8 @@ func (f *fakeFeatures) CarParksAlong(_ context.Context, key access.Record, road 
 	return f.carParks, f.err
 }
 
-func (f *fakeFeatures) CarParkPage(_ context.Context, page []roads.PlacedCarPark) ([]roads.PlacedCarPark, error) {
-	return page, f.pageErr
+func (f *fakeFeatures) CarParkPage(_ context.Context, list []roads.PlacedCarPark, from, to int) ([]roads.PlacedCarPark, error) {
+	return list[from:to], f.pageErr
 }
 
 func TestMotorwayCarParksListEachAtItsJunction(t *testing.T) {

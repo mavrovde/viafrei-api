@@ -50,7 +50,8 @@ const (
 	// NearStreetM is how far from a car park without a name the street that
 	// says where it is may lie.
 	NearStreetM = 100
-	// SameStreetPointM: places this near each other are said to be at one street.
+	// SameStreetPointM: spaces along a kerb this near each other are said to be at
+	// one street.
 	SameStreetPointM = 30
 )
 
@@ -232,13 +233,17 @@ func Unnamed(name *string) bool { return name == nil || strings.TrimSpace(*name)
 // its own or the one look answers, as far as the page of limit from offset on
 // needs it: the spaces along one street under one rule are one entry, the first
 // of them, so those before the page's end are looked up, a page at a time until
-// the page is full; of the others without a name those of the page alone. A
-// look-up is most of what the list costs, so places within SameStreetPointM of
-// one looked up take its street. What follows the page is as it was read.
+// the page is full; of the others without a name those of the page alone.
+//
+// A look-up is most of what the list costs, so spaces within SameStreetPointM of
+// others looked up before them take their street. That decides which are one
+// entry, so it rests on nothing but the spaces before them in the list: the
+// pages of a list are the parts of one list, whatever their size. What follows
+// the page is as it was read.
 func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([]*string, error)) ([]OSMCarPark, error) {
 	var (
 		out     = []OSMCarPark{}
-		asked   []geo.Point
+		asked   []geo.Point // of spaces along streets
 		streets []*string
 		need    = offset + limit
 		kerbs   int
@@ -252,33 +257,42 @@ func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([
 		}
 		step := slices.Clone(folded[:n])
 		folded = folded[n:]
-		at := map[int]int{} // the number of the point asked, by the place's
+		shared, own := map[int]int{}, []int{} // the point asked by the place's number; those of their own
 		for i, r := range step {
 			if !Unnamed(r.Name) {
 				continue
 			}
 			step[i].NearStreet = r.Street
-			if r.Street != nil || !r.StreetSide && len(out)+i < offset {
-				continue
-			}
-			if r.StreetSide {
+			switch {
+			case r.Street != nil:
+			case r.StreetSide:
 				kerbs++
+				p := slices.IndexFunc(asked, func(q geo.Point) bool { return metresBetween(r.At, q) <= SameStreetPointM })
+				if p < 0 {
+					p, asked = len(asked), append(asked, r.At)
+				}
+				shared[i] = p
+			case len(out)+i >= offset:
+				own = append(own, i)
 			}
-			p := slices.IndexFunc(asked, func(q geo.Point) bool { return metresBetween(r.At, q) <= SameStreetPointM })
-			if p < 0 {
-				p, asked = len(asked), append(asked, r.At)
-			}
-			at[i] = p
 		}
-		if known := len(streets); len(asked) > known {
-			near, err := look(asked[known:])
+		at := slices.Clone(asked[len(streets):])
+		for _, i := range own {
+			at = append(at, step[i].At)
+		}
+		if len(at) > 0 {
+			near, err := look(at)
 			if err != nil {
 				return nil, err
 			}
-			streets = append(streets, near...)
+			fresh := len(asked) - len(streets)
+			streets = append(streets, near[:fresh]...)
+			for n, i := range own {
+				step[i].NearStreet = near[fresh+n]
+			}
 		}
 		for i, r := range step {
-			if p, ok := at[i]; ok {
+			if p, ok := shared[i]; ok {
 				r.NearStreet = streets[p]
 			}
 			if !slices.ContainsFunc(out, func(k OSMCarPark) bool {
@@ -294,7 +308,7 @@ func OfStreets(folded []OSMCarPark, offset, limit int, look func([]geo.Point) ([
 // SameKerb is whether two groups of spaces along a street are those of one
 // street under one rule.
 func SameKerb(as *string, a geo.Point, ar Rule, bs *string, b geo.Point, br Rule) bool {
-	return as != nil && bs != nil && nameKey(*as) == nameKey(*bs) && ar.Same(br) && metresBetween(a, b) <= OSMSameStreetM
+	return as != nil && bs != nil && ar.Same(br) && metresBetween(a, b) <= OSMSameStreetM && nameKey(*as) == nameKey(*bs)
 }
 
 // OSMPage is the page of OpenStreetMap's car parks an answer lists.
@@ -310,7 +324,8 @@ type OSMPage struct {
 // PageOSM cuts the page of limit car parks from offset on out of the folded
 // list, of which read rows were read: it has more when the list goes on, or
 // when the radius holds more than was read. An empty page has none: its cursor
-// would be the one just asked with.
+// would be the one just asked with. So a page that is not full is the last one
+// only when all of the radius was read (ReadOn).
 func PageOSM(folded []OSMCarPark, read []OSMCarPark, offset, limit int) ([]OSMCarPark, OSMPage) {
 	page := OSMPage{Offset: offset, Limit: limit}
 	if len(read) > 0 {
@@ -320,6 +335,16 @@ func PageOSM(folded []OSMCarPark, read []OSMCarPark, offset, limit int) ([]OSMCa
 	to := min(from+limit, len(folded))
 	page.HasMore = to < len(folded) || (to > from && len(read) < page.Mapped)
 	return folded[from:to], page
+}
+
+// ReadOn is how many rows to read for a page that ends at to when read of them
+// left it short: twice as many, no more than the radius holds; 0 when the page is
+// full, or all were read.
+func ReadOn(folded, read []OSMCarPark, to int) int {
+	if len(folded) >= to || len(read) == 0 || len(read) >= read[0].InRadius {
+		return 0
+	}
+	return min(2*len(read), read[0].InRadius)
 }
 
 // OSMDataAsOf is the newest extract date of the car parks listed; nil when

@@ -43,7 +43,14 @@ type fake struct {
 	streets    []*string
 	streetsErr error
 	gotStreets []geo.Point
-	gotKeys    []int64
+	// world are the car parks a radius holds, in the read's order, of which each
+	// read answers as many as it asks (fetches); the failFetch-th fails. streetAt is
+	// the street at a point.
+	world     []parking.OSMCarPark
+	fetches   []int
+	failFetch int
+	streetAt  func(geo.Point) *string
+	gotKeys   []int64
 	// mu guards the recordings: an answer's parts read on goroutines of their own (the station page's, LCP 3)
 	mu                                   sync.Mutex
 	agsGemeinde                          places.AgsGemeinde
@@ -349,16 +356,31 @@ func (f *fake) ParkingForecast(_ context.Context, ids []string, dayType string, 
 
 func (f *fake) NearStreets(_ context.Context, at []geo.Point, _ []string) ([]*string, error) {
 	f.gotStreets = at
+	if f.streetAt != nil {
+		out := make([]*string, len(at))
+		for i, p := range at {
+			out[i] = f.streetAt(p)
+		}
+		return out, nil
+	}
 	return f.streets, f.streetsErr
 }
 
-func (f *fake) CarParkDetails(_ context.Context, keys []int64, at []geo.Point, _ []string) (parking.Details, error) {
-	f.gotKeys, f.gotStreets = keys, at
-	return parking.Details{Streets: f.streets}, f.streetsErr
+func (f *fake) CarParkDetails(ctx context.Context, keys []int64, at []geo.Point, _ []string) (parking.Details, error) {
+	f.gotKeys = keys
+	streets, err := f.NearStreets(ctx, at, nil)
+	return parking.Details{Streets: streets}, err
 }
 
 func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.AroundRead, error) {
 	f.gotAround = &q
+	if f.world != nil {
+		f.fetches = append(f.fetches, q.CarParkFetch)
+		if len(f.fetches) == f.failFetch {
+			return parking.AroundRead{}, errStore
+		}
+		return parking.AroundRead{CarParks: f.world[:min(q.CarParkFetch, len(f.world))]}, nil
+	}
 	return f.around, f.aroundErr
 }
 

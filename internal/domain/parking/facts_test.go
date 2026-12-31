@@ -109,6 +109,13 @@ func TestAFactIsReadFromItsNewHomeFirst(t *testing.T) {
 		"mixed, fee moved":                      {cols{Fee: col("yes")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
 		"mixed, price moved":                    {cols{PriceText: col("siehe Aushang")}, old, "24/7 | true siehe Aushang Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
 		"mixed, a condition":                    {cols{Fee: col("yes @ (stay > 2 hours)")}, old, "24/7 | - 1 € - yes @ (stay > 2 hours) | 02:00=120 | https://example.org/old | - -"},
+		// a fee that says nothing, or holds a person's detail, is none stated
+		"an empty fee":              {cols{Fee: col("")}, ``, "- | - | - | - | - -"},
+		"an empty fee, old facts":   {cols{Fee: col("")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"a blank fee, old facts":    {cols{Fee: col(" ")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"a person's fee, old facts": {cols{Fee: col("wart@example.org")}, old, "24/7 | true 1 € Mo-Sa 07:00-20:00 - | 02:00=120 | https://example.org/old | - -"},
+		"a person's fee, a price":   {cols{Fee: col("0171 5550100"), PriceText: col("2 €")}, `{"fee_hours": "Mo-Sa 07:00-20:00"}`, "- | true 2 € Mo-Sa 07:00-20:00 - | - | - | - -"},
+		"nothing but blanks":        {cols{OpeningHours: col(" "), Phone: col(" "), Website: col(" "), Wheelchair: col(" "), Fee: col(" "), PriceText: col(" "), Payment: []byte(` `), Kind: []byte(` `)}, ` `, "- | - | - | - | - -"},
 		// hours a fee is due in say the same before, during and after their move
 		"fee hours, before": {cols{}, `{"fee_hours": "Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off"}`, "- | true - Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off - | - | - | - -"},
 		"fee hours, during": {cols{Fee: col("yes @ (Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off)")}, `{"fee_hours": "Mo-Fr 08:00-20:00; Sa 08:00-14:00; PH off"}`,

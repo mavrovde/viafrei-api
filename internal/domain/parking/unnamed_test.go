@@ -56,7 +56,7 @@ func TestACarParkWithoutANameSaysAStreetNearIt(t *testing.T) {
 		offset, limit, asked, steps int
 		want                        []string
 	}{
-		{0, 2, 0, 0, whole[:2]}, {0, 3, 1, 1, whole[:3]}, {2, 2, 1, 1, whole[2:4]}, {3, 1, 1, 1, whole[3:4]}, {4, 2, 4, 2, whole[4:6]}, {0, 50, 4, 1, whole},
+		{0, 2, 0, 0, whole[:2]}, {0, 3, 1, 1, whole[:3]}, {2, 2, 2, 1, whole[2:4]}, {3, 1, 1, 1, whole[3:4]}, {4, 2, 4, 2, whole[4:6]}, {0, 50, 6, 1, whole},
 	} {
 		got, asked := ask(folded(), c.offset, c.limit)
 		if n := len(slices.Concat(asked...)); n != c.asked || len(asked) != c.steps || !slices.Equal(got[c.offset:min(len(got), c.offset+c.limit)], c.want) {

@@ -79,7 +79,7 @@ func TestDetailedSaysWhereACarParkWithoutANameIs(t *testing.T) {
 	}
 	hill := ptr("Hügelweg")
 	phone := ptr("+49 30 5550100")
-	got := Detailed(page, wanted, parking.Details{Streets: []*string{hill, hill, hill, hill}, Stated: map[int64]parking.OfPlace{5: {Facts: placefacts.Facts{Phone: phone}}}})
+	got := Detailed(page, 0, wanted, parking.Details{Streets: []*string{hill, hill, hill, hill}, Stated: map[int64]parking.OfPlace{5: {Facts: placefacts.Facts{Phone: phone}}}})
 	var ids []string
 	for _, c := range got {
 		near := "-"
@@ -94,7 +94,7 @@ func TestDetailedSaysWhereACarParkWithoutANameIs(t *testing.T) {
 	if page[2].NearStreet != nil {
 		t.Error("the list handed in is changed")
 	}
-	if got := Detailed(page[2:4], []int{0, 1}, parking.Details{Streets: []*string{nil, nil}}); len(got) != 2 {
+	if got := Detailed(page[2:4], 0, []int{0, 1}, parking.Details{Streets: []*string{nil, nil}}); len(got) != 2 {
 		t.Errorf("spaces along no known street are joined: %+v", got)
 	}
 }

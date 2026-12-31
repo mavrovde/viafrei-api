@@ -86,7 +86,7 @@ func FoldCarParks(read CarParksAlong) []PlacedCarPark {
 	return out
 }
 
-// StreetsWanted are the numbers of a page's car parks whose street is to be
+// StreetsWanted are the numbers of the car parks of page whose street is to be
 // looked up: those without a name or a street.
 func StreetsWanted(page []PlacedCarPark) (out []int) {
 	for i, c := range page {
@@ -97,31 +97,50 @@ func StreetsWanted(page []PlacedCarPark) (out []int) {
 	return out
 }
 
-// Detailed is a page of the list with what each car park states of itself and
-// the street of each without a name, its own or the one looked up (by the
-// numbers wanted); the spaces along one street of one junction under one rule
-// are joined into the first.
-func Detailed(page []PlacedCarPark, wanted []int, d parking.Details) []PlacedCarPark {
-	page = slices.Clone(page)
-	for i, c := range page {
-		page[i].Facts = d.Stated[c.Key].Facts
+// KerbsBefore are the spaces along streets that stand in list before from, at
+// from's own junction: one of them may be the entry a space of the page that
+// begins at from belongs to.
+func KerbsBefore(list []PlacedCarPark, from int) (out []PlacedCarPark) {
+	for i := from - 1; i >= 0 && list[i].Junction == list[from].Junction; i-- {
+		if list[i].StreetSide {
+			out = append(out, list[i])
+		}
+	}
+	slices.Reverse(out)
+	return out
+}
+
+// Detailed is a page of the list, behind the before car parks that stand before
+// it (KerbsBefore), with what each car park states of itself and the street of
+// each without a name, its own or the one looked up (by the numbers wanted). The
+// spaces along one street of one junction under one rule are joined into the
+// first, which is on one page alone.
+func Detailed(all []PlacedCarPark, before int, wanted []int, d parking.Details) []PlacedCarPark {
+	all = slices.Clone(all)
+	for i, c := range all {
+		all[i].Facts = d.Stated[c.Key].Facts
 		if c.Name == nil {
-			page[i].NearStreet = c.Street
+			all[i].NearStreet = c.Street
 		}
 	}
 	for i, n := range wanted {
-		page[n].NearStreet = d.Streets[i]
+		all[n].NearStreet = d.Streets[i]
 	}
-	out := []PlacedCarPark{}
-	for _, c := range page {
-		if !slices.ContainsFunc(out, func(k PlacedCarPark) bool {
-			return k.StreetSide && c.StreetSide && k.Junction == c.Junction &&
-				parking.SameKerb(k.NearStreet, k.At, k.Rule, c.NearStreet, c.At, c.Rule)
-		}) {
-			out = append(out, c)
+	first, page := []PlacedCarPark{}, []PlacedCarPark{}
+	for i, c := range all {
+		if slices.ContainsFunc(first, func(k PlacedCarPark) bool {
+			return k.Junction == c.Junction && parking.SameKerb(k.NearStreet, k.At, k.Rule, c.NearStreet, c.At, c.Rule)
+		}) && c.StreetSide {
+			continue
+		}
+		if c.StreetSide {
+			first = append(first, c)
+		}
+		if i >= before {
+			page = append(page, c)
 		}
 	}
-	return out
+	return page
 }
 
 // CarParksNotRead is how many car parks lie at the junctions beyond those

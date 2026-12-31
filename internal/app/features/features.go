@@ -1166,6 +1166,52 @@ func (s *Service) parkingScope(ctx context.Context, q parking.Query, permitted, 
 // parkingKinds are the kinds the sources state that a parking question names.
 var parkingKinds = []string{roads.ContextMotorhome, roads.ContextBikeParking}
 
+// osmCarParks is the page of limit from offset on of OpenStreetMap's car parks
+// that are none of the known sites, of the rows read for aq. Many rows may be few
+// entries (the spaces along one street), so where they leave the page short and
+// the radius holds more, more are read until it is full or all are read.
+func (s *Service) osmCarParks(ctx context.Context, aq parking.AroundQuery, read []parking.OSMCarPark, known []parking.Site, offset, limit int) ([]parking.OSMCarPark, parking.OSMPage, error) {
+	aq = parking.AroundQuery{At: aq.At, Now: aq.Now, CarParks: true, CarParkRadiusM: aq.CarParkRadiusM, Pattern: aq.Pattern, OSMFamilies: aq.OSMFamilies}
+	streets := map[geo.Point]*string{}
+	look := func(at []geo.Point) ([]*string, error) {
+		missing := slices.DeleteFunc(slices.Clone(at), func(p geo.Point) bool { _, held := streets[p]; return held })
+		if len(missing) > 0 {
+			near, err := s.repos.Parking.NearStreets(ctx, missing, aq.OSMFamilies)
+			if err != nil {
+				return nil, err
+			}
+			for i, p := range missing {
+				streets[p] = near[i]
+			}
+		}
+		out := make([]*string, len(at))
+		for i, p := range at {
+			out[i] = streets[p]
+		}
+		return out, nil
+	}
+	for {
+		folded, err := parking.OfStreets(parking.FoldOSM(read, known), offset, limit, look)
+		if err != nil {
+			return nil, parking.OSMPage{}, err
+		}
+		if aq.CarParkFetch = parking.ReadOn(folded, read, offset+limit); aq.CarParkFetch == 0 {
+			page, of := parking.PageOSM(folded, read, offset, limit)
+			return page, of, nil
+		}
+		more, err := s.repos.Parking.ParkingAround(ctx, aq)
+		if err != nil {
+			return nil, parking.OSMPage{}, err
+		}
+		if len(more.CarParks) <= len(read) {
+			// Fewer than the count said: they changed since.
+			page, of := parking.PageOSM(folded, read, offset, limit)
+			return page, of, nil
+		}
+		read = more.CarParks
+	}
+}
+
 // parkingAround reads and composes what q asks beside the listed sites:
 // the amenities near each (none its publisher states), OpenStreetMap's car
 // parks that are no listed site, and the road context near the place; with
@@ -1231,13 +1277,10 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 		// A car park OpenStreetMap maps where a listed site lies, of the
 		// list or of what else is known (the pages before it, a share-alike
 		// block), is that site.
-		folded := parking.FoldOSM(read.CarParks, append(slices.Clone(sites), known...))
-		if folded, err = parking.OfStreets(folded, q.CarParksFrom, q.Limit, func(at []geo.Point) ([]*string, error) {
-			return s.repos.Parking.NearStreets(ctx, at, aq.OSMFamilies)
-		}); err != nil {
+		known = append(slices.Clone(sites), known...)
+		if out.OSMCarParks, out.OSMPage, err = s.osmCarParks(ctx, aq, read.CarParks, known, q.CarParksFrom, q.Limit); err != nil {
 			return nil, nil, err
 		}
-		out.OSMCarParks, out.OSMPage = parking.PageOSM(folded, read.CarParks, q.CarParksFrom, q.Limit)
 		if len(out.OSMCarParks) > 0 {
 			fams = append(fams, parking.OSMFamily)
 		}

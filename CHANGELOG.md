@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.40.2](https://github.com/mavrovde/viafrei-api/compare/v2.40.1...v2.40.2) (2026-12-31)
+
+
+### Fixed
+
+* **catalogue:** places, junctions and Länder are listed with their names ([#641](https://github.com/mavrovde/viafrei-api/issues/641)) ([a3637a0](https://github.com/mavrovde/viafrei-api/commit/a3637a014d70d95a659c01644b6066220e2176b2))
+
 ## [2.40.1](https://github.com/mavrovde/viafrei-api/compare/v2.40.0...v2.40.1) (2026-12-31)
 
 

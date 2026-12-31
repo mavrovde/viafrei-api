@@ -30,9 +30,15 @@ import (
 )
 
 // holdArrives is how long a source taken back may still be answered while a
-// loader writes: the versions' and the register's own intervals with a read of
-// each, on a busy machine, and less than db.register_gather.
-const holdArrives = 7 * time.Second
+// loader writes: the versions' and the register's own intervals (often) with a
+// read of each, on a busy machine, and less than db.register_gather, whose
+// default stands.
+const holdArrives = 1500 * time.Millisecond
+
+// often are the settings that have the service read what decides over a hold
+// several times a second, so that a test sees the hold arrive in under one.
+var often = []string{"VFAPI_CACHE_VERSIONS_TTL=300ms", "VFAPI_DB_REGISTER_SNAPSHOT_TTL=100ms", "VFAPI_DB_PROVENANCE_SNAPSHOT_TTL=200ms",
+	"VFAPI_DB_REGISTER_STALE_FOR=1s", "VFAPI_DB_PROVENANCE_STALE_FOR=1s"}
 
 // held is the whole service over the fixtures with its keepers at work, asked
 // one question whose answer credits family.
@@ -139,7 +145,7 @@ func holds(t *testing.T, cfg *config.Config, st *store.Store) held {
 // its rule, by its own facts, or by a use class withdrawn.
 func TestASourceTakenBackLeavesTheStoredAnswersWhileALoaderWrites(t *testing.T) {
 	req.Covers(t, "SEC-030")
-	cfg, st := load(t)
+	cfg, st := load(t, often...)
 	w := holds(t, cfg, st)
 	ask, facts, write, family, rules, open := w.ask, w.facts, w.write, w.family, w.rules, w.open
 	// until waits, the loader writing meanwhile, for ok, and answers how long.
@@ -180,7 +186,7 @@ func TestASourceTakenBackLeavesTheStoredAnswersWhileALoaderWrites(t *testing.T) 
 			})
 			// The loader is at work: its last changes were read already.
 			from := time.Now()
-			until(t, "the loader writes", holdArrives, func() bool { return time.Since(from) > 1500*time.Millisecond })
+			until(t, "the loader writes", holdArrives, func() bool { return time.Since(from) > 2*cfg.Cache.VersionsTTL })
 			if status, _, credits := ask(""); status != http.StatusOK || !slices.Contains(credits, family) {
 				t.Fatalf("answered %d, credits %v before it is held", status, credits)
 			}
@@ -218,7 +224,7 @@ func (c failing) Write(b []byte) (int, error) {
 // (cache.stale_if_error) either.
 func TestASourceTakenBackIsNotServedStaleWhileTheRegisterFails(t *testing.T) {
 	req.Covers(t, "SEC-030")
-	cfg, _ := load(t)
+	cfg, _ := load(t, often...)
 	pc, err := store.PoolConfig(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -246,19 +252,22 @@ func TestASourceTakenBackIsNotServedStaleWhileTheRegisterFails(t *testing.T) {
 	}
 	on.Store(true)
 	w.facts(w.family, strings.Replace(w.open, `"shown": true`, `"shown": false`, 1))
-	refused := false
-	for from := time.Now(); time.Since(from) < holdArrives+2*time.Second; time.Sleep(100 * time.Millisecond) {
+	// The stored answer is there to be served stale, for minutes, and is not:
+	// the request is refused, and so is the one after it.
+	const more = 2
+	for from, refused := time.Now(), 0; refused < more; time.Sleep(20 * time.Millisecond) {
 		status, _, credits := w.ask("")
-		if slices.Contains(credits, w.family) && time.Since(from) > holdArrives {
-			t.Fatalf("answered %d with the source %s after it was taken back", status, time.Since(from))
+		switch {
+		case status == http.StatusServiceUnavailable:
+			refused++
+		case refused > 0:
+			t.Fatalf("answered %d, credits %v, after a request was refused", status, credits)
+		case time.Since(from) > holdArrives:
+			t.Fatalf("answered %d, credits %v, %s after the source was taken back and with a register that cannot be read", status, credits, time.Since(from))
 		}
-		refused = refused || status == http.StatusServiceUnavailable
 	}
 	after, err := st.FreshnessVersions(t.Context())
 	if err != nil || after.Register == before.Register {
 		t.Errorf("the versions read: %v, the fingerprint is another: %v", err, after.Register != before.Register)
-	}
-	if !refused {
-		t.Error("the register was read all the same")
 	}
 }

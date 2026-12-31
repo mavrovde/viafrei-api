@@ -116,10 +116,10 @@ func TestMain(m *testing.M) {
 }
 
 // load opens the service's store on the fixture set TestMain seeded.
-func load(t *testing.T) (*config.Config, *store.Store) {
+func load(t *testing.T, extra ...string) (*config.Config, *store.Store) {
 	t.Helper()
-	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + examplePepper,
-		"VFAPI_REFRESH_SOURCES_FILE=" + filepath.Join(root, "test", "live", "registry.json")}, RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + examplePepper,
+		"VFAPI_REFRESH_SOURCES_FILE=" + filepath.Join(root, "test", "live", "registry.json")}, extra...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}

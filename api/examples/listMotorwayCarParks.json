@@ -41,11 +41,100 @@
           "whoMayPark": null,
           "forVehicles": null,
           "ruleStatedBy": null,
+          "openingState": "closed",
+          "openUntil": null,
+          "opensAt": "2026-03-30T04:00:00Z",
+          "openingHours": {
+            "alwaysOpen": false,
+            "times": [
+              {
+                "weekdays": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday",
+                  "saturday",
+                  "sunday"
+                ],
+                "publicHolidays": false,
+                "from": "06:00",
+                "to": "22:00"
+              }
+            ],
+            "publicHolidays": "not_stated",
+            "exceptions": [],
+            "text": "Mo-Su 06:00-22:00"
+          },
+          "fee": {
+            "charged": true,
+            "text": "1,50 € je Stunde",
+            "hours": null,
+            "condition": null
+          },
+          "maxStay": {
+            "minutes": 180,
+            "unlimited": false,
+            "text": "180 min"
+          },
+          "capacityTotal": 60,
+          "capacityDisabled": 2,
+          "cuisine": null,
+          "website": "https://parken.example/",
+          "phone": "+49 30 5550100",
+          "wheelchair": "yes",
+          "payment": {
+            "accepted": [
+              "cash"
+            ],
+            "refused": [
+              "cards"
+            ]
+          },
+          "maxHeight": {
+            "centimetres": 210,
+            "unlimited": false
+          },
+          "moreFacts": {
+            "lit": "yes",
+            "surface": "asphalt"
+          },
+          "factsStatedOn": null
+        },
+        {
+          "id": "way/690002",
+          "name": null,
+          "nearStreet": "Rastweg",
+          "street": null,
+          "houseNumber": null,
+          "location": {
+            "lat": 50.840925,
+            "lon": 12.277715
+          },
+          "distanceM": 317,
+          "extractDate": "2026-03-01",
+          "junction": {
+            "id": "58:1:1001",
+            "number": "1",
+            "name": "Sausneskamp",
+            "kind": "junction",
+            "state": null,
+            "lat": 50.840925,
+            "lon": 12.273215
+          },
+          "whoMayPark": null,
+          "forVehicles": null,
+          "ruleStatedBy": null,
           "openingState": "unknown",
           "openUntil": null,
           "opensAt": null,
           "openingHours": null,
-          "fee": null,
+          "fee": {
+            "charged": false,
+            "text": null,
+            "hours": null,
+            "condition": null
+          },
           "maxStay": null,
           "capacityTotal": null,
           "capacityDisabled": null,
@@ -55,7 +144,9 @@
           "wheelchair": null,
           "payment": null,
           "maxHeight": null,
-          "moreFacts": null,
+          "moreFacts": {
+            "surface": "gravel"
+          },
           "factsStatedOn": null
         }
       ],
@@ -121,10 +212,10 @@
       "notesByFamily": {},
       "warnings": [],
       "page": {
-        "limit": 1,
+        "limit": 2,
         "hasMore": false,
         "nextCursor": null,
-        "total": 1
+        "total": 2
       }
     },
     "links": {

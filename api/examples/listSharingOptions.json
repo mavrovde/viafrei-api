@@ -46,7 +46,7 @@
         {
           "family": "gbfs_nextbike",
           "domain": "transit",
-          "publisher": "gbfs_nextbike",
+          "publisher": "Bikesharing: nextbike GmbH (GBFS), CC0 1.0",
           "text": "Bikesharing: nextbike GmbH (GBFS), CC0 1.0",
           "licence": "CC0 1.0",
           "licenceUrl": "https://licences.example/cc0-1-0",

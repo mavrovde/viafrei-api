@@ -33,9 +33,16 @@ repositories, whose nights are over by then, and the four together hold 20
   repeated by itself.
 - **A red night** opens one issue, "The night is red: …", or comments it while it
   is open. The next green run closes it.
-- **A red night stops every release**, and so does one that did not run for 48
-  hours, or never ran. There is no exception: repair it on `main`, repeat the
-  red parts there, and release then.
+- **A release goes out when it is ready; the nights are its insurance.** It waits
+  for no night. Only a fault a night found stops it, because a known fault is not
+  ready: repair it on `main`, repeat the red parts there, and release then. That
+  holds until a later run is green, however old the finding is and whatever was
+  cut or cancelled since.
+- **Everything else is a notice** in the summary of the release's job, and the
+  release goes on: a night that never ran, is still running, was cut, was
+  cancelled or lost its machine, a check that could not be made (a scan without a
+  report: exit 2, after one repeat), a last green night older than 48 hours, an
+  answer GitHub does not give.
 
 ```sh
 gh workflow run load-nightly.yml --ref main                     # a whole night by hand
@@ -49,7 +56,7 @@ refused, and only what was cut may be repeated there. A whole night by hand, and
 **What a green night does not say.** It speaks for the commit it ran on. A release
 may hold changes that no night has seen yet: what was merged since the last night,
 and, after a repeat, what the parts that were not repeated would say of the
-repair. The next night judges them, and a finding then stops the release after.
+repair. The next night judges them, and what it finds then stops the release after.
 
 A repeat takes what passed from the run it repeats, so what judges the parts
 together (the load comparison, the parity of every statement, the mutation score)
@@ -59,4 +66,3 @@ report. Only the newest run on `main` is repeated, within 48 hours; else start a
 whole night. When every part passed and what judges them together did not, a
 repeat runs every part.
 
-Before the first release after a night workflow is added, start it once by hand.

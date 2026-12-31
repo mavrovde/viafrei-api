@@ -81,7 +81,7 @@ jobs:
         with:
           persist-credentials: false
       - id: matrix
-        name: The targets of this night
+        name: Prepare the targets of this night
         env:
           PARTS: ${{ needs.question.outputs.parts }}
         run: scripts/fuzz.sh --matrix "$BUDGET" "$PARTS" >> "$GITHUB_OUTPUT"
@@ -151,7 +151,7 @@ jobs:
           NATIVE: ${{ needs.native.result }}
         run: |
           scripts/fuzz.sh --gather fuzz-nightly "$BUDGET" fuzz-report.md || [[ $NATIVE != success ]]
-      - name: Report in the job summary
+      - name: Prepare the job summary
         if: always() && hashFiles('fuzz-report.md') != ''
         run: cat fuzz-report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

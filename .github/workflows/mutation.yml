@@ -73,7 +73,7 @@ jobs:
           since=$(scripts/night.sh since mutation)
           echo "commit=$since" >> "$GITHUB_OUTPUT"
       - id: select
-        name: Every package, or what a repeat has to judge again
+        name: Prepare the plan, every package or what a repeat has to judge again
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -180,7 +180,7 @@ jobs:
           # What a repeat did not mutate again: the reports of the night it repeats.
           if [[ -d mutation-plan/kept ]]; then cp -R mutation-plan/kept mutation-shards/kept; fi
           scripts/mutation.sh gather mutation-shards mutation-report.md "$SINCE"
-      - name: Report in the job summary
+      - name: Prepare the job summary
         if: always()
         run: if [[ -f mutation-report.md ]]; then cat mutation-report.md >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

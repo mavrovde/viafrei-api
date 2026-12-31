@@ -44,7 +44,7 @@ var lastJobs = map[string]string{
 }
 
 // gateSteps is what a publishing job runs first: CI passed on the commit, and
-// no night workflow of its checkout is red (scripts/night.sh clear).
+// no night of its checkout found a fault that is still open (scripts/night.sh clear).
 const gateSteps = "scripts/ci-gate.sh \"$SHA\"\nscripts/night.sh clear\n"
 
 // gateRule: in workflow file, job runs scripts/ci-gate.sh and asks for the

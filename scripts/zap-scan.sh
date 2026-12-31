@@ -8,6 +8,11 @@
 # A rule at FAIL level fails the run; WARN-level alerts are listed in the
 # report and do not fail it. Per-rule decisions live in scripts/zap-rules.tsv.
 # The HTML, JSON and SARIF reports are written to ./zap-report/.
+#
+# Exit 0 no rule at FAIL level fired, 1 one did or the stack did not start, 2 the
+# scan could not be made: ZAP ended with an error of its own, or wrote no report
+# or one that cannot be read. A rule that fired outranks a report without a SARIF form.
+# The night takes a 2 for no finding (scripts/night.sh try).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -36,7 +41,7 @@ teardown() {
 }
 trap teardown EXIT
 
-docker compose up --detach --build --wait --wait-timeout 300
+docker compose up --detach --build --wait --wait-timeout 300 || { echo "FAIL: the stack did not start" >&2; exit 1; }
 
 # No host directory is shared with the ZAP container (its user is not the
 # runner's, and a world-writable mount is not an answer): the rules go in on
@@ -53,10 +58,11 @@ code=$?
 set -e
 docker cp "$zap_cid:/zap/wrk/." zap-report/ || true
 
-[[ -s zap-report/zap.json ]] || { echo "FAIL: ZAP wrote no report (exit $code)" >&2; exit 1; }
-alerts=$(jq '[.site[].alerts[]] | length' zap-report/zap.json)
+[[ -s zap-report/zap.json ]] || { echo "FAIL: ZAP wrote no report (exit $code)" >&2; exit 2; }
+alerts=$(jq '[.site[].alerts[]] | length' zap-report/zap.json) || { echo "FAIL: ZAP's report cannot be read, it may be cut off (exit $code)" >&2; exit 2; }
 echo "zap: exit $code, $alerts alert type(s); report in zap-report/"
-scripts/zap-sarif.sh zap-report/zap.json > zap-report/zap.sarif
+scripts/zap-sarif.sh zap-report/zap.json > zap-report/zap.sarif || { echo "FAIL: ZAP's report has no SARIF form (exit $code)" >&2; [[ $code -eq 1 ]] || exit 2; }
 # zap-api-scan exits 1 when a FAIL-level rule fired (-I ignores warnings) and
-# 3 on an internal error; both fail the run.
+# 3 on an internal error.
+[[ $code -le 1 ]] || { echo "FAIL: ZAP ended with an error of its own (exit $code)" >&2; exit 2; }
 exit "$code"

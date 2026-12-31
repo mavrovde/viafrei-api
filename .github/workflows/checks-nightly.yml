@@ -164,7 +164,8 @@ jobs:
       - name: Pull the images of the stack and the scanner's
         run: scripts/pull-stack.sh scripts/zap-scan.sh
       - name: The scan
-        run: scripts/zap-scan.sh
+        id: scan
+        run: scripts/night.sh try scripts/zap-scan.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -178,6 +179,10 @@ jobs:
         with:
           sarif_file: zap-report/zap.sarif
           category: zap
+      - name: The check could be made
+        env:
+          UNCHECKED: ${{ steps.scan.outputs.unchecked }}
+        run: test -z "$UNCHECKED"
 
   report:
     name: Report the night

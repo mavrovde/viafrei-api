@@ -43,8 +43,8 @@ gh workflow run load-nightly.yml --ref main -f repeat=<run id>  # the red parts 
 ```
 
 A finding is not repeated away: on the commit it was made on, its repeat is
-refused, and only what was cut may be repeated there. A whole night by hand judges
-everything anew, on any commit.
+refused, and only what was cut may be repeated there. A whole night by hand, and GitHub's own
+"Re-run", judge anew on any commit and are not refused.
 
 **What a green night does not say.** It speaks for the commit it ran on. A release
 may hold changes that no night has seen yet: what was merged since the last night,

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# night.sh plan PART... | collect DIR PART... | since PART | report | clear: the one mechanism of every night workflow
+# night.sh plan PART... | collect DIR PART... | since PART | report | clear
+#
+# The one mechanism of every night workflow
 # (.github/workflows/*-nightly.yml): what a night runs, what becomes of a red one, and what a release asks of it.
 #
 #   plan     which parts this run runs, as GitHub output lines: run (true or false), parts (a JSON list), from (the commit
@@ -11,7 +13,8 @@
 #              - by hand with REPEAT, the id of a red run: the parts that did not pass there, on the commit of now. When
 #                each of them did, and the run is red all the same, every part. REPEAT is the newest completed run on main,
 #                red, and no older than NIGHT_MAX_AGE_HOURS; anything else is refused. So is a repeat on a commit where a
-#                job found something: a finding is repaired, not repeated away. What was cut may be repeated there.
+#                job found something: a finding is repaired, not repeated away. What was cut may be repeated there. A whole
+#                night by hand, or GitHub's own re-run of the red run, judges anew on any commit: neither is refused.
 #            A part is a job whose name ends in ": PART". The runs a repeat repeats are followed (their titles name them),
 #            so what passed in the first night still counts in the second repeat.
 #   collect  for a job that judges the parts together: the artifact night-PART of each part into DIR/night-PART, of a part
@@ -55,7 +58,8 @@ REPORT_STEP='Close the issue of a green night, repeat what was cut, report what 
 # any failed step was cut or lost its machine. Every other failed step is a finding. GitHub calls an unnamed command
 # "Run <its first line>", which can look like an action: in a night workflow every command has a name.
 BROKEN="^(Set up job\$|Set up runner\$|Initialize containers\$|Complete job\$|Post |Run [A-Za-z0-9_.-]+/|Pull |Upload SARIF |Every needed job passed\$|The parts of this night\$|$REPORT_STEP\$)"
-usage="usage: GH_REPO=owner/name GITHUB_SHA=<commit> $0 plan PART... | collect DIR PART... | since PART | report | clear"
+usage="usage: GH_REPO=owner/name GITHUB_SHA=<commit> $0 COMMAND
+  plan PART... | collect DIR PART... | since PART | report | clear"
 wrong() { echo "$usage" >&2; exit 2; }
 refuse() { echo "::error::$*"; exit 1; }
 [[ ${GH_REPO:-} =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ && $# -ge 1 ]] || wrong

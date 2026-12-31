@@ -33,7 +33,8 @@ func parkingInRing(fams, radius string) string {
 // its number (from 1) and its earliest report after $8, and a site in each
 // of its rows, or none.
 //
-// The families' rules and the ring of the widest circle are read once (kept,
+// The families' rules (those of $4 only when it is not $3, as it is for most
+// reads) and the ring of the widest circle are read once (kept,
 // ring), a site's report only for the sites a circle lists (reports) and its
 // next report once a site (later), where the two statements of each circle
 // read all of them again, a report for every site before the limit.
@@ -43,7 +44,8 @@ var parkingCircles = func() stmt {
 	const reported = `t.source_feed = any((select k.reported from kept k)::text[]) and coalesce(t.confidentiality, 'noRestriction') = 'noRestriction'`
 	sql := parkingHere + `,
 kept as materialized (
-  select (` + heldFamilies("$3") + `) listed, (` + heldFamilies("$4") + `) reported),
+  select k.listed, case when $4 = $3 then k.listed else (` + heldFamilies("$4") + `) end reported
+  from (select (` + heldFamilies("$3") + `) listed offset 0) k),
 asked as materialized (
   select a.n::int n, a.radius, a.kind, a.most
   from unnest($5, $6, $7) with ordinality a(radius, kind, most, n)),

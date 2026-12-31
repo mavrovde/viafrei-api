@@ -285,3 +285,14 @@ func TestAWaitingReadTakesWhatTheOneBeforeItHeld(t *testing.T) {
 		t.Errorf("%+v, %v after %d reads", got, err, st.calls)
 	}
 }
+
+// TestAWaiterForAPlacesReadEndsWithItsContext: a request that waits for the
+// read another asked first ends with its own context, and reads nothing.
+func TestAWaiterForAPlacesReadEndsWithItsContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h := &heldAsk[int]{flight: &placeFlight{done: make(chan struct{})}}
+	if got, err := heldOf(ctx, &Store{nowFn: time.Now, request: time.Second}, h, func() ([]int, error) { return []int{1}, nil }); !errors.Is(err, context.Canceled) || got != nil {
+		t.Errorf("%v, %v; want the end of its context", got, err)
+	}
+}

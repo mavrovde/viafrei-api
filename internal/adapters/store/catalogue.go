@@ -244,7 +244,7 @@ with register as materialized (
         select a.road, 0, true from autobahn_roads a where a.road ~ '^A[1-9][0-9]{0,2}$') g
   group by g.road),
 kept as materialized (
-  select `+eventRow+`
+  select `+copyRow+`
   from `+trafficEventsOf("", "$5::timestamptz")+` e
   where `+eventOfFamilies+` and `+eventPermitted+`
     and e.road_ref = any((array(select g.road from register g))::text[])

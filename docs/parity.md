@@ -433,7 +433,9 @@ nothing, so that family contributed nothing and neither side credits it.
   begun: nobody states that it lasts until then. A message that states
   its validity windows is judged by them, not by the span from the first to the
   last: a works whose next window opens in years is neither in force nor of this
-  week. Only what begins in the window is asked with `starting`. Around a
+  week. Where the window holds the present, what is in force stands before what
+  begins in it, whatever the severity, so a limit never leaves out a jam of now
+  for a closure of tomorrow. Only what begins in the window is asked with `starting`. Around a
   position over a window, where roadworks are among the kinds asked, and in a
   Land with `starting`, a row of the motorway planning data (its sources state
   `planned_for` motorway) counts as a works whatever its record type, in the
@@ -445,8 +447,8 @@ nothing, so that family contributed nothing and neither side credits it.
   works' number, the access point the works itself; its sources state it
   (`copies` by `number`). In a road's, a Land's and a place's list, and in the
   count of a road's situations, such a message stands behind the operator's of the
-  same road and Land, which names its source in `alsoFrom`, by the one rule of all
-  copies. It stays beside it when it says more: when it is graver, or in force
+  same road and Land (a situation's own Land, whichever list it is in), which
+  names its source in `alsoFrom`, by the one rule of all copies. It stays beside it when it says more: when it is graver, or in force
   before the operator's part begins.
 - **A place reads the city roadworks.** An answer around a position, with a
   window and without, lists Hamburg's Bauweiser sites (open and released)

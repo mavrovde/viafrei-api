@@ -27756,7 +27756,7 @@
             "type": "array"
           },
           "situations": {
-            "description": "What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id; distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre.",
+            "description": "What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id. Over a window that holds the present, those in force now come first, then those that begin in it. distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre.",
             "items": {
               "$ref": "#/components/schemas/RoadSituation"
             },
@@ -32204,7 +32204,7 @@
             "type": "array"
           },
           "situations": {
-            "description": "Ordered by severity descending, then road, then id. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land.",
+            "description": "Ordered by severity descending, then road, then id. Over a window that holds the present, those in force now come first, then those that begin in it. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land.",
             "items": {
               "$ref": "#/components/schemas/RoadSituation"
             },

@@ -289,6 +289,14 @@ const eventOfFamilies = `(e.source_ref = any($1::text[])) is true`
 // window asked.
 const windowHolds = `(e.valid_windows is null or e.valid_windows && case when $%[1]d = $%[2]d then tstzrange($%[1]d, $%[2]d, '[]') else tstzrange($%[1]d, $%[2]d) end)`
 
+// begunFirst is the first order of every list of situations over a window ($w):
+// where it holds the present, those in force now stand before those that begin
+// in it, so that a limit leaves out what is to come and never a jam of now for
+// a closure of tomorrow. A list about now, or about later, keeps its own order.
+func begunFirst(w int) string {
+	return fmt.Sprintf("case when $%d <= $2::timestamptz and e.shown_from > $2::timestamptz then 1 else 0 end, ", w)
+}
+
 // situationFilterKind is situationFilter with the kinds judged on kind, an
 // expression over e.
 func situationFilterKind(w int, kind string) string {
@@ -1428,7 +1436,7 @@ answering as materialized (select `+eventRow+` from kept e where `+notCopied+`)
         `+copiesIn("anywhere", "$1", "$20", "$21", "$22")+`
         select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n from anywhere e where `+notCopied+` group by 1) k) x5`, 5, copiedFrom, `from answering e`,
-		`coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id`, `
+		begunFirst(13)+`coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id`, `
   limit $12 offset $15`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool", "text[]", "text[]", "text[]", "text[]")
 )
@@ -1491,7 +1499,7 @@ placed as (
             else round((e.share * e.road_km)::numeric, 1)::float8 end x1,
        null::int x2,
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3`, 3, copiedFrom,
-		`from placed e`, `case when e.event_kind = 'jam' then 0 when e.event_kind = 'closure' then 1
+		`from placed e`, begunFirst(12)+`case when e.event_kind = 'jam' then 0 when e.event_kind = 'closure' then 1
               when e.event_kind = 'roadworks' then 3 else 2 end,
          case e.traffic_type when 'QUEUING_TRAFFIC' then 0 when 'STATIONARY_TRAFFIC' then 1
               when 'HEAVY_TRAFFIC' then 2 when 'SLOW_TRAFFIC' then 3 else 4 end,
@@ -1650,7 +1658,7 @@ answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
        (select c.families from credited c where c.stands = e.event_id) x4,
        case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
-		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
+		`from answering e`, begunFirst(15)+`coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
 			"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8", "text[]", "text[]", "text[]", "text[]"}, more...)...)
@@ -1922,7 +1930,8 @@ func (s *Store) situationsOnRoadAt(ctx context.Context, q roads.CorridorQuery, f
 }
 
 // SituationsNear reads the active situations within the radius of a
-// position, by severity descending, then distance, then id, past q's
+// position, those in force before those to come (begunFirst), by severity
+// descending, then distance, then id, past q's
 // offset; and, for the
 // lamp, the view of every situation in the scope (the radius), the weather
 // warnings in force in an area within the radius, and the states of the
@@ -1988,7 +1997,7 @@ func (s *Store) situationsNear(ctx context.Context, q roads.AreaQuery, fams road
 
 // situationsInState reads the active situations of one Land (the Land of
 // the nearest Gemeinde to each situation's point, trafficEvents'
-// state_code; de: every situation), by severity descending, then road and id, past q's offset; the lamp's scope is
+// state_code; de: every situation), those in force first (begunFirst), by severity descending, then road and id, past q's offset; the lamp's scope is
 // the Land: its situations, the weather warnings of its areas and the Land.
 func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams roads.Families, now time.Time) (roads.Page, error) {
 	if p, ok := s.keptLand(ctx, q, fams); ok {

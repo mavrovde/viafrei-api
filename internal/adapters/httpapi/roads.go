@@ -652,7 +652,7 @@ type RoadConditionsData struct {
 	Sight          []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
 	Lorry          *RoadLorry      `json:"lorry,omitempty" doc:"With include=lorry: what holds for a lorry around the position; absent otherwise."`
 	PermitFamilies []string        `json:"permitFamilies,omitempty" doc:"With include=permits: the families credited in meta whose rows are permits a city has granted (genehmigte Arbeiten), so a listed site may not be under way; empty when none; absent without include=permits."`
-	Situations     []RoadSituation `json:"situations" doc:"What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id; distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre."`
+	Situations     []RoadSituation `json:"situations" doc:"What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id. Over a window that holds the present, those in force now come first, then those that begin in it. distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre."`
 }
 
 // RoadConditionsQuery is meta.query of listRoadConditions.
@@ -849,7 +849,7 @@ type StateConditionsData struct {
 	LampReason  *string         `json:"lampReason" nullable:"true" doc:"Why the lamp has its colour, as in listRoadConditions; null for green."`
 	LampReasons []LampReason    `json:"lampReasons" doc:"Every reason of the lamp with how many give it, in lampReason's order (lampReason is the first); empty for green."`
 	Sight       []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
-	Situations  []RoadSituation `json:"situations" doc:"Ordered by severity descending, then road, then id. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land."`
+	Situations  []RoadSituation `json:"situations" doc:"Ordered by severity descending, then road, then id. Over a window that holds the present, those in force now come first, then those that begin in it. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land."`
 	Elsewhere   []RoadCount     `json:"elsewhere" doc:"For every road the Land's situations are on, how many situations the same filters keep on it outside the Land (in another Land, or placed in none), in road order; only roads with some are listed, empty for de and when none. They are counted, never listed: a Land question names the rest of its roads by count."`
 	Roads       []StateRoad     `json:"roads" doc:"Every motorway with an Autobahn GmbH situation in force in the Land (placed by the Land rule of situations), with those situations by kind, in road order; empty when none, and when the key may not read the family autobahn. Their sum is the Land's Autobahn GmbH situations in force. Only the family autobahn is counted, and the request's filters do not change it."`
 }

@@ -42,7 +42,7 @@ order by case when $3::float8 is not null then p.distance_m end nulls last,
 limit $8::int`
 
 // poiMatch is the match (poiMatchText); poiMatchBigrams its twin whose
-// branch of a two-letter text anywhere reads the places' two-letter index
+// branches of a two-letter text off a town's tag read the places' two-letter index
 // (poiShortIndexed), where the database carries it (mcp #196): a text of
 // fewer than three letters has no trigram, and the plain branch reads the
 // whole table (about 2 M rows, 0.9-2.9 s on prod for "dm").
@@ -54,10 +54,10 @@ var (
 
 // poiCandidates are the places the match then filters, from the one branch
 // its parameters name: the town's places through its index; else those
-// within the radius of the point through the GiST; else, for a text of three
-// characters or more, those whose name or brand holds it, a BitmapOr of the
-// two trigram indexes; else (a shorter text, of no trigram) a read of the
-// table, the text found by strpos, which no trigram index serves (a pattern
+// within the radius of the point through the GiST; else those whose name or
+// brand holds the text, a BitmapOr of the two trigram indexes. A text of fewer
+// than three characters, of no trigram, has a branch of its own in each: there
+// the text is found by strpos (anywhere, a read of the table), which no trigram index serves (a pattern
 // of no trigram matches every entry of one) and which holds the same rows as
 // the like test, as the search form holds no wildcard (places.NameFold keeps
 // letters, digits and spaces). Each branch holds the
@@ -67,22 +67,32 @@ var (
 // match keeps, so the answer is the match's own.
 const poiCandidates = `(
   select ` + poiColumns + ` from osm_pois p
-  where $2::text is not null and p.closed_at is null and p.place_norm = $2::text
+  where $2::text is not null and length($1::text) >= 3 and p.closed_at is null and p.place_norm = $2::text
     and (p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%')
   union all
   select ` + poiColumns + ` from osm_pois p
-  where $2::text is null and $3::float8 is not null and p.closed_at is null
+  where $2::text is null and $3::float8 is not null and length($1::text) >= 3 and p.closed_at is null
     and st_dwithin(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, $5::float8)
     and (p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%')
   union all
   select ` + poiColumns + ` from osm_pois p
   where $2::text is null and $3::float8 is null and length($1::text) >= 3 and p.closed_at is null
     and (p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%')
+  union all
+  select ` + poiColumns + ` from osm_pois p
+  where $2::text is not null and length($1::text) < 3 and p.closed_at is null and p.place_norm = $2::text
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)
   union all` + poiShortScan + `)`
 
-// poiShortScan is poiCandidates' branch of a text of fewer than three
-// letters anywhere: a read of the table.
+// poiShortScan is poiCandidates' branches of a text of fewer than three
+// letters around a point, by the points' index, and anywhere: a read of the
+// table.
 const poiShortScan = `
+  select ` + poiColumns + ` from osm_pois p
+  where $2::text is null and $3::float8 is not null and length($1::text) < 3 and p.closed_at is null
+    and st_dwithin(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, $5::float8)
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)
+  union all
   select ` + poiColumns + ` from osm_pois p
   where $2::text is null and $3::float8 is null and length($1::text) < 3 and p.closed_at is null
     and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)`
@@ -91,8 +101,21 @@ const poiShortScan = `
 // of two letters is held by a name or brand exactly when it is one of their
 // two-letter parts (contract_bigrams, the expression the GIN index holds,
 // viafrei-database), so the index finds the same rows; a text of one letter
-// still reads the table.
+// still reads the table, and around a point every place in the circle, so its
+// time grows with the radius and the places held: listPois asks for two letters
+// at least (minLength), and one is left only of a text like "K.".
 const poiShortIndexed = `
+  select ` + poiColumns + ` from osm_pois p
+  where $2::text is null and $3::float8 is not null and length($1::text) = 2 and p.closed_at is null
+    and st_dwithin(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, $5::float8)
+    and contract_bigrams(p.name_norm, lower(p.brand)) @> array[$1::text]
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)
+  union all
+  select ` + poiColumns + ` from osm_pois p
+  where $2::text is null and $3::float8 is not null and length($1::text) < 2 and p.closed_at is null
+    and st_dwithin(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, $5::float8)
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)
+  union all
   select ` + poiColumns + ` from osm_pois p
   where $2::text is null and $3::float8 is null and length($1::text) = 2 and p.closed_at is null
     and contract_bigrams(p.name_norm, lower(p.brand)) @> array[$1::text]

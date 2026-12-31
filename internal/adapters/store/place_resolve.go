@@ -316,8 +316,11 @@ var poiStatements = map[string]stmt{
 }
 
 func (r resolveReads) PoiRows(ctx context.Context, read places.PoiRead) ([]places.PoiHit, error) {
-	s := poiStatements[read.Statement]
 	return ReadValue(ctx, r.s, func(ctx context.Context, tx pgx.Tx) ([]places.PoiHit, error) {
+		s, err := r.s.poiStatement(ctx, tx, read)
+		if err != nil {
+			return nil, err
+		}
 		rows, _ := run(ctx, tx, s, append(slices.Clone(read.Args), r.families)...)
 		return pgx.CollectRows(rows, func(row pgx.CollectableRow) (places.PoiHit, error) {
 			var h places.PoiHit

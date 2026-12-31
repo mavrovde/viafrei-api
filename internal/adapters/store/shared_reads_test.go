@@ -192,8 +192,10 @@ func TestNoReadFromBeforeAChangeAnswersAfterIt(t *testing.T) {
 		}
 		return v[0]
 	}
-	if get() != 1 || get() != 1 {
-		t.Fatal("a young read does not answer")
+	for range 2 { // the first reads, the second is answered by that read
+		if v := get(); v != 1 {
+			t.Fatalf("answered by read %d while the first is young", v)
+		}
 	}
 	r.since(time.Now())
 	if _, ok := r.trusted(time.Now); ok {

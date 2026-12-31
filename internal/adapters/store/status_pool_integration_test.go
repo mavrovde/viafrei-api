@@ -315,14 +315,14 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 		// Each change is followed by a read of the register; what only the log
 		// is told waits for db.reference_versions_ttl.
 		st.WithReferenceVersions(time.Hour)
-		conn, err := cp.Owner(bounded(t))
+		conn, err := cp.Owner(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 		before := count.read()
 		for range n {
-			if _, err := conn.Exec(bounded(t), `update public.source_register set attribution_text = coalesce(attribution_text, '') || '.' where source_id = 'tankerkoenig'`); err != nil {
+			if _, err := conn.Exec(ctx, `update public.source_register set attribution_text = coalesce(attribution_text, '') || '.' where source_id = 'tankerkoenig'`); err != nil {
 				t.Fatal(err)
 			}
 			if err := store.RefreshRegister(bounded(t), st); err != nil {

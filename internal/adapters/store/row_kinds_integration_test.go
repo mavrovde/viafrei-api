@@ -49,7 +49,7 @@ func fillTable(t *testing.T, ctx context.Context, conn *pgx.Conn, table string) 
 		t.Fatal(err)
 	}
 	for _, c := range checks {
-		exec(`alter table ` + table + ` drop constraint ` + pgx.Identifier{c}.Sanitize())
+		exec(`alter table ` + table + ` drop constraint ` + pgx.Identifier{c}.Sanitize()) //nolint:misspell // the pgx method's name
 	}
 	var names, values []string
 	for _, c := range columns {
@@ -58,7 +58,7 @@ func fillTable(t *testing.T, ctx context.Context, conn *pgx.Conn, table string) 
 			continue
 		}
 		if !source && !c.Key {
-			exec(`alter table ` + table + ` alter column ` + pgx.Identifier{c.Name}.Sanitize() + ` drop not null`)
+			exec(`alter table ` + table + ` alter column ` + pgx.Identifier{c.Name}.Sanitize() + ` drop not null`) //nolint:misspell // the pgx method's name
 		}
 		v := `'k' || g`
 		switch {
@@ -73,7 +73,7 @@ func fillTable(t *testing.T, ctx context.Context, conn *pgx.Conn, table string) 
 		case c.Type != "text" && c.Type != "character varying":
 			v = `null`
 		}
-		names, values = append(names, pgx.Identifier{c.Name}.Sanitize()), append(values, `(`+v+`)::`+c.Type)
+		names, values = append(names, pgx.Identifier{c.Name}.Sanitize()), append(values, `(`+v+`)::`+c.Type) //nolint:misspell // the pgx method's name
 	}
 	exec(fmt.Sprintf(`insert into %s (%s) select %s from generate_series(100000, %d) g`, table, strings.Join(names, ", "), strings.Join(values, ", "), 100000+manyRowsOfAKind-1))
 	exec(`analyze ` + table) //nolint:misspell // the SQL keyword
@@ -157,7 +157,7 @@ func TestNoTableOfTheKindsIsScannedForEachSource(t *testing.T) {
 func rowsRead(t *testing.T, ctx context.Context, conn *pgx.Conn, sql string) map[string]float64 {
 	t.Helper()
 	var plan []byte
-	if err := conn.QueryRow(ctx, `explain (analyze, verbose, timing off, format json) `+sql).Scan(&plan); err != nil {
+	if err := conn.QueryRow(ctx, `explain (analyze, verbose, timing off, format json) `+sql).Scan(&plan); err != nil { //nolint:misspell // the SQL keyword
 		t.Fatal(err)
 	}
 	var out []struct{ Plan map[string]any }

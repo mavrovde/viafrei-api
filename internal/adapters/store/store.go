@@ -1143,7 +1143,7 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 		var end context.CancelFunc
 		ctx, end = context.WithCancel(ctx)
 		defer end()
-		defer context.AfterFunc(s.life, end)()
+		defer context.AfterFunc(s.life, end)() //nolint:contextcheck // the store's life ends the read too; ctx still derives from the caller's
 	}
 	pool := s.poolOf(ctx)
 	conn, err := pool.Acquire(ctx)

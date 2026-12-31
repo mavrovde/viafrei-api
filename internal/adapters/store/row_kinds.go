@@ -27,12 +27,14 @@ type rowTable struct {
 // family's first row by its key's order, so its index answers: as an exists,
 // a table of one source is scanned whole for every other family (lorry_sevas,
 // 246 MB on prod: past 5 s, 2026-12-23). A small one is read once for all
-// families.
+// families: as an exists the surveyed stops, which few sources have, were
+// scanned whole for every other source, 1.36 of the read's 1.48 s
+// (2026-12-31; 0.09 s since).
 var rowTables = []rowTable{
 	rowsOfTable("road_events", access.RowsRoadEvents, `exists (select from road_events e where e.source_feed = s.source_ref and e.deleted_at is null)`),
 	rowsOfTable("opendata_roadworks", access.RowsCityWorks, firstRowOf("opendata_roadworks", "site_id")),
 	rowsOfTable("domains.road_works", access.RowsCityWorks, `s.source_ref in (select w.source_id from domains.road_works w)`),
-	rowsOfTable("bfrk_stops", access.RowsStopSurvey, `exists (select from bfrk_stops b where b.source_feed = s.source_ref)`),
+	rowsOfTable("bfrk_stops", access.RowsStopSurvey, sourceIn("bfrk_stops")),
 	rowsOfTable("lorry_sevas", access.RowsLorry+"sevas", openRowOf("lorry_sevas")),
 	rowsOfTable("lorry_ivm", access.RowsLorry+"ivm", openRowOf("lorry_ivm")),
 	rowsOfTable("lorry_hb", access.RowsLorry+"hb", openRowOf("lorry_hb")),

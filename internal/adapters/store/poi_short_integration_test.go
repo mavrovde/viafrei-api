@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +29,30 @@ var shortSeed = []string{
 	                (13, 'A1', null), (14, 'A1 mobile-family', null), (15, 'Halle A12', null), (16, 'Stand 1', 'A1'), (17, 'Ausgang-A1', null), (18, 'A 1', null), (19, null, 'A1')) v(n, name, brand)`,
 }
 
+// shortTextCases are the cases of a place resolver's read of a short text over
+// shortSeed: each text, beside the places (near) or far off, of every category,
+// of one kind and of a kind none has, of a few and of all.
+func shortTextCases(near bool, texts ...string) func(*testing.T, context.Context, *pgx.Conn) [][]any {
+	return func(*testing.T, context.Context, *pgx.Conn) [][]any {
+		var out [][]any
+		for _, text := range texts {
+			for _, kinds := range [][]string{nil, {"shop=kiosk"}, {"shop=none"}} {
+				for _, limit := range []int{200, 2} {
+					end := []any{0.3, limit, nil, kinds, []string{"osm"}}
+					if !near {
+						out = append(out, append([]any{text, strings.ToUpper(text)}, end...))
+						continue
+					}
+					for _, lat := range []float64{74, 50} {
+						out = append(out, append([]any{text, strings.ToUpper(text), -18.5, lat, 5000.0}, end...))
+					}
+				}
+			}
+		}
+		return out
+	}
+}
+
 // TestAShortTextFindsWhatEveryTextDoes: the place resolver's reads of a text of
 // one letter and of two answer what the read of every other text answers for
 // it, row for row; only the index they ask is another.
@@ -41,6 +66,7 @@ func TestAShortTextFindsWhatEveryTextDoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	// read is the places name answers, each as its key and its name.
 	read := func(name string, args ...any) []string {
 		t.Helper()
 		reads := store.NamedReads()
@@ -57,8 +83,7 @@ func TestAShortTextFindsWhatEveryTextDoes(t *testing.T) {
 			if err != nil {
 				return "", err
 			}
-			found, _ := v[1].(string)
-			return found, nil
+			return fmt.Sprintf("%v %v", v[0], v[1]), nil
 		})
 		if err != nil {
 			t.Fatalf("%s %v: %v", name, args, err)
@@ -66,6 +91,9 @@ func TestAShortTextFindsWhatEveryTextDoes(t *testing.T) {
 		return out
 	}
 	const floor, limit = 0.3, 200
+	named := func(found []string, name string) bool {
+		return slices.ContainsFunc(found, func(f string) bool { return strings.SplitN(f, " ", 2)[1] == name })
+	}
 	for _, c := range []struct {
 		text, raw, short string
 		holds, not       []string
@@ -81,12 +109,12 @@ func TestAShortTextFindsWhatEveryTextDoes(t *testing.T) {
 				t.Errorf("%s of %q:\n got %q\nwant %q", name, c.text, got, want)
 			}
 			for _, n := range c.holds {
-				if !slices.Contains(got, n) {
+				if !named(got, n) {
 					t.Errorf("%s of %q does not find %q: %q", name, c.text, n, got)
 				}
 			}
 			for _, n := range c.not {
-				if slices.Contains(got, n) {
+				if named(got, n) {
 					t.Errorf("%s of %q finds %q", name, c.text, n)
 				}
 			}

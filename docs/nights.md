@@ -11,7 +11,7 @@ coverage gate.
 | Workflow | Runs | Parts | Machines at once | About |
 |---|---|---|---|---|
 | `mutation-nightly.yml` | every mutant of the scope ([coverage](coverage.md#mutation-testing)) | the packages | 8 | 55 min |
-| `fuzz-nightly.yml` | every fuzz target for 5 minutes; Schemathesis with 200 examples an operation ([security checks](security-checks.md)) | a target each, `schema` | 4 | 55 min |
+| `fuzz-nightly.yml` | every fuzz target for 5 minutes; Schemathesis with 500 examples an operation ([security checks](security-checks.md)) | a target each, `schema-1` to `schema-4` (a quarter of the operations each), `schema-links` (the walk over all of them) | 4 | 55 min |
 | `load-nightly.yml` | soak, spike, stress and every fault ([load tests](load-tests.md)) | `soak`, `spike-stress`, `faults-a`, `faults-b` | 4 | 20 min, 35 when a second machine is asked |
 | `checks-nightly.yml` | the store's parity ([parity](parity.md)) and DAST | `parity-1` to `parity-6`, `zap` | 4 | 20 min |
 

@@ -12,6 +12,13 @@
 #
 # Passwords come from the environment or .env; when neither sets them, the
 # script generates throwaway ones for this run.
+#
+# SMOKE_PART cuts a long run into jobs (fuzz-nightly.yml). K/N: every Nth
+# operation of the document the API serves, from the Kth on, with their
+# examples, coverage and fuzzing; the N parts are all operations, each once.
+# "links": the stateful phase, which walks from operation to operation and so
+# needs them all, after the two short phases that give it its data. Without it
+# one run does everything.
 set -euo pipefail
 
 [[ $# -eq 0 || ( $# -eq 1 && $1 == ready ) ]] || { echo "usage: compose-smoke.sh [ready]" >&2; exit 2; }
@@ -27,11 +34,18 @@ EXAMPLES="${SMOKE_MAX_EXAMPLES:-25}"
 # deadline plus 50 ms. The nightly long run sets it; without it only the
 # request timeout below holds.
 MAX_RESPONSE_TIME="${SMOKE_MAX_RESPONSE_TIME:-}"
+PART="${SMOKE_PART:-}"
 PROJECT=viafrei-api
 
 # Only the stack this script starts is a target (TST-010).
 [[ $API_URL =~ ^http://(localhost|127\.0\.0\.1|\[::1\]):[0-9]+$ ]] || { echo "FAIL: API_URL must be this machine's loopback, not $API_URL" >&2; exit 2; }
 [[ $EXAMPLES =~ ^[1-9][0-9]*$ ]] || { echo "FAIL: SMOKE_MAX_EXAMPLES must be a positive count" >&2; exit 2; }
+if [[ $PART =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]]; then
+  part_k=${BASH_REMATCH[1]} part_n=${BASH_REMATCH[2]}
+  (( part_k <= part_n )) || { echo "FAIL: SMOKE_PART $PART: there is no such part" >&2; exit 2; }
+elif [[ -n $PART && $PART != links ]]; then
+  echo "FAIL: SMOKE_PART must be K/N or links, not $PART" >&2; exit 2
+fi
 timing=()
 if [[ -n $MAX_RESPONSE_TIME ]]; then
   [[ $MAX_RESPONSE_TIME =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "FAIL: SMOKE_MAX_RESPONSE_TIME must be seconds, such as 2.05" >&2; exit 2; }
@@ -89,10 +103,33 @@ if [[ $mode == ready ]]; then
   exit 0
 fi
 
+# The part's operations by their names ("GET /v1/meta"), and how many the tool must say it selected.
+operations=$(get /v1/openapi.json | jq -r '.paths | to_entries[] | .key as $path | .value | to_entries[]
+  | select(.key | IN("get", "put", "post", "delete", "options", "head", "patch", "trace")) | "\(.key | ascii_upcase) \($path)"') || fail "the operations of /v1/openapi.json could not be read"
+total=$(grep -c . <<<"$operations") || fail "/v1/openapi.json names no operation"
+selected=$total
+only=()
+case $PART in
+  "") ;;
+  links) only=(--phases "examples,coverage,stateful") ;;
+  *)
+    only=(--phases "examples,coverage,fuzzing")
+    selected=0
+    while IFS= read -r operation; do
+      only+=(--include-name "$operation")
+      selected=$((selected + 1))
+    done < <(awk -v k="$part_k" -v n="$part_n" 'NR % n == k % n' <<<"$operations")
+    [[ $selected -gt 0 ]] || fail "part $PART holds none of the $total operations"
+    ;;
+esac
+
+said=$(mktemp)
 docker run --rm --network "${PROJECT}_frontend" "$SCHEMATHESIS_IMAGE" \
   run http://api:8080/v1/openapi.json --url http://api:8080 \
   --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance \
-  --max-examples "$EXAMPLES" --request-timeout 2.05 ${timing[@]+"${timing[@]}"} --no-color
+  --max-examples "$EXAMPLES" --request-timeout 2.05 ${timing[@]+"${timing[@]}"} ${only[@]+"${only[@]}"} --no-color | tee "$said"
+grep -qE "^ *Selected: $selected/$total\$" "$said" || fail "Schemathesis did not select $selected of $total operations"
+rm -f "$said"
 checks=$((checks + 1))
 
-echo "compose smoke: $checks of 4 checks passed (healthz, readyz, meta, schemathesis with up to $EXAMPLES examples per operation${MAX_RESPONSE_TIME:+, every answer within $MAX_RESPONSE_TIME s})"
+echo "compose smoke: $checks of 4 checks passed (healthz, readyz, meta, schemathesis${PART:+, part $PART:} $selected of $total operations with up to $EXAMPLES examples each${MAX_RESPONSE_TIME:+, every answer within $MAX_RESPONSE_TIME s})"

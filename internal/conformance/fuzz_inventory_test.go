@@ -313,7 +313,7 @@ func fuzzTargetFindings(files map[string]string) []string {
 			out = append(out, "fuzz-nightly.yml runs "+m[1]+", which is neither the fuzz script, the compose smoke nor the night's own")
 		}
 	}
-	for _, want := range []string{`mapfile -t targets < <(scripts/fuzz.sh --parts)`, `night.sh plan "${targets[@]}" schema |`, `fuzz.sh --matrix "$BUDGET" "$PARTS" >>`, "include: ${{ fromJSON(needs.plan.outputs.targets) }}", `fuzz.sh "$BUDGET" fuzz-report.md`, `fuzz.sh --gather fuzz-nightly "$BUDGET"`} {
+	for _, want := range []string{`mapfile -t targets < <(scripts/fuzz.sh --parts)`, `night.sh plan "${targets[@]}" schema-1 schema-2 schema-3 schema-4 schema-links |`, `fuzz.sh --matrix "$BUDGET" "$PARTS" >>`, "include: ${{ fromJSON(needs.plan.outputs.targets) }}", `fuzz.sh "$BUDGET" fuzz-report.md`, `fuzz.sh --gather fuzz-nightly "$BUDGET"`} {
 		if !strings.Contains(files["fuzz-nightly.yml"], want) {
 			out = append(out, "fuzz-nightly.yml does not run every target of the inventory: no "+want)
 		}
@@ -323,6 +323,12 @@ func fuzzTargetFindings(files map[string]string) []string {
 	}
 	if !strings.Contains(files["fuzz-nightly.yml"], `SMOKE_MAX_RESPONSE_TIME: "2.05"`) {
 		out = append(out, "fuzz-nightly.yml does not hold the schema-driven run to 2 s plus 50 ms")
+	}
+	// 500 examples for every operation, over parts that are together all of them.
+	for _, want := range []string{`SMOKE_MAX_EXAMPLES: "500"`, `part: ["1", "2", "3", "4", links]`, "SMOKE_PART: ${{ matrix.part == 'links' && 'links' || format('{0}/4', matrix.part) }}"} {
+		if !strings.Contains(files["fuzz-nightly.yml"], want) {
+			out = append(out, "fuzz-nightly.yml does not give every operation its 500 examples: no "+want)
+		}
 	}
 	sort.Strings(out)
 	return out
@@ -362,6 +368,7 @@ func TestFuzzingTargetsOnlyTheCodeOrTheCIStack(t *testing.T) {
 		"ci.yml fuzzes":            {"ci.yml", "\n        run: scripts/fuzz.sh 20s fuzz-report.md\n"},
 		"does not run every":       {"fuzz-nightly.yml", "-parts"},
 		"does not hold the schema": {"fuzz-nightly.yml", ""},
+		"does not give every":      {"fuzz-nightly.yml", "-examples"},
 	}
 	for want, p := range plants {
 		planted := map[string]string{}
@@ -372,7 +379,9 @@ func TestFuzzingTargetsOnlyTheCodeOrTheCIStack(t *testing.T) {
 		case "":
 			planted[p[0]] = strings.NewReplacer(loopbackGuard, "", `SMOKE_MAX_RESPONSE_TIME: "2.05"`, "").Replace(planted[p[0]])
 		case "-parts":
-			planted[p[0]] = strings.Replace(planted[p[0]], `"${targets[@]}" schema |`, "schema |", 1)
+			planted[p[0]] = strings.Replace(planted[p[0]], `"${targets[@]}" schema-1`, "schema-1", 1)
+		case "-examples":
+			planted[p[0]] = strings.Replace(planted[p[0]], `SMOKE_MAX_EXAMPLES: "500"`, `SMOKE_MAX_EXAMPLES: "200"`, 1)
 		default:
 			planted[p[0]] += p[1]
 		}

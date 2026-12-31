@@ -1,8 +1,8 @@
 # Fuzzing, once a night (TEST-006, TST-016): what the four night workflows have
 # in common is in mutation-nightly.yml and docs/nights.md. Every native fuzz
 # target of test/fuzz/targets.tsv for 5 minutes, and the long schema-driven run
-# of Schemathesis against the compose stack this job starts, with the response
-# time held to the 2 s deadline plus 50 ms. Neither reaches anything but the
+# of Schemathesis, 500 examples an operation, against the compose stack each of
+# its jobs starts, with the response time held to the 2 s deadline plus 50 ms. Neither reaches anything but the
 # code under test and that CI-started instance (TST-010).
 #
 # Each native target runs in a job of its own, from the matrix scripts/fuzz.sh
@@ -66,7 +66,7 @@ jobs:
         run: |
           mapfile -t targets < <(scripts/fuzz.sh --parts)
           [[ ${#targets[@]} -gt 0 ]] || { echo "::error::the inventory names no fuzz target"; exit 1; }
-          scripts/night.sh plan "${targets[@]}" schema | tee -a "$GITHUB_OUTPUT"
+          scripts/night.sh plan "${targets[@]}" schema-1 schema-2 schema-3 schema-4 schema-links | tee -a "$GITHUB_OUTPUT"
 
   plan:
     name: One job per fuzz target
@@ -163,13 +163,27 @@ jobs:
           if-no-files-found: warn
 
   schema:
-    name: "Schema-driven fuzzing (Schemathesis): schema"
+    name: "Schema-driven fuzzing (Schemathesis): schema-${{ matrix.part }}"
     needs: question
-    if: contains(needs.question.outputs.parts, '"schema"')
+    if: contains(needs.question.outputs.parts, '"schema-')
     runs-on: ubuntu-24.04
-    # Evidence: 500 examples an operation took 26 minutes on 2026-12-20, near
-    # the limit of the job; 200 are about 12.
-    timeout-minutes: 30
+    # Evidence: 500 examples for each of 81 operations took 22 minutes on
+    # 2026-12-20, the walk over their links 75 s, the setup 2.5 minutes. A
+    # quarter of the operations is about 9 minutes, one after the other about as
+    # long as the targets beside them.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: ["1", "2", "3", "4", links]
+        # A repeat runs the parts that did not pass.
+        exclude:
+          - part: ${{ !contains(needs.question.outputs.parts, '"schema-1"') && '1' || '-' }}
+          - part: ${{ !contains(needs.question.outputs.parts, '"schema-2"') && '2' || '-' }}
+          - part: ${{ !contains(needs.question.outputs.parts, '"schema-3"') && '3' || '-' }}
+          - part: ${{ !contains(needs.question.outputs.parts, '"schema-4"') && '4' || '-' }}
+          - part: ${{ !contains(needs.question.outputs.parts, '"schema-links"') && 'links' || '-' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -178,7 +192,8 @@ jobs:
         run: scripts/pull-stack.sh scripts/compose-smoke.sh
       - name: Long run against the compose stack, every answer within 2.05 s
         env:
-          SMOKE_MAX_EXAMPLES: "200"
+          SMOKE_MAX_EXAMPLES: "500"
+          SMOKE_PART: ${{ matrix.part == 'links' && 'links' || format('{0}/4', matrix.part) }}
           SMOKE_MAX_RESPONSE_TIME: "2.05"
         run: make compose-test COMMIT=${{ github.sha }}
 

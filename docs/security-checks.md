@@ -26,7 +26,7 @@ SARIF, each result located on `api/openapi.json`.
 | Dockerfile | Hadolint 2.15.1 (CI workflow) | a warning or worse | `hadolint` | SSC-005 |
 | Workflows and scripts | actionlint 1.7.7 and shellcheck (CI workflow) | any finding | — (log) | SSC-005, SSC-010 |
 | OpenAPI document | Spectral 6.17.0 with `.spectral.yaml` (CI workflow) | a warning or worse | `spectral` | — |
-| API fuzzing | Schemathesis against the compose stack once a night, 200 examples an operation and every answer within 2.05 s (`fuzz-nightly.yml`) | any failed property | — (log) | TST-010, TST-016 |
+| API fuzzing | Schemathesis against the compose stack once a night, 500 examples an operation, in five parts and every answer within 2.05 s (`fuzz-nightly.yml`) | any failed property | — (log) | TST-010, TST-016 |
 | Parser fuzzing | Go native fuzzing, one target per parser (`test/fuzz/targets.tsv`): 5 minutes per target once a night (`fuzz-nightly.yml`, one job per target); the committed seeds and reproducers run with the unit tests on every pull request | a crash, a broken invariant, or a target with zero executions | — (report and reproducers as artifacts) | TEST-006, TST-016 |
 | DAST | OWASP ZAP API scan (`zap-stable` 20261016, from `mirror.gcr.io`) with the service's OpenAPI document, against the compose stack (`scripts/zap-scan.sh`), once a night (`checks-nightly.yml`) | a rule at FAIL level in `scripts/zap-rules.tsv`; WARN-level alerts are in the report artifact | `zap` | TST-010 |
 | Quality and coverage | SonarCloud, CI-based analysis with the Go coverage report (CI workflow) | the quality gate; fails naming `SONAR_TOKEN` when the secret is absent | — (the `SonarCloud Code Analysis` check) | — |
@@ -82,7 +82,7 @@ starts. `compose-smoke.sh` refuses any target that is not the loopback, and
 ```sh
 scripts/fuzz.sh 20s                       # every target, a quick look
 go test -run '^$' -fuzz '^FuzzRequest$' -fuzztime 1m ./internal/adapters/httpapi
-SMOKE_MAX_EXAMPLES=200 SMOKE_MAX_RESPONSE_TIME=2.05 make compose-test
+SMOKE_MAX_EXAMPLES=500 SMOKE_MAX_RESPONSE_TIME=2.05 SMOKE_PART=1/4 make compose-test   # and 2/4, 3/4, 4/4, links
 ```
 
 ## Suppressions

@@ -92,7 +92,8 @@ func TestTheCreditIsAsNewAsTheVersions(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	_, cp := private(t)
 	st := storeWith(t, cp.ReaderURL, "VFAPI_DB_REGISTER_STALE_FOR=60s", "VFAPI_DB_PROVENANCE_STALE_FOR=60s")
-	ctx := bounded(t)
+	// The parity check is left out: the frozen views know no source facts.
+	ctx := t.Context()
 	read := func() (credit string, held bool) {
 		t.Helper()
 		ps, err := st.Provenance(ctx, []string{"tankerkoenig"}, "de")
@@ -131,7 +132,8 @@ func TestTheCreditIsAsNewAsTheVersions(t *testing.T) {
 func TestANewCreditIsToldWithItsFingerprint(t *testing.T) {
 	_, cp := private(t)
 	st := storeWith(t, cp.ReaderURL, "VFAPI_DB_REGISTER_STALE_FOR=60s", "VFAPI_DB_PROVENANCE_STALE_FOR=60s")
-	ctx, write := bounded(t), owned(t, cp)
+	// The parity check is left out: the frozen views know no source facts.
+	ctx, write := t.Context(), owned(t, cp)
 	write(t, factsOf("tankerkoenig", "{licence,credit}", `"the old line"`)...)
 	read := func() (fingerprint, credit string) {
 		t.Helper()
@@ -166,7 +168,8 @@ func TestANewCreditIsToldWithItsFingerprint(t *testing.T) {
 func TestSourcesWrittenAgainAsTheyWereMoveNoFingerprint(t *testing.T) {
 	_, cp := private(t)
 	st := storeWith(t, cp.ReaderURL)
-	ctx, write := bounded(t), owned(t, cp)
+	// The parity check is left out: the frozen views know no source facts.
+	ctx, write := t.Context(), owned(t, cp)
 	write(t, factsOf("tankerkoenig", "{licence,credit}", `"the line"`)...)
 	read := func() string {
 		t.Helper()

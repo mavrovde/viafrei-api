@@ -261,10 +261,11 @@ func allPois(t *testing.T, st *store.Store) map[int64]bool {
 // whatever statement lists it.
 func TestAChargingSiteReadsItsFacts(t *testing.T) {
 	st, _ := private(t, `insert into public.charging_sites (source_feed, site_id, name, geom, opening_hours, phone, wheelchair, payment, facts) values
-	 ('vf_facts', 'a:1', 'x', 'SRID=4326;POINT(-31 71.5)', '24/7', '+49 30 5550100', 'yes', '{"app": "yes"}', '{"lit": "yes"}'),
-	 ('vf_facts', 'b', 'x', 'SRID=4326;POINT(-31 71.501)', null, null, null, null, null)`,
-		`insert into public.charging_points (source_feed, site_id, point_key) values ('vf_facts', 'a:1', 'p1'), ('vf_facts', 'b', 'p2')`)
-	reg := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "vf_facts"}}}
+	 ('charge_beta', 'a:1', 'x', 'SRID=4326;POINT(-31 71.5)', '24/7', '+49 30 5550100', 'yes', '{"app": "yes"}', '{"lit": "yes"}'),
+	 ('charge_beta', 'b', 'x', 'SRID=4326;POINT(-31 71.501)', null, null, null, null, null)`,
+		`insert into public.charging_points (source_feed, site_id, point_key, geom, current_type, max_power_kw, connector_types)
+		 select source_feed, site_id, 'p-' || site_id, geom, 'DC', 150, array['iec62196T2COMBO'] from public.charging_sites where source_feed = 'charge_beta'`)
+	reg := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "charge_beta"}}}
 	recs, err := st.ChargingPlaceRecords(bounded(t), energy.PlaceRead{At: factsAt, RadiusM: 1000, Scan: 5}, reg, time.Now())
 	if err != nil || len(recs) != 2 {
 		t.Fatalf("%+v %v", recs, err)
@@ -273,7 +274,7 @@ func TestAChargingSiteReadsItsFacts(t *testing.T) {
 	if told(t, got) != `{"hours":"24/7","land":"","more":{"lit":"yes"},"phone":"+49 30 5550100","wheelchair":"yes"}` || !slices.Equal(got.Payment.Accepted, []string{"app"}) {
 		t.Errorf("%+v", got)
 	}
-	sites, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: factsAt, RadiusM: 1000, Limit: 5}, []string{"vf_facts"}, time.Now())
+	sites, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: factsAt, RadiusM: 1000, Access: energy.FilterAll, Limit: 5}, []string{"charge_beta"}, time.Now())
 	if err != nil || len(sites) != 2 || !reflect.DeepEqual(sites[0].Facts, got) || !reflect.DeepEqual(sites[1].Facts, placefacts.Facts{}) || !reflect.DeepEqual(recs[1].Facts, placefacts.Facts{}) {
 		t.Errorf("listed %+v %v, records %+v", sites, err, recs)
 	}

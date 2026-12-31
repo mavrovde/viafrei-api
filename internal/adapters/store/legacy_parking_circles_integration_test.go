@@ -26,12 +26,14 @@ func init() {
 select a.n::int, x.at, l.id, coalesce(l.family, ''), l.name, l.operator, coalesce(l.kind, 'other'), coalesce(l.lat, 0), coalesce(l.lon, 0),
        coalesce(l.metres, 0), l.free, l.total, l.status, l.observed_at, l.source_ref, l.has, l.lacks, coalesce(l.stored_kind, ''), l.external_id,
        coalesce(l.share_alike, false), l.stale, l.road, l.capacity_truck, l.percent, l.unchanged_since,
-       l.opening, l.address, l.capacity_total, l.capacity_disabled, l.updated_at, l.read_at
+       l.opening, l.address, l.capacity_total, l.capacity_disabled, l.updated_at, l.read_at,
+       l.phone, l.website, l.wheelchair, l.fee, l.price_text, l.payment, l.facts, l.facts_stated_on
 from unnest($5::float8[], $6::text[], $7::bigint[]) with ordinality a(radius, kind, most, n)
 cross join lateral (` + next + `) x(at)
 left join lateral (` + list + `) l(id, family, name, operator, kind, lat, lon, metres, free, total, status, observed_at, source_ref,
   has, lacks, stored_kind, external_id, share_alike, stale, road, capacity_truck, percent, unchanged_since,
-  opening, address, capacity_total, capacity_disabled, updated_at, read_at) on true
+  opening, address, capacity_total, capacity_disabled, updated_at, read_at,
+  phone, website, wheelchair, fee, price_text, payment, facts, facts_stated_on) on true
 order by a.n, l.metres, l.id`
 	_, list = legacyParking(false)
 	list = at(list, "$1", "$2", "$3", "'{}'::text[]", "$4::float8", "0", "now()", "nullif($5::text, '')::text", none, "''::text", "$6", "'{}'::text[]")
@@ -39,6 +41,7 @@ order by a.n, l.metres, l.id`
 select l.family
 from (` + list + `) l(id, family, name, operator, kind, lat, lon, metres, free, total, status, observed_at, source_ref,
   has, lacks, stored_kind, external_id, share_alike, stale, road, capacity_truck, percent, unchanged_since,
-  opening, address, capacity_total, capacity_disabled, updated_at, read_at)
+  opening, address, capacity_total, capacity_disabled, updated_at, read_at,
+  phone, website, wheelchair, fee, price_text, payment, facts, facts_stated_on)
 order by l.metres, l.id`
 }

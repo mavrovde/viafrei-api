@@ -308,8 +308,8 @@ var motorwayPageRows = "-- Along " + RoadWeatherRoad + " (fixtures.motorwayPageR
 	"    '{\"cash\": \"yes\", \"cards\": \"no\"}', '{\"capacity\": 60, \"capacity_disabled\": 2, \"max_height_cm\": 210, \"max_stay_min\": 180, \"surface\": \"asphalt\", \"lit\": \"yes\"}'),\n" +
 	"   (690002, null, null, null, null, 0.0045, null, null, null, null, 'no', null, null, '{\"surface\": \"gravel\"}'))\n" +
 	"   v(id, name, name_norm, street, house, east, hours, phone, website, wheelchair, fee, price, payment, facts);\n" +
-	"insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, geom, source_id, extract_date)\n" +
-	"select 'node', 690003, 'Rastweg', '3', 'rastweg', '3', st_setsrid(st_makepoint(st_x(t.geom::geometry) + 0.0045, st_y(t.geom::geometry) + 0.0003), 4326)::geography, 'osm', '2026-03-01'\n" +
+	"insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, postcode, place, place_norm, geom, source_id, extract_date)\n" +
+	"select 'node', 690003, 'Rastweg', '3', 'rastweg', '3', '99999', 'Autobahngemeinde', 'autobahngemeinde', st_setsrid(st_makepoint(st_x(t.geom::geometry) + 0.0045, st_y(t.geom::geometry) + 0.0003), 4326)::geography, 'osm', '2026-03-01'\n" +
 	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n" +
 	"insert into public.charging_feed_register (feed_key, source_id, role, site_rank) values ('charge_alpha', 'charge_alpha', 'site', 1);\n" +
 	"insert into public.charging_sites (source_feed, site_id, name, operator, geom, first_seen_at, updated_at)\n" +

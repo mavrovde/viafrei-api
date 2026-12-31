@@ -10,6 +10,23 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.40.4](https://github.com/mavrovde/viafrei-api/compare/v2.40.3...v2.40.4) (2026-12-31)
+
+
+### Fixed
+
+* **roads:** what holds now stands first; short place names and Land lists are fast ([#654](https://github.com/mavrovde/viafrei-api/issues/654)) ([338b5c7](https://github.com/mavrovde/viafrei-api/commit/338b5c7fee4fd81a77a382527bad30babf05b463))
+
+
+### Build and CI
+
+* a release goes out when it is ready, the nights are its insurance ([#650](https://github.com/mavrovde/viafrei-api/issues/650)) ([7e9f381](https://github.com/mavrovde/viafrei-api/commit/7e9f381cdf63e0fe9bb31c846e4740c4b42e94e2))
+* automatic updates yield to a release, outside services are asked again ([#651](https://github.com/mavrovde/viafrei-api/issues/651)) ([c92d3b8](https://github.com/mavrovde/viafrei-api/commit/c92d3b8729dd9723f47a3cb708e5f73122f27f2d))
+* heavy tests run once a night, a release takes minutes ([#645](https://github.com/mavrovde/viafrei-api/issues/645)) ([1b7e8c5](https://github.com/mavrovde/viafrei-api/commit/1b7e8c53c530e66f864b62e3333cb078f7791664))
+* Schemathesis asks 500 examples an operation again, in five jobs ([#649](https://github.com/mavrovde/viafrei-api/issues/649)) ([2c956a3](https://github.com/mavrovde/viafrei-api/commit/2c956a3a186cb8f9d3255c6d946314c4f84a32c4))
+* the causes of jobs that were red once and then green ([#653](https://github.com/mavrovde/viafrei-api/issues/653)) ([5fd7a28](https://github.com/mavrovde/viafrei-api/commit/5fd7a285d0fd8da531942236685bd678cb5b6585))
+* the night judges each changed package by itself ([#646](https://github.com/mavrovde/viafrei-api/issues/646)) ([cd1927d](https://github.com/mavrovde/viafrei-api/commit/cd1927d90fbcad2a7a590e0689316e0af116f0e3))
+
 ## [2.40.3](https://github.com/mavrovde/viafrei-api/compare/v2.40.2...v2.40.3) (2026-12-31)
 
 

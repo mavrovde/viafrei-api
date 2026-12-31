@@ -141,17 +141,13 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: night-*
-          path: shards
-      - name: The shards a repeat does not run, from the run they passed in
+      - name: Pull what each shard left, here or in the run it passed in
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           REPEAT: ${{ inputs.repeat }}
           PARTS: ${{ needs.question.outputs.parts }}
-        run: scripts/night.sh kept shards soak spike-stress faults-a faults-b
+        run: scripts/night.sh collect shards soak spike-stress faults-a faults-b
       - name: Pull the figures of the nights before (TST-021)
         if: github.event_name == 'schedule' || inputs.compare
         env:

@@ -137,21 +137,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: night-*
-          path: fuzz-nightly
-      - name: One report over every target
-        # What a repeat does not run comes from the run it passed in.
+      - name: Pull what each target left, here or in the run it passed in
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           REPEAT: ${{ inputs.repeat }}
           PARTS: ${{ needs.question.outputs.parts }}
-          NATIVE: ${{ needs.native.result }}
         run: |
           mapfile -t parts < <(scripts/fuzz.sh --parts)
-          scripts/night.sh kept fuzz-nightly "${parts[@]}"
+          scripts/night.sh collect fuzz-nightly "${parts[@]}"
+      - name: One report over every target
+        env:
+          NATIVE: ${{ needs.native.result }}
+        run: |
           scripts/fuzz.sh --gather fuzz-nightly "$BUDGET" fuzz-report.md || [[ $NATIVE != success ]]
       - name: Report in the job summary
         if: always() && hashFiles('fuzz-report.md') != ''

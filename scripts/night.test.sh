@@ -100,13 +100,14 @@ run plan; [[ $? = 2 ]]; check "no part is a wrong call" $?
 run plan 'a b'; [[ $? = 2 ]]; check "a part with a blank is a wrong call" $?
 REF=o/r/.github/workflows/ci.yml@x run plan soak; [[ $? = 2 ]]; check "outside a night workflow it is a wrong call" $?
 
-# --- kept
+# --- collect
 jobs 87 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=failure=go"; jobs 88 "Load nightly, repeats run 87" "Load and faults: spike=failure=go"
-PARTS='["soak","spike"]' run kept "$T/kept" soak spike; r=$?; [[ $r = 0 && ! -s $T/calls ]]; check "a whole night keeps nothing" $?
-REPEAT=88 PARTS='["spike"]' run kept "$T/kept" soak spike; r=$?; [[ $r = 0 && $(grep -c 'run download' "$T/calls") = 1 ]] && called "run download 87 -R o/r -n night-soak -D $T/kept/night-soak"; check "what is not run again comes from the run it passed in" $?
-REPEAT=88 PARTS='["spike"]' run kept "$T/kept" soak spike other; r=$?; [[ $r = 1 ]] && said 'the part other did not run here'; check "a part nobody ran: refused" $?
-FAIL=download REPEAT=88 PARTS='["spike"]' run kept "$T/kept" soak; [[ $? = 1 ]]; check "an artifact that is gone: refused" $?
-run kept "$T/kept" soak; [[ $? = 2 ]]; check "kept without PARTS is a wrong call" $?
+PARTS='["soak","spike"]' run collect "$T/all" soak spike; r=$?; [[ $r = 0 && $(grep -c 'run download 77 ' "$T/calls") = 2 && -d $T/all/night-soak && -d $T/all/night-spike ]]; check "a whole night: every part of this run, each in its folder" $?
+REPEAT=88 PARTS='["spike"]' run collect "$T/kept" soak spike; r=$?; [[ $r = 0 && $(grep -c 'run download' "$T/calls") = 2 ]] && called "run download 87 -R o/r -n night-soak -D $T/kept/night-soak" && called "run download 77 -R o/r -n night-spike -D $T/kept/night-spike"; check "a repeat of one part: that one from here, the other from the run it passed in" $?
+REPEAT=88 PARTS='["spike"]' run collect "$T/kept" soak spike other; r=$?; [[ $r = 1 ]] && said 'the part other did not run here'; check "a part nobody ran: refused" $?
+FAIL=download REPEAT=88 PARTS='["spike"]' run collect "$T/kept" soak; [[ $? = 1 ]]; check "an artifact of an earlier run that is gone: refused" $?
+FAIL=download REPEAT=88 PARTS='["spike"]' run collect "$T/kept" spike; r=$?; [[ $r = 0 ]] && said 'spike left nothing'; check "a part of this run that left nothing: a warning" $?
+run collect "$T/kept" soak; [[ $? = 2 ]]; check "collect without PARTS is a wrong call" $?
 
 # --- report
 export RUN=true RESULTS="question=success load=failure compared=failure"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# night.sh plan PART... | kept DIR PART... | report | clear: the one mechanism of every night workflow
+# night.sh plan PART... | collect DIR PART... | report | clear: the one mechanism of every night workflow
 # (.github/workflows/*-nightly.yml): what a night runs, what becomes of a red one, and what a release asks of it.
 #
 #   plan     which parts this run runs, as GitHub output lines: run (true or false), parts (a JSON list), from (the commit
@@ -14,8 +14,11 @@
 #                job found something: a finding is repaired, not repeated away. What was cut may be repeated there.
 #            A part is a job whose name ends in ": PART". The runs a repeat repeats are followed (their titles name them),
 #            so what passed in the first night still counts in the second repeat.
-#   kept     for a job that judges the parts together: the artifact night-PART of each part this run does not run (PARTS is
-#            plan's list), from the run it passed in, into DIR/night-PART. Nothing without REPEAT.
+#   collect  for a job that judges the parts together: the artifact night-PART of each part into DIR/night-PART, of a part
+#            this run runs (PARTS is plan's list) from this run, of any other from the run it passed in. A part of this run
+#            that left nothing is a warning, for its own job is red; one of an earlier run is a refusal.
+#            Not actions/download-artifact: it leaves the folder's name out when it finds a single artifact, as in the
+#            repeat of a single part.
 #   report   the last job of a run on main. RESULTS names the other jobs and how they ended, RUN is plan's run.
 #              - green: the open issue of this workflow, if there is one, is closed;
 #              - red, and no job found anything: each that did not pass was cut by its time limit or its machine broke
@@ -29,7 +32,7 @@
 #            that cannot be read, and a workflow that never ran, are refusals.
 # A repeat that plan refused judged nothing: it is passed over wherever the newest run is asked for.
 #
-# Needs GH_REPO, GH_TOKEN (plan, kept and clear: actions: read; report: actions: write, checks: read and issues: write), GITHUB_SHA and,
+# Needs GH_REPO, GH_TOKEN (plan, collect and clear: actions: read; report: actions: write, checks: read and issues: write), GITHUB_SHA and,
 # but for clear, GITHUB_WORKFLOW, GITHUB_WORKFLOW_REF, GITHUB_EVENT_NAME, GITHUB_RUN_ID. GH_BIN names another gh and
 # NIGHT_WORKFLOWS another directory (the self-test, night.test.sh); NIGHT_POLL_S is the pause between two questions for a
 # run GitHub lists late.
@@ -48,7 +51,7 @@ REPORT_STEP='Close the issue of a green night, repeat what was cut, report what 
 # any failed step was cut or lost its machine. Every other failed step is a finding. GitHub calls an unnamed command
 # "Run <its first line>", which can look like an action: in a night workflow every command has a name.
 BROKEN="^(Set up job\$|Set up runner\$|Initialize containers\$|Complete job\$|Post |Run [A-Za-z0-9_.-]+/|Pull |Upload SARIF |Every needed job passed\$|The parts of this night\$|$REPORT_STEP\$)"
-usage="usage: GH_REPO=owner/name GITHUB_SHA=<commit> $0 plan PART... | kept DIR PART... | report | clear"
+usage="usage: GH_REPO=owner/name GITHUB_SHA=<commit> $0 plan PART... | collect DIR PART... | report | clear"
 wrong() { echo "$usage" >&2; exit 2; }
 refuse() { echo "::error::$*"; exit 1; }
 [[ ${GH_REPO:-} =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ && $# -ge 1 ]] || wrong
@@ -129,7 +132,7 @@ by_hand() {
 list() { jq -nc '$ARGS.positional' --args "$@"; }
 
 plan() {
-  local part got id conclusion hours sha before runs run on found n
+  local part got id conclusion hours sha before runs run on found n here
   local -a parts=()
   [[ $# -ge 1 ]] || wrong
   for part in "$@"; do [[ $part =~ ^[A-Za-z0-9_-]+$ ]] || { echo "a part is letters, digits, _ and -, not '$part'" >&2; exit 2; }; done
@@ -165,7 +168,12 @@ plan() {
       echo "::warning::the runs of $WORKFLOW could not be read: the night runs" >&2
     else
       read -r id conclusion _ <<<"$got"
-      if [[ $conclusion == success ]] && runs=$(chain "$id") && ! awk '{ print $2 }' <<<"$runs" | grep -qvxF "$GITHUB_SHA"; then
+      here=false
+      if [[ $conclusion == success ]] && runs=$(chain "$id"); then
+        here=true
+        while read -r _ on; do [[ $on == "$GITHUB_SHA" ]] || here=false; done <<<"$runs"
+      fi
+      if [[ $here == true ]]; then
         echo "no commit since the last green night ($GITHUB_SHA, run $id): nothing to run" >&2
         printf 'run=false\nparts=[]\nfrom=\n'
         return
@@ -175,14 +183,16 @@ plan() {
   printf 'run=true\nparts=%s\nfrom=\n' "$(list "$@")"
 }
 
-kept() {
-  local dir=${1:-} part before run
-  [[ -n $dir && $# -ge 2 && -n ${PARTS:-} ]] || { echo "kept needs a directory, the parts, and PARTS, the list of this run" >&2; exit 2; }
+collect() {
+  local dir=${1:-} part before="" run
+  [[ -n $dir && $# -ge 2 && -n ${PARTS:-} ]] || { echo "collect needs a directory, the parts, and PARTS, the list of this run" >&2; exit 2; }
   shift
-  [[ -n $REPEAT ]] || { echo "a whole night: nothing is kept"; return; }
-  before=$(passed "$REPEAT") || refuse "the jobs of run $REPEAT could not be read: start this job again"
+  if [[ -n $REPEAT ]]; then before=$(passed "$REPEAT") || refuse "the jobs of run $REPEAT could not be read: start this job again"; fi
   for part in "$@"; do
-    if jq -e --arg p "$part" 'index($p) != null' <<<"$PARTS" >/dev/null; then continue; fi
+    if jq -e --arg p "$part" 'index($p) != null' <<<"$PARTS" >/dev/null; then
+      "$GH" run download "$GITHUB_RUN_ID" -R "$GH_REPO" -n "night-$part" -D "$dir/night-$part" || echo "::warning::the part $part left nothing in this run"
+      continue
+    fi
     run=$(awk -v p="$part" '$1 == p && !seen++ { print $2 }' <<<"$before")
     [[ -n $run ]] || refuse "the part $part did not run here and passed in no run that this one repeats"
     "$GH" run download "$run" -R "$GH_REPO" -n "night-$part" -D "$dir/night-$part" || refuse "what the part $part left in run $run could not be read: start a whole night"
@@ -312,7 +322,7 @@ command=$1
 shift
 case $command in
   plan) plan "$@" ;;
-  kept) kept "$@" ;;
+  collect) collect "$@" ;;
   report | clear)
     [[ $# -eq 0 ]] || wrong
     "$command"

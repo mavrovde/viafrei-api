@@ -9,6 +9,8 @@ merge release pull requests.
 
 ## How a release happens
 
+A release or a fix is never tied to a change of a pipeline: they go separately.
+
 1. Every change reaches `main` through a pull request whose title is a
    [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/)
    (`feat:`, `fix:`, `docs:`, `ci:`, `deps:`, … and `!` or a

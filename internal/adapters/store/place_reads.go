@@ -164,7 +164,7 @@ func askHeld[T any](ctx context.Context, s *Store, ask placeAsk, family func(T) 
 	vs, ok := s.versionsFor(ctx)
 	// The probe of the newest versions read, which may have failed at the
 	// fingerprints: a source restricted since is not answered (rulings).
-	probe := s.refs.confirmed(s.nowFn(), s.reg.staleFor)
+	probe := s.refs.confirmed(s.nowFn(), s.refs.rulingsFor)
 	if !ok || vs.Register == "" || probe == "" {
 		return &heldAsk[T]{}
 	}

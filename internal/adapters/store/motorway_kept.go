@@ -56,8 +56,11 @@ func motorwayKeptRead[T any](ctx context.Context, s *Store, read string, inputs 
 		return keptValue[any]{at: now, v: v}, err
 	}, false)
 	if !ok {
-		v, err := live(ctx, at)
-		return v, time.Time{}, err
+		v, err := liveOnce(ctx, s, "motorway_page", key, func(ctx context.Context) (T, error) { return live(ctx, at) })
+		if err != nil {
+			return v, time.Time{}, err
+		}
+		return clone(v), time.Time{}, nil
 	}
 	provenance.NoteKeptRead(ctx, readAt)
 	// The read name in the key fixes T per entry, so this assertion cannot fail.

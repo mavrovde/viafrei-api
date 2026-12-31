@@ -98,7 +98,7 @@ func bounded(t *testing.T) context.Context {
 
 func readerConfig(t *testing.T, extra ...string) *config.Config {
 	t.Helper()
-	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + db.ReaderURL}, extra...), RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + db.ReaderURL, gatherNone}, extra...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}

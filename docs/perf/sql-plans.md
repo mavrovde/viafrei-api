@@ -1196,3 +1196,31 @@ slowest 948) and 352 ms after (434).
 Tried and not taken: cutting a long line to a box 1 km wider than the radius (a
 cycle route joins its parts by longer segments, so most were measured whole: mean
 35 ms against 17 with 5 km).
+
+## One read for all who wait (2026-12-31)
+
+A loader that writes every source moves the probe of the register's rows at each,
+so the register was read again and again, and each read was cut at a request's
+deadline of 2 s: the kinds of rows alone took 1.48 s, 1.36 of them in one table
+scanned whole for each of 459 sources (`api_register_rows`, `exists` over the
+surveyed stops; 627 000 blocks). Past the snapshot's 5 s every request that had
+waited for the failed read then read for itself, at once,
+and their load failed the next read too.
+
+- `api_register_rows` asks every table once for its distinct sources, or by a key
+  that begins with the source: 181 to 195 ms, the same rows. An `exists` over the
+  road messages is 3 ms today and took a scan of them for each source in a table
+  of two sources; reading their index once is 80 ms whatever they are.
+- `api_register_differences` (73 ms alone, 190 ms then) ran with every read of the
+  register, and only for the log. It is a read of its own, made at most once in
+  `db.reference_versions_ttl`.
+- Requests that ask what a keeper does not hold share one read by the same rule
+  (`liveOnce`).
+- A shared read (`snapshot.join`) runs once at a time whatever fails, under its
+  own limit (`db.snapshot_timeout`) and not a request's. Who waited for one that
+  failed waits for the next one, and is told when that fails too: 200 who wait
+  for a failing read make 2 reads, one after the other, where they made 200 more.
+- A probe that moved is followed at once, and the changes after it together
+  (`db.register_gather`): 43 reads for an import of 424 sources, one a second.
+- The last good read answers for 60 s while the next ones fail. A held source's
+  rows are refused by the statements themselves within `db.rulings_stale_for`.

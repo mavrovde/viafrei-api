@@ -198,6 +198,10 @@ type Store struct {
 	// rowsUnread whether a table of the kinds of rows was not at the last
 	// read (readRowKinds).
 	regRead, rowsUnread atomic.Bool
+	// startRead is set once RegisterRead held; holdVersions has it wait for
+	// the versions too (HoldForStart).
+	startRead    atomic.Bool
+	holdVersions bool
 	// unlisted is whether a source of the places was missing from the list of
 	// sources at the last read of the register (readUnlisted).
 	unlisted atomic.Bool
@@ -209,6 +213,7 @@ type Store struct {
 	answersLost atomic.Bool
 	answersMin  int
 	regKept     registerKept
+	live        liveReads
 	cells       officialCells
 	// jamHist keeps the oldest hour of the jam history (db.jam_history_ttl).
 	jamHist jamHistory
@@ -445,17 +450,17 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		pace:              realPace,
 		log:               slog.Default(),
 		connLog:           &connLog{},
-		reg:               registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
-		roads:             roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		reg:               registerSnapshot{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
+		roads:             roadSnapshot{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
-		mapLines:    snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		related:     snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		codes:       snapshot[codePointSet]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		holders:     feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
-		covers:      snapshot[coveredCell]{ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
-		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL},
-		provSnap:    provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
+		mapLines:    snapshot[roads.MapLine]{limit: cfg.DB.SnapshotTimeout, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		related:     snapshot[roadRelated]{limit: cfg.DB.SnapshotTimeout, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		codes:       snapshot[codePointSet]{limit: cfg.DB.SnapshotTimeout, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		holders:     feedingSnapshot{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
+		covers:      snapshot[coveredCell]{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
+		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL, gather: cfg.DB.RegisterGather, rulingsFor: cfg.DB.RulingsStaleFor},
+		provSnap:    provenanceSnapshots{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
 		freshHeld:   newFreshHeld(cfg.DB.ProvenanceStatusTTL),
 		plans:       newPlanHistory(cfg.DB.PlanHistoryCheck),
 		sourcesMemo: statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},

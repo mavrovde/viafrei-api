@@ -92,6 +92,7 @@ type freshRow struct {
 // ask or once the renewals have failed for staleFor.
 type provenanceSnapshots struct {
 	ttl, staleFor time.Duration
+	limit         time.Duration // of one read (snapshot.limit)
 
 	mu     sync.Mutex
 	byLang map[string]*snapshot[staticFamily]
@@ -100,13 +101,13 @@ type provenanceSnapshots struct {
 	kept map[string]staticKept
 }
 
-// keptOf is the last read of lang when it was read under probe and is
-// younger than ttl at at.
-func (p *provenanceSnapshots) keptOf(lang, probe string, at time.Time, ttl time.Duration) ([]staticFamily, bool) {
+// keptOf is the last read of lang while it still answers at at under probe
+// (references.stillRead).
+func (p *provenanceSnapshots) keptOf(lang, probe string, at time.Time, stillRead func(same bool, age time.Duration) bool) ([]staticFamily, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	k, ok := p.kept[lang]
-	if !ok || k.probe != probe || at.Sub(k.at) >= ttl {
+	if !ok || !stillRead(k.probe == probe, at.Sub(k.at)) {
 		return nil, false
 	}
 	return slices.Clone(k.items), true
@@ -131,10 +132,20 @@ func (p *provenanceSnapshots) of(lang string) *snapshot[staticFamily] {
 	}
 	sn, ok := p.byLang[lang]
 	if !ok {
-		sn = &snapshot[staticFamily]{ttl: p.ttl, staleFor: p.staleFor}
+		sn = &snapshot[staticFamily]{ttl: p.ttl, staleFor: p.staleFor, limit: p.limit}
 		p.byLang[lang] = sn
 	}
 	return sn
+}
+
+// filled reports whether every language asked so far was read.
+func (p *provenanceSnapshots) filled() bool {
+	for _, sn := range p.asked() {
+		if !sn.hasItems() {
+			return false
+		}
+	}
+	return true
 }
 
 // asked is the snapshot of every language asked so far, by language.
@@ -181,9 +192,8 @@ func (s *Store) KeepProvenance(ctx context.Context) {
 // connection (onStatus, db.status_pool_max, #339): its probe every
 // db.provenance_snapshot_ttl and the attribution's own read every few
 // minutes keep their plans there, where each request connection planned
-// the few-minute read at its every run. Only the keeper's reads go there:
-// a language's first ask, or a read past db.provenance_stale_for, stays on
-// the request pool under the request's permit (RATE-011).
+// the few-minute read at its every run. The read of a language's first ask,
+// or one past db.provenance_stale_for, goes there too: all wait for it.
 func (s *Store) renewProvenance(ctx context.Context) error {
 	var first error
 	probe := &staticProbe{}
@@ -204,7 +214,7 @@ func (s *Store) renewProvenance(ctx context.Context) error {
 // now. The rows are those the one statement answers,
 // in its order; a family no family of want names reads no data status.
 func (s *Store) provenanceSplit(ctx context.Context, lang string, want map[string]bool) ([]provenance.Family, error) {
-	statics, err := s.provSnap.of(lang).get(ctx, s.nowFn, func(ctx context.Context) ([]staticFamily, error) {
+	statics, err := s.provSnap.of(lang).get(onStatus(ctx), s.nowFn, func(ctx context.Context) ([]staticFamily, error) {
 		return s.readProvenanceStatic(ctx, lang, nil)
 	})
 	if err != nil {
@@ -321,7 +331,7 @@ func (s *Store) readProvenanceStatic(ctx context.Context, lang string, shared *s
 			shared.set(probe)
 		}
 		at := s.nowFn()
-		if items, ok := s.provSnap.keptOf(lang, probe, at, s.refs.ttl); ok {
+		if items, ok := s.provSnap.keptOf(lang, probe, at, s.refs.stillRead); ok {
 			return items, nil
 		}
 		items, err := readProvenanceStaticRows(ctx, tx, lang)

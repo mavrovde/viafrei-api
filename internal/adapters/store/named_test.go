@@ -425,7 +425,7 @@ var messageReads = []struct {
 	{why: "names the families that have rows, no row; the gate reads their terms after it",
 		is: regexp.MustCompile(`select e\.source_feed, e\.source_feed from road_events e where e\.deleted_at is null`)},
 	{why: "whether a family of the register has a row, no row",
-		is: regexp.MustCompile(`exists \(select from road_events e where e\.source_feed = s\.source_ref and e\.deleted_at is null\)`)},
+		is: regexp.MustCompile(`s\.source_ref in \(select distinct e\.source_feed from road_events e where e\.deleted_at is null\)`)},
 }
 
 // anyOf is the pattern of messagesGiven's text for every alias and families.

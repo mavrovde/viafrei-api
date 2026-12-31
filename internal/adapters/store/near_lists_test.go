@@ -96,7 +96,7 @@ func TestTheNearListsAndTheRulingsCanBeOff(t *testing.T) {
 func TestTheKeptRulingsNeedAConfirmedRegister(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	start := now
-	s := (&Store{nowFn: func() time.Time { return now }, reg: registerSnapshot{staleFor: 5 * time.Second}}).
+	s := (&Store{nowFn: func() time.Time { return now }, refs: references{rulingsFor: 5 * time.Second}}).
 		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithFamilyRulings(true)
 	kept := func(probe string) {
 		s.rulingsKept.entries["public"] = &keptEntry[keptValue[keptRulings]]{key: "public", asked: now, at: now, has: true,

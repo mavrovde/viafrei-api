@@ -254,6 +254,12 @@ const familyVersion = `coalesce(f.freshness_version || '@' || coalesce(extract(e
 // (referenceVersions): the probe it was read under and when it was read.
 type references struct {
 	ttl time.Duration
+	// gather is the least time between two reads of rows whose probe moves
+	// (db.register_gather, stillRead).
+	gather time.Duration
+	// rulingsFor is how old the newest versions read may be for the kept
+	// rulings to stand (db.rulings_stale_for).
+	rulingsFor time.Duration
 
 	mu       sync.Mutex
 	read     bool
@@ -270,6 +276,23 @@ type references struct {
 	// one is not known.
 	seenProbe      string
 	seenAt, seenBy time.Time
+}
+
+// stillRead reports whether the last read of the rows a probe stands for, made
+// age ago, still answers. While the probe is the same it does for ttl. One
+// that moved is followed at once when the last read is gather old, else when
+// it is: a loader that writes hundreds of sources one by one moves the probe
+// at each, and every move read all of them again. So a change alone arrives
+// with the next probe, and one among many within gather.
+func (r *references) stillRead(same bool, age time.Duration) bool {
+	return age < r.ttl && (same || age < r.gather)
+}
+
+// hasRead reports whether the fingerprints were read once.
+func (r *references) hasRead() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.read
 }
 
 // see notes the probe a versions read found that began at at, before it
@@ -313,7 +336,7 @@ func (s *Store) ReferenceVersions() time.Duration { return s.refs.ttl }
 // rules' reference fingerprints, in one snapshot. The family rows are read
 // every time, from the feed status, a small table; the fingerprints, an
 // aggregate over every register row, are read again in the same snapshot
-// only when the probe of the rows they are read from moved or the last read
+// only when the probe of the rows they are read from moved (stillRead) or the last read
 // is db.reference_versions_ttl old, and are the last read's otherwise
 // (Performance-and-Caching). It runs on the status reads' own connections
 // (onStatus, db.status_pool_max).
@@ -352,7 +375,7 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 		s.freshHeld.noteVersions(out, at)
 		r := &s.refs
 		r.mu.Lock()
-		kept := r.read && r.probe == probe && at.Sub(r.at) < r.ttl
+		kept := r.read && r.stillRead(r.probe == probe, at.Sub(r.at))
 		out.Register, out.LampReference, out.RulesReference = r.register, r.lamp, r.rules
 		r.mu.Unlock()
 		if kept {

@@ -110,7 +110,7 @@ func (s *Store) rulings(ctx context.Context) string {
 	if s.rulingsKept == nil {
 		return noRulings
 	}
-	probe := s.refs.confirmed(s.nowFn(), s.reg.staleFor)
+	probe := s.refs.confirmed(s.nowFn(), s.refs.rulingsFor)
 	if probe == "" {
 		return noRulings
 	}

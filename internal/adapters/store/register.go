@@ -24,9 +24,15 @@ import (
 // second admission of the request (RATE-011).
 func (s *Store) Register(ctx context.Context) ([]access.Terms, error) {
 	if s.reg.ttl <= 0 {
-		return s.readRegister(ctx)
+		items, err := s.readRegister(ctx)
+		if err == nil {
+			s.sayDifferences(ctx)
+		}
+		return items, err
 	}
-	return s.reg.get(admission.Own(ctx), s.nowFn, s.readRegister) // others wait for a read in flight
+	// On the status reads' connection, as the background's (refreshRegister):
+	// a read everyone waits for is not refused with the request that asked first.
+	return s.reg.get(onStatus(admission.Own(ctx)), s.nowFn, s.readRegister)
 }
 
 // registerSnapshot is the last register read and when it was read. The
@@ -44,6 +50,9 @@ type registerSnapshot = snapshot[access.Terms]
 type snapshot[T any] struct {
 	ttl      time.Duration
 	staleFor time.Duration
+	// limit is the bound of one read, its own and never a request's
+	// (db.snapshot_timeout); 0 leaves it at a request's (ReadValue).
+	limit time.Duration
 
 	mu     sync.Mutex
 	items  []T
@@ -83,9 +92,8 @@ func (s *Store) RegisterSnapshot() (ttl, staleFor time.Duration) {
 
 // get answers the snapshot while it is younger than staleFor (KeepRegister
 // replaces it every ttl), so no request waits for the register. Without a
-// snapshot that young the caller reads, and callers arriving during that
-// read wait for it, each no longer than its own context. A failed read is
-// not kept.
+// snapshot that young it waits for a read (join), no longer than its own
+// context. A failed read is not kept.
 func (r *snapshot[T]) get(ctx context.Context, now func() time.Time, read func(context.Context) ([]T, error)) ([]T, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -121,37 +129,41 @@ func (r *snapshot[T]) renew(ctx context.Context, now func() time.Time, read func
 	return r.join(ctx, now, read)
 }
 
-// join starts a read, or waits for the one in progress (reading itself when
-// that one fails); r.mu is held and is released.
+// join waits, no longer than ctx, for the read in progress, or for one it
+// starts: one at a time, however many wait and whatever fails. The read is
+// nobody's: it goes on when the caller that started it leaves, within its own
+// limit. When the read a caller found in progress fails, it waits for the
+// next, which it starts unless another did; when that fails too, or the one it
+// started itself, storage failed within the caller's own time, and that is
+// its answer. Were each to read for itself then, the reads of all who waited
+// would make the next one fail as well (2026-12-31, the register). r.mu is held and is released.
 func (r *snapshot[T]) join(ctx context.Context, now func() time.Time, read func(context.Context) ([]T, error)) ([]T, error) {
-	f := r.flight
-	if f == nil {
-		f = r.start(ctx, now, read)
-		r.mu.Unlock()
-		f.run()
-		if rp, ok := errors.AsType[*ReadPanic](f.err); ok {
-			panic(rp) // on the request's goroutine, where the handler's recovery answers it (ERR-008)
+	for found := true; ; found = false {
+		f := r.flight
+		own := f == nil
+		if own {
+			f = r.start(context.WithoutCancel(ctx), now, read)
+			go f.run()
 		}
-		if f.err != nil {
+		r.mu.Unlock()
+		if !own && r.waiting != nil {
+			r.waiting()
+		}
+		select {
+		case <-f.done:
+		case <-ctx.Done():
+			return nil, ended(ctx, ctx.Err())
+		}
+		if f.err == nil {
+			return slices.Clone(f.items), nil
+		}
+		if own || !found {
+			if rp, ok := errors.AsType[*ReadPanic](f.err); ok && own {
+				panic(rp) // on the request's goroutine, where the handler's recovery answers it (ERR-008)
+			}
 			return nil, f.err
 		}
-		return slices.Clone(f.items), nil
-	}
-	r.mu.Unlock()
-	if r.waiting != nil {
-		r.waiting()
-	}
-	select {
-	case <-f.done:
-		if f.err != nil {
-			// The read belonged to another request or to the background:
-			// its failure (its own deadline, say) is not this one's, so this
-			// one reads itself.
-			return read(ctx)
-		}
-		return slices.Clone(f.items), nil
-	case <-ctx.Done():
-		return nil, ended(ctx, ctx.Err())
+		r.mu.Lock()
 	}
 }
 
@@ -173,14 +185,16 @@ func (s *Store) KeepRegister(ctx context.Context) {
 // on the status reads' own connection (onStatus, db.status_pool_max,
 // #339): the probe every db.register_snapshot_ttl and the register's own
 // read every few minutes keep their plans there, where each request
-// connection planned the few-minute read at its every run. Only the
-// keeper's reads go there: a request's own read (Register with no
-// snapshot, or past db.register_stale_for) stays on the request pool,
-// under the request's permit (RATE-011), and never queues outside
-// admission for the status connection.
+// connection planned the few-minute read at its every run. A read a
+// request started (Register with no snapshot, or past db.register_stale_for)
+// goes there too: it is the one read all wait for, and takes no request's
+// permit.
 func (s *Store) refreshRegister(ctx context.Context) error {
 	err := s.reg.refresh(onStatus(ctx), s.nowFn, s.readRegister)
 	s.regFailed.Store(err != nil)
+	if err == nil {
+		s.sayDifferences(onStatus(ctx))
+	}
 	return err
 }
 
@@ -193,8 +207,48 @@ func (s *Store) RegisterRefreshed() bool { return !s.regFailed.Load() && !s.rows
 
 // RegisterRead reports whether the register was read at least once, or is
 // read by every request itself (db.register_snapshot_ttl 0): before, no
-// request with a key can be answered.
-func (s *Store) RegisterRead() bool { return s.reg.ttl <= 0 || s.regRead.Load() }
+// request with a key can be answered. With HoldForStart the attribution in the
+// languages named and the versions are read by then too. What was read once
+// stays read.
+func (s *Store) RegisterRead() bool {
+	if s.startRead.Load() {
+		return true
+	}
+	ok := (s.reg.ttl <= 0 || s.regRead.Load()) && s.provSnap.filled() && (!s.holdVersions || s.refs.hasRead())
+	if ok {
+		s.startRead.Store(true)
+	}
+	return ok
+}
+
+// HoldForStart has an instance ready (RegisterRead) only once what every
+// answer needs is read: the attribution in langs, which KeepProvenance then
+// reads from its first round on, and the freshness versions. A new instance
+// was ready before, and its first requests all asked for them at once. Call it
+// before the keepers start.
+func (s *Store) HoldForStart(langs []string) {
+	s.holdVersions = true
+	if s.provSnap.ttl > 0 {
+		for _, l := range langs {
+			s.provSnap.of(l)
+		}
+	}
+}
+
+// SharedReads reports the bound of a read all requests share
+// (db.snapshot_timeout), the least time between two reads of rows that keep
+// changing (db.register_gather) and how old the versions read may be for the
+// kept rulings to stand (db.rulings_stale_for).
+func (s *Store) SharedReads() (limit, gather, rulings time.Duration) {
+	return s.reg.limit, s.refs.gather, s.refs.rulingsFor
+}
+
+// hasItems reports whether a read is kept, however old.
+func (r *snapshot[T]) hasItems() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.items != nil
+}
 
 // keep is the loop of KeepRegister and KeepRoads: step at once and every
 // ttl until ctx ends; a failed step is logged at warn with the message warn.
@@ -253,6 +307,11 @@ func (r *snapshot[T]) refresh(ctx context.Context, now func() time.Time, read fu
 func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func(context.Context) ([]T, error)) *flight[T] {
 	f := &flight[T]{done: make(chan struct{})}
 	f.run = func() {
+		if r.limit > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, r.limit)
+			defer cancel()
+		}
 		at := now()
 		func() {
 			// A read's panic ends this read as its failure, so the flight
@@ -443,13 +502,16 @@ type registerKept struct {
 	// unstated are the families of items nothing but the last pattern gave a
 	// domain; nil before the first read.
 	unstated []string
+	// said is when the sources' differences were last read (sayDifferences).
+	said time.Time
 }
 
 // readRegister reads the register, about 40 to 70 ms on prod (2026-11-25),
 // once a second (db.register_snapshot_ttl) in the background: the probe of
 // the rows it is read from (docs/perf/sql-plans.md) decides first, and while it stays
 // and the last read is younger than db.reference_versions_ttl the last read
-// is the answer, as a read would return the same rows. It runs on the pool
+// is the answer, as a read would return the same rows; one that moved is
+// followed at once, and the changes after it are gathered (stillRead). It runs on the pool
 // ctx names: the keeper's on the status connection (refreshRegister).
 func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]access.Terms, error) {
@@ -460,7 +522,7 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 		at := s.nowFn()
 		k := &s.regKept
 		k.mu.Lock()
-		if k.items != nil && k.probe == probe && at.Sub(k.at) < s.refs.ttl {
+		if k.items != nil && s.refs.stillRead(k.probe == probe, at.Sub(k.at)) {
 			items := slices.Clone(k.items)
 			k.mu.Unlock()
 			return items, nil
@@ -539,17 +601,43 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, _ = run(ctx, tx, registerDiffers)
+	return items, unstated, nil
+}
+
+// sayDifferences logs the sources whose facts and register row state different
+// terms (registerDiffers), at most once in db.reference_versions_ttl after the
+// register was read anew. It answers nobody: the keeper makes it after the
+// read the answers wait for, whose rows a loader changes hundreds of times in a
+// row. One that fails is logged and made again after the next new read.
+func (s *Store) sayDifferences(ctx context.Context) {
+	k, now := &s.regKept, s.nowFn()
+	k.mu.Lock()
+	due := k.said.IsZero() || !k.said.After(k.at) && now.Sub(k.said) >= s.refs.ttl
+	if due {
+		k.said = now
+	}
+	k.mu.Unlock()
+	if !due {
+		return
+	}
+	err := s.Read(ctx, s.readDifferences)
+	if err != nil {
+		s.log.Warn("store: whether the sources' facts and their register rows state the same terms was not read", "err", err)
+	}
+}
+
+func (s *Store) readDifferences(ctx context.Context, tx pgx.Tx) error {
+	rows, _ := run(ctx, tx, registerDiffers)
 	var (
 		family string
 		terms  []string
 	)
-	_, err = pgx.ForEachRow(rows, []any{&family, &terms}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&family, &terms}, func() error {
 		s.log.Warn("store: a source's own facts and its register row state different terms: its facts decide its use classes, its topic its domain unless it is no domain or its key names a part of it, and of every other term the stricter one is applied",
 			slog.String("family", family), slog.Any("terms", terms))
 		return nil
 	})
-	return items, unstated, err
+	return err
 }
 
 // Sources reads the attribution of the given families only: the allowed set

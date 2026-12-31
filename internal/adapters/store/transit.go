@@ -1520,8 +1520,10 @@ func (s *Store) AffectedStations(ctx context.Context, families []string, now tim
 	}); ok {
 		return b, nil
 	}
-	b, err := s.affectedAt(ctx, families, now, limit)
-	b.Stations = affectedCut(b.Stations, state, limit)
+	b, err := liveOnce(ctx, s, "affected_stations", []any{limit, familiesKey(families)}, func(ctx context.Context) (transit.AffectedBoard, error) {
+		return s.affectedAt(ctx, families, now, limit)
+	})
+	b.Stations, b.Realtime = affectedCut(b.Stations, state, limit), slices.Clone(b.Realtime)
 	return b, err
 }
 

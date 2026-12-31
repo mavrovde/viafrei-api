@@ -170,6 +170,18 @@ func behaviours() map[string]behaviour {
 			_, staleFor := store.New(nil, c).RegisterSnapshot()
 			return staleFor.String()
 		}},
+		"db.snapshot_timeout": {"9s", func(t *testing.T, c *config.Config) string {
+			limit, _, _ := store.New(nil, c).SharedReads()
+			return limit.String()
+		}},
+		"db.register_gather": {"20s", func(t *testing.T, c *config.Config) string {
+			_, gather, _ := store.New(nil, c).SharedReads()
+			return gather.String()
+		}},
+		"db.rulings_stale_for": {"7s", func(t *testing.T, c *config.Config) string {
+			_, _, rulings := store.New(nil, c).SharedReads()
+			return rulings.String()
+		}},
 		"db.provenance_snapshot_ttl": {"4s", func(t *testing.T, c *config.Config) string {
 			ttl, _ := store.New(nil, c).ProvenanceSnapshot()
 			return ttl.String()

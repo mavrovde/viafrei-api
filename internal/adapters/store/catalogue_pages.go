@@ -225,7 +225,7 @@ func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []str
 		if all, ok := s.keptStops(ctx, families, read); ok {
 			return catalogueStopsPage(all, q), nil
 		}
-		all, err := read(ctx)
+		all, err := liveOnce(ctx, s, "catalogue_stops", familiesKey(families), read)
 		if err != nil {
 			return catalogue.Page{}, err
 		}
@@ -240,7 +240,7 @@ func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []str
 		if rows, _, ok := s.keptExits(ctx, families, now, read); ok {
 			return catalogueExitsPage(rows, q, now), nil
 		}
-		rows, err := read(ctx, now)
+		rows, err := liveOnce(ctx, s, "catalogue_exits", familiesKey(families), func(ctx context.Context) ([]catalogue.ExitRow, error) { return read(ctx, now) })
 		if err != nil {
 			return catalogue.Page{}, err
 		}

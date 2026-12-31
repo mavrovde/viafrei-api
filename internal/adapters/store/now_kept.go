@@ -32,14 +32,16 @@ func nowKeptRead[T any](ctx context.Context, s *Store, read string, inputs [][]s
 	for _, in := range inputs {
 		parts = append(parts, familiesKey(in))
 	}
-	r, readAt, ok := s.nowKept.lookup(strings.Join(parts, "|"), func(ctx context.Context) (keptValue[any], error) {
+	key := strings.Join(parts, "|")
+	r, readAt, ok := s.nowKept.lookup(key, func(ctx context.Context) (keptValue[any], error) {
 		ctx = access.WithAudience(ctx, aud)
 		now := s.nowFn()
 		rows, err := live(ctx, now)
 		return keptValue[any]{at: now, v: rows}, err
 	}, false)
 	if !ok {
-		return live(ctx, at)
+		rows, err := liveOnce(ctx, s, "germany_now", key, func(ctx context.Context) ([]T, error) { return live(ctx, at) })
+		return slices.Clone(rows), err
 	}
 	provenance.NoteKeptRead(ctx, readAt)
 	// The read name in the key fixes T per entry, so this assertion cannot fail.

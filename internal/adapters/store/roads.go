@@ -1892,7 +1892,10 @@ func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams r
 	if p, ok := s.keptLand(ctx, q, fams); ok {
 		return p, nil
 	}
-	return s.read(ctx, situationsInStateList, stateListArgs(q, fams, now), q.Limit, fams, now, stateScope(q.State, fams, now))
+	p, err := liveOnce(ctx, s, "land", []any{q, familiesOf(fams)}, func(ctx context.Context) (roads.Page, error) {
+		return s.read(ctx, situationsInStateList, stateListArgs(q, fams, now), q.Limit, fams, now, stateScope(q.State, fams, now))
+	})
+	return clonePage(p), err
 }
 
 // stateListArgs are the arguments of a Land's list for q at now.

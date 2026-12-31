@@ -131,6 +131,7 @@ func serve(environ []string, stderr io.Writer) int {
 		WithIndexKeeper(kept.Index).
 		WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).
 		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent).WithKeptRetry(kept.Tick, kept.RetryMax)
+	st.HoldForStart(features.Languages)
 	go st.KeepRegister(ctx)
 	go st.KeepProvenance(ctx)
 	// The versions are read in the background, so no request waits on

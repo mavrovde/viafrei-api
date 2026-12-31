@@ -1221,3 +1221,15 @@ func JSONOf(v any) string {
 	}
 	return string(b)
 }
+
+// RowTableNames are the tables of the kinds of rows (rowTables).
+func RowTableNames() []string {
+	out := make([]string, len(rowTables))
+	for i, t := range rowTables {
+		out[i] = t.name
+	}
+	return out
+}
+
+// RowKindsSQL is the statement of the kinds of rows.
+func RowKindsSQL() string { return rowKindsRead.SQL }

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -318,8 +319,8 @@ func (s *Store) National(ctx context.Context, domain string, families []string, 
 	if r, ok := s.keptNational(ctx, domain, families, fuelWindow, read); ok {
 		return r, nil
 	}
-	rows, err := read(ctx, now)
-	return national.Read{Rows: rows}, err
+	rows, err := liveOnce(ctx, s, "national", []any{domain, int(fuelWindow.Seconds()), familiesKey(families)}, func(ctx context.Context) ([]national.Row, error) { return read(ctx, now) })
+	return national.Read{Rows: slices.Clone(rows)}, err
 }
 
 // nationalAt reads one domain's rows (its statement sql) at now.

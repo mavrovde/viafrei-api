@@ -25,9 +25,13 @@ const (
 
 // storeWith opens a store over the database the reader url names, under
 // the settings env adds.
+// gatherNone has a store follow each change of the register at once: a test
+// makes several in a row.
+const gatherNone = "VFAPI_DB_REGISTER_GATHER=0s"
+
 func storeWith(t *testing.T, url string, env ...string) *store.Store {
 	t.Helper()
-	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + url}, env...), RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + url, gatherNone}, env...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -183,7 +183,7 @@ jobs:
         run: |
           web=$(gh api repos/mavrovde/viafrei-web/releases/latest --jq .tag_name)
           go run ./internal/release/inventory age -dir test/inventory -web "${web#v}"
-      - name: CI passed on the tagged commit, and no night is red (REL-015)
+      - name: CI passed on the tagged commit, and no night has an open fault (REL-015)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

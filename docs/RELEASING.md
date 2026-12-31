@@ -46,20 +46,20 @@ merge release pull requests.
    tested the code. Anything else in the pull request, and any answer that cannot
    be read, runs the whole CI. `CI passed` holds in both cases.
 3. A maintainer reviews the release pull request (checklist below) and merges it
-   once `CI passed` is green and no night is red.
+   once `CI passed` is green and no night has an open fault.
 4. The `release` job (release-please) writes a **draft** release, which
    creates no tag. The `tag` job runs `scripts/ci-gate.sh` on the release
    commit: `CI passed`, the last job of `ci.yml`, must
    have **completed with success** for that commit's tree. It needs every
    other job of its workflow and fails when one failed, was cancelled or was
    skipped without the proof above; a missing, queued, running or failed check is
-   a refusal (REL-015). Then `scripts/night.sh clear` asks for the nights: the
-   newest run on `main` of every night workflow must be green and younger than 48
-   hours ([what runs at night](nights.md)). A green night speaks for the commit it
+   a refusal (REL-015). Then `scripts/night.sh clear` asks for the nights,
+   the insurance of a release: only a fault one of them found stops it, until the
+   repair is on `main` and the red parts were repeated there. A night that never
+   ran, was cut or is older than 48 hours is a notice
+   ([what runs at night](nights.md)). A green night speaks for the commit it
    ran on: a release may hold changes merged since, which no night has seen yet;
-   the next one judges them. A red night stops every release, one
-   that repairs it too, until the repair is on `main` and the red parts were
-   repeated there. Only a check run that GitHub Actions created inside a run of
+   the next one judges them. Only a check run that GitHub Actions created inside a run of
    that workflow counts, in the pull-request run whose head has the very tree
    of the commit or in the `main.yml` run of the commit itself: any
    app or workflow holding `checks: write` can create a check run of any name,
@@ -127,10 +127,10 @@ merge release pull requests.
    its links, diagrams and accessibility (`Documentation portal` job,
    [accessibility](accessibility.md)).
 
-### When CI failed on the release commit, or a night is red
+### When CI failed on the release commit, or a night found a fault
 
 The `tag` job refuses and nothing is tagged or published. What was at fault
-decides. If a night is red and only a test or the machine was at fault, repair the
+decides. If a night found it and only a test was at fault, repair the
 test on `main`, repeat the red parts there
 (`gh workflow run <workflow> --ref main -f repeat=<run id>`), and once that is
 green re-run the failed jobs of the Release Please run as below, as long
@@ -154,7 +154,7 @@ looks for the tag of the version in the manifest: without it, it reads the
 whole history and proposes a wrong version. So a pull request also takes the
 release commit back (`CHANGELOG.md`, `version.txt`, the manifest), and the draft
 release is deleted by hand. The next proposal is the same version again, with
-the repair in it (2.36.0, December 2026). After a red night repeat its red parts
+the repair in it (2.36.0, December 2026). After a finding of a night repeat its red parts
 once the pull request is merged.
 
 ### When the release run was not started
@@ -237,7 +237,7 @@ viafrei-api meta-check -platform X.Y.Z -contract M.m   # 0 match, 1 mismatch (bo
 
 ## Checklist for the release pull request
 
-- [ ] `CI passed` is green on the release pull request, and no issue "The night is red" is open ([what runs at night](nights.md)).
+- [ ] `CI passed` is green on the release pull request, and no night has an open fault: an open issue "The night is red" says whether it found one ([what runs at night](nights.md)).
 - [ ] The Coverage gate job shows 100 % for every package, and every line of `test/coverage-exclusions.txt` carries its reason ([coverage](coverage.md)).
 - [ ] The `coverage` artifact of the CI run that tested the code (the job `change` names it) holds the requirement report and the draft test completion report, which the maintainers complete and attach to the release (TEST-002).
 - [ ] For a minor release (`X.Y.0`): the manual accessibility pass of the documentation portal is done on the portal built from the release commit, and its result is recorded in section 6 of the test completion report ([accessibility](accessibility.md#manual-pass-once-per-minor-release)). The automated check (`Documentation portal` job) is green on every release.

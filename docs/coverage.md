@@ -62,7 +62,7 @@ No pull request, release or tag runs mutation testing.
 
 Above 70 % a survivor is listed in the report and turns no run red.
 
-A red night opens an issue and stops every release until it is green
+A red night opens an issue, and a survivor stops every release until it is repaired
 ([what runs at night](nights.md)). Repair the tests on `main`, then
 `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`.
 

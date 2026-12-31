@@ -164,7 +164,7 @@ jobs:
           if [[ $COMPARE == true ]]; then args+=(-previous previous/load-report.json); fi
           go run ./internal/testkit/loadrun merge -profile nightly -report load-report.md "${args[@]}" shards/night-*/load-report.md
           echo "elsewhere=$(cat elsewhere.txt)" >> "$GITHUB_OUTPUT"
-      - name: Report in the job summary
+      - name: Prepare the job summary
         if: always() && hashFiles('load-report.md') != ''
         run: cat load-report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -217,7 +217,7 @@ jobs:
           mkdir -p before # no artifact when there is nothing to compare with
           before=$(find before -name load-report.json)
           LOADRUN_SCENARIOS="$MISSED" LOADRUN_PREVIOUS="$before" scripts/load-test.sh nightly load-judged.md
-      - name: Report in the job summary
+      - name: Prepare the job summary
         if: always() && hashFiles('load-judged.md') != ''
         run: cat load-judged.md >> "$GITHUB_STEP_SUMMARY"
 

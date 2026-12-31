@@ -8,9 +8,9 @@
 #       gh workflow run mutation-nightly.yml --ref main
 #   - a part that was cut by its time limit or lost its machine is repeated once
 #     by itself;
-#   - a red night opens one issue, or comments it while it is open, and stops
-#     every release until it is green. Repair it on main, then repeat its red
-#     parts there:
+#   - a red night opens one issue, or comments it while it is open, and what it
+#     found stops every release until it is repaired. Repair it on main, then
+#     repeat its red parts there:
 #       gh workflow run mutation-nightly.yml --ref main -f repeat=<id of the run>
 #   - the account's 20 jobs are shared by several repositories, whose nights
 #     follow one another in Berlin time (docs/nights.md); the four together hold

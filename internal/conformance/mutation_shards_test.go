@@ -149,6 +149,10 @@ func nightFindings(files map[string][]byte) []string {
 			}
 		}
 	}
+	// a scan that could not be made is no finding, and says so under the one name night.sh knows
+	if !strings.Contains(string(files["checks-nightly.yml"]), "        id: scan\n        run: scripts/night.sh try scripts/zap-scan.sh\n") || !strings.Contains(string(files["checks-nightly.yml"]), "      - name: The check could be made\n        env:\n          UNCHECKED: ${{ steps.scan.outputs.unchecked }}\n        run: test -z \"$UNCHECKED\"\n") {
+		out = append(out, "checks-nightly.yml: a scan that could not be made is lost or a finding")
+	}
 	for _, name := range append(slices.Collect(maps.Keys(nights)), "mutation.yml") {
 		out = append(out, unnamedCommands(name, files[name])...)
 	}
@@ -221,6 +225,8 @@ func TestEveryHeavyTestRunsOnceANight(t *testing.T) {
 		{"mutation-nightly.yml", "17 3 * 4-10 *", "0 3 * 4-10 *"},
 		{"fuzz-nightly.yml", "  schedule:\n    - cron: \"17 4 * 1-3,11,12 *\" # UTC, November to March\n", ""},
 		{"load-nightly.yml", "night.sh plan", "night.sh clear"},
+		{"checks-nightly.yml", "night.sh try ", ""},
+		{"checks-nightly.yml", "The check could be made", "The check"},
 		{"load-nightly.yml", "    needs: [question, load, gather, judged]\n", "    needs: [question, load, gather]\n"},
 		{"checks-nightly.yml", " zap=${{ needs.zap.result }}", ""},
 		{"checks-nightly.yml", "always() && github.ref", "success() && github.ref"},
@@ -231,7 +237,7 @@ func TestEveryHeavyTestRunsOnceANight(t *testing.T) {
 		{"fuzz-nightly.yml", "\njobs:\n", "\njobs:\n  extra:\n    runs-on: ubuntu-24.04\n"},
 		{"mutation-nightly.yml", "      actions: read # the earlier", "      actions: write # the earlier"},
 		{"mutation-nightly.yml", "\njobs:\n", "\njobs: [\n"},
-		{"checks-nightly.yml", "      - name: The scan\n        run:", "      - run:"},
+		{"checks-nightly.yml", "      - name: The scan\n        id: scan\n        run:", "      - run:"},
 		{"mutation.yml", "      - name: Mutation testing\n        env:", "      - env:"},
 		{"ci.yml", "make compose-ready ", "make compose-test "},
 		{"mutation.yml", "  workflow_call:\n", "  workflow_dispatch:\n  workflow_call:\n"},

@@ -616,8 +616,16 @@ func composedPart(ctx context.Context, r *runner, o *outcome) {
 	rs := r.drive(ctx, 2, r.p.fault, func(int) request { return q })
 	o.results = append(o.results, rs...)
 	want := map[string]string{"charging": "ok", "parking": "timeout"}
-	n := count(rs, func(x result) bool { return x.status == http.StatusOK && maps.Equal(parts(x.body), want) })
-	o.add("200 with the parking part timeout and the charging part ok (NFR-RES-003)", n == len(rs), "%d of %d", n, len(rs))
+	right := func(x result) bool { return x.status == http.StatusOK && maps.Equal(parts(x.body), want) }
+	n, others := 0, ""
+	for _, x := range rs {
+		if right(x) {
+			n++
+			continue
+		}
+		others += fmt.Sprintf("; %d after %s, parts %v", x.status, x.took.Round(time.Millisecond), parts(x.body))
+	}
+	o.add("200 with the parking part timeout and the charging part ok (NFR-RES-003)", n == len(rs), "%d of %d%s", n, len(rs), others)
 	err = release()
 	o.add("lock released", err == nil, "%v", err)
 	r.recovered(ctx, o, r.overview())

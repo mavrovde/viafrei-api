@@ -90,13 +90,13 @@ func TestTheNearListsAndTheRulingsCanBeOff(t *testing.T) {
 }
 
 // The kept rulings are used only while the newest versions read found the
-// rows they were decided from, and began at most db.rulings_stale_for ago,
+// rows they were decided from, and began at most db.register_stale_for ago,
 // whether or not its fingerprints were read; an older read that ends late
 // does not take its place.
 func TestTheKeptRulingsNeedAConfirmedRegister(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	start := now
-	s := (&Store{nowFn: func() time.Time { return now }, refs: references{rulingsFor: 5 * time.Second}}).
+	s := (&Store{nowFn: func() time.Time { return now }, reg: registerSnapshot{staleFor: 5 * time.Second}}).
 		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithFamilyRulings(true)
 	kept := func(probe string) {
 		s.rulingsKept.entries["public"] = &keptEntry[keptValue[keptRulings]]{key: "public", asked: now, at: now, has: true,

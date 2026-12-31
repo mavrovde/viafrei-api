@@ -103,11 +103,11 @@ func (s *Store) WithFamilyRulings(on bool) *Store {
 // rulings is rulingsSetting's value for a read of ctx: the kept rulings of
 // its audience while the rows they were decided from are the ones the newest
 // versions read found, by their probe, and that read began at most
-// db.rulings_stale_for ago. The probe moves with every row and view the
+// db.register_stale_for ago. The probe moves with every row and view the
 // rules are read from (registerProbe), and is noted before anything else of
 // the versions read can fail, so a rule that changed is asked of the database
 // from the next versions read on (cache.versions_ttl), and while those reads
-// fail after db.rulings_stale_for at the latest. An answer is tagged with
+// fail after db.register_stale_for at the latest. An answer is tagged with
 // versions no newer than that probe. Without such rulings nothing is decided
 // here and the keeper decides them at once; no read waits for it.
 func (s *Store) rulings(ctx context.Context) string {
@@ -121,7 +121,7 @@ func (s *Store) rulings(ctx context.Context) string {
 // rows the newest versions read found, and the probe of these rows, empty when
 // it is not known (references.confirmed).
 func (s *Store) decided(ctx context.Context) (held keptRulings, probe string, ok bool) {
-	probe = s.refs.confirmed(s.nowFn(), s.refs.rulingsFor)
+	probe = s.refs.confirmed(s.nowFn(), s.reg.staleFor)
 	if s.rulingsKept == nil || probe == "" {
 		return keptRulings{}, probe, false
 	}

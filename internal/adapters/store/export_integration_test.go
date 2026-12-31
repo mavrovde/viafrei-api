@@ -163,7 +163,9 @@ func RenewProvenance(ctx context.Context, s *Store) error { return s.renewProven
 
 // RefreshRegister is one background read of the register, as KeepRegister
 // runs it.
-func RefreshRegister(ctx context.Context, s *Store) error { return s.refreshRegister(ctx) }
+func RefreshRegister(ctx context.Context, s *Store) error {
+	return errors.Join(s.refreshRegister(ctx), s.refreshRowKinds(ctx))
+}
 
 // PunctualityOfArea is the punctuality of the Land of the area $1 alone.
 func PunctualityOfArea() string { return punctualityOfArea }

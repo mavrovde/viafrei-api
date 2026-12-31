@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -178,6 +179,11 @@ func (s *Store) KeepRegister(ctx context.Context) {
 	if s.reg.ttl <= 0 {
 		return
 	}
+	var kinds sync.WaitGroup
+	kinds.Go(func() {
+		keepEvery(ctx, s.reg.ttl, s.refreshRowKinds, s.log, "store: which kinds of rows each source has was not read; the last read is kept")
+	})
+	defer kinds.Wait()
 	s.reg.keep(ctx, s.refreshRegister, s.log, "store: the background register read failed; the snapshot answers until it is db.register_stale_for old")
 }
 
@@ -192,9 +198,6 @@ func (s *Store) KeepRegister(ctx context.Context) {
 func (s *Store) refreshRegister(ctx context.Context) error {
 	err := s.reg.refresh(onStatus(ctx), s.nowFn, s.readRegister)
 	s.regFailed.Store(err != nil)
-	if err == nil {
-		s.sayDifferences(onStatus(ctx))
-	}
 	return err
 }
 
@@ -236,11 +239,24 @@ func (s *Store) HoldForStart(langs []string) {
 }
 
 // SharedReads reports the bound of a read all requests share
-// (db.snapshot_timeout), the least time between two reads of rows that keep
-// changing (db.register_gather) and how old the versions read may be for the
-// kept rulings to stand (db.rulings_stale_for).
-func (s *Store) SharedReads() (limit, gather, rulings time.Duration) {
-	return s.reg.limit, s.refs.gather, s.refs.rulingsFor
+// (db.snapshot_timeout) and the least time between two reads of the kinds of
+// rows while the register keeps changing (db.register_gather).
+func (s *Store) SharedReads() (limit, gather time.Duration) { return s.reg.limit, s.refs.gather }
+
+// registerSince waits until the register was read at or after at: the read in
+// progress may have begun before, the one after it did not.
+func (s *Store) registerSince(ctx context.Context, at time.Time) error {
+	for {
+		s.reg.mu.Lock()
+		since := s.reg.items != nil && !s.reg.at.Before(at)
+		s.reg.mu.Unlock()
+		if since {
+			return nil
+		}
+		if _, err := s.reg.renew(onStatus(ctx), s.nowFn, s.readRegister); err != nil {
+			return err
+		}
+	}
 }
 
 // hasItems reports whether a read is kept, however old.
@@ -504,15 +520,22 @@ type registerKept struct {
 	unstated []string
 	// said is when the sources' differences were last read (sayDifferences).
 	said time.Time
+	// kinds are the kinds of rows of each family (readRowKinds), nil before
+	// their first read, kindsAt when they were read and kindsProbe the probe
+	// that called for it.
+	kinds      map[string][]string
+	kindsProbe string
+	kindsAt    time.Time
 }
 
-// readRegister reads the register, about 40 to 70 ms on prod (2026-11-25),
-// once a second (db.register_snapshot_ttl) in the background: the probe of
-// the rows it is read from (docs/perf/sql-plans.md) decides first, and while it stays
-// and the last read is younger than db.reference_versions_ttl the last read
-// is the answer, as a read would return the same rows; one that moved is
-// followed at once, and the changes after it are gathered (stillRead). It runs on the pool
-// ctx names: the keeper's on the status connection (refreshRegister).
+// readRegister reads the terms of every source and how it is answered, once a
+// second (db.register_snapshot_ttl) in the background: the probe of the rows
+// they are read from (docs/perf/sql-plans.md) decides first. While it stays and
+// the last read is younger than db.reference_versions_ttl the last read is the
+// answer; one that moved is followed at once, whatever moves it and however
+// often, for every hold is among them. The kinds of rows each source has cost
+// more than all of it and hold nothing back: refreshRowKinds reads them, but
+// for the first read and where no keeper does (db.register_snapshot_ttl 0).
 func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]access.Terms, error) {
 		var probe string
@@ -522,23 +545,23 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 		at := s.nowFn()
 		k := &s.regKept
 		k.mu.Lock()
-		if k.items != nil && s.refs.stillRead(k.probe == probe, at.Sub(k.at)) {
+		if k.items != nil && k.probe == probe && at.Sub(k.at) < s.refs.ttl {
 			items := slices.Clone(k.items)
 			k.mu.Unlock()
 			return items, nil
 		}
-		changed, before := k.probe != probe, k.unstated
+		changed, before, kinds := k.probe != probe, k.unstated, k.kinds != nil && s.reg.ttl > 0
 		k.mu.Unlock()
 		items, unstated, err := s.readRegisterRows(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		if err := s.readRowKinds(ctx, tx, items); err != nil {
-			return nil, err
+		if !kinds {
+			if err := s.readRowKinds(ctx, tx, probe, at); err != nil {
+				return nil, err
+			}
 		}
-		if err := s.readUnlisted(ctx, tx); err != nil {
-			return nil, err
-		}
+		s.regKept.putKinds(items)
 		if err := s.readAnswers(ctx, tx, items, changed); err != nil {
 			return nil, err
 		}
@@ -551,6 +574,43 @@ func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 		k.mu.Unlock()
 		return items, nil
 	})
+}
+
+// putKinds puts the kinds of rows last read into items.
+func (k *registerKept) putKinds(items []access.Terms) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for i := range items {
+		items[i].Rows = slices.Clone(k.kinds[items[i].Family])
+	}
+}
+
+// refreshRowKinds is the keeper's read of the kinds of rows, apart from the
+// one the answers wait for: when the register moved, but no more than once in
+// db.register_gather while it keeps moving, and every db.reference_versions_ttl.
+// Kinds that changed have the register read again at the keeper's next step.
+// Then what only the log is told is read (sayDifferences).
+func (s *Store) refreshRowKinds(ctx context.Context) error {
+	k, at := &s.regKept, s.nowFn()
+	k.mu.Lock()
+	probe, before := k.probe, k.kinds
+	due := before != nil && !s.refs.stillRead(k.kindsProbe == probe, at.Sub(k.kindsAt))
+	k.mu.Unlock()
+	if due {
+		ctx, cancel := context.WithTimeout(ctx, max(s.reg.limit, time.Second))
+		defer cancel()
+		if err := s.Read(onStatus(ctx), func(ctx context.Context, tx pgx.Tx) error { return s.readRowKinds(ctx, tx, probe, at) }); err != nil {
+			s.rowsUnread.Store(true)
+			return err
+		}
+		k.mu.Lock()
+		if !maps.EqualFunc(before, k.kinds, slices.Equal) {
+			k.at = time.Time{}
+		}
+		k.mu.Unlock()
+	}
+	s.sayDifferences(onStatus(ctx))
+	return nil
 }
 
 // sayUnstated counts, once for each version of the register, the families
@@ -606,9 +666,8 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 
 // sayDifferences logs the sources whose facts and register row state different
 // terms (registerDiffers), at most once in db.reference_versions_ttl after the
-// register was read anew. It answers nobody: the keeper makes it after the
-// read the answers wait for, whose rows a loader changes hundreds of times in a
-// row. One that fails is logged and made again after the next new read.
+// register was read anew: no answer waits for it. One that fails is logged and
+// made again after the next new read.
 func (s *Store) sayDifferences(ctx context.Context) {
 	k, now := &s.regKept, s.nowFn()
 	k.mu.Lock()

@@ -102,12 +102,12 @@ type provenanceSnapshots struct {
 }
 
 // keptOf is the last read of lang while it still answers at at under probe
-// (references.stillRead).
-func (p *provenanceSnapshots) keptOf(lang, probe string, at time.Time, stillRead func(same bool, age time.Duration) bool) ([]staticFamily, bool) {
+// and no older than ttl.
+func (p *provenanceSnapshots) keptOf(lang, probe string, at time.Time, ttl time.Duration) ([]staticFamily, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	k, ok := p.kept[lang]
-	if !ok || !stillRead(k.probe == probe, at.Sub(k.at)) {
+	if !ok || k.probe != probe || at.Sub(k.at) >= ttl {
 		return nil, false
 	}
 	return slices.Clone(k.items), true
@@ -331,7 +331,7 @@ func (s *Store) readProvenanceStatic(ctx context.Context, lang string, shared *s
 			shared.set(probe)
 		}
 		at := s.nowFn()
-		if items, ok := s.provSnap.keptOf(lang, probe, at, s.refs.stillRead); ok {
+		if items, ok := s.provSnap.keptOf(lang, probe, at, s.refs.ttl); ok {
 			return items, nil
 		}
 		items, err := readProvenanceStaticRows(ctx, tx, lang)

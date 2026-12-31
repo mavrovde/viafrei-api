@@ -11,17 +11,16 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// While a loader writes one source after another, the register is read once a
-// gather time and not at each write. A source held back among them gives no
-// row from the next versions read on, for the statements then ask the rules
-// themselves; the register, and with it the gate, knows within the gather time.
+// While a loader writes one source after another, a source held back among them
+// is known to the register, and with it to the gate, and to the answers' versions
+// from their next read on, as when nobody writes. Only the kinds of rows are
+// read together, once in db.register_gather, which is its default here.
 func TestAHoldArrivesAmongManyChanges(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	_, cp := private(t, append(append([]string{}, aroundSeed...), contextNearSeed...)...)
 	write := owned(t, cp)
 	write(t, factsOf("ctx_near", "{topic}", `"roads"`)...)
-	const gather = 2 * time.Second
-	st := storeWith(t, cp.ReaderURL, "VFAPI_DB_REGISTER_GATHER="+gather.String(), "VFAPI_DB_REGISTER_SNAPSHOT_TTL=50ms").
+	st := storeWith(t, cp.ReaderURL, "VFAPI_DB_REGISTER_GATHER=10s", "VFAPI_DB_REGISTER_SNAPSHOT_TTL=50ms").
 		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithFamilyRulings(true)
 	// The parity check is left out: the frozen views know no hold.
 	ctx := t.Context()
@@ -57,29 +56,28 @@ func TestAHoldArrivesAmongManyChanges(t *testing.T) {
 	if rows() == 0 || held() {
 		t.Fatal("the source is held from the start")
 	}
-	count := newStatementCounter(t, lapped(t), cp, "api_register", "api_register_probe")
+	count := newStatementCounter(t, lapped(t), cp, "api_register", "api_register_probe", "api_register_rows")
 	start, begun := count.read(), time.Now()
 	for range 5 {
 		write(t, factsOf("ctx_near", "{topic}", `"roads"`)...)
 		time.Sleep(60 * time.Millisecond)
 	}
 	write(t, factsOf("ctx_near", "{display,hold_reason}", `"some_reason"`)...)
-	versions()
+	told := time.Now()
+	if after := versions(); after == before {
+		t.Error("the answers' versions do not know the hold")
+	}
 	if n := rows(); n != 0 {
 		t.Errorf("%d rows of a source held back", n)
 	}
 	for !held() {
-		if time.Since(begun) > 2*gather {
+		if time.Since(told) > 3*time.Second {
 			t.Fatal("the register does not know the hold")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	took := time.Since(begun)
 	runs := since(start, count.read())
-	if runs["api_register"].calls > 2 || runs["api_register_probe"].calls < 5 {
-		t.Errorf("%d reads of the register in %s, %d probes", runs["api_register"].calls, took, runs["api_register_probe"].calls)
-	}
-	if after := versions(); after == before {
-		t.Error("the answers' versions do not know the hold")
+	if runs["api_register_rows"].calls > 1 || runs["api_register"].calls < 1 || time.Since(begun) > 10*time.Second {
+		t.Errorf("%d reads of the kinds of rows, %d of the terms in %s", runs["api_register_rows"].calls, runs["api_register"].calls, time.Since(begun))
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -99,13 +100,15 @@ var rowKindsRead = named("api_register_rows", func() string {
 	return rowKindsSQL(strings.Join(arms, "\n  union all "))
 }())
 
-// readRowKinds puts the kinds of rows each family has into items. A table
+// readRowKinds reads the kinds of rows each family has, for the register of
+// probe, and keeps them (registerKept), with the sources that have rows and
+// are not listed (readUnlisted). A table
 // that cannot be read costs its own kinds and nothing else: the tables are
 // then read one by one, and the families that had rows in the unread one at
 // the last read keep them; at the first read they have none, so an answer
 // read by them leaves the source out. It is logged, and the register is not
 // refreshed (RegisterRefreshed). Only a read cut by its deadline fails.
-func (s *Store) readRowKinds(ctx context.Context, tx pgx.Tx, items []access.Terms) error {
+func (s *Store) readRowKinds(ctx context.Context, tx pgx.Tx, probe string, at time.Time) error {
 	kinds := map[string][]string{}
 	unread := false
 	if err := addRowKinds(ctx, tx, rowKindsRead, kinds); err != nil {
@@ -113,7 +116,7 @@ func (s *Store) readRowKinds(ctx context.Context, tx pgx.Tx, items []access.Term
 			return err
 		}
 		s.regKept.mu.Lock()
-		before := s.regKept.items
+		before := s.regKept.kinds
 		s.regKept.mu.Unlock()
 		for _, t := range rowTables {
 			err := addRowKinds(ctx, tx, t.alone, kinds)
@@ -126,21 +129,27 @@ func (s *Store) readRowKinds(ctx context.Context, tx pgx.Tx, items []access.Term
 			unread = true
 			s.log.Error("store: a table that says which sources an answer reads could not be read; the sources known to have rows in it are kept, a new one is not found",
 				slog.String("table", t.name), slog.String("error", err.Error()))
-			for _, f := range before {
-				for _, k := range f.Rows {
+			for f, rows := range before {
+				for _, k := range rows {
 					if slices.Contains(t.kinds, k) {
-						kinds[f.Family] = append(kinds[f.Family], k)
+						kinds[f] = append(kinds[f], k)
 					}
 				}
 			}
 		}
 	}
-	for i := range items {
-		rows := kinds[items[i].Family]
+	for f, rows := range kinds {
 		slices.Sort(rows)
-		items[i].Rows = slices.Compact(rows)
+		kinds[f] = slices.Compact(rows)
+	}
+	if err := s.readUnlisted(ctx, tx); err != nil {
+		return err
 	}
 	s.rowsUnread.Store(unread)
+	k := &s.regKept
+	k.mu.Lock()
+	k.kinds, k.kindsProbe, k.kindsAt = kinds, probe, at
+	k.mu.Unlock()
 	return nil
 }
 

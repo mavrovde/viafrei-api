@@ -25,7 +25,7 @@ import (
 func placeStore(now *time.Time, maxEntries int, maxBytes int64) (*Store, *bytes.Buffer) {
 	buf := &bytes.Buffer{}
 	s := &Store{nowFn: func() time.Time { return *now }, log: slog.New(slog.NewTextHandler(buf, nil)), freshHeld: newFreshHeld(time.Minute)}
-	s.refs.rulingsFor = 24 * time.Hour
+	s.reg.staleFor = 24 * time.Hour
 	s.refs.see("probe", *now, *now)
 	s.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithPlaceReads(maxEntries, maxBytes, time.Hour)
 	return s, buf

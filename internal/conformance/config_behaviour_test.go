@@ -131,7 +131,7 @@ func behaviours() map[string]behaviour {
 		// The keepers' own connections bound the keepers' slots (#338).
 		"db.keeper_pool_max": {"1", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
 		// The status reads' own connections (#339): the pool the store opens.
-		"db.status_pool_max": {"2", func(t *testing.T, c *config.Config) string {
+		"db.status_pool_max": {"1", func(t *testing.T, c *config.Config) string {
 			st, err := store.Open(context.Background(), c)
 			if err != nil {
 				t.Fatal(err)
@@ -171,16 +171,12 @@ func behaviours() map[string]behaviour {
 			return staleFor.String()
 		}},
 		"db.snapshot_timeout": {"9s", func(t *testing.T, c *config.Config) string {
-			limit, _, _ := store.New(nil, c).SharedReads()
+			limit, _ := store.New(nil, c).SharedReads()
 			return limit.String()
 		}},
 		"db.register_gather": {"20s", func(t *testing.T, c *config.Config) string {
-			_, gather, _ := store.New(nil, c).SharedReads()
+			_, gather := store.New(nil, c).SharedReads()
 			return gather.String()
-		}},
-		"db.rulings_stale_for": {"7s", func(t *testing.T, c *config.Config) string {
-			_, _, rulings := store.New(nil, c).SharedReads()
-			return rulings.String()
 		}},
 		"db.provenance_snapshot_ttl": {"4s", func(t *testing.T, c *config.Config) string {
 			ttl, _ := store.New(nil, c).ProvenanceSnapshot()
@@ -835,6 +831,9 @@ func TestEveryKeyChangesBehaviour(t *testing.T) {
 			}
 			if f.Key == "tiers.critical.per_key_inflight" { // a full service key leaves the general share (#168)
 				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=1")
+			}
+			if f.Key == "db.pool_max" { // two pods of one more need a higher limit
+				env = append(env, "VFAPI_DB_READER_CONNECTION_LIMIT=18")
 			}
 			if f.Key == "db.rare_pool_max" { // a key's share fits the permits left
 				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=2")

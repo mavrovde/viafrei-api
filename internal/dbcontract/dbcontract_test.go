@@ -30,7 +30,7 @@ func TestRoleLimitCoversPoolMax(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.DB.ReaderConnectionLimit != 16 || c.DB.KeeperPoolMax != 2 || c.DB.StatusPoolMax != 1 || 2*(c.DB.PoolMax+c.DB.KeeperPoolMax+c.DB.StatusPoolMax) > c.DB.ReaderConnectionLimit {
+	if c.DB.ReaderConnectionLimit != 16 || c.DB.KeeperPoolMax != 2 || c.DB.StatusPoolMax != 2 || 2*(c.DB.PoolMax+c.DB.KeeperPoolMax+c.DB.StatusPoolMax) > c.DB.ReaderConnectionLimit {
 		t.Errorf("defaults: db.pool_max %d, db.keeper_pool_max %d, db.status_pool_max %d, db.reader_connection_limit %d", c.DB.PoolMax, c.DB.KeeperPoolMax, c.DB.StatusPoolMax, c.DB.ReaderConnectionLimit)
 	}
 	// pool, keepers, status, limit: production's 16, 2 and 1 fit in its 38.

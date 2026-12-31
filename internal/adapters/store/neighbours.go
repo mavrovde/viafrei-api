@@ -71,7 +71,7 @@ order by g.admin_code, n.metres, n.road_number`, "text[]", "int4", "int4", "floa
 // The read is held (askHeld), as of its read with along (provenance.NoteHeldRead):
 // the lamps rest on every road source, one of which moves every few seconds,
 // and the pages of all that stands in a town ask for the same towns. The towns
-// around a position are not held: it may be a person's.
+// around a bare position are not held: no other page asks by the same one.
 func (s *Store) PlaceNeighbours(ctx context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, now time.Time) (roads.NeighboursRead, error) {
 	if at.ID == "" {
 		return s.placeNeighbours(ctx, at, q, along, fams, now)

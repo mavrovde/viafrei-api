@@ -254,12 +254,9 @@ const familyVersion = `coalesce(f.freshness_version || '@' || coalesce(extract(e
 // (referenceVersions): the probe it was read under and when it was read.
 type references struct {
 	ttl time.Duration
-	// gather is the least time between two reads of rows whose probe moves
-	// (db.register_gather, stillRead).
+	// gather is the least time between two reads of the kinds of rows while
+	// the register's probe moves (db.register_gather, stillRead).
 	gather time.Duration
-	// rulingsFor is how old the newest versions read may be for the kept
-	// rulings to stand (db.rulings_stale_for).
-	rulingsFor time.Duration
 
 	mu       sync.Mutex
 	read     bool
@@ -278,12 +275,11 @@ type references struct {
 	seenAt, seenBy time.Time
 }
 
-// stillRead reports whether the last read of the rows a probe stands for, made
-// age ago, still answers. While the probe is the same it does for ttl. One
-// that moved is followed at once when the last read is gather old, else when
-// it is: a loader that writes hundreds of sources one by one moves the probe
-// at each, and every move read all of them again. So a change alone arrives
-// with the next probe, and one among many within gather.
+// stillRead reports whether the last read of the kinds of rows, made age ago,
+// still answers. While the register's probe is the same it does for ttl. After
+// one that moved they are read at once when the last read is gather old, else
+// when it is: a loader that writes hundreds of sources one by one moves the
+// probe at each. What may hold a source back is never gathered.
 func (r *references) stillRead(same bool, age time.Duration) bool {
 	return age < r.ttl && (same || age < r.gather)
 }
@@ -336,11 +332,30 @@ func (s *Store) ReferenceVersions() time.Duration { return s.refs.ttl }
 // rules' reference fingerprints, in one snapshot. The family rows are read
 // every time, from the feed status, a small table; the fingerprints, an
 // aggregate over every register row, are read again in the same snapshot
-// only when the probe of the rows they are read from moved (stillRead) or the last read
+// only when the probe of the rows they are read from moved or the last read
 // is db.reference_versions_ttl old, and are the last read's otherwise
 // (Performance-and-Caching). It runs on the status reads' own connections
 // (onStatus, db.status_pool_max).
+//
+// Versions with another register fingerprint are answered only once the
+// register was read after them (registerSince): an answer decided by the terms
+// of before and tagged with them would be taken for current.
 func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, error) {
+	vs, err := s.readFreshnessVersions(ctx)
+	if err != nil || s.reg.ttl <= 0 {
+		return vs, err
+	}
+	if of := s.gatedBy.Load(); of != nil && *of == vs.Register {
+		return vs, nil
+	}
+	if err := s.registerSince(ctx, s.nowFn()); err != nil {
+		return provenance.Versions{}, err
+	}
+	s.gatedBy.Store(&vs.Register)
+	return vs, nil
+}
+
+func (s *Store) readFreshnessVersions(ctx context.Context) (provenance.Versions, error) {
 	// Before any wait for a connection or a slot: the read is never taken for
 	// newer than its snapshot.
 	began := s.nowFn()
@@ -375,7 +390,7 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 		s.freshHeld.noteVersions(out, at)
 		r := &s.refs
 		r.mu.Lock()
-		kept := r.read && r.stillRead(r.probe == probe, at.Sub(r.at))
+		kept := r.read && r.probe == probe && at.Sub(r.at) < r.ttl
 		out.Register, out.LampReference, out.RulesReference = r.register, r.lamp, r.rules
 		r.mu.Unlock()
 		if kept {

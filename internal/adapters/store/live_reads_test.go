@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
@@ -135,5 +136,21 @@ func TestTheAgeOfASharedReadIsNotedForAll(t *testing.T) {
 		if want := at.Add(time.Second); !held[i].Equal(want) {
 			t.Errorf("request %d: a held read of %v, want %v", i, held[i], want)
 		}
+	}
+}
+
+// Others wait for a shared read, so it is not admitted behind every other when
+// a late card began it.
+func TestASharedReadIsAdmittedAsARequestsOwn(t *testing.T) {
+	s := &Store{nowFn: time.Now, request: time.Second}
+	late := admission.Below(admission.WithCaller(t.Context(), admission.Caller{Tier: admission.Critical, Key: "k"}), admission.Standard, 1)
+	if admission.MostOf(late) != 1 {
+		t.Fatal("the card is not late")
+	}
+	if _, err := liveOnce(late, s, "a", 1, func(ctx context.Context) (int, error) { return admission.MostOf(ctx), nil }); err != nil {
+		t.Fatal(err)
+	}
+	if most, _ := liveOnce(late, s, "a", 1, func(ctx context.Context) (int, error) { return admission.MostOf(ctx), nil }); most != 0 {
+		t.Errorf("the shared read is held to %d permits below the others", most)
 	}
 }

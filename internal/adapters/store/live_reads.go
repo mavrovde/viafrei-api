@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
@@ -71,7 +72,9 @@ func liveOnce[T any](ctx context.Context, s *Store, name string, asked any, read
 	key := fmt.Sprintf("%s|%s|%t|%x|%s", name, access.AudienceOf(ctx), kept, reflect.ValueOf(vs.Families).Pointer(), in)
 	r := s.live.enter(key, s.request)
 	defer s.live.leave(key, r)
-	got, err := r.renew(ctx, s.nowFn, func(ctx context.Context) ([]any, error) {
+	// Others wait for it: it is admitted as the request's own, though a late
+	// card began it (admission.Own).
+	got, err := r.renew(admission.Own(ctx), s.nowFn, func(ctx context.Context) ([]any, error) {
 		if kept {
 			ctx = provenance.WithKept(ctx)
 		}

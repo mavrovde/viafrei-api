@@ -75,8 +75,8 @@ func TestTheStorageBoundIsEveryPoolOfTheInstance(t *testing.T) {
 		t.Fatalf("bound without the own pools %d, want 4", got)
 	}
 	// The runner's defaults are the instance's declared ones.
-	if p, k, s, none := declared("db.pool_max"), declared("db.keeper_pool_max"), declared("db.status_pool_max"), declared("db.nonesuch"); p != 4 || k != 2 || s != 1 || none != 0 {
-		t.Fatalf("declared %d %d %d %d, want 4 2 1 0", p, k, s, none)
+	if p, k, s, none := declared("db.pool_max"), declared("db.keeper_pool_max"), declared("db.status_pool_max"), declared("db.nonesuch"); p != 4 || k != 2 || s != 2 || none != 0 {
+		t.Fatalf("declared %d %d %d %d, want 4 2 2 0", p, k, s, none)
 	}
 	w := newWorld(t, healthyAPI, healthyDocker)
 	w.r.connMax = storageConnections(4, 2, 1)

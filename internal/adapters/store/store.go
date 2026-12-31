@@ -214,7 +214,13 @@ type Store struct {
 	answersMin  int
 	regKept     registerKept
 	live        liveReads
-	cells       officialCells
+	// gatedBy is the register fingerprint the register was last read for
+	// (FreshnessVersions).
+	gatedBy atomic.Pointer[string]
+	// life ends at Close, and every read with it (transact).
+	life    context.Context
+	endLife context.CancelFunc
+	cells   officialCells
 	// jamHist keeps the oldest hour of the jam history (db.jam_history_ttl).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).
@@ -436,7 +442,9 @@ func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
 
 // New wraps an existing pool.
 func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
+	life, end := context.WithCancel(context.Background())
 	s := &Store{
+		life: life, endLife: end,
 		pool:              pool,
 		request:           cfg.Deadline.Request,
 		rareQueue:         cfg.DB.RareQueueLen,
@@ -459,7 +467,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		codes:       snapshot[codePointSet]{limit: cfg.DB.SnapshotTimeout, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		holders:     feedingSnapshot{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		covers:      snapshot[coveredCell]{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
-		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL, gather: cfg.DB.RegisterGather, rulingsFor: cfg.DB.RulingsStaleFor},
+		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL, gather: cfg.DB.RegisterGather},
 		provSnap:    provenanceSnapshots{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
 		freshHeld:   newFreshHeld(cfg.DB.ProvenanceStatusTTL),
 		plans:       newPlanHistory(cfg.DB.PlanHistoryCheck),
@@ -516,6 +524,9 @@ func (s *Store) Reach() Reach { return s.reach }
 
 // Close closes the pools.
 func (s *Store) Close() {
+	if s.endLife != nil {
+		s.endLife()
+	}
 	s.pool.Close()
 	if s.keeperPool != nil {
 		s.keeperPool.Close()
@@ -1129,8 +1140,20 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	if !ok {
 		return v, refused, ErrDeadlineExhausted
 	}
-	conn, err := s.poolOf(ctx).Acquire(ctx)
+	if s.life != nil {
+		// A read nobody's request bounds (snapshot.join) ends with the store.
+		var end context.CancelFunc
+		ctx, end = context.WithCancel(ctx)
+		defer end()
+		defer context.AfterFunc(s.life, end)()
+	}
+	pool := s.poolOf(ctx)
+	conn, err := pool.Acquire(ctx)
 	if err != nil {
+		// A wait behind the service's own status reads says nothing of storage.
+		if at := pool.Stat(); pool == s.statusPool && ctx.Err() != nil && at.AcquiredConns() >= at.MaxConns() {
+			return v, refused, classify(ctx, err)
+		}
 		return v, begun, classify(ctx, err)
 	}
 	// The transaction is begun with the read's first statement (readTx), and

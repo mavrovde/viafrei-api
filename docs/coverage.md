@@ -54,7 +54,7 @@ and a mutant the tests do not kill is reported.
 
 | Run | When | Mutants scored | Fails |
 |---|---|---|---|
-| full | once a night on `main` (`mutation-nightly.yml`), unless a run on the same commit passed already; or by hand | every in-scope mutant | below 70 %, or a stale equivalent entry |
+| full | once a night on `main` (`mutation-nightly.yml`), unless a run on the same commit passed already; or by hand | every in-scope mutant | below 70 %, over all of them or over the packages that changed since the last night that passed; or a stale equivalent entry |
 | repeat of a red night | by hand after the repair, or once by itself when a shard was cut ([nights](nights.md)) | every mutant of the packages that changed since the red night, of those whose code or tests depend on one that did, and of those with a unit that left no report (`scripts/mutation.sh select`); the reports of the others are kept and judged with them. A changed `go.mod`, scope, cost table or mutation tool makes it a full run | as the full run |
 | changed code | by hand only: `scripts/mutation.sh pr origin/main report.md` | the changed code lines of in-scope files; a changed test file puts its whole package under test | below 80 %, or zero mutants for changed in-scope code |
 

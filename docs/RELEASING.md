@@ -129,10 +129,16 @@ merge release pull requests.
 
 ### When CI failed on the release commit, or a night is red
 
-The `tag` job refuses and nothing is tagged or published. If a night is red,
-repair it on `main`, repeat its red parts
+The `tag` job refuses and nothing is tagged or published. What was at fault
+decides. If a night is red and only a test or the machine was at fault, repair the
+test on `main`, repeat the red parts there
 (`gh workflow run <workflow> --ref main -f repeat=<run id>`), and once that is
-green re-run the failed jobs of the Release Please run as below. If CI failed and
+green re-run the failed jobs of the Release Please run as below, as long
+as only the test was repaired since: then the program of the release commit is the
+one the night passed. If the **program** was at fault
+(a crash, a wrong row, a scan's finding, a slower answer), do not re-run the job:
+it would tag the old commit, with the fault in it, behind a green gate. Take the
+release commit back, as below. If CI failed and
 the failure was
 not in the code (a flaky runner, a registry outage), re-run the failed jobs of
 the run that carries the check (`gh run rerun <run-id> --failed`): the CI run of
@@ -143,12 +149,13 @@ once it has succeeded, re-run the failed jobs of the Release Please run
 gate again; the `pull-request` and `approve` jobs, skipped after the failed
 `tag` job, run with it.
 
-If the code is at fault there, the version has no tag, and release-please
+If the code is at fault, there or in a night, the version has no tag, and release-please
 looks for the tag of the version in the manifest: without it, it reads the
 whole history and proposes a wrong version. So a pull request also takes the
 release commit back (`CHANGELOG.md`, `version.txt`, the manifest), and the draft
 release is deleted by hand. The next proposal is the same version again, with
-the repair in it (2.36.0, December 2026).
+the repair in it (2.36.0, December 2026). After a red night repeat its red parts
+once the pull request is merged.
 
 ### When the release run was not started
 

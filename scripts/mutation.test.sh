@@ -30,7 +30,21 @@ case "$*" in
     echo "example.org/m/${d#./}"
     if [[ $d == ./internal/domain/b ]]; then echo example.org/m/internal/domain/a; fi
     ;;
-  *" -shard 1/1") for p in a b c; do printf 'u_%s\tinternal/domain/%s\t-E\t/\n' "$p" "$p"; done ;;
+  *" -shard 1/1")
+    f=$(sed -nE 's/.* -only ([^ ]+) .*/\1/p' <<<"$*")
+    for p in a b c; do
+      if [[ -n $f ]] && ! grep -qxF "internal/domain/$p" "$f"; then continue; fi
+      printf 'u_%s\tinternal/domain/%s\t-E\t/\n' "$p" "$p"
+    done
+    ;;
+  *" -report "*)
+    # One line a gate: the units it is given. Red for a unit of RED, in any gate or (RED_ALONE) without the others.
+    units=$(grep -oE ' u_[a-c]=' <<<"$*" | tr -d ' =' | paste -s -d , -)
+    echo "$units" >>"$GATES"
+    f=$(sed -E 's/.* -report ([^ ]+) .*/\1/' <<<"$*")
+    echo "gate of $units" >"$f"
+    if [[ -n ${RED:-} && $units == *"$RED"* ]] || [[ -n ${RED_ALONE:-} && $units == "$RED_ALONE" ]]; then exit 1; fi
+    ;;
   *" -only "*)
     f=$(sed -E 's/.* -only ([^ ]+) .*/\1/' <<<"$*")
     wc -l <"$f" | tr -d ' '
@@ -152,5 +166,44 @@ echo 'var X = 1' >>internal/domain/a/a.go
 try "dependencies that cannot be listed, on an old bash" 1 ""
 unset STUB_DEPS_FAIL
 
+# gather holds what changed since SINCE to the minimum by itself. The stand-in gate counts its calls and is red for the
+# packages named in RED, with -only alone.
+judged() {
+  local want=$1 calls=$2; shift 2
+  : >"$tmp/gates"
+  code=0
+  PATH=$tmp/bin:$PATH GATES=$tmp/gates bash scripts/mutation.sh gather "$tmp/reports" "$tmp/report.md" "$@" >/dev/null 2>"$tmp/err" || code=$?
+  is "gather $*: exit" "$code" "$want"
+  is "gather $*: the packages judged" "$(paste -s -d ' ' "$tmp/gates")" "$calls"
+}
+mkdir -p "$tmp/reports/s1" "$tmp/reports/s2"
+rm -rf "$tmp/reports"; mkdir -p "$tmp/reports/s1" "$tmp/reports/s2"
+touch "$tmp/reports/s1/u_a.json" "$tmp/reports/s1/u_b.json" "$tmp/reports/s2/u_c.json"
+judged 0 "u_a,u_b,u_c"
+judged 0 "u_a,u_b,u_c" "$(g rev-parse HEAD)"
+echo 'var Y = 1' >>internal/domain/c/c.go
+g add -A; g commit -qm "c changes"
+judged 0 "u_a,u_b,u_c u_c" "$base"
+is "the report holds both" "$(grep -c '^gate of' "$tmp/report.md") $(grep -c 'by itself: internal/domain/c' "$tmp/report.md")" "2 1"
+export RED_ALONE=u_c
+judged 1 "u_a,u_b,u_c u_c" "$base"
+judged 0 "u_a,u_b,u_c"
+unset RED_ALONE
+echo 'module y' >>go.mod
+g add -A; g commit -qm "go.mod changes too"
+export RED_ALONE=u_c
+judged 1 "u_a,u_b,u_c u_c" "$base" # a change that moves every mutant hides no package
+unset RED_ALONE
+judged 0 "u_a,u_b,u_c" "$(g rev-parse HEAD~1)"
+echo 'var Y = 1' >>internal/domain/a/a.go
+g add -A; g commit -qm "a changes, and b depends on it"
+judged 0 "u_a,u_b,u_c u_a" "$(g rev-parse HEAD~1)"
+g reset -q --hard HEAD~1
+export RED=u_a
+judged 1 "u_a,u_b,u_c u_c" "$base"
+unset RED
+judged 2 "u_a,u_b,u_c" no-such-ref
+rm "$tmp/reports/s2/u_c.json"
+judged 2 "" "$base"
 echo "mutation.test.sh: $pass passed, $fail failed"
 [[ $fail -eq 0 ]]

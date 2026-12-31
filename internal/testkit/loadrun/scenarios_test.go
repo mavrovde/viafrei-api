@@ -175,11 +175,23 @@ func TestStressJudgesTheMedianOfThree(t *testing.T) {
 // lock session runs: shed is the answer under the lock.
 func lockedWorld(t *testing.T, shed func(http.ResponseWriter)) *world {
 	t.Helper()
+	return lockedAPI(t, func(rw http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, "/overview") {
+			shed(rw)
+			return
+		}
+		healthyAPI(rw, r)
+	})
+}
+
+// lockedAPI answers every request by under while a lock session runs.
+func lockedAPI(t *testing.T, under http.HandlerFunc) *world {
+	t.Helper()
 	var locked atomic.Bool
 	released := make(chan struct{}, 1)
 	w := newWorld(t, func(rw http.ResponseWriter, r *http.Request) {
-		if locked.Load() && !strings.Contains(r.URL.Path, "/overview") {
-			shed(rw)
+		if locked.Load() {
+			under(rw, r)
 			return
 		}
 		healthyAPI(rw, r)
@@ -218,6 +230,14 @@ func TestStorageFaults(t *testing.T) {
 	// is a failure.
 	mustFail(t, runOne(t, lockedWorld(t, func(rw http.ResponseWriter) { answer(rw, nil) }), "hanging-query"), "a hanging read is cut")
 	mustFail(t, runOne(t, lockedWorld(t, cut), "pool-exhausted"), "the admission refuses")
+
+	// Another composed answer fails the scenario, and the report names it.
+	o := runOne(t, lockedAPI(t, func(rw http.ResponseWriter, _ *http.Request) { cut(rw) }), "composed-part-timeout")
+	const parts = "200 with the parking part timeout"
+	mustFail(t, o, parts)
+	if d := checkNamed(t, o, parts).detail; !strings.Contains(d, "; 503 after ") {
+		t.Errorf("the check says %q, want the status of the other answers", d)
+	}
 
 	for _, name := range []string{"hanging-query", "pool-exhausted", "composed-part-timeout"} {
 		mustFail(t, runOne(t, newWorld(t, healthyAPI, brokenDocker), name), "tables locked")

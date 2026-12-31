@@ -73,6 +73,9 @@ type kept[V any] struct {
 	now  func() time.Time
 	log  *slog.Logger
 
+	// woken asks for a step before the next tick (soon).
+	woken chan struct{}
+
 	mu      sync.Mutex
 	entries map[string]*keptEntry[V]
 }
@@ -124,7 +127,7 @@ func newKept[V any](name string, set keptSettings, now func() time.Time, log *sl
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &kept[V]{name: name, set: set, now: now, log: log, entries: map[string]*keptEntry[V]{}}
+	return &kept[V]{name: name, set: set, now: now, log: log, woken: make(chan struct{}, 1), entries: map[string]*keptEntry[V]{}}
 }
 
 // lookup answers key's kept answer and when it was read, while it is
@@ -154,6 +157,20 @@ func (k *kept[V]) lookup(key string, read func(context.Context) (V, error), due 
 		return e.value, e.at, true
 	}
 	return zero, time.Time{}, false
+}
+
+// soon has the held key read again at once, not at the next tick: once, so a
+// key whose read fails then waits for the ticks as any other.
+func (k *kept[V]) soon(key string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if e := k.entries[key]; e != nil && !e.due {
+		e.due = true
+		select {
+		case k.woken <- struct{}{}:
+		default: // a step is asked for already
+		}
+	}
 }
 
 // held is key's last good answer, however old, without asking for it.
@@ -373,7 +390,8 @@ func (k *kept[V]) step(ctx context.Context, tick time.Duration) {
 	}
 }
 
-// keep runs step every tick until ctx ends.
+// keep runs step every tick, and at once for a key wanted soon, until ctx
+// ends.
 func (k *kept[V]) keep(ctx context.Context, tick time.Duration) {
 	t := time.NewTicker(tick)
 	defer t.Stop()
@@ -382,7 +400,8 @@ func (k *kept[V]) keep(ctx context.Context, tick time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			k.step(ctx, tick)
+		case <-k.woken:
 		}
+		k.step(ctx, tick)
 	}
 }

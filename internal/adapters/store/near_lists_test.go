@@ -90,7 +90,7 @@ func TestTheNearListsAndTheRulingsCanBeOff(t *testing.T) {
 }
 
 // The kept rulings are used only while the newest versions read found the
-// rows they were decided from, and began at most db.register_stale_for ago,
+// rows they were decided from, and began at most db.rulings_stale_for ago,
 // whether or not its fingerprints were read; an older read that ends late
 // does not take its place.
 func TestTheKeptRulingsNeedAConfirmedRegister(t *testing.T) {

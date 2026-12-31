@@ -252,6 +252,9 @@ func behaviours() map[string]behaviour {
 		"db.kept_places_max_bytes": {"2097152", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatInt(wire.KeptSettings(c).PlacesMaxBytes, 10)
 		}},
+		"db.kept_places_moving_for": {"20s", func(t *testing.T, c *config.Config) string {
+			return wire.KeptSettings(c).PlacesMovingFor.String()
+		}},
 		"db.kept_places_for": {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).PlacesFor.String() }},
 		"db.kept_key_id":     {"another-key", func(t *testing.T, c *config.Config) string { return wire.WarmupSettings(c).KeyID }},
 		"db.kept_warm_deadline": {"30s", func(t *testing.T, c *config.Config) string {

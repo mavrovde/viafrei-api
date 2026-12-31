@@ -47,6 +47,24 @@ func NoteKeptRead(ctx context.Context, at time.Time) {
 	}
 }
 
+type heldKey struct{}
+
+// WithHeldReads has note told the instant of every held read that answers
+// under ctx as of its read (NoteHeldRead).
+func WithHeldReads(ctx context.Context, note func(at time.Time)) context.Context {
+	return context.WithValue(ctx, heldKey{}, note)
+}
+
+// NoteHeldRead is NoteKeptRead for a read held under older versions of its
+// sources than the answer is tagged with: whoever tags the answer is told
+// (WithHeldReads), so the versions alone never call it current.
+func NoteHeldRead(ctx context.Context, at time.Time) {
+	NoteKeptRead(ctx, at)
+	if note, ok := ctx.Value(heldKey{}).(func(time.Time)); ok {
+		note(at)
+	}
+}
+
 // KeptReadAt is the oldest instant a kept read answered a provenance read
 // under ctx (NoteKeptRead), zero when none did: an answer carrying that
 // provenance is as of it, never newer.

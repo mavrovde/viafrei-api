@@ -35,3 +35,16 @@ func TestAMarkedReadKeepsItsOldestKeptRead(t *testing.T) {
 		t.Fatal("a new mark shares another answer's instant")
 	}
 }
+
+// A held read is told to whoever tags the answer, and noted as a kept one.
+func TestAHeldReadIsToldAndNoted(t *testing.T) {
+	at := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	provenance.NoteHeldRead(t.Context(), at) // nobody to tell
+	var told []time.Time
+	ctx := provenance.WithKept(provenance.WithHeldReads(t.Context(), func(at time.Time) { told = append(told, at) }))
+	provenance.NoteHeldRead(ctx, at)
+	provenance.NoteKeptRead(ctx, at.Add(-time.Minute))
+	if len(told) != 1 || !told[0].Equal(at) || !provenance.KeptReadAt(ctx).Equal(at.Add(-time.Minute)) {
+		t.Fatalf("told %v, noted %v", told, provenance.KeptReadAt(ctx))
+	}
+}

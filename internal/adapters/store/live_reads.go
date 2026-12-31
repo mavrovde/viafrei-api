@@ -56,9 +56,10 @@ func (l *liveReads) leave(key string, r *liveRead) {
 // versions its answer is tagged with, for an answer is never tagged with newer
 // ones than its rows were read under. The read is bounded as a request's own
 // (deadline.request) and goes on when the request that began it leaves. The
-// answer is shared: a caller that changes it copies it first. The instant of a
-// kept provenance read below it (provenance.WithKept) is noted for each who is
-// answered, and not for the one alone whose read it was.
+// answer is shared: a caller that changes it copies it first. The instants
+// of the kept and the held reads below it (provenance.WithKept, WithHeldReads)
+// are noted for each who is answered, and not for the one alone whose read it
+// was.
 func liveOnce[T any](ctx context.Context, s *Store, name string, asked any, read func(context.Context) (T, error)) (T, error) {
 	var none T
 	in, err := json.Marshal(asked)
@@ -74,14 +75,29 @@ func liveOnce[T any](ctx context.Context, s *Store, name string, asked any, read
 		if kept {
 			ctx = provenance.WithKept(ctx)
 		}
-		v, err := read(ctx)
-		return []any{v, provenance.KeptReadAt(ctx)}, err
+		var (
+			mu   sync.Mutex
+			held time.Time
+		)
+		v, err := read(provenance.WithHeldReads(ctx, func(at time.Time) {
+			mu.Lock()
+			defer mu.Unlock()
+			if held.IsZero() || at.Before(held) {
+				held = at
+			}
+		}))
+		mu.Lock()
+		defer mu.Unlock()
+		return []any{v, provenance.KeptReadAt(ctx), held}, err
 	})
 	if err != nil {
 		return none, err
 	}
 	at, _ := got[1].(time.Time)
 	provenance.NoteKeptRead(ctx, at)
+	if held, _ := got[2].(time.Time); !held.IsZero() {
+		provenance.NoteHeldRead(ctx, held)
+	}
 	v, _ := got[0].(T) // the name in the key fixes the type
 	return v, nil
 }

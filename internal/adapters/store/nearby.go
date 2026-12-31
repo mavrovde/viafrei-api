@@ -179,8 +179,14 @@ limit (select $5::int8)`, "float8", "float8", "float8", "text[]", "int8")
 const junctionOverfetch = 4
 
 // NeedPlaces reads each need's places within places.NeedMaxM
-// (features.Nearby).
+// (features.Nearby). The read is held (askHeld): the places change with their
+// extract alone, and nobody writes the map.
 func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string]places.NeedFound, error) {
+	return heldOne(ctx, s, placeAsk{name: "api_nearby_needs", asked: []any{q.At, q.Needs, families}, families: families, now: s.nowFn()},
+		func(ctx context.Context) (map[string]places.NeedFound, error) { return s.needPlaces(ctx, q, families) })
+}
+
+func (s *Store) needPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string]places.NeedFound, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]places.NeedFound, error) {
 		out := map[string]places.NeedFound{}
 		var needs []string

@@ -1373,7 +1373,7 @@ func TestThePlacePagesStatementsArePreparedAsAConnectionOpens(t *testing.T) {
 	r.key.Key.ExpiresAt = r.now.Add(24 * time.Hour)
 	kept := wire.KeptSettings(r.cfg)
 	r.st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithFamilyRulings(kept.FamilyRulings).WithNearLists(kept.NearRefreshAt).
-		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor)
+		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithMovingPlaceReads(kept.PlacesMovingFor)
 	h := r.handler(t, false)
 	if _, err := r.st.FreshnessVersions(t.Context()); err != nil {
 		t.Fatal(err)
@@ -1452,7 +1452,7 @@ func TestAPlacesCardsInEveryLanguageReadItsSurroundingsOnce(t *testing.T) {
 	}
 	want, without := pages()
 	r.st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).
-		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
+		WithPlaceReads(kept.PlacesMaxEntries, kept.PlacesMaxBytes, kept.PlacesFor).WithMovingPlaceReads(kept.PlacesMovingFor).WithKeptRoom(kept.MaxEntries, kept.MaxBytes, kept.ReservedPercent)
 	got, with := pages()
 	t.Logf("%d languages: %v without the held rows, %v with them", len(features.SiteLanguages), without, with)
 	for i, l := range features.SiteLanguages {

@@ -205,6 +205,10 @@ type LocationQuery struct {
 	// Gemeinde and the border crossings near it; the zero value reads
 	// neither.
 	Border BorderQuery
+	// Page: At is the point of a page's subject, not a caller's position, so
+	// what lies there may be held for the page's next reader. Border is not
+	// asked with it.
+	Page bool
 }
 
 // Location is what lies at a position: each fact independent, nil when

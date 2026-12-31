@@ -151,3 +151,29 @@ func TestAFamilyWithNoFixedIntervalStatesTheThresholdNoAgePasses(t *testing.T) {
 		t.Errorf("freshness %+v, warnings %+v", m.Freshness, m.Warnings)
 	}
 }
+
+// An answer with a held read in it is tagged with the oldest one's instant
+// beside its versions, and its max-age counts from it.
+func TestAnAnswerOfHeldReadsIsAsOldAsTheOldest(t *testing.T) {
+	now := time.Date(2026, 12, 31, 5, 0, 0, 0, time.UTC)
+	s := &server{cfg: config.Defaults(), now: func() time.Time { return now }, at: func() time.Time { return now }}
+	f := provenance.Family{Source: access.Source{Family: "f", Domain: "energy"}, Version: "1"}
+	vs := provenance.Versions{Families: map[string]string{"f": "1"}, Register: "r"}
+	built := func(ages ...time.Duration) *entry {
+		n := &cacheNote{fams: []provenance.Family{f}}
+		for _, age := range ages {
+			n.noteHeld(now.Add(-age))
+		}
+		return s.newEntry(context.Background(), "k", n, vs, true, &bufferedContext{header: http.Header{}})
+	}
+	live, held, older := built(), built(5*time.Second, 20*time.Second, 10*time.Second), built(2*time.Minute)
+	if live.maxAge != time.Minute || held.maxAge != 40*time.Second || older.maxAge != 0 {
+		t.Errorf("max-ages %s, %s, %s, want 1m0s, 40s, 0s", live.maxAge, held.maxAge, older.maxAge)
+	}
+	if live.etag == held.etag || held.etag == older.etag || held.etag != built(20*time.Second).etag {
+		t.Errorf("tags %s, %s, %s", live.etag, held.etag, older.etag)
+	}
+	if !held.current(vs, now.Add(40*time.Second-1)) || held.current(vs, now.Add(40*time.Second)) || !live.current(vs, now.Add(time.Hour)) {
+		t.Error("a held answer is current past its max-age, or a live one is not")
+	}
+}

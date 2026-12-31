@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -38,8 +39,20 @@ var lorryPlace = func() map[string]stmt {
 var lorryLongNear = named("api_lorry_long_near", lorryLongNearSQL, "float8", "float8", "float8", "int", "text[]")
 
 // PlaceLorry reads the lorry facts around at over families: each network's
-// statement and the long-lorry roads', in one read.
+// statement and the long-lorry roads', in one read, which is held (askHeld):
+// the networks change by the week, and a place is asked in every language.
 func (s *Store) PlaceLorry(ctx context.Context, at geo.Point, families []string) (roads.PlaceLorryFacts, error) {
+	out, err := heldOne(ctx, s, placeAsk{name: "api_lorry_place", asked: []any{at, families}, families: families, now: s.nowFn(), checked: true},
+		func(ctx context.Context) (roads.PlaceLorryFacts, error) { return s.placeLorry(ctx, at, families) })
+	// The answer writes a restriction's translation beside it.
+	out.Networks = slices.Clone(out.Networks)
+	for i := range out.Networks {
+		out.Networks[i].Restrictions = slices.Clone(out.Networks[i].Restrictions)
+	}
+	return out, err
+}
+
+func (s *Store) placeLorry(ctx context.Context, at geo.Point, families []string) (roads.PlaceLorryFacts, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.PlaceLorryFacts, error) {
 		out := roads.PlaceLorryFacts{Networks: make([]roads.PlaceLorry, 0, len(roads.LorryPlaceNetworks))}
 		var calls []call

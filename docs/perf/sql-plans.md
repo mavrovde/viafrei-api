@@ -1224,3 +1224,41 @@ and their load failed the next read too.
   (`db.register_gather`): 43 reads for an import of 424 sources, one a second.
 - The last good read answers for 60 s while the next ones fail. A held source's
   rows are refused by the statements themselves within `db.rulings_stale_for`.
+
+## What is held around a place (2026-12-31)
+
+The held reads around a place (`place_reads.go`) were meant to answer for an hour
+and rarely did for a minute: their stamp held the probe of the rows the sources
+are ruled by, which moves whenever a loader writes the row of a source again, to
+the same values too. The stamp now holds what these rows say of the families asked
+(`ruledAs`); the probe stands in for a family that is not decided. After a moved
+probe the rulings are decided at once and not at the keeper's next tick: until
+then every statement matches the patterns itself, which costs a small read
+little and the road situations around a place up to 16 ms more (five places,
+best of two).
+
+More reads of the same answer are held, by one mechanism:
+
+| read | what ends it |
+| --- | --- |
+| the lorry networks and the long-lorry roads | a change or a check of one of their sources |
+| the everyday needs, the Gemeinde's key, where a page's point lies | a change of a source of theirs |
+| the towns around a place with their motorways' lamps, the road situations | `db.kept_places_moving_for`; for the situations also the first change with the clock |
+
+The last row rests on every road source, one of which always moves. Such an answer
+says as of when it was read, and its max-age counts from there. The towns around a
+position are read each time: the position may be a person's.
+
+One place at one moment, with the rulings decided, in milliseconds and blocks (the
+best of two runs, the statement alone); a held answer costs none of it:
+
+| statement | metropolis | town | village | motorway junction | coast |
+| --- | --- | --- | --- | --- | --- |
+| `api_lorry_place_sevas` | 0.7, 168 | 0.7, 127 | 2.0, 235 | 17.2, 1 839 | 0.7, 127 |
+| `api_lorry_long_near` | 3.0, 65 | 3.3, 89 | 6.1, 122 | 7.5, 148 | 0.4, 16 |
+| `api_parking_osm_near` | 7.4, 281 | 1.8, 110 | 0.6, 65 | 9.9, 283 | 4.3, 394 |
+| `api_road_context_near` | 2.4, 835 | 2.1, 798 | 2.5, 796 | 1.6, 797 | 2.4, 794 |
+| `api_area_situations_sweeps` | 78.7, 2 226 | 3.3, 42 | 2.3, 8 | 21.8, 339 | 2.9, 56 |
+| `api_area_messages_sweeps` | 16.2, 999 | 1.4, 24 | 0.5, 3 | 3.8, 122 | 1.5, 49 |
+| `api_place_neighbours` | 1.1, 328 | 1.0, 325 | 1.0, 325 | 1.1, 325 | 1.1, 325 |
+| `api_nearby_need_health` | 3.1, 342 | 0.9, 64 | 0.7, 42 | 1.0, 66 | 0.7, 43 |

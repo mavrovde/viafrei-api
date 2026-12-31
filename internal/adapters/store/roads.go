@@ -1851,10 +1851,26 @@ func (s *Store) situationsOnRoadAt(ctx context.Context, q roads.CorridorQuery, f
 // lamp, the view of every situation in the scope (the radius), the weather
 // warnings in force in an area within the radius, and the states of the
 // junctions within the radius, else of the junction nearest the position.
+//
+// The read is held (askHeld), as of its read (Page.ReadAt): one of the road
+// sources moves every few seconds, and a place is asked in every language.
 func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams roads.Families, now time.Time) (roads.Page, error) {
 	if q.State != "" {
 		return s.situationsInState(ctx, q, fams, now)
 	}
+	ask := placeAsk{name: "api_situations_near", asked: []any{q, fams}, families: slices.Concat(fams.Roads, fams.Weather, fams.MotorwayPlans), now: now, lasts: s.movingFor()}
+	kctx := provenance.WithKept(ctx)
+	p, err := heldOne(kctx, s, ask, func(ctx context.Context) (roads.Page, error) { return s.situationsNear(ctx, q, fams, now) })
+	if p.ReadAt = provenance.KeptReadAt(kctx); !p.ReadAt.IsZero() {
+		// What starts or ends with the clock alone ends a held read.
+		if at := p.ChangesAt(p.ReadAt); at != nil && !at.After(now) {
+			return s.situationsNear(ctx, q, fams, now)
+		}
+	}
+	return clonePage(p), err
+}
+
+func (s *Store) situationsNear(ctx context.Context, q roads.AreaQuery, fams roads.Families, now time.Time) (roads.Page, error) {
 	classes, other := q.KnownClasses()
 	filter := filterArgs(q.Filter, fams.Roads, now)
 	if q.ClosingWorks() {

@@ -102,10 +102,15 @@ func TestTheAgeOfASharedReadIsNotedForAll(t *testing.T) {
 	read := func(ctx context.Context) (int, error) {
 		<-start
 		provenance.NoteKeptRead(ctx, at)
+		provenance.NoteHeldRead(ctx, at.Add(time.Second))
+		provenance.NoteHeldRead(ctx, at.Add(2*time.Second))
 		return 1, nil
 	}
 	var wg sync.WaitGroup
-	ctxs := []context.Context{provenance.WithKept(t.Context()), provenance.WithKept(t.Context())}
+	ctxs, held := make([]context.Context, 2), make([]time.Time, 2)
+	for i := range ctxs {
+		ctxs[i] = provenance.WithHeldReads(provenance.WithKept(t.Context()), func(at time.Time) { held[i] = at })
+	}
 	for _, ctx := range ctxs {
 		wg.Go(func() {
 			if _, err := liveOnce(ctx, s, "a", 1, read); err != nil {
@@ -126,6 +131,9 @@ func TestTheAgeOfASharedReadIsNotedForAll(t *testing.T) {
 	for i, ctx := range ctxs {
 		if got := provenance.KeptReadAt(ctx); !got.Equal(at) {
 			t.Errorf("request %d: %v, want %v", i, got, at)
+		}
+		if want := at.Add(time.Second); !held[i].Equal(want) {
+			t.Errorf("request %d: a held read of %v, want %v", i, held[i], want)
 		}
 	}
 }

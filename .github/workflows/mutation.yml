@@ -2,20 +2,16 @@
 # code of test/mutation/scope.tsv, with Gremlins scored by
 # internal/testkit/mutgate.
 #
-# Once per release, never per pull request (owner 2026-11-18, as in
-# viafrei-database and viafrei-web): release-checks.yml calls this workflow on
-# the release pull request, and neither a tag nor an image exists for a tree
-# whose run was red. X.Y.Z mutates the packages that changed since the last
-# release and those that depend on them, X.Y.0 the ones that changed
-# (scripts/mutation.sh select), so no changed line is released without its
-# mutants. Every in-scope package is mutated once a night
-# (mutation-nightly.yml): no release starts that run or waits for
-# it, and none goes on while the issue of a red one is open. It
-# fails below 70 % and on a stale equivalent entry. The report lists the counts and
-# every mutant not detected.
+# Once a night, in mutation-nightly.yml, never on a pull request, a release or a
+# tag: every in-scope package. It fails below 70 % and on a stale equivalent
+# entry. The report lists the counts and every mutant not detected. The repeat
+# of a red night (inputs) mutates the packages that changed since it, those that
+# depend on them and those with a unit that left no report there, and judges
+# them together with that night's reports of the others (scripts/mutation.sh
+# select), so the gate is the one of a whole night.
 #
 # The run is cut into parallel shards of about the same estimated cost, at most
-# ten at a time in a release (release-checks.yml) and eight at night: mutgate
+# eight at a time: mutgate
 # cuts the scope into units, a package under a scope root or, for a costly package, a group of its files or of one file's
 # mutators, and deals them to the least number of shards that keeps each within
 # its budget (internal/testkit/mutgate/units.go and test/mutation/cost.tsv; the
@@ -28,13 +24,18 @@ name: Mutation
 
 on:
   workflow_call:
+    inputs:
+      repeat:
+        description: The red run whose reports are kept; empty for a whole night
+        type: string
+        default: ""
+      from:
+        description: The commit of that run
+        type: string
+        default: ""
 
 permissions:
   contents: read
-
-concurrency:
-  group: mutation-${{ github.ref }}
-  cancel-in-progress: false
 
 env:
   GOTOOLCHAIN: local
@@ -46,6 +47,9 @@ jobs:
     name: Mutation plan
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the reports of the night that is repeated
     outputs:
       count: ${{ steps.select.outputs.count }}
       shards: ${{ steps.select.outputs.shards }}
@@ -53,20 +57,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the last release's tag, to tell what changed since
+          fetch-depth: 0 # the commit of the night that is repeated
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
       - id: select
-        name: What changed since the last release, or every package at night and by hand
+        name: Every package, or what a repeat has to judge again
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+          FROM: ${{ inputs.from }}
         run: |
-          base=full own=()
-          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-            base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)
-            if [[ $(tr -d '[:space:]' < version.txt) == *.0 ]]; then own=(own); fi
+          base=(full)
+          if [[ -n $REPEAT ]]; then
+            # A run that is a repeat itself left the reports it kept in its plan.
+            if gh run download "$REPEAT" --pattern 'mutation-shard-*' --dir reports; then
+              gh run download "$REPEAT" --name mutation-plan --dir reports/plan
+              base=("$FROM" reports)
+            else
+              echo "::warning::run $REPEAT left no report: every package is mutated"
+            fi
           fi
-          echo "mutation: since $base ${own[*]}"
-          scripts/mutation.sh select "$base" mutation-plan "${own[@]}" >> "$GITHUB_OUTPUT"
+          scripts/mutation.sh select "${base[0]}" mutation-plan "${base[@]:1}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-plan
@@ -79,12 +92,12 @@ jobs:
   shards:
     name: Mutation shard
     needs: plan
-    if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # A shard is planned at 7 minutes and took 11 at most (31 December 2026).
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'pull_request' && 10 || 8 }}
+      max-parallel: 8
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
@@ -114,8 +127,7 @@ jobs:
 
   # The gate: the fan-in of the shards. It runs unless the run was cancelled, so
   # a shard that failed, timed out or never started (failure, cancelled or
-  # skipped, never success) fails the run before any report is read. Shards are
-  # skipped only for a plan of none, which the gate checks against the list.
+  # skipped, never success) fails the run before any report is read.
   mutation:
     name: Mutation testing
     needs: [plan, shards]
@@ -123,36 +135,36 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Every needed job passed
+        env:
+          NEEDED: plan=${{ needs.plan.result }} shards=${{ needs.shards.result }}
+        run: |
+          failed=0
+          for n in $NEEDED; do
+            if [ "${n#*=}" != success ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+              failed=1
+            fi
+          done
+          exit "$failed"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: Every shard finished with its reports
-        env:
-          PLAN: ${{ needs.plan.result }}
-          COUNT: ${{ needs.plan.outputs.count }}
-          SHARDS: ${{ needs.shards.result }}
-        run: |
-          case "$PLAN $COUNT $SHARDS" in
-            "success 0 skipped") ;;
-            "success "[1-9]*" success") ;;
-            *) echo "::error::the mutation plan ended '$PLAN' with '$COUNT' shard(s), and they ended '$SHARDS', not success: a shard that failed, refused or did not finish (see the Mutation shard jobs)"; exit 1 ;;
-          esac
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mutation-plan
           path: mutation-plan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.plan.outputs.count != '0'
         with:
           pattern: mutation-shard-*
           path: mutation-shards
       - name: Mutation testing
         run: |
-          mkdir -p mutation-shards
-          if [[ -f mutation-plan/only.txt ]]; then export MUTATION_ONLY=mutation-plan/only.txt; fi
+          # What a repeat did not mutate again: the reports of the night it repeats.
+          if [[ -d mutation-plan/kept ]]; then cp -R mutation-plan/kept mutation-shards/kept; fi
           scripts/mutation.sh gather mutation-shards mutation-report.md
       - name: Report in the job summary
         if: always()

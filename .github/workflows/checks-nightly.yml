@@ -1,0 +1,206 @@
+# The store's parity with the frozen views and DAST, once a night: what the four
+# night workflows have in common is in mutation-nightly.yml and docs/nights.md.
+#
+# Parity: the named statements against the frozen view statements they replaced,
+# a verification set of its own (as the benchmark and internal/perf are), whose
+# replays are not a test's time (TST-012 judges the integration step only); it
+# lives until the views are dropped. It adds no covered statement; what it alone
+# proves is that each statement answers the same rows under a custom and a
+# generic plan as the view it replaced. The set runs in six shards: shard 1 is
+# the world shard (TestResolveTheWorldOverTheStatements alone, every question),
+# shards 2 to 6 each run every fifth other test of the package and their part of
+# the named statements; each test runs in one shard
+# (TestTheShardsPartitionThePackage), fails on a miss, and writes what it
+# compared for the parity job to judge.
+name: Checks nightly
+run-name: Checks nightly${{ inputs.repeat && format(', repeats run {0}', inputs.repeat) || '' }}
+
+on:
+  schedule:
+    - cron: "17 4 * 1-3,11,12 *" # UTC, November to March
+    - cron: "17 3 * 4-10 *" # UTC, April to October
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: The id of the red run whose failed parts are run again; empty for a whole night
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-nightly
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  question:
+    name: What this night runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the earlier runs of this workflow
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      parts: ${{ steps.plan.outputs.parts }}
+      from: ${{ steps.plan.outputs.from }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: The parts of this night
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+        shell: bash # with pipefail
+        run: scripts/night.sh plan parity-1 parity-2 parity-3 parity-4 parity-5 parity-6 zap | tee -a "$GITHUB_OUTPUT"
+
+  parity-shard:
+    name: "Store parity against the frozen views (PostGIS): parity-${{ matrix.shard }}"
+    needs: question
+    if: contains(needs.question.outputs.parts, 'parity-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+        # A repeat runs the shards that did not pass.
+        exclude:
+          - shard: ${{ !contains(needs.question.outputs.parts, 'parity-1') && 1 || 0 }}
+          - shard: ${{ !contains(needs.question.outputs.parts, 'parity-2') && 2 || 0 }}
+          - shard: ${{ !contains(needs.question.outputs.parts, 'parity-3') && 3 || 0 }}
+          - shard: ${{ !contains(needs.question.outputs.parts, 'parity-4') && 4 || 0 }}
+          - shard: ${{ !contains(needs.question.outputs.parts, 'parity-5') && 5 || 0 }}
+          - shard: ${{ !contains(needs.question.outputs.parts, 'parity-6') && 6 || 0 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: Pull the test images once, by digest (SSC-005)
+        # testcontainers-go starts its reaper by tag and pulls only a missing
+        # image, so the pinned reaper is pulled by digest and tagged with the
+        # name it asks for; PostGIS and the reaper come from mirror.gcr.io,
+        # Docker Hub's anonymous cache, never Docker Hub itself
+        # (TestNoImageComesFromDockerHub); the viafrei-database release that
+        # migrates every test database is the one database.pin names,
+        # anonymous to pull,
+        # which pinguard prints (and refuses when it is a local build or a
+        # placeholder). TestTestImagesArePinned holds these lines current.
+        run: |
+          docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+          database=$(go run ./internal/release/pinguard)
+          docker pull "$database"
+          docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
+          docker tag mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0 testcontainers/ryuk:0.14.0
+      - name: go test -tags integration (store parity against the frozen views)
+        env:
+          SHARD: ${{ matrix.shard }}
+        # The slowest shard took 9 minutes (31 December 2026); -timeout is under the job's 30.
+        run: |
+          set -o pipefail
+          go test -race -timeout 25m -count=1 -tags integration -json ./internal/adapters/store -args -parity -parity.shard="$SHARD/6" -parity.ran="$PWD/parity-ran.json" | tee test-parity.json | go run ./internal/testkit/gotestsum-lite
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: night-parity-${{ matrix.shard }}
+          path: |
+            test-parity.json
+            parity-ran.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  parity:
+    # The six shards judged together: every named statement ran in some
+    # shard and compared rows in some shard (no shard alone can say).
+    name: Store parity against the frozen views, judged together
+    needs: [question, parity-shard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the shards of the night that is repeated
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: Pull what each shard left, here or in the run it passed in
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+          PARTS: ${{ needs.question.outputs.parts }}
+        run: scripts/night.sh collect shards parity-{1,2,3,4,5,6}
+      - name: Every named statement ran and compared rows, over the shards
+        run: |
+          set -o pipefail
+          go run ./internal/testkit/paritygather shards/night-parity-{1,2,3,4,5,6}/parity-ran.json
+
+  zap:
+    name: "DAST (OWASP ZAP against the compose stack): zap"
+    needs: question
+    if: contains(needs.question.outputs.parts, 'zap')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # uploads SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pull the images of the stack and the scanner's
+        run: scripts/pull-stack.sh scripts/zap-scan.sh
+      - name: The scan
+        run: scripts/zap-scan.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-report
+          path: zap-report/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('zap-report/zap.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: zap-report/zap.sarif
+          category: zap
+
+  report:
+    name: Report the night
+    needs: [question, parity-shard, parity, zap]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write # the jobs of this run, and the one repeat of what was cut
+      checks: read # whether somebody cancelled it
+      issues: write # one issue, a comment in it, its end
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Close the issue of a green night, repeat what was cut, report what is red
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+          RUN: ${{ needs.question.outputs.run }}
+          RESULTS: question=${{ needs.question.result }} parity-shard=${{ needs.parity-shard.result }} parity=${{ needs.parity.result }} zap=${{ needs.zap.result }}
+          ASSIGNEE: mavrovde
+          MILESTONE: 12
+        run: scripts/night.sh report

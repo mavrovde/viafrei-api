@@ -33,35 +33,35 @@ merge release pull requests.
    associated with the pull request), so the `approve` job approves them
    (`scripts/approve-release-runs.sh`: it asks for the runs on the head
    commit again every 10 seconds and fails when one of the workflows has no
-   pull-request run there after 600 seconds). Release checks waits too, and the
-   script leaves it waiting: each push to `main` renews the pull request, and
-   only its last state is released (step 3). The pull request bumps
+   pull-request run there after 600 seconds). The pull request bumps
    `version.txt`, updates `.release-please-manifest.json` and adds the
    section to `CHANGELOG.md`
    ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) headings).
-   A pull request that changes `version.txt` also runs
-   `.github/workflows/release-checks.yml`, which no other pull request does:
-   mutation testing (the packages that changed since the last release, for a
-   patch also those that depend on them; every package is mutated after `X.Y.0`
-   is published, and the next release is refused until that run is green; see
-   [coverage](coverage.md#mutation-testing)), the store's parity with the
-   frozen views, a minute of fuzzing for every target, and DAST. They take
-   about twenty minutes, with at most nineteen jobs at once.
-3. A maintainer reviews the release pull request (checklist below), approves
-   its **newest** Release checks run just before the merge (the `approve` job
-   prints the command), and merges once `Release checks passed` is green: branch protection cannot ask
-   for it, because other pull requests do not run it, but nothing is tagged or
-   published without it.
+   These three files are all it changes, so CI does not test main's tree a
+   second time: the job `change` of `ci.yml` proves that the pull request is a
+   commit CI passed plus these files (`scripts/release-proposal.sh`), and then one
+   short job, `Release proposal (its three files)`, checks what reads them (one
+   version in each, the changelog block, the documentation portal, the tests of
+   documents and workflows) and hands SonarCloud the coverage of the run that
+   tested the code. Anything else in the pull request, and any answer that cannot
+   be read, runs the whole CI. `CI passed` holds in both cases.
+3. A maintainer reviews the release pull request (checklist below) and merges it
+   once `CI passed` is green and no night is red.
 4. The `release` job (release-please) writes a **draft** release, which
-   creates no tag. The `tag` job runs `scripts/ci-gate.sh` twice on the release
-   commit, `ci` and `release`: `CI passed`, the last job of `ci.yml`, and
-   `Release checks passed`, the last job of `release-checks.yml`, must each
-   have **completed with success** for that commit's tree. Each needs every
+   creates no tag. The `tag` job runs `scripts/ci-gate.sh` on the release
+   commit: `CI passed`, the last job of `ci.yml`, must
+   have **completed with success** for that commit's tree. It needs every
    other job of its workflow and fails when one failed, was cancelled or was
-   skipped; a missing, queued, running or failed check is a refusal
-   (REL-015). Only a check run that GitHub Actions created inside a run of
+   skipped without the proof above; a missing, queued, running or failed check is
+   a refusal (REL-015). Then `scripts/night.sh clear` asks for the nights: the
+   newest run on `main` of every night workflow must be green and younger than 48
+   hours ([what runs at night](nights.md)). A green night speaks for the commit it
+   ran on: a release may hold changes merged since, which no night has seen yet;
+   the next one judges them. A red night stops every release, one
+   that repairs it too, until the repair is on `main` and the red parts were
+   repeated there. Only a check run that GitHub Actions created inside a run of
    that workflow counts, in the pull-request run whose head has the very tree
-   of the commit or, for CI, in the `main.yml` run of the commit itself: any
+   of the commit or in the `main.yml` run of the commit itself: any
    app or workflow holding `checks: write` can create a check run of any name,
    so a same-named run from elsewhere is not evidence. Only then does it create
    the **annotated** tag `vX.Y.Z` on the release commit and push it.
@@ -82,7 +82,7 @@ merge release pull requests.
      `version.txt` at the tagged commit, and that its commit lies on
      `main` or a `hotfix/*` branch (`git merge-base --is-ancestor`); for a
      hotfix branch, also that the hotfix ruleset protects it (see Hotfix)
-   - runs both gates of `scripts/ci-gate.sh` on the tagged commit again, before
+   - runs `scripts/ci-gate.sh` and `scripts/night.sh clear` for the tagged commit again, before
      anything is pushed or signed (this also covers a `vX.Y.Z` tag pushed by
      hand). It tests nothing a second time, so the image is there a few minutes
      after the tag
@@ -127,12 +127,16 @@ merge release pull requests.
    its links, diagrams and accessibility (`Documentation portal` job,
    [accessibility](accessibility.md)).
 
-### When CI or the release checks failed on the release commit
+### When CI failed on the release commit, or a night is red
 
-The `tag` job refuses and nothing is tagged or published. If the failure was
+The `tag` job refuses and nothing is tagged or published. If a night is red,
+repair it on `main`, repeat its red parts
+(`gh workflow run <workflow> --ref main -f repeat=<run id>`), and once that is
+green re-run the failed jobs of the Release Please run as below. If CI failed and
+the failure was
 not in the code (a flaky runner, a registry outage), re-run the failed jobs of
-the run that carries the check (`gh run rerun <run-id> --failed`): the CI or
-Release checks run of the release pull request, also after its merge, or the
+the run that carries the check (`gh run rerun <run-id> --failed`): the CI run of
+the release pull request, also after its merge, or the
 Main run of the release commit when CI ran there;
 once it has succeeded, re-run the failed jobs of the Release Please run
 (`gh run rerun <release-please-run-id> --failed`), whose `tag` job runs the
@@ -144,8 +148,7 @@ looks for the tag of the version in the manifest: without it, it reads the
 whole history and proposes a wrong version. So a pull request also takes the
 release commit back (`CHANGELOG.md`, `version.txt`, the manifest), and the draft
 release is deleted by hand. The next proposal is the same version again, with
-the repair in it (2.36.0, December 2026). Run the release checks on the branch
-of the repair before its merge: `gh workflow run release-checks.yml --ref <branch>`.
+the repair in it (2.36.0, December 2026).
 
 ### When the release run was not started
 
@@ -227,9 +230,9 @@ viafrei-api meta-check -platform X.Y.Z -contract M.m   # 0 match, 1 mismatch (bo
 
 ## Checklist for the release pull request
 
-- [ ] `CI passed` is green, the newest Release checks run was approved just before the merge, and `Release checks passed` is green on the release pull request.
+- [ ] `CI passed` is green on the release pull request, and no issue "The night is red" is open ([what runs at night](nights.md)).
 - [ ] The Coverage gate job shows 100 % for every package, and every line of `test/coverage-exclusions.txt` carries its reason ([coverage](coverage.md)).
-- [ ] The `coverage` artifact of that CI run holds the requirement report and the draft test completion report, which the maintainers complete and attach to the release (TEST-002).
+- [ ] The `coverage` artifact of the CI run that tested the code (the job `change` names it) holds the requirement report and the draft test completion report, which the maintainers complete and attach to the release (TEST-002).
 - [ ] For a minor release (`X.Y.0`): the manual accessibility pass of the documentation portal is done on the portal built from the release commit, and its result is recorded in section 6 of the test completion report ([accessibility](accessibility.md#manual-pass-once-per-minor-release)). The automated check (`Documentation portal` job) is green on every release.
 - [ ] `make live-e2e` passed on a maintainer's machine at the release commit, with `LIVE_IMAGE` a live refresher image that reads the viafrei-database release `database.pin` names and `LIVE_SOURCES` its sources: a fuel refresh by Gemeinde and by motorway anchor and a train board refresh, each settled `refreshed` against the provider stub (the image is private, so CI does not run it). The API and the live refresher meet only in the database, so the API pins no live refresher release and waits for none.
 - [ ] The CHANGELOG section reads correctly; every user-visible change has a line.
@@ -384,14 +387,24 @@ What this check cannot see, so the ruleset's owner keeps it true:
 3. In a reviewed pull request on the same branch, bump `version.txt` to
    `X.Y.(Z+1)` and add the version's `CHANGELOG.md` entry. `release.yml`
    refuses a tag that differs from `version.txt` or does not sit on the
-   commit that set it, so this commit is the one that is tagged. The change of
-   `version.txt` starts the release checks on this pull request; they are
-   green before it is merged.
+   commit that set it, so this commit is the one that is tagged.
 4. A maintainer creates the annotated tag `vX.Y.(Z+1)` on that commit (the
    branch's head) and pushes it; `release.yml` publishes it from the tag
    push.
 5. Merge or cherry-pick the fix into `main` and add the version to
    `.release-please-manifest.json` there, so release-please continues from it.
+
+No heavy test runs for a hotfix by itself, and nothing but this paragraph says
+so. `release.yml` asks for the nights of `main` here too: a red one blocks a
+hotfix as it blocks every release, and is repaired on `main` first. The first
+pull request therefore also brings the night workflows (`*-nightly.yml`,
+`mutation.yml`) and their scripts, for the gate asks for those the tag holds. To
+run the heavy tests on the branch, start them by hand and read them there; they
+open no issue and open no gate:
+
+```sh
+for w in mutation fuzz load checks; do gh workflow run "$w-nightly.yml" --ref hotfix/X.Y.Z; done
+```
 
 ### Hotfix ruleset (live, applied by a repository admin)
 

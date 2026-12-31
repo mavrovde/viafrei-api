@@ -19,7 +19,7 @@ Four kinds of profile are merged. A block counts as covered when any of them ran
 `internal/testkit/shardplan` first judges the parts together: each package
 finished once in each of its parts. The store's parity (each named statement
 beside the frozen view statement it replaced) covers no statement these do not;
-it runs before a release (`release-checks.yml`, `make parity`).
+it runs at night (`checks-nightly.yml`, `make parity`).
 
 `internal/testkit/covergate` merges them, prints the table per package (also in
 the job summary) and writes the merged `coverage.out`, which is the profile
@@ -54,24 +54,17 @@ and a mutant the tests do not kill is reported.
 
 | Run | When | Mutants scored | Fails |
 |---|---|---|---|
-| full | once a night on `main` (`mutation-nightly.yml`), unless a run on the same commit passed already; or by hand. No release starts it or waits for it | every in-scope mutant | below 70 %, or a stale equivalent entry |
-| since the last release | before every release, on its pull request (`release-checks.yml`); without a green run nothing is tagged or published | every mutant of the packages that changed since the last tag and, for a patch, of those whose code or tests depend on one that did (`scripts/mutation.sh select`); for a patch a changed `go.mod`, scope or mutation tool makes it a full run | as the full run |
+| full | once a night on `main` (`mutation-nightly.yml`), unless a run on the same commit passed already; or by hand | every in-scope mutant | below 70 %, or a stale equivalent entry |
+| repeat of a red night | by hand after the repair, or once by itself when a shard was cut ([nights](nights.md)) | every mutant of the packages that changed since the red night, of those whose code or tests depend on one that did, and of those with a unit that left no report (`scripts/mutation.sh select`); the reports of the others are kept and judged with them. A changed `go.mod`, scope, cost table or mutation tool makes it a full run | as the full run |
 | changed code | by hand only: `scripts/mutation.sh pr origin/main report.md` | the changed code lines of in-scope files; a changed test file puts its whole package under test | below 80 %, or zero mutants for changed in-scope code |
 
-No other pull request runs mutation testing.
+No pull request, release or tag runs mutation testing.
 
 Above 70 % a survivor is listed in the report and turns no run red.
 
-A red night opens an issue, "The nightly mutation run is red", or comments it
-while it is open (`scripts/mutation-night.sh`). No release goes on over it: the
-release checks and the image job refuse with its number. They refuse too when
-the newest completed run on `main` is older than 48 hours or there is none, when
-it did not succeed and its report job did not either (no issue tells of it), and
-when GitHub does not answer. Repair the tests on `main`, close the issue with
-that, and start the refused job again; no second full run is needed. Before the
-first night, and after nights that did not run, start one by hand. The
-next night judges every mutant again, and so does
-`gh workflow run mutation-nightly.yml --ref main`.
+A red night opens an issue and stops every release until it is green
+([what runs at night](nights.md)). Repair the tests on `main`, then
+`gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`.
 
 The scope is `test/mutation/scope.tsv`: the domain, the authenticator and
 key lifecycle, the key check and the limits at the HTTP edge, the admission,

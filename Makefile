@@ -11,7 +11,7 @@ LDFLAGS   := -s -w \
 	-X github.com/mavrovde/viafrei-api/internal/buildinfo.commit=$(COMMIT)
 
 .PHONY: build test test-integration coverage lint openapi-lint local-round generate check-generated fixtures fixtures-verify catalogue report run clean \
-	image parity up down logs reset compose-test live-e2e docs docs-a11y docs-examples
+	image parity up down logs reset compose-ready compose-test live-e2e docs docs-a11y docs-examples
 
 build: ## Build the binary into bin/
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/viafrei-api
@@ -37,7 +37,7 @@ coverage: ## Unit + integration + perf + boot profiles merged, gated at 100 % pe
 	$(GO) run ./internal/testkit/covergate -min 100 -exclusions test/coverage-exclusions.txt -o coverage.out \
 		coverage-unit.out coverage-integration.out coverage-perf.out coverage-boot.out
 
-parity: ## The store's named statements beside the frozen view statements they replaced, as release-checks.yml runs them
+parity: ## The store's named statements beside the frozen view statements they replaced, as checks-nightly.yml runs them
 	scripts/parity-shards.sh coverage-parity.out 6
 
 lint: ## golangci-lint with the repository configuration, over the integration tests too, as CI runs it
@@ -111,6 +111,9 @@ logs: ## Follow the stack's logs
 
 reset: ## Stop the stack and delete this project's database volume (fixtures reload on the next up)
 	docker compose down --volumes --remove-orphans
+
+compose-ready: ## Start the stack, check healthz, readyz and meta, then tear down
+	scripts/compose-smoke.sh ready
 
 compose-test: ## Smoke-test the stack: healthz, readyz, meta and a short Schemathesis pass, then tear down
 	scripts/compose-smoke.sh

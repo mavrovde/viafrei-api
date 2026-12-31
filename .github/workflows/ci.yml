@@ -2,7 +2,9 @@
 # whose tree no pull request tested. A tree is tested once (cigate -tree). Every
 # job is bounded, nothing is retried (TST-017), every third-party action is
 # pinned by commit SHA (SSC-005), and no job reaches a live data source or
-# production (TST-010). What runs once per release is release-checks.yml.
+# production (TST-010). What takes long
+# runs at night (mutation-nightly.yml names the four). A release proposal, which
+# changes three files that name the release, is not tested again (the job change).
 name: CI
 
 on:
@@ -27,8 +29,91 @@ env:
   GOTOOLCHAIN: local
 
 jobs:
+  change:
+    # A release proposal is main's tested tree with another version.txt,
+    # CHANGELOG.md and release-please manifest: proven here from git and from
+    # GitHub's answers, it runs the job release alone. Whatever is not proven
+    # runs every other job (scripts/release-proposal.sh).
+    name: Is this a release proposal on a tested tree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+      pull-requests: read
+    outputs:
+      release: ${{ steps.prove.outputs.release }}
+      run: ${{ steps.prove.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # GitHub's merge of the pull request, whose first parent is the base
+      - id: files
+        if: github.event_name == 'pull_request'
+        run: if scripts/release-proposal.sh files HEAD^1 HEAD; then echo "only=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.files.outputs.only == 'true'
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - id: prove
+        if: steps.files.outputs.only == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash # with pipefail
+        run: scripts/release-proposal.sh prove HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+
+  release:
+    # What reads the three files: the version and changelog scripts, the
+    # documentation portal, whose changelog page they are, and the tests that
+    # read documents and workflows. SonarCloud judges the pull request with the
+    # coverage of the run that tested the same code.
+    name: Release proposal (its three files)
+    needs: change
+    if: needs.change.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the coverage of the run that tested the base
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: One version in the three files, newer than the last release
+        run: |
+          version=$(tr -d '[:space:]' < version.txt)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version.txt holds '$version', not X.Y.Z"; exit 1; }
+          manifest=$(jq -r '."."' .release-please-manifest.json)
+          [[ $manifest == "$version" ]] || { echo "::error::version.txt says $version, the manifest $manifest"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "::error::v$version is released already"; exit 1; fi
+          bash scripts/release-changelog-notes.sh "$version" CHANGELOG.md
+      - name: The tests that read documents and workflows
+        run: go test -count=1 ./internal/conformance/... ./internal/testkit/doclinks/... ./internal/testkit/docslint/...
+      - name: Docs build, with the link, id and diagram checks (#20)
+        run: scripts/docs-build.sh site
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage*
+          merge-multiple: true
+          run-id: ${{ needs.change.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: The merged coverage report is there
+        run: test -s coverage.out && test -s test-unit.json && test -s coverage-a11y-runner.lcov && test -s coverage-offsite.lcov
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   lint:
     name: Lint
+    needs: change
+    if: needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Every check of the sources that needs only a checkout and Go, in one job:
@@ -59,8 +144,10 @@ jobs:
         run: bash scripts/fuzz.test.sh
       - name: Self-test of the mutation selection (TST-002)
         run: bash scripts/mutation.test.sh
-      - name: Self-test of the nightly mutation run (TST-002)
-        run: bash scripts/mutation-night.test.sh
+      - name: Self-test of the nights and what a release asks of them (REL-015)
+        run: bash scripts/night.test.sh
+      - name: Self-test of the release proposal's proof (REL-015)
+        run: bash scripts/release-proposal.test.sh
       - name: Self-test of the release notes' API section
         run: bash scripts/release-api-notes.test.sh
       - name: Self-test of the release page's CHANGELOG block
@@ -110,6 +197,8 @@ jobs:
     # no part fails every part here and TestEveryPackageIsInThePlan before that;
     # the coverage job judges the parts together.
     name: Unit and handler tests (part ${{ matrix.part }} of 3)
+    needs: change
+    if: needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -162,6 +251,8 @@ jobs:
     # TestEveryPackageIsInThePlan before that. The coverage job judges the
     # parts together.
     name: Integration tests (PostGIS, part ${{ matrix.part }} of 6)
+    needs: change
+    if: needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -245,6 +336,8 @@ jobs:
     # test/perf/classes.tsv, without the race detector (a race-instrumented
     # run is no latency measurement). docs/performance.md says what the leg
     # measures and what it does not.
+    needs: change
+    if: needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -279,14 +372,16 @@ jobs:
     # tests and of the boot smoke. Generated code may be left out only through
     # test/coverage-exclusions.txt, one reason per entry. The merged profile is
     # the one SonarCloud reads. The store's parity with the frozen views adds no
-    # statement (2026-12-24) and runs before a release (release-checks.yml).
-    needs: [test-shard, integration-shard]
+    # statement (2026-12-24) and runs at night (checks-nightly.yml).
+    needs: [change, test-shard, integration-shard]
     # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
-    if: always()
+    if: always() && needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # One that says no does not hide the next: each check runs whatever the ones
+    # before it said, and the last step names every one that did not pass.
     steps:
       - name: Every needed job passed
         env:
@@ -301,24 +396,31 @@ jobs:
           done
           exit "$failed"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !cancelled() }}
         with:
           persist-credentials: false
           fetch-depth: 2 # the parent, to tell a release commit by its version.txt
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: ${{ !cancelled() }}
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !cancelled() }}
         with:
           pattern: test-*-part-*
           path: parts
-      - name: Every package finished once, over the parts
+      - id: parts
+        name: Every package finished once, over the parts
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           go list ./... | go run ./internal/testkit/shardplan -alone "" -plan test/unit-shards.tsv -o test-unit.json parts/test-unit-part-*/test-unit.json
           scripts/integration-packages.sh | go run ./internal/testkit/shardplan -plan test/integration-shards.tsv -o test-integration.json parts/test-integration-part-*/test-integration.json
           cat parts/test-unit-part-*/test-unit-again.json > test-unit-again.json
           cat parts/test-integration-part-*/test-integration-again.json > test-integration-again.json
-      - name: Measure on this machine what stayed past its bound on its own (TST-012)
+      - id: again
+        name: Measure on this machine what stayed past its bound on its own (TST-012)
+        if: ${{ !cancelled() }}
         # Three measurements of a slow runner are three slow ones. This job runs on
         # another, and a test is slow when it is on both; a slow test is. Running
         # this job again measures on a third. The images are those of the
@@ -335,7 +437,9 @@ jobs:
           fi
           go run ./cmd/reqreport again -results test-unit.json -first test-unit-again.json -o test-unit-elsewhere.json -- -race -p 1 -shuffle=on -covermode=atomic -coverpkg=./...
           go run ./cmd/reqreport again -results test-integration.json -first test-integration-again.json -o test-integration-elsewhere.json -- -race -p 1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./...
-      - name: Every in-scope requirement has a passing test (TEST-002, TST-011, TST-012)
+      - id: requirements
+        name: Every in-scope requirement has a passing test (TEST-002, TST-011, TST-012)
+        if: ${{ !cancelled() }}
         run: |
           # The newest scope file is the milestone in progress.
           scope=$(find test/requirements/scope -name '*.txt' | sort -V | tail -n 1)
@@ -359,9 +463,13 @@ jobs:
         if: always()
         run: |
           if [ -s requirement-report.md ]; then cat requirement-report.md >> "$GITHUB_STEP_SUMMARY"; fi
-      - name: Boot smoke (every main, built with -cover)
+      - id: boot
+        name: Boot smoke (every main, built with -cover)
+        if: ${{ !cancelled() }}
         run: scripts/boot-coverage.sh coverage-boot.out
-      - name: Merge and gate
+      - id: coverage
+        name: Merge and gate
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           go run ./internal/testkit/covergate -min 100 -exclusions test/coverage-exclusions.txt -o coverage.out \
@@ -386,9 +494,41 @@ jobs:
             test-completion-report.md
           retention-days: 30
           if-no-files-found: error
+      - name: Every check of this job that did not pass
+        if: ${{ !cancelled() }}
+        env:
+          CHECKS: parts=${{ steps.parts.outcome }} again=${{ steps.again.outcome }} requirements=${{ steps.requirements.outcome }} boot=${{ steps.boot.outcome }} coverage=${{ steps.coverage.outcome }}
+        run: |
+          failed=0
+          for c in $CHECKS; do
+            if [ "${c#*=}" != success ]; then
+              echo "::error::${c%%=*} ended as ${c#*=}: its step above says why"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  stack:
+    # An image that cannot become ready on a real database must not reach a
+    # release: the compose stack starts with the migrated database, and /healthz,
+    # /readyz and /v1/meta answer. The fuzzing of its answers is the night's.
+    name: Stack smoke (ready on a real database)
+    needs: change
+    if: needs.change.outputs.release != 'true'
+    runs-on: ubuntu-24.04
+    # Evidence (run of 2026-12-31): the stack was ready 2.6 min after the job began.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The stack starts, is ready and answers
+        run: make compose-ready COMMIT=${{ github.sha }}
 
   docs-portal:
     name: Documentation portal (links, diagrams, accessibility)
+    needs: change
+    if: needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -440,6 +580,8 @@ jobs:
 
   image:
     name: Image (build, lint, scan, healthz)
+    needs: change
+    if: needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -499,139 +641,13 @@ jobs:
           sarif_file: sarif/trivy-image.sarif
           category: trivy-image
 
-  fuzz:
-    # The pull-request budget of the native fuzz targets (TEST-006, TST-016):
-    # every target of test/fuzz/targets.tsv against the code under test only,
-    # half of them in each of two jobs. The long run is release-checks.yml's.
-    name: Fuzz smoke (pull-request budget, part ${{ matrix.shard }} of 2)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: The targets of the part
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          targets=$(scripts/fuzz.sh --shard "$SHARD/2")
-          echo "FUZZ_TARGETS=$targets" >> "$GITHUB_ENV"
-      - name: Every fuzz target of the part, 20 s each
-        run: scripts/fuzz.sh 20s fuzz-report.md
-      - name: Report in the job summary
-        if: always()
-        run: cat fuzz-report.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: fuzz-crashers-${{ matrix.shard }}
-          path: fuzz-crashers
-          retention-days: 30
-          if-no-files-found: ignore
-
-  compose:
-    name: Compose smoke (Schemathesis)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: make compose-test COMMIT=${{ github.sha }}
-
-  load:
-    # The pull-request budget of the soak, stress, spike and fault scenarios
-    # (TST-007, issue #19) on the test stack this job starts; the long run is
-    # load-nightly.yml, by hand. Nothing but that stack's loopback is a target.
-    name: Load and faults (pull-request budget)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: Every scenario, pull-request budget
-        env:
-          LOADRUN_ELSEWHERE: load-elsewhere.txt # what load-judged runs on its own machine
-        run: scripts/load-test.sh pr load-report.md
-      - name: Report in the job summary
-        if: always() && hashFiles('load-report.md') != ''
-        run: cat load-report.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: load-report
-          path: |
-            load-report.md
-            load-report.json
-            load-elsewhere.txt
-          retention-days: 30
-          if-no-files-found: ignore
-
-  load-judged:
-    # A share of what a machine answered (the throughput above the knee against
-    # the peak, NFR-CAP-003) is missed by the machine as well as by the server:
-    # the load generator, the service and its database share its cores. A miss
-    # after every measurement of the load job is measured again here, on a second
-    # runner, and fails when it is one here too. Everything else the load job
-    # judges alone. Running this job again measures on a third runner.
-    name: Load and faults, judged on two machines
-    needs: load
-    # A check others rely on always runs and fails when a job it needs did not
-    # pass: GitHub counts a skipped required check as passed
-    # (TestNoRequiredCheckCanBeSkipped).
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - name: Every needed job passed
-        env:
-          NEEDED: load=${{ needs.load.result }}
-        run: |
-          failed=0
-          for n in $NEEDED; do
-            if [ "${n#*=}" != success ]; then
-              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
-              failed=1
-            fi
-          done
-          exit "$failed"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: load-report
-          path: first
-      - name: What missed a share on the first machine, on this one
-        run: |
-          missed=$(cat first/load-elsewhere.txt) # a missing file fails the step
-          if [ -z "$missed" ]; then echo "every share was kept on the first machine"; exit 0; fi
-          LOADRUN_SCENARIOS="$missed" scripts/load-test.sh pr load-judged.md
-      - name: Report in the job summary
-        if: always() && hashFiles('load-judged.md') != ''
-        run: cat load-judged.md >> "$GITHUB_STEP_SUMMARY"
-
   sonar:
     name: SonarCloud analysis
-    needs: [coverage, docs-portal]
+    needs: [change, coverage, docs-portal]
     # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
-    if: always()
+    if: always() && needs.change.outputs.release != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -681,26 +697,35 @@ jobs:
 
   passed:
     # The one check of this workflow that branch protection and the release gate
-    # (scripts/ci-gate.sh) read: every other job of this file, each with every
-    # part of its matrix, ended in success. A failed, cancelled or skipped one
-    # fails it (TestTheLastJobNeedsEveryOther).
+    # (scripts/ci-gate.sh) read. One of two proofs: every other job of this
+    # file, each with every part of its matrix, ended in success and the job
+    # release was skipped; or this is a release proposal, proven by the job
+    # change, whose job release passed while every other was skipped. A failed or
+    # cancelled one, or one skipped without that proof, fails it
+    # (TestTheLastJobNeedsEveryOther, TestTheLastJobTakesOneOfTwoProofs).
     name: CI passed
-    needs: [lint, test-shard, integration-shard, benchmark, coverage, docs-portal, image, fuzz, compose, load, load-judged, sonar]
+    needs: [change, release, lint, test-shard, integration-shard, benchmark, coverage, docs-portal, image, stack, sonar]
     # A check others rely on always runs and fails when a job it needs did not
     # pass: GitHub counts a skipped required check as passed
     # (TestNoRequiredCheckCanBeSkipped).
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Every needed job passed
         env:
-          NEEDED: lint=${{ needs.lint.result }} test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }} benchmark=${{ needs.benchmark.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }} image=${{ needs.image.result }} fuzz=${{ needs.fuzz.result }} compose=${{ needs.compose.result }} load=${{ needs.load.result }} load-judged=${{ needs.load-judged.result }} sonar=${{ needs.sonar.result }}
+          RELEASE: ${{ needs.change.outputs.release }}
+          NEEDED: change=${{ needs.change.result }} release=${{ needs.release.result }} lint=${{ needs.lint.result }} test-shard=${{ needs.test-shard.result }} integration-shard=${{ needs.integration-shard.result }} benchmark=${{ needs.benchmark.result }} coverage=${{ needs.coverage.result }} docs-portal=${{ needs.docs-portal.result }} image=${{ needs.image.result }} stack=${{ needs.stack.result }} sonar=${{ needs.sonar.result }}
         run: |
           failed=0
           for n in $NEEDED; do
-            if [ "${n#*=}" != success ]; then
-              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}"
+            want=success
+            case "$RELEASE ${n%%=*}" in
+              "true change" | "true release") ;;
+              "true "* | *" release") want=skipped ;;
+            esac
+            if [ "${n#*=}" != "$want" ]; then
+              echo "::error::this check cannot pass: the job ${n%%=*} it needs ended as ${n#*=}, not $want"
               failed=1
             fi
           done

@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 # load-previous.sh DIR PROFILE
 #
-# Fetches the figures of the newest successful nightly load run on main of
-# the PROFILE budget (pr or nightly; TST-021, issue #80; docs/load-tests.md)
-# into DIR, as DIR/load-report.json, for the runner's -previous. It reads
-# the repository named by REPO with the gh CLI and the token in GH_TOKEN,
-# and prints which run it fetched.
+# Fetches what a load run on main is compared with (TST-021, issue #80;
+# docs/load-tests.md) into DIR, as DIR/load-report.json, for the runner's
+# -previous: the figures of the newest green night of the PROFILE budget (pr or
+# nightly), each class's p95 and p99 raised to the slowest of the green nights
+# of the last 30 days, at most the newest ten.
 #
-# It looks at the newest 10 successful runs, newest first, and takes the
-# first whose figures are of PROFILE: a dispatched run of the other budget
-# is passed over, by name. It writes nothing, says why and exits 0 when:
-#   - main has no successful nightly run;
-#   - the run it reaches has no figures (a run from before they were
-#     written; the older ones have none either);
-#   - the run it reaches has an expired artifact, or none (retention; the
-#     older ones are older still);
-#   - none of the runs looked at is of PROFILE.
-# The runner then reports the file as absent, by name, and judges the run
-# on the absolute budgets alone. A run list, an artifact list or a download
-# that fails, and an answer that is not a run id, are errors, exit 1, and
-# never read as "no previous run".
+# Why the slowest of several nights and not the night before: each night runs on
+# another hosted machine, and the same code answered with a p95 of 8 ms on one
+# and 26 ms on the next (6 and 20 December 2026), so a tolerance of 10 % over one
+# night judges the machine. And why 30 days: only a green night is a baseline,
+# so one lucky machine stayed the baseline for five weeks and made each run
+# after it red. With fewer than five nights there is nothing to compare with: the
+# run is judged on the absolute budgets alone, and says so.
 #
-# Exit 0 when the figures were fetched or there are none to fetch, 1 when
-# GitHub could not be read, 2 on a usage error.
+# A night whose figures are missing, expired or of another budget is passed over
+# by name. A run list, an artifact list or a download that fails, an answer that
+# is not a run id, and figures that cannot be read are errors, exit 1, and never
+# read as "no previous run". It reads the repository named by REPO with the gh
+# CLI and the token in GH_TOKEN. GH names another gh (the self-test).
+#
+# Exit 0 when the figures were fetched or there are too few, 1 when GitHub or a
+# file could not be read, 2 on a usage error.
 set -euo pipefail
 
 dir=${1:-}
@@ -33,20 +33,17 @@ profile=${2:-}
 }
 [[ -n ${REPO:-} ]] || { echo "FAIL: REPO must name the repository (owner/name)" >&2; exit 2; }
 gh=${GH:-gh}
-limit=10
+limit=10 fewest=5
 
 if ! ids=$("$gh" run list -R "$REPO" --workflow load-nightly.yml --branch main --status success --limit "$limit" \
-  --json databaseId --jq '.[].databaseId'); then
+  --json databaseId,createdAt --jq '.[] | select((.createdAt | fromdateiso8601) > now - 30 * 86400) | .databaseId'); then
   echo "FAIL: the nightly load runs of main could not be listed" >&2
   exit 1
-fi
-if [[ -z $ids ]]; then
-  echo "load-previous: main has no successful nightly load run; nothing to compare with"
-  exit 0
 fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+nights=() names=()
 for id in $ids; do
   if [[ ! $id =~ ^[0-9]+$ ]]; then
     echo "FAIL: the run list answered something that is not a run id" >&2
@@ -58,12 +55,10 @@ for id in $ids; do
     exit 1
   fi
   case $expired in
-    true)
-      echo "load-previous: the artifact of nightly load run $id has expired; nothing to compare with"
-      exit 0 ;;
-    none)
-      echo "load-previous: nightly load run $id has no load-nightly artifact; nothing to compare with"
-      exit 0 ;;
+    true | none)
+      # A night that found nothing new to run left no figures either.
+      echo "load-previous: nightly load run $id left no figures (expired: $expired); passed over"
+      continue ;;
     false) ;;
     *)
       echo "FAIL: the artifact list of nightly load run $id answered neither expired nor not" >&2
@@ -73,20 +68,34 @@ for id in $ids; do
     echo "FAIL: the artifact of nightly load run $id could not be downloaded" >&2
     exit 1
   fi
-  if [[ ! -f $tmp/$id/load-report.json ]]; then
-    echo "load-previous: nightly load run $id left no figures (load-report.json); nothing to compare with"
-    exit 0
-  fi
-  # A file that is not readable figures is the runner's to judge (it fails
-  # the run): it is fetched as it is.
-  got=$(jq -r '.profile // empty' "$tmp/$id/load-report.json" 2>/dev/null || true)
-  if [[ -n $got && $got != "$profile" ]]; then
-    echo "load-previous: nightly load run $id is of the $got budget, not $profile; looking at an older run"
+  f=$tmp/$id/load-report.json
+  if [[ ! -f $f ]]; then
+    echo "load-previous: nightly load run $id left no figures (no load-report.json); passed over"
     continue
   fi
-  mkdir -p "$dir"
-  cp "$tmp/$id/load-report.json" "$dir/load-report.json"
-  echo "load-previous: the figures of nightly load run $id ($profile budget) are in $dir/load-report.json"
-  exit 0
+  if ! got=$(jq -er 'select(.scenarios | type == "array") | .profile' "$f" 2>/dev/null); then
+    echo "FAIL: the figures of nightly load run $id cannot be read" >&2
+    exit 1
+  fi
+  if [[ $got != "$profile" ]]; then
+    echo "load-previous: nightly load run $id is of the $got budget, not $profile; passed over"
+    continue
+  fi
+  nights+=("$f") names+=("$id")
 done
-echo "load-previous: none of the newest $limit successful nightly load runs of main is of the $profile budget; nothing to compare with"
+if [[ ${#nights[@]} -lt $fewest ]]; then
+  echo "load-previous: ${#nights[@]} green night(s) of the $profile budget in the last 30 days, fewer than $fewest; nothing to compare with"
+  exit 0
+fi
+
+mkdir -p "$dir"
+# minCompared answers make a percentile (internal/testkit/loadrun/figures.go).
+jq -s '
+  . as $nights
+  | .[0]
+  | .scenarios |= map(.name as $s | .classes |= map(.class as $c
+      | [$nights[].scenarios[] | select(.name == $s) | .classes[] | select(.class == $c and .ok_answers >= 20)] as $same
+      | .p95_ms = ([.p95_ms, $same[].p95_ms] | max)
+      | .p99_ms = ([.p99_ms, $same[].p99_ms] | max)))
+' "${nights[@]}" >"$dir/load-report.json"
+echo "load-previous: the slowest p95 and p99 of the green nights ${names[*]} ($profile budget) are in $dir/load-report.json"

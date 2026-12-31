@@ -158,6 +158,7 @@ type comparison struct {
 	reason      string
 	rows        []string // Markdown table rows
 	regressions []string // each names the scenario, the class and the figure
+	slower      []string // the scenarios of the regressions
 	unjudged    []string // classes in both runs with too few 2xx answers to judge
 }
 
@@ -232,6 +233,7 @@ func (c *comparison) class(name string, q, k classFigures, tol float64, floor ti
 		prev, now float64
 	}{{"p95", q.P95Ms, k.P95Ms}, {"p99", q.P99Ms, k.P99Ms}} {
 		if regressed(fig.prev, fig.now, tol, floor) {
+			c.slower = append(c.slower, name)
 			c.regressions = append(c.regressions, fmt.Sprintf("%s, class %s: %s %s, more than %.0f %% and %s above the previous run",
 				name, k.Class, fig.name, change(fig.prev, fig.now, " ms"), tol*100, floor))
 		}

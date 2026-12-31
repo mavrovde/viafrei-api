@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # fuzz.sh BUDGET [REPORT]
 # fuzz.sh --list
-# fuzz.sh --matrix BUDGET
-# fuzz.sh --shard K/N
+# fuzz.sh --parts
+# fuzz.sh --matrix BUDGET PARTS
 # fuzz.sh --gather DIR BUDGET REPORT
 #
 # Runs every native fuzz target of test/fuzz/targets.tsv for BUDGET each
@@ -23,16 +23,15 @@
 # With FUZZ_TARGETS set (PACKAGE/TARGET, comma-separated, as --list prints
 # them; a target name alone is not unique) only those targets run; one that
 # is not a target of the inventory is a usage error. That is
-# one job of fuzz-nightly.yml, which runs one target per job so that every
-# job ends within 15 minutes. --list prints the inventory's targets as
-# PACKAGE/TARGET, one per line. --matrix prints that job matrix as a GitHub
-# output line, targets=[{"target": PACKAGE/TARGET, "name": PACKAGE-TARGET}],
+# one job of fuzz-nightly.yml, which runs one target per job. --list prints the
+# inventory's targets as PACKAGE/TARGET, one per line, and --parts as
+# PACKAGE-TARGET with each slash a hyphen, the names of the parts of a night
+# (scripts/night.sh). --matrix prints the job matrix of the targets that PARTS, a
+# JSON list of such names, holds, as a GitHub output line,
+# targets=[{"target": PACKAGE/TARGET, "name": PART}],
 # and refuses a BUDGET above 12m (one target, its build and the job's setup
 # must end within 15 minutes; a target takes its budget plus about 20 s).
-# --shard prints every Nth target from the Kth on, comma-separated for
-# FUZZ_TARGETS: the N shards of ci.yml and release-checks.yml hold every target
-# once; a shard of none is a usage error.
-# --gather assembles the jobs' reports, DIR/fuzz-report-NAME.md, into one
+# --gather assembles the jobs' reports, DIR/night-PART/fuzz-report.md, into one
 # REPORT: a target whose job left no report, or whose row is not a pass,
 # fails it.
 #
@@ -56,23 +55,20 @@ case $budget in
   --list)
     tr '\t' / <<<"$targets"
     exit 0 ;;
-  --shard)
-    [[ ${2:-} =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || { echo "usage: fuzz.sh --shard K/N" >&2; exit 2; }
-    picked=$(tr '\t' / <<<"$targets" | awk -v k="${BASH_REMATCH[1]}" -v n="${BASH_REMATCH[2]}" 'k <= n && NR % n == k % n' | paste -s -d , -)
-    [[ -n $picked ]] || { echo "FAIL: shard $2 holds no fuzz target" >&2; exit 2; }
-    echo "$picked"
+  --parts)
+    tr '\t/' '--' <<<"$targets"
     exit 0 ;;
   --matrix)
     b=${2:-}
-    [[ $b =~ ^([1-9][0-9]*)(s|m|h)$ ]] || { echo "usage: fuzz.sh --matrix BUDGET   (a duration such as 10m)" >&2; exit 2; }
+    [[ $b =~ ^([1-9][0-9]*)(s|m|h)$ && $# -eq 3 ]] || { echo "usage: fuzz.sh --matrix BUDGET PARTS   (a duration such as 10m, a JSON list)" >&2; exit 2; }
     secs=${BASH_REMATCH[1]}
     case ${BASH_REMATCH[2]} in m) secs=$((secs * 60)) ;; h) secs=$((secs * 3600)) ;; esac
     if ((secs > 720)); then
       echo "FAIL: a budget of $b per target does not fit a 15-minute job; at most 12m" >&2
       exit 2
     fi
-    printf 'targets='
-    tr '\t' / <<<"$targets" | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({target: ., name: gsub("/"; "-")})'
+    matrix=$(tr '\t' / <<<"$targets" | jq -R -s -c --argjson parts "$3" 'split("\n") | map(select(length > 0)) | map({target: ., name: gsub("/"; "-")}) | map(select(.name as $n | $parts | index($n) != null))') || { echo "FAIL: PARTS is not a JSON list" >&2; exit 2; }
+    echo "targets=$matrix"
     exit 0 ;;
   --gather)
     dir=${2:-} b=${3:-} out=${4:-}
@@ -86,7 +82,7 @@ case $budget in
     n=0 failed=0
     while IFS=$'\t' read -r pkg target; do
       n=$((n + 1))
-      f=$dir/fuzz-report-${pkg//\//-}-$target.md
+      f=$dir/night-${pkg//\//-}-$target/fuzz-report.md
       rows=$( { grep -E "^\| $target \| $pkg \| [0-9]+ \|" "$f" 2>/dev/null || true; } )
       if [[ -z $rows || $rows == *$'\n'* ]]; then
         echo "| $target | $pkg | | | | FAIL (its job left no report row) |" >>"$out"

@@ -209,3 +209,72 @@ func TestAShardLeavesTheComparisonToTheMerge(t *testing.T) {
 		t.Errorf("-shard with -previous: exit %d, %q", code, errs)
 	}
 }
+
+// What a machine misses as well as the server is left to a second one: a
+// regression, and a share a shard named. Any other failure stays the merge's.
+func TestMergeLeavesTheMachinesMissesToASecondOne(t *testing.T) {
+	req.Covers(t, "TST-007", "TST-021", "NFR-CAP-003")
+	first, rest := catalogueNames(3)
+	for name, tc := range map[string]struct {
+		slow, share string // the scenario with a regression, the ones a shard left
+		fails       string // a scenario that did not pass
+		code        int
+		left        string
+	}{
+		"nothing missed":              {code: 0},
+		"a regression":                {slow: "soak", code: 0, left: "soak"},
+		"a missed share":              {share: "stress", fails: "stress", code: 0, left: "stress"},
+		"both, in catalogue order":    {slow: "soak", share: "stress", fails: "stress", code: 0, left: "soak,stress"},
+		"a failure that is no share":  {fails: "stress", code: 1},
+		"a share kept in the end":     {share: "stress", code: 0},
+		"a failure beside a slowdown": {slow: "soak", fails: "stress", code: 1, left: "soak"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			a, b := writeShard(t, dir, "a", "nightly", 10, first...), writeShard(t, dir, "b", "nightly", 10, rest...)
+			for _, p := range []string{a, b} {
+				raw, err := os.ReadFile(figuresPath(p))
+				var f figures
+				if err != nil || json.Unmarshal(raw, &f) != nil {
+					t.Fatal(err)
+				}
+				for i := range f.Scenarios {
+					f.Scenarios[i].Passed = f.Scenarios[i].Name != tc.fails
+				}
+				if err := writeFigures(figuresPath(p), f); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := 10.0
+			if tc.slow != "" {
+				before = 1
+			}
+			prev := writeJSON(t, figuresWith("nightly", "soak", classNear, 100, before, before))
+			out, left := filepath.Join(dir, "load-report.md"), filepath.Join(dir, "elsewhere.txt")
+			code, stdout, errs := runMergeCLI("-profile", "nightly", "-report", out, "-previous", prev, "-share", tc.share, "-elsewhere", left, a, b)
+			got, err := os.ReadFile(left)
+			if err != nil || code != tc.code || string(got) != tc.left || strings.Contains(stdout, "left to a second machine: ") != (tc.left != "") {
+				t.Errorf("exit %d, left %q, %v; want %d, %q\n%s%s", code, got, err, tc.code, tc.left, stdout, errs)
+			}
+		})
+	}
+	dir := t.TempDir()
+	md := writeShard(t, dir, "a", "nightly", 1, "soak")
+	for want, args := range map[string][]string{
+		"-share needs -elsewhere": {"-share", "stress", md},
+		"none":                    {"-elsewhere", filepath.Join(dir, "none", "x"), md},
+	} {
+		if code, _, errs := runMergeCLI(append([]string{"-profile", "nightly", "-report", filepath.Join(dir, "r.md")}, args...)...); code != 2 || !strings.Contains(errs, want) {
+			t.Errorf("%v: exit %d, %q", args, code, errs)
+		}
+	}
+	// A previous file that cannot be read is no slow machine.
+	bad := filepath.Join(dir, "bad.json")
+	if err := os.WriteFile(bad, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, b := writeShard(t, dir, "a", "nightly", 1, first...), writeShard(t, dir, "b", "nightly", 1, rest...)
+	if code, _, _ := runMergeCLI("-profile", "nightly", "-report", filepath.Join(dir, "r.md"), "-previous", bad, "-elsewhere", filepath.Join(dir, "e"), a, b); code != 1 {
+		t.Errorf("an unreadable previous file: exit %d", code)
+	}
+}

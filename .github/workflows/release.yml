@@ -19,9 +19,9 @@
 # maintainer pushes, or by hand for a tag that exists. Tags are never moved
 # or deleted here, and a tag whose release is published, or
 # whose :X.Y.Z image exists, is refused before anything is built. Before
-# anything is built, scripts/ci-gate.sh asks for the green CI run and the green
-# release checks (release-checks.yml: mutation testing, parity, fuzzing, DAST)
-# of the very tree the tag names; nothing is tested a second time here. See
+# anything is built, scripts/ci-gate.sh asks for the green CI run of the very
+# tree the tag names and scripts/night.sh whether every night workflow (mutation
+# testing, fuzzing, load, parity and DAST) is green; nothing is tested here. See
 # docs/RELEASING.md.
 name: Release
 
@@ -84,7 +84,6 @@ jobs:
       packages: write
       id-token: write
       attestations: write
-      issues: read # the issue of a red night
     outputs:
       digest: ${{ steps.build.outputs.digest }}
       version: ${{ steps.tag.outputs.version }}
@@ -95,11 +94,6 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
           persist-credentials: false
-      - name: No red night is open
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: scripts/mutation-night.sh clear
       - name: The tag is a confirmed release, an annotated vX.Y.Z equal to version.txt
         id: tag
         env:
@@ -189,14 +183,14 @@ jobs:
         run: |
           web=$(gh api repos/mavrovde/viafrei-web/releases/latest --jq .tag_name)
           go run ./internal/release/inventory age -dir test/inventory -web "${web#v}"
-      - name: CI and the release checks passed on the tagged commit (REL-015)
+      - name: CI passed on the tagged commit, and no night is red (REL-015)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ steps.tag.outputs.commit }}
         run: |
-          scripts/ci-gate.sh ci "$SHA"
-          scripts/ci-gate.sh release "$SHA"
+          scripts/ci-gate.sh "$SHA"
+          scripts/night.sh clear
       - name: Image tags
         id: tags
         env:

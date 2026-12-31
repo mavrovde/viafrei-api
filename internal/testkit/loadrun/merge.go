@@ -19,7 +19,8 @@ import (
 // whole catalogue on one stack does (TST-007, TST-021).
 //
 //	loadrun merge -profile nightly -report load-report.md \
-//	    [-previous previous/load-report.json] shard-a/load-report.md ...
+//	    [-previous previous/load-report.json] [-share stress] [-elsewhere elsewhere.txt] \
+//	    shard-a/load-report.md ...
 //
 // Each argument is a shard's report (written with -shard); its figures are
 // read from beside it. Every scenario of the catalogue must be run by
@@ -27,6 +28,12 @@ import (
 // figures are missing, unreadable or of another budget, and a failed
 // scenario each fail the merge (exit 1), named in the report. Exit 2 on a
 // usage error.
+//
+// With -elsewhere, what a machine misses as well as the server is left to a
+// second one: the scenarios the shards named as missing nothing but a share
+// (-share) and those with a regression fail the merge no longer and are written
+// there, comma-separated, to be run with -scenarios and -previous on another
+// machine, which judges them.
 func runMerge(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(prog+" merge", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -35,6 +42,8 @@ func runMerge(args []string, stdout, stderr io.Writer) int {
 		report   = fs.String("report", "load-report.md", "the merged Markdown report; the merged figures go beside it, .json for .md")
 		previous = fs.String("previous", "", "the previous main run's figures to compare with; empty compares with nothing, and the report says so (TST-021)")
 		tol      = fs.Float64("regression-tolerance", 0.10, "the growth of a class's p95 or p99 over the previous run that fails it, a fraction (TST-021)")
+		share    = fs.String("share", "", "the scenarios the shards left to a second machine (their -elsewhere files), comma-separated")
+		left     = fs.String("elsewhere", "", "write here the scenarios of -share and those with a regression, comma-separated, empty when there is none: they fail this merge no longer")
 		floor    = fs.Duration("regression-floor", 5*time.Millisecond, "a p95 or p99 growth no larger than this is never a regression (TST-021)")
 	)
 	if err := fs.Parse(args); err != nil {
@@ -57,6 +66,10 @@ func runMerge(args []string, stdout, stderr io.Writer) int {
 	case !strings.HasSuffix(*report, ".md"):
 		return fail("-report must end in .md, so that the figures can go beside it")
 	}
+	shared := strings.FieldsFunc(*share, func(r rune) bool { return r == ',' })
+	if len(shared) > 0 && *left == "" {
+		return fail("-share needs -elsewhere: a share missed is judged somewhere")
+	}
 	for _, a := range fs.Args() {
 		if !strings.HasSuffix(a, ".md") {
 			return fail("%s is not a shard report (.md)", a)
@@ -71,9 +84,22 @@ func runMerge(args []string, stdout, stderr io.Writer) int {
 		return fail("%v", err)
 	}
 	failed := 0
+	var elsewhere []string
 	for _, s := range m.figs.Scenarios {
-		if !s.Passed {
+		missed := !s.Passed && slices.Contains(shared, s.Name)
+		if !s.Passed && !missed {
 			failed++
+		}
+		if missed || slices.Contains(cmp.slower, s.Name) {
+			elsewhere = append(elsewhere, s.Name)
+		}
+	}
+	if *left != "" {
+		if err := os.WriteFile(*left, []byte(strings.Join(elsewhere, ",")), 0o600); err != nil {
+			return fail("%v", err)
+		}
+		if len(elsewhere) > 0 {
+			fmt.Fprintf(stdout, "%s merge: left to a second machine: %s\n", prog, strings.Join(elsewhere, ", "))
 		}
 	}
 	for _, p := range m.problems {
@@ -87,7 +113,7 @@ func runMerge(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "%s merge: %d shard(s), %d scenario(s), %d failed, %d problem(s); report in %s, figures in %s\n",
 		prog, len(m.shards), len(m.figs.Scenarios), failed, len(m.problems), *report, figuresPath(*report))
-	if failed > 0 || len(m.problems) > 0 || cmp.failed() {
+	if failed > 0 || len(m.problems) > 0 || cmp.state == unreadable || len(cmp.regressions) > 0 && *left == "" {
 		return 1
 	}
 	return 0

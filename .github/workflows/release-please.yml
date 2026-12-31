@@ -3,8 +3,9 @@
 #   release       when a release pull request was merged, release-please
 #                 writes a DRAFT release (a draft creates no tag); otherwise
 #                 it does nothing.
-#   tag           scripts/ci-gate.sh checks again that CI and the release
-#                 checks passed on the release commit's tree (REL-015), the
+#   tag           scripts/ci-gate.sh checks again that CI passed on the
+#                 release commit's tree and scripts/night.sh that every
+#                 night workflow is green (REL-015), the
 #                 annotated tag vX.Y.Z is created on the
 #                 release commit and pushed, and release.yml is started as a
 #                 run of its own (workflow_dispatch, input tag). That run
@@ -16,8 +17,8 @@
 #                 computed from the tag just pushed; after a failed tag job it
 #                 does not run.
 #   approve       approves the runs of CI and Security on that pull request
-#                 (scripts/approve-release-runs.sh). A maintainer approves the
-#                 newest Release checks run just before the merge.
+#                 (scripts/approve-release-runs.sh). That CI is one
+#                 short job, for the pull request changes three files alone.
 # Every job uses the built-in GITHUB_TOKEN and nothing else, and none holds a
 # publishing grant: only release.yml publishes. A tag pushed with GITHUB_TOKEN
 # starts no workflow, but a workflow_dispatch sent with it does, so the tag job
@@ -89,14 +90,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - name: CI and the release checks passed on the release commit (REL-015)
+      - name: CI passed on the release commit, and no night is red (REL-015)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ needs.release.outputs.sha }}
         run: |
-          scripts/ci-gate.sh ci "$SHA"
-          scripts/ci-gate.sh release "$SHA"
+          scripts/ci-gate.sh "$SHA"
+          scripts/night.sh clear
       - name: Create and push the annotated tag
         env:
           TAG: ${{ needs.release.outputs.tag }}

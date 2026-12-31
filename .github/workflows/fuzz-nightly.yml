@@ -1,28 +1,33 @@
-# Fuzzing with the nightly budget, by hand (TEST-006, TST-016): the long
-# budget of every native fuzz target of test/fuzz/targets.tsv, and the long
-# schema-driven run of
-# Schemathesis against the compose stack this job starts, with the response
+# Fuzzing, once a night (TEST-006, TST-016): what the four night workflows have
+# in common is in mutation-nightly.yml and docs/nights.md. Every native fuzz
+# target of test/fuzz/targets.tsv for 5 minutes, and the long schema-driven run
+# of Schemathesis against the compose stack this job starts, with the response
 # time held to the 2 s deadline plus 50 ms. Neither reaches anything but the
 # code under test and that CI-started instance (TST-010).
 #
-# Every job ends within 15 minutes (the owner's cap is 30): each native target runs in
-# a job of its own, from the matrix scripts/fuzz.sh --matrix derives from the
-# inventory (so a new target gets its job without an edit here), and a
-# gather job assembles the one report and fails when a target's job failed
-# or left no report. A budget above 12m per target is refused up front.
+# Each native target runs in a job of its own, from the matrix scripts/fuzz.sh
+# --matrix derives from the inventory (so a new target gets its job without an
+# edit here), three at a time, and a gather job assembles the one report and
+# fails when a target left no report. The budget: 27 targets of 5 minutes and
+# 40 seconds of setup, three at a time, are 51 minutes, about as long as the
+# mutation run beside them.
 #
 # The report names, per target, the executions, the new corpus entries and
 # the crashes; a target that ran zero executions fails. Crash reproducers
 # and the new corpus entries are uploaded in the package layout, ready to be
 # committed: a reproducer becomes a unit test in the fixing pull request.
 name: Fuzz nightly
+run-name: Fuzz nightly${{ inputs.repeat && format(', repeats run {0}', inputs.repeat) || '' }}
 
 on:
+  schedule:
+    - cron: "17 4 * 1-3,11,12 *" # UTC, November to March
+    - cron: "17 3 * 4-10 *" # UTC, April to October
   workflow_dispatch:
     inputs:
-      budget:
-        description: Fuzzing time per target (a Go duration, at most 12m)
-        default: 10m
+      repeat:
+        description: The id of the red run whose failed parts are run again; empty for a whole night
+        default: ""
 
 permissions:
   contents: read
@@ -33,12 +38,42 @@ concurrency:
 
 env:
   GOTOOLCHAIN: local
+  BUDGET: 5m # a target
 
 jobs:
+  question:
+    name: What this night runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the earlier runs of this workflow
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      parts: ${{ steps.plan.outputs.parts }}
+      from: ${{ steps.plan.outputs.from }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: The parts of this night
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+        shell: bash # with pipefail
+        run: |
+          mapfile -t targets < <(scripts/fuzz.sh --parts)
+          [[ ${#targets[@]} -gt 0 ]] || { echo "::error::the inventory names no fuzz target"; exit 1; }
+          scripts/night.sh plan "${targets[@]}" schema | tee -a "$GITHUB_OUTPUT"
+
   plan:
     name: One job per fuzz target
+    needs: question
+    if: needs.question.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     outputs:
       targets: ${{ steps.matrix.outputs.targets }}
     steps:
@@ -46,20 +81,21 @@ jobs:
         with:
           persist-credentials: false
       - id: matrix
+        name: The targets of this night
         env:
-          BUDGET: ${{ inputs.budget || '10m' }}
-        run: scripts/fuzz.sh --matrix "$BUDGET" >> "$GITHUB_OUTPUT"
+          PARTS: ${{ needs.question.outputs.parts }}
+        run: scripts/fuzz.sh --matrix "$BUDGET" "$PARTS" >> "$GITHUB_OUTPUT"
 
   native:
-    name: Fuzz ${{ matrix.target }} (nightly budget)
+    name: "Fuzz: ${{ matrix.name }}"
     needs: plan
+    if: needs.plan.outputs.targets != '[]'
     runs-on: ubuntu-24.04
-    # Evidence (run of 2026-11-22, one job): a target took its 10 min budget
-    # plus 1 to 20 s of build; the job's setup 13 s. One target per job is
-    # about 11 min.
+    # Evidence (run of 2026-12-20): a target of 10 minutes was a job of 10 to 11.
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.targets) }}
     steps:
@@ -71,64 +107,105 @@ jobs:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
       - name: The job's fuzz target
         env:
-          BUDGET: ${{ inputs.budget || '10m' }}
           FUZZ_TARGETS: ${{ matrix.target }}
           FUZZ_CORPUS_OUT: fuzz-corpus
-          NAME: ${{ matrix.name }}
-        run: scripts/fuzz.sh "$BUDGET" "fuzz-report-$NAME.md"
+        run: scripts/fuzz.sh "$BUDGET" fuzz-report.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: fuzz-shard-${{ matrix.name }}
+          name: night-${{ matrix.name }}
           path: |
-            fuzz-report-${{ matrix.name }}.md
+            fuzz-report.md
             fuzz-crashers
             fuzz-corpus
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: warn
 
   gather:
+    # Runs after a red target too, for the report names each. It fails only when
+    # every target passed and a report is missing: a target that did not pass is
+    # its own job's to tell, and one that was cut is no finding.
     name: Every fuzz target, one report
-    needs: [plan, native]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    needs: [question, plan, native]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.targets != '[]' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the targets of the night that is repeated
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: fuzz-shard-*
-          path: fuzz-nightly
-          merge-multiple: true
+      - name: Pull what each target left, here or in the run it passed in
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+          PARTS: ${{ needs.question.outputs.parts }}
+        run: |
+          mapfile -t parts < <(scripts/fuzz.sh --parts)
+          scripts/night.sh collect fuzz-nightly "${parts[@]}"
       - name: One report over every target
         env:
-          BUDGET: ${{ inputs.budget || '10m' }}
-          SHARDS: ${{ needs.native.result }}
-        run: scripts/fuzz.sh --gather fuzz-nightly "$BUDGET" fuzz-nightly/fuzz-report.md && { [[ $SHARDS == success ]] || { echo "FAIL, a fuzz job ended $SHARDS" >&2; exit 1; }; }
+          NATIVE: ${{ needs.native.result }}
+        run: |
+          scripts/fuzz.sh --gather fuzz-nightly "$BUDGET" fuzz-report.md || [[ $NATIVE != success ]]
       - name: Report in the job summary
-        if: always() && hashFiles('fuzz-nightly/fuzz-report.md') != ''
-        run: cat fuzz-nightly/fuzz-report.md >> "$GITHUB_STEP_SUMMARY"
+        if: always() && hashFiles('fuzz-report.md') != ''
+        run: cat fuzz-report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: fuzz-nightly
-          path: fuzz-nightly
+          path: fuzz-report.md
           retention-days: 30
-          if-no-files-found: error
+          if-no-files-found: warn
 
   schema:
-    name: Schema-driven fuzzing (Schemathesis, nightly budget)
+    name: "Schema-driven fuzzing (Schemathesis): schema"
+    needs: question
+    if: contains(needs.question.outputs.parts, '"schema"')
     runs-on: ubuntu-24.04
-    # Evidence: 4.4 and 8.8 min in the runs of 2026-11-15 and 2026-11-22.
+    # Evidence: 500 examples an operation took 26 minutes on 2026-12-20, near
+    # the limit of the job; 200 are about 12.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Pull the images of the stack and the fuzzer's
+        run: scripts/pull-stack.sh scripts/compose-smoke.sh
       - name: Long run against the compose stack, every answer within 2.05 s
         env:
-          SMOKE_MAX_EXAMPLES: "500"
+          SMOKE_MAX_EXAMPLES: "200"
           SMOKE_MAX_RESPONSE_TIME: "2.05"
         run: make compose-test COMMIT=${{ github.sha }}
+
+  report:
+    name: Report the night
+    needs: [question, plan, native, gather, schema]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write # the jobs of this run, and the one repeat of what was cut
+      checks: read # whether somebody cancelled it
+      issues: write # one issue, a comment in it, its end
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Close the issue of a green night, repeat what was cut, report what is red
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REPEAT: ${{ inputs.repeat }}
+          RUN: ${{ needs.question.outputs.run }}
+          RESULTS: question=${{ needs.question.result }} plan=${{ needs.plan.result }} native=${{ needs.native.result }} gather=${{ needs.gather.result }} schema=${{ needs.schema.result }}
+          ASSIGNEE: mavrovde
+          MILESTONE: 12
+          REPORT_ARTIFACT: fuzz-nightly
+          REPORT_FILE: fuzz-report.md
+        run: scripts/night.sh report

@@ -71,7 +71,7 @@ func TestTestImagesArePinned(t *testing.T) {
 	// reaper is started from; it equals the internal value it was replaced by.
 	reaper := testcontainers.ReaperDefaultImage //nolint:staticcheck // see above
 	pin := readPin(t).Ref
-	for _, file := range []string{"ci.yml", "release-checks.yml"} {
+	for _, file := range []string{"ci.yml", "checks-nightly.yml"} {
 		for _, f := range testImageFindings(pgtest.Image, pin, reaper, composeSrc, readText(t, ".github", "workflows", file)) {
 			t.Error(file + ": " + f)
 		}

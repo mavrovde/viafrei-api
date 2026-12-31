@@ -26,6 +26,8 @@ func TestCheckExitCodes(t *testing.T) {
 	res := write("unit.json", `{"Action":"output","Package":"m/p","Test":"TestA","Output":"    a_test.go:9: REQ-ID: AAA-001\n"}`+"\n"+
 		`{"Action":"pass","Package":"m/p","Test":"TestA","Elapsed":0.1}`+"\n")
 	empty := write("empty.json", "")
+	near := write("near.json", `{"Action":"output","Package":"m/p","Test":"TestA","Output":"    a_test.go:9: REQ-ID: AAA-001\n"}`+"\n"+
+		`{"Action":"pass","Package":"m/p","Test":"TestA","Elapsed":1.7}`+"\n")
 	report := filepath.Join(dir, "report.md")
 	wiki := t.TempDir()
 	for name, body := range map[string]string{
@@ -44,6 +46,7 @@ func TestCheckExitCodes(t *testing.T) {
 		out  string
 	}{
 		{"covered", []string{"check", "-catalogue", cat, "-scope", ok, "-results", "unit=" + res, "-report", report}, 0, "1 in scope, 1 tests from 1 result file(s), 1 requirement(s) covered: ok"},
+		{"close to its bound", []string{"check", "-catalogue", cat, "-scope", ok, "-results", "unit=" + near}, 0, "::warning::close to its time bound: "},
 		{"uncovered", []string{"check", "-catalogue", cat, "-scope", missing, "-results", "unit=" + res}, 1, "FAIL: in-scope requirement AAA-002 has no passing test"},
 		{"no results", []string{"check", "-catalogue", cat, "-scope", ok}, 2, ""},
 		{"empty results", []string{"check", "-catalogue", cat, "-scope", ok, "-results", "unit=" + empty}, 2, ""},

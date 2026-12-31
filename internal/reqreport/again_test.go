@@ -121,3 +121,20 @@ func TestTheSecondMachineIsAskedAboutTheSlowTests(t *testing.T) {
 		t.Errorf("skipped twice: %+v", got[0])
 	}
 }
+
+// A test within its bound that took more than 80 % of it is named, and fails
+// nothing; one past it is a finding and not named twice.
+func TestATestCloseToItsBoundIsNamed(t *testing.T) {
+	req.Covers(t, "TST-012")
+	for took, near := range map[time.Duration]int{
+		TestBound * 8 / 10:                0,
+		TestBound*8/10 + time.Millisecond: 1,
+		TestBound:                         1,
+		TestBound + 100*time.Millisecond:  0,
+	} {
+		r := Check(nil, nil, 1, []TestResult{{Level: "unit", Package: "m/p", Name: "TestA", Outcome: "pass", leaf: true, Elapsed: took, took: []time.Duration{took}}})
+		if len(r.Near) != near || r.Failed() != (took > TestBound) {
+			t.Errorf("%s: near %v, findings %v", took, r.Near, r.Findings)
+		}
+	}
+}

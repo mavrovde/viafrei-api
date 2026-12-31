@@ -84,7 +84,7 @@ func TestThePartsAreRunAndJudgedTogether(t *testing.T) {
 		"job integration-shard runs parts [1 2 3 4 5], the plan has [1 2 3 4 5 6]": {"part: [1, 2, 3, 4, 5, 6]", "part: [1, 2, 3, 4, 5]"},
 		"job test-shard runs parts [1 2], the plan has [1 2 3]":                    {"part: [1, 2, 3]\n", "part: [1, 2]\n"},
 		"job integration-shard counts its parts wrong":                             {"part ${{ matrix.part }} of 6)", "part ${{ matrix.part }} of 5)"},
-		"job coverage does not wait for integration-shard":                         {"needs: [test-shard, integration-shard]", "needs: [test-shard]"},
+		"job coverage does not wait for integration-shard":                         {"needs: [change, test-shard, integration-shard]", "needs: [change, test-shard]"},
 		"test-perf.json is written after no part":                                  {"tee test-perf.json", "tee other.json"},
 		"test-examples-tz.json is written after no part":                           {"if: matrix.part == 5", "if: matrix.part == 7"},
 		"ci.yml does not parse":                                                    {"jobs:\n", "jobs: ["},

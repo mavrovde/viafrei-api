@@ -18,7 +18,13 @@ type Report struct {
 	// Notes are what fails nothing and is to be seen: the tests past their
 	// bound on the first machine and within it on the second.
 	Notes []string
+	// Near are the tests that passed within their bound and took more than
+	// nearly of it: the next to fail on a busy machine.
+	Near []string
 }
+
+// nearly is the share of its bound a test may take before it is named.
+const nearly = 0.8
 
 // Failed reports whether any finding fails the build.
 func (r *Report) Failed() bool { return len(r.Findings) > 0 }
@@ -31,6 +37,9 @@ func (r *Report) Failed() bool { return len(r.Findings) > 0 }
 //   - a leaf test that ran longer than TestBound, or one with subtests that
 //     took longer than SetupBound beside them;
 //   - a test that failed.
+//
+// A test within its bound that took more than 80 % of it is named and fails
+// nothing.
 func Check(cat map[string]Requirement, scope []string, files int, tests []TestResult) *Report {
 	r := &Report{Catalogue: cat, Scope: scope, Tests: tests, Files: files, Covering: map[string][]TestResult{}}
 	for _, t := range tests {
@@ -41,6 +50,7 @@ func Check(cat map[string]Requirement, scope []string, files int, tests []TestRe
 	}
 	sort.Strings(r.Findings)
 	sort.Strings(r.Notes)
+	sort.Strings(r.Near)
 	return r
 }
 
@@ -59,6 +69,8 @@ func (r *Report) checkTest(t TestResult) {
 		r.Findings = append(r.Findings, t.timed())
 	} else if t.second != nil {
 		r.Notes = append(r.Notes, t.timed())
+	} else if float64(t.judged()) > nearly*float64(t.bound()) {
+		r.Near = append(r.Near, fmt.Sprintf("%s took %s of its %s (TST-012)", t.Key(), t.judged(), t.bound()))
 	}
 }
 

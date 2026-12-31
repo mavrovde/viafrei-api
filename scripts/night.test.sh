@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# night.test.sh: the self-test of scripts/night.sh, against a stand-in gh that answers from files through the script's own
+# filters and writes its calls down. No network. The last line is the tally; exit 1 when a check failed.
+# shellcheck disable=SC2181,SC2209,SC2319 # a check reads the status of the condition before it; FAIL=run names a kind of call
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+S=${NIGHT_SCRIPT:-$here/night.sh}
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+check() { if [[ $2 -eq 0 ]]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "  ✗ $1"; sed 's/^/      /' "$T/out" "$T/err" | head -n 12; fi; }
+# FAIL names the kinds of call that fail: runs, jobs, run, issues, write, milestone, start, download, notes.
+cat > "$T/gh" <<'G'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$T/calls"
+no() { [[ " ${FAIL:-} " != *" $1 "* ]] || exit 1; }
+answer() { local f=$1; shift; while [[ $1 != --jq ]]; do shift; done; jq -r "$2" "$T/$f"; }
+case "$*" in
+  "workflow run "*) no start ;;
+  "run download "*) no download; while [[ $1 != -D ]]; do shift; done; mkdir -p "$2"; cp "$T/report.md" "$2/" 2>/dev/null || : ;;
+  *"-F milestone="*) no milestone; no write; echo "https://github.com/o/r/issues/1" ;;
+  *"/comments "* | *"/issues "* | *"-X PATCH "*) no write; echo "https://github.com/o/r/issues/1" ;;
+  *"status=completed&"*) no runs; w=${2#*/workflows/}; w=${w%%/*}; f=runs.json; echo x >> "$T/asked"; if [[ -e $T/late.json && $(wc -l < "$T/asked") -ge 3 ]]; then f=late.json; fi; [[ -e $T/$w.json ]] && f=$w.json; answer "$f" "$@" ;;
+  *"/annotations"*) no notes; echo "${NOTE:-The operation was canceled.}" ;;
+  *"/jobs?per_page"*) no jobs; r=${3#*/runs/}; answer "jobs-${r%%/*}.json" "$@" ;;
+  *"/actions/runs/"*) no run; answer "run-${2##*/}.json" "$@" ;;
+  *"/issues?state=open"*) no issues; answer issues.json "$@" ;;
+  *) exit 9 ;;
+esac
+G
+chmod +x "$T/gh"
+sha=$(printf 'a%.0s' {1..40}); old=$(printf 'b%.0s' {1..40})
+run() {
+  : > "$T/calls"; : > "$T/asked"
+  env T="$T" GH_BIN="$T/gh" NIGHT_POLL_S=0 GH_REPO=o/r GITHUB_SHA="${SHA:-$sha}" GITHUB_EVENT_NAME="${EVENT:-schedule}" GITHUB_RUN_ID=77 GITHUB_WORKFLOW="Load nightly" \
+    GITHUB_WORKFLOW_REF="${REF-o/r/.github/workflows/load-nightly.yml@refs/heads/main}" ASSIGNEE=somebody MILESTONE="${MS-9}" bash "$S" "$@" > "$T/out" 2> "$T/err"
+}
+said() { grep -q -- "$1" "$T/out" "$T/err"; }
+called() { grep -q -- "$1" "$T/calls"; }
+# night CONCLUSION HOURS [ID [FILE]]: the newest completed run on main, on the commit $old.
+night() {
+  jq -n --arg c "$1" --argjson h "$2" --argjson id "${3:-88}" --arg s "$old" '{workflow_runs: [{id: $id, event: "schedule", conclusion: $c, head_sha: $s, created_at: (now - $h * 3600 | floor | todateiso8601)}]}' > "$T/${4:-runs.json}"
+}
+# jobs RUN TITLE NAME=CONCLUSION[=FAILED STEP]...: the jobs of a run, and its title.
+jobs() {
+  local id=$1 title=$2; shift 2
+  jq -n '{jobs: [$ARGS.positional[] | split("=") | {id: 5, name: .[0], conclusion: .[1], steps: ([{name: "Set up job", conclusion: "success"}] + (if .[2] then [{name: .[2], conclusion: "failure"}] else [] end))}]}' --args "$@" > "$T/jobs-$id.json"
+  jq -n --arg t "$title" --arg s "${ON:-$old}" '{display_title: $t, head_sha: $s}' > "$T/run-$id.json"
+}
+# before ID CONCLUSION COMMIT TITLE: one more completed run on main, newer than those there are.
+before() {
+  jq --argjson id "$1" --arg c "$2" --arg s "$3" --arg t "$4" '.workflow_runs |= [{id: $id, event: "workflow_dispatch", conclusion: $c, head_sha: $s, display_title: $t, created_at: (now - 3600 | floor | todateiso8601)}] + .' "$T/runs.json" > "$T/more.json" && mv "$T/more.json" "$T/runs.json"
+}
+issues() { jq -n '[$ARGS.positional[] | {number: tonumber, title: "The night is red: Load nightly", pull_request: null}]' --args "$@" > "$T/issues.json"; }
+
+# --- plan
+night success 1; jobs 88 "Load nightly"
+run plan soak spike; r=$?; [[ $r = 0 && $(cat "$T/out") = $'run=true\nparts=["soak","spike"]\nfrom=' ]]; check "a new commit: every part" $?
+SHA=$old run plan soak; [[ $(cat "$T/out") = $'run=false\nparts=[]\nfrom=' ]]; check "a commit with a green night: nothing" $?
+SHA=$old EVENT=workflow_dispatch run plan soak; [[ $(head -n 1 "$T/out") = run=true && ! -s $T/calls ]]; check "by hand it always runs" $?
+SHA=$old FAIL=runs run plan soak; r=$?; [[ $r = 0 && $(head -n 1 "$T/out") = run=true ]]; check "no answer: it runs" $?
+SHA=$old FAIL=run run plan soak; r=$?; [[ $r = 0 && $(head -n 1 "$T/out") = run=true ]]; check "a run that cannot be read: it runs" $?
+before 89 failure "$old" "Load nightly"; SHA=$old run plan soak; [[ $(head -n 1 "$T/out") = run=true ]]; check "green, then red by hand on the same commit: it runs" $?
+before 90 success "$old" "Load nightly, repeats run 89"; ON=$old jobs 89 "Load nightly"; ON=$old jobs 90 "Load nightly, repeats run 89"
+SHA=$old run plan soak; [[ $(head -n 1 "$T/out") = run=false ]]; check "a green repeat of a run on the same commit: nothing" $?
+before 91 failure "$sha" "Load nightly"; before 92 success "$old" "Load nightly, repeats run 91"; ON=$sha jobs 91 "Load nightly"; ON=$old jobs 92 "Load nightly, repeats run 91"
+SHA=$old run plan soak; [[ $(head -n 1 "$T/out") = run=true ]]; check "a green repeat of a run on another commit: the other parts never ran on this one, it runs" $?
+echo '{"workflow_runs":[]}' > "$T/runs.json"; run plan soak; r=$?; [[ $r = 0 && $(head -n 1 "$T/out") = run=true ]]; check "the first night ever: it runs" $?
+export EVENT=workflow_dispatch
+night failure 3; jobs 88 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=failure=go" "Compared=skipped"
+REPEAT=88 run plan soak spike gone; r=$?; [[ $r = 0 && $(cat "$T/out") = $'run=true\nparts=["spike","gone"]\nfrom='"$old" ]]; check "a repeat: the part that failed and the one that never came, with the commit" $?
+jobs 87 "Load nightly" "Load and faults: soak=success"; jobs 88 "Load nightly, repeats run 87" "Load and faults: spike=failure=go"
+REPEAT=88 run plan soak spike; [[ $(sed -n 2p "$T/out") = 'parts=["spike"]' ]]; check "a repeat of a repeat: what passed in the first night counts" $?
+jobs 88 "Load nightly, repeats run 88" "Load and faults: spike=failure=go"
+REPEAT=88 run plan soak spike; [[ $? = 1 ]] && said 'could not be read'; check "titles that go in a circle end" $?
+jobs 88 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=success" "Compared=failure=merge"
+REPEAT=88 run plan soak spike; [[ $(sed -n 2p "$T/out") = 'parts=["soak","spike"]' ]]; check "each part passed, the judgement did not: every part" $?
+REPEAT=86 run plan soak; r=$?; [[ $r = 1 && ! -s $T/out ]] && said 'is not the newest'; check "an older run is not repeated" $?
+night success 3; REPEAT=88 run plan soak; r=$?; [[ $r = 1 ]] && said 'is green'; check "a green run is not repeated" $?
+night failure 48; REPEAT=88 run plan soak; r=$?; [[ $r = 1 ]] && said '48 hours old'; check "an old one neither" $?
+night failure 3; FAIL=jobs REPEAT=88 run plan soak; r=$?; [[ $r = 1 && ! -s $T/out ]]; check "jobs that cannot be read: refused" $?
+FAIL=run REPEAT=88 run plan soak; [[ $? = 1 ]]; check "a title that cannot be read: refused" $?
+FAIL=runs REPEAT=88 run plan soak; [[ $? = 1 ]]; check "runs that cannot be read: refused" $?
+jobs 88 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=failure=go"
+SHA=$old REPEAT=88 run plan soak spike; r=$?; [[ $r = 1 && ! -s $T/out ]] && said 'found that on this very commit' && said 'spike: failure (go)'; check "a finding is not repeated on its own commit" $?
+jobs 88 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=cancelled" "Report the night=failure=Close the issue of a green night, repeat what was cut, report what is red"
+SHA=$old REPEAT=88 run plan soak spike; r=$?; [[ $r = 0 && $(sed -n 2p "$T/out") = 'parts=["spike"]' ]]; check "what was cut is, and the red report beside it is no finding" $?
+SHA=$old FAIL=jobs REPEAT=88 run plan soak; [[ $? = 1 ]]; check "…but not when nobody can say what it was" $?
+ON=$old jobs 87 "Load nightly" "Load and faults: spike=failure=go"; jobs 88 "Load nightly, repeats run 87" "Load and faults: spike=cancelled"
+SHA=$old REPEAT=88 run plan soak spike; r=$?; [[ $r = 1 ]] && said 'run 87 found that'; check "a finding of the run before the cut one counts too" $?
+jobs 88 "Load nightly" "Load and faults: spike=cancelled"
+before 90 failure "$sha" "Load nightly, repeats run 86"; jobs 90 "Load nightly, repeats run 86" "What this night runs=failure=The parts of this night"
+REPEAT=88 run plan spike; r=$?; [[ $r = 0 ]] && said 'run 90 is a repeat that was refused: passed over'; check "a refused repeat does not stand before the red night" $?
+FAIL=jobs REPEAT=88 run plan spike; [[ $? = 1 ]]; check "…and is not passed over unread" $?
+night failure 3; cp "$T/runs.json" "$T/late.json"; night success 20 70
+REPEAT=88 run plan spike; r=$?; [[ $r = 0 && $(wc -l < "$T/asked") -eq 3 ]]; check "a run that is listed late is asked for again" $?
+rm "$T/late.json"; REPEAT=88 run plan spike; r=$?; [[ $r = 1 && $(wc -l < "$T/asked") -eq 6 ]] && said 'is not the newest'; check "…six times, then refused" $?
+night failure 3
+REPEAT='88;x' run plan soak; [[ $? = 2 && ! -s $T/calls ]]; check "a run id that is no number is a wrong call" $?
+run plan; [[ $? = 2 ]]; check "no part is a wrong call" $?
+run plan 'a b'; [[ $? = 2 ]]; check "a part with a blank is a wrong call" $?
+REF=o/r/.github/workflows/ci.yml@x run plan soak; [[ $? = 2 ]]; check "outside a night workflow it is a wrong call" $?
+
+# --- kept
+jobs 87 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=failure=go"; jobs 88 "Load nightly, repeats run 87" "Load and faults: spike=failure=go"
+PARTS='["soak","spike"]' run kept "$T/kept" soak spike; r=$?; [[ $r = 0 && ! -s $T/calls ]]; check "a whole night keeps nothing" $?
+REPEAT=88 PARTS='["spike"]' run kept "$T/kept" soak spike; r=$?; [[ $r = 0 && $(grep -c 'run download' "$T/calls") = 1 ]] && called "run download 87 -R o/r -n night-soak -D $T/kept/night-soak"; check "what is not run again comes from the run it passed in" $?
+REPEAT=88 PARTS='["spike"]' run kept "$T/kept" soak spike other; r=$?; [[ $r = 1 ]] && said 'the part other did not run here'; check "a part nobody ran: refused" $?
+FAIL=download REPEAT=88 PARTS='["spike"]' run kept "$T/kept" soak; [[ $? = 1 ]]; check "an artifact that is gone: refused" $?
+run kept "$T/kept" soak; [[ $? = 2 ]]; check "kept without PARTS is a wrong call" $?
+
+# --- report
+export RUN=true RESULTS="question=success load=failure compared=failure"
+issues
+jobs 77 "Load nightly" "Load and faults: soak=cancelled" "Load and faults: spike=failure" "Compared=failure=Every needed job passed" "Ready=success"
+run report; r=$?; [[ $r = 0 ]] && called 'workflow run load-nightly.yml -R o/r --ref main -f repeat=77' && ! called '/issues'; check "cut, or the machine lost: repeated once by itself, no issue" $?
+jobs 77 "Load nightly" "Load and faults: soak=failure=Run actions/checkout@v7" "Load and faults: spike=failure=Pull the images of the stack"
+run report; called 'workflow run load-nightly.yml'; check "an action or a pull that failed is the machine's" $?
+jobs 77 "Load nightly" "Load and faults: soak=cancelled" "DAST: zap=failure=Upload SARIF to code scanning"
+run report; r=$?; [[ $r = 0 ]] && called 'workflow run load-nightly.yml'; check "an upload to code scanning too, and the run is not red for it" $?
+NOTE='The run was canceled by @somebody.' run report; r=$?; [[ $r = 1 ]] && ! called '^workflow run load' && called 'cancelled by hand'; check "cancelled by hand is not cut: an issue, no repeat" $?
+NOTE='The job has exceeded the maximum execution time of 15m0s' run report; called '^workflow run load'; check "out of time is" $?
+FAIL=notes run report; called '^workflow run load'; check "…and so is what GitHub does not explain" $?
+REPEAT=76 run report; r=$?; [[ $r = 1 ]] && ! called '^workflow run load' && called 'title=The night is red: Load nightly'; check "cut again in the repeat: an issue, no third run" $?
+FAIL=start run report; r=$?; [[ $r = 1 ]] && called 'title=The night is red'; check "a repeat that cannot be started: an issue" $?
+jobs 77 "Load nightly" "Load and faults: soak=cancelled" "Load and faults: spike=failure=The scenarios of the part"
+run report; r=$?; [[ $r = 1 ]] && ! called 'workflow run load-nightly.yml -R' && called 'repos/o/r/issues -f title=The night is red: Load nightly -f body='; check "one finding beside a cut: an issue at once" $?
+called 'finding Load and faults: spike: failure (The scenarios of the part)' && called 'broken Load and faults: soak: cancelled' && called 'actions/runs/77'; check "…it names each job, and why" $?
+called 'gh workflow run load-nightly.yml --ref main -f repeat=77'; check "…and the command that repeats the red parts" $?
+called 'assignees\[\]=somebody' && called '-F milestone=9 '; [[ $? = 0 && $(grep -c 'title=' "$T/calls") = 1 ]]; check "…once, with its assignee and its milestone" $?
+FAIL=milestone run report; r=$?; [[ $r = 1 && $(grep -c 'title=' "$T/calls") = 2 ]]; check "a milestone GitHub refuses: opened without it" $?
+MS='' run report; r=$?; [[ $r = 1 ]] && ! called 'milestone='; check "no milestone named: without one" $?
+issues 41 52; run report; r=$?; [[ $r = 1 ]] && called 'repos/o/r/issues/41/comments -f body=' && ! called 'title='; check "an open issue is commented, no second one opened" $?
+called 'creator=github-actions%5Bbot%5D'; check "…asked for the workflow's own issues alone" $?
+printf 'SURVIVED a.ts:1\n' > "$T/report.md"
+REPORT_ARTIFACT=load REPORT_FILE=report.md run report; called 'SURVIVED a.ts:1'; check "the report's head is in it" $?
+awk 'BEGIN { s = "x"; for (i = 0; i < 13; i++) s = s s; for (i = 0; i < 60; i++) print s }' > "$T/report.md"
+REPORT_ARTIFACT=load REPORT_FILE=report.md run report; r=$?; n=$(tr -cd x < "$T/calls" | wc -c); [[ $r = 1 && $((n / 100)) -ge 199 && $((n / 100)) -le 201 ]]; check "a report of long lines is cut, and does not hold the issue back" $?
+FAIL=download REPORT_ARTIFACT=load REPORT_FILE=report.md run report; r=$?; [[ $r = 1 ]] && called 'issues/41/comments'; check "no report does not hold it back" $?
+issues; FAIL=jobs run report; r=$?; [[ $r = 1 ]] && called 'title=' && called 'could not be read'; check "jobs that cannot be read: an issue, no repeat" $?
+FAIL=issues run report; r=$?; [[ $r = 1 ]] && ! called 'title='; check "open issues that cannot be read: red, no second issue" $?
+FAIL=write run report; [[ $? = 1 ]]; check "an issue GitHub refuses is red" $?
+export RESULTS="question=success load=success compared=success"
+run report; r=$?; [[ $r = 0 ]] && ! called '-f '; check "green and no issue: nothing is written" $?
+issues 41; run report; r=$?; [[ $r = 0 ]] && called 'issues/41/comments -f body=Green again' && called '-X PATCH repos/o/r/issues/41 -f state=closed'; check "green: the open issue is closed" $?
+FAIL=write run report; [[ $? = 1 ]]; check "an issue that cannot be closed is red" $?
+issues; RUN=false RESULTS="question=success load=skipped" run report; r=$?; [[ $r = 0 ]] && ! called '-f '; check "nothing new to run: green" $?
+REPEAT=76 RESULTS="question=success load=success zap=skipped" run report; r=$?; [[ $r = 0 ]] && ! called '-f '; check "a part a repeat leaves out: green" $?
+RESULTS="question=success load=skipped" run report; called 'title=\|workflow run'; check "a part skipped in a night that ran is red" $?
+RESULTS='' run report; [[ $? = 2 ]]; check "report without RESULTS is a wrong call" $?
+issues; night failure 3; jobs 77 "Load nightly, repeats run 88" "What this night runs=failure=The parts of this night"
+export REPEAT=88 RESULTS="question=failure load=skipped"
+run report; r=$?; [[ $r = 1 ]] && called 'was refused and judged nothing' && called 'repeat=88'; check "a refused repeat: the issue names the night that is still red" $?
+night success 3; run report; r=$?; [[ $r = 1 ]] && ! called 'title='; check "…and none is opened over a green one" $?
+FAIL=runs run report; r=$?; [[ $r = 1 ]] && called 'title='; check "…or when nobody can say" $?
+unset RESULTS RUN REPEAT
+
+# --- clear
+mkdir "$T/w"; touch "$T/w/a-nightly.yml" "$T/w/b-nightly.yml" "$T/w/ci.yml"
+export NIGHT_WORKFLOWS=$T/w REF=
+night success 47; run clear; r=$?; [[ $r = 0 ]] && said 'all 2 night workflows are green' && ! called '-f ' && ! called 'ci.yml'; check "each night green: a release goes on, and nothing is written" $?
+night failure 1 5 b-nightly.yml.json; run clear; r=$?; [[ $r = 1 ]] && said "b-nightly.yml on main ended 'failure'.*-f repeat=5" && said 'a-nightly.yml: green'; check "one red night of two: refused, with the way to repeat it" $?
+night cancelled 1 5 b-nightly.yml.json; run clear; [[ $? = 1 ]]; check "a night that was cut: refused" $?
+night success 48 5 b-nightly.yml.json; run clear; r=$?; [[ $r = 1 ]] && said '48 hours old, and the limit is 48'; check "a green night that is too old: refused" $?
+NIGHT_MAX_AGE_HOURS=50 run clear; [[ $? = 0 ]]; check "…within a longer NIGHT_MAX_AGE_HOURS it is not" $?
+NIGHT_MAX_AGE_HOURS=soon run clear; [[ $? = 2 && ! -s $T/calls ]]; check "a limit that is no number is a wrong call" $?
+echo '{"workflow_runs":[]}' > "$T/b-nightly.yml.json"; run clear; r=$?; [[ $r = 1 ]] && said 'b-nightly.yml has never run on main'; check "a workflow that never ran: refused" $?
+jq -n '{workflow_runs: [{id: 99, event: "pull_request", conclusion: "success", created_at: (now | floor | todateiso8601)}]}' > "$T/b-nightly.yml.json"
+run clear; r=$?; [[ $r = 1 ]] && said 'has never run on main'; check "a pull request's green run is no night" $?
+echo '{"message":"Not Found"}' > "$T/b-nightly.yml.json"; run clear; r=$?; [[ $r = 1 ]] && said 'could not be read'; check "an answer without runs is not read as none: refused" $?
+echo '{"workflow_runs":[{"id": 88, "event": "schedule", "conclusion":"success"}]}' > "$T/b-nightly.yml.json"; run clear; [[ $? = 1 ]]; check "a run without its time: refused" $?
+FAIL=runs run clear; [[ $? = 1 ]]; check "runs that cannot be read: refused" $?
+night success 1; before 90 failure "$sha" "Load nightly, repeats run 88"; cp "$T/runs.json" "$T/b-nightly.yml.json"; jobs 90 x "What this night runs=failure=The parts of this night"
+run clear; [[ $? = 0 ]]; check "a refused repeat of a green night does not stop a release" $?
+jobs 90 x "What this night runs=success" "Load and faults: soak=failure=go"; run clear; [[ $? = 1 ]]; check "a red one does" $?
+for f in "$here"/../.github/workflows/*-nightly.yml; do
+  : > "$T/out"; grep -qx '    name: What this night runs' "$f" && grep -qx '        name: The parts of this night' "$f" && grep -qx '      - name: Close the issue of a green night, repeat what was cut, report what is red' "$f"; check "${f##*/} has the names this script goes by" $?
+done
+rm "$T"/w/*-nightly.yml; run clear; r=$?; [[ $r = 1 ]] && said 'holds no night workflow'; check "no night workflow: refused" $?
+run other; [[ $? = 2 && ! -s $T/calls ]]; check "another word is a wrong call" $?
+
+echo "night.test.sh: $pass passed, $fail failed"
+[[ $fail -eq 0 && $pass -ge 85 ]]

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
+# compose-smoke.sh [ready]
+#
 # Compose smoke test: build and start the local stack, check /healthz, /readyz
 # and /v1/meta, run a short Schemathesis pass against the running API, and
-# tear the stack and its volume down on every exit path.
+# tear the stack and its volume down on every exit path. With "ready" it leaves
+# Schemathesis out (the pull request's run; the long one is the night's).
 #
 # It targets only the API container of this compose project, never a host on
 # the internet: Schemathesis gets --url explicitly, because the servers entry
@@ -11,6 +14,8 @@
 # script generates throwaway ones for this run.
 set -euo pipefail
 
+[[ $# -eq 0 || ( $# -eq 1 && $1 == ready ) ]] || { echo "usage: compose-smoke.sh [ready]" >&2; exit 2; }
+mode=${1:-all}
 cd "$(dirname "$0")/.."
 
 SCHEMATHESIS_IMAGE="ghcr.io/schemathesis/schemathesis:4.31.1@sha256:e6d34d7defc8c8a5c7a684255648a43b169cfe0c1e51b2bae7c68c310f3b0ab7"
@@ -19,8 +24,8 @@ API_URL="${API_URL:-http://localhost:8080}"
 HEALTH_URL="${HEALTH_URL:-http://localhost:8082}"
 EXAMPLES="${SMOKE_MAX_EXAMPLES:-25}"
 # The response-time check of the schema-driven fuzzing (TST-016): the 2 s
-# deadline plus 50 ms. The nightly long run sets it; the pull-request run
-# leaves it empty and keeps only the request timeout below.
+# deadline plus 50 ms. The nightly long run sets it; without it only the
+# request timeout below holds.
 MAX_RESPONSE_TIME="${SMOKE_MAX_RESPONSE_TIME:-}"
 PROJECT=viafrei-api
 
@@ -78,6 +83,11 @@ got=$(jq -r .data.contractVersion <<<"$body")
 [[ $got == "$want" ]] || fail "/v1/meta contractVersion $got, want $want"
 [[ $(jq -r .data.apiVersion <<<"$body") != null ]] || fail "/v1/meta has no apiVersion: $body"
 checks=$((checks + 1))
+
+if [[ $mode == ready ]]; then
+  echo "compose smoke: $checks of 3 checks passed (healthz, readyz, meta)"
+  exit 0
+fi
 
 docker run --rm --network "${PROJECT}_frontend" "$SCHEMATHESIS_IMAGE" \
   run http://api:8080/v1/openapi.json --url http://api:8080 \

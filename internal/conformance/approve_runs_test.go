@@ -46,15 +46,15 @@ const approveMaxReads = 20
 
 // approveRuns: on the head commit, CI and Security each have a pull_request run
 // that waits for approval (1, 3). The push run of CI (2), a run of another
-// workflow (4), a queued run (5) and Release checks (6), which a maintainer
-// approves just before the merge, are not approved.
+// workflow (4), a queued run (5) and one more workflow (6)
+// are not approved.
 const approveRuns = `{"workflow_runs":[
  {"id":1,"name":"CI","event":"pull_request","status":"completed","conclusion":"action_required"},
  {"id":2,"name":"CI","event":"push","status":"completed","conclusion":"action_required"},
  {"id":3,"name":"Security","event":"pull_request","status":"completed","conclusion":"action_required"},
  {"id":4,"name":"CodeQL","event":"pull_request","status":"completed","conclusion":"action_required"},
  {"id":5,"name":"Security","event":"pull_request","status":"queued","conclusion":null},
- {"id":6,"name":"Release checks","event":"pull_request","status":"completed","conclusion":"action_required"}]}`
+ {"id":6,"name":"Docs","event":"pull_request","status":"completed","conclusion":"action_required"}]}`
 
 // approveCases: what the script does against the stub. Runs that GitHub lists
 // only after a few reads are found, because every round asks again; a failed

@@ -38,6 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the parent, to tell a release commit
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
@@ -48,8 +49,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if scripts/ci-gate.sh ci "$GITHUB_SHA"; then
+          if scripts/ci-gate.sh "$GITHUB_SHA"; then
             echo "tested=true" >> "$GITHUB_OUTPUT"
+            # A release commit changes no code: its run measured no coverage, and main's analysis stands.
+            if scripts/release-proposal.sh files HEAD^1 HEAD; then echo "run=" >> "$GITHUB_OUTPUT"; fi
             echo "The tree of $GITHUB_SHA passed CI on its pull request; it is not tested again." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "tested=false" >> "$GITHUB_OUTPUT"
@@ -63,6 +66,9 @@ jobs:
     permissions:
       contents: read
       security-events: write # SARIF of ci.yml's scanners
+      checks: read # ci.yml's job change asks for no more than its caller holds
+      actions: read
+      pull-requests: read
     uses: ./.github/workflows/ci.yml
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

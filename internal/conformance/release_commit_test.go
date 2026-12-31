@@ -139,7 +139,7 @@ func TestAPushIsTestedUnlessItsPullRequestWas(t *testing.T) {
 		}
 	}
 	// The question is ci-gate.sh's, and only its yes skips the run.
-	if !strings.Contains(string(src), `if scripts/ci-gate.sh ci "$GITHUB_SHA"; then
+	if !strings.Contains(string(src), `if scripts/ci-gate.sh "$GITHUB_SHA"; then
             echo "tested=true"`) || strings.Count(string(src), "tested=true") != 1 {
 		t.Error("main.yml calls a tree tested without scripts/ci-gate.sh")
 	}

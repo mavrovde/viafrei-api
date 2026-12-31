@@ -1,11 +1,16 @@
 package conformance_test
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 
@@ -102,7 +107,7 @@ func measureFindings(w ciJobs) []string {
 		out = append(out, "job integration-shard does not run internal/perf alone into coverage-perf.out")
 	}
 	// The parity of the named statements with the frozen views adds no covered
-	// statement and runs before a release (parityGateFindings).
+	// statement and runs at night (parityGateFindings).
 	gate := runOf(w.Jobs["coverage"])
 	for _, want := range []string{
 		// What is past its bound on the machine that ran it is measured on this
@@ -125,12 +130,12 @@ func measureFindings(w ciJobs) []string {
 }
 
 // parityGateFindings: the parity of the named statements with the frozen views
-// is a set of its own (-parity), run before a release in shards side by side;
+// is a set of its own (-parity), run at night in shards side by side;
 // the parity job judges the shards together. Neither may swallow a failure.
 func parityGateFindings(src []byte) []string {
 	var w ciJobs
 	if err := yaml.Unmarshal(src, &w); err != nil {
-		return []string{"release-checks.yml does not parse: " + err.Error()}
+		return []string{"checks-nightly.yml does not parse: " + err.Error()}
 	}
 	var out []string
 	if r := runOf(w.Jobs["parity-shard"]); !strings.Contains(r, "./internal/adapters/store -args -parity -parity.shard=") || !strings.Contains(r, "-parity.ran=") {
@@ -145,9 +150,9 @@ func parityGateFindings(src []byte) []string {
 	return out
 }
 
-func TestTheParityRunsBeforeARelease(t *testing.T) {
+func TestTheParityIsJudgedTogether(t *testing.T) {
 	req.Covers(t, "TST-001")
-	src := string(readWorkflows(t)["release-checks.yml"])
+	src := string(readWorkflows(t)["checks-nightly.yml"])
 	for _, f := range parityGateFindings([]byte(src)) {
 		t.Error(f)
 	}
@@ -157,7 +162,7 @@ func TestTheParityRunsBeforeARelease(t *testing.T) {
 		"job parity-shard sets continue-on-error": {"  parity-shard:\n", "  parity-shard:\n    continue-on-error: true\n"},
 		"job parity sets continue-on-error":       {"  parity:\n", "  parity:\n    continue-on-error: true\n"},
 		"swallows a failure with || true":         {"| tee test-parity.json | go run ./internal/testkit/gotestsum-lite", "| tee test-parity.json | go run ./internal/testkit/gotestsum-lite || true"},
-		"release-checks.yml does not parse":       {"jobs:\n", "jobs: ["},
+		"checks-nightly.yml does not parse":       {"jobs:\n", "jobs: ["},
 	} {
 		bad := strings.Replace(src, plant[0], plant[1], 1)
 		if bad == src {
@@ -170,13 +175,13 @@ func TestTheParityRunsBeforeARelease(t *testing.T) {
 }
 
 // shareFindings: a load run that leaves a missed share to a second machine
-// (LOADRUN_ELSEWHERE) is followed by the job that judges it there: it waits for
-// the run, reads the file that names the scenarios, runs them, and leaves
-// nothing to a third.
+// (LOADRUN_ELSEWHERE) is followed by the job that judges it there: the merge
+// hands on what the shards missed and what grew over the nights before, and the
+// job runs those scenarios on its machine and leaves nothing to a third.
 func shareFindings(src []byte) []string {
 	var w ciJobs
 	if err := yaml.Unmarshal(src, &w); err != nil {
-		return []string{"ci.yml does not parse: " + err.Error()}
+		return []string{"load-nightly.yml does not parse: " + err.Error()}
 	}
 	var out []string
 	leaves := func(j ciJob) bool {
@@ -185,35 +190,98 @@ func shareFindings(src []byte) []string {
 	if !leaves(w.Jobs["load"]) {
 		out = append(out, "job load judges a share on its own machine alone")
 	}
-	judged := w.Jobs["load-judged"]
-	if !slices.Contains(needs(judged.Needs), "load") {
-		out = append(out, "job load-judged does not need load")
+	judged := w.Jobs["judged"]
+	if !slices.Contains(needs(judged.Needs), "gather") || !slices.Contains(needs(w.Jobs["gather"].Needs), "load") {
+		out = append(out, "job judged does not wait for the shards and their merge")
 	}
-	if r := runOf(judged); !strings.Contains(r, "missed=$(cat first/load-elsewhere.txt)") || !strings.Contains(r, `LOADRUN_SCENARIOS="$missed" scripts/load-test.sh pr load-judged.md`+"\n") {
-		out = append(out, "job load-judged does not run what the job load left to it")
+	if r := runOf(w.Jobs["gather"]); !strings.Contains(r, "for f in shards/night-*/load-elsewhere.txt; do") || !strings.Contains(r, `args=(-share "$share" -elsewhere elsewhere.txt)`) || !strings.Contains(r, `echo "elsewhere=$(cat elsewhere.txt)" >> "$GITHUB_OUTPUT"`) {
+		out = append(out, "job gather does not hand on what the shards and the comparison missed")
+	}
+	if r := runOf(judged); !strings.Contains(r, `LOADRUN_SCENARIOS="$MISSED" LOADRUN_PREVIOUS="$before" scripts/load-test.sh nightly load-judged.md`+"\n") || !slices.ContainsFunc(judged.Steps, func(s ciStep) bool { return s.Env["MISSED"] == "${{ needs.gather.outputs.elsewhere }}" }) {
+		out = append(out, "job judged does not run what the first machine missed")
 	}
 	if leaves(judged) {
-		out = append(out, "job load-judged leaves a share to another machine")
+		out = append(out, "job judged leaves a share to another machine")
 	}
-	return append(append(out, swallowFindings("load", w.Jobs["load"])...), swallowFindings("load-judged", judged)...)
+	for _, id := range []string{"load", "gather", "judged"} {
+		out = append(out, swallowFindings(id, w.Jobs[id])...)
+	}
+	return out
+}
+
+// The step of the second machine, run as GitHub runs it: with nothing missed it
+// starts no stack, without figures of the nights before (the first five nights,
+// or compare off) it runs without the comparison, and with them it hands them on.
+func TestTheSecondMachineRunsWithAndWithoutFigures(t *testing.T) {
+	req.Covers(t, "TST-007", "TST-021")
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w checkWorkflow
+	if err := yaml.Unmarshal(readWorkflows(t)["load-nightly.yml"], &w); err != nil {
+		t.Fatal(err)
+	}
+	script := ""
+	for _, s := range w.Jobs["judged"].Steps {
+		if s.Env["MISSED"] != "" {
+			script = s.Run
+		}
+	}
+	if script == "" {
+		t.Fatal("the job judged has no step with MISSED")
+	}
+	for name, c := range map[string]struct {
+		missed, figures, want string
+	}{
+		"nothing missed": {"", "", ""},
+		"no figures":     {"stress", "", "stress||nightly load-judged.md\n"},
+		"figures":        {"soak,stress", "before/load-report.json", "soak,stress|before/load-report.json|nightly load-judged.md\n"},
+		"in a folder":    {"soak", "before/load-previous/load-report.json", "soak|before/load-previous/load-report.json|nightly load-judged.md\n"},
+	} {
+		dir := t.TempDir()
+		write := func(file, body string, mode os.FileMode) {
+			p := filepath.Join(dir, file)
+			if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(body), mode); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write("scripts/load-test.sh", "#!/bin/sh\necho \"$LOADRUN_SCENARIOS|$LOADRUN_PREVIOUS|$*\" > ran\n", 0o700)
+		if c.figures != "" {
+			write(c.figures, "{}", 0o600)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		cmd := exec.CommandContext(ctx, bash, "--noprofile", "--norc", "-e", "-c", script) // #nosec G204 -- this repository's own workflow
+		cmd.Dir, cmd.Env = dir, []string{"PATH=" + os.Getenv("PATH"), "MISSED=" + c.missed}
+		out, err := cmd.CombinedOutput()
+		cancel()
+		ran, _ := os.ReadFile(filepath.Join(dir, "ran")) // #nosec G304 -- a file of the test's own directory
+		if err != nil || string(ran) != c.want {
+			t.Errorf("%s: ran %q, want %q: %v, %s", name, ran, c.want, err, out)
+		}
+	}
 }
 
 func TestAShareLeftToASecondMachineIsJudgedThere(t *testing.T) {
 	req.Covers(t, "TST-007")
-	src := string(readWorkflows(t)["ci.yml"])
+	src := string(readWorkflows(t)["load-nightly.yml"])
 	for _, f := range shareFindings([]byte(src)) {
 		t.Error(f)
 	}
-	const run = `LOADRUN_SCENARIOS="$missed" scripts/load-test.sh pr load-judged.md`
+	const run = `LOADRUN_SCENARIOS="$MISSED" LOADRUN_PREVIOUS="$before" scripts/load-test.sh nightly load-judged.md`
 	for want, plant := range map[string][2]string{
-		"judges a share on its own machine alone":   {"LOADRUN_ELSEWHERE: load-elsewhere.txt", "OTHER: load-elsewhere.txt"},
-		"load-judged does not need load":            {"    needs: load\n", "    needs: lint\n"},
-		"does not run what the job load left":       {run, "true"},
-		"does not run what the job load left to it": {"missed=$(cat first/load-elsewhere.txt)", "missed="},
-		"load-judged leaves a share":                {run, "LOADRUN_ELSEWHERE=x " + run},
-		"job load-judged sets continue-on-error":    {"  load-judged:\n", "  load-judged:\n    continue-on-error: true\n"},
-		"job load sets continue-on-error":           {"  load:\n", "  load:\n    continue-on-error: true\n"},
-		"ci.yml does not parse":                     {"jobs:\n", "jobs: ["},
+		"judges a share on its own machine alone":  {"LOADRUN_ELSEWHERE: load-elsewhere.txt", "OTHER: load-elsewhere.txt"},
+		"does not wait for the shards":             {"    needs: gather\n", "    needs: load\n"},
+		"does not hand on":                         {" -elsewhere elsewhere.txt)", ")"},
+		"does not run what the first":              {run, "true"},
+		"does not run what the first machine miss": {"MISSED: ${{ needs.gather.outputs.elsewhere }}", "MISSED: soak"},
+		"judged leaves a share":                    {run, run + "\n          LOADRUN_ELSEWHERE=x true"},
+		"job judged sets continue-on-error":        {"  judged:\n", "  judged:\n    continue-on-error: true\n"},
+		"job load sets continue-on-error":          {"  load:\n", "  load:\n    continue-on-error: true\n"},
+		"load-nightly.yml does not parse":          {"jobs:\n", "jobs: ["},
 	} {
 		bad := strings.Replace(src, plant[0], plant[1], 1)
 		if bad == src {
@@ -278,15 +346,15 @@ func TestCoverageGateIsWired(t *testing.T) {
 		"does not run its packages one at a time":                {"-race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out", "-race -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out"},
 		"one at a time, each within 25m":                         {"-p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out", "-p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out"},
 		"job coverage does not run scripts/boot":                 {"scripts/boot-coverage.sh coverage-boot.out", "true"},
-		"job sonar does not need coverage":                       {"needs: [coverage, docs-portal]", "needs: [docs-portal]"},
-		"job sonar does not need docs-portal":                    {"needs: [coverage, docs-portal]", "needs: [coverage]"},
+		"job sonar does not need coverage":                       {"needs: [change, coverage, docs-portal]", "needs: [change, docs-portal]"},
+		"job sonar does not need docs-portal":                    {"needs: [change, coverage, docs-portal]", "needs: [change, coverage]"},
 		"ci.yml does not parse":                                  {"jobs:\n", "jobs: ["},
 		"job coverage sets continue-on-error":                    {"    name: Coverage gate (100 % per package)\n", "    name: Coverage gate (100 % per package)\n    continue-on-error: true\n"},
-		"(Merge and gate) sets continue-on-error":                {"      - name: Merge and gate\n", "      - name: Merge and gate\n        continue-on-error: ${{ true }}\n"},
+		"(Merge and gate) sets continue-on-error":                {"        name: Merge and gate\n", "        name: Merge and gate\n        continue-on-error: ${{ true }}\n"},
 		"(Merge and gate) swallows a failure":                    {"coverage-perf.out coverage-boot.out |", "coverage-perf.out coverage-boot.out || true |"},
 		"swallows a failure with || true":                        {"-coverprofile=coverage-integration.out", "-coverprofile=coverage-integration.out || :"},
 		"job integration-shard sets continue-on-error":           {"  integration-shard:\n", "  integration-shard:\n    continue-on-error: true\n"},
-		"job coverage does not need integration-shard":           {"needs: [test-shard, integration-shard]", "needs: [test-shard]"},
+		"job coverage does not need integration-shard":           {"needs: [change, test-shard, integration-shard]", "needs: [change, test-shard]"},
 		"job coverage does not run go run ./cmd/reqreport check": {"go run ./cmd/reqreport check", "echo"},
 		"again -results test-unit.json -first":                   {"-first test-unit-again.json ", ""},
 		"again -results test-integration.json -first":            {"-first test-integration-again.json ", ""},
@@ -301,7 +369,19 @@ func TestCoverageGateIsWired(t *testing.T) {
 			t.Errorf("planted %q, the rule said %q", want, got)
 		}
 	}
-	explicit := strings.Replace(string(ci), "      - name: Merge and gate\n", "      - name: Merge and gate\n        continue-on-error: false\n", 1)
+	// One check that says no does not hide the next: every step but the first,
+	// which names the jobs that did not pass, runs whatever the ones before it
+	// said, and the last one names each that did not pass.
+	var w checkWorkflow
+	if err := yaml.Unmarshal(ci, &w); err != nil {
+		t.Fatal(err)
+	}
+	for i, st := range w.Jobs["coverage"].Steps[1:] {
+		if st.If != "${{ !cancelled() }}" && st.If != "always()" {
+			t.Errorf("job coverage step %d is left out when one before it failed", i+2)
+		}
+	}
+	explicit := strings.Replace(string(ci), "        name: Merge and gate\n", "        name: Merge and gate\n        continue-on-error: false\n", 1)
 	if f := coverageGateFindings([]byte(explicit)); explicit == string(ci) || len(f) > 0 {
 		t.Errorf("continue-on-error: false swallows nothing, yet the rule said %q", f)
 	}

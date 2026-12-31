@@ -2,8 +2,8 @@
 # load-test.sh PROFILE [REPORT]
 #
 # The soak, stress, spike and fault-injection scenarios on the test stack
-# (TST-007, issue #19; docs/load-tests.md). PROFILE is pr (a few minutes,
-# every pull request) or nightly (the long run of load-nightly.yml).
+# (TST-007, issue #19; docs/load-tests.md). PROFILE is nightly (load-nightly.yml)
+# or pr (a few minutes, for a change on a developer's machine).
 #
 # It starts compose.yaml plus test/load/compose.yaml (the fault proxy and an
 # access store in the throwaway database), issues two throwaway keys, runs
@@ -18,14 +18,15 @@
 #
 # LOADRUN_SCENARIOS, when set, names the scenarios to run, comma-separated
 # (one shard of load-nightly.yml, which runs the catalogue as parallel jobs
-# of at most 15 minutes each); the run is then a shard: its report leaves
-# the comparison to loadrun merge, and LOADRUN_PREVIOUS is refused with it.
+# each); the run is then a shard, whose report leaves the comparison to loadrun
+# merge, unless LOADRUN_PREVIOUS is set too: these scenarios alone are then
+# compared, as the second machine of load-nightly.yml does.
 #
 # LOADRUN_ELSEWHERE, when set, names a file for the scenarios that missed
 # nothing but a share of what this machine answered (empty when none did).
 # They do not fail the run: whoever sets it runs them again, LOADRUN_SCENARIOS
 # naming them, on a second machine, and fails when they miss it there too
-# (ci.yml).
+# (load-nightly.yml).
 #
 # Only this machine's loopback is a target: the runner refuses every host
 # that is not on test/load/allow-list.txt, and this script refuses an
@@ -109,7 +110,8 @@ max_age_energy=$(setting CACHE_MAX_AGE_ENERGY) || exit 2
 versions_ttl=$(setting CACHE_VERSIONS_TTL) || exit 2
 previous=()
 [[ -n ${LOADRUN_PREVIOUS:-} ]] && previous=(-previous "$LOADRUN_PREVIOUS")
-[[ -n ${LOADRUN_SCENARIOS:-} ]] && previous+=(-scenarios "$LOADRUN_SCENARIOS" -shard)
+[[ -n ${LOADRUN_SCENARIOS:-} ]] && previous+=(-scenarios "$LOADRUN_SCENARIOS")
+[[ -n ${LOADRUN_SCENARIOS:-} && -z ${LOADRUN_PREVIOUS:-} ]] && previous+=(-shard)
 [[ -n ${LOADRUN_ELSEWHERE:-} ]] && previous+=(-elsewhere "$LOADRUN_ELSEWHERE")
 go run ./internal/testkit/loadrun -profile "$profile" -report "$report" -api "$API_URL" -proxy "$PROXY_URL" -place "$place" \
   -breaker-failures "$brk_failures" -breaker-open-for "$brk_open_for" -breaker-probes "$brk_probes" \

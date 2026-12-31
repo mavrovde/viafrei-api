@@ -12,8 +12,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// The rule of a share from end to end, as the jobs load and load-judged of
-// ci.yml run it: the scenario on one machine with -elsewhere, what it names on
+// The rule of a share from end to end, as the jobs load and judged of
+// load-nightly.yml run it: the scenario on one machine with -elsewhere, what it names on
 // a second without. The server is planted by the share it keeps, the machine by
 // what it takes of that. A server that drops fails on both machines, and a
 // machine alone fails nothing; what is no share is judged on the first.

@@ -63,17 +63,19 @@ g commit -qm base
 base=$(g rev-parse HEAD)
 
 # try WHAT CODE PICKED [BASE]: select since BASE (default the first commit)
-# exits CODE and picks PICKED ("*" is every package); the tree goes back. OWN is
-# the last argument of select.
-OWN=
+# exits CODE and picks PICKED ("*" is every package); the tree goes back. REPORTS
+# names the units that left a report in the red night; KEPT is what the plan kept.
+REPORTS="a b c"
 try() {
   local what=$1 code=$2 want=$3 since=${4:-$base} got=0 picked
   if [[ -n $(g status --porcelain) ]]; then
     g add -A
     g commit -qm change
   fi
-  rm -rf "$tmp/plan"
-  PATH=$tmp/bin:$PATH bash scripts/mutation.sh select "$since" "$tmp/plan" ${OWN:+"$OWN"} >"$tmp/out" 2>"$tmp/err" || got=$?
+  rm -rf "$tmp/plan" "$tmp/reports"
+  mkdir -p "$tmp/reports"
+  for u in $REPORTS; do mkdir -p "$tmp/reports/shard-$u" && echo "{}" >"$tmp/reports/shard-$u/u_${u%2}.json"; done
+  PATH=$tmp/bin:$PATH bash scripts/mutation.sh select "$since" "$tmp/plan" "$tmp/reports" >"$tmp/out" 2>"$tmp/err" || got=$?
   if [[ $got -ne 0 ]]; then
     picked=$(grep -c '^count=' "$tmp/out")
     if [[ $picked == 0 ]]; then picked=""; fi
@@ -83,6 +85,7 @@ try() {
   else
     picked='*'
   fi
+  KEPT=$(cd "$tmp/plan/kept" 2>/dev/null && for f in *.json; do [[ -e $f ]] && printf '%s ' "${f%.json}"; done)
   if [[ $got -eq $code && $picked == "$want" ]]; then
     pass=$((pass + 1))
   else
@@ -93,9 +96,18 @@ try() {
   g reset -q --hard "$base"
 }
 
-try "nothing changed" 0 ""
+is() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: $1: '$2', not '$3'" >&2; fi; }
+
+try "nothing changed and nothing missing: the finding stands" 1 ""
 echo 'var X = 1' >>internal/domain/c/c.go
 try "a changed file selects its package" 0 "c"
+is "the reports of the others are kept" "$KEPT" "u_a u_b "
+REPORTS="a c"
+try "a unit that left no report is run again" 0 "b"
+is "the others are kept" "$KEPT" "u_a u_c "
+REPORTS="a b b2 c"
+try "a unit with two reports is run again" 0 "b"
+REPORTS="a b c"
 echo 'var X = 1' >>internal/domain/a/a.go
 try "and the package that depends on it" 0 "a b"
 echo '// more' >>internal/domain/a/a_test.go
@@ -105,15 +117,13 @@ try "a changed equivalent row selects its package" 0 "c"
 echo '# more' >>test/mutation/scope.tsv
 try "a changed scope is a full run" 0 "*"
 
-# X.Y.0: what changed itself; the nightly full run has the rest.
-OWN=own
-echo 'var X = 1' >>internal/domain/a/a.go
-echo '# more' >>test/mutation/scope.tsv
-try "own leaves the dependants and a changed tool to the full run" 0 "a"
-try "own with an unreadable base" 1 "" no-such-ref
-OWN=other
-try "an unknown last argument" 1 ""
-OWN=
+echo '1' >>test/mutation/cost.tsv
+try "a changed cost table is a full run" 0 "*"
+is "a full run keeps nothing" "$KEPT" ""
+if PATH=$tmp/bin:$PATH bash scripts/mutation.sh select "$base" "$tmp/plan" >/dev/null 2>&1; then got=0; else got=$?; fi
+is "a repeat without the reports is a wrong call" "$got" 2
+if PATH=$tmp/bin:$PATH bash scripts/mutation.sh select full "$tmp/plan" >/dev/null 2>&1; then got=0; else got=$?; fi
+is "full needs none" "$got" 0
 
 # A moved file changes the package it left.
 mkdir -p internal/domain/other

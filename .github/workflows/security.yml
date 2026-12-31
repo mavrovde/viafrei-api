@@ -3,8 +3,8 @@
 # merged tree. Not on a schedule: Dependabot alerts name a new advisory against
 # an unchanged tree. One tool per kind of check
 # (docs/security-checks.md); the Dockerfile, reachable Go vulnerabilities and
-# the image are checked in ci.yml, and the running stack (DAST) once per release
-# in release-checks.yml. Nothing here reaches a live data source or production
+# the image are checked in ci.yml, and the running stack (DAST) once a night
+# in checks-nightly.yml. Nothing here reaches a live data source or production
 # (TST-010).
 name: Security
 

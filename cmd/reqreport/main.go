@@ -24,7 +24,8 @@
 //
 // check exits 1 on a finding (an in-scope requirement without a passing test,
 // an unknown ID on a test, a failed or over-long test) and 2 when it cannot
-// read its inputs; it never passes over an empty input.
+// read its inputs; it never passes over an empty input. A test that took more
+// than 80 % of its time bound is named as a warning.
 package main
 
 import (
@@ -196,6 +197,9 @@ func check(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, n := range r.Notes {
 		fmt.Fprintln(stdout, "past its bound on the first machine alone:", n)
+	}
+	for _, n := range r.Near {
+		fmt.Fprintln(stdout, "::warning::close to its time bound:", n)
 	}
 	for _, f := range r.Findings {
 		fmt.Fprintln(stdout, "FAIL:", f)

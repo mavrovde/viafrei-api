@@ -58,8 +58,8 @@ func TestALandKeepsTheWorksStartingInTheWindowAsked(t *testing.T) {
 	if got := read(true); !slices.Equal(got, []string{"ev-sw-night", "ev-sw-soon"}) {
 		t.Errorf("starting keeps %v, want the night works and the soon one", got)
 	}
-	if got := read(false); !slices.Equal(got, []string{"ev-sw-begun", "ev-sw-later", "ev-sw-night", "ev-sw-soon"}) {
-		t.Errorf("without starting keeps %v, want all four", got)
+	if got := read(false); !slices.Equal(got, []string{"ev-sw-begun", "ev-sw-night", "ev-sw-soon"}) {
+		t.Errorf("without starting keeps %v, want the begun works too, not the one whose next window opens past the week", got)
 	}
 	// A window that opens later (from a day ahead): the soon works starts
 	// before it and runs into it, and is not kept; the night works' next

@@ -188,71 +188,11 @@ type Repositories struct {
 	Spots Spots
 }
 
-// PlannedWorks are the roads families of planned works an answer over a
-// window ahead reads, alone, as the platform's roadworks-ahead answer reads
-// each road class from its own families and a place from its own,
-// as the sources' facts state them (planned_for).
-type PlannedWorks struct {
-	// Motorway are read on a motorway, and on a road of any class but
-	// federal and state, which the platform reads as a motorway.
-	Motorway []string
-	// Federal are read on a federal road (B), State on a state road (L, S).
-	Federal, State []string
-	// Place are read around a position, Land in a Land.
-	Place, Land []string
-}
-
-// PlannedWorksOf are the planned works' sources as set states them.
-func PlannedWorksOf(set *answers.Set) PlannedWorks {
-	of := func(ask string) []string {
-		return set.Which(func(f answers.Facts) bool { return slices.Contains(f.PlannedFor, ask) })
-	}
-	return PlannedWorks{Motorway: of(answers.PlannedMotorway), Federal: of(answers.PlannedFederal), State: of(answers.PlannedState),
-		Place: of(answers.PlannedPlace), Land: of(answers.PlannedLand)}
-}
-
-// OnRoad are the families of planned works read on a road of class c.
-func (p PlannedWorks) OnRoad(c roads.Class) []string {
-	switch c {
-	case roads.ClassFederal:
-		return p.Federal
-	case roads.ClassState:
-		return p.State
-	}
-	return p.Motorway
-}
-
-// Around are the families of planned works read around a position: Place's,
-// Motorway's, whose works lie near a place as any other (viafrei-api#599), and
-// every other source of register whose rows are the cities' roadworks, which
-// are works alone, so a new city need not state it.
-func (p PlannedWorks) Around(register []access.Terms) []string {
-	named := slices.Clone(p.Place)
-	for _, f := range p.Motorway {
-		if !slices.Contains(named, f) {
-			named = append(named, f)
-		}
-	}
-	return access.WithRows(named, register, access.RowsCityWorks)
-}
-
-// InLand are the families of planned works read in a Land over a window
-// ahead: the Land's own and, for each road class asked, that class's
-// (OnRoad), every class's when none is asked, as the platform's week of a
-// Land lists the motorway planning families' plans in it (viafrei-api#382).
-func (p PlannedWorks) InLand(classes []roads.Class) []string {
-	if len(classes) == 0 {
-		classes = []roads.Class{roads.ClassMotorway, roads.ClassFederal, roads.ClassState}
-	}
-	out := slices.Clone(p.Land)
-	for _, c := range classes {
-		for _, f := range p.OnRoad(c) {
-			if !slices.Contains(out, f) {
-				out = append(out, f)
-			}
-		}
-	}
-	return out
+// MotorwayPlanning are the motorway planning families (planned_for motorway),
+// as set states them: a row of theirs counts as a works in a list of what is
+// planned, whatever its record type (roads.Families.MotorwayPlans).
+func MotorwayPlanning(set *answers.Set) []string {
+	return set.Which(func(f answers.Facts) bool { return slices.Contains(f.PlannedFor, answers.PlannedMotorway) })
 }
 
 // Settings are the tunables of the use cases.

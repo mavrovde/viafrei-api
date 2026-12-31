@@ -503,7 +503,7 @@ type MotorwayData struct {
 type RoadCoverage struct {
 	Registered bool     `json:"registered" doc:"Always false: the road register (the motorways of the Autobahn GmbH) does not hold the road."`
 	RoadType   string   `json:"roadType" enum:"motorway,federal,state,urban,other" doc:"The class the reference names by its letter: A motorway, B federal, L and S state."`
-	Families   []string `json:"families" doc:"The roads families read (those the key may read; with a window ahead, those of planned works) that hold a situation on a road of this class, in name order; meta.attribution names their publishers. Empty when none does: no source read covers roads of this class."`
+	Families   []string `json:"families" doc:"The roads families read (those the key may read) that hold a situation on a road of this class, in name order; meta.attribution names their publishers. Empty when none does: no source read covers roads of this class."`
 }
 
 // MotorwayQuery is meta.query of getMotorwayConditions.

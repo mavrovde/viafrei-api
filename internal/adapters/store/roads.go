@@ -269,7 +269,9 @@ func worksName(rec string) string {
 // and end (both now for the situations in force now). The window is
 // half-open, as DayWindow gives it: a situation that ends at its start or
 // starts at its end does not overlap it (mcp #290 B5); one that started by
-// now always does.
+// now always does. A message that states its validity windows is judged by
+// them, not by the span from the first to the last (windowHolds): a works
+// whose next night is years ahead is neither in force nor of this week.
 func situationFilter(w int) string { return situationFilterKind(w, "e.event_kind") }
 
 // eventOfFamilies is whether the situation e is of the families $1. It is
@@ -278,6 +280,11 @@ func situationFilter(w int) string { return situationFilterKind(w, "e.event_kind
 // passed the 168 000 entries of all to find 11 000.
 const eventOfFamilies = `(e.source_ref = any($1::text[])) is true`
 
+// windowHolds is whether the validity windows of the situation e, when it
+// states any, hold the instant asked ($w and $w+1 the same) or overlap the
+// window asked.
+const windowHolds = `(e.valid_windows is null or e.valid_windows && case when $%[1]d = $%[2]d then tstzrange($%[1]d, $%[2]d, '[]') else tstzrange($%[1]d, $%[2]d) end)`
+
 // situationFilterKind is situationFilter with the kinds judged on kind, an
 // expression over e.
 func situationFilterKind(w int, kind string) string {
@@ -285,6 +292,7 @@ func situationFilterKind(w int, kind string) string {
   and `+eventOfFamilies+`
   and `+eventPermitted+`
   and (e.valid_from < $%[2]d or e.valid_from <= $2::timestamptz) and (e.valid_to is null or e.valid_to > $%[1]d)
+  and `+windowHolds+`
   and (`+kind+` = any($3) or ($4 and not `+kind+` = any($5)))
   and coalesce(array_position($6::text[], e.severity), 0) >= $7`, w, w+1)
 }
@@ -1635,8 +1643,9 @@ answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_
 // planKind is the kind of a traffic situation in the list near a point: a row
 // of a motorway planning family ($25, given over a window ahead alone) is a
 // works whatever its record type, as in a Land's list (stateKind); one that
-// closes its road stays a closure, as a city's.
-const planKind = `case when e.source_ref = any($25::text[]) and e.event_kind <> 'closure' then 'roadworks' else e.event_kind end`
+// closes its road stays a closure, as a city's. Where roadworks are not asked
+// it keeps its own kind: a window never hides what the present shows.
+const planKind = `case when e.source_ref = any($25::text[]) and e.event_kind <> 'closure' and 'roadworks' = any($3) then 'roadworks' else e.event_kind end`
 
 // planKindAsked is planKind as the asked kinds are judged on it: a planned
 // closure is kept where closingWorks are.

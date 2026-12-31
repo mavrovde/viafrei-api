@@ -421,32 +421,22 @@ nothing, so that family contributed nothing and neither side credits it.
   warn cells held are those a warning was held for. A position in Germany in
   none of them answers no warnings, and the read after its first one finds the
   cell; outside Germany the watch is refused.
-- **A window ahead reads the planned works alone.** A road-conditions
-  answer over a window ahead (`horizon_days`, or `from` and `to`) reads only
-  the families of planned works of what it asks about, and no weather
-  warning, as the platform's roadworks-ahead answer reads each road class
-  from its own planning data: a motorway BASt's planning data and its twins
-  (its sources state `planned_for` motorway), a federal road and a state road the Länder's
-  roadworks families together (`planned_for` federal and state), since a federal road crosses Länder and
-  each Land publishes its own stretch, and a road of any other class as a
-  motorway. Around a position it reads the Land road administrations'
-  roadworks placed by a point, the motorway planning data and the city roadworks around it
-  (`planned_for` place or motorway, and every other source the key may read
-  that has rows in the store of the cities' roadworks); for a Land it reads the same Land
-  road administrations' roadworks without the city roadworks
-  (`planned_for` land), since a Land's list reads no city
-  roadworks, together with the planning data of each road class it asks
-  (all three when it asks none), as the platform's week of a Land lists the
-  motorway planning families' plans in it (viafrei-api#382). A key without
-  consumer use may not read every motorway planning source, so its answer around
-  a position over a window ahead is partial. Around a position, and in a Land
-  with `starting`, a row of the motorway planning data counts as a works
-  whatever its record type, in the list and in its counts, a Land's elsewhere
-  too, so a plan typed as lane management is listed as a works, shown from its
-  next window's start. The lamp of such an answer sees those families alone, and
-  only a family of them the key may not read leaves it partial: the weather, the
-  traffic messages and the other roads families it does not read are no
-  limited sight of its question.
+- **A window holds what is in force now.** A road-conditions answer over a
+  window (`horizon_days`, or `from` and `to`) reads every roads family the
+  same question reads now, with the same lamp, weather and sight; the
+  platform's roadworks-ahead answer read each road class from its own planning
+  data alone, and so left out the closures in force. A window that holds the
+  present answers every situation in force and what begins in the window; a later
+  one answers every situation whose validity overlaps it. A message that states
+  its validity windows is judged by them, not by the span from the first to the
+  last: a works whose next window opens in years is neither in force nor of this
+  week. Only what begins in the window is asked with `starting`. Around a
+  position over a window, where roadworks are among the kinds asked, and in a
+  Land with `starting`, a row of the motorway planning data (its sources state
+  `planned_for` motorway) counts as a works whatever its record type, in the
+  list and in its counts, a Land's elsewhere too, so a plan typed as lane
+  management is listed as a works, shown from its next window's start
+  (viafrei-api#382).
 - **A place reads the city roadworks.** An answer around a position, with a
   window and without, lists Hamburg's Bauweiser sites (open and released)
   and the cities' and Länder's open roadworks portals (open, answerable and

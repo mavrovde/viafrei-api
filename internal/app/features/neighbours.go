@@ -100,7 +100,7 @@ func (s *Service) neighboursOf(ctx context.Context, reg []access.Terms, gate acc
 	if along {
 		// The list is a roads family the key may read, so gate.Answer,
 		// which refuses only for want of one, permits the lamps' read.
-		fams, rpartial, weatherRead, _ = roadFamilies(reg, gate, false, nil)
+		fams, rpartial, weatherRead, _ = roadFamilies(reg, gate)
 	}
 	now := s.now()
 	kctx := provenance.WithKept(ctx) // a held read answers as of its read
@@ -122,7 +122,7 @@ func (s *Service) neighboursOf(ctx context.Context, reg []access.Terms, gate acc
 			o := &read.Neighbours[i].Roads[k]
 			listed = true
 			p := read.Pages[roads.JunctionRef{Road: o.Road, Code: o.Code}]
-			lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, rpartial, weatherRead, false, now))
+			lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, rpartial, weatherRead, now))
 			o.Lamp, judged = &lamp, true
 		}
 	}

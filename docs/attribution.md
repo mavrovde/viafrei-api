@@ -138,14 +138,7 @@ sources named in the code are registers the answers are built on; each is
 listed with its reason in `test/scope/source_names.tsv`, and a test refuses
 any other.
 
-A source of roadworks that does not state which questions about the future it
-answers (`planned_for`) is still found:
-
-- around a place, now, and around a place in a period ahead when its rows are
-  in one of the two tables of city roadworks;
-- by its id, and in the list of its road's situations, now.
-
-It is **not** found in a period ahead on a motorway, a federal road, a state
-road or in a Land; nor in a period ahead around a place when its rows are in
-the table of road messages, which also holds accidents and traffic
-strategies: from such a row alone nobody can tell that it is a planned work.
+A source of roadworks is found by every question, now and in a period ahead,
+without stating which questions about the future it answers (`planned_for`).
+Only `planned_for` motorway has an effect on the roads answers: a row of such
+a source counts as a planned work whatever its record type.

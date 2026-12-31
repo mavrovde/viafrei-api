@@ -52,7 +52,7 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 	if !gate.Permits(CorridorFamily) {
 		return CrossingsAnswer{}, access.ErrNonePermitted
 	}
-	fams, partial, weatherRead, err := roadFamilies(reg, gate, false, nil)
+	fams, partial, weatherRead, err := roadFamilies(reg, gate)
 	if err != nil {
 		return CrossingsAnswer{}, err
 	}
@@ -64,7 +64,7 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 	judged := false
 	lampAt := func(k roads.JunctionRef) (*roads.Lamp, bool) {
 		p := read.Pages[k]
-		lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, false, now))
+		lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, now))
 		judged = true
 		return &lamp, operatorStale(p, fams, now)
 	}

@@ -196,7 +196,7 @@ func (s *Service) motorwayLamps(ctx context.Context, key access.Record, ms []roa
 	if err != nil {
 		return time.Time{}, err
 	}
-	fams, partial, weatherRead, err := roadFamilies(reg, gate, false, nil)
+	fams, partial, weatherRead, err := roadFamilies(reg, gate)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -217,7 +217,7 @@ func (s *Service) motorwayLamps(ctx context.Context, key access.Record, ms []roa
 		if !p.ReadAt.IsZero() {
 			at, readAt = p.ReadAt, p.ReadAt
 		}
-		ms[i].Lamp, _ = roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, false, at))
+		ms[i].Lamp, _ = roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, at))
 	}
 	return readAt, nil
 }

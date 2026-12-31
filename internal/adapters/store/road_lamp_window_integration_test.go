@@ -20,8 +20,9 @@ import (
 var windowAt = time.Date(2102, 1, 1, 1, 0, 0, 0, time.UTC)
 
 // A traffic message gives the lamp a reason only while one of its validity
-// windows holds the read's instant: a night closure read at noon is listed,
-// shown from its next window (not a past one), and is no message; the window's first instant
+// windows holds the read's instant: a night closure read at noon is no message and not
+// among the situations in force, and a question over the coming day lists it,
+// shown from its next window (not a past one); the window's first instant
 // is in force, the minute after its end is not, and the page's next change
 // is the window's start. A message typed abnormal traffic is a jam only when
 // a record of it states a jam's traffic type; without one (a long roadwork,
@@ -67,7 +68,16 @@ func TestATrafficMessageCountsOnlyWithinItsWindowsAndIsAJamByItsType(t *testing.
 	if closure(p) {
 		t.Error("a closure outside its window is a message")
 	}
-	if s := item(p, "ev-w-night"); s.Kind != roads.KindClosure || !s.From.Equal(windowAt.Add(time.Hour)) {
+	if slices.Contains(ids(p.Items), fixtures.PlantedEvent("ev-w-night")) {
+		t.Error("a closure outside its window is listed as in force")
+	}
+	day := q
+	day.Horizon, day.From, day.Until, day.Ahead = 24*time.Hour, windowAt, windowAt.Add(24*time.Hour), true
+	ahead, err := st.SituationsOnRoad(bounded(t), day, fams, windowAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := item(ahead, "ev-w-night"); s.Kind != roads.KindClosure || !s.From.Equal(windowAt.Add(time.Hour)) {
 		t.Errorf("the night closure is listed as %s from %s, want closure from its window's start", s.Kind, s.From)
 	}
 	if p.NextChange == nil || !p.NextChange.Equal(windowAt.Add(time.Hour)) {

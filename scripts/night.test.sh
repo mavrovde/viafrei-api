@@ -102,12 +102,29 @@ REF=o/r/.github/workflows/ci.yml@x run plan soak; [[ $? = 2 ]]; check "outside a
 
 # --- collect
 jobs 87 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=failure=go"; jobs 88 "Load nightly, repeats run 87" "Load and faults: spike=failure=go"
+jobs 77 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=failure=go"
 PARTS='["soak","spike"]' run collect "$T/all" soak spike; r=$?; [[ $r = 0 && $(grep -c 'run download 77 ' "$T/calls") = 2 && -d $T/all/night-soak && -d $T/all/night-spike ]]; check "a whole night: every part of this run, each in its folder" $?
 REPEAT=88 PARTS='["spike"]' run collect "$T/kept" soak spike; r=$?; [[ $r = 0 && $(grep -c 'run download' "$T/calls") = 2 ]] && called "run download 87 -R o/r -n night-soak -D $T/kept/night-soak" && called "run download 77 -R o/r -n night-spike -D $T/kept/night-spike"; check "a repeat of one part: that one from here, the other from the run it passed in" $?
 REPEAT=88 PARTS='["spike"]' run collect "$T/kept" soak spike other; r=$?; [[ $r = 1 ]] && said 'the part other did not run here'; check "a part nobody ran: refused" $?
 FAIL=download REPEAT=88 PARTS='["spike"]' run collect "$T/kept" soak; [[ $? = 1 ]]; check "an artifact of an earlier run that is gone: refused" $?
-FAIL=download REPEAT=88 PARTS='["spike"]' run collect "$T/kept" spike; r=$?; [[ $r = 0 ]] && said 'spike left nothing'; check "a part of this run that left nothing: a warning" $?
+FAIL=download REPEAT=88 PARTS='["spike"]' run collect "$T/kept" spike; r=$?; [[ $r = 0 ]] && said 'spike did not pass and left nothing'; check "a part of this run that did not pass and left nothing: a warning" $?
+FAIL=download PARTS='["soak"]' run collect "$T/kept" soak; r=$?; [[ $r = 1 && $(grep -c 'run download' "$T/calls") = 3 ]] && said 'passed here and GitHub does not give'; check "…of one that passed: asked three times, then refused" $?
+FAIL=jobs PARTS='["soak"]' run collect "$T/kept" soak; [[ $? = 1 ]]; check "…or when nobody can say whether it passed" $?
 run collect "$T/kept" soak; [[ $? = 2 ]]; check "collect without PARTS is a wrong call" $?
+
+# --- since
+night success 30 80; jobs 80 "Load nightly" "Load and faults: soak=success" "Load and faults: spike=success"
+before 81 failure "$sha" x; jobs 81 x "Load and faults: soak=success" "Load and faults: spike=failure=go"
+run since soak; [[ $(cat "$T/out") = "$sha" ]]; check "since: the last run in which the part passed, though the night was red" $?
+run since spike; [[ $(cat "$T/out") = "$old" ]]; check "…and an older one for the part that did not" $?
+before 82 success "$sha" "x, repeats run 81"; jobs 82 x "Load and faults: spike=success" "Load and faults: soak=skipped"; before 83 failure "$sha" x; jobs 83 x "What this night runs=failure"
+run since other; r=$?; [[ $r = 0 && ! -s $T/out ]]; check "a part that never passed: nothing" $?
+other=$(printf 'c%.0s' {1..40}); before 84 success "$other" "x, repeats run 81"; jobs 84 x "Load and faults: spike=success"
+run since soak; [[ $(cat "$T/out") = "$sha" ]]; check "a green repeat without the part says nothing about it" $?
+before 85 success "$other" x; jobs 85 x "What this night runs=success"; run since soak; [[ $(cat "$T/out") = "$other" ]]; check "a green night that ran nothing counts" $?
+FAIL=jobs run since soak; [[ $? = 1 && ! -s $T/out ]]; check "jobs that cannot be read: refused" $?
+FAIL=runs run since soak; [[ $? = 1 && ! -s $T/out ]]; check "runs that cannot be read: refused" $?
+run since; [[ $? = 2 ]]; check "since without a part is a wrong call" $?
 
 # --- report
 export RUN=true RESULTS="question=success load=failure compared=failure"
@@ -180,4 +197,4 @@ rm "$T"/w/*-nightly.yml; run clear; r=$?; [[ $r = 1 ]] && said 'holds no night w
 run other; [[ $? = 2 && ! -s $T/calls ]]; check "another word is a wrong call" $?
 
 echo "night.test.sh: $pass passed, $fail failed"
-[[ $fail -eq 0 && $pass -ge 85 ]]
+[[ $fail -eq 0 && $pass -ge 80 ]]

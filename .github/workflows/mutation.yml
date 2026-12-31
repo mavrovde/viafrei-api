@@ -4,7 +4,9 @@
 #
 # Once a night, in mutation-nightly.yml, never on a pull request, a release or a
 # tag: every in-scope package. It fails below 70 % and on a stale equivalent
-# entry. The report lists the counts and every mutant not detected. The repeat
+# entry; the packages that changed since the last night that passed are held to
+# the same 70 % by themselves, from the same reports, for in the score of all of
+# them one weak package does not show. The report lists the counts and every mutant not detected. The repeat
 # of a red night (inputs) mutates the packages that changed since it, those that
 # depend on them and those with a unit that left no report there, and judges
 # them together with that night's reports of the others (scripts/mutation.sh
@@ -53,6 +55,7 @@ jobs:
     outputs:
       count: ${{ steps.select.outputs.count }}
       shards: ${{ steps.select.outputs.shards }}
+      since: ${{ steps.since.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,6 +64,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - id: since
+        name: Pull the commit the mutants passed on last
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          since=$(scripts/night.sh since mutation)
+          echo "commit=$since" >> "$GITHUB_OUTPUT"
       - id: select
         name: Every package, or what a repeat has to judge again
         env:
@@ -129,7 +140,7 @@ jobs:
   # a shard that failed, timed out or never started (failure, cancelled or
   # skipped, never success) fails the run before any report is read.
   mutation:
-    name: Mutation testing
+    name: "Mutation testing: mutation"
     needs: [plan, shards]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -150,6 +161,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # what changed since the last night that passed
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
@@ -162,10 +174,12 @@ jobs:
           pattern: mutation-shard-*
           path: mutation-shards
       - name: Mutation testing
+        env:
+          SINCE: ${{ needs.plan.outputs.since }}
         run: |
           # What a repeat did not mutate again: the reports of the night it repeats.
           if [[ -d mutation-plan/kept ]]; then cp -R mutation-plan/kept mutation-shards/kept; fi
-          scripts/mutation.sh gather mutation-shards mutation-report.md
+          scripts/mutation.sh gather mutation-shards mutation-report.md "$SINCE"
       - name: Report in the job summary
         if: always()
         run: if [[ -f mutation-report.md ]]; then cat mutation-report.md >> "$GITHUB_STEP_SUMMARY"; fi

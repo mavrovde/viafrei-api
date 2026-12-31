@@ -30,7 +30,10 @@ func mutationShardFindings(wf string) []string {
 		{"\n    needs: [plan, shards]\n    if: ${{ !cancelled() }}\n", "the gate does not wait for the shards, or does not run when one failed"},
 		{"          NEEDED: plan=${{ needs.plan.result }} shards=${{ needs.shards.result }}\n        run: |\n          " + strings.ReplaceAll(strings.TrimSuffix(neededGuard, "\n"), "\n", "\n          ") + "\n", "the gate does not stop on a shard that did not succeed"},
 		{"if [[ -d mutation-plan/kept ]]; then cp -R mutation-plan/kept mutation-shards/kept; fi\n", "the gate of a repeat does not judge the reports it kept"},
-		{"\n          scripts/mutation.sh gather mutation-shards mutation-report.md\n", "the gate does not gather the shards' reports"},
+		{"          since=$(scripts/night.sh since mutation)\n          echo \"commit=$since\" >> \"$GITHUB_OUTPUT\"\n", "the packages that changed are not judged by themselves"},
+		{"          SINCE: ${{ needs.plan.outputs.since }}\n", "the gate does not know since when the packages changed"},
+		{"    name: \"Mutation testing: mutation\"\n", "the gate does not carry the name of its part"},
+		{"\n          scripts/mutation.sh gather mutation-shards mutation-report.md \"$SINCE\"\n", "the gate does not gather the shards' reports"},
 		{"\n          base=(full)\n          if [[ -n $REPEAT ]]; then\n", "a night does not mutate every package"},
 		{"              base=(\"$FROM\" reports)\n", "a repeat does not start from the red night and its reports"},
 	} {
@@ -61,18 +64,19 @@ func TestTheMutationRunIsShardsAndAGate(t *testing.T) {
 		t.Fatalf("mutation.yml: %v", f)
 	}
 	for planted, want := range map[string][2]string{
-		"four shards":           {"${{ fromJSON(needs.plan.outputs.shards) }}", "[1, 2, 3, 4]"},
-		"all at once":           {"      max-parallel: 8\n", ""},
-		"a repeat that forgets": {"cp -R mutation-plan/kept", "true"},
-		"a repeat of nothing":   {"base=(\"$FROM\" reports)", "base=(HEAD reports)"},
-		"a gate of its own":     {"export MUTATION_ONLY=mutation-plan/only.txt", "true"},
-		"fail-fast":             {"      fail-fast: false\n", "      fail-fast: true\n"},
-		"a shard of 4":          {"/${{ needs.plan.outputs.count }}", "/4"},
-		"a gate on success":     {"    if: ${{ !cancelled() }}\n", "    if: success()\n"},
-		"a lenient fan-in":      {" shards=${{ needs.shards.result }}", ""},
-		"no gather":             {"scripts/mutation.sh gather mutation-shards", "scripts/mutation.sh full"},
-		"an optional shard":     {"    timeout-minutes: 25\n    strategy:", "    timeout-minutes: 25\n    continue-on-error: true\n    strategy:"},
-		"no wait for shards":    {"    needs: [plan, shards]\n", "    needs: plan\n"},
+		"four shards":               {"${{ fromJSON(needs.plan.outputs.shards) }}", "[1, 2, 3, 4]"},
+		"all at once":               {"      max-parallel: 8\n", ""},
+		"a repeat that forgets":     {"cp -R mutation-plan/kept", "true"},
+		"a repeat of nothing":       {"base=(\"$FROM\" reports)", "base=(HEAD reports)"},
+		"a gate of its own":         {"export MUTATION_ONLY=mutation-plan/only.txt", "true"},
+		"fail-fast":                 {"      fail-fast: false\n", "      fail-fast: true\n"},
+		"a shard of 4":              {"/${{ needs.plan.outputs.count }}", "/4"},
+		"a gate on success":         {"    if: ${{ !cancelled() }}\n", "    if: success()\n"},
+		"a lenient fan-in":          {" shards=${{ needs.shards.result }}", ""},
+		"a change not judged alone": {"since=$(scripts/night.sh since mutation)", "since="},
+		"no gather":                 {"scripts/mutation.sh gather mutation-shards", "scripts/mutation.sh full"},
+		"an optional shard":         {"    timeout-minutes: 25\n    strategy:", "    timeout-minutes: 25\n    continue-on-error: true\n    strategy:"},
+		"no wait for shards":        {"    needs: [plan, shards]\n", "    needs: plan\n"},
 	} {
 		bad := strings.Replace(wf, want[0], want[1], 1)
 		if bad == wf {
@@ -228,7 +232,7 @@ func TestEveryHeavyTestRunsOnceANight(t *testing.T) {
 		{"mutation-nightly.yml", "      actions: read # the earlier", "      actions: write # the earlier"},
 		{"mutation-nightly.yml", "\njobs:\n", "\njobs: [\n"},
 		{"checks-nightly.yml", "      - name: The scan\n        run:", "      - run:"},
-		{"mutation.yml", "      - name: Mutation testing\n        run:", "      - run:"},
+		{"mutation.yml", "      - name: Mutation testing\n        env:", "      - env:"},
 		{"ci.yml", "make compose-ready ", "make compose-test "},
 		{"mutation.yml", "  workflow_call:\n", "  workflow_dispatch:\n  workflow_call:\n"},
 		{"release.yml", "\non:\n", "\non:\n  schedule:\n    - cron: \"1 1 * * *\"\n"},

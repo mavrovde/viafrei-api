@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# night.sh plan PART... | collect DIR PART... | report | clear: the one mechanism of every night workflow
+# night.sh plan PART... | collect DIR PART... | since PART | report | clear: the one mechanism of every night workflow
 # (.github/workflows/*-nightly.yml): what a night runs, what becomes of a red one, and what a release asks of it.
 #
 #   plan     which parts this run runs, as GitHub output lines: run (true or false), parts (a JSON list), from (the commit
@@ -16,9 +16,13 @@
 #            so what passed in the first night still counts in the second repeat.
 #   collect  for a job that judges the parts together: the artifact night-PART of each part into DIR/night-PART, of a part
 #            this run runs (PARTS is plan's list) from this run, of any other from the run it passed in. A part of this run
-#            that left nothing is a warning, for its own job is red; one of an earlier run is a refusal.
+#            that did not pass and left nothing is a warning, for its own job is red; what a passed part left and GitHub
+#            does not give is a refusal.
 #            Not actions/download-artifact: it leaves the folder's name out when it finds a single artifact, as in the
 #            repeat of a single part.
+#   since    the commit on which PART passed last, on main: what changed after it no night has judged yet. Nothing when it
+#            never did. A run without any part is a night that found nothing new, or one from before parts had names, and
+#            counts when it is green.
 #   report   the last job of a run on main. RESULTS names the other jobs and how they ended, RUN is plan's run.
 #              - green: the open issue of this workflow, if there is one, is closed;
 #              - red, and no job found anything: each that did not pass was cut by its time limit or its machine broke
@@ -32,7 +36,7 @@
 #            that cannot be read, and a workflow that never ran, are refusals.
 # A repeat that plan refused judged nothing: it is passed over wherever the newest run is asked for.
 #
-# Needs GH_REPO, GH_TOKEN (plan, collect and clear: actions: read; report: actions: write, checks: read and issues: write), GITHUB_SHA and,
+# Needs GH_REPO, GH_TOKEN (plan, collect, since and clear: actions: read; report: actions: write, checks: read and issues: write), GITHUB_SHA and,
 # but for clear, GITHUB_WORKFLOW, GITHUB_WORKFLOW_REF, GITHUB_EVENT_NAME, GITHUB_RUN_ID. GH_BIN names another gh and
 # NIGHT_WORKFLOWS another directory (the self-test, night.test.sh); NIGHT_POLL_S is the pause between two questions for a
 # run GitHub lists late.
@@ -51,7 +55,7 @@ REPORT_STEP='Close the issue of a green night, repeat what was cut, report what 
 # any failed step was cut or lost its machine. Every other failed step is a finding. GitHub calls an unnamed command
 # "Run <its first line>", which can look like an action: in a night workflow every command has a name.
 BROKEN="^(Set up job\$|Set up runner\$|Initialize containers\$|Complete job\$|Post |Run [A-Za-z0-9_.-]+/|Pull |Upload SARIF |Every needed job passed\$|The parts of this night\$|$REPORT_STEP\$)"
-usage="usage: GH_REPO=owner/name GITHUB_SHA=<commit> $0 plan PART... | collect DIR PART... | report | clear"
+usage="usage: GH_REPO=owner/name GITHUB_SHA=<commit> $0 plan PART... | collect DIR PART... | since PART | report | clear"
 wrong() { echo "$usage" >&2; exit 2; }
 refuse() { echo "::error::$*"; exit 1; }
 [[ ${GH_REPO:-} =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ && $# -ge 1 ]] || wrong
@@ -184,13 +188,21 @@ plan() {
 }
 
 collect() {
-  local dir=${1:-} part before="" run
+  local dir=${1:-} part before="" run own n got
   [[ -n $dir && $# -ge 2 && -n ${PARTS:-} ]] || { echo "collect needs a directory, the parts, and PARTS, the list of this run" >&2; exit 2; }
   shift
   if [[ -n $REPEAT ]]; then before=$(passed "$REPEAT") || refuse "the jobs of run $REPEAT could not be read: start this job again"; fi
+  own=$("$GH" api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || refuse "the jobs of this run could not be read: start this job again"
   for part in "$@"; do
     if jq -e --arg p "$part" 'index($p) != null' <<<"$PARTS" >/dev/null; then
-      "$GH" run download "$GITHUB_RUN_ID" -R "$GH_REPO" -n "night-$part" -D "$dir/night-$part" || echo "::warning::the part $part left nothing in this run"
+      got=false
+      for n in 1 2 3; do
+        if "$GH" run download "$GITHUB_RUN_ID" -R "$GH_REPO" -n "night-$part" -D "$dir/night-$part"; then got=true; break; fi
+        [[ $n -eq 3 ]] || sleep "${NIGHT_POLL_S:-10}"
+      done
+      [[ $got == false ]] || continue
+      ! grep -q ": $part\$" <<<"$own" || refuse "the part $part passed here and GitHub does not give what it left: start this job again"
+      echo "::warning::the part $part did not pass and left nothing"
       continue
     fi
     run=$(awk -v p="$part" '$1 == p && !seen++ { print $2 }' <<<"$before")
@@ -198,6 +210,22 @@ collect() {
     "$GH" run download "$run" -R "$GH_REPO" -n "night-$part" -D "$dir/night-$part" || refuse "what the part $part left in run $run could not be read: start a whole night"
     echo "$part: kept from run $run"
   done
+}
+
+since() {
+  local part=${1:-} runs id conclusion sha names
+  [[ $# -eq 1 && $part =~ ^[A-Za-z0-9_-]+$ ]] || wrong
+  runs=$("$GH" api "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs?branch=main&status=completed&per_page=100" \
+    --jq 'if (.workflow_runs | type) != "array" then "unreadable" else .workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | "\(.id) \(.conclusion) \(.head_sha)" end') || refuse "the runs of $WORKFLOW could not be read: start this job again" >&2
+  while read -r id conclusion sha; do
+    [[ -n $id ]] || break
+    [[ "$id $conclusion $sha" =~ ^[0-9]+\ [a-z_]+\ [0-9a-f]{40}$ ]] || refuse "the runs of $WORKFLOW could not be read: start this job again" >&2
+    # shellcheck disable=SC2016 # a jq program
+    names=$("$GH" api --paginate "repos/$GH_REPO/actions/runs/$id/jobs?per_page=100" \
+      --jq '.jobs[] | select(.conclusion != "skipped") | .conclusion as $c | .name | capture(": (?<part>[A-Za-z0-9_-]+)$") | "\($c) \(.part)"') || refuse "the jobs of run $id could not be read: start this job again" >&2
+    if grep -qxF "success $part" <<<"$names" || [[ $conclusion == success && -z $names ]]; then echo "$sha"; return; fi
+  done <<<"$runs"
+  echo "the part $part never passed on main" >&2
 }
 
 # The number of the open issue, or nothing. Only one this workflow opened: anybody can open one with the same title.
@@ -323,6 +351,7 @@ shift
 case $command in
   plan) plan "$@" ;;
   collect) collect "$@" ;;
+  since) since "$@" ;;
   report | clear)
     [[ $# -eq 0 ]] || wrong
     "$command"

@@ -117,7 +117,7 @@ mutate() {
   unleash ${ex[@]+"${ex[@]}"} --output "$1" "$2"
 }
 gate() { go run ./internal/testkit/mutgate -scope "$scope" -equivalent "$equivalent" -cost "$cost" ${MUTATION_ONLY:+-only "$MUTATION_ONLY"} "$@"; }
-usage="usage: mutation.sh pr BASE [REPORT] | full [REPORT] | select full DIR | select BASE DIR REPORTS | shard K/N OUTDIR | gather OUTDIR [REPORT]"
+usage="usage: mutation.sh pr BASE [REPORT] | full [REPORT] | select full DIR | select BASE DIR REPORTS | shard K/N OUTDIR | gather OUTDIR [REPORT [SINCE]]"
 # affected BASE: the in-scope package directories whose mutants a change since
 # BASE may judge otherwise, "*" for all of them. A file that moved is a change of both its packages (--no-renames). It runs in $(...), so
 # every read that can fail returns.
@@ -174,6 +174,23 @@ mutate_unit() {
     echo "mutation: the run of the unit ${u[0]} wrote no report" >&2
     return 1
   fi
+}
+
+# judge DIR REPORT MIN: the gate over the units of a full run (with MUTATION_ONLY, of those packages), each with its one report
+# somewhere in DIR.
+judge() {
+  local dir=$1 report=$2 min=$3 planned name f args=() found
+  planned=$(gate -mode full -min "$min" -plan -shard 1/1) || return 2
+  while IFS=$'\t' read -r name _; do
+    found=()
+    while IFS= read -r f; do found+=("$f"); done < <(find "$dir" -type f -name "$name.json")
+    if [[ ${#found[@]} -ne 1 ]]; then
+      echo "mutation: gather: ${#found[@]} report(s) for the unit $name in $dir, not one: a shard did not finish, or two ran it" >&2
+      return 2
+    fi
+    args+=("$name=${found[0]}")
+  done <<<"$planned"
+  gate -mode full -min "$min" -report "$report" "${args[@]}"
 }
 
 case "$mode" in
@@ -315,26 +332,31 @@ case "$mode" in
   gather)
     dir=${2:-}
     report=${3:-mutation-report.md}
+    since=${4:-}
     min=70
     if [[ -z $dir || ! -d $dir ]]; then
       echo "$usage" >&2
       exit 2
     fi
-    if ! planned=$(gate -mode full -min "$min" -plan -shard 1/1); then
+    code=0
+    judge "$dir" "$report" "$min" || code=$?
+    [[ $code -le 1 && -n $since ]] || exit "$code"
+    # What changed since the last night that passed is held to the minimum by itself, from the same reports: a changed
+    # package below it would not show in the score of all of them. Of a change that moves every mutant the whole is the score.
+    if ! picked=$(affected "$since"); then
+      echo "mutation: what changed since $since cannot be told" >&2
       exit 2
     fi
-    args=()
-    while IFS=$'\t' read -r name _; do
-      found=()
-      while IFS= read -r f; do found+=("$f"); done < <(find "$dir" -type f -name "$name.json")
-      if [[ ${#found[@]} -ne 1 ]]; then
-        echo "mutation: gather: ${#found[@]} report(s) for the unit $name in $dir, not one: a shard did not finish, or two ran it" >&2
-        exit 2
-      fi
-      args+=("$name=${found[0]}")
-    done <<<"$planned"
-    gate -mode full -min "$min" -report "$report" "${args[@]}"
-    exit $?
+    if [[ -n $picked && $picked != '*' ]]; then
+      printf '%s\n' "$picked" >"$work/changed-only"
+      change=0
+      MUTATION_ONLY=$work/changed-only judge "$dir" "$work/change.md" "$min" || change=$?
+      { printf '\n# What changed since %s, by itself: %s\n\n' "$since" "$(paste -s -d ' ' - <<<"$picked")"; cat "$work/change.md"; } >>"$report"
+      if [[ $change -gt $code ]]; then code=$change; fi
+    else
+      printf '\nSince %s %s.\n' "$since" "$(if [[ -z $picked ]]; then echo 'no package under test changed'; else echo 'the scope or the tool changed, so the whole is what is judged'; fi)" >>"$report"
+    fi
+    exit "$code"
     ;;
   *)
     echo "$usage" >&2

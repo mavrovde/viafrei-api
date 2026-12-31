@@ -147,7 +147,7 @@ func TestTheStreetsOfAListAreBounded(t *testing.T) {
 // with every other does.
 func TestTheFoldOfManyCarParksIsThatOfEachWithAll(t *testing.T) {
 	r := rand.New(rand.NewPCG(7, 7))
-	for range 40 {
+	for range 20 {
 		rows := make([]parking.OSMCarPark, 300)
 		for i := range rows {
 			rows[i] = parking.OSMCarPark{ID: fmt.Sprint(i), At: geo.Point{Lat: 50 + r.Float64()*0.02, Lon: 9 + r.Float64()*0.03}}

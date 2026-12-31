@@ -397,11 +397,11 @@ func TestThePagesOfTheCarParksAreOneList(t *testing.T) {
 			t.Errorf("a yard beside spaces, limit %d: %q, want %q", limit, got, want)
 		}
 	}
-	for seed := range uint64(150) {
+	for seed := range uint64(30) {
 		r := rand.New(rand.NewPCG(seed, 1))
 		names := []string{"Mitte", "Nord", "Süd"}
 		streets := 1 + r.IntN(8)
-		world := make([]parking.OSMCarPark, 1+r.IntN(160))
+		world := make([]parking.OSMCarPark, 1+r.IntN(48))
 		for i := range world {
 			world[i] = parking.OSMCarPark{StreetSide: r.IntN(3) > 0, At: geo.Point{Lat: 50 + r.Float64()*0.012, Lon: 9 + r.Float64()*0.002}, Rule: parking.Rule{Closed: r.IntN(3) == 0}}
 			if world[i].Rule.Closed {

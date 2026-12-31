@@ -74,6 +74,9 @@ type cacheNote struct {
 	// again is set when the answer may change with no version it notes: it
 	// is read again after its max-age, and what it says is in shown.
 	again bool
+	// held is the instant of the oldest held read the answer is as of
+	// (noteHeld), zero when it has none.
+	held time.Time
 	// pending are the texts the answer shows pending: once the translation
 	// of one is there and the answer is as old as cache.pending_hold, it is
 	// read anew, whatever its sources' versions say.
@@ -181,6 +184,18 @@ func noteContent(ctx context.Context, content any) {
 		n.again = true
 		n.shown = append(n.shown, "content "+base64.RawURLEncoding.EncodeToString(sum[:]))
 		n.mu.Unlock()
+	}
+}
+
+// noteHeld records that a part of the answer is as of a read made at at, under
+// versions its sources may have left since: the oldest such read is part of
+// its ETag, and it is read again after its max-age.
+func (n *cacheNote) noteHeld(at time.Time) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.again = true
+	if n.held.IsZero() || at.Before(n.held) {
+		n.held = at
 	}
 }
 
@@ -772,7 +787,7 @@ func sendProblem(ctx huma.Context, p *Problem) {
 // when versioned.
 func (s *server) run(ctx huma.Context, next func(huma.Context), key, inm string, f *flight, vs provenance.Versions, versioned bool) {
 	note := &cacheNote{}
-	b := &bufferedContext{humaContext: huma.WithContext(ctx, context.WithValue(features.WithPending(ctx.Context(), note.notePending), cacheNoteKey{}, note)), header: http.Header{}}
+	b := &bufferedContext{humaContext: huma.WithContext(ctx, context.WithValue(provenance.WithHeldReads(features.WithPending(ctx.Context(), note.notePending), note.noteHeld), cacheNoteKey{}, note)), header: http.Header{}}
 	var stored, answer *entry
 	defer func() {
 		if f != nil {
@@ -867,6 +882,10 @@ func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs p
 	if !e.until.IsZero() && e.until.Sub(at) < e.maxAge {
 		e.maxAge = max(e.until.Sub(at), 0)
 	}
+	if !note.held.IsZero() {
+		// Its max-age counts from its oldest held read: held news grow no older.
+		e.maxAge = max(min(e.maxAge, note.held.Add(e.maxAge).Sub(now)), 0)
+	}
 	if end := at.Add(e.maxAge); note.again && (e.until.IsZero() || end.Before(e.until)) {
 		e.until = end
 	}
@@ -909,6 +928,10 @@ func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs p
 	for _, v := range note.shown {
 		h.Write([]byte{2})
 		h.Write([]byte(v))
+	}
+	if !note.held.IsZero() {
+		h.Write([]byte{8})
+		h.Write([]byte(note.held.UTC().Format(time.RFC3339Nano)))
 	}
 	e.etag = `W/"` + base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:18]) + `"`
 	e.built, e.expires = now, now.Add(e.maxAge)

@@ -103,11 +103,12 @@ func (s *Service) neighboursOf(ctx context.Context, reg []access.Terms, gate acc
 		fams, rpartial, weatherRead, _ = roadFamilies(reg, gate, false, nil)
 	}
 	now := s.now()
+	kctx := provenance.WithKept(ctx) // a held read answers as of its read
 	// One more than the limit tells whether more lie within the radius;
 	// the card's towns are the limit nearest, ordered after.
 	ask := q
 	ask.Limit++
-	read, err := s.repos.Motorways.PlaceNeighbours(ctx, place, ask, along, fams, now)
+	read, err := s.repos.Motorways.PlaceNeighbours(kctx, place, ask, along, fams, now)
 	if err != nil {
 		return NeighboursAnswer{}, err
 	}
@@ -149,5 +150,5 @@ func (s *Service) neighboursOf(ctx context.Context, reg []access.Terms, gate acc
 		return NeighboursAnswer{}, err
 	}
 	partial := !along || rpartial
-	return NeighboursAnswer{Place: place, Neighbours: read.Neighbours, Meta: Answer[struct{}]{Families: attributed, HasMore: more, Partial: partial, At: now}}, nil
+	return NeighboursAnswer{Place: place, Neighbours: read.Neighbours, Meta: Answer[struct{}]{Families: attributed, HasMore: more, Partial: partial, At: oldestRead(now, provenance.KeptReadAt(kctx))}}, nil
 }

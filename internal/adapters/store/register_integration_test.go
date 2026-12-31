@@ -126,7 +126,7 @@ func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 		t.Helper()
 		var of [2]string
 		for i, st := range []*store.Store{v.st, keeps} {
-			got, err := st.FreshnessVersions(bounded(t))
+			got, err := store.ReadVersions(bounded(t), st)
 			if err != nil || got.Register == "" || len(got.Families) == 0 {
 				t.Fatalf("versions %+v, %v", got, err)
 			}

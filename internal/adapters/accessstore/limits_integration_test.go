@@ -180,6 +180,17 @@ func contended(t *testing.T, agingAfter string) (limitedStack, *stages) {
 		"VFAPI_TIERS_CRITICAL_QUEUE_MAX_WAIT=1500ms", "VFAPI_TIERS_STANDARD_QUEUE_MAX_WAIT=1500ms", "VFAPI_TIERS_BULK_QUEUE_MAX_WAIT=1500ms"), st
 }
 
+// holding waits until both bulk holders have their permit and are in their
+// read. The read, not the permit, takes the stage: a holder still on its way
+// there when the first permit is handed on would find its stage taken by the
+// waiter that got it, and be served after it.
+func (s limitedStack) holding(t *testing.T, ctx context.Context, st *stages) {
+	t.Helper()
+	s.until(t, ctx, "both holders in their read", func(n admission.Snapshot) bool {
+		return st.granted.Load() == 2 && n.Inflight[admission.Bulk] == 2 && n.Free == 0
+	})
+}
+
 // handOn opens the holders' stage and waits until both holders are served
 // and their permits handed on, and takes the snapshot of who took them; then
 // lets those two finish, waits until both are served, and lets the last
@@ -269,7 +280,7 @@ func TestUnderContentionPermitsGoToTheHighestTierFirst(t *testing.T) {
 	st.settle(t, &wg)
 	s.served(t, ctx, &wg, &mu, &order, "holder", holders[0].Full)
 	s.served(t, ctx, &wg, &mu, &order, "holder", holders[1].Full)
-	s.until(t, ctx, "bulk holding both permits", func(n admission.Snapshot) bool { return n.Inflight[admission.Bulk] == 2 && n.Free == 0 })
+	s.holding(t, ctx, st)
 	s.served(t, ctx, &wg, &mu, &order, "bulk", bulk.Full)
 	s.until(t, ctx, "the bulk waiter", func(n admission.Snapshot) bool { return n.Waiting[admission.Bulk] == 1 })
 	s.served(t, ctx, &wg, &mu, &order, "standard", standard.Full)
@@ -315,7 +326,7 @@ func TestAnAgedBulkWaiterIsServedAheadOfNewerStandardWaiters(t *testing.T) {
 			st.settle(t, &wg)
 			s.served(t, ctx, &wg, &mu, &order, "holder", keys[0].Full)
 			s.served(t, ctx, &wg, &mu, &order, "holder", keys[1].Full)
-			s.until(t, ctx, "bulk holding both permits", func(n admission.Snapshot) bool { return n.Inflight[admission.Bulk] == 2 })
+			s.holding(t, ctx, st)
 			s.served(t, ctx, &wg, &mu, &order, "bulk", keys[2].Full)
 			s.until(t, ctx, "the bulk waiter", func(n admission.Snapshot) bool { return n.Waiting[admission.Bulk] == 1 })
 			queued := time.Now()

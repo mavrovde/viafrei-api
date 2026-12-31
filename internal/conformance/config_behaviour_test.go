@@ -131,7 +131,7 @@ func behaviours() map[string]behaviour {
 		// The keepers' own connections bound the keepers' slots (#338).
 		"db.keeper_pool_max": {"1", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
 		// The status reads' own connections (#339): the pool the store opens.
-		"db.status_pool_max": {"2", func(t *testing.T, c *config.Config) string {
+		"db.status_pool_max": {"1", func(t *testing.T, c *config.Config) string {
 			st, err := store.Open(context.Background(), c)
 			if err != nil {
 				t.Fatal(err)
@@ -169,6 +169,14 @@ func behaviours() map[string]behaviour {
 		"db.register_stale_for": {"20s", func(t *testing.T, c *config.Config) string {
 			_, staleFor := store.New(nil, c).RegisterSnapshot()
 			return staleFor.String()
+		}},
+		"db.snapshot_timeout": {"9s", func(t *testing.T, c *config.Config) string {
+			limit, _ := store.New(nil, c).SharedReads()
+			return limit.String()
+		}},
+		"db.register_gather": {"20s", func(t *testing.T, c *config.Config) string {
+			_, gather := store.New(nil, c).SharedReads()
+			return gather.String()
 		}},
 		"db.provenance_snapshot_ttl": {"4s", func(t *testing.T, c *config.Config) string {
 			ttl, _ := store.New(nil, c).ProvenanceSnapshot()
@@ -239,6 +247,9 @@ func behaviours() map[string]behaviour {
 		}},
 		"db.kept_places_max_bytes": {"2097152", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatInt(wire.KeptSettings(c).PlacesMaxBytes, 10)
+		}},
+		"db.kept_places_moving_for": {"20s", func(t *testing.T, c *config.Config) string {
+			return wire.KeptSettings(c).PlacesMovingFor.String()
 		}},
 		"db.kept_places_for": {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).PlacesFor.String() }},
 		"db.kept_key_id":     {"another-key", func(t *testing.T, c *config.Config) string { return wire.WarmupSettings(c).KeyID }},
@@ -820,6 +831,9 @@ func TestEveryKeyChangesBehaviour(t *testing.T) {
 			}
 			if f.Key == "tiers.critical.per_key_inflight" { // a full service key leaves the general share (#168)
 				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=1")
+			}
+			if f.Key == "db.pool_max" { // two pods of one more need a higher limit
+				env = append(env, "VFAPI_DB_READER_CONNECTION_LIMIT=18")
 			}
 			if f.Key == "db.rare_pool_max" { // a key's share fits the permits left
 				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=2")

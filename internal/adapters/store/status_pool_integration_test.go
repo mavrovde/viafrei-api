@@ -38,7 +38,7 @@ func statusStore(t *testing.T, status string, env ...string) (*store.Store, *adm
 		t.Fatal(err)
 	}
 	t.Cleanup(cp.Stop)
-	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + cp.ReaderURL, "VFAPI_DB_POOL_MAX=4",
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + cp.ReaderURL, gatherNone, "VFAPI_DB_POOL_MAX=4",
 		"VFAPI_DB_STATUS_POOL_MAX=" + status, "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"}, env...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
@@ -280,13 +280,13 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001", "CFG-004", "ENV-003")
 	st, c, cp := statusStore(t, "1", splitRead)
 	ctx := bounded(t)
-	// A request's first read, on the request pool under its permit.
+	// The first read, a request's, is planned on the same connection.
 	if reg, err := st.Register(ctx); err != nil || len(reg) == 0 {
 		t.Fatalf("register %d rows, %v", len(reg), err)
 	}
 	// The requests held and the counter last for every part of the test, each
 	// with its own time.
-	count := newStatementCounter(t, lapped(t), cp, "api_register_probe", "api_register")
+	count := newStatementCounter(t, lapped(t), cp, "api_register_probe", "api_register", "api_register_differences")
 	free := holdPermits(t, lapped(t), st, c)
 	refresh := func(t *testing.T, rounds int) map[string]stat {
 		t.Helper()
@@ -300,15 +300,37 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 	}
 	const n = 3
 	t.Run("rows unchanged", func(t *testing.T) {
-		if d := refresh(t, n); d["api_register_probe"] != (stat{1, n}) || d["api_register"].calls != 0 {
-			t.Errorf("%d refreshes, rows unchanged: %+v, want the probe run %d times with 1 plan and no read", n, d, n)
+		if d := refresh(t, n); d["api_register_probe"] != (stat{0, n}) || d["api_register"].calls != 0 {
+			t.Errorf("%d refreshes, rows unchanged: %+v, want the probe run %d times with no plan and no read", n, d, n)
 		}
 	})
 	t.Run("read again", func(t *testing.T) {
 		// Every refresh reads the register again.
 		st.WithReferenceVersions(time.Nanosecond)
-		if d := refresh(t, n); d["api_register"] != (stat{1, n}) {
-			t.Errorf("%d refreshes reading the register: %+v, want %d reads with 1 plan", n, d["api_register"], n)
+		if d := refresh(t, n); d["api_register"] != (stat{0, n}) {
+			t.Errorf("%d refreshes reading the register: %+v, want %d reads with no plan", n, d["api_register"], n)
+		}
+	})
+	t.Run("rows that keep changing", func(t *testing.T) {
+		// Each change is followed by a read of the register; what only the log
+		// is told waits for db.reference_versions_ttl.
+		st.WithReferenceVersions(time.Hour)
+		conn, err := cp.Owner(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+		before := count.read()
+		for range n {
+			if _, err := conn.Exec(ctx, `update public.source_register set attribution_text = coalesce(attribution_text, '') || '.' where source_id = 'tankerkoenig'`); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.RefreshRegister(ctx, st); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if d := since(before, count.read()); d["api_register"].calls != n || d["api_register_differences"].calls != 0 {
+			t.Errorf("%d changes: %+v, want %d reads of the register and none of the differences", n, d, n)
 		}
 	})
 	free()
@@ -329,7 +351,7 @@ func TestTheAttributionKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 		t.Fatalf("register %d rows, %v", len(reg), err)
 	}
 	fams := []string{reg[0].Family, reg[1].Family, reg[2].Family}
-	// A request's first reads, on the request pool under its permit.
+	// The first reads, a request's, are planned on the same connection.
 	for _, lang := range []string{"de", "en"} {
 		if _, err := st.Provenance(ctx, fams, lang); err != nil {
 			t.Fatalf("a provenance read in %s: %v", lang, err)
@@ -354,8 +376,8 @@ func TestTheAttributionKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 	}
 	const n = 3
 	t.Run("rows unchanged", func(t *testing.T) {
-		if d := renew(t, n); d["api_provenance_static_probe"] != (stat{1, n}) || d["api_provenance_static"].calls != 0 {
-			t.Errorf("%d renewals of two languages, rows unchanged: %+v, want %d probes with 1 plan and no read", n, d, n)
+		if d := renew(t, n); d["api_provenance_static_probe"] != (stat{0, n}) || d["api_provenance_static"].calls != 0 {
+			t.Errorf("%d renewals of two languages, rows unchanged: %+v, want %d probes with no plan and no read", n, d, n)
 		}
 	})
 	t.Run("read again", func(t *testing.T) {
@@ -404,12 +426,12 @@ func waitsForAPermit(t *testing.T, ctx context.Context, c *admission.Controller,
 }
 
 // #339 review: a request's own read of the register (no snapshot:
-// db.register_snapshot_ttl 0s) and a language's first provenance read stay
-// on the request pool under a request permit, as before: with a status
-// connection of their own and every permit held, each waits for a permit
-// and never takes the status connection, where it would queue outside
-// admission.
-func TestARequestsRegisterAndAttributionReadsNeverTakeTheStatusConnection(t *testing.T) {
+// db.register_snapshot_ttl 0s) stays on the request pool under a request
+// permit: with a status connection of its own and every permit held, it waits
+// for a permit. The first read of a language's attribution is no request's
+// own but the one all wait for: it is answered while every permit is held, as
+// one refused with the request that began it would fail them all.
+func TestTheReadAllWaitForTakesNoRequestsPermit(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001", "CFG-004", "ENV-003")
 	st, c, _ := statusStore(t, "1", "VFAPI_DB_REGISTER_SNAPSHOT_TTL=0s", splitRead)
 	ctx := bounded(t)
@@ -417,13 +439,13 @@ func TestARequestsRegisterAndAttributionReadsNeverTakeTheStatusConnection(t *tes
 	if err != nil || len(reg) < 3 {
 		t.Fatalf("register %d rows, %v", len(reg), err)
 	}
-	fams := []string{reg[0].Family}
 	waitsForAPermit(t, ctx, c, holdPermits(t, ctx, st, c), "a request's register read", func() error {
 		_, err := st.Register(ctx)
 		return err
 	})
-	waitsForAPermit(t, ctx, c, holdPermits(t, ctx, st, c), "a language's first provenance read", func() error {
-		_, err := st.Provenance(ctx, fams, "de")
-		return err
-	})
+	free := holdPermits(t, ctx, st, c)
+	defer free()
+	if fams, err := st.Provenance(ctx, []string{reg[0].Family}, "de"); err != nil || len(fams) == 0 {
+		t.Errorf("a language's first attribution while requests hold every permit: %d families, %v", len(fams), err)
+	}
 }

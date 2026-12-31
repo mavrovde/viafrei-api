@@ -197,6 +197,15 @@ func TestAPageLocationIsTheLocationOfItsPoint(t *testing.T) {
 		!a.Meta.At.Equal(now) || a.Meta.Partial != want.Meta.Partial {
 		t.Fatalf("answer %+v, credited %v, %v", a, names(fams), err)
 	}
+	// Of the roads families it reads the location code list's alone: the
+	// others move all the time and name no junction.
+	jf := &locationFake{roads: true, v: v}
+	js := locationService(jf)
+	jf.reg = append(jf.reg, access.Terms{Family: features.CorridorFamily, Domain: "roads", UseClasses: all, Version: "v1"})
+	if _, _, err := js.PageLocation(ctx, key("commercial", []access.Scope{"places"}, "f1", "z1", features.CorridorFamily), at, page); err != nil ||
+		!slices.Equal(jf.gotFams, []string{"f1", features.CorridorFamily}) {
+		t.Errorf("a page's junction is read of %v, %v", jf.gotFams, err)
+	}
 	if a, fams, err := locationService(&locationFake{}).PageLocation(ctx, full, at, page); err != nil || a == nil || !slices.Equal(names(fams), []string{"pg"}) {
 		t.Errorf("nothing found: %+v, credited %v, %v", a, names(fams), err)
 	}

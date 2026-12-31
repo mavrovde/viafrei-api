@@ -372,7 +372,7 @@ from generate_series(1, 12) n`}
 // with a kept store's, on the same rows.
 func storeOn(t *testing.T, cp *pgtest.DB) *store.Store {
 	t.Helper()
-	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + cp.ReaderURL}, RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + cp.ReaderURL, gatherNone}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}

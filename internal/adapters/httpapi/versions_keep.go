@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -28,6 +29,15 @@ type KeptVersions struct {
 	vs   provenance.Versions
 	at   time.Time // when the kept read started
 	read bool      // vs holds a read
+	// flight is the read running now, nil when there is none.
+	flight *versionsFlight
+}
+
+// versionsFlight is one read of the versions, for all who ask meanwhile.
+type versionsFlight struct {
+	done chan struct{}
+	vs   provenance.Versions
+	err  error
 }
 
 // NewKeptVersions keeps the versions reader reads, younger than ttl
@@ -36,10 +46,46 @@ func NewKeptVersions(reader VersionReader, ttl time.Duration, log *slog.Logger) 
 	return &KeptVersions{reader: reader, ttl: ttl, now: time.Now, log: log}
 }
 
-// FreshnessVersions reads the versions on the caller's context: the read of
-// a request whose kept read was too old.
+// FreshnessVersions answers the read in progress, or one it starts, to a
+// request whose kept read was too old, which waits no longer than ctx. There
+// is one read at a time, the keeper's or a request's: it is bounded by the TTL
+// and goes on when the request that started it leaves.
 func (k *KeptVersions) FreshnessVersions(ctx context.Context) (provenance.Versions, error) {
-	return k.reader.FreshnessVersions(ctx)
+	k.mu.Lock()
+	f := k.flight
+	if f == nil {
+		f = &versionsFlight{done: make(chan struct{})}
+		k.flight = f
+		go k.run(context.WithoutCancel(ctx), f)
+	}
+	k.mu.Unlock()
+	select {
+	case <-f.done:
+		return f.vs, f.err
+	case <-ctx.Done():
+		return provenance.Versions{}, ctx.Err()
+	}
+}
+
+// run reads the versions for f and keeps them. Its goroutine is no request's:
+// a panic of the read is its failure.
+func (k *KeptVersions) run(ctx context.Context, f *versionsFlight) {
+	at := k.now()
+	ctx, cancel := context.WithTimeout(ctx, k.ttl)
+	defer cancel()
+	defer func() {
+		if p := recover(); p != nil {
+			f.err = fmt.Errorf("httpapi: the versions read panicked: %v", p)
+		}
+		k.mu.Lock()
+		k.flight = nil
+		if f.err == nil {
+			k.vs, k.at, k.read = f.vs, at, true
+		}
+		k.mu.Unlock()
+		close(f.done)
+	}()
+	f.vs, f.err = k.reader.FreshnessVersions(ctx)
 }
 
 // kept returns the kept read and when it started, and whether there is one.
@@ -92,17 +138,7 @@ func (k *KeptVersions) next(took time.Duration) time.Duration {
 
 // step is one background read, bounded by the TTL.
 func (k *KeptVersions) step(ctx context.Context) {
-	at := k.now()
-	rctx, cancel := context.WithTimeout(ctx, k.ttl)
-	vs, err := k.reader.FreshnessVersions(rctx)
-	cancel()
-	if err != nil {
-		if ctx.Err() == nil {
-			k.log.Warn("httpapi: the background versions read failed; requests read the versions themselves once the last read is cache.versions_ttl old", "err", err)
-		}
-		return
+	if _, err := k.FreshnessVersions(ctx); err != nil && ctx.Err() == nil {
+		k.log.Warn("httpapi: the background versions read failed; requests wait for the next one once the last read is cache.versions_ttl old", "err", err)
 	}
-	k.mu.Lock()
-	k.vs, k.at, k.read = vs, at, true
-	k.mu.Unlock()
 }

@@ -365,6 +365,13 @@ func TestAKeptPageIsAnsweredAsOfItsRead(t *testing.T) {
 	if err != nil || !live.At.Equal(now) {
 		t.Errorf("a live page at %v, want the request's %v: %v", live.At, now, err)
 	}
+	// A held read around a place is answered as of it too, but credits the
+	// place's own families, which no keeper holds.
+	near := &roadFake{readAt: read, sits: f.sits}
+	if c, err := roadService(near).RoadConditions(context.Background(), key("consumer", roadsScope, "r1", "r2"), roads.AreaQuery{RadiusM: 1000}); err != nil || !c.At.Equal(read) ||
+		!slices.Equal(near.gotProvKept, []bool{false}) {
+		t.Errorf("around a place at %v, provenance reads marked kept %v: %v", c.At, near.gotProvKept, err)
+	}
 	// #402: a kept page's provenance may come from a kept read; a live
 	// page's is read live.
 	if !slices.Equal(f.gotProvKept, []bool{true}) || !slices.Equal(lf.gotProvKept, []bool{false}) {

@@ -30,10 +30,10 @@ func TestRoleLimitCoversPoolMax(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.DB.ReaderConnectionLimit != 16 || c.DB.KeeperPoolMax != 2 || c.DB.StatusPoolMax != 1 || 2*(c.DB.PoolMax+c.DB.KeeperPoolMax+c.DB.StatusPoolMax) > c.DB.ReaderConnectionLimit {
+	if c.DB.ReaderConnectionLimit != 16 || c.DB.KeeperPoolMax != 2 || c.DB.StatusPoolMax != 2 || 2*(c.DB.PoolMax+c.DB.KeeperPoolMax+c.DB.StatusPoolMax) > c.DB.ReaderConnectionLimit {
 		t.Errorf("defaults: db.pool_max %d, db.keeper_pool_max %d, db.status_pool_max %d, db.reader_connection_limit %d", c.DB.PoolMax, c.DB.KeeperPoolMax, c.DB.StatusPoolMax, c.DB.ReaderConnectionLimit)
 	}
-	// pool, keepers, status, limit: production's 16, 2 and 1 fit in its 38.
+	// pool, keepers, status, limit
 	for _, ok := range [][4]string{{"6", "2", "0", "16"}, {"5", "2", "1", "16"}, {"8", "0", "0", "16"}, {"10", "2", "0", "24"}, {"16", "2", "0", "36"}, {"16", "2", "1", "38"}, {"16", "2", "1", "40"}} {
 		if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=" + ok[0], "VFAPI_DB_KEEPER_POOL_MAX=" + ok[1], "VFAPI_DB_STATUS_POOL_MAX=" + ok[2], "VFAPI_DB_READER_CONNECTION_LIMIT=" + ok[3]}}); err != nil {
 			t.Errorf("pool %s, %s keeper and %s status connections in limit %s: %v", ok[0], ok[1], ok[2], ok[3], err)

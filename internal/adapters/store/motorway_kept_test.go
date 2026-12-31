@@ -64,6 +64,16 @@ func TestAMotorwayReadWithoutAKeeperIsReadLive(t *testing.T) {
 	}
 }
 
+// A road's first question, read live, answers the failure of its read.
+func TestAMotorwaysFirstReadThatFailsIsAnError(t *testing.T) {
+	failed := errors.New("no storage")
+	if v, _, err := motorwayKeptRead(context.Background(), motorwayKeeper(), "motorway_places", []string{"A8"}, motorwayKeeperAt, func(context.Context, time.Time) ([]string, error) {
+		return nil, failed
+	}, slices.Clone[[]string]); !errors.Is(err, failed) || v != nil {
+		t.Errorf("answered %v, %v", v, err)
+	}
+}
+
 // A road is kept from its first question on: that question reads live and
 // registers the road; the keeper reads it at its own instant for the
 // audience that asked, and from then on it is answered from that read, as

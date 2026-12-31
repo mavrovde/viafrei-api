@@ -186,7 +186,7 @@ func faultyOn(t *testing.T, url string, env ...string) (*store.Store, *fault) {
 	// The road snapshot and the status memos off: their reads are
 	// statements of every call, so each statement of a read takes its
 	// fault in turn.
-	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + url, "VFAPI_DB_ROAD_SNAPSHOT_TTL=0s",
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + url, gatherNone, "VFAPI_DB_ROAD_SNAPSHOT_TTL=0s",
 		"VFAPI_DB_PROVENANCE_STATUS_TTL=0s"}, env...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)

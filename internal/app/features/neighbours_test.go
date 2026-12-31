@@ -24,10 +24,12 @@ type neighboursFake struct {
 	gotAlong                bool
 	gotRoads, gotWarnFamily []string
 	neighboursHit           int
+	heldAt                  time.Time // the held read answering, if any
 }
 
-func (m *neighboursFake) PlaceNeighbours(_ context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, _ time.Time) (roads.NeighboursRead, error) {
+func (m *neighboursFake) PlaceNeighbours(ctx context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, _ time.Time) (roads.NeighboursRead, error) {
 	m.neighboursHit++
+	provenance.NoteHeldRead(ctx, m.heldAt)
 	m.gotAt, m.gotQ, m.gotAlong, m.gotRoads, m.gotWarnFamily = at, q, along, fams.Roads, fams.Weather
 	// A fresh copy each call: the answer judges and orders the towns it reads.
 	r := roads.NeighboursRead{Pages: m.read.Pages}
@@ -72,6 +74,12 @@ func TestTheTownsAroundAPlaceCarryTheirMotorwaysLamps(t *testing.T) {
 		!slices.Equal(m.gotWarnFamily, []string{"w1"}) {
 		t.Fatalf("asked %+v: %v", m, err)
 	}
+	// Towns of a held read are answered as of it.
+	m.heldAt = now.Add(-20 * time.Second)
+	if held, err := s.PlaceNeighbours(ctx, k, "hier", q); err != nil || !held.Meta.At.Equal(m.heldAt) || !a.Meta.At.Equal(now) {
+		t.Errorf("held at %v, read at %v, %v", held.Meta.At, a.Meta.At, err)
+	}
+	m.heldAt = time.Time{}
 	if a.Place.ID != "42" || len(a.Neighbours) != 3 || a.Meta.Partial || a.Meta.HasMore || !a.Meta.At.Equal(now) {
 		t.Fatalf("answer %+v", a)
 	}

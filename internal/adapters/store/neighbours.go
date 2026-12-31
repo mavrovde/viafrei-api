@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -66,7 +67,36 @@ order by g.admin_code, n.metres, n.road_number`, "text[]", "int4", "int4", "floa
 // PlaceNeighbours reads the towns of q around the place at; with along, the
 // motorways each is along and the lamp page of each of their junctions of
 // the families fams at now.
+//
+// The read is held (askHeld), as of its read with along (provenance.NoteHeldRead):
+// the lamps rest on every road source, one of which moves every few seconds,
+// and the pages of all that stands in a town ask for the same towns. The towns
+// around a bare position are not held: no other page asks by the same one.
 func (s *Store) PlaceNeighbours(ctx context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, now time.Time) (roads.NeighboursRead, error) {
+	if at.ID == "" {
+		return s.placeNeighbours(ctx, at, q, along, fams, now)
+	}
+	ask := placeAsk{name: placeNeighbours.Name, asked: []any{at.ID, at.Location, q, along, fams}, families: []string{places.KreisFamily}, now: now}
+	if along {
+		ask.families, ask.lasts = slices.Concat(ask.families, fams.Roads, fams.Weather), s.movingFor()
+	}
+	out, err := heldOne(ctx, s, ask, func(ctx context.Context) (roads.NeighboursRead, error) {
+		return s.placeNeighbours(ctx, at, q, along, fams, now)
+	})
+	return cloneNeighbours(out), err
+}
+
+// cloneNeighbours copies what a caller may change of a held read of a place's
+// towns: their order and the lamps of the motorways each is along.
+func cloneNeighbours(r roads.NeighboursRead) roads.NeighboursRead {
+	r.Neighbours = slices.Clone(r.Neighbours)
+	for i := range r.Neighbours {
+		r.Neighbours[i].Roads = slices.Clone(r.Neighbours[i].Roads)
+	}
+	return r
+}
+
+func (s *Store) placeNeighbours(ctx context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, now time.Time) (roads.NeighboursRead, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.NeighboursRead, error) {
 		out := roads.NeighboursRead{Pages: map[roads.JunctionRef]roads.Page{}}
 		rows, _ := run(ctx, tx, placeNeighbours, at.Location.Lon, at.Location.Lat, at.ID, q.MinPopulation, float64(q.RadiusM), q.Limit)

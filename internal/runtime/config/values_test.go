@@ -12,7 +12,7 @@ import (
 // carry, the accepted and the refused ones.
 func TestFileValuesOfEveryShape(t *testing.T) {
 	req.Covers(t, "CFG-002", "CFG-003")
-	ok := writeFile(t, "db:\n  pool_max: 5.0\n  pool_min: 1\ndocs:\n  enabled: false\nendpoints:\n  disabled: [getMeta]\ncontract:\n  expected: \"0.1\"\n")
+	ok := writeFile(t, "db:\n  pool_max: 5.0\n  pool_min: 1\n  status_pool_max: 1\ndocs:\n  enabled: false\nendpoints:\n  disabled: [getMeta]\ncontract:\n  expected: \"0.1\"\n")
 	cfg, err := config.Load(config.Options{File: ok})
 	if err != nil {
 		t.Fatal(err)

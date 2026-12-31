@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -134,5 +136,70 @@ func TestTheKeeperPacesItsReadsByTheTTL(t *testing.T) {
 		if got := k.next(took); got != want {
 			t.Errorf("a read of %v: next after %v, want %v", took, got, want)
 		}
+	}
+}
+
+// heldVersions blocks each read until land closes.
+type heldVersions struct {
+	started chan struct{}
+	land    chan struct{}
+	reads   atomic.Int32
+	panics  bool
+}
+
+func (h *heldVersions) FreshnessVersions(ctx context.Context) (provenance.Versions, error) {
+	if h.reads.Add(1) == 1 {
+		close(h.started)
+	}
+	if h.panics {
+		panic("a fault")
+	}
+	select {
+	case <-h.land:
+		return provenance.Versions{Register: "r"}, nil
+	case <-ctx.Done():
+		return provenance.Versions{}, ctx.Err()
+	}
+}
+
+// The keeper's read and the requests' are one: whoever leaves ends nothing,
+// and the others take its answer, which is kept. One that panics has failed.
+func TestTheVersionsAreReadOnceAtATime(t *testing.T) {
+	h := &heldVersions{started: make(chan struct{}), land: make(chan struct{})}
+	k := NewKeptVersions(h, time.Second, slog.New(slog.DiscardHandler))
+	leaving, leave := context.WithCancel(t.Context())
+	left := make(chan error, 1)
+	go func() { _, err := k.FreshnessVersions(leaving); left <- err }()
+	<-h.started
+	leave()
+	if err := <-left; !errors.Is(err, context.Canceled) {
+		t.Fatalf("who left: %v", err)
+	}
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			if vs, err := k.FreshnessVersions(t.Context()); err != nil || vs.Register != "r" {
+				t.Errorf("%+v, %v", vs, err)
+			}
+		})
+	}
+	wg.Go(func() { k.step(t.Context()) })
+	for end := time.Now().Add(20 * time.Millisecond); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if h.reads.Load() != 1 {
+			t.Fatalf("%d reads at once", h.reads.Load())
+		}
+	}
+	close(h.land)
+	wg.Wait()
+	if _, _, ok := k.kept(); !ok {
+		t.Errorf("kept %v after %d reads", ok, h.reads.Load())
+	}
+
+	p := NewKeptVersions(&heldVersions{started: make(chan struct{}), panics: true}, time.Second, slog.New(slog.DiscardHandler))
+	if _, err := p.FreshnessVersions(t.Context()); err == nil || !strings.Contains(err.Error(), "a fault") {
+		t.Errorf("a read that panicked: %v", err)
+	}
+	if _, _, ok := p.kept(); ok {
+		t.Error("a read that panicked is kept")
 	}
 }

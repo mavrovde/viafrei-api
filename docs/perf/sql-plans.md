@@ -1196,3 +1196,69 @@ slowest 948) and 352 ms after (434).
 Tried and not taken: cutting a long line to a box 1 km wider than the radius (a
 cycle route joins its parts by longer segments, so most were measured whole: mean
 35 ms against 17 with 5 km).
+
+## One read for all who wait (2026-12-31)
+
+A loader that writes every source moves the probe of the register's rows at each,
+so the register was read again and again, each read cut at a request's deadline of
+2 s. The kinds of rows alone took most of that: an `exists` scanned one table whole
+for each source. Past the snapshot's 5 s every request that had waited for the
+failed read then read for itself, and their load failed the next read too.
+
+- `api_register_rows` asks every table once for its distinct sources, or by a key
+  that begins with the source: 181 to 195 ms alone, the same rows. An `exists` over
+  the road messages is 3 ms alone while many sources have some, and scans them for
+  each source in a table of two; reading their index once is 80 ms whatever they are.
+- What may hold a source back is followed at once, whatever moves the probe: the
+  terms (`api_register`, about 100 ms), how the sources are answered
+  (`api_source_answers`, about 60 ms) and the fingerprint. It answers for 5 s
+  (`db.register_stale_for`) while the reads fail, as before. The kinds of rows hold
+  nothing back: they are read apart from it, once in `db.register_gather` while the
+  register keeps moving, and the last ones stay while that read fails.
+- `api_register_differences` (73 ms alone) ran with every read of the register, and
+  only for the log. It is a read of its own, made at most once in
+  `db.reference_versions_ttl`.
+- A shared read (`snapshot.join`) runs once at a time whatever fails, under its
+  own limit (`db.snapshot_timeout`) and not a request's. Who waited for one that
+  failed waits for the next one, and is told when that fails too: 200 who wait
+  for a failing read make 2 reads, one after the other, where they made 200 more.
+- Requests that ask what a keeper does not hold share one read by the same rule
+  (`liveOnce`).
+
+## What is held around a place (2026-12-31)
+
+The held reads around a place (`place_reads.go`) were meant to answer for an hour
+and rarely did for a minute: their stamp held the probe of the rows the sources
+are ruled by, which moves whenever a loader writes the row of a source again, to
+the same values too. The stamp now holds what these rows say of the families asked
+(`ruledAs`); the probe stands in for a family that is not decided. After a moved
+probe the rulings are decided at once and not at the keeper's next tick: until
+then every statement matches the patterns itself, which costs a small read
+little and the road situations around a place up to 16 ms more (five places,
+best of two).
+
+More reads of the same answer are held, by one mechanism:
+
+| read | what ends it |
+| --- | --- |
+| the lorry networks and the long-lorry roads | a change or a check of one of their sources |
+| the everyday needs, the Gemeinde's key, where a page's point lies | a change of a source of theirs |
+| the towns around a place with their motorways' lamps, the road situations | `db.kept_places_moving_for`; for the situations also the first change with the clock |
+
+The last row rests on every road source, one of which always moves. Such an answer
+says as of when it was read, and its max-age counts from there. The towns around a
+bare position are read each time: no other page asks by the same one.
+
+One place at one moment, with the rulings decided, in milliseconds and blocks (the
+best of two runs, the statement alone); a held answer costs none of it:
+
+| statement | metropolis | town | village | motorway junction | coast |
+| --- | --- | --- | --- | --- | --- |
+| `api_lorry_place_sevas` | 0.7, 168 | 0.7, 127 | 2.0, 235 | 17.2, 1 839 | 0.7, 127 |
+| `api_lorry_long_near` | 3.0, 65 | 3.3, 89 | 6.1, 122 | 7.5, 148 | 0.4, 16 |
+| `api_parking_osm_near` | 7.4, 281 | 1.8, 110 | 0.6, 65 | 9.9, 283 | 4.3, 394 |
+| `api_road_context_near` | 2.4, 835 | 2.1, 798 | 2.5, 796 | 1.6, 797 | 2.4, 794 |
+| `api_area_situations_sweeps` | 78.7, 2 226 | 3.3, 42 | 2.3, 8 | 21.8, 339 | 2.9, 56 |
+| `api_area_messages_sweeps` | 16.2, 999 | 1.4, 24 | 0.5, 3 | 3.8, 122 | 1.5, 49 |
+| `api_place_neighbours` | 1.1, 328 | 1.0, 325 | 1.0, 325 | 1.1, 325 | 1.1, 325 |
+| `api_nearby_need_health` | 3.1, 342 | 0.9, 64 | 0.7, 42 | 1.0, 66 | 0.7, 43 |

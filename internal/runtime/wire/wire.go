@@ -167,6 +167,9 @@ type Kept struct {
 	PlacesMaxEntries int
 	PlacesMaxBytes   int64
 	PlacesFor        time.Duration
+	// PlacesMovingFor is how long such a read answers as of its read where one
+	// of its sources always moves.
+	PlacesMovingFor time.Duration
 	// MaxEntries and MaxBytes are what the keepers hold together at most,
 	// ReservedPercent the part of them reserved, split over the keepers.
 	MaxEntries      int
@@ -184,7 +187,7 @@ func KeptSettings(cfg *config.Config) Kept {
 		Index: store.IndexKeeper{RefreshAt: cfg.DB.KeptIndexRefreshAt, StaleFor: cfg.DB.KeptIndexStaleFor, Timeout: cfg.DB.KeptIndexTimeout,
 			Spread: cfg.DB.KeptIndexSpread, MaxBytes: int64(cfg.DB.KeptIndexMaxBytes)},
 		FamilyRulings: cfg.DB.KeptFamilyRulings, NearRefreshAt: cfg.DB.KeptNearRefreshAt,
-		PlacesMaxEntries: cfg.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(cfg.DB.KeptPlacesMaxBytes), PlacesFor: cfg.DB.KeptPlacesFor,
+		PlacesMaxEntries: cfg.DB.KeptPlacesMaxEntries, PlacesMaxBytes: int64(cfg.DB.KeptPlacesMaxBytes), PlacesFor: cfg.DB.KeptPlacesFor, PlacesMovingFor: cfg.DB.KeptPlacesMovingFor,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}
 }
 

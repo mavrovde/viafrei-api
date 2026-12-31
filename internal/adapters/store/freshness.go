@@ -18,7 +18,8 @@ import (
 // (kind l) carrying the fingerprint of the road lamp's reference rows: which
 // families cover each state's traffic messages, and each junction's state; and one row
 // (kind u) carrying the fingerprint of the curated rule rows, every topic and
-// every rule. The register and the reference rows are small tables, never an
+// every rule; and one row a source (kind h) with what its terms permit
+// (takenBack). The register and the reference rows are small tables, never an
 // observation, so they are read whole: about 200 ms on prod (2026-11-25), so
 // the versions read reads them only when one of the tables they are read
 // from has a changed row (referenceProbe) or the last read is
@@ -37,6 +38,12 @@ select 'r', '', md5(concat_ws('|',
      select row(l.licence_code, l.licence_name, l.licence_url, l.licence_category, l.share_alike, l.attribution_required) t from lic l) t),
   (select string_agg(t::text, ',' order by t::text) from (`+publisherRows+`) t),
   `+factsDigest+`))
+union all
+select 'h', s.source_ref, concat_ws(',', array_to_string(s.use_classes, ','), case when s.audience = 'public' then 'public' end,
+       case when s.hold_reason is null and s.display_class <> 'withhold' then 'shown' end,
+       case when s.acceptance_required then 'terms ' || coalesce(s.terms_gate, s.register_version::text, '') else 'free' end,
+       case when s.origin_restriction is null and not `+factOrigin+` then 'anywhere' end)
+  from src s left join public.source_facts x on x.source_id = s.source_ref
 union all
 select 'l', '', md5(concat_ws('|',
   (select string_agg(t::text, ',' order by t::text) from (
@@ -254,12 +261,16 @@ const familyVersion = `coalesce(f.freshness_version || '@' || coalesce(extract(e
 // (referenceVersions): the probe it was read under and when it was read.
 type references struct {
 	ttl time.Duration
+	// gather is the least time between two reads of the kinds of rows while
+	// the register's probe moves (db.register_gather, stillRead).
+	gather time.Duration
 
 	mu       sync.Mutex
 	read     bool
 	probe    string
 	at       time.Time
 	register string
+	permits  map[string]string
 	lamp     string
 	rules    string
 
@@ -270,6 +281,22 @@ type references struct {
 	// one is not known.
 	seenProbe      string
 	seenAt, seenBy time.Time
+}
+
+// stillRead reports whether the last read of the kinds of rows, made age ago,
+// still answers. While the register's probe is the same it does for ttl. After
+// one that moved they are read at once when the last read is gather old, else
+// when it is: a loader that writes hundreds of sources one by one moves the
+// probe at each. What may hold a source back is never gathered.
+func (r *references) stillRead(same bool, age time.Duration) bool {
+	return age < r.ttl && (same || age < r.gather)
+}
+
+// hasRead reports whether the fingerprints were read once.
+func (r *references) hasRead() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.read
 }
 
 // see notes the probe a versions read found that began at at, before it
@@ -317,11 +344,29 @@ func (s *Store) ReferenceVersions() time.Duration { return s.refs.ttl }
 // is db.reference_versions_ttl old, and are the last read's otherwise
 // (Performance-and-Caching). It runs on the status reads' own connections
 // (onStatus, db.status_pool_max).
+//
+// Its register fingerprint is the one the register and the attribution that
+// answer are as new as (registerMoved).
 func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, error) {
+	r, err := s.readFreshnessVersions(ctx)
+	if err == nil {
+		r.vs.Register = s.registerMoved(ctx, r.vs.Register, r.permits)
+	}
+	return r.vs, err
+}
+
+// versionsRead is one read of the versions and of what the terms of each
+// source permit.
+type versionsRead struct {
+	vs      provenance.Versions
+	permits map[string]string
+}
+
+func (s *Store) readFreshnessVersions(ctx context.Context) (versionsRead, error) {
 	// Before any wait for a connection or a slot: the read is never taken for
 	// newer than its snapshot.
 	began := s.nowFn()
-	return ReadValue(onStatus(ctx), s, func(ctx context.Context, tx pgx.Tx) (provenance.Versions, error) {
+	return ReadValue(onStatus(ctx), s, func(ctx context.Context, tx pgx.Tx) (versionsRead, error) {
 		// Built inside the read and handed back only to a caller still
 		// waiting: nothing the caller holds is written past its deadline.
 		out := provenance.Versions{Families: map[string]string{}, Confirmations: map[string]string{}, Statuses: map[string]string{}}
@@ -342,7 +387,7 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 			return nil
 		})
 		if err != nil {
-			return out, err
+			return versionsRead{vs: out}, err
 		}
 		at := s.nowFn()
 		s.refs.see(probe, began, at)
@@ -354,15 +399,19 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 		r.mu.Lock()
 		kept := r.read && r.probe == probe && at.Sub(r.at) < r.ttl
 		out.Register, out.LampReference, out.RulesReference = r.register, r.lamp, r.rules
+		permits := r.permits
 		r.mu.Unlock()
 		if kept {
-			return out, nil
+			return versionsRead{out, permits}, nil
 		}
+		permits = map[string]string{}
 		rows, _ = run(ctx, tx, referenceVersions)
 		_, err = pgx.ForEachRow(rows, []any{&kind, &family, &version}, func() error {
 			switch kind {
 			case "r":
 				out.Register = version
+			case "h":
+				permits[family] += version + ","
 			case "l":
 				out.LampReference = version
 			default:
@@ -371,11 +420,11 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 			return nil
 		})
 		if err != nil {
-			return out, err
+			return versionsRead{vs: out}, err
 		}
 		r.mu.Lock()
-		r.read, r.probe, r.at, r.register, r.lamp, r.rules = true, probe, at, out.Register, out.LampReference, out.RulesReference
+		r.read, r.probe, r.at, r.register, r.permits, r.lamp, r.rules = true, probe, at, out.Register, permits, out.LampReference, out.RulesReference
 		r.mu.Unlock()
-		return out, nil
+		return versionsRead{out, permits}, nil
 	})
 }

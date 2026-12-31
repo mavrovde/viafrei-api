@@ -218,7 +218,16 @@ func first[T any](v []T) *T {
 // address, municipality and district within the platform's reaches, the
 // Land of the district (with none, the nearest Land), and whether the
 // position may lie outside Germany; for one that may, what q.Border asks.
+// The read of a page's point, which q.Page says, is held (askHeld).
 func (s *Store) Location(ctx context.Context, q places.LocationQuery, families []string) (places.Location, error) {
+	if !q.Page {
+		return s.location(ctx, q, families)
+	}
+	ask := placeAsk{name: "api_location", asked: []any{q, families}, families: families, now: s.nowFn()}
+	return heldOne(ctx, s, ask, func(ctx context.Context) (places.Location, error) { return s.location(ctx, q, families) })
+}
+
+func (s *Store) location(ctx context.Context, q places.LocationQuery, families []string) (places.Location, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (places.Location, error) {
 		out, err := locationFacts(ctx, tx, q, families)
 		switch {
@@ -245,8 +254,14 @@ func (s *Store) Location(ctx context.Context, q places.LocationQuery, families [
 }
 
 // GemeindeKeyAt reads the official key of the Gemeinde at lies in, by the two
-// reads Location names it by (features.Locations).
+// reads Location names it by (features.Locations). The key is held (askHeld):
+// each answer about a place asks it for the statements of the town's sources.
 func (s *Store) GemeindeKeyAt(ctx context.Context, at geo.Point, families []string) (string, error) {
+	return heldOne(ctx, s, placeAsk{name: "api_location_gemeinde_key", asked: []any{at, families}, families: families, now: s.nowFn()},
+		func(ctx context.Context) (string, error) { return s.gemeindeKeyAt(ctx, at, families) })
+}
+
+func (s *Store) gemeindeKeyAt(ctx context.Context, at geo.Point, families []string) (string, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (string, error) {
 		addr, err := addressAt(ctx, tx, at, families)
 		if err != nil {

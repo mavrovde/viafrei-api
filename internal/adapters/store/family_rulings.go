@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -82,6 +84,8 @@ select '', `+referenceProbe)
 type keptRulings struct {
 	probe   string
 	setting string
+	// of are the rulings themselves, by family.
+	of map[string]string
 }
 
 // WithFamilyRulings keeps what the source rules say of each family for the
@@ -105,28 +109,53 @@ func (s *Store) WithFamilyRulings(on bool) *Store {
 // from the next versions read on (cache.versions_ttl), and while those reads
 // fail after db.register_stale_for at the latest. An answer is tagged with
 // versions no newer than that probe. Without such rulings nothing is decided
-// here and the keeper's next step decides them; no read waits for it.
+// here and the keeper decides them at once; no read waits for it.
 func (s *Store) rulings(ctx context.Context) string {
-	if s.rulingsKept == nil {
-		return noRulings
+	if held, _, ok := s.decided(ctx); ok {
+		return held.setting
 	}
-	probe := s.refs.confirmed(s.nowFn(), s.reg.staleFor)
-	if probe == "" {
-		return noRulings
+	return noRulings
+}
+
+// decided are the rulings of ctx's audience, ok while they are those of the
+// rows the newest versions read found, and the probe of these rows, empty when
+// it is not known (references.confirmed).
+func (s *Store) decided(ctx context.Context) (held keptRulings, probe string, ok bool) {
+	probe = s.refs.confirmed(s.nowFn(), s.reg.staleFor)
+	if s.rulingsKept == nil || probe == "" {
+		return keptRulings{}, probe, false
 	}
 	aud := access.AudienceOf(ctx)
-	read := func(ctx context.Context) (keptValue[keptRulings], error) {
+	got, _, ok := s.rulingsKept.lookup(string(aud), func(ctx context.Context) (keptValue[keptRulings], error) {
 		return s.readRulings(access.WithAudience(ctx, aud))
+	}, false)
+	if ok && got.v.probe != probe {
+		s.rulingsKept.soon(string(aud))
+		ok = false
 	}
-	held, _, ok := s.rulingsKept.lookup(string(aud), read, false)
+	return got.v, probe, ok
+}
+
+// ruledAs tells apart what the source rules say of the families for ctx's
+// audience: the same as long as rows of theirs may be answered as before.
+// It is made of their rulings. The probe of the rows these are decided from
+// moves whenever the row of any source is written, to the same values too,
+// which its loader does at every start. It stands in only while a family is
+// not decided. Empty when neither is known.
+func (s *Store) ruledAs(ctx context.Context, families []string) string {
+	held, probe, ok := s.decided(ctx)
 	if !ok {
-		return noRulings
+		return probe
 	}
-	if held.v.probe != probe {
-		s.rulingsKept.lookup(string(aud), read, true)
-		return noRulings
+	var b strings.Builder
+	for _, f := range slices.Sorted(slices.Values(families)) {
+		ruling, decided := held.of[f]
+		if !decided {
+			return probe
+		}
+		b.WriteString("\n" + f + "=" + ruling)
 	}
-	return held.v.setting
+	return "ruled" + b.String()
 }
 
 // versionsFor are the versions of the sources the answer of ctx is tagged
@@ -162,7 +191,7 @@ func (s *Store) readRulings(ctx context.Context) (keptValue[keptRulings], error)
 		return out, err
 	}
 	setting, err := json.Marshal(of)
-	out.v.setting = string(setting)
+	out.v.setting, out.v.of = string(setting), of
 	return out, err
 }
 

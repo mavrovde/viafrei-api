@@ -23,6 +23,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -161,9 +162,18 @@ func ageMemo[V any](m *statusMemo[V], d time.Duration) {
 // RenewProvenance is one step of KeepProvenance.
 func RenewProvenance(ctx context.Context, s *Store) error { return s.renewProvenance(ctx) }
 
+// ReadVersions reads the versions with the newest register fingerprint, not the
+// one answers are tagged with (registerMoved).
+func ReadVersions(ctx context.Context, s *Store) (provenance.Versions, error) {
+	r, err := s.readFreshnessVersions(ctx)
+	return r.vs, err
+}
+
 // RefreshRegister is one background read of the register, as KeepRegister
 // runs it.
-func RefreshRegister(ctx context.Context, s *Store) error { return s.refreshRegister(ctx) }
+func RefreshRegister(ctx context.Context, s *Store) error {
+	return errors.Join(s.refreshRegister(ctx), s.refreshRowKinds(ctx))
+}
 
 // PunctualityOfArea is the punctuality of the Land of the area $1 alone.
 func PunctualityOfArea() string { return punctualityOfArea }
@@ -1221,3 +1231,15 @@ func JSONOf(v any) string {
 	}
 	return string(b)
 }
+
+// RowTableNames are the tables of the kinds of rows (rowTables).
+func RowTableNames() []string {
+	out := make([]string, len(rowTables))
+	for i, t := range rowTables {
+		out[i] = t.name
+	}
+	return out
+}
+
+// RowKindsSQL is the statement of the kinds of rows.
+func RowKindsSQL() string { return rowKindsRead.SQL }

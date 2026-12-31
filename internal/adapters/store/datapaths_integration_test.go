@@ -269,7 +269,7 @@ func private(t *testing.T, rows ...string) (*store.Store, *pgtest.DB) {
 			t.Fatal(err)
 		}
 	}
-	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + cp.ReaderURL}, RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + cp.ReaderURL, gatherNone}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}

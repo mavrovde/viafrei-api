@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -49,8 +50,11 @@ func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families 
 			})
 		return l.ms, l.counted, at, err
 	}
-	ms, counted, err = s.motorwaysAt(ctx, q, families, now)
-	return ms, counted, time.Time{}, err
+	l, err := liveOnce(ctx, s, "motorways", []any{q, familiesKey(families)}, func(ctx context.Context) (motorwayList, error) {
+		ms, counted, err := s.motorwaysAt(ctx, q, families, now)
+		return motorwayList{ms: ms, counted: counted}, err
+	})
+	return slices.Clone(l.ms), slices.Clone(l.counted), time.Time{}, err
 }
 
 // motorwaysAt reads the catalogue q asks at now (Motorways).
@@ -425,7 +429,10 @@ func (s *Store) RoadLamps(ctx context.Context, refs []string, fams roads.Familie
 		}
 		return out, nil
 	}
-	return s.roadLampsAt(ctx, refs, fams, now)
+	pages, err := liveOnce(ctx, s, "motorway_lamps", []any{familiesKey(refs), familiesOf(fams)}, func(ctx context.Context) (map[string]roads.Page, error) {
+		return s.roadLampsAt(ctx, refs, fams, now)
+	})
+	return maps.Clone(pages), err
 }
 
 // roadLampsAt reads the lamps of refs at now (RoadLamps).

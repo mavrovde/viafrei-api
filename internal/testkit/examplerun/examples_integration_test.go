@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -115,10 +116,10 @@ func TestMain(m *testing.M) {
 }
 
 // load opens the service's store on the fixture set TestMain seeded.
-func load(t *testing.T) (*config.Config, *store.Store) {
+func load(t *testing.T, extra ...string) (*config.Config, *store.Store) {
 	t.Helper()
-	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + examplePepper,
-		"VFAPI_REFRESH_SOURCES_FILE=" + filepath.Join(root, "test", "live", "registry.json")}, RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + examplePepper,
+		"VFAPI_REFRESH_SOURCES_FILE=" + filepath.Join(root, "test", "live", "registry.json")}, extra...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,8 +323,9 @@ func exampleSettings(cfg *config.Config) features.Settings {
 	return set
 }
 
-// ask answers one example through the real handler, use cases and store.
-func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int, []byte) {
+// service is the real handler, use cases and store for a request of key k, its
+// stored answers judged by versions when it is not nil.
+func service(t *testing.T, cfg *config.Config, st *store.Store, k *api.Key, versions httpapi.VersionReader) http.Handler {
 	t.Helper()
 	clock := func() time.Time { return now }
 	expected, err := health.ExpectedVersion(cfg.Contract.Expected, dbcontract.ContractVersion)
@@ -343,12 +345,19 @@ func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int,
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Config: cfg, Build: build, ContractVersion: dbcontract.ContractVersion, Now: clock,
 		Readiness: health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged),
-		Auth:      keyAuth{principal(e.Key)}, Sources: st,
+		Auth:      keyAuth{principal(k)}, Sources: st, Versions: versions,
 		Features: svc, Statements: exampleStatements{}, SpotGuard: unlogged,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	return h
+}
+
+// ask answers one example through service.
+func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int, []byte) {
+	t.Helper()
+	h := service(t, cfg, st, e.Key, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), testBound)
 	defer cancel()
 	var sent io.Reader

@@ -35,24 +35,34 @@ import (
 // could go round.
 //
 // Rows answer a request while a read of them would find the same: under the
-// versions the request's answer is tagged with (versionsFor), the register
-// and the data version of every source that may hold such rows are the ones
-// they were read under, the same of these sources are checked in time, and
-// none of the sources that gave a row was checked again (a row states when
-// its source was last read). Past keepFor they are read again whatever the
-// versions say.
+// versions the request's answer is tagged with (versionsFor), the register,
+// what the source rules say of every source that may hold such rows (ruledAs)
+// and its data version are the ones they were read under, the same of these
+// sources are checked in time, and none of the sources that gave a row was
+// checked again (a row states when its source was last read). Past keepFor they
+// are read again whatever the versions say.
+//
+// A read over sources one of which always moves would never be held so. It
+// may say for how long its rows answer as of their read instead
+// (placeAsk.lasts): the instant is noted for the answer that states it
+// (provenance.NoteHeldRead).
 type placeReads struct {
 	maxEntries int
 	maxBytes   int64
 	keepFor    time.Duration
-	now        func() time.Time
-	log        *slog.Logger
+	// movingFor is how long the rows of a read over sources that always move
+	// answer as of their read (placeAsk.lasts); 0 while their versions stand.
+	movingFor time.Duration
+	now       func() time.Time
+	log       *slog.Logger
 
 	mu      sync.Mutex
 	room    *keptShare
 	entries map[placeKey]*placeRead
 	// byAge are the entries, the one asked longest ago last.
-	byAge   list.List
+	byAge list.List
+	// passing are those that answer for movingFor alone, the oldest first.
+	passing list.List
 	bytes   int64
 	dropped int
 	counts  map[string]*placeCount
@@ -75,9 +85,11 @@ type placeRead struct {
 	stamp     placeKey
 	confirmed map[string]string
 	at        time.Time
+	lasts     time.Duration
 	rows      any
 	size      int64
 	elem      *list.Element
+	passes    *list.Element // in passing, nil for any other
 }
 
 // placeCount is how often a read was asked, and answered from its held rows
@@ -101,6 +113,23 @@ func (s *Store) WithPlaceReads(maxEntries int, maxBytes int64, keepFor time.Dura
 	return s
 }
 
+// WithMovingPlaceReads has the held reads over sources one of which always
+// moves answer as of their read for d. A no-op without WithPlaceReads.
+func (s *Store) WithMovingPlaceReads(d time.Duration) *Store {
+	if s.placesKept != nil {
+		s.placesKept.movingFor = d
+	}
+	return s
+}
+
+// movingFor is the time WithMovingPlaceReads gives.
+func (s *Store) movingFor() time.Duration {
+	if s.placesKept == nil {
+		return 0
+	}
+	return s.placesKept.movingFor
+}
+
 // setRoom counts what p holds in the shared rest of a room: it has no
 // reserve, so the keepers' own stay as they are.
 func (p *placeReads) setRoom(room *keptRoom) {
@@ -117,6 +146,12 @@ type placeAsk struct {
 	asked    any
 	families []string
 	now      time.Time
+	// checked: its rows state when each of its families was last read, so a
+	// check of any of them ends them.
+	checked bool
+	// lasts, when not 0, is how long the rows answer as of their read, whatever
+	// the versions of its families say.
+	lasts time.Duration
 }
 
 // heldAsk is one read around a place on its way: claimed before the
@@ -133,6 +168,7 @@ type heldAsk[T any] struct {
 	stamp     placeStampKey
 	confirmed map[string]string
 	at        time.Time
+	lasts     time.Duration
 	family    func(T) string
 	// flight is the read of these rows running now; lead, that it is this
 	// request's own.
@@ -162,23 +198,32 @@ func askHeld[T any](ctx context.Context, s *Store, ask placeAsk, family func(T) 
 		return &heldAsk[T]{}
 	}
 	vs, ok := s.versionsFor(ctx)
-	// The probe of the newest versions read, which may have failed at the
-	// fingerprints: a source restricted since is not answered (rulings).
-	probe := s.refs.confirmed(s.nowFn(), s.reg.staleFor)
-	if !ok || vs.Register == "" || probe == "" {
+	// Of the newest versions read, which may have failed at the fingerprints: a
+	// source restricted since is not answered (decided).
+	ruled := s.ruledAs(ctx, ask.families)
+	if !ok || vs.Register == "" || ruled == "" {
 		return &heldAsk[T]{}
 	}
 	key, err := json.Marshal([]any{ask.name, access.AudienceOf(ctx), ask.now.In(berlinZone).Format(time.DateOnly), ask.asked})
 	if err != nil {
 		return &heldAsk[T]{}
 	}
-	h := &heldAsk[T]{p: p, name: ask.name, confirmed: vs.Confirmations, at: p.now(), family: family,
-		stamp: placeStampKey{sha256.Sum256(key), placeStamp(probe, vs, ask.families, ask.now)}}
+	h := &heldAsk[T]{p: p, name: ask.name, confirmed: vs.Confirmations, at: p.now(), lasts: ask.lasts, family: family,
+		stamp: placeStampKey{sha256.Sum256(key), placeStamp(ruled, vs, ask)}}
 	var e *placeRead
 	if e, h.flight, h.lead = p.claim(h.name, h.stamp, h.confirmed); e != nil {
-		h.take(slices.Clone(e.rows.([]T)))
+		h.takeHeld(ctx, e)
 	}
 	return h
+}
+
+// takeHeld makes the rows of e the answer of h, as of their read where they
+// say so (placeAsk.lasts).
+func (h *heldAsk[T]) takeHeld(ctx context.Context, e *placeRead) {
+	if h.lasts > 0 {
+		provenance.NoteHeldRead(ctx, e.at)
+	}
+	h.take(slices.Clone(e.rows.([]T)))
 }
 
 // take makes rows the answer of h. The slice is the caller's own; what its
@@ -204,7 +249,7 @@ func (h *heldAsk[T]) read(read func() ([]T, error)) ([]T, error) {
 	if err != nil || h.p == nil {
 		return rows, err
 	}
-	e := &placeRead{key: h.stamp.key, stamp: h.stamp.stamp, confirmed: map[string]string{}, at: h.at, rows: slices.Clone(rows)}
+	e := &placeRead{key: h.stamp.key, stamp: h.stamp.stamp, confirmed: map[string]string{}, at: h.at, lasts: h.lasts, rows: slices.Clone(rows)}
 	if h.family != nil {
 		for _, r := range rows {
 			e.confirmed[h.family(r)] = h.confirmed[h.family(r)]
@@ -252,7 +297,7 @@ func (h *heldAsk[T]) wait(ctx context.Context, s *Store) error {
 	h.flight = nil
 	if e != nil && e.confirmedBy(h.confirmed) {
 		h.p.joined(h.name)
-		h.take(slices.Clone(e.rows.([]T)))
+		h.takeHeld(ctx, e)
 	}
 	return nil
 }
@@ -274,14 +319,21 @@ func inFlights[T any](ctx context.Context, s *Store, end func(), read func(conte
 	})
 }
 
-// placeStamp is what rows of the families rest on at now under vs: the
-// rows the sources are ruled by (probe), the register, and each family's data
-// version and whether it is checked in time.
-func placeStamp(probe string, vs provenance.Versions, families []string, now time.Time) placeKey {
+// placeStamp is what the rows of ask rest on under vs: what the source rules
+// say of its families (ruledAs), the register, and, unless they last, each
+// family's data version and whether it is checked in time, or its last check.
+func placeStamp(ruled string, vs provenance.Versions, ask placeAsk) placeKey {
 	var b strings.Builder
-	b.WriteString(probe + "\n" + vs.Register)
-	for _, f := range slices.Sorted(slices.Values(families)) {
-		b.WriteString("\n" + f + "=" + vs.Families[f] + "=" + strconv.FormatBool(checkedInTime(vs.Confirmations[f], now)))
+	b.WriteString(ruled + "\n" + vs.Register)
+	for _, f := range slices.Sorted(slices.Values(ask.families)) {
+		if ask.lasts > 0 {
+			break
+		}
+		check := strconv.FormatBool(checkedInTime(vs.Confirmations[f], ask.now))
+		if ask.checked {
+			check = vs.Confirmations[f]
+		}
+		b.WriteString("\n" + f + "=" + vs.Families[f] + "=" + check)
 	}
 	return sha256.Sum256([]byte(b.String()))
 }
@@ -311,7 +363,7 @@ func (p *placeReads) claim(name string, k placeStampKey, confirmed map[string]st
 	defer p.mu.Unlock()
 	c := p.countLocked(name)
 	c.asked++
-	if e := p.entries[k.key]; e != nil && e.stamp == k.stamp && p.now().Sub(e.at) < p.keepFor && e.confirmedBy(confirmed) {
+	if e := p.entries[k.key]; e != nil && e.stamp == k.stamp && p.now().Sub(e.at) < e.keepFor(p.keepFor) && e.confirmedBy(confirmed) {
 		c.held++
 		p.byAge.MoveToFront(e.elem)
 		return e, nil, false
@@ -322,6 +374,14 @@ func (p *placeReads) claim(name string, k placeStampKey, confirmed map[string]st
 	f = &placeFlight{done: make(chan struct{})}
 	p.flights[k] = f
 	return nil, f, true
+}
+
+// keepFor is how long the rows of e answer, at most as long as any do.
+func (e *placeRead) keepFor(most time.Duration) time.Duration {
+	if e.lasts > 0 {
+		return min(e.lasts, most)
+	}
+	return most
 }
 
 // land ends the flight f of k with the rows e; a second end changes nothing.
@@ -363,7 +423,8 @@ func (e *placeRead) confirmedBy(confirmed map[string]string) bool {
 	return true
 }
 
-// put holds e in place of its key's rows before, and drops the entries asked
+// put holds e in place of its key's rows before, and drops the passing entries
+// whose time is over, which take room from those that last, and the ones asked
 // longest ago until p is within its own bounds and the room's: e itself when
 // it does not fit alone.
 func (p *placeReads) put(e *placeRead) {
@@ -373,7 +434,13 @@ func (p *placeReads) put(e *placeRead) {
 	if old := p.entries[e.key]; old != nil {
 		p.dropLocked(old)
 	}
+	for f := p.passing.Front(); f != nil && e.at.Sub(f.Value.(*placeRead).at) >= f.Value.(*placeRead).keepFor(p.keepFor); f = p.passing.Front() {
+		p.dropLocked(f.Value.(*placeRead))
+	}
 	p.entries[e.key], e.elem = e, p.byAge.PushFront(e)
+	if e.lasts > 0 {
+		e.passes = p.passing.PushBack(e)
+	}
 	over := p.growLocked(e.size)
 	for over || p.bytes > p.maxBytes || len(p.entries) > p.maxEntries {
 		p.dropped++
@@ -385,6 +452,9 @@ func (p *placeReads) put(e *placeRead) {
 func (p *placeReads) dropLocked(e *placeRead) bool {
 	delete(p.entries, e.key)
 	p.byAge.Remove(e.elem)
+	if e.passes != nil {
+		p.passing.Remove(e.passes)
+	}
 	return p.growLocked(-e.size)
 }
 
@@ -460,6 +530,19 @@ func heldOf[T any](ctx context.Context, s *Store, h *heldAsk[T], read func() ([]
 		h.take(rows)
 	}
 	return h.got(), nil
+}
+
+// heldOne is heldOf for a read of one value, over ask.
+func heldOne[T any](ctx context.Context, s *Store, ask placeAsk, read func(context.Context) (T, error)) (T, error) {
+	got, err := heldOf(ctx, s, askHeld[T](ctx, s, ask, nil), func() ([]T, error) {
+		v, err := read(ctx)
+		return []T{v}, err
+	})
+	if err != nil {
+		var none T
+		return none, err
+	}
+	return got[0], nil
 }
 
 // askContext claims a read of the road context (askHeld) of the families:

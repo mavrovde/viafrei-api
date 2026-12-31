@@ -198,6 +198,10 @@ type Store struct {
 	// rowsUnread whether a table of the kinds of rows was not at the last
 	// read (readRowKinds).
 	regRead, rowsUnread atomic.Bool
+	// startRead is set once RegisterRead held; holdVersions has it wait for
+	// the versions too (HoldForStart).
+	startRead    atomic.Bool
+	holdVersions bool
 	// unlisted is whether a source of the places was missing from the list of
 	// sources at the last read of the register (readUnlisted).
 	unlisted atomic.Bool
@@ -209,7 +213,12 @@ type Store struct {
 	answersLost atomic.Bool
 	answersMin  int
 	regKept     registerKept
-	cells       officialCells
+	live        liveReads
+	under       answeredUnder
+	// life ends at Close, and every read with it (transact).
+	life    context.Context
+	endLife context.CancelFunc
+	cells   officialCells
 	// jamHist keeps the oldest hour of the jam history (db.jam_history_ttl).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).
@@ -431,7 +440,9 @@ func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
 
 // New wraps an existing pool.
 func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
+	life, end := context.WithCancel(context.Background())
 	s := &Store{
+		life: life, endLife: end,
 		pool:              pool,
 		request:           cfg.Deadline.Request,
 		rareQueue:         cfg.DB.RareQueueLen,
@@ -445,17 +456,17 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		pace:              realPace,
 		log:               slog.Default(),
 		connLog:           &connLog{},
-		reg:               registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
-		roads:             roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		reg:               registerSnapshot{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
+		roads:             roadSnapshot{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
-		mapLines:    snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		related:     snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		codes:       snapshot[codePointSet]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		holders:     feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
-		covers:      snapshot[coveredCell]{ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
-		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL},
-		provSnap:    provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
+		mapLines:    snapshot[roads.MapLine]{limit: cfg.DB.SnapshotTimeout, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		related:     snapshot[roadRelated]{limit: cfg.DB.SnapshotTimeout, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		codes:       snapshot[codePointSet]{limit: cfg.DB.SnapshotTimeout, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		holders:     feedingSnapshot{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
+		covers:      snapshot[coveredCell]{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.CoveredSnapshotTTL, staleFor: max(cfg.DB.CoveredSnapshotTTL, cfg.DB.CoveredStaleFor)},
+		refs:        references{ttl: cfg.DB.ReferenceVersionsTTL, gather: cfg.DB.RegisterGather},
+		provSnap:    provenanceSnapshots{limit: cfg.DB.SnapshotTimeout, ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
 		freshHeld:   newFreshHeld(cfg.DB.ProvenanceStatusTTL),
 		plans:       newPlanHistory(cfg.DB.PlanHistoryCheck),
 		sourcesMemo: statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
@@ -511,6 +522,9 @@ func (s *Store) Reach() Reach { return s.reach }
 
 // Close closes the pools.
 func (s *Store) Close() {
+	if s.endLife != nil {
+		s.endLife()
+	}
 	s.pool.Close()
 	if s.keeperPool != nil {
 		s.keeperPool.Close()
@@ -1124,8 +1138,20 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	if !ok {
 		return v, refused, ErrDeadlineExhausted
 	}
-	conn, err := s.poolOf(ctx).Acquire(ctx)
+	if s.life != nil {
+		// A read nobody's request bounds (snapshot.join) ends with the store.
+		var end context.CancelFunc
+		ctx, end = context.WithCancel(ctx)
+		defer end()
+		defer context.AfterFunc(s.life, end)() //nolint:contextcheck // the store's life ends the read too; ctx still derives from the caller's
+	}
+	pool := s.poolOf(ctx)
+	conn, err := pool.Acquire(ctx)
 	if err != nil {
+		// A wait behind the service's own status reads says nothing of storage.
+		if at := pool.Stat(); pool == s.statusPool && ctx.Err() != nil && at.AcquiredConns() >= at.MaxConns() {
+			return v, refused, classify(ctx, err)
+		}
 		return v, begun, classify(ctx, err)
 	}
 	// The transaction is begun with the read's first statement (readTx), and

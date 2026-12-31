@@ -236,8 +236,9 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	consulted = slices.Compact(consulted)
 	// A kept page's provenance may come from a kept read too (#402): the
 	// same families on every request of the page.
+	// The families of a place's are its own, and more than a keeper could hold.
 	pctx := ctx
-	if !p.ReadAt.IsZero() {
+	if !p.ReadAt.IsZero() && point == nil {
 		pctx = provenance.WithKept(ctx)
 	}
 	attributed, err := s.attributedUsing(pctx, consulted, using)

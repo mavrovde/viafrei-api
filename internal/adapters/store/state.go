@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -173,8 +174,10 @@ func (s *Store) StateAlerts(ctx context.Context, land string, families []string,
 	}); ok {
 		return alertsInForce(r.v, now), r.at, nil
 	}
-	rows, err = s.stateAlertsAt(ctx, stateAlerts, families, now, land)
-	return rows, time.Time{}, err
+	rows, err = liveOnce(ctx, s, "state_alerts", []string{land, familiesKey(families)}, func(ctx context.Context) ([]transit.StateAlertRow, error) {
+		return s.stateAlertsAt(ctx, stateAlerts, families, now, land)
+	})
+	return slices.Clone(rows), time.Time{}, err
 }
 
 // alertsInForce are the rows of a kept read still in force at now: a row

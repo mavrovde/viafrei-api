@@ -97,7 +97,7 @@ func (s *Service) pageLocated(ctx context.Context, key access.Record, at geo.Poi
 	if err != nil {
 		return nil, nil, err
 	}
-	l, err := s.locate(ctx, reg, gate, places.LocationQuery{At: at})
+	l, err := s.locate(ctx, reg, gate, places.LocationQuery{At: at, Page: true})
 	if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
 		return nil, nil, nil
 	}
@@ -134,6 +134,11 @@ func (s *Service) locate(ctx context.Context, reg []access.Terms, gate access.Ga
 	// The nearest junction's road is the LCL's, a roads family.
 	read := permitted
 	if roads, _, err := gate.Answer(access.Answering(reg, "roads")); err == nil {
+		if q.Page {
+			// It is the one roads family read without a border question; the
+			// others move all the time, and would end a held read.
+			roads = slices.DeleteFunc(roads, func(f string) bool { return f != CorridorFamily })
+		}
 		read = append(slices.Clone(permitted), roads...)
 	}
 	v, err := s.repos.Locations.Location(ctx, q, read)

@@ -207,6 +207,28 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 	}
 }
 
+// fingerprints are the reads of the register's fingerprint and of its probe.
+func fingerprints(t *testing.T, st *store.Store) (register, probe func() string) {
+	t.Helper()
+	register = func() string {
+		t.Helper()
+		v, err := st.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Register
+	}
+	probe = func() string {
+		t.Helper()
+		v, err := store.RegisterProbe(bounded(t), st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	return register, probe
+}
+
 // TestASourceHeldByItsFactsEndsTheAnswersBefore: the facts of a source are
 // part of the register's fingerprint and of both of its probes, so an
 // answer read before a source was held back, or let go, is current no more.
@@ -218,22 +240,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
-	register := func() string {
-		t.Helper()
-		v, err := st.FreshnessVersions(bounded(t))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v.Register
-	}
-	probe := func() string {
-		t.Helper()
-		v, err := store.RegisterProbe(bounded(t), st)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
+	register, probe := fingerprints(t, st)
 	const source = "flix-stops"
 	stateFacts(t, cp, source, "{display,shown}", "true")
 	open, openProbe := register(), probe()
@@ -278,10 +285,16 @@ func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
 	if probe() == before {
 		t.Error("a rule left the probe as it was")
 	}
-	// Two sources that swap a group are two others than before: a use class
-	// withdrawn from the one and given to the other is not left in the kept
-	// register (#566).
-	const second = "flix-trips"
+}
+
+// TestTwoSourcesThatSwapAGroupEndTheAnswersBefore: two sources that swap a
+// group of their facts are two others than before: a use class withdrawn from
+// the one and given to the other is not left in the kept register (#566).
+func TestTwoSourcesThatSwapAGroupEndTheAnswersBefore(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	st, cp := private(t)
+	register, probe := fingerprints(t, st)
+	const source, second = "flix-stops", "flix-trips"
 	stateFacts(t, cp, source, "{licence,use_classes}", `["consumer"]`)
 	stateFacts(t, cp, second, "{display,audience}", `"own"`)
 	for _, group := range []string{"licence", "display"} {

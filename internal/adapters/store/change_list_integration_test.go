@@ -263,7 +263,7 @@ func TestTheReferenceFingerprintsAreReadWhenTheirRowsMove(t *testing.T) {
 	}
 	read := func() (provenance.Versions, error) {
 		t.Helper()
-		return st.FreshnessVersions(bounded(t))
+		return store.ReadVersions(bounded(t), st)
 	}
 	base, err := read()
 	if err != nil || base.Register == "" || base.LampReference == "" || base.RulesReference == "" || len(base.Families) == 0 {

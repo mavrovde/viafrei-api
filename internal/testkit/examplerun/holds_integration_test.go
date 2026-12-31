@@ -3,21 +3,28 @@
 package examplerun_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mavrovde/viafrei-api/api"
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -27,13 +34,18 @@ import (
 // each, on a busy machine, and less than db.register_gather.
 const holdArrives = 7 * time.Second
 
-// While a loader writes one source after another, as set by default, a source
-// taken back leaves the answers as soon as when nobody writes: the stored
-// answer is neither replayed nor confirmed (304), whichever way it is held: by
-// its rule, by its own facts, or by a use class withdrawn.
-func TestASourceTakenBackLeavesTheStoredAnswersWhileALoaderWrites(t *testing.T) {
-	req.Covers(t, "SEC-030")
-	cfg, st := load(t)
+// held is the whole service over the fixtures with its keepers at work, asked
+// one question whose answer credits family.
+type held struct {
+	ask         func(tag string) (status int, etag string, credits []string)
+	facts       func(source, facts string)
+	write       func(sql string)
+	family      string
+	rules, open string
+}
+
+func holds(t *testing.T, cfg *config.Config, st *store.Store) held {
+	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
 	k := wire.KeptSettings(cfg)
 	st.WithAnswers((*answers.Set).Take).WithKeeper(k.RefreshAt, k.StaleFor, k.Idle, k.Timeout, k.ReadsAtOnce).WithFamilyRulings(k.FamilyRulings).
@@ -125,6 +137,18 @@ func TestASourceTakenBackLeavesTheStoredAnswersWhileALoaderWrites(t *testing.T) 
 		write(`delete from ingestor.sources where id in ('` + family + `', 'a_loader_writes_it') and registered_by = 'test'`)
 		_ = conn.Close(context.Background())
 	})
+	return held{ask: ask, facts: facts, write: write, family: family, rules: rules, open: open}
+}
+
+// While a loader writes one source after another, as set by default, a source
+// taken back leaves the answers as soon as when nobody writes: the stored
+// answer is neither replayed nor confirmed (304), whichever way it is held: by
+// its rule, by its own facts, or by a use class withdrawn.
+func TestASourceTakenBackLeavesTheStoredAnswersWhileALoaderWrites(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	cfg, st := load(t)
+	w := holds(t, cfg, st)
+	ask, facts, write, family, rules, open := w.ask, w.facts, w.write, w.family, w.rules, w.open
 	// until waits, the loader writing meanwhile, for ok, and answers how long.
 	until := func(t *testing.T, what string, within time.Duration, ok func() bool) {
 		t.Helper()
@@ -178,5 +202,70 @@ func TestASourceTakenBackLeavesTheStoredAnswersWhileALoaderWrites(t *testing.T) 
 			})
 			c.release()
 		})
+	}
+}
+
+// failing is a connection whose writes that name one of the statements fail
+// while on.
+type failing struct {
+	net.Conn
+	on *atomic.Bool
+}
+
+func (c failing) Write(b []byte) (int, error) {
+	if c.on.Load() && bytes.Contains(b, []byte("api_register\x00")) {
+		_ = c.Close()
+		return 0, errors.New("the register is not read")
+	}
+	return c.Conn.Write(b)
+}
+
+// While the register cannot be read and the versions can, a source taken back
+// comes out of no stored answer, not as the stale one of a storage that fails
+// (cache.stale_if_error) either.
+func TestASourceTakenBackIsNotServedStaleWhileTheRegisterFails(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	cfg, _ := load(t)
+	pc, err := store.PoolConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var on atomic.Bool
+	var d net.Dialer
+	pc.ConnConfig.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := d.DialContext(ctx, network, addr)
+		return failing{c, &on}, err
+	}
+	pool, err := pgxpool.NewWithConfig(t.Context(), pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := store.New(pool, cfg)
+	t.Cleanup(st.Close)
+	w := holds(t, cfg, st)
+	t.Cleanup(func() { on.Store(false) })
+	if status, _, credits := w.ask(""); status != http.StatusOK || !slices.Contains(credits, w.family) {
+		t.Fatalf("answered %d, credits %v", status, credits)
+	}
+	before, err := st.FreshnessVersions(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	on.Store(true)
+	w.facts(w.family, strings.Replace(w.open, `"shown": true`, `"shown": false`, 1))
+	refused := false
+	for from := time.Now(); time.Since(from) < holdArrives+2*time.Second; time.Sleep(100 * time.Millisecond) {
+		status, _, credits := w.ask("")
+		if slices.Contains(credits, w.family) && time.Since(from) > holdArrives {
+			t.Fatalf("answered %d with the source %s after it was taken back", status, time.Since(from))
+		}
+		refused = refused || status == http.StatusServiceUnavailable
+	}
+	after, err := st.FreshnessVersions(t.Context())
+	if err != nil || after.Register == before.Register {
+		t.Errorf("the versions read: %v, the fingerprint is another: %v", err, after.Register != before.Register)
+	}
+	if !refused {
+		t.Error("the register was read all the same")
 	}
 }

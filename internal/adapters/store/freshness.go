@@ -337,22 +337,14 @@ func (s *Store) ReferenceVersions() time.Duration { return s.refs.ttl }
 // (Performance-and-Caching). It runs on the status reads' own connections
 // (onStatus, db.status_pool_max).
 //
-// Versions with another register fingerprint are answered only once the
-// register was read after them (registerSince): an answer decided by the terms
-// of before and tagged with them would be taken for current.
+// Whoever is answered versions with another register fingerprint is answered
+// under the register and the attribution read after them (registerMoved).
 func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, error) {
 	vs, err := s.readFreshnessVersions(ctx)
-	if err != nil || s.reg.ttl <= 0 {
-		return vs, err
+	if err == nil {
+		s.registerMoved(ctx, vs.Register)
 	}
-	if of := s.gatedBy.Load(); of != nil && *of == vs.Register {
-		return vs, nil
-	}
-	if err := s.registerSince(ctx, s.nowFn()); err != nil {
-		return provenance.Versions{}, err
-	}
-	s.gatedBy.Store(&vs.Register)
-	return vs, nil
+	return vs, err
 }
 
 func (s *Store) readFreshnessVersions(ctx context.Context) (provenance.Versions, error) {

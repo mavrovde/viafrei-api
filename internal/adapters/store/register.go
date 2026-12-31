@@ -59,6 +59,9 @@ type snapshot[T any] struct {
 	items  []T
 	at     time.Time
 	flight *flight[T]
+	// floor is the instant a read must have begun at or after to answer
+	// (since).
+	floor time.Time
 
 	// waiting, when set (tests), is called by a caller that waits for
 	// another's read, before it waits.
@@ -68,6 +71,7 @@ type snapshot[T any] struct {
 // flight is a read in progress, which callers arriving meanwhile wait for
 // instead of reading again.
 type flight[T any] struct {
+	at    time.Time // when it began
 	done  chan struct{}
 	run   func()
 	items []T
@@ -100,15 +104,27 @@ func (r *snapshot[T]) get(ctx context.Context, now func() time.Time, read func(c
 		return nil, err
 	}
 	r.mu.Lock()
-	if r.items != nil {
-		age := now().Sub(r.at)
-		if age < r.staleFor {
-			items := slices.Clone(r.items)
-			r.mu.Unlock()
-			return items, nil
-		}
+	if r.answers(now()) {
+		items := slices.Clone(r.items)
+		r.mu.Unlock()
+		return items, nil
 	}
 	return r.join(ctx, now, read)
+}
+
+// answers reports whether the last read still answers at now; r.mu is held.
+func (r *snapshot[T]) answers(now time.Time) bool {
+	return r.items != nil && now.Sub(r.at) < r.staleFor && !r.at.Before(r.floor)
+}
+
+// since has no read answer that began before at, however young: the rows are
+// known to have changed by then.
+func (r *snapshot[T]) since(at time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if at.After(r.floor) {
+		r.floor = at
+	}
 }
 
 // trusted answers the last read while it is younger than staleFor, not to be
@@ -116,7 +132,7 @@ func (r *snapshot[T]) get(ctx context.Context, now func() time.Time, read func(c
 func (r *snapshot[T]) trusted(now func() time.Time) ([]T, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.items == nil || now().Sub(r.at) >= r.staleFor {
+	if !r.answers(now()) {
 		return nil, false
 	}
 	return r.items, true
@@ -136,7 +152,7 @@ func (r *snapshot[T]) renew(ctx context.Context, now func() time.Time, read func
 // limit. When the read a caller found in progress fails, it waits for the
 // next, which it starts unless another did; when that fails too, or the one it
 // started itself, storage failed within the caller's own time, and that is
-// its answer. Were each to read for itself then, the reads of all who waited
+// its answer. One that began before the floor (since) answers nobody. Were each to read for itself then, the reads of all who waited
 // would make the next one fail as well (2026-12-31, the register). r.mu is held and is released.
 func (r *snapshot[T]) join(ctx context.Context, now func() time.Time, read func(context.Context) ([]T, error)) ([]T, error) {
 	for found := true; ; found = false {
@@ -146,6 +162,7 @@ func (r *snapshot[T]) join(ctx context.Context, now func() time.Time, read func(
 			f = r.start(context.WithoutCancel(ctx), now, read)
 			go f.run()
 		}
+		floor := r.floor
 		r.mu.Unlock()
 		if !own && r.waiting != nil {
 			r.waiting()
@@ -156,7 +173,11 @@ func (r *snapshot[T]) join(ctx context.Context, now func() time.Time, read func(
 			return nil, ended(ctx, ctx.Err())
 		}
 		if f.err == nil {
-			return slices.Clone(f.items), nil
+			if !f.at.Before(floor) {
+				return slices.Clone(f.items), nil
+			}
+			r.mu.Lock()
+			continue
 		}
 		if own || !found {
 			if rp, ok := errors.AsType[*ReadPanic](f.err); ok && own {
@@ -243,20 +264,36 @@ func (s *Store) HoldForStart(langs []string) {
 // rows while the register keeps changing (db.register_gather).
 func (s *Store) SharedReads() (limit, gather time.Duration) { return s.reg.limit, s.refs.gather }
 
-// registerSince waits until the register was read at or after at: the read in
-// progress may have begun before, the one after it did not.
-func (s *Store) registerSince(ctx context.Context, at time.Time) error {
-	for {
+// registerMoved is told the register's fingerprint by every versions read.
+// Another than the last means that what the answers are decided by and credited
+// with changed: no register and no attribution read before answers from then on
+// (since), so an answer tagged with the new fingerprint is made under it, and
+// while they cannot be read again none is. The register is read here first, for
+// half of the time ctx leaves, so that requests seldom wait for it.
+func (s *Store) registerMoved(ctx context.Context, fingerprint string) {
+	if of := s.gatedBy.Load(); s.reg.ttl <= 0 || of != nil && *of == fingerprint {
+		return
+	}
+	at := s.nowFn()
+	if end, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Until(end)/2)
+		defer cancel()
+	}
+	for read := false; !read; {
 		s.reg.mu.Lock()
-		since := s.reg.items != nil && !s.reg.at.Before(at)
+		read = !s.reg.at.Before(at)
 		s.reg.mu.Unlock()
-		if since {
-			return nil
-		}
-		if _, err := s.reg.renew(onStatus(ctx), s.nowFn, s.readRegister); err != nil {
-			return err
+		if !read {
+			_, err := s.reg.renew(onStatus(ctx), s.nowFn, s.readRegister)
+			read = err != nil // the floor below has the requests wait for the next
 		}
 	}
+	s.reg.since(at)
+	for _, sn := range s.provSnap.asked() {
+		sn.since(at)
+	}
+	s.gatedBy.Store(&fingerprint)
 }
 
 // hasItems reports whether a read is kept, however old.
@@ -321,14 +358,13 @@ func (r *snapshot[T]) refresh(ctx context.Context, now func() time.Time, read fu
 // start registers a read as the flight; r.mu is held. The caller runs it
 // (f.run) once r.mu is released.
 func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func(context.Context) ([]T, error)) *flight[T] {
-	f := &flight[T]{done: make(chan struct{})}
+	f := &flight[T]{at: now(), done: make(chan struct{})}
 	f.run = func() {
 		if r.limit > 0 {
 			var cancel context.CancelFunc
 			ctx, cancel = context.WithTimeout(ctx, r.limit)
 			defer cancel()
 		}
-		at := now()
 		func() {
 			// A read's panic ends this read as its failure, so the flight
 			// is cleared and the next read starts; the caller on a
@@ -343,7 +379,7 @@ func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func
 		}()
 		r.mu.Lock()
 		if f.err == nil {
-			r.items, r.at = slices.Clone(f.items), at
+			r.items, r.at = slices.Clone(f.items), f.at
 		}
 		r.flight = nil
 		r.mu.Unlock()

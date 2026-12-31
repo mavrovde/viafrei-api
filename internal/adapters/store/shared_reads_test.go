@@ -168,3 +168,54 @@ func TestAnInstanceIsReadyOnceItsSharedReadsAreMade(t *testing.T) {
 		t.Error("ready no more")
 	}
 }
+
+// Rows known to have changed at an instant are answered by no read that began
+// before it, however young, nor by one that was running then.
+func TestNoReadFromBeforeAChangeAnswersAfterIt(t *testing.T) {
+	var n atomic.Int32
+	started, land := make(chan struct{}, 4), make(chan struct{})
+	read := func(context.Context) ([]int, error) {
+		v := int(n.Add(1))
+		started <- struct{}{}
+		if v == 2 {
+			<-land
+		}
+		return []int{v}, nil
+	}
+	r := &snapshot[int]{ttl: time.Second, staleFor: time.Hour}
+	get := func() int {
+		v, err := r.get(t.Context(), time.Now, read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v[0]
+	}
+	if get() != 1 || get() != 1 {
+		t.Fatal("a young read does not answer")
+	}
+	r.since(time.Now())
+	if _, ok := r.trusted(time.Now); ok {
+		t.Error("a read from before the change is trusted")
+	}
+	got := make(chan int, 1)
+	go func() { got <- get() }()
+	<-started // the first
+	<-started // the second, which began before the next change
+	r.since(time.Now())
+	parked := make(chan struct{})
+	r.waiting = func() { close(parked) }
+	late := make(chan int, 1)
+	go func() { late <- get() }()
+	<-parked
+	r.since(time.Time{}) // an older one changes nothing
+	close(land)
+	if v := <-late; v != 3 {
+		t.Errorf("answered by read %d, want the third", v)
+	}
+	if v := <-got; v != 2 {
+		t.Errorf("who asked before the change: read %d", v)
+	}
+	if get() != 3 {
+		t.Error("read again without a change")
+	}
+}

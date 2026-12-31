@@ -81,3 +81,44 @@ func TestAHoldArrivesAmongManyChanges(t *testing.T) {
 		t.Errorf("%d reads of the kinds of rows, %d of the terms in %s", runs["api_register_rows"].calls, runs["api_register"].calls, time.Since(begun))
 	}
 }
+
+// Whoever is answered versions with a new register fingerprint is answered the
+// terms and the credit read after them, though the kept ones are young and no
+// keeper has read them again: an answer tagged with the new fingerprint and
+// credited with the old line would stay current.
+func TestTheCreditIsAsNewAsTheVersions(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	_, cp := private(t)
+	st := storeWith(t, cp.ReaderURL, "VFAPI_DB_REGISTER_STALE_FOR=60s", "VFAPI_DB_PROVENANCE_STALE_FOR=60s")
+	ctx := bounded(t)
+	read := func() (credit string, held bool) {
+		t.Helper()
+		ps, err := st.Provenance(ctx, []string{"tankerkoenig"}, "de")
+		if err != nil || len(ps) == 0 {
+			t.Fatalf("%v, %v", ps, err)
+		}
+		reg, err := st.Register(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(reg, func(r access.Terms) bool { return r.Family == "tankerkoenig" })
+		return ps[0].Source.AttributionText, reg[i].HoldReason != ""
+	}
+	if _, err := st.FreshnessVersions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if credit, held := read(); credit == "the new line" || held {
+		t.Fatalf("%q, held %v before the change", credit, held)
+	}
+	changed := factsOf("tankerkoenig", "{licence,credit}", `"the new line"`)
+	owned(t, cp)(t, append(changed, `update public.source_facts set facts = jsonb_set(facts, '{display,hold_reason}', '"some_reason"') where source_id = 'tankerkoenig'`)...)
+	if credit, _ := read(); credit == "the new line" {
+		t.Fatal("the kept credit was read again without the versions")
+	}
+	if _, err := st.FreshnessVersions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if credit, held := read(); credit != "the new line" || !held {
+		t.Errorf("%q, held %v after the versions were read", credit, held)
+	}
+}

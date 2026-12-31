@@ -6,15 +6,17 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 passed=0 failed=0
 is() { # what, got, want
-  if [[ $2 == "$3" ]]; then passed=$((passed + 1)); else failed=$((failed + 1)); printf 'FAIL %s: got %q, want %q\n' "$1" "$2" "$3"; fi
+  local what=$1 got=$2 want=$3
+  if [[ $got == "$want" ]]; then passed=$((passed + 1)); else failed=$((failed + 1)); printf 'FAIL %s: got %q, want %q\n' "$what" "$got" "$want"; fi
 }
 export AGAIN_PAUSE=0 SONAR_PAUSE=0 COUNT="$dir/count" GITHUB_STEP_SUMMARY="$dir/summary"
 
 # A command that passes on its GREEN-th call, ends with CODE before it, and says SAY.
 # shellcheck disable=SC2016 # the lines are the stand-in's, which expands them
-stub() {
-  printf '%s\n' '#!/usr/bin/env bash' 'n=$(($(< "$COUNT") + 1)); echo "$n" > "$COUNT"' 'printf "%s\n" "$SAY"' '(( n >= GREEN )) || exit "$CODE"' > "$dir/bin/$1"
-  chmod +x "$dir/bin/$1"
+stub() { # its name
+  local file="$dir/bin/$1"
+  printf '%s\n' '#!/usr/bin/env bash' 'n=$(($(< "$COUNT") + 1)); echo "$n" > "$COUNT"' 'printf "%s\n" "$SAY"' '(( n >= GREEN )) || exit "$CODE"' > "$file"
+  chmod +x "$file"
 }
 mkdir "$dir/bin"
 stub ask

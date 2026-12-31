@@ -334,6 +334,10 @@
     {
      "by": "node",
      "source": "roadworks_bast"
+    },
+    {
+     "by": "number",
+     "source": "autobahn"
     }
    ],
    "own_headline": true,
@@ -1583,6 +1587,10 @@
     {
      "by": "node",
      "source": "roadworks_bast"
+    },
+    {
+     "by": "number",
+     "source": "autobahn"
     }
    ],
    "own_headline": true,
@@ -1653,6 +1661,12 @@
  },
  "roadworks_bast": {
   "answers": {
+   "copies": [
+    {
+     "by": "number",
+     "source": "autobahn"
+    }
+   ],
    "duplicate_rank": 2,
    "plan": "plan",
    "planned_for": [

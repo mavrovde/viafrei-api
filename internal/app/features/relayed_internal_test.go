@@ -316,7 +316,7 @@ func TestACopyThatForbidsKeepsTheOriginalGerman(t *testing.T) {
 	at, road, id, words := time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC), "A7", "plan-1", "Hang abgerutscht"
 	for _, copiedBy := range [][]string{nil, {"ald_14d"}, {"roadworks_akd"}, {"ald_14d", "roadworks_akd"}} {
 		for _, f := range copiedBy {
-			if c := answers.Of(f).Copies; len(c) != 1 || c[0].Source != plan {
+			if c := answers.Of(f).Copies; !slices.Contains(c, answers.Copy{Source: plan, By: answers.ByNode}) {
 				t.Errorf("%s copies %+v", f, c)
 			}
 		}

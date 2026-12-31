@@ -426,8 +426,11 @@ nothing, so that family contributed nothing and neither side credits it.
   same question reads now, with the same lamp, weather and sight; the
   platform's roadworks-ahead answer read each road class from its own planning
   data alone, and so left out the closures in force. A window that holds the
-  present answers every situation in force and what begins in the window; a later
-  one answers every situation whose validity overlaps it. A message that states
+  present answers every situation in force and what begins in the window. A later
+  one answers what states that it lasts until then (an end, or validity windows)
+  and what begins before the window ends; a situation in force that states no
+  end is in no later window, a jam reported now as little as a works that has
+  begun: nobody states that it lasts until then. A message that states
   its validity windows is judged by them, not by the span from the first to the
   last: a works whose next window opens in years is neither in force nor of this
   week. Only what begins in the window is asked with `starting`. Around a
@@ -437,6 +440,14 @@ nothing, so that family contributed nothing and neither side credits it.
   list and in its counts, a Land's elsewhere too, so a plan typed as lane
   management is listed as a works, shown from its next window's start
   (viafrei-api#382).
+- **One works of the motorway operator and of the national access point is
+  listed once.** The operator publishes each part and phase of a works under the
+  works' number, the access point the works itself; its sources state it
+  (`copies` by `number`). In a road's, a Land's and a place's list, and in the
+  count of a road's situations, such a message stands behind the operator's of the
+  same road and Land, which names its source in `alsoFrom`, by the one rule of all
+  copies. It stays beside it when it says more: when it is graver, or in force
+  before the operator's part begins.
 - **A place reads the city roadworks.** An answer around a position, with a
   window and without, lists Hamburg's Bauweiser sites (open and released)
   and the cities' and Länder's open roadworks portals (open, answerable and

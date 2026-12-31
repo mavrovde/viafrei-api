@@ -93,14 +93,15 @@ func with(base []any, more ...any) []any {
 func roadSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	f := eventFamilies(t, ctx, c)[0]
 	refs := eventRefs(t, ctx, c)
+	d := answers.Current().Copies()
 	var out [][]any
 	for _, at := range eventTimes(t, ctx, c)[1:] {
 		fl := filters(f, at)
-		out = append(out, with(fl[0], refs[0], "both", strs(roads.Compass()), 50, at, at.Add(time.Hour), 0, false),
-			with(fl[1], refs[len(refs)/2], string(roads.Compass()[0]), strs(roads.Compass()), 1, at, at, 1, false),
-			with(fl[0], "A0", "both", strs(roads.Compass()), 50, at, at, 0, true))
+		out = append(out, with(fl[0], refs[0], "both", strs(roads.Compass()), 50, at, at.Add(time.Hour), 0, false, d.Source, d.Of, d.By),
+			with(fl[1], refs[len(refs)/2], string(roads.Compass()[0]), strs(roads.Compass()), 1, at, at, 1, false, d.Source, d.Of, d.By),
+			with(fl[0], "A0", "both", strs(roads.Compass()), 50, at, at, 0, true, d.Source, d.Of, d.By))
 	}
-	return append(out, with(filters([]string{}, time.Now())[0], refs[0], "both", strs(roads.Compass()), 50, time.Now(), time.Now(), 0, false))
+	return append(out, with(filters([]string{}, time.Now())[0], refs[0], "both", strs(roads.Compass()), 50, time.Now(), time.Now(), 0, false, d.Source, d.Of, d.By))
 }
 
 func areaSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -122,6 +123,7 @@ func areaSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any 
 
 func stateSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	mapped := strs(roads.Classes[:len(roads.Classes)-1])
+	d := answers.Current().Copies()
 	var out [][]any
 	for _, f := range eventFamilies(t, ctx, c) {
 		for _, at := range eventTimes(t, ctx, c) {
@@ -131,7 +133,7 @@ func stateSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any
 					// as the view read; the last, starting: off, as the view
 					// knew no such filter (viafrei-web#100), so the planning
 					// families (viafrei-api#382) count for nothing
-					out = append(out, with(fl, l, strs(roads.Classes), true, mapped, 50, at, at, 0, int32(0), int32(0), false, f))
+					out = append(out, with(fl, l, strs(roads.Classes), true, mapped, 50, at, at, 0, int32(0), int32(0), false, f, d.Source, d.Of, d.By))
 				}
 			}
 		}
@@ -224,16 +226,17 @@ func motorwaysCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	refs := column(t, ctx, c, `select road from public.autobahn_roads order by 1 limit 3`)
 	lands := column(t, ctx, c, `select distinct contract_junction_land(geom) from public.tmc_locations
 		where tcd = 1 and geom is not null and contract_junction_land(geom) is not null order by 1 limit 3`)
+	d := answers.Current().Copies()
 	var out [][]any
 	for _, f := range eventFamilies(t, ctx, c) {
 		for _, at := range eventTimes(t, ctx, c) {
-			out = append(out, []any{f, "", "", 100, at, []string{}})
+			out = append(out, []any{f, "", "", 100, at, []string{}, d.Source, d.Of, d.By})
 			for _, l := range lands {
-				out = append(out, []any{f, l, "", 100, at, refs[:1]})
+				out = append(out, []any{f, l, "", 100, at, refs[:1], d.Source, d.Of, d.By})
 			}
 			// "A0" keeps no road: one row carries the families counted.
 			for _, r := range append(refs, "A0") {
-				out = append(out, []any{f, "", r, 100, at, []string{}})
+				out = append(out, []any{f, "", r, 100, at, []string{}, d.Source, d.Of, d.By})
 			}
 		}
 	}

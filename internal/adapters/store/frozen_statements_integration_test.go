@@ -20,8 +20,12 @@ import (
 // sameAsFrozen asserts that the named statement answers every one of cases
 // as its text before it was made cheaper did (testdata/frozen), in one
 // snapshot, and that enough of the cases hold rows for that to say anything.
-func sameAsFrozen(t *testing.T, cp *pgtest.DB, name string, cases [][]any, atLeast int) {
+//
+// more are the arguments the statement has taken since after those of its
+// frozen text, each stating nothing: a column it has gained since is then null.
+func sameAsFrozen(t *testing.T, cp *pgtest.DB, name string, cases [][]any, atLeast int, more ...any) {
 	t.Helper()
+	columns := 0
 	frozen, err := os.ReadFile(filepath.Join("testdata", "frozen", name+".sql"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +58,15 @@ func sameAsFrozen(t *testing.T, cp *pgtest.DB, name string, cases [][]any, atLea
 		}
 		out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (string, error) {
 			v, err := r.Values()
+			if columns == 0 {
+				columns = len(v) // the frozen text is read first
+			}
+			for _, gained := range v[min(columns, len(v)):] {
+				if gained != nil {
+					t.Errorf("%s %v: a column of its own holds %v", name, args, gained)
+				}
+			}
+			v = v[:min(columns, len(v))]
 			return fmt.Sprintf("%v", v), err
 		})
 		if err != nil {
@@ -63,7 +76,7 @@ func sameAsFrozen(t *testing.T, cp *pgtest.DB, name string, cases [][]any, atLea
 	}
 	held := 0
 	for _, args := range cases {
-		want, got := read(string(frozen), args), read(reads[i].SQL, args)
+		want, got := read(string(frozen), args), read(reads[i].SQL, with(args, more...))
 		if !slices.Equal(got, want) {
 			t.Errorf("%s %v:\n got %v\nwant %v", name, args, got, want)
 		}

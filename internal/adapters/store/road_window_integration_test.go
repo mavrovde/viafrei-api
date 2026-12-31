@@ -138,3 +138,109 @@ func TestAWindowHoldsWhatIsInForceNow(t *testing.T) {
 		}
 	}
 }
+
+// partsOfAWorks are the motorway operator's newest sweep of A991, a jam and four
+// parts of works, and the access point's messages of the same works: listed
+// apart (win-alone, whose number no part has), behind the operator's part
+// (win-same), and beside it as they say more: win-graver closes the road,
+// win-begun is in force before the operator's part begins.
+var partsOfAWorks = []string{
+	`select vf_test.ensure_day('public.autobahn_events', now())`,
+	`insert into public.autobahn_roads (road) values ('A991') on conflict do nothing`,
+	`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, abnormal_traffic_type, geom, raw, raw_hash, source, land_code)
+	 select now() - interval '1 minute', 'A991', v.k, v.x, 'A991 | ' || v.x, v.t, e.location::geography,
+	        jsonb_build_object('isBlocked', 'false', 'future', 'false', 'startTimestamp', to_char((now() + v.f::interval) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+	        decode(md5(v.x), 'hex'), 'autobahn', null
+	   from vf_seed.traffic_event e, (values ('warning', 'jam-now', 'STATIONARY_TRAFFIC', '-1 hour'), ('roadworks', '2026-000001--p.1', null, '-1 day'), ('roadworks', '2026-000001--p.2', null, '-1 day'),
+	                ('roadworks', '2026-000002--p.1', null, '-1 day'), ('roadworks', '2026-000003--p.1', null, '3 days')) v(k, x, t, f)
+	  where e.event_id = '` + fixtures.PlantedEvent("ev-u-kind") + `'`,
+	`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at, land_code)
+	 select '` + fixtures.PlannedWorksFamily + `', 's', v.id, 1, '{"situationRecord": [{}]}', v.t, 'A991', e.location, now() + v.f::interval, now() + v.u::interval,
+	        '` + fixtures.PlannedWorksFamily + `', now(), now(), now(), contract_junction_land(e.location::geography)
+	   from vf_seed.traffic_event e, (values ('2026-000001#1', 'MaintenanceWorks', '-2 days', '40 days'), ('2026-000002#1', 'roadClosure', '-2 days', '40 days'),
+	                ('2026-000003#1', 'MaintenanceWorks', '-2 days', '40 days'), ('2026-000004#1', 'MaintenanceWorks', '-2 days', '40 days'),
+	                ('acc-now', 'Accident', '-1 hour', null), ('works-open', 'MaintenanceWorks', '-1 day', null),
+	                ('works-ahead', 'MaintenanceWorks', '22 days', null), ('works-after', 'MaintenanceWorks', '40 days', null)) v(id, t, f, u)
+	  where e.event_id = '` + fixtures.PlantedEvent("ev-u-kind") + `'`,
+	`update public.road_events set valid_windows = tstzmultirange(tstzrange(now() - interval '1 day', now() - interval '18 hours'), tstzrange(now() + interval '23 days', now() + interval '24 days'))
+	  where publication_id = '2026-000004#1'`,
+}
+
+// TestALaterWindowHoldsWhatIsStatedToLast: a window of the days 20 to 27 lists
+// what states that it lasts until then and what begins before it ends. A jam and
+// an accident reported now with no end are not of it, nor is a works that has
+// begun and states none, whichever source they are of.
+//
+// The operator's parts of a works stand for the access point's message of it,
+// on the road, in the Land and in the country, and the count of the road's
+// situations is the length of its list, windows and copies included.
+func TestALaterWindowHoldsWhatIsStatedToLast(t *testing.T) {
+	req.Covers(t, "FR-ROAD-001", "FR-ROAD-003", "FR-ROAD-006")
+	st, _ := private(t, partsOfAWorks...)
+	now := time.Now()
+	fams := roads.Families{Roads: []string{roads.MotorwayFamily, fixtures.PlannedWorksFamily}}
+	short := func(p roads.Page) []string {
+		var out []string
+		for _, v := range p.Items {
+			if v.Road != nil && *v.Road == "A991" {
+				out = append(out, v.OriginKey)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	info := roads.Filter{MinSeverity: roads.SeverityInfo}
+	later := info
+	later.From, later.Until, later.Ahead = now.Add(20*24*time.Hour), now.Add(27*24*time.Hour), true
+	road := func(f roads.Filter) (roads.Page, error) {
+		return st.SituationsOnRoad(bounded(t), roads.CorridorQuery{Road: "A991", Direction: roads.DirectionBoth, Unregistered: true, Class: roads.ClassMotorway, Filter: f, Limit: 100}, fams, now)
+	}
+	country, err := st.SituationsNear(bounded(t), roads.AreaQuery{State: "de", Filter: info, Limit: 10000}, fams, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(country.Items, func(v roads.Situation) bool { return v.OriginKey == "acc-now" })
+	if at < 0 || country.Items[at].State == nil {
+		t.Fatalf("the accident now is in no Land: %d of %d", at, len(country.Items))
+	}
+	here := country.Items[at]
+	for name, ask := range map[string]func(roads.Filter) (roads.Page, error){
+		"the road": road,
+		"the Land": func(f roads.Filter) (roads.Page, error) {
+			return st.SituationsNear(bounded(t), roads.AreaQuery{State: *here.State, Filter: f, Limit: 10000}, fams, now)
+		},
+		"Germany": func(f roads.Filter) (roads.Page, error) {
+			return st.SituationsNear(bounded(t), roads.AreaQuery{State: "de", Filter: f, Limit: 10000}, fams, now)
+		},
+		"a place": func(f roads.Filter) (roads.Page, error) {
+			return st.SituationsNear(bounded(t), roads.AreaQuery{At: *here.Location, RadiusM: 3000, Filter: f, Limit: 100}, fams, now)
+		},
+	} {
+		p, err := ask(later)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got, want := short(p), []string{"2026-000001#1", "2026-000002#1", "2026-000003#1", "2026-000003--p.1", "2026-000004#1", "works-ahead"}; !slices.Equal(got, want) {
+			t.Errorf("%s in the days 20 to 27 lists %v, want %v", name, got, want)
+		}
+		if p, err = ask(info); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got, want := short(p), []string{"2026-000001--p.1", "2026-000001--p.2", "2026-000002#1", "2026-000002--p.1", "2026-000003#1", "acc-now", "jam-now", "works-open"}; !slices.Equal(got, want) {
+			t.Errorf("%s now lists %v, want %v", name, got, want)
+		}
+		for _, v := range p.Items {
+			if folds := v.OriginKey == "2026-000001--p.1" || v.OriginKey == "2026-000001--p.2"; folds != slices.Contains(v.AlsoFrom, fixtures.PlannedWorksFamily) {
+				t.Errorf("%s: %s is also from %v", name, v.OriginKey, v.AlsoFrom)
+			}
+		}
+	}
+	p, err := road(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Road: "A991", Limit: 1}, fams.Roads, now)
+	if err != nil || len(ms) != 1 || ms[0].Situations != len(p.Items) {
+		t.Errorf("the catalogue counts %+v, the road lists %d: %v", ms, len(p.Items), err)
+	}
+}

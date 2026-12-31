@@ -388,8 +388,8 @@ type SituationFilters struct {
 // SituationWindow asks for the situations whose validity overlaps a window
 // instead of those in force now.
 type SituationWindow struct {
-	HorizonDays int    `query:"horizon_days" minimum:"0" maximum:"14" doc:"Also the situations that start within this many days from now: the window is now to now plus the days, and a situation is kept when its validity overlaps it (the platform's road status horizon). 0, the default, keeps those in force now. Not with from or to."`
-	From        string `query:"from" format:"date" doc:"The first day of a window of German calendar days (Europe/Berlin), YYYY-MM-DD: a situation is kept when its validity overlaps the window (the platform's roadworks window). Default: today, when to is given."`
+	HorizonDays int    `query:"horizon_days" minimum:"0" maximum:"14" doc:"Also the situations that start within this many days from now: the window is now to now plus the days, and every situation in force now is kept and every one that begins in it. 0, the default, keeps those in force now. Not with from or to."`
+	From        string `query:"from" format:"date" doc:"The first day of a window of German calendar days (Europe/Berlin), YYYY-MM-DD: a situation is kept when it is stated to last until the window or to begin before its end; a window that holds the present keeps every situation in force now too, one with no stated end is in no window that begins later. Default: today, when to is given."`
 	To          string `query:"to" format:"date" doc:"The last day of the window, inclusive, YYYY-MM-DD. Default: 7 days after from. The window spans at most 92 days."`
 }
 

@@ -1,7 +1,7 @@
 // Command gotestsum-lite reads `go test -json` on stdin and prints a short
 // summary: every failing test with its output, and every test that never
 // ended (the package's time limit ends it so), then the counts. It exits 1
-// when a test or a package failed, when a line is not test JSON, or when no
+// when a test or a package failed or a test never ended, when a line is not test JSON, or when no
 // test ran at all, because a run that executed nothing is not a pass (TST-011).
 package main
 
@@ -114,7 +114,7 @@ func (t *tally) report(out io.Writer) {
 
 func (t *tally) verdict(out io.Writer) int {
 	switch {
-	case t.fail > 0 || len(t.pkgFail) > 0:
+	case t.fail > 0 || len(t.pkgFail) > 0 || len(t.open) > 0:
 		return 1
 	case t.bad > 0:
 		fmt.Fprintf(out, "%d line(s) were not test JSON\n", t.bad)

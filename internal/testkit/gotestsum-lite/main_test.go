@@ -28,6 +28,7 @@ func TestSummaryVerdicts(t *testing.T) {
 		{"a failing test", ok + "\n" + tfail, "--- FAIL p TestB\nboom", 1},
 		{"a package that did not build", ok + "\n" + pfail, "--- FAIL package q\nbuild failed", 1},
 		{"a test the time limit ended", start + "\n" + ok + "\n" + cut, "--- NEVER ENDED p TestD\npanic: test timed out after 10m0s\n\n--- FAIL package p\n", 1},
+		{"a stream that stops in a test", ok + "\n" + `{"Action":"run","Package":"p","Test":"TestD"}`, "--- NEVER ENDED p TestD", 1},
 		{"nothing ran", "", "a run that executed nothing is not a pass", 1},
 		{"only skips", skip, "a run that executed nothing is not a pass", 1},
 		{"a line that is not JSON", ok + "\nFAIL plain text", "not test JSON: FAIL plain text", 1},

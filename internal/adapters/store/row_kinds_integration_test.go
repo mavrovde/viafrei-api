@@ -9,10 +9,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 )
 
 const (
@@ -165,4 +167,46 @@ func rowsRead(t *testing.T, ctx context.Context, conn *pgx.Conn, sql string) map
 	read := map[string]float64{}
 	scansOf(out[0].Plan, read)
 	return read
+}
+
+// Kinds of rows that changed reach the register at the keeper's next step, and
+// a read of them that fails is said and leaves the last ones.
+func TestChangedKindsReachTheRegister(t *testing.T) {
+	_, cp := private(t, contextNearSeed...)
+	st := storeWith(t, cp.ReaderURL, "VFAPI_DB_REGISTER_SNAPSHOT_TTL=1s").WithReferenceVersions(0) // read at every step
+	has := func() bool {
+		t.Helper()
+		reg, err := st.Register(bounded(t))
+		i := slices.IndexFunc(reg, func(r access.Terms) bool { return r.Family == "ctx_near" })
+		if err != nil || i < 0 {
+			t.Fatalf("the source is not in the register: %v", err)
+		}
+		return slices.Contains(reg[i].Rows, access.RowsRoadContext)
+	}
+	step := func(ctx context.Context) error { return store.RefreshRegister(ctx, st) }
+	if err := step(bounded(t)); err != nil {
+		t.Fatal(err)
+	}
+	if !has() {
+		t.Fatal("no row of the source: the check proves nothing")
+	}
+	tables := store.RowTableNames()
+	i := slices.IndexFunc(tables, func(name string) bool { return strings.HasSuffix(name, "_context_features") })
+	ownerExec(t, cp, `update `+tables[i]+` set closed_at = now() where source_feed = 'ctx_near'`)
+	gone, cancel := context.WithDeadline(bounded(t), time.Now())
+	defer cancel()
+	if err := step(gone); err == nil {
+		t.Error("a read that did not run is no error")
+	}
+	if !has() {
+		t.Error("a failed read took the kinds away")
+	}
+	for range 2 {
+		if err := step(bounded(t)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if has() {
+		t.Error("the kinds are the old ones after two steps")
+	}
 }

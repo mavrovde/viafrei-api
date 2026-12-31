@@ -115,6 +115,38 @@ func TestTheReadsOfAPlacesAnswerAreMadeOnce(t *testing.T) {
 			}
 		})
 	}
+	// Past the instant at which the clock alone changes it, a held page is read
+	// again though its rows are the same.
+	t.Run("the clock ends a held page", func(t *testing.T) {
+		// Nothing is held under a register read longer ago.
+		if _, err := kept.Register(bounded(t)); err != nil {
+			t.Fatal(err)
+		}
+		vs, err := kept.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ask := func(now time.Time) roads.Page {
+			t.Helper()
+			p, err := kept.SituationsNear(provenance.WithKept(provenance.WithVersions(bounded(t), vs)), around, motorways, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
+		ends := ask(now).ChangesAt(now)
+		if ends == nil {
+			t.Fatal("nothing ends with the clock: the check proves nothing")
+		}
+		before := ends.Add(-time.Second)
+		ask(before)
+		if p := ask(before); p.ReadAt.IsZero() {
+			t.Error("read again before it changes")
+		}
+		if p := ask(*ends); !p.ReadAt.IsZero() {
+			t.Error("answered as held after it changed")
+		}
+	})
 	// The towns around a position, which may be a person's, are read each time.
 	t.Run("a position's towns", func(t *testing.T) {
 		before := count.read()

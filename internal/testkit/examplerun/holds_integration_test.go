@@ -118,23 +118,16 @@ func holds(t *testing.T, cfg *config.Config, st *store.Store) held {
 		write(`insert into public.source_facts (source_id, facts, ruling, config_sha256) values ('` + source + `', '` + facts + `', '{}', 'x')
  on conflict (source_id) do update set facts = excluded.facts, updated_at = now()`)
 	}
-	register := func(source string) {
-		t.Helper()
-		write(`insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
- values ('` + source + `', 's', 'd', 'p', repeat('0', 64), 'enabled', 'p', 'DE', '0.2.0', 'l', 'a', '{}', 'test') on conflict (id) do nothing`)
-	}
 	var rules string
 	if err := conn.QueryRow(ctx, `select pg_get_viewdef('public.contract_source_rules'::regclass)`).Scan(&rules); err != nil {
 		t.Fatal(err)
 	}
 	rules = strings.TrimSuffix(strings.TrimSpace(rules), ";")
-	register(family)
-	register("a_loader_writes_it")
+	write(`set session_replication_role = replica`) // the facts alone, without their source's own row
 	facts(family, open)
 	t.Cleanup(func() {
 		write(`create or replace view public.contract_source_rules as ` + rules)
 		write(`delete from public.source_facts where source_id in ('` + family + `', 'a_loader_writes_it')`)
-		write(`delete from ingestor.sources where id in ('` + family + `', 'a_loader_writes_it') and registered_by = 'test'`)
 		_ = conn.Close(context.Background())
 	})
 	return held{ask: ask, facts: facts, write: write, family: family, rules: rules, open: open}

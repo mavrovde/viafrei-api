@@ -106,9 +106,18 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: The merged coverage report is there
         run: test -s coverage.out && test -s test-unit.json && test -s coverage-a11y-runner.lcov && test -s coverage-offsite.lcov
-      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      - name: The analysis
+        id: scan
+        continue-on-error: true # the next step asks again, and decides
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # SonarCloud that does not answer is asked again, and is no fault of the code; any other failure is red
+      - name: The analysis again, when SonarCloud did not take it
+        if: steps.scan.outcome == 'failure'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: scripts/sonar-again.sh
 
   lint:
     name: Lint
@@ -140,6 +149,8 @@ jobs:
         run: shellcheck --version && shellcheck scripts/*.sh
       - name: Self-test of the previous-figures fetch (TST-021)
         run: bash scripts/load-previous.test.sh
+      - name: Self-test of asking an outside service again (again.sh, sonar-again.sh)
+        run: bash scripts/again.test.sh
       - name: Self-test of the fuzz job matrix (TST-016)
         run: bash scripts/fuzz.test.sh
       - name: Self-test of the mutation selection (TST-002)
@@ -277,10 +288,10 @@ jobs:
         # which pinguard prints (and refuses when it is a local build or a
         # placeholder). TestTestImagesArePinned holds these lines current.
         run: |
-          docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+          scripts/again.sh docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
           database=$(go run ./internal/release/pinguard)
-          docker pull "$database"
-          docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
+          scripts/again.sh docker pull "$database"
+          scripts/again.sh docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
           docker tag mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0 testcontainers/ryuk:0.14.0
       - name: go test -tags integration
         # -p 1: one package at a time. TST-012 judges each test's own wall
@@ -429,10 +440,10 @@ jobs:
         # process would run on beside the next one's tests.
         run: |
           if [ -s test-integration-again.json ]; then
-            docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+            scripts/again.sh docker pull mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
             database=$(go run ./internal/release/pinguard)
-            docker pull "$database"
-            docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
+            scripts/again.sh docker pull "$database"
+            scripts/again.sh docker pull mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
             docker tag mirror.gcr.io/testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0 testcontainers/ryuk:0.14.0
           fi
           go run ./cmd/reqreport again -results test-unit.json -first test-unit-again.json -o test-unit-elsewhere.json -- -race -p 1 -shuffle=on -covermode=atomic -coverpkg=./...
@@ -691,9 +702,18 @@ jobs:
           name: coverage-offsite
       - name: The merged coverage report is there
         run: test -s coverage.out && test -s test-unit.json && test -s coverage-a11y-runner.lcov && test -s coverage-offsite.lcov
-      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      - name: The analysis
+        id: scan
+        continue-on-error: true # the next step asks again, and decides
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # SonarCloud that does not answer is asked again, and is no fault of the code; any other failure is red
+      - name: The analysis again, when SonarCloud did not take it
+        if: steps.scan.outcome == 'failure'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: scripts/sonar-again.sh
 
   passed:
     # The one check of this workflow that branch protection and the release gate

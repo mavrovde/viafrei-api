@@ -28,16 +28,16 @@ func testImageFindings(image, pinRef, reaper, compose, ci string) []string {
 	if !strings.HasPrefix(image, mirror+"postgis/postgis:16-3.4@") {
 		out = append(out, "pgtest.Image is not the platform's postgis/postgis:16-3.4")
 	}
-	if !regexp.MustCompile(`(?m)^\s+database=\$\(go run \./internal/release/pinguard\)\n\s+docker pull "\$database"$`).MatchString(ci) {
+	if !regexp.MustCompile(`(?m)^\s+database=\$\(go run \./internal/release/pinguard\)\n\s+scripts/again\.sh docker pull "\$database"$`).MatchString(ci) {
 		out = append(out, "ci.yml does not pull the release database.pin names, as pinguard prints it")
 	}
 	if !strings.Contains(compose, "  db:\n    image: "+image+"\n") {
 		out = append(out, "pgtest.Image is not compose.yaml's db image")
 	}
-	if !regexp.MustCompile(`(?m)^\s+docker pull ` + regexp.QuoteMeta(image) + `$`).MatchString(ci) {
+	if !regexp.MustCompile(`(?m)^\s+scripts/again\.sh docker pull ` + regexp.QuoteMeta(image) + `$`).MatchString(ci) {
 		out = append(out, "ci.yml does not pull pgtest.Image by digest")
 	}
-	m := regexp.MustCompile(`(?m)^\s+docker pull (` + regexp.QuoteMeta(mirror+reaper) + `@sha256:[0-9a-f]{64})$`).FindStringSubmatch(ci)
+	m := regexp.MustCompile(`(?m)^\s+scripts/again\.sh docker pull (` + regexp.QuoteMeta(mirror+reaper) + `@sha256:[0-9a-f]{64})$`).FindStringSubmatch(ci)
 	if m == nil {
 		out = append(out, "ci.yml does not pull the reaper "+reaper+" by digest from "+mirror)
 	} else if !strings.Contains(ci, "docker tag "+m[1]+" "+reaper+"\n") {

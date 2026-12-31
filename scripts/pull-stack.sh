@@ -22,5 +22,5 @@ images=$(docker compose "${files[@]}" config --images | grep '@sha256:' | sort -
 own=$(sed -nE 's/^[A-Z_]*IMAGE="([^"]+@sha256:[0-9a-f]{64})"$/\1/p' "$script")
 [[ -n $images ]] || { echo "the compose files name no pinned image" >&2; exit 1; }
 while IFS= read -r image; do
-  [[ -z $image ]] || docker pull --quiet "$image"
+  [[ -z $image ]] || scripts/again.sh docker pull --quiet "$image"
 done <<<"$images"$'\n'"$own"

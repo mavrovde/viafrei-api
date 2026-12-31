@@ -263,7 +263,7 @@ jobs:
       - name: Sign the digest (keyless)
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign sign --yes "$IMAGE@$DIGEST"
+        run: scripts/again.sh cosign sign --yes "$IMAGE@$DIGEST"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
@@ -286,7 +286,7 @@ jobs:
       - name: Attest the SBOM to the image
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign attest --yes --type spdxjson --predicate dist/sbom.spdx.json "$IMAGE@$DIGEST"
+        run: scripts/again.sh cosign attest --yes --type spdxjson --predicate dist/sbom.spdx.json "$IMAGE@$DIGEST"
       - name: openapi.json and its diff against the previous release
         id: oas
         env:
@@ -398,16 +398,16 @@ jobs:
       - name: Pull by digest
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
-        run: docker pull "$IMAGE@$DIGEST"
+        run: scripts/again.sh docker pull "$IMAGE@$DIGEST"
       - name: cosign verify
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
-        run: cosign verify "$IMAGE@$DIGEST" --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" > /dev/null
+        run: scripts/again.sh cosign verify "$IMAGE@$DIGEST" --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" > /dev/null
       - name: gh attestation verify
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DIGEST: ${{ needs.publish.outputs.digest }}
-        run: gh attestation verify "oci://$IMAGE@$DIGEST" --repo "${{ github.repository }}"
+        run: scripts/again.sh gh attestation verify "oci://$IMAGE@$DIGEST" --repo "${{ github.repository }}"
       - name: The checksums on the page hold
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

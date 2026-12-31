@@ -189,6 +189,16 @@ export RED_ALONE=u_c
 judged 1 "u_a,u_b,u_c u_c" "$base"
 judged 0 "u_a,u_b,u_c"
 unset RED_ALONE
+echo 'module y' >>go.mod
+g add -A; g commit -qm "go.mod changes too"
+export RED_ALONE=u_c
+judged 1 "u_a,u_b,u_c u_c" "$base" # a change that moves every mutant hides no package
+unset RED_ALONE
+judged 0 "u_a,u_b,u_c" "$(g rev-parse HEAD~1)"
+echo 'var Y = 1' >>internal/domain/a/a.go
+g add -A; g commit -qm "a changes, and b depends on it"
+judged 0 "u_a,u_b,u_c u_a" "$(g rev-parse HEAD~1)"
+g reset -q --hard HEAD~1
 export RED=u_a
 judged 1 "u_a,u_b,u_c u_c" "$base"
 unset RED

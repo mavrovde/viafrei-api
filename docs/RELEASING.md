@@ -133,8 +133,9 @@ The `tag` job refuses and nothing is tagged or published. What was at fault
 decides. If a night is red and only a test or the machine was at fault, repair the
 test on `main`, repeat the red parts there
 (`gh workflow run <workflow> --ref main -f repeat=<run id>`), and once that is
-green re-run the failed jobs of the Release Please run as below: the program of
-the release commit is the one the night passed. If the **program** was at fault
+green re-run the failed jobs of the Release Please run as below, as long
+as only the test was repaired since: then the program of the release commit is the
+one the night passed. If the **program** was at fault
 (a crash, a wrong row, a scan's finding, a slower answer), do not re-run the job:
 it would tag the old commit, with the fault in it, behind a green gate. Take the
 release commit back, as below. If CI failed and

@@ -197,4 +197,4 @@ rm "$T"/w/*-nightly.yml; run clear; r=$?; [[ $r = 1 ]] && said 'holds no night w
 run other; [[ $? = 2 && ! -s $T/calls ]]; check "another word is a wrong call" $?
 
 echo "night.test.sh: $pass passed, $fail failed"
-[[ $fail -eq 0 && $pass -ge 80 ]]
+[[ $fail -eq 0 && $pass -ge 95 ]]

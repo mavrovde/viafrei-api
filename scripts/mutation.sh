@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mutation.sh pr BASE [REPORT] | full [REPORT] | select full DIR | select BASE DIR REPORTS | shard K/N OUTDIR | gather OUTDIR [REPORT]
+# mutation.sh pr BASE [REPORT] | full [REPORT] | select full DIR | select BASE DIR REPORTS | shard K/N OUTDIR | gather OUTDIR [REPORT [SINCE]]
 #
 # Mutation testing of the domain, access and admission code (TST-002,
 # issue #17) with Gremlins, scored by internal/testkit/mutgate against the
@@ -47,11 +47,13 @@
 #            -shard, internal/testkit/mutgate/units.go, with the seconds per
 #            mutant of test/mutation/cost.tsv). Exit 2 on a bad K/N or a
 #            shard with no unit, 1 when a unit's run wrote no report.
-#   gather OUTDIR [REPORT]
+#   gather OUTDIR [REPORT [SINCE]]
 #            the full-mode gate over the reports the shards wrote into OUTDIR
 #            (it may hold subdirectories, one per shard): the same score and
 #            the same findings as full, and exit 2 when a unit has no report
-#            or has two.
+#            or has two. With SINCE (a commit) the packages under test with a
+#            changed file of their own are held to the minimum by themselves
+#            too, from the same reports, whatever else changed.
 #
 # A change that touches no in-scope code mutates nothing and passes, and
 # says so. The report (default mutation-report.md) carries the counts and
@@ -118,21 +120,36 @@ mutate() {
 }
 gate() { go run ./internal/testkit/mutgate -scope "$scope" -equivalent "$equivalent" -cost "$cost" ${MUTATION_ONLY:+-only "$MUTATION_ONLY"} "$@"; }
 usage="usage: mutation.sh pr BASE [REPORT] | full [REPORT] | select full DIR | select BASE DIR REPORTS | shard K/N OUTDIR | gather OUTDIR [REPORT [SINCE]]"
+# changes BASE: the files that changed since BASE, one a line. A file that moved is a change of both its packages
+# (--no-renames), an entry of the equivalents a change of the file it names.
+changes() {
+  git diff --no-renames --name-only "$1" HEAD || return
+  git diff --no-renames -U0 "$1" HEAD -- "$equivalent" | sed -nE 's/^[+-]([^:+ -][^:]*\.go):.*/\1/p' || return
+}
+in_scope() { gate -mode full -min 70 -plan -shard 1/1 | cut -f2 | sort -u; }
+# holds DIR CHANGES: a file of the package itself, or of its testdata, is among the changes.
+holds() { grep -qE "^$1/([^/]+|testdata/.*)\$" <<<"$2"; }
+# own BASE: the in-scope package directories with a changed file of their own. Runs in $(...), as affected does.
+own() {
+  local dirs changed d
+  dirs=$(in_scope) || return
+  changed=$(changes "$1") || return
+  for d in $dirs; do
+    if holds "$d" "$changed"; then echo "$d"; fi
+  done
+}
 # affected BASE: the in-scope package directories whose mutants a change since
-# BASE may judge otherwise, "*" for all of them. A file that moved is a change of both its packages (--no-renames). It runs in $(...), so
+# BASE may judge otherwise, "*" for all of them. It runs in $(...), so
 # every read that can fail returns.
 affected() {
-  local base=$1 module dirs changed rows code outside f d deps
+  local base=$1 module dirs changed code outside f d deps
   module=$(go list -m) || return
-  dirs=$(gate -mode full -min 70 -plan -shard 1/1 | cut -f2 | sort -u) || return
-  changed=$(git diff --no-renames --name-only "$base" HEAD) || return
+  dirs=$(in_scope) || return
+  changed=$(changes "$base") || return
   if grep -qE '^(go\.(mod|sum)|scripts/mutation\.sh|test/mutation/(scope|cost)\.tsv|internal/testkit/mutgate/.*)$' <<<"$changed"; then
     echo '*'
     return
   fi
-  # The equivalent entries that changed count as their package's files.
-  rows=$(git diff --no-renames -U0 "$base" HEAD -- "$equivalent" | sed -nE 's/^[+-]([^:+ -][^:]*\.go):.*/\1/p') || return
-  changed+=$'\n'$rows
   # The package directories whose code changed (no test, no testdata), and
   # whether a file outside every package did.
   code=$work/code outside=0
@@ -147,7 +164,7 @@ affected() {
   done <<<"$changed"
   sort -u -o "$code" "$code" || return
   for d in $dirs; do
-    if grep -qE "^$d/([^/]+|testdata/.*)\$" <<<"$changed"; then
+    if holds "$d" "$changed"; then
       echo "$d"
       continue
     fi
@@ -342,19 +359,20 @@ case "$mode" in
     judge "$dir" "$report" "$min" || code=$?
     [[ $code -le 1 && -n $since ]] || exit "$code"
     # What changed since the last night that passed is held to the minimum by itself, from the same reports: a changed
-    # package below it would not show in the score of all of them. Of a change that moves every mutant the whole is the score.
-    if ! picked=$(affected "$since"); then
+    # package below it would not show in the score of all of them, and the next night counts from here. Only the packages with
+    # a changed file of their own: a sound one that depends on them would hide them again.
+    if ! picked=$(own "$since"); then
       echo "mutation: what changed since $since cannot be told" >&2
       exit 2
     fi
-    if [[ -n $picked && $picked != '*' ]]; then
+    if [[ -n $picked ]]; then
       printf '%s\n' "$picked" >"$work/changed-only"
       change=0
       MUTATION_ONLY=$work/changed-only judge "$dir" "$work/change.md" "$min" || change=$?
       { printf '\n# What changed since %s, by itself: %s\n\n' "$since" "$(paste -s -d ' ' - <<<"$picked")"; cat "$work/change.md"; } >>"$report"
       if [[ $change -gt $code ]]; then code=$change; fi
     else
-      printf '\nSince %s %s.\n' "$since" "$(if [[ -z $picked ]]; then echo 'no package under test changed'; else echo 'the scope or the tool changed, so the whole is what is judged'; fi)" >>"$report"
+      printf '\nSince %s no package under test changed.\n' "$since" >>"$report"
     fi
     exit "$code"
     ;;

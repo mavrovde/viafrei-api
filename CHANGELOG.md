@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.40.0](https://github.com/mavrovde/viafrei-api/compare/v2.39.0...v2.40.0) (2026-12-31)
+
+
+### Added
+
+* every place answers with all that is stated of it ([#638](https://github.com/mavrovde/viafrei-api/issues/638)) ([47d1565](https://github.com/mavrovde/viafrei-api/commit/47d1565cd91884d1dcbc2dd7b2daa67c026bca87))
+
+
+### Changed
+
+* **store:** the lorry rules and the parking circles near a place do less work ([#636](https://github.com/mavrovde/viafrei-api/issues/636)) ([1837934](https://github.com/mavrovde/viafrei-api/commit/1837934aa198f7a7fc9c6964fa16789a294d7a26))
+
 ## [2.39.0](https://github.com/mavrovde/viafrei-api/compare/v2.38.1...v2.39.0) (2026-12-30)
 
 

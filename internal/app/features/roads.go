@@ -106,16 +106,13 @@ func missingOf(answer string, permitted []string) []string {
 // sights are the sight of every group the lamp reads (ampelOf's sight):
 // one entry per permitted roads family (missing without a freshness row or
 // data, stale past its threshold); one missing entry when a roads family
-// the key may not read was left out (partial). An answer over a window
-// ahead (ahead) reads only the planned works, so its sight is theirs alone:
-// a group it does not read is not missing sight of its question. Otherwise
-// also the weather warnings' sight,
+// the key may not read was left out (partial); the weather warnings' sight,
 // fresh only when the read answered (every weather family permitted and
 // read) and, for each weather family, a warning is held or the family is
 // current by its newest confirmation, missing otherwise; and the traffic
 // messages' sight of every state in scope, judged over the roads families
 // read that cover it (one missing entry when no state is in scope).
-func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool, now time.Time) []ampel.SightEntry {
+func sights(p roads.Page, fams roads.Families, partial, weatherRead bool, now time.Time) []ampel.SightEntry {
 	fresh := map[string]ampel.Sight{}
 	for _, f := range p.Sources {
 		fresh[f.Source.Family] = roads.SourceSight(f.Assess(now))
@@ -130,9 +127,6 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 	}
 	if partial || len(missingOf(answers.ReadRoadStatus, fams.Roads)) > 0 {
 		out = append(out, ampel.SightEntry{Group: roads.GroupRoads, State: ampel.SightMissing})
-	}
-	if ahead {
-		return out
 	}
 	weather := ampel.SightMissing
 	if len(fams.Weather) > 0 {
@@ -156,21 +150,20 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 // post-checks and attributes it, and computes the lamp over every situation
 // and warning in the scope with the sight of every group read.
 //
-// An answer over a window ahead (ahead) reads only the families of planned
-// works asked about (planned: PlannedWorksOf of the road's class or
-// of a place) and no weather warning, as the platform's roadworks-ahead
-// answer reads the planned works of the road's class, or of a place, alone;
-// its lamp sees those families alone.
+// Every question reads the same families, whatever its window: one over the
+// days ahead holds what is in force now and what begins in it. A family left
+// out for the question's date hid the closures in force from everyone who
+// asked about tomorrow.
 //
 // place and point are the place asked about, "" and nil for a road or a Land: a
 // source that says something of its data there is credited with it whether or
 // not a row of it is listed (statedAt).
-func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned func([]access.Terms) []string, place string, point *geo.Point, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
+func (s *Service) conditions(ctx context.Context, key access.Record, place string, point *geo.Point, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Conditions{}, err
 	}
-	fams, partial, weatherRead, err := roadFamilies(reg, gate, ahead, planned(reg))
+	fams, partial, weatherRead, err := roadFamilies(reg, gate)
 	if err != nil {
 		return Conditions{}, err
 	}
@@ -245,7 +238,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	if err != nil {
 		return Conditions{}, err
 	}
-	acc := roads.AccountOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, ahead, now))
+	acc := roads.AccountOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, now))
 	// A kept page (#365) is answered as of its own read, not the request,
 	// and never newer than its provenance's kept read (#402).
 	at := now
@@ -278,35 +271,19 @@ func (s *Service) countUnlisted(ctx context.Context, items []roads.Situation) {
 }
 
 // roadFamilies are the families a roads answer reads for key's gate: the
-// roads families it may read (only those of planned works, ahead) and
-// whether some were left out (partial), and the weather families its lamp
+// roads families it may read and whether some were left out (partial), and the weather families its lamp
 // reads. The weather warnings are public: the lamp reads every weather family
 // the key may read, whether or not its plan holds the weather scope, as the
 // platform's road status reads the DWD warnings for every asker. A key that
 // may read no weather family reads no warning: the weather group is then
-// missing, never an error of the roads question. An answer over a window
-// ahead reads none.
-func roadFamilies(reg []access.Terms, gate access.Gate, ahead bool, planned []string) (fams roads.Families, partial, weatherRead bool, err error) {
-	answering := access.Answering(reg, "roads")
-	permitted, partial, err := gate.Answer(answering)
+// missing, never an error of the roads question.
+func roadFamilies(reg []access.Terms, gate access.Gate) (fams roads.Families, partial, weatherRead bool, err error) {
+	permitted, partial, err := gate.Answer(access.Answering(reg, "roads"))
 	if err != nil {
 		return roads.Families{}, false, false, err
 	}
-	if ahead {
-		// Ahead, the question is the planned works': a family it does not
-		// read is no part of it, so only a planned family the key may not
-		// read leaves the answer partial.
-		permitted = slices.DeleteFunc(permitted, func(f string) bool { return !slices.Contains(planned, f) })
-		partial = slices.ContainsFunc(answering, func(f string) bool {
-			return slices.Contains(planned, f) && !slices.Contains(permitted, f)
-		})
-	}
 	w, wpartial, werr := gate.Answer(access.Answering(reg, "weather"))
-	weather, weatherRead := w, werr == nil && !wpartial
-	if ahead {
-		weather, weatherRead = nil, false
-	}
-	return roads.Families{Roads: permitted, Weather: weather}, partial, weatherRead, nil
+	return roads.Families{Roads: permitted, Weather: w}, partial, werr == nil && !wpartial, nil
 }
 
 // warningLevels are the levels of the page's weather warnings.
@@ -338,8 +315,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		return Conditions{}, err
 	}
 	q.Road = road.Ref
-	onRoad := func([]access.Terms) []string { return PlannedWorksOf(answers.Current()).OnRoad(road.Class) }
-	c, err := s.conditions(ctx, key, q.Ahead, onRoad, "", nil, func(fams roads.Families, now time.Time) (roads.Page, error) {
+	c, err := s.conditions(ctx, key, "", nil, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsOnRoad(ctx, q, fams, now)
 	})
 	if err != nil {
@@ -489,15 +465,13 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 // (FR-ROAD-006), with the lamp over every situation in the scope and every
 // weather warning in force there, as a Land's answer (q.State) has it.
 func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (Conditions, error) {
-	works := PlannedWorksOf(answers.Current())
-	planned := works.Around
 	at := &q.At
 	if q.State != "" {
-		planned, at = func([]access.Terms) []string { return works.InLand(q.Classes) }, nil
+		at = nil
 	}
-	return s.conditions(ctx, key, q.Ahead, planned, q.Place, at, func(fams roads.Families, now time.Time) (roads.Page, error) {
+	return s.conditions(ctx, key, q.Place, at, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		if q.State != "" || q.Ahead {
-			fams.MotorwayPlans = works.Motorway
+			fams.MotorwayPlans = MotorwayPlanning(answers.Current())
 		}
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)
 	})

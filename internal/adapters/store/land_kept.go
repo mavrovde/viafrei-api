@@ -23,7 +23,9 @@ import (
 // live, as before.
 //   - the situations in force, 100 (the page's motorways);
 //   - the jams in force, 100;
-//   - the roadworks starting in the next seven days, 100;
+//   - the roadworks starting in the next seven days, 100, and the roadworks
+//     and closures starting in them, 100, which the site asks in its place
+//     once it lists the closures of the week too;
 //   - the closures in force for a day or more, 100;
 //   - the situations in force, 1 (the index row: its lamp and counts).
 //
@@ -45,6 +47,7 @@ var keptLandQueries = func() []roads.AreaQuery {
 		motorways(roads.Filter{}, 100, 0),
 		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindJam}}, 100, 0),
 		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindRoadworks}, Horizon: time.Duration(siteRoadworksHorizonDays) * 24 * time.Hour, Ahead: true}, 100, 0),
+		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindRoadworks, roads.KindClosure}, Horizon: time.Duration(siteRoadworksHorizonDays) * 24 * time.Hour, Ahead: true}, 100, 0),
 		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindClosure}}, 100, time.Duration(siteClosureMinAgeH)*time.Hour),
 		motorways(roads.Filter{}, 1, 0),
 	}

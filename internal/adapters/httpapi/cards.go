@@ -95,7 +95,9 @@ var placeCards = []placeCard{
 		// it: a situation's translation names that place, and its key is the
 		// one the page's own read made. include lorry: the page shows each
 		// lorry network's facts beside the road status, in the same read.
-		q := atQuery("radius_m", "5000", "limit", "20", "include", "lorry")(at, in)
+		// horizon_days: a night's works are the town's news on the day before;
+		// each row says by its validity whether it has begun.
+		q := atQuery("radius_m", "5000", "limit", "20", "include", "lorry", "horizon_days", "1")(at, in)
 		if in.City != "" {
 			q.Set("place", in.City)
 		}
@@ -169,7 +171,7 @@ type PlaceCard struct {
 // PlaceCardsData are the cards; a card whose operation failed carries its
 // problem, and the others are answered all the same.
 type PlaceCardsData struct {
-	Roads       PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."`
+	Roads       PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, horizon_days 1, with place set to city when given: what is in force now and what begins within the coming day. A situation whose validity.from is still ahead is not in force now; its lamp and its reports are those of now."`
 	Weather     PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
 	Parking     PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging and forecast."`
 	LorryParks  PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`

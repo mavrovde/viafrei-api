@@ -61,6 +61,11 @@ C	getTrainBoard	extra	data.interchange	the interchange the board names
 C	getTrainBoard	extra	data.departures[*].stationPart	the part of the station a departure leaves from
 C	listFuelOptions	extra	data[*].openingHoursAsOf	when the opening hours were read
 C	listFuelOptions	extra	data[*].openingObservedAt	when the station was seen open
+C	getMotorwayConditions/motorway-a101-horizon	*	data.situations	a window holds what is in force now, from every family, with the weather the lamp reads; the platform's roadworks-ahead answer reads the planned works alone and leaves the closures in force out (docs/parity.md, A window holds what is in force now); the first page then holds other rows
+C	getMotorwayConditions/motorway-a101-horizon	changed	meta.page	what is in force now fills the first page, and the rows past it are more (docs/parity.md, A window holds what is in force now)
+C	getMotorwayConditions/motorway-a101-horizon	*	meta.attribution	a window holds what is in force now, from every family, with the weather the lamp reads; the platform's roadworks-ahead answer reads the planned works alone and leaves the closures in force out (docs/parity.md, A window holds what is in force now)
+C	getMotorwayConditions/motorway-a101-roadworks-window	extra	data.situations	a window holds what is in force now, from every family, with the weather the lamp reads; the platform's roadworks-ahead answer reads the planned works alone and leaves the closures in force out (docs/parity.md, A window holds what is in force now)
+C	getMotorwayConditions/motorway-a101-roadworks-window	extra	meta.attribution	a window holds what is in force now, from every family, with the weather the lamp reads; the platform's roadworks-ahead answer reads the planned works alone and leaves the closures in force out (docs/parity.md, A window holds what is in force now)
 C	getMotorwayConditions	extra	data.motorway	the motorway block of the answer
 C	getMotorwayConditions	extra	data.roadStatus	blind spot: the producer never projects the road status block, so these facts are not judged at all; the platform states the same rows in its answer text
 C	getMotorwayConditions	extra	data.roadWide	the whole road's figures (#319), the platform's road-wide headline as facts: the producer does not project them yet

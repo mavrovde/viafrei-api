@@ -166,6 +166,12 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		}
 		return out
 	},
+	// The planted places by a text of one letter and of two that some hold and
+	// one none does, near them and anywhere.
+	"api_place_poi_near_one":     shortTextCases(true, "k", "ж"),
+	"api_place_poi_near_two":     shortTextCases(true, "a1", "жж"),
+	"api_place_poi_anywhere_one": shortTextCases(false, "k", "ж"),
+	"api_place_poi_anywhere_two": shortTextCases(false, "a1", "жж"),
 	// The planted places and a key of none; a point near a planted address and
 	// one near none; the planted charging sites and one of none.
 	"api_place_facts": casesOf(`select array_agg(p.id) from public.osm_pois p union all select '{0}'::int8[]`),
@@ -873,6 +879,11 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_road_page":            platformlessCopy(roadPageSeed()...),
 	"api_motorway_car_parks":   platformlessCopy(carParksSeed...),
 	"api_parking_osm_near":     platformlessCopy(carParksSeed...),
+	// The places TestAShortTextFindsWhatEveryTextDoes plants.
+	"api_place_poi_near_one":     platformlessCopy(shortSeed...),
+	"api_place_poi_near_two":     platformlessCopy(shortSeed...),
+	"api_place_poi_anywhere_one": platformlessCopy(shortSeed...),
+	"api_place_poi_anywhere_two": platformlessCopy(shortSeed...),
 	// The places and charging sites TestEveryReadOfAPlaceReadsItsFacts and
 	// TestAChargingSiteReadsItsFacts plant.
 	"api_place_facts":  platformlessCopy(factsSeed...),

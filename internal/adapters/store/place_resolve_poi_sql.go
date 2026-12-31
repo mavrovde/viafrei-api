@@ -22,7 +22,7 @@ var poiAnywhere = named("api_place_poi_anywhere", `with p0 as materialized (
      and `+ofFamilies("osm_pois", "p", "(select $7::text[])::text[]")+`
      and true
      and (($5::text is null and $6::text[] is null) or p.category = $5::text or (p.category || '=' || p.category_value) = any($6::text[]))
-     and (p.name_norm like '%' || $1::text || '%' or p.brand ilike '%' || $2::text || '%')
+     and `+poiHolds+`
      and (greatest(similarity(p.name_norm, $1::text), coalesce(similarity(p.brand, $2::text), 0)) >= $3::double precision or p.name_norm ~ ('\m' || $1::text || '\M'))
    order by tier desc, score desc, p.name, p.osm_type, p.osm_id
    limit greatest($4::integer, 60)
@@ -56,7 +56,7 @@ var poiByPlace = named("api_place_poi_by_place", `with p0 as materialized (
      and `+ofFamilies("osm_pois", "p", "(select $9::text[])::text[]")+`
      and p.place_norm = any(array[$3::text, $4::text])
      and (($7::text is null and $8::text[] is null) or p.category = $7::text or (p.category || '=' || p.category_value) = any($8::text[]))
-     and (p.name_norm like '%' || $1::text || '%' or p.brand ilike '%' || $2::text || '%')
+     and `+poiHolds+`
      and (greatest(similarity(p.name_norm, $1::text), coalesce(similarity(p.brand, $2::text), 0)) >= $5::double precision or p.name_norm ~ ('\m' || $1::text || '\M'))
    order by tier desc, score desc, p.name, p.osm_type, p.osm_id
    limit greatest($6::integer, 60)
@@ -124,7 +124,7 @@ var poiNear = named("api_place_poi_near", `select p.id::text as id, p.name, p.ca
      and `+ofFamilies("osm_pois", "p", "(select $10::text[])::text[]")+`
      and st_dwithin(p.geom, st_point($3::double precision, $4::double precision)::geography, $5::double precision)
      and (($8::text is null and $9::text[] is null) or p.category = $8::text or (p.category || '=' || p.category_value) = any($9::text[]))
-     and (p.name_norm like '%' || $1::text || '%' or p.brand ilike '%' || $2::text || '%')
+     and `+poiHolds+`
      and (greatest(similarity(p.name_norm, $1::text), coalesce(similarity(p.brand, $2::text), 0)) >= $6::double precision or p.name_norm ~ ('\m' || $1::text || '\M'))
    order by tier desc, score desc, distance_m asc, p.osm_type, p.osm_id
    limit $7::integer`, "text", "text", "double precision", "double precision", "double precision", "double precision", "integer", "text", "text[]", "text[]")

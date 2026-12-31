@@ -104,7 +104,9 @@ func TestTheMessagesOfALandAreTheSameReadByTheirLand(t *testing.T) {
 				}
 			}
 		}
-		t.Run("api_state_situations/"+land, func(t *testing.T) { sameAsFrozen(t, cp, "api_state_situations", situations, l.atLeast) })
+		t.Run("api_state_situations/"+land, func(t *testing.T) {
+			sameAsFrozen(t, cp, "api_state_situations", situations, l.atLeast, []string{}, []string{}, []string{})
+		})
 	}
 	t.Run("api_state_messages", func(t *testing.T) { sameAsFrozen(t, cp, "api_state_messages", messages, 30) })
 	t.Run("api_state_placed", func(t *testing.T) { sameAsFrozen(t, cp, "api_state_placed", messages, 24) })
@@ -133,6 +135,6 @@ func TestTheMotorwayListIsTheSameReadFromItsRegister(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"api_motorways", "api_motorways_live_land"} {
-		t.Run(name, func(t *testing.T) { sameAsFrozen(t, cp, name, cases, 100) })
+		t.Run(name, func(t *testing.T) { sameAsFrozen(t, cp, name, cases, 100, []string{}, []string{}, []string{}) })
 	}
 }

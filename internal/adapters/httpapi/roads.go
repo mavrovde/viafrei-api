@@ -97,7 +97,7 @@ type RoadSituation struct {
 	DirectionText          *string             `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -> Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed."`
 	Location               *Position           `json:"location" doc:"Where it is; null when not published."`
 	PositionApproximate    bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
-	Validity               TimeWindow          `json:"validity"`
+	Validity               TimeWindow          `json:"validity" doc:"When it is in force. from is still ahead for one that is not in force now: the start of its next window where the publisher states windows (the nights of a works), else its own start."`
 	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
 	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
 	LengthM                *int                `json:"lengthM" nullable:"true" doc:"The published length in metres; null when not published."`
@@ -388,8 +388,8 @@ type SituationFilters struct {
 // SituationWindow asks for the situations whose validity overlaps a window
 // instead of those in force now.
 type SituationWindow struct {
-	HorizonDays int    `query:"horizon_days" minimum:"0" maximum:"14" doc:"Also the situations that start within this many days from now: the window is now to now plus the days, and a situation is kept when its validity overlaps it (the platform's road status horizon). 0, the default, keeps those in force now. Not with from or to."`
-	From        string `query:"from" format:"date" doc:"The first day of a window of German calendar days (Europe/Berlin), YYYY-MM-DD: a situation is kept when its validity overlaps the window (the platform's roadworks window). Default: today, when to is given."`
+	HorizonDays int    `query:"horizon_days" minimum:"0" maximum:"14" doc:"Also the situations that start within this many days from now: the window is now to now plus the days, and every situation in force now is kept and every one that begins in it. 0, the default, keeps those in force now. Not with from or to."`
+	From        string `query:"from" format:"date" doc:"The first day of a window of German calendar days (Europe/Berlin), YYYY-MM-DD: a situation is kept when it is stated to last until the window or to begin before its end; a window that holds the present keeps every situation in force now too, one with no stated end is in no window that begins later. Default: today, when to is given."`
 	To          string `query:"to" format:"date" doc:"The last day of the window, inclusive, YYYY-MM-DD. Default: 7 days after from. The window spans at most 92 days."`
 }
 
@@ -413,7 +413,10 @@ func (f SituationFilters) filter() roads.Filter {
 }
 
 // windowed is the filter with the window at now: an answer over a window
-// moves with the clock, so it changes at its read.
+// moves with the clock. One of calendar days changes at its read; the far end
+// of a horizon moves in steps of the roads' max-age, never short of the days
+// asked for, so its answer is kept and found unchanged within a step as one
+// about now is (what starts or ends meanwhile ends it: Page.ChangesAt).
 func (s *server) windowed(ctx context.Context, f roads.Filter, w SituationWindow) roads.Filter {
 	if !w.asked() {
 		return f
@@ -422,6 +425,12 @@ func (s *server) windowed(ctx context.Context, f roads.Filter, w SituationWindow
 	f.From, f.Until, _ = roads.DayWindow(now, w.HorizonDays, w.From, w.To)
 	f.Horizon = time.Duration(w.HorizonDays) * 24 * time.Hour
 	f.Ahead = true
+	if step := s.cfg.Cache.MaxAge.Roads; w.HorizonDays > 0 && step > 0 {
+		next := now.Truncate(step).Add(step)
+		f.Until = next.Add(f.Horizon)
+		noteChangesAt(ctx, next)
+		return f
+	}
 	noteChangesAt(ctx, now)
 	return f
 }
@@ -431,7 +440,7 @@ type FilterQuery struct {
 	Kinds       []string   `json:"kinds" doc:"The kinds asked for; empty for every kind."`
 	MinSeverity string     `json:"minSeverity"`
 	WindowFrom  *time.Time `json:"windowFrom,omitempty" doc:"The start of the window asked for (horizon_days, or from and to); absent for the situations in force now."`
-	WindowUntil *time.Time `json:"windowUntil,omitempty" doc:"The end of the window asked for; absent for the situations in force now."`
+	WindowUntil *time.Time `json:"windowUntil,omitempty" doc:"The end of the window asked for; that of horizon_days is the days after the next whole step of the roads' max-age, a minute by default. Absent for the situations in force now."`
 }
 
 func filterQuery(f roads.Filter) FilterQuery {
@@ -503,7 +512,7 @@ type MotorwayData struct {
 type RoadCoverage struct {
 	Registered bool     `json:"registered" doc:"Always false: the road register (the motorways of the Autobahn GmbH) does not hold the road."`
 	RoadType   string   `json:"roadType" enum:"motorway,federal,state,urban,other" doc:"The class the reference names by its letter: A motorway, B federal, L and S state."`
-	Families   []string `json:"families" doc:"The roads families read (those the key may read; with a window ahead, those of planned works) that hold a situation on a road of this class, in name order; meta.attribution names their publishers. Empty when none does: no source read covers roads of this class."`
+	Families   []string `json:"families" doc:"The roads families read (those the key may read) that hold a situation on a road of this class, in name order; meta.attribution names their publishers. Empty when none does: no source read covers roads of this class."`
 }
 
 // MotorwayQuery is meta.query of getMotorwayConditions.
@@ -643,7 +652,7 @@ type RoadConditionsData struct {
 	Sight          []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
 	Lorry          *RoadLorry      `json:"lorry,omitempty" doc:"With include=lorry: what holds for a lorry around the position; absent otherwise."`
 	PermitFamilies []string        `json:"permitFamilies,omitempty" doc:"With include=permits: the families credited in meta whose rows are permits a city has granted (genehmigte Arbeiten), so a listed site may not be under way; empty when none; absent without include=permits."`
-	Situations     []RoadSituation `json:"situations" doc:"What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id; distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre."`
+	Situations     []RoadSituation `json:"situations" doc:"What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id. Over a window that holds the present, those in force now come first, then those that begin in it. distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre."`
 }
 
 // RoadConditionsQuery is meta.query of listRoadConditions.
@@ -840,7 +849,7 @@ type StateConditionsData struct {
 	LampReason  *string         `json:"lampReason" nullable:"true" doc:"Why the lamp has its colour, as in listRoadConditions; null for green."`
 	LampReasons []LampReason    `json:"lampReasons" doc:"Every reason of the lamp with how many give it, in lampReason's order (lampReason is the first); empty for green."`
 	Sight       []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
-	Situations  []RoadSituation `json:"situations" doc:"Ordered by severity descending, then road, then id. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land."`
+	Situations  []RoadSituation `json:"situations" doc:"Ordered by severity descending, then road, then id. Over a window that holds the present, those in force now come first, then those that begin in it. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land."`
 	Elsewhere   []RoadCount     `json:"elsewhere" doc:"For every road the Land's situations are on, how many situations the same filters keep on it outside the Land (in another Land, or placed in none), in road order; only roads with some are listed, empty for de and when none. They are counted, never listed: a Land question names the rest of its roads by count."`
 	Roads       []StateRoad     `json:"roads" doc:"Every motorway with an Autobahn GmbH situation in force in the Land (placed by the Land rule of situations), with those situations by kind, in road order; empty when none, and when the key may not read the family autobahn. Their sum is the Land's Autobahn GmbH situations in force. Only the family autobahn is counted, and the request's filters do not change it."`
 }

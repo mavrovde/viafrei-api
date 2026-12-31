@@ -750,7 +750,8 @@ type Filter struct {
 	// after it. A kept read (#365) moves the window to its own read.
 	Horizon time.Duration
 	// Ahead marks a question over the days ahead (horizon_days, or from and
-	// to): it reads the planned works alone. A watch's window is not one.
+	// to): what is planned is told as such in it. It reads what every other
+	// question reads. A watch's window is not one.
 	Ahead bool
 	// Listed, when not nil, are the only kinds the question lists at all,
 	// whatever Kinds asks: the conditions near a position list what the

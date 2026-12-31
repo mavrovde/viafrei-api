@@ -45,7 +45,7 @@ func (s *Service) MotorwayPlaces(ctx context.Context, key access.Record, road st
 	if !gate.Permits(CorridorFamily) || !gate.Permits(places.KreisFamily) {
 		return PlacesAlongAnswer{}, access.ErrNonePermitted
 	}
-	fams, partial, weatherRead, err := roadFamilies(reg, gate, false, nil)
+	fams, partial, weatherRead, err := roadFamilies(reg, gate)
 	if err != nil {
 		return PlacesAlongAnswer{}, err
 	}
@@ -59,7 +59,7 @@ func (s *Service) MotorwayPlaces(ctx context.Context, key access.Record, road st
 		for k := range read.Places[i].Roads {
 			o := &read.Places[i].Roads[k]
 			p := read.Pages[roads.JunctionRef{Road: o.Road, Code: o.Code}]
-			lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, false, now))
+			lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, now))
 			o.Lamp, judged = &lamp, true
 		}
 	}

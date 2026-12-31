@@ -64,6 +64,9 @@ const (
 	ByID    = "id"
 	ByNode  = "node"
 	ByPlace = "place"
+	// ByNumber: both publish the works under one number, before the part and
+	// phase the original adds to it.
+	ByNumber = "number"
 )
 
 // What a question about planned works is asked of, as planned_for names it: a
@@ -346,7 +349,9 @@ func Read(source string, object []byte) (Facts, []string) {
 	restrict(r, "states_change", &f.StatesChange, true, nil)
 	take(r, "public_name", &f.PublicName, source, text)
 	take(r, "copies", &f.Copies, nil, func(v []Copy) bool {
-		return !slices.ContainsFunc(v, func(c Copy) bool { return c.Source == "" || c.Source == source || !oneOf(ByID, ByNode, ByPlace)(c.By) })
+		return !slices.ContainsFunc(v, func(c Copy) bool {
+			return c.Source == "" || c.Source == source || !oneOf(ByID, ByNode, ByPlace, ByNumber)(c.By)
+		})
 	})
 	take(r, "planned_for", &f.PlannedFor, nil, func(v []string) bool {
 		return !slices.ContainsFunc(v, func(a string) bool { return !slices.Contains(planAsks, a) })

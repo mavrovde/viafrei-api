@@ -300,7 +300,7 @@ func TestTheWholeCountryIsKeptAsOneRead(t *testing.T) {
 // The kept Land questions are the site's Land page reads as its requests
 // state them, on the motorways, severity info and up: the situations
 // (limit=100), the jams (kinds=jam), the roadworks of horizon_days=7
-// (ahead), the closures of min_age_h=24, and the index row (limit=1). A
+// (ahead) and the roadworks and closures of them, the closures of min_age_h=24, and the index row (limit=1). A
 // question that differs in any field is read live, so each window is
 // pinned here as the site sends it.
 func TestTheKeptLandQuestionsAreTheSitesRequests(t *testing.T) {
@@ -315,6 +315,7 @@ func TestTheKeptLandQuestionsAreTheSitesRequests(t *testing.T) {
 		{limit: 100},
 		{kinds: []roads.Kind{roads.KindJam}, limit: 100},
 		{kinds: []roads.Kind{roads.KindRoadworks}, horizonDays: 7, ahead: true, limit: 100},
+		{kinds: []roads.Kind{roads.KindRoadworks, roads.KindClosure}, horizonDays: 7, ahead: true, limit: 100},
 		{kinds: []roads.Kind{roads.KindClosure}, minAgeH: 24, limit: 100},
 		{limit: 1},
 	}

@@ -126,7 +126,7 @@ func citySituations(rows, dist, noteAt string) string {
 	return `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach, ` + dist + ` dist,
        array[b.source_ref] source_refs,
        coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
-       null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope, null::text state_code,
+       null::text confidentiality, k.origin_restriction, null::tstzmultirange valid_windows, b.valid_from shown_from, null::text closure_scope, null::text state_code,
        null::text note_type, null::text referent_from, null::text referent_to, ` + noteAt + `,
        null::bigint note_ref
 from (` + rows + `) b

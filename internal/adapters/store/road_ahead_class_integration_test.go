@@ -27,12 +27,8 @@ var (
 // TestAWindowAheadListsTheLandsWorks is the regression of the
 // roadworks-ahead answer off the motorways: over a dated window, a federal
 // road's, a state road's and a place's works of the Länder's roadworks
-// families are listed and credited, read with the configured families of
-// each (the defaults), as the platform's roadworks-ahead answer reads them;
-// before, every window ahead read the motorway planning families alone and
-// answered that no roadworks were reported, the lamp amber for a sight it
-// never needed. A motorway's planning site on the federal road is not read
-// there.
+// families are listed and credited, and so is a motorway's planning site on
+// the federal road: no family is left out for the question's date.
 func TestAWindowAheadListsTheLandsWorks(t *testing.T) {
 	req.Covers(t, "FR-ROAD-003", "FR-ROAD-006")
 	rows := make([]string, 0, len(aheadSources)+len(unregistered)+1)
@@ -83,7 +79,7 @@ values ('`+src+`', 'roads', 'CC BY 4.0', 'Synthetic works of `+src+`.', 'https:/
 		listed  []string
 		credits []string
 	}{
-		{"B27", []string{fixtures.PlantedEvent("ahead-b27-bw"), fixtures.PlantedEvent("ahead-b27-he")}, []string{"bemas_bw", "roadworks_he"}},
+		{"B27", []string{fixtures.PlantedEvent("ahead-b27-bast"), fixtures.PlantedEvent("ahead-b27-bw"), fixtures.PlantedEvent("ahead-b27-he")}, []string{"bemas_bw", "roadworks_he", fixtures.PlannedWorksFamily}},
 		{"L1025", []string{fixtures.PlantedEvent("ahead-l1025")}, []string{"roadworks_ald_th"}},
 	} {
 		got, err := svc.MotorwayConditions(bounded(t), k, roads.CorridorQuery{Road: c.road, Direction: roads.DirectionBoth, Filter: window, Limit: 10})
@@ -94,11 +90,6 @@ values ('`+src+`', 'roads', 'CC BY 4.0', 'Synthetic works of `+src+`.', 'https:/
 		credited := credits(got)
 		if err != nil || !slices.Equal(listed, c.listed) || slices.ContainsFunc(c.credits, func(f string) bool { return !slices.Contains(credited, f) }) {
 			t.Errorf("%s over a window ahead lists %v, credits %v, want %v credited to %v: %v", c.road, listed, credited, c.listed, c.credits, err)
-		}
-		for _, s := range got.Sight {
-			if s.Group != roads.GroupRoads {
-				t.Errorf("%s: the lamp of a window ahead sees %+v, a group it does not read", c.road, s)
-			}
 		}
 	}
 	got, err := svc.RoadConditions(bounded(t), k, roads.AreaQuery{At: geo.Point{Lon: 8.6821, Lat: 50.1109}, RadiusM: 500, Filter: window, Limit: 10})

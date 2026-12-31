@@ -98,11 +98,16 @@ func TestTheSeedGivesTheListsTheCodeHeld(t *testing.T) {
 		"ald_14d": {"roadworks_bast", answers.ByNode}, "roadworks_akd": {"roadworks_bast", answers.ByNode}, "sperrinfosys_sn": {"roadworks_ald_sn", answers.ByPlace},
 		"roadworks_he_gesammelt": {"roadworks_he", answers.ByNode}, "traffic_nrw": {"nms_events", answers.ByNode}, "traffic_nrw_einzel": {"nms_events", answers.ByNode}, "traffic_hamburg": {"nms_events", answers.ByNode},
 	} {
-		if got := s.Of(source).Copies; !slices.Equal(got, []answers.Copy{c}) {
+		if got := s.Of(source).Copies; !slices.Contains(got, c) {
 			t.Errorf("%s copies %v", source, got)
 		}
 	}
-	if got := s.Which(func(f answers.Facts) bool { return f.Copies != nil }); len(got) != 10 {
+	for _, source := range []string{"roadworks_bast", "ald_14d", "roadworks_akd"} {
+		if got := s.Of(source).Copies; !slices.Contains(got, answers.Copy{Source: "autobahn", By: answers.ByNumber}) {
+			t.Errorf("%s copies %v, not the operator's works by their number", source, got)
+		}
+	}
+	if got := s.Which(func(f answers.Facts) bool { return f.Copies != nil }); len(got) != 11 {
 		t.Errorf("copies: %v", got)
 	}
 }

@@ -325,7 +325,7 @@ func TestTheRegisterKeepsItsPlansOnTheStatusConnection(t *testing.T) {
 			if _, err := conn.Exec(ctx, `update public.source_register set attribution_text = coalesce(attribution_text, '') || '.' where source_id = 'tankerkoenig'`); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.RefreshRegister(bounded(t), st); err != nil {
+			if err := store.RefreshRegister(ctx, st); err != nil {
 				t.Fatal(err)
 			}
 		}

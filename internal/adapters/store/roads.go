@@ -586,6 +586,29 @@ from b
 where not coalesce(k.excluded, false))`
 }
 
+// judgedOnce is the situations q (trafficEventsOf at at) with what is judged of
+// each found once: a traffic message's kind and severity, regular expressions
+// over its record type, and whether an Autobahn message is in force and the
+// start its description states. A Land's list names them in its filter, its
+// order and its columns, and the planner put the whole expression in each place:
+// for all of Germany, thousands of situations judged up to four times (offset 0
+// keeps each in its own place).
+func judgedOnce(q, at string) string {
+	inForce, stated := strings.ReplaceAll(autobahnInForce, "now()", at), strings.ReplaceAll(autobahnStatedStart, "now()", at)
+	return rewriteExactly(q,
+		rewrite{old: "         " + messageKind + ",\n         " + messageSeverity + ",", times: 1, new: "         j.kind,\n         j.severity,"},
+		rewrite{old: " e\n  where e.deleted_at is null", times: 1, new: ` e
+  cross join lateral (select ` + messageKind + ` kind, ` + messageSeverity + ` severity offset 0) j
+  where e.deleted_at is null`},
+		rewrite{old: stated, times: 2, new: "i.stated"},
+		rewrite{old: inForce, times: 2, new: "i.in_force"},
+		rewrite{old: "\n  from autobahn a\n", times: 1, new: `
+  from autobahn a
+  cross join lateral (select o.in_force, case when not o.in_force then ` + stated + ` end stated
+    from (select ` + inForce + ` in_force offset 0) o offset 0) i
+`})
+}
+
 // messageKind is the kind of the traffic message e (event_kind), by its record
 // type.
 const messageKind = `case when ` + recommended + ` then 'recommendation'
@@ -1417,7 +1440,7 @@ var (
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with kept as materialized (
   select `+eventRowKind(stateKind)+`
-  from `+trafficEventsOf("$8", "$2::timestamptz")+` e
+  from `+judgedOnce(trafficEventsOf("$8", "$2::timestamptz"), "$2::timestamptz")+` e
   where `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))),
@@ -1429,7 +1452,7 @@ answering as materialized (select `+eventRow+` from kept e where `+notCopied+`)
           where road_ref is not null group by 1) c) x4,
        (with anywhere as materialized (
           select `+copyRow+`
-          from `+trafficEventsOnRoads(listedRoads, "$2::timestamptz")+` e
+          from `+judgedOnce(trafficEventsOnRoads(listedRoads, "$2::timestamptz"), "$2::timestamptz")+` e
           where $8 <> 'de' and `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))),

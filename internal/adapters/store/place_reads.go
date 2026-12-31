@@ -445,6 +445,23 @@ func (s *Store) contextFamilies(families []string) ([]string, bool) {
 	return out, true
 }
 
+// heldOf are the rows of the one read h claimed: held, read by read, or
+// waited for.
+func heldOf[T any](ctx context.Context, s *Store, h *heldAsk[T], read func() ([]T, error)) ([]T, error) {
+	defer h.end()
+	if err := h.wait(ctx, s); err != nil {
+		return nil, err
+	}
+	if h.toRead() {
+		rows, err := h.read(read)
+		if err != nil {
+			return nil, err
+		}
+		h.take(rows)
+	}
+	return h.got(), nil
+}
+
 // askContext claims a read of the road context (askHeld) of the families:
 // asked is what it asks beside them and the clock.
 func (s *Store) askContext(ctx context.Context, name string, asked any, families []string, now time.Time) *heldAsk[parking.ContextRow] {

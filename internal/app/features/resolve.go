@@ -18,6 +18,8 @@ type Resolver interface {
 // answers it, and the provenance of the sources it rests on.
 type ResolveAnswer struct {
 	Resolution places.Resolution
+	// Pois are the places of interest the resolution names, by their key.
+	Pois map[int64]places.Poi
 	// Lang is the language the resolution's texts speak.
 	Lang string
 	Meta Answer[struct{}]
@@ -52,6 +54,17 @@ func (s *Service) ResolvePlace(ctx context.Context, key access.Record, text stri
 	if r.Kind == places.ResolvedPoint || len(r.Suggestions) > 0 {
 		contributed = slices.Clone(r.SourceIDs)
 	}
+	var pois map[int64]places.Poi
+	if keys := r.PoiKeys(); len(keys) > 0 {
+		if pois, err = s.repos.Pois.PoisByKey(ctx, keys, families); err != nil {
+			return ResolveAnswer{}, err
+		}
+		for _, k := range keys {
+			if p, ok := pois[k]; ok && !slices.Contains(contributed, p.Family) {
+				contributed = append(contributed, p.Family)
+			}
+		}
+	}
 	if r.KreisFamily != "" && !slices.Contains(contributed, r.KreisFamily) {
 		contributed = append(contributed, r.KreisFamily)
 	}
@@ -62,5 +75,5 @@ func (s *Service) ResolvePlace(ctx context.Context, key access.Record, text stri
 	if err != nil {
 		return ResolveAnswer{}, err
 	}
-	return ResolveAnswer{Resolution: r, Lang: lang, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: s.now()}}, nil
+	return ResolveAnswer{Resolution: r, Pois: pois, Lang: lang, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: s.now()}}, nil
 }

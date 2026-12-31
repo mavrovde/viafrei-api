@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
@@ -218,7 +219,7 @@ func (s *Store) chargingRead(ctx context.Context, st stmt, q energy.Query, which
 	}
 	rows, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]row, error) {
 		// One statement: the sites (one more than the limit, to tell whether
-		// there are more), then their points. A failed query surfaces through
+		// there are more) with their points. A failed query surfaces through
 		// CollectRows.
 		res, _ := run(ctx, tx, st, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
 			connector, f.MaxKw, opKey, pointFiltered, terms, which, q.PageSlugs, sinceOrNil(q.ClosedSince))
@@ -233,12 +234,15 @@ func (s *Store) chargingRead(ctx context.Context, st stmt, q energy.Query, which
 				plugs, held, said       []string
 				fee                     bool
 				prices                  *energy.PublishedPrices
+				facts                   placefacts.Columns
 			)
 			a := &v.site.Address
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
 				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total,
-				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated, &fee, &prices, &v.site.LastReported)
+				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated, &fee, &prices, &v.site.LastReported,
+				&facts.OpeningHours, &facts.Phone, &facts.Wheelchair, &facts.Payment, &facts.Kind)
+			v.site.Facts = facts.Read("", nil)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
 				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs, Terms: held, TermsSaid: said, FurtherFee: fee, Prices: energy.PricesOf(prices)}
@@ -367,7 +371,8 @@ func parkingFacilitiesOf(set parking.Tables) string {
 // parkingStated are the columns that hold what a facility's publisher states
 // of it beside its occupancy (parking.Facts), as every list reads them last
 // (scanParkingSite), of the row w of parkingStatedOf.
-const parkingStated = `w.opening, w.address, w.capacity_total, w.capacity_disabled, w.provider_updated_at, w.last_seen_at`
+const parkingStated = `w.opening, w.address, w.capacity_total, w.capacity_disabled, w.provider_updated_at, w.last_seen_at, ` +
+	`w.phone, w.website, w.wheelchair, w.fee, w.price_text, w.payment, w.facts, w.facts_stated_on`
 
 // parkingStatedOf joins that row (w) to the facility l of the tables of set, by
 // its table and key: a list is cut first and these wide columns read of its own
@@ -941,16 +946,17 @@ func scanParkingSite(r pgx.CollectableRow, before ...any) (v parking.Site, liste
 		unchanged   *time.Time
 
 		opening, address []byte
+		shared           placefacts.Columns
 	)
-	err = r.Scan(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
+	err = r.Scan(append(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
 		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent, &unchanged,
-		&opening, &address, &v.Facts.CapacityTotal, &v.Facts.CapacityDisabled, &v.Facts.UpdatedAt, &v.Facts.ReadAt)...)
+		&opening, &address, &v.Facts.CapacityTotal, &v.Facts.CapacityDisabled, &v.Facts.UpdatedAt, &v.Facts.ReadAt), sharedDest(&shared)...)...)
 	if id == nil {
 		return v, false, err
 	}
 	v.ID, v.Kind = *id, parking.MapKind(kind)
 	v.Amenities = parking.StatedOf(has, lacks)
-	v.Facts.ReadFacts(opening, address)
+	v.Facts.ReadFacts(shared, opening, address)
 	if state != nil {
 		if unchanged != nil {
 			t := unchanged.UTC()
@@ -1108,7 +1114,7 @@ func chargingNearRead() stmt {
 near as (
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported, ` + chargingStated("c") + `,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, (select h.g from here h)))::int dist,
          k.d
@@ -1121,7 +1127,7 @@ near as (
   union all
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported, ` + chargingStated("c") + `,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, here.g))::int dist,
          c.geom <-> here.g d
@@ -1161,7 +1167,7 @@ pairs as materialized (
 `
 	chargingListed = `sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
-         n.street, n.house_number, n.postcode, n.city, n.source_version, n.geom, n.last_reported,
+         n.street, n.house_number, n.postcode, n.city, n.source_version, n.geom, n.last_reported, ` + chargingStated("n") + `,
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
   from near n
   order by rn
@@ -1176,7 +1182,7 @@ pages as materialized (
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types,
-       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at, coalesce(p.further_fee, false), p.prices, s.last_reported
+       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at, coalesce(p.further_fee, false), p.prices, s.last_reported, ` + chargingStated("s") + `
 from sites s
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
@@ -1191,7 +1197,7 @@ order by s.rn = $7, s.dist, s.site_id, p.point_id`
 func chargingOfRead() stmt {
 	q := chargingHere + `near as (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom, c.last_reported, ` + chargingStated("c") + `,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, here.g))::int dist,
          c.geom <-> here.g d
@@ -1205,6 +1211,12 @@ func chargingOfRead() stmt {
 	types := []string{"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
 		"timestamptz", "text", "float8", "text", "bool", "text[]", "text[]", "bool", "timestamptz"}
 	return named("api_charging_of", opaqued(familiesOnce(q), types...), types...)
+}
+
+// chargingStated are the columns of the charging site s for what it states of
+// itself. The table has none for a web page, a fee or the date of the statement.
+func chargingStated(s string) string {
+	return strings.ReplaceAll(`s.opening_hours, s.phone, s.wheelchair, s.payment, s.facts`, "s.", s+".")
 }
 
 // chargingSiteRows are the charging sites a read may list: not deleted nor
@@ -1221,7 +1233,7 @@ func chargingSitesWhen(listed string) string {
   select s.source_feed || ':' || s.site_id site_id, s.source_feed, s.site_id origin_key, s.name, s.operator operator_name,
          case when s.access_private then 'restricted' else 'public' end access, s.geom,
          s.street, s.house_number, s.postcode, s.city, s.source_version,
-         case when s.closed_at is not null then s.last_seen_at end last_reported
+         case when s.closed_at is not null then s.last_seen_at end last_reported, ` + chargingStated("s") + `
   from charging_sites s
   where s.deleted_at is null and ` + listed + ` and s.geom is not null
     and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)`

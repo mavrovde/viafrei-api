@@ -582,6 +582,20 @@ func (rv *resolver) placed(r Resolution) (Resolution, error) {
 	return r, nil
 }
 
+// PoiKeys are the keys of the places of interest an answer names: the point's
+// and the suggestions'.
+func (r Resolution) PoiKeys() (keys []int64) {
+	if r.Kind == ResolvedPoint && r.PoiKey != 0 {
+		keys = append(keys, r.PoiKey)
+	}
+	for _, o := range r.Suggestions {
+		if o.PoiKey != 0 {
+			keys = append(keys, o.PoiKey)
+		}
+	}
+	return keys
+}
+
 // ChosenName is a point's label without the namesakes it names after it
 // (place.ts chosenPlaceName).
 func ChosenName(r Resolution, lang string) string {

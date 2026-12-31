@@ -3,8 +3,6 @@ package httpapi
 import (
 	"cmp"
 	"context"
-	"encoding/json"
-	"reflect"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -30,6 +28,7 @@ type SuggestedPlace struct {
 	Kind         string   `json:"kind" doc:"Its kind."`
 	Location     Position `json:"location"`
 	DistrictCode *string  `json:"districtCode" nullable:"true" doc:"The municipality key (AGS) of a town; null for any other place."`
+	Poi          *Poi     `json:"poi" doc:"The place of interest it is, as getPoi answers it: its kind (a car park among them), who may park there, and all it states; null for any other place."`
 }
 
 // ResolvedPlace is the one place a text names.
@@ -42,24 +41,12 @@ type ResolvedPlace struct {
 	State        *string               `json:"state" nullable:"true" doc:"The Land a town lies in, in the request's language; null for any other place. With kreis it tells a town from a better-known place of the same name elsewhere (Rom in Mecklenburg-Vorpommern)."`
 	Kreis        *string               `json:"kreis" nullable:"true" doc:"The Kreis a town lies in, in German, as listPlaces states it; null for any other place."`
 	Alternatives []ResolvedAlternative `json:"alternatives" doc:"The other places of the same name the label names; empty when none."`
-}
-
-// NullablePlace is a resolved place or null.
-type NullablePlace struct{ Place *ResolvedPlace }
-
-// MarshalJSON writes the place, or null.
-func (n NullablePlace) MarshalJSON() ([]byte, error) { return json.Marshal(n.Place) }
-
-// Schema is the place's schema, inline, with null allowed.
-func (NullablePlace) Schema(r huma.Registry) *huma.Schema {
-	s := huma.SchemaFromType(r, reflect.TypeFor[ResolvedPlace]())
-	s.Nullable = true
-	return s
+	Poi          *Poi                  `json:"poi" doc:"Where kind is poi, the place of interest as getPoi answers it: its kind (a car park among them), who may park there, and all it states; null for any other place."`
 }
 
 // ResolvePlaceEnvelope is the enveloped answer of resolvePlace.
 type ResolvePlaceEnvelope struct {
-	Data  NullablePlace    `json:"data" doc:"The place; null when the text names no one place (none, or several alike): meta.unresolved then says why."`
+	Data  *ResolvedPlace   `json:"data" doc:"The place; null when the text names no one place (none, or several alike): meta.unresolved then says why."`
 	Meta  ResolvePlaceMeta `json:"meta"`
 	Links Links            `json:"links"`
 }
@@ -98,11 +85,19 @@ func registerResolvePlace(api huma.API, s *server, op huma.Operation) {
 func resolvePlaceEnvelope(s *server, ctx context.Context, a features.ResolveAnswer) ResolvePlaceEnvelope {
 	env := ResolvePlaceEnvelope{Meta: ResolvePlaceMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Suggestions: []SuggestedPlace{}}, Links: s.selfLink(ctx)}
 	r := a.Resolution
+	poiOf := func(key int64) *Poi {
+		p, ok := a.Pois[key]
+		if !ok {
+			return nil
+		}
+		v := poi(ctx, p, a.Meta.At)
+		return &v
+	}
 	if r.Kind != places.ResolvedPoint {
 		why := cmp.Or(r.Reason, "ambiguous")
 		env.Meta.Unresolved = &why
 		for _, o := range r.Suggestions {
-			p := SuggestedPlace{Name: o.Label, Kind: places.ResolvedKind(o.Kind, "", o.AGS), Location: position(geo.Point{Lat: o.Lat, Lon: o.Lon})}
+			p := SuggestedPlace{Name: o.Label, Kind: places.ResolvedKind(o.Kind, "", o.AGS), Location: position(geo.Point{Lat: o.Lat, Lon: o.Lon}), Poi: poiOf(o.PoiKey)}
 			if o.AGS != "" {
 				p.DistrictCode = &o.AGS
 			}
@@ -112,13 +107,13 @@ func resolvePlaceEnvelope(s *server, ctx context.Context, a features.ResolveAnsw
 	}
 	p := &ResolvedPlace{Name: places.ChosenName(r, a.Lang), Label: r.Label, Kind: places.ResolvedKind(r.PlaceKind, r.Via, r.AGS),
 		Location: position(geo.Point{Lat: r.Lat, Lon: r.Lon}), Alternatives: []ResolvedAlternative{},
-		State: r.LandName, Kreis: r.Kreis}
+		State: r.LandName, Kreis: r.Kreis, Poi: poiOf(r.PoiKey)}
 	if r.AGS != "" {
 		p.DistrictCode = &r.AGS
 	}
 	for _, o := range r.Alternatives {
 		p.Alternatives = append(p.Alternatives, ResolvedAlternative{Name: o.Label, Kind: places.ResolvedKind(o.Kind, "", "")})
 	}
-	env.Data = NullablePlace{Place: p}
+	env.Data = p
 	return env
 }

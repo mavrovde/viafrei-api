@@ -363,7 +363,7 @@ func (s *Store) FuelStation(ctx context.Context, id string, families []string, n
 //nolint:misspell // materialized is the SQL keyword
 var osmFuelUnpriced = named("api_osm_fuel_unpriced", `
 with cand as materialized (
-  select p.name, p.brand, p.street, p.house_number, p.postcode, p.place, p.geom, p.source_id,
+  select p.name, p.brand, p.street, p.house_number, p.postcode, p.place, p.geom, p.source_id, p.id, p.operator, `+osmFacts("p")+`,
          st_distance(p.geom, `+atPosition+`) d
   from osm_pois p
   where p.closed_at is null and p.category = 'amenity' and p.category_value = 'fuel'
@@ -375,7 +375,7 @@ with cand as materialized (
     and ((select $7::text) is null or p.name ilike '%' || (select $7::text) || '%' or coalesce(p.brand, '') ilike '%' || (select $7::text) || '%')
   order by p.geom <-> `+atPosition+`
   limit 40)
-select c.name, c.brand, c.street, c.house_number, c.postcode, c.place, st_y(c.geom::geometry), st_x(c.geom::geometry), round(c.d)::int, c.source_id
+select c.name, c.brand, c.street, c.house_number, c.postcode, c.place, st_y(c.geom::geometry), st_x(c.geom::geometry), round(c.d)::int, c.source_id, c.id, c.operator, `+osmFacts("c")+`
 from cand c
 where not exists (select 1 from fuel_stations s where s.deleted_at is null and s.geom is not null and st_dwithin(s.geom, c.geom, 300))
 order by c.d
@@ -385,11 +385,15 @@ limit (select $5::bigint)`, "float8", "float8", "float8", "text[]", "bigint", "t
 // within q's radius (features.FuelStations).
 func (s *Store) OSMFuelNear(ctx context.Context, q energy.FuelQuery, families []string, limit int) ([]energy.OSMFuelStation, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.OSMFuelStation, error) {
-		rows, _ := run(ctx, tx, osmFuelUnpriced, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, limit, nonEmpty(q.Brand), nonEmpty(q.Name))
+		rows, _ := runLast(ctx, tx, osmFuelUnpriced, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, limit, nonEmpty(q.Brand), nonEmpty(q.Name))
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.OSMFuelStation, error) {
-			var v energy.OSMFuelStation
-			err := r.Scan(&v.Name, &v.Brand, &v.Address.Street, &v.Address.HouseNumber, &v.Address.Postcode, &v.Address.City,
-				&v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.Family)
+			var (
+				v     energy.OSMFuelStation
+				facts factsRow
+			)
+			err := r.Scan(append([]any{&v.Name, &v.Brand, &v.Address.Street, &v.Address.HouseNumber, &v.Address.Postcode, &v.Address.City,
+				&v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.Family, &v.Key, &v.Operator}, facts.dest()...)...)
+			v.Facts = facts.facts()
 			return v, err
 		})
 	})

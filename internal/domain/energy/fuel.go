@@ -11,6 +11,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 // The fuel domain (FR-ENERGY): filling stations and their prices.
@@ -341,4 +342,9 @@ type OSMFuelStation struct {
 	Location  geo.Point
 	DistanceM int
 	Family    string
+	// Key is the place's key, Operator who runs it and Facts what it states
+	// of itself.
+	Key      int64
+	Operator *string
+	Facts    placefacts.Facts
 }

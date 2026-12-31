@@ -33,6 +33,7 @@ func cityRows(at time.Time) string {
 		"insert into public.traffic_count_sites (id, source_feed, site_key, location_key, section_key, scope, name, direction, geom, vehicles_stream, first_seen_at, last_seen_at, source_publisher)\n" +
 		"select v.id, 'hh_verkehrszaehlstellen', 'ex-' || v.id, 'ex', 'ex:1', v.scope, v.name, v.dir, st_setsrid(st_makepoint(7.521, 48.389 + v.d), 4326)::geography, 's', " + now + ", " + now + ", 'Test'\n" +
 		"  from (values (990011, 'both', 'Zählstelle Sausneskamp', null, 0.0), (990012, 'one', 'Zählstelle Sausneskamp 1', 'Nord nach Süd', 0.0001), (990013, 'one', 'Zählstelle Sausneskamp 2', 'Süd nach Nord', 0.0002)) v(id, scope, name, dir, d);\n" +
+		"insert into public.feed_catalog (feed_key, provider, display_name, licence_id) values ('hh_verkehrszaehlung', 'test', 'Verkehrszählung Kfz Hamburg', 'hh_verkehrszaehlung') on conflict (feed_key) do nothing;\n" +
 		"insert into public.traffic_count_latest (site_id, measure, interval_start, interval_end, vehicles, result_time, observed_at, source_feed, source_publisher)\n" +
 		"select v.id, v.m, " + count + ", " + count + " + interval '15 minutes', v.n, " + now + ", " + now + ", 'hh_verkehrszaehlung', 'Test'\n" +
 		"  from (values (990011, 'vehicles', 64), (990011, 'heavy', 5), (990012, 'vehicles', 29), (990013, 'vehicles', 35)) v(id, m, n);\n" +

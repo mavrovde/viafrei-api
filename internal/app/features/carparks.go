@@ -75,3 +75,20 @@ func (s *Service) CarParksAlong(ctx context.Context, key access.Record, road str
 	out.Meta = meta
 	return out, nil
 }
+
+// CarParkPage is the page from the entry from up to to of the car parks of
+// CarParksAlong with what each states of itself, and for one without a name the
+// street that says where it is; the unnamed spaces along one street are one
+// entry, on the page of the first of them (roads.CarParkPage), so a page may hold
+// fewer than were asked.
+func (s *Service) CarParkPage(ctx context.Context, list []roads.PlacedCarPark, from, to int) ([]roads.PlacedCarPark, error) {
+	p := roads.PageOfCarParks(list, from, to, s.set.StreetLookups)
+	if len(p.Keys) == 0 {
+		return nil, nil
+	}
+	d, err := s.repos.Parking.CarParkDetails(ctx, p.Keys, p.At, []string{parking.OSMFamily})
+	if err != nil {
+		return nil, err
+	}
+	return p.Detailed(d), nil
+}

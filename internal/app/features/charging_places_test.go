@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -204,6 +206,28 @@ func TestChargingPlacesFoldsReadsAndCredits(t *testing.T) {
 	if a, err = cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5}); err != nil ||
 		a.InRadius == nil || *a.InRadius != 7 || len(a.Items) != 0 || a.Items == nil {
 		t.Errorf("none: %+v %v", a, err)
+	}
+}
+
+// TestAPlaceStatesTheFactsOfItsRecords: a fact its records state alike.
+func TestAPlaceStatesTheFactsOfItsRecords(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001")
+	recs := cpRecords()
+	phone, wheelchair := cpStr("+49 30 5550100"), cpStr("yes")
+	recs[0].Facts, recs[1].Facts = placefacts.Facts{Phone: phone, Wheelchair: wheelchair}, placefacts.Facts{Phone: phone}
+	a, err := cpService(&cpFake{recs: recs}).ChargingPlaces(context.Background(), key("commercial", []access.Scope{"energy"}, "op", "lsr", "st"),
+		features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range a.Items {
+		var stated []placefacts.Facts
+		for _, m := range p.Members {
+			stated = append(stated, m.Record.Facts)
+		}
+		if !reflect.DeepEqual(p.Facts, placefacts.Common(stated)) || p.Members[0].Record.SiteID == "a" && p.Facts.Phone == nil {
+			t.Errorf("%s states %+v of %+v", p.Label, p.Facts, stated)
+		}
 	}
 }
 

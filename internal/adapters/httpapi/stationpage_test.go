@@ -32,7 +32,7 @@ func pageAnswer() features.StationPage {
 		Record: transit.StationRecord{StationNo: "2514", Name: "Hamburg Hbf", DS100: sp("AH"), IFOPT: sp("de:02000:100"), Slug: &slug, Land: &land, At: &geo.Point{Lat: 53.55, Lon: 10.01},
 			Flags: []string{"wifi"}},
 		Sections: secs,
-		Ampel: transit.RailAmpel{Lamp: "yellow", Trips: 3, Reasons: []transit.RailReason{{Kind: "alert", Lamp: "yellow", N: 1}},
+		Ampel: transit.RailAmpel{Lamp: "yellow", Trips: 3, Reasons: []transit.RailReason{{Kind: "alert", Lamp: "yellow", N: 1}, {Kind: "late", Lamp: "yellow", N: 1, Of: 3, Side: "dep"}},
 			Lines: []transit.RailLine{{Line: "RE1", Lamp: "yellow", Trips: 3, Reasons: []transit.RailReason{{Kind: "alert", Lamp: "yellow", N: 1}}}}},
 		StepFree:   []transit.StepFreePlatform{{Tracks: []string{"1"}, Lift: "ok"}},
 		Blocked:    []transit.StepFreePlatform{},
@@ -94,6 +94,12 @@ func TestStationPageAnswer(t *testing.T) {
 	}
 	if ids != "header rail_ampel step_free_now lifts platforms departures service_alerts parking_charging " {
 		t.Errorf("order %s", ids)
+	}
+	// a figure of trains says which it counts; an alert counts neither side
+	for _, want := range []string{`{"kind":"alert","lamp":"yellow","n":1}`, `{"kind":"late","lamp":"yellow","n":1,"of":3,"side":"dep"}`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("no reason %s in %s", want, w.Body)
+		}
 	}
 	h0 := secs[0].(map[string]any)["header"].(map[string]any)
 	l3 := secs[3].(map[string]any)

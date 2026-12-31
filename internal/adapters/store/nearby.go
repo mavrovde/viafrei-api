@@ -83,7 +83,7 @@ with k as materialized (
   order by p.geom <-> `+atPosition+` limit (select $5::int8)),
 shown as materialized (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
-         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id,
+         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id, p.brand, p.operator, `+osmFacts("p")+`,
          p.geom <-> `+atPosition+` knn
   from osm_pois p
   where `+where+`
@@ -104,7 +104,7 @@ t as materialized (
   where `+where+`
     and st_dwithin(p.geom, `+atPosition+`, r.m + 1)
     and round(st_distance(p.geom, `+atPosition+`))::int <= r.m)
-select s.id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_id, r.m, t.n, t.f
+select s.id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_id, r.m, t.n, t.f, s.brand, s.operator, `+osmFacts("s")+`
 from shown s, r, t
 order by s.knn, s.id`, "float8", "float8", "float8", "text[]", "int8")
 }
@@ -199,9 +199,13 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 			// the widest radius, so none counted.
 			f := places.NeedFound{}
 			f.Places, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.NeedPlace, error) {
-				var p places.NeedPlace
-				err := r.Scan(&p.ID, &p.Name, &p.Kind, &p.Street, &p.HouseNumber, &p.Location.Lat, &p.Location.Lon, &p.DistanceM, &p.Family,
-					&f.CountedM, &f.Total, &f.Counted)
+				var (
+					p     places.NeedPlace
+					facts factsRow
+				)
+				err := r.Scan(append([]any{&p.ID, &p.Name, &p.Kind, &p.Street, &p.HouseNumber, &p.Location.Lat, &p.Location.Lon, &p.DistanceM, &p.Family,
+					&f.CountedM, &f.Total, &f.Counted, &p.Brand, &p.Operator}, facts.dest()...)...)
+				p.Facts = facts.facts()
 				return p, err
 			})
 			out[needs[i]] = f

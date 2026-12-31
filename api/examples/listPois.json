@@ -17,6 +17,7 @@
       {
         "id": 1,
         "name": "Pharmacy Pößfül",
+        "nearStreet": null,
         "category": "amenity",
         "kind": "pharmacy",
         "brand": null,
@@ -34,7 +35,23 @@
         "sourceFamily": "osm",
         "whoMayPark": null,
         "forVehicles": null,
-        "ruleStatedBy": null
+        "ruleStatedBy": null,
+        "openingState": "unknown",
+        "openUntil": null,
+        "opensAt": null,
+        "openingHours": null,
+        "fee": null,
+        "maxStay": null,
+        "capacityTotal": null,
+        "capacityDisabled": null,
+        "cuisine": null,
+        "website": null,
+        "phone": null,
+        "wheelchair": null,
+        "payment": null,
+        "maxHeight": null,
+        "moreFacts": null,
+        "factsStatedOn": null
       }
     ],
     "meta": {

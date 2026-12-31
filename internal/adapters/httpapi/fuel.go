@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -137,15 +138,18 @@ type OSMFuelStation struct {
 	Location     Position      `json:"location"`
 	DistanceM    int           `json:"distanceM" doc:"Distance from the asked position in metres, to the nearest 100 m, as the stations' distanceM."`
 	SourceFamily string        `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	Operator     *string       `json:"operator" nullable:"true" doc:"The operator; null when not mapped."`
+	StatedFacts
 }
 
 // osmFuelStations are OpenStreetMap's stations without a price, as the
 // fuel list and the nearby answer state them.
-func osmFuelStations(in []energy.OSMFuelStation) []OSMFuelStation {
+func osmFuelStations(ctx context.Context, in []energy.OSMFuelStation, at time.Time) []OSMFuelStation {
 	out := make([]OSMFuelStation, len(in))
 	for i, o := range in {
 		out[i] = OSMFuelStation{Name: o.Name, Brand: o.Brand, Address: PostalAddress{Street: o.Address.Street, Number: o.Address.HouseNumber,
-			Postcode: o.Address.Postcode, Place: o.Address.City}, Location: position(o.Location), DistanceM: tenthKm(o.DistanceM), SourceFamily: o.Family}
+			Postcode: o.Address.Postcode, Place: o.Address.City}, Location: position(o.Location), DistanceM: tenthKm(o.DistanceM), SourceFamily: o.Family,
+			Operator: o.Operator, StatedFacts: statedFacts(ctx, "osm fuel "+strconv.FormatInt(o.Key, 10), o.Facts, at)}
 	}
 	return out
 }
@@ -226,7 +230,7 @@ func registerFuel(api huma.API, s *server, op huma.Operation) {
 			noteContent(ctx, []any{data, town})
 		}
 		return &FuelOutput{CacheControl: privateNoStore, Body: FuelEnvelope{
-			Data: data, OSMWithoutPrice: osmFuelStations(a.OSMWithoutPrice),
+			Data: data, OSMWithoutPrice: osmFuelStations(ctx, a.OSMWithoutPrice, a.At),
 			Meta: FuelMeta{
 				DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 				Page:     Page{Limit: q.Limit, HasMore: a.HasMore},

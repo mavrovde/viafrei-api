@@ -60,6 +60,7 @@ and in the table below, and the changelog names it.
 | `publishedSeenAt` and `lastReadAt` of a city's entry may differ (2.27.0) | `lastReadAt` is the last successful check of the source, also when it answered that nothing had changed; it stood still then, which made a list that is checked daily look forgotten. `publishedSeenAt` keeps its old value. |
 | `GET /v1/roads/{road}/situations` for a road that does not exist: 200 with an empty list → 404 `not-found` | A road that neither the national location-code list nor any stored message or city roadwork names was answered like a road with nothing on it, so a client could not tell a typing error from a quiet road. A road that exists and has nothing on it still answers 200 with an empty list. A client must handle the 404. |
 | `data` became nullable in `GET /v1/fuel-options/{fuelId}` | An address that a filling station's page had before was answered 404, as if it had never been one. It is now answered with the present address in `meta.page` (`state` `moved`), and `data` is null, because only the address may be given for it. Every id and every present address is answered as before. A client that asks by an old address must read `meta.page.slug`. |
+| `data.carParks[].name` became nullable in `GET /v1/motorways/{road}/car-parks` | Most car parks of OpenStreetMap have no name, and were left out. They are now listed with `name` null and `nearStreet`, the car park's own street or one of the nearest. A client must accept null and say the street, as "near" it. |
 
 ## Deprecation and sunset
 

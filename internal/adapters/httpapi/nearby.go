@@ -65,6 +65,9 @@ type NeedPlace struct {
 	Location     Position `json:"location"`
 	DistanceM    int      `json:"distanceM" doc:"Distance in metres, to 0.1 km as the platform's nearby search states it."`
 	SourceFamily string   `json:"sourceFamily"`
+	Brand        *string  `json:"brand" nullable:"true" doc:"The brand; null when not mapped."`
+	Operator     *string  `json:"operator" nullable:"true" doc:"The operator; null when not mapped."`
+	StatedFacts
 }
 
 // NeedBlock is an everyday need's answer.
@@ -86,7 +89,7 @@ type NearbyData struct {
 	ChargingRegister *NearbyChargingRegister `json:"chargingRegister,omitempty" doc:"Only with charging_group=place, when a Bundesnetzagentur register row is among the charging places: the register's release."`
 	Parking          *[]ParkingListing       `json:"parking,omitempty" doc:"Parking sites, nearest first, three at most."`
 	// OSMParking are OpenStreetMap's car parks, beside the parking sites.
-	OSMParking *[]OSMCarPark `json:"osmParking,omitempty" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) in the radius that are none of the parking sites, whoever may park there (whoMayPark): those a visitor's car may use first, then the others, each part nearest first, same-named ones of one rule as one, three at most (listParkingOptions pages the rest); with parking, when the key may read OpenStreetMap."`
+	OSMParking *[]OSMCarPark `json:"osmParking,omitempty" doc:"OpenStreetMap's car parks (ODbL; no occupancy) in the radius that are none of the parking sites, whoever may park there (whoMayPark), with or without a name: those a visitor's car may use first, then the others, in each part unnamed spaces along a street last, then nearest first, same-named ones of one rule as one, three at most (listParkingOptions pages the rest); with parking, when the key may read OpenStreetMap."`
 	// OSMParkingTotal counts them all.
 	OSMParkingTotal *int              `json:"osmParkingTotal,omitempty" doc:"The car parks OpenStreetMap maps within the radius, before any are taken as one; with osmParking."`
 	Stations        *[]Station        `json:"stations,omitempty" doc:"Stations, nearest first, three at most."`
@@ -225,7 +228,7 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 	if a.Fuel != nil {
 		v := nearbyFuel(cheapest(*a.Fuel, fuelStations(*a.Fuel, q.FuelWindow), "e5"))
 		data.Fuel = &v
-		osm := osmFuelStations(a.Fuel.OSMWithoutPrice)
+		osm := osmFuelStations(ctx, a.Fuel.OSMWithoutPrice, a.Fuel.At)
 		data.OSMFuel = &osm
 	}
 	if a.Charging != nil {
@@ -242,7 +245,7 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 	if a.Parking != nil {
 		v, _ := parkingSites(ctx, *a.Parking)
 		data.Parking = &v
-		if p := parkingAround(ctx, a.Parking.Around, nil, ""); p != nil && p.OSMCarParks != nil {
+		if p := parkingAround(ctx, a.Parking.Around, nil, "", a.Parking.At); p != nil && p.OSMCarParks != nil {
 			data.OSMParking, data.OSMParkingTotal = &p.OSMCarParks, &p.OSMPage.Total
 		}
 	}
@@ -277,7 +280,8 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 		b := NeedBlock{Need: c, RadiusM: p.RadiusM, Widened: p.Widened, Places: []NeedPlace{}, Total: p.Total}
 		for _, v := range p.Places {
 			b.Places = append(b.Places, NeedPlace{Name: v.Name, Kind: v.Kind, Street: v.Street, HouseNumber: v.HouseNumber,
-				Location: position(v.Location), DistanceM: tenthKm(v.DistanceM), SourceFamily: v.Family})
+				Location: position(v.Location), DistanceM: tenthKm(v.DistanceM), SourceFamily: v.Family,
+				Brand: v.Brand, Operator: v.Operator, StatedFacts: statedFacts(ctx, v.ID, v.Facts, a.Meta.At)})
 		}
 		needs = append(needs, b)
 	}

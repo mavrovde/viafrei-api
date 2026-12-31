@@ -40,6 +40,19 @@ var register = []access.Terms{
 var errStore = errors.New("store down")
 
 type fake struct {
+	streets    []*string
+	streetsErr error
+	gotStreets []geo.Point
+	// cutParks is whether the sites are cut to the limit asked, as the store does.
+	cutParks bool
+	// world are the car parks a radius holds, in the read's order, of which each
+	// read answers as many as it asks (fetches); the failFetch-th fails. streetAt is
+	// the street at a point.
+	world     []parking.OSMCarPark
+	fetches   []int
+	failFetch int
+	streetAt  func(geo.Point) *string
+	gotKeys   []int64
 	// mu guards the recordings: an answer's parts read on goroutines of their own (the station page's, LCP 3)
 	mu                                   sync.Mutex
 	agsGemeinde                          places.AgsGemeinde
@@ -285,7 +298,11 @@ func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []str
 	}
 	f.gotListed, f.gotOccupancy, f.gotNow, f.gotWithheld = listed, occ, at, q.Withheld
 	f.gotNear = append(f.gotNear, listed)
-	return askedOf(f.parks, q, listed), false, f.next, f.pkErr
+	parks := askedOf(f.parks, q, listed)
+	if f.cutParks && len(parks) > q.Limit {
+		return parks[:q.Limit], true, f.next, f.pkErr
+	}
+	return parks, false, f.next, f.pkErr
 }
 
 // askedOf are sites without those of a withheld family the read is not asked
@@ -343,8 +360,33 @@ func (f *fake) ParkingForecast(_ context.Context, ids []string, dayType string, 
 	return f.forecast, f.forecastErr
 }
 
+func (f *fake) NearStreets(_ context.Context, at []geo.Point, _ []string) ([]*string, error) {
+	f.gotStreets = at
+	if f.streetAt != nil {
+		out := make([]*string, len(at))
+		for i, p := range at {
+			out[i] = f.streetAt(p)
+		}
+		return out, nil
+	}
+	return f.streets, f.streetsErr
+}
+
+func (f *fake) CarParkDetails(ctx context.Context, keys []int64, at []geo.Point, _ []string) (parking.Details, error) {
+	f.gotKeys = keys
+	streets, err := f.NearStreets(ctx, at, nil)
+	return parking.Details{Streets: streets}, err
+}
+
 func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.AroundRead, error) {
 	f.gotAround = &q
+	if f.world != nil {
+		f.fetches = append(f.fetches, q.CarParkFetch)
+		if len(f.fetches) == f.failFetch {
+			return parking.AroundRead{}, errStore
+		}
+		return parking.AroundRead{CarParks: f.world[:min(q.CarParkFetch, len(f.world))]}, nil
+	}
 	return f.around, f.aroundErr
 }
 
@@ -378,7 +420,7 @@ func (f *fake) Places(_ context.Context, q places.Query, fams, stops, roads []st
 
 func service(f *fake, isTimeout func(error) bool) *features.Service {
 	return features.New(features.Repositories{Register: f, Charging: f, Parking: f, Places: f},
-		features.Settings{Language: "en", PartDeadline: 50 * time.Millisecond, IsTimeout: isTimeout},
+		features.Settings{Language: "en", PartDeadline: 50 * time.Millisecond, IsTimeout: isTimeout, StreetLookups: 60},
 		func() time.Time { return now })
 }
 

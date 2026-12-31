@@ -56,6 +56,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		Length:          translationLength(cfg),
 		StreetNearM:     float64(cfg.Translation.StreetNearM),
 		StreetReads:     cfg.Translation.StreetReads,
+		StreetLookups:   cfg.Parking.StreetLookups,
 		Early: features.EarlySettings{Languages: cfg.Translation.EarlyLanguages, Every: cfg.Translation.EarlyEvery, Window: cfg.Translation.EarlyWindow,
 			Messages: cfg.Translation.EarlyMessages, Memory: cfg.Translation.EarlyLanguageMemory},
 		PartDeadline:         cfg.Compose.PartDeadline,

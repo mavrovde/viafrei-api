@@ -5,3 +5,4 @@ GET /v1/stations/{stationId}/page the response property `data/sections/items/hea
 GET /v1/stations/{stationId}/page the response property `data/sections/items/header/stationNo` became nullable for the status `200`
 GET /v1/road-context removed the enum constraint from the `data/kinds/items/kind` response property for the response status `200`
 GET /v1/fuel-options/{fuelId} the response property `data` became nullable for the status `200`
+GET /v1/motorways/{road}/car-parks the response property `data/carParks/items/name` became nullable for the status `200`

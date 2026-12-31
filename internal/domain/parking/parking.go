@@ -194,6 +194,8 @@ type Query struct {
 	// spaces; zero keeps every site.
 	FreeMin int
 	Limit   int
+	// From is how many sites of the list come before the page.
+	From int
 	// CarParks asks for OpenStreetMap's car parks beside the list (OSMQuery
 	// says which questions list them).
 	CarParks bool

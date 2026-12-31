@@ -34,7 +34,7 @@ func legacyNeed(need string, kinds []string) string {
 	return `with shown as (
   select p.poi_id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
          st_y(p.location) lat, st_x(p.location) lon,
-         round(st_distance(p.location::geography, ` + at + `))::int dm, p.source_ref,
+         round(st_distance(p.location::geography, ` + at + `))::int dm, p.source_ref, p.brand, p.operator_name,
          p.location::geography <-> ` + at + ` knn
   from contract.poi p
   where ` + cond + `
@@ -50,8 +50,11 @@ t as (
   select count(*)::int n, coalesce(array_agg(distinct p.source_ref order by p.source_ref), '{}')::text[] f
   from contract.poi p, r
   where ` + cond + ` and round(st_distance(p.location::geography, ` + at + `))::int <= r.m)
-select s.poi_id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_ref, r.m, t.n, t.f
-from shown s, r, t
+select s.poi_id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_ref, r.m, t.n, t.f,
+       s.brand, s.operator_name,
+       -- the facts the view never had, of the same record's row
+       ` + osmFacts("u") + `
+from shown s left join public.osm_pois u on ` + poiRef("u") + ` = s.poi_id and u.closed_at is null, r, t
 order by s.knn, s.poi_id`
 }
 

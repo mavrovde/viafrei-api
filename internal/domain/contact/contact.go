@@ -19,6 +19,7 @@ var (
 	// 15, 16 or 17 and seven digits more. No dot parts the 1 from the digit
 	// after it, so a date ("01.7.2026") is none.
 	mobiles = regexp.MustCompile(`(?:^|\D)(?:(?:\+|00)?[\s(]*49[\s()/.\-]*(?:0[\s()/.\-]*)?|0[\s()/.\-]*)1[\s\-]?[567](?:[\s()/.\-]*\d){7}`)
+	web     = regexp.MustCompile(`^https?://\S+$`)
 	email   = regexp.MustCompile(`(?i)[^\s@]+(?:@|\s*[(\[]at[)\]]\s*)[^\s@]+\.[a-z]{2,}`)
 )
 
@@ -86,4 +87,14 @@ func Text(text *string) *string {
 		return nil
 	}
 	return text
+}
+
+// Web is a published web address as written; nil when there is none, when it is
+// anything else than a page's (mailto:, tel:, a bare name), or when it holds a
+// mobile number or an e-mail address.
+func Web(address *string) *string {
+	if address == nil || !web.MatchString(*address) {
+		return nil
+	}
+	return Text(address)
 }

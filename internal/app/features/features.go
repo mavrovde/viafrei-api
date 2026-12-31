@@ -100,6 +100,12 @@ type Parking interface {
 	// CarParksAlong reads the junctions of road and, at each, OpenStreetMap's
 	// car parks of the families given (roads.CarParksAlong).
 	CarParksAlong(ctx context.Context, road string, families []string) (roads.CarParksAlong, error)
+	// NearStreets returns the street nearest each point, within
+	// parking.NearStreetM, by the addresses of the families; nil for none.
+	NearStreets(ctx context.Context, at []geo.Point, families []string) ([]*string, error)
+	// CarParkDetails returns what OpenStreetMap's car parks with the keys state
+	// of themselves, and the street nearest each point as NearStreets.
+	CarParkDetails(ctx context.Context, keys []int64, at []geo.Point, families []string) (parking.Details, error)
 }
 
 // Places is the port to the places store.
@@ -263,7 +269,10 @@ type Settings struct {
 	// still name it (translation.street_near_m); StreetReads how many
 	// messages of one answer get a street read (translation.street_reads).
 	StreetNearM float64
-	StreetReads int
+	// StreetLookups is how many streets one list of car parks looks up
+	// (parking.street_lookups).
+	StreetLookups int
+	StreetReads   int
 	// FurtherTextsOff leaves the further texts of an answer in German
 	// (translation.further_texts).
 	FurtherTextsOff bool
@@ -809,6 +818,19 @@ func (s *Service) coverageOfKind(ctx context.Context, q parking.Query, permitted
 	return ungated(parkingFamiliesOf(sites), gated), err
 }
 
+// parkingLots are the sites of a read that may be listed, and each lot of them
+// once, as the list answers it (parking.FoldSites); with the families whose terms
+// have no note (withholdUnnoted).
+func (s *Service) parkingLots(ctx context.Context, read []parking.Site, gated map[string]bool, pending []string, now time.Time) (sites, lots []parking.Site, unnoted []string, err error) {
+	if sites, err = s.insideRegisterLand(ctx, read); err != nil {
+		return nil, nil, nil, err
+	}
+	if sites, unnoted, err = s.withholdUnnoted(ctx, sites, gated, pending); err != nil {
+		return nil, nil, nil, err
+	}
+	return sites, parking.FoldSites(withholdPending(slices.Clone(sites), pending), now), unnoted, nil
+}
+
 // insideRegisterLand keeps a regional register's sites where they belong,
 // inside its own Land, as the platform's parking search does
 // (parking.OutsideRegisterLand): only the sites of a register that has a
@@ -862,7 +884,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// Twins are folded within the rows read, so twice the limit is read and
 	// the folded list cut to it (parking.FoldSites).
 	fq := q
-	fq.Limit = q.Limit * parking.TwinFetch
+	fq.Limit, fq.From = (q.From+q.Limit)*parking.TwinFetch, 0
 	fq.Withheld = pending
 	apart := q.ShareAlikeApart && q.Road == ""
 	if apart {
@@ -882,27 +904,33 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// filter keeps no such site and the next report reads none of them
 	// (parking.Query.Withheld), so the page, its cut and its clock are the
 	// same whatever the withheld report says.
-	read, err := s.parkingList(ctx, q, fq, permitted, listed, now)
-	sites, more, next := read.Sites, read.More, read.Next
-	// whole are the families of every site of the kind asked in the circle,
-	// when the list read them all.
-	var whole []string
-	if fq.Circle() && fq.Limit > 0 && !more {
-		whole = parkingFamiliesOf(sites)
-	}
-	if err == nil {
-		sites, err = s.insideRegisterLand(ctx, sites)
-	}
-	if err != nil {
-		return Answer[parking.Site]{}, err
-	}
 	gated := map[string]bool{}
 	for _, t := range reg {
 		gated[t.Family] = t.AcceptanceRequired
 	}
-	sites, unnoted, err := s.withholdUnnoted(ctx, sites, gated, pending)
+	read, err := s.parkingList(ctx, q, fq, permitted, listed, now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
+	}
+	sites, folded, unnoted, err := s.parkingLots(ctx, read.Sites, gated, pending, now)
+	// Rows that are twins, or lie outside their register's Land, may leave the
+	// page short though the store has more: a page is short only where the list
+	// ends, for the next one begins where this one was to end.
+	for ask := fq; err == nil && q.Limit > 0 && read.More && len(folded) < q.From+q.Limit && len(read.Sites) >= ask.Limit; {
+		ask.Limit *= 2
+		if read.Sites, read.More, read.Next, err = s.repos.Parking.ParkingNear(ctx, ask, permitted, listed, now); err == nil {
+			sites, folded, unnoted, err = s.parkingLots(ctx, read.Sites, gated, pending, now)
+		}
+	}
+	if err != nil {
+		return Answer[parking.Site]{}, err
+	}
+	more, next := read.More, read.Next
+	// whole are the families of every site of the kind asked in the circle,
+	// when the list read them all.
+	var whole []string
+	if fq.Circle() && fq.Limit > 0 && !more {
+		whole = parkingFamiliesOf(read.Sites)
 	}
 	offered, err := s.parkingOffered(ctx, q, fq, sites, listed, pending, now)
 	if err != nil {
@@ -910,10 +938,12 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	}
 	var contributed, occupancy []string
 	// A query without a limit (0) is cut by its store alone.
-	sites = parking.FoldSites(withholdPending(sites, pending), now)
-	if q.Limit > 0 && len(sites) > q.Limit {
-		sites, more = sites[:q.Limit], true
+	sites = folded
+	if to := q.From + q.Limit; q.Limit > 0 && len(sites) > to {
+		sites, more = sites[:to], true
 	}
+	before := sites[:min(q.From, len(sites))]
+	sites = sites[len(before):]
 	for i, site := range sites {
 		contributed = append(append(contributed, site.Family), site.Also...)
 		sites[i].Unranged = q.Road != "" || gated[site.Family]
@@ -966,7 +996,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 			charging, partial = fams, partial || chargingPartial
 		}
 	}
-	around, aroundFams, err := s.parkingAround(ctx, reg, gate, permitted, charging, q, sites, shared, now)
+	around, aroundFams, err := s.parkingAround(ctx, reg, gate, permitted, charging, q, sites, append(slices.Clone(before), shared...), now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
@@ -1158,11 +1188,57 @@ func (s *Service) parkingScope(ctx context.Context, q parking.Query, permitted, 
 // parkingKinds are the kinds the sources state that a parking question names.
 var parkingKinds = []string{roads.ContextMotorhome, roads.ContextBikeParking}
 
+// osmCarParks is the page of limit from offset on of OpenStreetMap's car parks
+// that are none of the known sites, of the rows read for aq. Many rows may be few
+// entries (the spaces along one street), so where they leave the page short and
+// the radius holds more, more are read until it is full or all are read.
+func (s *Service) osmCarParks(ctx context.Context, aq parking.AroundQuery, read []parking.OSMCarPark, known []parking.Site, offset, limit int) ([]parking.OSMCarPark, parking.OSMPage, error) {
+	aq = parking.AroundQuery{At: aq.At, Now: aq.Now, CarParks: true, CarParkRadiusM: aq.CarParkRadiusM, Pattern: aq.Pattern, OSMFamilies: aq.OSMFamilies}
+	streets := map[geo.Point]*string{}
+	look := func(at []geo.Point) ([]*string, error) {
+		missing := slices.DeleteFunc(slices.Clone(at), func(p geo.Point) bool { _, held := streets[p]; return held })
+		if len(missing) > 0 {
+			near, err := s.repos.Parking.NearStreets(ctx, missing, aq.OSMFamilies)
+			if err != nil {
+				return nil, err
+			}
+			for i, p := range missing {
+				streets[p] = near[i]
+			}
+		}
+		out := make([]*string, len(at))
+		for i, p := range at {
+			out[i] = streets[p]
+		}
+		return out, nil
+	}
+	for {
+		folded, err := parking.OfStreets(parking.FoldOSM(read, known), offset, limit, s.set.StreetLookups, look)
+		if err != nil {
+			return nil, parking.OSMPage{}, err
+		}
+		if aq.CarParkFetch = parking.ReadOn(folded, read, offset+limit); aq.CarParkFetch == 0 {
+			page, of := parking.PageOSM(folded, read, offset, limit)
+			return page, of, nil
+		}
+		more, err := s.repos.Parking.ParkingAround(ctx, aq)
+		if err != nil {
+			return nil, parking.OSMPage{}, err
+		}
+		if len(more.CarParks) <= len(read) {
+			// Fewer than the count said: they changed since.
+			page, of := parking.PageOSM(folded, read, offset, limit)
+			return page, of, nil
+		}
+		read = more.CarParks
+	}
+}
+
 // parkingAround reads and composes what q asks beside the listed sites:
 // the amenities near each (none its publisher states), OpenStreetMap's car
 // parks that are no listed site, and the road context near the place; with
 // the families of the rows it names, each checked against the gate.
-func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate access.Gate, permitted, charging []string, q parking.Query, sites, shared []parking.Site, now time.Time) (*parking.Around, []string, error) {
+func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate access.Gate, permitted, charging []string, q parking.Query, sites, known []parking.Site, now time.Time) (*parking.Around, []string, error) {
 	pattern, carParks := parking.OSMQuery(q)
 	carParks = carParks && q.CarParks
 	nearby := q.Around && len(sites) > 0
@@ -1221,9 +1297,12 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 	}
 	if out.OSMAsked {
 		// A car park OpenStreetMap maps where a listed site lies, of the
-		// list or of a share-alike block, is that site.
-		folded := parking.FoldOSM(read.CarParks, append(slices.Clone(sites), shared...))
-		out.OSMCarParks, out.OSMPage = parking.PageOSM(folded, read.CarParks, q.CarParksFrom, q.Limit)
+		// list or of what else is known (the pages before it, a share-alike
+		// block), is that site.
+		known = append(slices.Clone(sites), known...)
+		if out.OSMCarParks, out.OSMPage, err = s.osmCarParks(ctx, aq, read.CarParks, known, q.CarParksFrom, q.Limit); err != nil {
+			return nil, nil, err
+		}
 		if len(out.OSMCarParks) > 0 {
 			fams = append(fams, parking.OSMFamily)
 		}

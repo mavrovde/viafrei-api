@@ -15,6 +15,9 @@ type Pois interface {
 	// Poi returns the open place of interest of the families whose key is
 	// key, with its town, or places.ErrNotFound.
 	Poi(ctx context.Context, key int64, families []string) (places.PoiPick, error)
+	// PoisByKey returns the open places of interest of the families with the
+	// keys, by key; one that is none of theirs is left out.
+	PoisByKey(ctx context.Context, keys []int64, families []string) (map[int64]places.Poi, error)
 }
 
 // PoiAnswer is one page of a places-of-interest search.

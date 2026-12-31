@@ -647,6 +647,9 @@ func behaviours() map[string]behaviour {
 		"pages.unsure_retry": {"7m", func(t *testing.T, c *config.Config) string {
 			return unsureRetry(t, c)
 		}},
+		"parking.street_lookups": {"7", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).StreetLookups)
+		}},
 		"parking.motorway_per_junction": {"3", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
 		"parking.coverage_scan": {"50", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).CoverageScan)

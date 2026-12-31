@@ -109,7 +109,7 @@ func poiOptionLabels(hits []PoiHit, lang string) []string {
 }
 
 func poiAnswer(h PoiHit, label string) Resolution {
-	return Resolution{Kind: ResolvedPoint, Lat: h.Lat, Lon: h.Lon, Label: label, SourceIDs: []string{"osm"}, Via: "poi", names: poiNaming(h)}
+	return Resolution{Kind: ResolvedPoint, Lat: h.Lat, Lon: h.Lon, Label: label, SourceIDs: []string{"osm"}, Via: "poi", PoiKey: h.Key(), names: poiNaming(h)}
 }
 
 // poiInTownLabel is a POI's label, its town named when it carries none.
@@ -138,7 +138,7 @@ func judgePois(hits []PoiHit, townName *string, lang string) *Resolution {
 		if i < len(labels) && labels[i] != "" {
 			label = labels[i]
 		}
-		r.Options = append(r.Options, Option{Label: label, Kind: "poi", Lat: h.Lat, Lon: h.Lon, SourceID: "osm", names: poiNaming(h)})
+		r.Options = append(r.Options, Option{Label: label, Kind: "poi", Lat: h.Lat, Lon: h.Lon, SourceID: "osm", PoiKey: h.Key(), names: poiNaming(h)})
 	}
 	return r
 }

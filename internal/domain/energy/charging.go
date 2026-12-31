@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 // Other is the value of every open enumeration for a stored code the service
@@ -202,6 +203,9 @@ type Site struct {
 	// Bay is the tally of the on-street EV bays beside it whose sensors
 	// report; nil when none is near or none was read.
 	Bay *Bay
+	// Facts are what the site's publisher states of it as a whole: hours, the
+	// operator's telephone line, access for wheelchairs, means of payment.
+	Facts placefacts.Facts
 	// SourceVersion is the publication the site was last read from, as its
 	// source states it: a time or a date; nil when it states none.
 	SourceVersion *string

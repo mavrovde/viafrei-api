@@ -47,21 +47,6 @@ func heldRows[T any](ctx context.Context, s *Store, ask placeAsk, family func(T)
 	return heldOf(ctx, s, askHeld(ctx, s, ask, family), read)
 }
 
-func heldOf[T any](ctx context.Context, s *Store, h *heldAsk[T], read func() ([]T, error)) ([]T, error) {
-	defer h.end()
-	if err := h.wait(ctx, s); err != nil {
-		return nil, err
-	}
-	if h.toRead() {
-		rows, err := h.read(read)
-		if err != nil {
-			return nil, err
-		}
-		h.take(rows)
-	}
-	return h.got(), nil
-}
-
 // asker asks s and counts how often its read ran; the answer is always "a".
 func asker(t *testing.T, s *Store) (func(ctx context.Context, ask placeAsk) []string, *int) {
 	reads := new(int)

@@ -538,8 +538,9 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 	// vehicle, a person or a contact.
 	t.Run("K5 B6 B7 only the listed fields leave and no parameter names a vehicle or a person", func(t *testing.T) {
 		req.Covers(t, "FR-PARK-003")
-		site := []string{"address", "addressText", "alsoSourceFamilies", "amenities", "capacityDisabled", "capacityTotal", "capacityTruck", "distanceM", "factsReadAt", "factsUpdatedAt", "fee",
-			"id", "kind", "location", "maxStay", "name", "nearbyAmenities", "note", "occupancy", "openUntil", "openingHours", "openingState", "opensAt", "operator", "road", "sourceFamily", "termsRequired"}
+		site := []string{"address", "addressText", "alsoSourceFamilies", "amenities", "capacityDisabled", "capacityTotal", "capacityTruck", "distanceM", "factsReadAt", "factsStatedOn", "factsUpdatedAt", "fee",
+			"id", "kind", "location", "maxHeight", "maxStay", "moreFacts", "name", "nearbyAmenities", "note", "occupancy", "openUntil", "openingHours", "openingState", "opensAt", "operator", "payment", "phone", "road", "sourceFamily", "termsRequired",
+			"website", "wheelchair"}
 		// sourceFamily names the report's source, as the site's does its own:
 		// the credit, no datum of the report
 		reading := []string{"free", "observedAt", "percent", "sourceFamily", "state", "total"}
@@ -559,7 +560,8 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 				// what a publisher states of its site is not given of the SID's own
 				if strings.HasPrefix(string(item["id"]), `"sid:`) {
 					own++
-					for _, f := range []string{"address", "addressText", "capacityDisabled", "capacityTotal", "factsReadAt", "factsUpdatedAt", "fee", "maxStay", "note", "openUntil", "openingHours", "opensAt"} {
+					for _, f := range []string{"address", "addressText", "capacityDisabled", "capacityTotal", "factsReadAt", "factsStatedOn", "factsUpdatedAt", "fee", "maxHeight", "maxStay",
+						"moreFacts", "note", "openUntil", "openingHours", "opensAt", "payment", "phone", "website", "wheelchair"} {
 						if string(item[f]) != "null" {
 							t.Errorf("%s: %s states %s %s", target, item["id"], f, item[f])
 						}
@@ -581,7 +583,7 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 			t.Error("no site of the SID's own was listed")
 		}
 		for target, want := range map[string][]string{
-			near: {"accept_terms", "at", "facilities", "free_min", "include", "kind", "lang", "limit", "osm_cursor", "radius_m", "share_alike"},
+			near: {"accept_terms", "at", "cursor", "facilities", "free_min", "include", "kind", "lang", "limit", "osm_cursor", "radius_m", "share_alike"},
 			road: {"accept_terms", "facilities", "free_min", "kind", "lang", "limit"},
 		} {
 			if got := queryParameters(t, target); !slices.Equal(got, want) {

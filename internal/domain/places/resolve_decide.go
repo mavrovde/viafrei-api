@@ -25,7 +25,9 @@ type Option struct {
 	SourceID string
 	AGS      string
 	ExtentKm *float64
-	names    rowNaming
+	// PoiKey is the key of the place of interest it is; 0 for any other place.
+	PoiKey int64
+	names  rowNaming
 }
 
 // Resolution is what a place text resolves to: a point with its label, the
@@ -43,9 +45,11 @@ type Resolution struct {
 	ExtentKm     *float64
 	AreaCode     string
 	AGS          string
-	Options      []Option
-	Reason       string
-	Query        string
+	// PoiKey is the key of the place of interest a point is; 0 for any other.
+	PoiKey  int64
+	Options []Option
+	Reason  string
+	Query   string
 	// Suggestions are, for a text that names nothing here, the places of the
 	// names nearest it: never the answer.
 	Suggestions []Option

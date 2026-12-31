@@ -20,11 +20,16 @@ type poiFake struct {
 	pick    places.PoiPick
 	gotKey  int64
 	gotFams []string
+	byKey   map[int64]places.Poi
 }
 
 func (f *poiFake) Poi(_ context.Context, key int64, families []string) (places.PoiPick, error) {
 	f.gotKey, f.gotFams = key, families
 	return f.pick, f.err
+}
+
+func (f *poiFake) PoisByKey(context.Context, []int64, []string) (map[int64]places.Poi, error) {
+	return f.byKey, f.err
 }
 
 func (f *poiFake) Pois(context.Context, places.PoiQuery, []string) ([]places.Poi, error) {

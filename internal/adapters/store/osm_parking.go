@@ -27,15 +27,16 @@ var osmParkingNamed = `o.name ~* ` + sqlText(parking.OSMNameStems())
 // access tag states, the unread ones apart, all keep it out, or its name says
 // so (parking.RuleOf).
 var osmParkingClosed = func() string {
-	stated := func(closed bool) string {
+	values := func(closed bool) string {
 		var values []string
 		for _, v := range slices.Sorted(maps.Keys(parking.OSMAccessValues)) {
 			if parking.OSMAccessValues[v].Closed == closed {
 				values = append(values, sqlText(v))
 			}
 		}
-		return osmAccessWords + ` && array[` + strings.Join(values, ", ") + `]::text[]`
+		return `array[` + strings.Join(values, ", ") + `]::text[]`
 	}
+	stated := func(closed bool) string { return osmAccessWords + ` && ` + values(closed) }
 	named := func(keep func(parking.OSMNameRule) bool) string {
 		var words []string
 		for _, r := range parking.OSMNameRules {
@@ -50,9 +51,12 @@ var osmParkingClosed = func() string {
 	visitors := named(func(r parking.OSMNameRule) bool { return r.Who != "" && r.Opens() })
 	vehicle := named(func(r parking.OSMNameRule) bool { return r.Vehicle != "" && !r.Opens() })
 	car := named(func(r parking.OSMNameRule) bool { return r.Vehicle != "" && r.Opens() })
-	return `coalesce((` + stated(true) + ` and not ` + stated(false) + `)
+	// Most car parks have no name and one value or none, which needs no reading.
+	return `case when o.name is null and (o.access is null or o.access = any(` + values(false) + `)) then false
+    when o.name is null and o.access = any(` + values(true) + `) then true
+    else coalesce((` + stated(true) + ` and not ` + stated(false) + `)
     or case when ` + osmParkingNamed + ` then ((o.name ~* ` + group + ` or (not (` + stated(true) + ` or ` + stated(false) + `) and o.name ~* ` + private + `)) and o.name !~* ` + visitors + `)
-    or (o.name ~* ` + vehicle + ` and o.name !~* ` + car + `) end, false)`
+    or (o.name ~* ` + vehicle + ` and o.name !~* ` + car + `) end, false) end`
 }()
 
 // osmParkingNames are the numbers of the parking.OSMNameRules the name of o

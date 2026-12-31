@@ -145,7 +145,7 @@
       "addresses": [
         {
           "land": null,
-          "dataAsOf": "2026-02-26T00:00:00Z",
+          "dataAsOf": "2026-03-01T00:00:00Z",
           "sourceFamily": "osm"
         }
       ]

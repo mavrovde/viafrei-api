@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 func s(v string) *string { return &v }
@@ -116,5 +118,41 @@ func TestWhatIsMappedAtAnAddress(t *testing.T) {
 	}
 	if textOf(nil) != "" {
 		t.Error("textOf(nil)")
+	}
+}
+
+// What the rows folded into one name state: one rule where all its car parks
+// have the same, else that they differ; the facts of the place before those of
+// its car park, and none that two rows contradict.
+func TestAnObjectTellsWhatItsRowsState(t *testing.T) {
+	a := door("w1", "Ring", "1", nil, nil, 50, 9)
+	row := func(key int64) AddressCandidate {
+		return AddressCandidate{ID: "x", Name: "Markt", Kind: "k", Key: key, Street: s("Ring"), HouseNumber: s("1")}
+	}
+	customers, private := &parking.Rule{Who: []string{parking.WhoCustomers}}, &parking.Rule{Who: []string{parking.WhoPrivate}, Closed: true}
+	open, shut := placefacts.Facts{Phone: s("+49 30 5550100")}, placefacts.Facts{Phone: s("+49 30 5550101")}
+	stated := map[int64]parking.OfPlace{1: {Facts: open}, 2: {Facts: shut, Rule: customers}, 3: {Rule: customers}, 4: {Rule: private}, 5: {Facts: shut}}
+	for name, c := range map[string]struct {
+		keys    []int64
+		rule    *parking.Rule
+		several bool
+		phone   *string
+	}{
+		"a shop":                     {[]int64{1}, nil, false, open.Phone},
+		"a shop and its car park":    {[]int64{2, 1}, customers, false, open.Phone},
+		"a car park":                 {[]int64{2, 3}, customers, false, shut.Phone},
+		"car parks of several rules": {[]int64{2, 4, 3}, nil, true, shut.Phone},
+		"two shops":                  {[]int64{1, 5}, nil, false, nil},
+		"nothing read":               {[]int64{9}, nil, false, nil},
+	} {
+		var rows []AddressCandidate
+		for _, k := range c.keys {
+			rows = append(rows, row(k))
+		}
+		o := ObjectsAt(a, rows)[0]
+		o.Tell(stated)
+		if !slices.Equal(o.Keys, c.keys) || o.Rule != c.rule || o.HasSeveralRules != c.several || o.Facts.Phone != c.phone {
+			t.Errorf("%s: %+v", name, o)
+		}
 	}
 }

@@ -14,7 +14,8 @@ import (
 // member, and a block not read is null.
 func TestParkingAround(t *testing.T) {
 	req.Covers(t, "FR-PARK-002")
-	if parkingAround(t.Context(), nil, nil, "") != nil || siteNearby(nil, 0) != nil || siteNearby(&parking.Around{}, 0) != nil {
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	if parkingAround(t.Context(), nil, nil, "", now) != nil || siteNearby(nil, 0) != nil || siteNearby(&parking.Around{}, 0) != nil {
 		t.Fatal("nothing asked is null")
 	}
 	d := "2026-10-27"
@@ -30,10 +31,11 @@ func TestParkingAround(t *testing.T) {
 		Context: []parking.ContextRow{{Kind: "coach_parking", Family: "hh", ID: "x", Name: &n, Facts: map[string]any{"coaches": 3.0}, At: geo.Point{Lat: 5, Lon: 6},
 			DistanceM: 99.4, LastSeenAt: seen, ReadAt: seen.Add(time.Hour), KindName: &name, KindLanguage: &n, ProviderUpdatedAt: &seen, Total: 4, Variants: map[string]int{"parking": 4}, PartsIn: 1}},
 	}
-	got := parkingAround(t.Context(), a, nil, "")
+	got := parkingAround(t.Context(), a, nil, "", now)
 	want := &ParkingAround{
 		OSMCarParks: []OSMCarPark{{ID: "way/1", Name: &name, Location: Position{Lat: 3, Lon: 4}, DistanceM: 13,
-			CarParkRule: CarParkRule{WhoMayPark: []string{"customers"}, RuleStatedBy: []string{"access"}}}},
+			CarParkRule: CarParkRule{WhoMayPark: []string{"customers"}, RuleStatedBy: []string{"access"}},
+			StatedFacts: StatedFacts{StatedHours: StatedHours{OpeningState: "unknown"}}}},
 		OSMPage:     &OSMCarParksPage{CursorPage: CursorPage{Page: Page{Limit: 1, HasMore: true}, NextCursor: &next}, Total: 9},
 		OSMDataAsOf: &d,
 		RoadContext: []ParkingContextItem{{Kind: "coach_parking", SourceFamily: "hh", ID: "x", Name: &n, Facts: map[string]any{"coaches": 3.0},
@@ -48,7 +50,7 @@ func TestParkingAround(t *testing.T) {
 	if got := siteNearby(a, 1); got == nil || len(got) != 0 {
 		t.Errorf("a site with none: %+v", got)
 	}
-	if got := parkingAround(t.Context(), &parking.Around{}, nil, ""); got.OSMCarParks != nil || got.RoadContext != nil || got.OSMDataAsOf != nil {
+	if got := parkingAround(t.Context(), &parking.Around{}, nil, "", now); got.OSMCarParks != nil || got.RoadContext != nil || got.OSMDataAsOf != nil {
 		t.Errorf("not read: %+v", got)
 	}
 }

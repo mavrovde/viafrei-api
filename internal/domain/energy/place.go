@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
@@ -202,6 +203,9 @@ type PlaceRecord struct {
 	// Slug is the page slug of the record's place; nil when none is
 	// assigned.
 	Slug *string
+	// Facts are what the site states of itself, as the near read reads them;
+	// none for the corridor's.
+	Facts placefacts.Facts
 	// AlsoFeeds are the master sources whose copy of one of its points a
 	// better-ranked source's hid (the corridor read's stand-ins); none for
 	// the near read.
@@ -553,6 +557,8 @@ type Elsewhere struct{ LocatedNear *string }
 type Place struct {
 	Members []Judged
 	Label   string
+	// Facts are what the place's records state alike of the site as a whole.
+	Facts placefacts.Facts
 	// Elsewhere is set when the lead record's address is not where it lies.
 	Elsewhere *Elsewhere
 }
@@ -742,9 +748,12 @@ func (l Lines) Places(elsewhere map[string]Elsewhere, limit int) []Place {
 	out := make([]Place, len(groups))
 	for i, g := range groups {
 		p := Place{Label: labelOf(g.members[0])}
+		var stated []placefacts.Facts
 		for _, m := range g.members {
 			p.Members = append(p.Members, l.Listed[m])
+			stated = append(stated, l.Listed[m].Record.Facts)
 		}
+		p.Facts = placefacts.Common(stated)
 		if e, ok := elsewhere[p.Members[0].Record.Key()]; ok {
 			p.Elsewhere = &e
 		}

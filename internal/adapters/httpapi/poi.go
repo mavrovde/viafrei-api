@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -62,7 +63,8 @@ func (p *PoiInput) Resolve(huma.Context) []error {
 // Poi is a place of interest of an answer.
 type Poi struct {
 	ID           int64    `json:"id" minimum:"1" doc:"The place of interest's stable id, the key a client links it by (poi:<id>), as the platform's place search keys it."`
-	Name         *string  `json:"name" nullable:"true" doc:"The name; null when not mapped."`
+	Name         *string  `json:"name" nullable:"true" doc:"The name; null for a car park without one: nearStreet then says where it is."`
+	NearStreet   *string  `json:"nearStreet" nullable:"true" doc:"For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known."`
 	Category     string   `json:"category" doc:"The OpenStreetMap family."`
 	Kind         *string  `json:"kind" nullable:"true" doc:"The value in the family (pharmacy, hotel); null when not mapped."`
 	Brand        *string  `json:"brand" nullable:"true" doc:"The brand; null when not mapped."`
@@ -77,13 +79,15 @@ type Poi struct {
 	SourceFamily string   `json:"sourceFamily"`
 	// The rule of a car park; null for a place of any other kind.
 	CarParkRule
+	StatedFacts
 }
 
-// poi states a place of interest.
-func poi(p places.Poi) Poi {
-	out := Poi{ID: p.Key, Name: p.Name, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
+// poi states a place of interest at the instant of the answer.
+func poi(ctx context.Context, p places.Poi, at time.Time) Poi {
+	out := Poi{ID: p.Key, Name: p.Name, NearStreet: p.NearStreet, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
 		Street: p.Street, Number: p.HouseNumber, Postcode: p.Postcode, Place: p.Place, Location: position(p.Location),
-		DistanceM: p.DistanceM, DataAsOf: day(p.DataAsOf), SourceFamily: p.Family}
+		DistanceM: p.DistanceM, DataAsOf: day(p.DataAsOf), SourceFamily: p.Family,
+		StatedFacts: statedFacts(ctx, p.ID, p.Facts, at)}
 	if p.Rule != nil {
 		out.CarParkRule = carParkRule(*p.Rule)
 	}
@@ -118,7 +122,7 @@ type PoiOutput struct {
 
 func registerPois(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Places of interest by name"
-	op.Description = "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles). Pages of up to 25, at most 50 in all. Needs the scope places."
+	op.Description = "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "place of interest search"
 	huma.Register(api, op, func(ctx context.Context, in *PoiInput) (*PoiOutput, error) {
@@ -143,7 +147,7 @@ func registerPois(api huma.API, s *server, op huma.Operation) {
 func poiEnvelope(s *server, ctx context.Context, a features.PoiAnswer, q places.PoiQuery) PoiEnvelope {
 	data := make([]Poi, len(a.Pois))
 	for i, p := range a.Pois {
-		data[i] = poi(p)
+		data[i] = poi(ctx, p, a.Meta.At)
 	}
 	page := PoiPage{Limit: q.Limit, Total: a.Total}
 	if end := q.Offset + len(a.Pois); end < a.Total {
@@ -192,7 +196,7 @@ func registerPoi(api huma.API, s *server, op huma.Operation) {
 		}
 		p := a.Poi
 		return &PoiPickOutput{CacheControl: noStore, Body: PoiPickEnvelope{
-			Data:  PoiPicked{Poi: poi(p.Poi), Town: p.Town},
+			Data:  PoiPicked{Poi: poi(ctx, p.Poi, a.Meta.At), Town: p.Town},
 			Meta:  s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail),
 			Links: s.selfLink(ctx),
 		}}, nil

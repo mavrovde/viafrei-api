@@ -27,6 +27,9 @@ var cityAt = geo.Point{Lat: 54.5, Lon: 4.5}
 // heavy count of an older interval; one of a single site whose count is an
 // hour old; one with monthly profiles of two months; a closed one.
 var cityTrafficSeed = []string{
+	// a count's feed is a registered one (viafrei-database 0459)
+	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id)
+	 select f, 'test', f, f from unnest(array['hh_verkehrszaehlung', 'berlin_verkehrsdetektion']) f on conflict (feed_key) do nothing`,
 	`insert into public.city_traffic_segments (id, segment_key, road_class, geom, first_seen_at, last_seen_at, source_feed, source_publisher)
 	 select v.id, v.k, v.class, st_setsrid(st_makeline(st_makepoint(4.49, 54.5 + v.d), st_makepoint(4.51, 54.5 + v.d)), 4326)::geography, now() - interval '9 days', now(), v.feed, 'p'
 	   from (values (9001, 'a', 'Hauptverkehrsstraße', 0.001, 'hh_verkehrslage'), (9002, 'b', null, 0.002, 'hh_verkehrslage'), (9003, 'c', null, 0.003, 'hh_verkehrslage'),

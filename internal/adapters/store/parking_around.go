@@ -37,30 +37,40 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
  order by s.ord, x.metres, x.amenity`, "float8[]", "float8[]", "float8[]", "text[]")
 
 // parkingOSMNear reads OpenStreetMap's car parks within $3 m of ($1, $2)
-// named after $4 (any name when null), of the families $6: those a visitor's
-// car may use first (osmParkingClosed), each part nearest first, at most $5,
-// with what states their rule and how many the radius holds in all.
+// named after $4 (any name, or none, when null), of the families $6: those a
+// visitor's car may use first (osmParkingClosed), in each part spaces along a
+// street last (osmKerb), then nearest first, at most $5, with what states their
+// rule, what they state of themselves and how many the radius holds in all.
 //
-//nolint:misspell // materialized is the SQL keyword
+// A town holds thousands and a list a few: the radius is read once, by few
+// narrow columns, set in order on the plane, and only the first of that order
+// are measured and read whole. On the plane and on the spheroid two distances
+// differ by a few in a thousand, so only the last few of a list may change
+// places with those behind them: 20 more than asked are measured.
 var parkingOSMNear = named("api_parking_osm_near", `
-with near as materialized (
-  select o.id, st_distance(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography) as distance_m,
-         `+osmParkingClosed+` as closed, count(*) over ()::int as total
-  from osm_pois o
-  where o.closed_at is null
-    and o.category = 'amenity'
-    and o.category_value = 'parking'
-    and ((select $4::text) is null or o.name ~* (select $4::text))
-    and `+ofFamilies("osm_pois", "o", "(select $6::text[])::text[]")+`
-    and st_dwithin(o.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, (select $3::float8))
-  order by closed, distance_m, o.id
-  limit (select $5::int8))
 select o.osm_type || '/' || o.osm_id::text as id, o.name, o.operator, o.street, o.house_number, o.postcode, o.place,
        st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon,
-       o.extract_date::text as extract_date, n.distance_m, o.access, `+osmParkingNames+` as names, n.closed, n.total
-from near n
+       o.extract_date::text as extract_date, n.distance_m, o.access, `+osmParkingNames+` as names, n.closed, n.total, n.kerb, `+osmFacts("o")+`
+from (
+  select p.id, p.closed, p.kerb, p.total, st_distance(p.geom, `+osmParkingAt+`) as distance_m
+  from (
+    select w.id, w.geom, w.closed, w.kerb, count(*) over ()::int as total
+    from (
+      select o.id, o.geom, `+osmParkingClosed+` as closed, `+osmKerb+` as kerb
+      from osm_pois o
+      where o.closed_at is null and o.category = 'amenity' and o.category_value = 'parking'
+        and ((select $4::text) is null or o.name ~* (select $4::text))
+        and `+ofFamilies("osm_pois", "o", "(select $6::text[])::text[]")+`
+        and st_dwithin(o.geom, `+osmParkingAt+`, (select $3::float8))) w
+    order by w.closed, w.kerb,
+      (st_y(w.geom::geometry) - (select $2::float8)) ^ 2 + ((st_x(w.geom::geometry) - (select $1::float8)) * cos(radians((select $2::float8)))) ^ 2, w.id
+    limit (select $5::int8) + 20) p
+  order by p.closed, p.kerb, distance_m, p.id
+  limit (select $5::int8)) n
 join osm_pois o on o.id = n.id
-order by n.closed, n.distance_m, n.id`, "float8", "float8", "float8", "text", "int8", "text[]")
+order by n.closed, n.kerb, n.distance_m, n.id`, "float8", "float8", "float8", "text", "int8", "text[]")
+
+const osmParkingAt = `st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography`
 
 // roadContextNear reads, for each kind ($3, with its radius $4, count $5,
 // preferred variant $7, one per name $8, parts counted $9 and flag $10), the
@@ -361,10 +371,11 @@ func (a *aroundReads) readNow(ctx context.Context, s *Store) ([]parking.Charging
 						access *string
 						names  []int
 						closed bool
+						facts  factsRow
 					)
-					err := r.Scan(&v.ID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.DistanceM,
-						&access, &names, &closed, &v.InRadius)
-					v.Rule = parking.RuleOf(access, names, closed)
+					err := r.Scan(append([]any{&v.ID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.DistanceM,
+						&access, &names, &closed, &v.InRadius, &v.StreetSide}, facts.dest()...)...)
+					v.Rule, v.Facts = parking.RuleOf(access, names, closed), facts.facts()
 					return v, err
 				})
 			})

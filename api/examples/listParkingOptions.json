@@ -83,7 +83,8 @@
         "fee": {
           "charged": true,
           "text": "2 EUR",
-          "hours": null
+          "hours": null,
+          "condition": null
         },
         "maxStay": {
           "minutes": 780,
@@ -96,7 +97,14 @@
         "capacityTotal": 120,
         "capacityDisabled": 4,
         "factsUpdatedAt": "2026-03-29T00:00:00Z",
-        "factsReadAt": "2026-03-29T00:00:00Z"
+        "factsReadAt": "2026-03-29T00:00:00Z",
+        "website": null,
+        "phone": null,
+        "wheelchair": null,
+        "payment": null,
+        "maxHeight": null,
+        "moreFacts": null,
+        "factsStatedOn": null
       }
     ],
     "meta": {
@@ -143,7 +151,8 @@
       ],
       "page": {
         "limit": 2,
-        "hasMore": false
+        "hasMore": false,
+        "nextCursor": null
       },
       "query": {
         "at": {

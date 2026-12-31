@@ -44,7 +44,7 @@ sites as (
   order by rn
   limit $7),
 own as (
-  select s.site_id, r.street, r.house_number, r.postcode, r.city, r.source_version, r.geom
+  select s.site_id, r.street, r.house_number, r.postcode, r.city, r.source_version, r.geom, ` + chargingStated("r") + `
   from sites s join ` + chargingSiteRows + ` r on r.site_id = s.site_id),
 pages as materialized (
   select k.source_ref, k.lat, k.lon, ` + chargingPageSlug("k") + ` slug
@@ -68,7 +68,9 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        coalesce(p.further_fee, false), p.prices,
        -- carried on purpose: the view holds open sites alone, so one the
        -- source lists no more ($16) is never its answer.
-       case when false then $16::timestamptz end
+       case when false then $16::timestamptz end,
+       -- what the site states of itself, which the view never had
+       ` + chargingStated("w") + `
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon

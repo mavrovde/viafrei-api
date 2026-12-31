@@ -29,8 +29,8 @@ func TestEveryFactReadIsOneOfTheList(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// factOf's own
-		want := map[string]int{"source_facts.go": 1, "weather.go": 1}[f]
+		// factOf's own, and a place's own facts
+		want := map[string]int{"source_facts.go": 1, "place_facts.go": 1, "weather.go": 1}[f]
 		if got := len(reads.FindAll(b, -1)); got != want {
 			t.Errorf("%s reads a source's facts %d times, want %d: read them by factOf", f, got, want)
 		}

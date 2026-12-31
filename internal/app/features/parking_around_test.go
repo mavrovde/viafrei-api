@@ -3,8 +3,11 @@ package features_test
 import (
 	"context"
 	"errors"
+	"math"
+	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
@@ -277,5 +280,234 @@ func TestParkingNearestCharging(t *testing.T) {
 	f = &fake{}
 	if a, err = aroundAsk(t, f, q, "p1", "e1"); err != nil || f.gotAround != nil || a.Around != nil {
 		t.Errorf("no site: %+v %+v %v", f.gotAround, a.Around, err)
+	}
+}
+
+// A car park without a name says a street near it: looked up for the ones the
+// page may show, once, and not at all where every one has a name.
+func TestParkingAroundLooksUpTheStreetOfTheUnnamed(t *testing.T) {
+	at := geo.Point{Lat: 53.55, Lon: 10}
+	f := &fake{around: parking.AroundRead{CarParks: []parking.OSMCarPark{{ID: "way/1", Name: str("Oper"), At: at}, {ID: "way/2", At: at}}}, streets: []*string{str("Ring")}}
+	q := parking.Query{At: at, RadiusM: 1000, Limit: 3, CarParks: true, Around: true}
+	a, err := aroundAsk(t, f, q, "p1", parking.OSMFamily)
+	if err != nil || !slices.Equal(f.gotStreets, []geo.Point{at}) || len(a.Around.OSMCarParks) != 2 || *a.Around.OSMCarParks[1].NearStreet != "Ring" {
+		t.Errorf("around %+v %v, looked up %v", a.Around, err, f.gotStreets)
+	}
+	f.streetsErr = errStore
+	if _, err = aroundAsk(t, f, q, "p1", parking.OSMFamily); err == nil {
+		t.Error("a failed look-up is answered")
+	}
+	f.gotStreets, f.around.CarParks = nil, f.around.CarParks[:1]
+	if _, err = aroundAsk(t, f, q, "p1", parking.OSMFamily); err != nil || f.gotStreets != nil {
+		t.Errorf("looked up %v %v", f.gotStreets, err)
+	}
+}
+
+// The next page of a parking list: read up to its own end, cut where the page
+// before ended, and the car parks of OpenStreetMap that are sites of an earlier
+// page stay out of it.
+func TestTheNextPageOfAParkingList(t *testing.T) {
+	at := func(n float64) geo.Point { return geo.Point{Lat: 53 + n/10, Lon: 10} }
+	f := &fake{around: parking.AroundRead{CarParks: []parking.OSMCarPark{{ID: "way/1", Name: str("Eins"), At: at(1)}, {ID: "way/9", Name: str("Neun"), At: at(9)}}}}
+	for n, id := range []string{"a", "b", "c"} {
+		f.parks = append(f.parks, parking.Site{ID: id, Family: "p1", Kind: parking.KindGarage, Location: at(float64(n + 1))})
+	}
+	for _, c := range []struct {
+		from int
+		want []string
+		more bool
+	}{{0, []string{"a", "b"}, true}, {2, []string{"c"}, false}, {4, nil, false}} {
+		a, err := aroundAsk(t, f, parking.Query{At: at(1), RadiusM: 1000, Limit: 2, From: c.from, CarParks: true, Around: true}, "p1", parking.OSMFamily)
+		var ids []string
+		for _, s := range a.Items {
+			ids = append(ids, s.ID)
+		}
+		if err != nil || !slices.Equal(ids, c.want) || a.HasMore != c.more || len(a.Around.OSMCarParks) != 1 || a.Around.OSMCarParks[0].ID != "way/9" {
+			t.Errorf("from %d: %v %v %+v %v", c.from, ids, a.HasMore, a.Around, err)
+		}
+	}
+}
+
+// walk asks a list of OpenStreetMap's car parks page by page, each by the cursor
+// of the one before (where its entries end), and answers every entry.
+func walk(t *testing.T, f *fake, limit int) (out []string) {
+	t.Helper()
+	for from := 0; ; {
+		a, err := aroundAsk(t, f, parking.Query{At: geo.Point{Lat: 50, Lon: 9}, RadiusM: 1000, Limit: limit, CarParks: true, CarParksFrom: from, Around: true}, "p1", parking.OSMFamily)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := a.Around.OSMCarParks
+		for _, c := range page {
+			street := "-"
+			if c.NearStreet != nil {
+				street = *c.NearStreet
+			}
+			out = append(out, c.ID+" "+street)
+		}
+		if len(page) < limit && a.Around.OSMPage.HasMore {
+			t.Fatalf("limit %d from %d: a page of %d entries says there are more", limit, from, len(page))
+		}
+		if !a.Around.OSMPage.HasMore {
+			return out
+		}
+		if from += len(page); len(out) > len(f.world) {
+			t.Fatalf("limit %d: more entries than car parks: %q", limit, out)
+		}
+	}
+}
+
+// The pages of the list are the parts of one list, whatever their size: every
+// entry is on one page, with the street it has on any other.
+func TestThePagesOfTheCarParksAreOneList(t *testing.T) {
+	req.Covers(t, "FR-PARK-002")
+	inRadius := func(rows []parking.OSMCarPark) []parking.OSMCarPark {
+		for i := range rows {
+			rows[i].ID, rows[i].InRadius = strconv.Itoa(i), len(rows)
+		}
+		return rows
+	}
+	at := func(m float64) geo.Point { return geo.Point{Lat: 50 + m/111_195, Lon: 9} }
+	// 18 of 24 lie along one street, the six behind them each on their own.
+	var long []parking.OSMCarPark
+	for i := range 24 {
+		long = append(long, parking.OSMCarPark{StreetSide: true, At: at(float64(i) * 40)})
+	}
+	f := &fake{world: inRadius(long), streetAt: func(p geo.Point) *string {
+		street := "Ring"
+		if n := int(math.Round((p.Lat - 50) * 111_195 / 40)); n >= 18 {
+			street = "Weg " + strconv.Itoa(n)
+		}
+		return &street
+	}}
+	if got, want := walk(t, f, 3), []string{"0 Ring", "18 Weg 18", "19 Weg 19", "20 Weg 20", "21 Weg 21", "22 Weg 22", "23 Weg 23"}; !slices.Equal(got, want) {
+		t.Errorf("the street of 18: %q, want %q", got, want)
+	}
+	// A yard 20 m before spaces along another street: they keep their own on
+	// every page.
+	f = &fake{world: inRadius([]parking.OSMCarPark{{At: at(0)}, {StreetSide: true, At: at(20)}, {StreetSide: true, At: at(300)}}), streetAt: func(p geo.Point) *string {
+		street := "Weg"
+		if p == at(0) {
+			street = "Hof"
+		}
+		return &street
+	}}
+	for _, limit := range []int{1, 2, 3, 20} {
+		if got, want := walk(t, f, limit), []string{"0 Hof", "1 Weg"}; !slices.Equal(got, want) {
+			t.Errorf("a yard beside spaces, limit %d: %q, want %q", limit, got, want)
+		}
+	}
+	for seed := range uint64(30) {
+		r := rand.New(rand.NewPCG(seed, 1))
+		names := []string{"Mitte", "Nord", "Süd"}
+		streets := 1 + r.IntN(8)
+		world := make([]parking.OSMCarPark, 1+r.IntN(48))
+		for i := range world {
+			world[i] = parking.OSMCarPark{StreetSide: r.IntN(3) > 0, At: geo.Point{Lat: 50 + r.Float64()*0.012, Lon: 9 + r.Float64()*0.002}, Rule: parking.Rule{Closed: r.IntN(3) == 0}}
+			if world[i].Rule.Closed {
+				world[i].Rule.Who = []string{parking.WhoPrivate}
+			}
+			switch c := &world[i]; {
+			case !c.StreetSide && r.IntN(2) == 0:
+				c.Name = &names[r.IntN(len(names))]
+			case r.IntN(6) == 0:
+				own := "Eigene " + strconv.Itoa(r.IntN(2))
+				c.Street = &own
+			}
+		}
+		part := func(c parking.OSMCarPark) (n int) {
+			if c.Rule.Closed {
+				n = 2
+			}
+			if c.StreetSide {
+				n++
+			}
+			return n
+		}
+		slices.SortStableFunc(world, func(a, b parking.OSMCarPark) int { return part(a) - part(b) })
+		f := &fake{world: inRadius(world), streetAt: func(p geo.Point) *string {
+			// another street every 20 m, and none here and there
+			n := int((p.Lat-50)*111_195/20)*7 + int((p.Lon-9)*71_000/20)
+			if n%11 == 0 {
+				return nil
+			}
+			street := "Weg " + strconv.Itoa(n%streets)
+			return &street
+		}}
+		whole := walk(t, f, len(world)+1)
+		for _, limit := range []int{1, 3, 20} {
+			if got := walk(t, f, limit); !slices.Equal(got, whole) {
+				t.Fatalf("world %d, limit %d:\n%q\nwant\n%q", seed, limit, got, whole)
+			}
+		}
+	}
+}
+
+// A page that joining leaves short reads on, twice as many each time and no more
+// than the radius holds, and ends where the car parks changed in between.
+func TestAShortPageReadsOn(t *testing.T) {
+	var world []parking.OSMCarPark
+	for i := range 30 {
+		world = append(world, parking.OSMCarPark{ID: strconv.Itoa(i), StreetSide: true, At: geo.Point{Lat: 50, Lon: 9}, InRadius: 30})
+	}
+	ring := "Ring"
+	f := &fake{world: world, streetAt: func(geo.Point) *string { return &ring }}
+	q := parking.Query{At: geo.Point{Lat: 50, Lon: 9}, RadiusM: 1000, Limit: 2, CarParks: true, Around: true}
+	a, err := aroundAsk(t, f, q, "p1", parking.OSMFamily)
+	if err != nil || !slices.Equal(f.fetches, []int{8, 16, 30}) || len(a.Around.OSMCarParks) != 1 || a.Around.OSMPage.HasMore || a.Around.OSMPage.Mapped != 30 {
+		t.Errorf("%v reads, %+v %v", f.fetches, a.Around, err)
+	}
+	f.fetches, f.failFetch = nil, 2
+	if _, err = aroundAsk(t, f, q, "p1", parking.OSMFamily); err == nil {
+		t.Error("a failed further read is answered")
+	}
+	f.fetches, f.failFetch, f.world = nil, 0, world[:8]
+	if a, err = aroundAsk(t, f, q, "p1", parking.OSMFamily); err != nil || len(f.fetches) != 2 || len(a.Around.OSMCarParks) != 1 {
+		t.Errorf("fewer than counted: %v reads, %+v %v", f.fetches, a.Around, err)
+	}
+}
+
+// The pages of the sites themselves: rows that are one lot leave no page short,
+// and no lot is left out or told twice.
+func TestThePagesOfTheSitesAreOneList(t *testing.T) {
+	reg := append(slices.Clone(register), access.Terms{Family: "parkapi_bw_aalen", Domain: "parking", UseClasses: all, Version: "v1"})
+	k := key("commercial", allScopes, "p1", "parkapi_bw_aalen")
+	for _, twins := range []int{1, 4} {
+		f := &fake{cutParks: true, reg: reg}
+		for i := range 60 {
+			// each lot by as many rows of one place as twins says
+			lot := i / twins
+			f.parks = append(f.parks, parking.Site{ID: strconv.Itoa(i), Family: "p1", Kind: parking.KindGarage, Name: str("Lot " + strconv.Itoa(lot)),
+				Location: geo.Point{Lat: 50 + float64(lot)*0.01, Lon: 9}})
+			if i%twins > 0 {
+				f.parks[i].Family = "parkapi_bw_aalen" // it yields to another source's row within 30 m
+			}
+		}
+		pages := func(limit int) (out []string) {
+			for from := 0; ; from += limit {
+				a, err := service(f, nil).Parking(context.Background(), k, parking.Query{At: geo.Point{Lat: 50, Lon: 9}, RadiusM: 1000, Limit: limit, From: from})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, v := range a.Items {
+					out = append(out, v.ID)
+				}
+				if a.HasMore && len(a.Items) < limit {
+					t.Fatalf("limit %d from %d: %d entries and more", limit, from, len(a.Items))
+				}
+				if !a.HasMore {
+					return out
+				}
+			}
+		}
+		whole := pages(100)
+		if len(whole) != 60/twins {
+			t.Fatalf("%d rows a lot: %d lots, %q", twins, len(whole), whole)
+		}
+		for _, limit := range []int{1, 3, 20} {
+			if got := pages(limit); !slices.Equal(got, whole) {
+				t.Errorf("%d rows a lot, limit %d: %q, want %q", twins, limit, got, whole)
+			}
+		}
 	}
 }

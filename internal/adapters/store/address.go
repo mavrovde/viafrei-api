@@ -42,11 +42,11 @@ var addressObjects = named("api_address_objects", `
 with fam as (`+ruledFamilies("(select $4::text[])")+`),
 pts as (select st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography g
         from unnest((select $1::float8[]), (select $2::float8[])) u(lon, lat))
-select y.id, y.name, y.kind, y.street, y.house_number, y.postcode, y.place, y.lat, y.lon, y.d, y.source_id from (
-select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id
+select y.id, y.name, y.kind, y.street, y.house_number, y.postcode, y.place, y.lat, y.lon, y.d, y.source_id, y.key from (
+select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id, x.key
 from pts cross join lateral (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
-         p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id
+         p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id, p.id key
   from osm_pois p, fam
   where p.closed_at is null and p.geom is not null and p.name is not null and `+ofFamilies("osm_pois", "p", "(select f from fam)::text[]")+`
     and st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.SameDoorM)+`)
@@ -92,12 +92,22 @@ func (s *Store) Addresses(ctx context.Context, q places.AddressQuery, families [
 			return nil, err
 		}
 		out := places.FoldAddresses(read, q.Limit)
+		var keys []int64
 		for i := range out {
 			if out[i].Objects, err = s.objectsAt(ctx, tx, out[i], street, number, families); err != nil {
 				return nil, err
 			}
+			for _, o := range out[i].Objects {
+				keys = append(keys, o.Keys...)
+			}
 		}
-		return out, nil
+		d, err := detailsOfPlaces(ctx, tx, keys, nil, nil)
+		for _, a := range out {
+			for i := range a.Objects {
+				a.Objects[i].Tell(d.Stated)
+			}
+		}
+		return out, err
 	})
 }
 
@@ -112,7 +122,7 @@ func (s *Store) objectsAt(ctx context.Context, tx pgx.Tx, a places.Address, stre
 	rows, _ := run(ctx, tx, addressObjects, lons, lats, number, families)
 	cs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.AddressCandidate, error) {
 		var c places.AddressCandidate
-		err := r.Scan(&c.ID, &c.Name, &c.Kind, &c.Street, &c.HouseNumber, &c.Postcode, &c.Place, &c.Location.Lat, &c.Location.Lon, &c.DistanceM, &c.Family)
+		err := r.Scan(&c.ID, &c.Name, &c.Kind, &c.Street, &c.HouseNumber, &c.Postcode, &c.Place, &c.Location.Lat, &c.Location.Lon, &c.DistanceM, &c.Family, &c.Key)
 		return c, err
 	})
 	if err != nil {

@@ -27,7 +27,7 @@ import (
 // cardTargets are the cards of a place page and the request each card's
 // own operation answers, as the site asks it.
 var cardTargets = map[string]string{
-	"roads":       "/v1/road-conditions?at=52.52,13.405&include=lorry&limit=20&place=Berlin&radius_m=5000",
+	"roads":       "/v1/road-conditions?at=52.52,13.405&horizon_days=1&include=lorry&limit=20&place=Berlin&radius_m=5000",
 	"weather":     "/v1/weather-risk?at=52.52,13.405",
 	"parking":     "/v1/parking-options?at=52.52,13.405&include=nearest_charging,forecast&limit=20&radius_m=5000",
 	"lorryParks":  "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
@@ -352,7 +352,7 @@ func TestThePlaceCardsRoadCardAsksWithTheTownAsItsPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := body.Data["roads"].Answer
-	own := do(t, h, http.MethodGet, "/v1/road-conditions?at=52.52,13.405&include=lorry&limit=20&place=K%C3%B6ln&radius_m=5000&lang=en", bearer)
+	own := do(t, h, http.MethodGet, "/v1/road-conditions?at=52.52,13.405&horizon_days=1&include=lorry&limit=20&place=K%C3%B6ln&radius_m=5000&lang=en", bearer)
 	var compact bytes.Buffer
 	_ = json.Compact(&compact, own.Body.Bytes())
 	if sameAnswer(card) != sameAnswer(compact.Bytes()) {

@@ -97,7 +97,7 @@ type RoadSituation struct {
 	DirectionText          *string             `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -> Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed."`
 	Location               *Position           `json:"location" doc:"Where it is; null when not published."`
 	PositionApproximate    bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
-	Validity               TimeWindow          `json:"validity"`
+	Validity               TimeWindow          `json:"validity" doc:"When it is in force. from is still ahead for one that is not in force now: the start of its next window where the publisher states windows (the nights of a works), else its own start."`
 	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
 	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
 	LengthM                *int                `json:"lengthM" nullable:"true" doc:"The published length in metres; null when not published."`
@@ -413,7 +413,10 @@ func (f SituationFilters) filter() roads.Filter {
 }
 
 // windowed is the filter with the window at now: an answer over a window
-// moves with the clock, so it changes at its read.
+// moves with the clock. One of calendar days changes at its read; the far end
+// of a horizon moves in steps of the roads' max-age, never short of the days
+// asked for, so its answer is kept and found unchanged within a step as one
+// about now is (what starts or ends meanwhile ends it: Page.ChangesAt).
 func (s *server) windowed(ctx context.Context, f roads.Filter, w SituationWindow) roads.Filter {
 	if !w.asked() {
 		return f
@@ -422,6 +425,12 @@ func (s *server) windowed(ctx context.Context, f roads.Filter, w SituationWindow
 	f.From, f.Until, _ = roads.DayWindow(now, w.HorizonDays, w.From, w.To)
 	f.Horizon = time.Duration(w.HorizonDays) * 24 * time.Hour
 	f.Ahead = true
+	if step := s.cfg.Cache.MaxAge.Roads; w.HorizonDays > 0 && step > 0 {
+		next := now.Truncate(step).Add(step)
+		f.Until = next.Add(f.Horizon)
+		noteChangesAt(ctx, next)
+		return f
+	}
 	noteChangesAt(ctx, now)
 	return f
 }
@@ -431,7 +440,7 @@ type FilterQuery struct {
 	Kinds       []string   `json:"kinds" doc:"The kinds asked for; empty for every kind."`
 	MinSeverity string     `json:"minSeverity"`
 	WindowFrom  *time.Time `json:"windowFrom,omitempty" doc:"The start of the window asked for (horizon_days, or from and to); absent for the situations in force now."`
-	WindowUntil *time.Time `json:"windowUntil,omitempty" doc:"The end of the window asked for; absent for the situations in force now."`
+	WindowUntil *time.Time `json:"windowUntil,omitempty" doc:"The end of the window asked for; that of horizon_days is the days after the next whole step of the roads' max-age, a minute by default. Absent for the situations in force now."`
 }
 
 func filterQuery(f roads.Filter) FilterQuery {

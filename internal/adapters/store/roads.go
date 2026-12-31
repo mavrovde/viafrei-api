@@ -1934,7 +1934,7 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	if q.State != "" {
 		return s.situationsInState(ctx, q, fams, now)
 	}
-	ask := placeAsk{name: "api_situations_near", asked: []any{q, fams}, families: slices.Concat(fams.Roads, fams.Weather, fams.MotorwayPlans), now: now, lasts: s.movingFor()}
+	ask := placeAsk{name: "api_situations_near", asked: []any{lastingQuestion(q), fams}, families: slices.Concat(fams.Roads, fams.Weather, fams.MotorwayPlans), now: now, lasts: s.movingFor()}
 	kctx := provenance.WithKept(ctx)
 	p, err := heldOne(kctx, s, ask, func(ctx context.Context) (roads.Page, error) { return s.situationsNear(ctx, q, fams, now) })
 	if p.ReadAt = provenance.KeptReadAt(kctx); !p.ReadAt.IsZero() {
@@ -1944,6 +1944,16 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 		}
 	}
 	return clonePage(p), err
+}
+
+// lastingQuestion is q as its kept answer is found again: a window told by its
+// horizon is that horizon, not the instants it had when it was asked, or no
+// second request would ever ask the same.
+func lastingQuestion(q roads.AreaQuery) roads.AreaQuery {
+	if q.Horizon > 0 {
+		q.From, q.Until = time.Time{}, time.Time{}
+	}
+	return q
 }
 
 func (s *Store) situationsNear(ctx context.Context, q roads.AreaQuery, fams roads.Families, now time.Time) (roads.Page, error) {
@@ -1984,7 +1994,7 @@ func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams r
 	if p, ok := s.keptLand(ctx, q, fams); ok {
 		return p, nil
 	}
-	p, err := liveOnce(ctx, s, "land", []any{q, familiesOf(fams)}, func(ctx context.Context) (roads.Page, error) {
+	p, err := liveOnce(ctx, s, "land", []any{lastingQuestion(q), familiesOf(fams)}, func(ctx context.Context) (roads.Page, error) {
 		return s.read(ctx, situationsInStateList, stateListArgs(q, fams, now), q.Limit, fams, now, stateScope(q.State, fams, now))
 	})
 	return clonePage(p), err

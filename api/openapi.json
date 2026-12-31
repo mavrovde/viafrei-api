@@ -2794,7 +2794,8 @@
                 "type": "string"
               },
               "validity": {
-                "$ref": "#/components/schemas/TimeWindow"
+                "$ref": "#/components/schemas/TimeWindow",
+                "description": "When it is in force. from is still ahead for one that is not in force now: the start of its next window where the publisher states windows (the nights of a works), else its own start."
               },
               "wordsPhase": {
                 "$ref": "#/components/schemas/WordsPhase",
@@ -16702,7 +16703,7 @@
             "type": "string"
           },
           "windowUntil": {
-            "description": "The end of the window asked for; absent for the situations in force now.",
+            "description": "The end of the window asked for; that of horizon_days is the days after the next whole step of the roads' max-age, a minute by default. Absent for the situations in force now.",
             "format": "date-time",
             "type": "string"
           }
@@ -24183,7 +24184,7 @@
           },
           "roads": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."
+            "description": "listRoadConditions at the position, radius_m 5000, limit 20, include lorry, horizon_days 1, with place set to city when given: what is in force now and what begins within the coming day. A situation whose validity.from is still ahead is not in force now; its lamp and its reports are those of now."
           },
           "rules": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -27926,7 +27927,7 @@
             "type": "string"
           },
           "windowUntil": {
-            "description": "The end of the window asked for; absent for the situations in force now.",
+            "description": "The end of the window asked for; that of horizon_days is the days after the next whole step of the roads' max-age, a minute by default. Absent for the situations in force now.",
             "format": "date-time",
             "type": "string"
           }
@@ -29695,7 +29696,8 @@
             "type": "string"
           },
           "validity": {
-            "$ref": "#/components/schemas/TimeWindow"
+            "$ref": "#/components/schemas/TimeWindow",
+            "description": "When it is in force. from is still ahead for one that is not in force now: the start of its next window where the publisher states windows (the nights of a works), else its own start."
           },
           "wordsPhase": {
             "$ref": "#/components/schemas/WordsPhase",
@@ -32388,7 +32390,7 @@
             "type": "string"
           },
           "windowUntil": {
-            "description": "The end of the window asked for; absent for the situations in force now.",
+            "description": "The end of the window asked for; that of horizon_days is the days after the next whole step of the roads' max-age, a minute by default. Absent for the situations in force now.",
             "format": "date-time",
             "type": "string"
           }

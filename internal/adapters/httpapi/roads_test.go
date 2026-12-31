@@ -488,11 +488,11 @@ func TestConditionsWindow(t *testing.T) {
 	f := everyAnswer()
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/motorways/A8/conditions?horizon_days=3", bearer)
-	if w.Code != http.StatusOK || !f.gotRoad.From.Equal(fixedNow) || !f.gotRoad.Until.Equal(fixedNow.Add(72*time.Hour)) {
+	if w.Code != http.StatusOK || !f.gotRoad.From.Equal(fixedNow) || !f.gotRoad.Until.Equal(fixedNow.Add(72*time.Hour+time.Minute)) { // three days after the step's end
 		t.Fatalf("horizon: %d %+v", w.Code, f.gotRoad.Filter)
 	}
 	q, _ := meta(t, decode(t, w))["query"].(map[string]any)
-	if q["windowFrom"] != "2026-03-29T01:30:00Z" || q["windowUntil"] != "2026-04-01T01:30:00Z" {
+	if q["windowFrom"] != "2026-03-29T01:30:00Z" || q["windowUntil"] != "2026-04-01T01:31:00Z" {
 		t.Errorf("query %v", q)
 	}
 	w = do(t, h, http.MethodGet, "/v1/road-conditions?at=52.52,13.405&from=2026-04-01&to=2026-04-02", bearer)

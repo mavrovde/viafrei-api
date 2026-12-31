@@ -3,12 +3,14 @@
 package store_test
 
 import (
+	"maps"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/fixtures"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
@@ -242,5 +244,39 @@ func TestALaterWindowHoldsWhatIsStatedToLast(t *testing.T) {
 	ms, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Road: "A991", Limit: 1}, fams.Roads, now)
 	if err != nil || len(ms) != 1 || ms[0].Situations != len(p.Items) {
 		t.Errorf("the catalogue counts %+v, the road lists %d: %v", ms, len(p.Items), err)
+	}
+}
+
+// TestANightsWorkIsListedOnTheDayBeforeByItsNextWindow: a works of several
+// nights, asked about eight hours before the next of them as a town's card asks
+// (the coming day), is listed with that night's start and not with the works'
+// own, so a reader sees that it is not in force; asked about now it is no row,
+// and what is in force now stands beside it with a start that is past.
+func TestANightsWorkIsListedOnTheDayBeforeByItsNextWindow(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003", "FR-ROAD-006")
+	const works = "MaintenanceWorks"
+	st, _ := private(t, planned(fixtures.PlannedWorksFamily, "nights", works, 54.3250, "10 days"), planned(fixtures.PlannedWorksFamily, "lasting", works, 54.3251, "10 days"),
+		`update public.road_events set valid_windows = tstzmultirange(tstzrange(now() - interval '16 hours', now() - interval '8 hours'), tstzrange(now() + interval '8 hours', now() + interval '16 hours'))
+		  where publication_id = 'nights'`)
+	now := time.Now()
+	for days, want := range map[int]map[string]time.Duration{0: {"lasting": -24 * time.Hour}, 1: {"lasting": -24 * time.Hour, "nights": 8 * time.Hour}} {
+		f := roads.Filter{MinSeverity: roads.SeverityInfo}
+		if days > 0 {
+			f.Horizon = time.Duration(days) * 24 * time.Hour
+			f.From, f.Until, f.Ahead = now, now.Add(f.Horizon), true
+		}
+		p, err := st.SituationsNear(bounded(t), roads.AreaQuery{At: geo.Point{Lat: 54.3250, Lon: 10.1200}, RadiusM: 5000, Filter: f, Limit: 20}, roads.Families{Roads: []string{fixtures.PlannedWorksFamily}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]time.Duration{}
+		for _, v := range p.Items {
+			if _, ok := map[string]bool{"nights": true, "lasting": true}[v.OriginKey]; ok {
+				got[v.OriginKey] = v.From.Sub(now).Round(time.Hour)
+			}
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("over %d days the works start %v from now, want %v", days, got, want)
+		}
 	}
 }

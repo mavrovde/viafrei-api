@@ -57,6 +57,12 @@ func TestExitEntriesAreOnePageEach(t *testing.T) {
 	if len(es) != 2 || es[0].Slug != "a1/exit-145-holz" || !es[0].LastModified.Equal(b) || es[1].Slug != "a7/exit-3-flensburg" || es[1].LastModified != nil {
 		t.Errorf("%+v", es)
 	}
+	if es[0].Name == nil || *es[0].Name != "Holz" || es[1].Name == nil || *es[1].Name != "Flensburg" {
+		t.Errorf("names %v, %v", es[0].Name, es[1].Name)
+	}
+	if unnamed, _ := catalogue.ExitEntries([]catalogue.ExitRow{{Road: "A1", No: "2"}}); unnamed[0].Name != nil {
+		t.Errorf("a junction without a name: %q", *unnamed[0].Name)
+	}
 	if !slices.Equal(fams["a1/exit-145-holz"], []string{"autobahn", "truckpark_static"}) || !slices.Equal(fams["a7/exit-3-flensburg"], []string{"autobahn"}) {
 		t.Errorf("families %v", fams)
 	}

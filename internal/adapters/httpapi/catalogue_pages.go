@@ -52,7 +52,7 @@ func (in *CatalogueInput) Resolve(ctx huma.Context) []error {
 type CatalogueEntry struct {
 	Slug          string     `json:"slug" doc:"The record's slug (for a Land's road: <land>/<road>, nw/l249; for a junction: <motorway>/<junction>; for a stop: <station>/<stop key>)."`
 	LastModified  *time.Time `json:"lastModified" nullable:"true" doc:"When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed; a stop's is its station record's."`
-	Name          *string    `json:"name" nullable:"true" example:"Köln Hbf" doc:"A station's name, as the station register states it; null for every other kind."`
+	Name          *string    `json:"name" nullable:"true" example:"Köln Hbf" doc:"The record's own name, as its register states it: a station's, a place's (as its own page shows it), a junction's (kind exits; null when the list names none) or a Land's in German; null for every other kind."`
 	Town          *string    `json:"town" nullable:"true" example:"Köln" doc:"The town of a station's address, as the station register states it; null when it states none, and for every other kind."`
 	Category      *int       `json:"category" nullable:"true" minimum:"1" maximum:"7" example:"1" doc:"A station's DB station category (1 the largest, 7 the smallest); null when the register states none, for a station of the timetable alone, and for every other kind."`
 	Land          *string    `json:"land" nullable:"true" example:"Nordrhein-Westfalen" doc:"A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind."`

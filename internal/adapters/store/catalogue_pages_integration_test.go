@@ -77,6 +77,9 @@ func TestCatalogueStatesRoadsPlacesChargingRead(t *testing.T) {
 	if err != nil || states.Total != 16 || len(states.Items) != 16 || states.Items[0].Slug != "schleswig-holstein" {
 		t.Fatalf("states: %+v %v", states, err)
 	}
+	if name := states.Items[0].Name; name == nil || *name != "Schleswig-Holstein" {
+		t.Errorf("the first Land's name: %v", name)
+	}
 	var tick *time.Time
 	owner(t, `select max(tick) from motorway_summary`, &tick)
 	if (tick == nil) != (states.Items[0].LastModified == nil) || (tick != nil && !tick.Equal(*states.Items[0].LastModified)) {

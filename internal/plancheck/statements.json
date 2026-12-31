@@ -114,7 +114,7 @@
 "api_catalogue_charging": {"text":"6d843fc1057379dc","queryId":"6633310117564406594","from":"2026-12-22T21:54:16.131950948Z"},
 "api_catalogue_exits": {"text":"8f50efb0117ae60c","queryId":"-233661236109340676","meanMs":926.8312,"from":"2026-12-22T21:54:16.131950948Z","background":{"meanMs":808,"p95Ms":818}},
 "api_catalogue_fuel": {"text":"7c23725cb88fc8d4","queryId":"3772185290082466990","from":"2026-12-22T21:54:16.131950948Z"},
-"api_catalogue_places": {"text":"fdeec71aa11f6608","queryId":"549568732453822515","from":"2026-12-22T21:54:16.131950948Z"},
+"api_catalogue_places": {"text":"df6effc0ef21a0f1","queryId":"549568732453822515","from":"2026-12-22T21:54:16.131950948Z"},
 "api_catalogue_roads": {"text":"6816fa8190a0aa42","queryId":"-5696297319831160470","from":"2026-12-22T21:54:16.131950948Z"},
 "api_catalogue_states_tick": {"text":"1ee737e2fd72c40b","queryId":"-7049442362261362610","from":"2026-12-22T21:54:16.131950948Z"},
 "api_catalogue_stations": {"text":"00378515ea086bf1","queryId":"6273439437714430214","meanMs":109.7826,"enough":true,"from":"2026-12-20T08:53:20Z"},

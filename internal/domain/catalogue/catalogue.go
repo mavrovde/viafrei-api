@@ -43,9 +43,10 @@ var Kinds = []Kind{Stations, Places, Charging, Roads, States, Exits, Fuel, Stops
 var ErrUnknownKind = errors.New("catalogue: unknown kind")
 
 // Entry is one record: its page slug and when its data last changed (nil
-// when unknown). A station's carries what the site's search finds it by, as
-// its station index holds it: the register's name, town and category, and
-// the family it is read from; nil for every other kind.
+// when unknown). A station, a place, a junction and a Land carry their own
+// name; nil for every other kind. A station's carries what the site's search
+// finds it by, as its station index holds it: the register's name, town and
+// category, and the family it is read from; nil for every other kind.
 type Entry struct {
 	Slug         string
 	LastModified *time.Time
@@ -244,7 +245,11 @@ func ExitEntries(rows []ExitRow) ([]Entry, map[string][]string) {
 			}
 		} else {
 			seen[slug] = len(out)
-			out = append(out, Entry{Slug: slug, LastModified: r.Since})
+			e := Entry{Slug: slug, LastModified: r.Since}
+			if r.Name != "" {
+				e.Name = &r.Name
+			}
+			out = append(out, e)
 		}
 		fams[slug] = append(fams[slug], r.Families...)
 	}

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# The self-test of again.sh, and of sonar-again.sh where the repository has one. Offline: every command is a stand-in.
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+passed=0 failed=0
+is() { # what, got, want
+  if [[ $2 == "$3" ]]; then passed=$((passed + 1)); else failed=$((failed + 1)); printf 'FAIL %s: got %q, want %q\n' "$1" "$2" "$3"; fi
+}
+export AGAIN_PAUSE=0 SONAR_PAUSE=0 COUNT="$dir/count" GITHUB_STEP_SUMMARY="$dir/summary"
+
+# A command that passes on its GREEN-th call, ends with CODE before it, and says SAY.
+# shellcheck disable=SC2016 # the lines are the stand-in's, which expands them
+stub() {
+  printf '%s\n' '#!/usr/bin/env bash' 'n=$(($(< "$COUNT") + 1)); echo "$n" > "$COUNT"' 'printf "%s\n" "$SAY"' '(( n >= GREEN )) || exit "$CODE"' > "$dir/bin/$1"
+  chmod +x "$dir/bin/$1"
+}
+mkdir "$dir/bin"
+stub ask
+export SAY=answer CODE=7 GREEN
+run() { # GREEN, command...; "exit code, number of calls"
+  GREEN=$1; shift
+  echo 0 > "$COUNT"; : > "$GITHUB_STEP_SUMMARY"
+  out=$(PATH="$dir/bin:$PATH" "$@" 2> "$dir/err"); local code=$?
+  echo "$out" > "$dir/out"
+  echo "$code $(< "$COUNT")"
+}
+
+is "a green try is not repeated" "$(run 1 "$here/again.sh" ask)" "0 1"
+is "its output is the command's alone" "$(< "$dir/out")" answer
+is "green on the third try" "$(run 3 "$here/again.sh" ask)" "0 3"
+is "red three times keeps the command's code" "$(run 9 "$here/again.sh" ask)" "7 3"
+is "and is an error" "$(grep -c '^::error::' "$dir/err")" 1
+is "the number of tries is a setting" "$(AGAIN_TRIES=1 run 9 "$here/again.sh" ask)" "7 1"
+is "no command is a wrong call" "$(run 1 "$here/again.sh")" "2 0"
+is "a setting that is no number is a wrong call" "$(AGAIN_PAUSE=long run 1 "$here/again.sh" ask)" "2 0"
+is "arguments with spaces stay whole" "$("$here/again.sh" printf '[%s]' 'a b' c)" "[a b][c]"
+
+if [[ -f $here/sonar-again.sh ]]; then
+  stub sonar-scanner
+  CODE=3
+  SAY="Caused by: HttpResponseException: POST https://api.example.invalid/analyses failed with HTTP 502"
+  is "SonarCloud answers on the second try" "$(run 2 "$here/sonar-again.sh")" "0 2"
+  is "and nothing is said of it" "$(< "$GITHUB_STEP_SUMMARY")" ""
+  is "SonarCloud never answers" "$(run 9 "$here/sonar-again.sh")" "0 3"
+  is "and the summary says so" "$(grep -c 'not reachable (failed with HTTP 502, 3 times)' "$GITHUB_STEP_SUMMARY")" 1
+  for SAY in "Unable to create analysis: HTTP code 503" "java.net.UnknownHostException: sonarcloud.io" "HTTP code 429" "Connection reset"; do
+    is "no answer: $SAY" "$(run 9 "$here/sonar-again.sh")" "0 3"
+  done
+  for SAY in "ERROR Could not find the pullrequest with key '1'" "HTTP code 401" "ERROR Not authorized" "the report coverage/lcov.info is missing" ""; do
+    is "a fault of ours: $SAY" "$(run 9 "$here/sonar-again.sh")" "1 1"
+  done
+  rm "$dir/bin/sonar-scanner"
+  # the tools the script needs, and no scanner
+  for t in bash mktemp rm grep tee sleep; do ln -s "$(command -v "$t")" "$dir/bin/$t"; done
+  bare() { stub curl; echo 0 > "$COUNT"; : > "$GITHUB_STEP_SUMMARY"; GREEN=$1 PATH="$dir/bin" bash "$here/sonar-again.sh" > /dev/null 2>&1; echo $?; }
+  is "no scanner, and its place does not answer" "$(bare 9)" 0
+  is "and the summary says so" "$(grep -c 'could not be downloaded' "$GITHUB_STEP_SUMMARY")" 1
+  is "no scanner, though its place answers" "$(bare 1)" 1
+fi
+
+echo "again.test.sh: $passed passed, $failed failed"
+[[ $failed -eq 0 ]]

@@ -288,10 +288,10 @@ func TestEveryHeavyTestRunsOnceANight(t *testing.T) {
 		{"mutation-nightly.yml", "\njobs:\n", "\njobs: [\n"},
 		{"checks-nightly.yml", "      - name: The scan\n        id: scan\n        run:", "      - run:"},
 		{"mutation.yml", "      - name: Mutation testing\n        env:", "      - env:"},
-		{"mutation.yml", "name: Prepare the plan, every", "name: The plan, every"},                                                       // a plan that reads as a finding
-		{"fuzz-nightly.yml", "name: Prepare the targets", "name: The targets"},                                                           // the same
-		{"load-nightly.yml", "      - uses: actions/upload-artifact", "      - name: The report\n        uses: actions/upload-artifact"}, // a named upload
-		{"mutation.yml", "name: The units of the shard", "name: Prepare the units of the shard"},                                         // a finding that is none
+		{"mutation.yml", "name: Prepare the plan, every", "name: The plan, every"},                                       // a plan that reads as a finding
+		{"fuzz-nightly.yml", "name: Prepare the targets", "name: The targets"},                                           // the same
+		{"load-nightly.yml", "      - uses: actions/upload-", "      - name: The report\n        uses: actions/upload-"}, // a named upload
+		{"mutation.yml", "name: The units of the shard", "name: Prepare the units of the shard"},                         // a finding that is none
 		{"ci.yml", "make compose-ready ", "make compose-test "},
 		{"mutation.yml", "  workflow_call:\n", "  workflow_dispatch:\n  workflow_call:\n"},
 		{"release.yml", "\non:\n", "\non:\n  schedule:\n    - cron: \"1 1 * * *\"\n"},

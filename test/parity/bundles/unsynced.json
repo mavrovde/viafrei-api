@@ -12290,7 +12290,7 @@
         },
         {
           "name": "data.roadStatus.windowEnd",
-          "value": "2026-04-13T00:00:00Z"
+          "value": "2026-04-13T00:01:00Z"
         },
         {
           "name": "data.roadWide",
@@ -12411,122 +12411,6 @@
         {
           "name": "data.situations[datex:syn:bast-0001].validity.untilLocal",
           "value": "2026-04-04T00:00:00Z"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].closureScope",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].delayMin",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].description",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].direction",
-          "value": "unknown"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].directionText",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].headline",
-          "value": ""
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].headlineBy",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].id",
-          "value": "datex:syn:bast-0002"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].kind",
-          "value": "roadworks"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].lanes",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].lengthM",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].location.lat",
-          "value": "52.13539"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].location.lon",
-          "value": "9.30103"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].motorwayOperator",
-          "value": "false"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].plannedOnly",
-          "value": "false"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].position",
-          "value": "null"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].precedence",
-          "value": "2"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].road",
-          "value": "A101"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].roadType",
-          "value": "motorway"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].scope",
-          "value": "national"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].severity",
-          "value": "lane_closed"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].sourceFamily",
-          "value": "roadworks_bast"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].textLanguage",
-          "value": "de"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].updatedAt",
-          "value": "2026-03-29T23:57:30Z"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].updatedAtLocal",
-          "value": "2026-03-29T23:57:30Z"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].validity.from",
-          "value": "2026-04-02T00:00:00Z"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].validity.fromLocal",
-          "value": "2026-04-02T00:00:00Z"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].validity.until",
-          "value": "2026-04-03T00:00:00Z"
-        },
-        {
-          "name": "data.situations[datex:syn:bast-0002].validity.untilLocal",
-          "value": "2026-04-03T00:00:00Z"
         },
         {
           "name": "data.situations[datex:syn:ev-00001].closureScope",
@@ -12990,6 +12874,122 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00022].validity.untilLocal",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].closureScope",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].delayMin",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].description",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].direction",
+          "value": "unknown"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].directionText",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].headline",
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].headlineBy",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].id",
+          "value": "datex:syn:ev-00028"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].kind",
+          "value": "roadworks"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].lanes",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].lengthM",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].location.lat",
+          "value": "51.44173"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].location.lon",
+          "value": "12.95947"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].motorwayOperator",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].plannedOnly",
+          "value": "false"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].position",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].precedence",
+          "value": "1000"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].road",
+          "value": "A101"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].roadType",
+          "value": "motorway"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].scope",
+          "value": "national"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].severity",
+          "value": "lane_closed"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].sourceFamily",
+          "value": "roads_alpha"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].textLanguage",
+          "value": "de"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].updatedAt",
+          "value": "2026-03-29T23:57:30Z"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].updatedAtLocal",
+          "value": "2026-03-29T23:57:30Z"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].validity.from",
+          "value": "2026-03-29T22:00:00Z"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].validity.fromLocal",
+          "value": "2026-03-29T22:00:00Z"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].validity.until",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].validity.untilLocal",
           "value": "null"
         },
         {

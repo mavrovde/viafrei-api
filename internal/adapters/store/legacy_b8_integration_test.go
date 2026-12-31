@@ -22,6 +22,12 @@ select 'r', '', md5(concat_ws('|',
   (select string_agg(t::text, ',' order by t::text) from contract.licence t),
   (select string_agg(t::text, ',' order by t::text) from contract.publisher t)))
 union all
+select 'h', s.source_ref, concat_ws(',', array_to_string(s.use_classes, ','), case when s.audience = 'public' then 'public' end,
+       case when s.hold_reason is null and s.display_class <> 'withhold' then 'shown' end,
+       case when s.acceptance_required then 'terms ' || coalesce(s.terms_gate, s.register_version::text, '') else 'free' end,
+       case when s.origin_restriction is null and not ` + factOrigin + ` then 'anywhere' end)
+  from contract.source s left join public.source_facts x on x.source_id = s.source_ref
+union all
 select 'l', '', md5(concat_ws('|',
   (select string_agg(t::text, ',' order by t::text) from contract.message_coverage t),
   ` + junctionLandInputs + `))

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -264,36 +265,111 @@ func (s *Store) HoldForStart(langs []string) {
 // rows while the register keeps changing (db.register_gather).
 func (s *Store) SharedReads() (limit, gather time.Duration) { return s.reg.limit, s.refs.gather }
 
-// registerMoved is told the register's fingerprint by every versions read.
-// Another than the last means that what the answers are decided by and credited
-// with changed: no register and no attribution read before answers from then on
-// (since), so an answer tagged with the new fingerprint is made under it, and
-// while they cannot be read again none is. The register is read here first, for
-// half of the time ctx leaves, so that requests seldom wait for it.
-func (s *Store) registerMoved(ctx context.Context, fingerprint string) {
-	if of := s.gatedBy.Load(); s.reg.ttl <= 0 || of != nil && *of == fingerprint {
-		return
+// answeredUnder is the register fingerprint the answers are tagged with
+// (registerMoved).
+type answeredUnder struct {
+	mu          sync.Mutex
+	fingerprint string
+	permits     map[string]string // of the newest versions read
+	// next is a newer fingerprint, seen at since, that the kept register or an
+	// attribution is still older than; empty when there is none.
+	next  string
+	since time.Time
+}
+
+// registerMoved is told the register's fingerprint and what the terms permit by
+// every versions read, and answers the fingerprint to tag answers with: never a
+// newer one than the kept register and attribution are, or an answer credited
+// with the old line would stay current.
+//
+// When something is taken back (takenBack) no copy from before answers from
+// then on (snapshot.since): the new fingerprint is told at once, and while the
+// register cannot be read again nothing is answered. The register is read here
+// first, for half of the time ctx leaves, so that requests seldom wait for it.
+// Any other change, a new source or another credit, takes no answer away: the
+// copies go on answering under the old fingerprint until the keepers have read
+// them again, or until they are db.register_stale_for old.
+func (s *Store) registerMoved(ctx context.Context, fingerprint string, permits map[string]string) string {
+	if s.reg.ttl <= 0 {
+		return fingerprint
 	}
-	at := s.nowFn()
+	u, now := &s.under, s.nowFn()
+	u.mu.Lock()
+	if u.fingerprint == "" || takenBack(u.permits, permits) {
+		u.mu.Unlock()
+		s.readAfter(ctx, now)
+		s.nothingBefore(now)
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		u.fingerprint, u.permits, u.next = fingerprint, permits, ""
+		return fingerprint
+	}
+	defer u.mu.Unlock()
+	u.permits = permits
+	if u.next != "" && (s.allReadSince(u.since) || now.Sub(u.since) >= s.reg.staleFor) {
+		s.nothingBefore(u.since)
+		u.fingerprint, u.next = u.next, ""
+	}
+	if u.next == "" && fingerprint != u.fingerprint {
+		u.next, u.since = fingerprint, now
+	}
+	return u.fingerprint
+}
+
+// takenBack reports whether a source is gone or permits less than before: one
+// of the words of what it permitted (referenceVersions, kind h) is no more
+// among them.
+func takenBack(before, now map[string]string) bool {
+	for family, was := range before {
+		is := strings.Split(now[family], ",")
+		for word := range strings.SplitSeq(was, ",") {
+			if !slices.Contains(is, word) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// readAfter reads the register until a read that began at or after at, or one
+// that fails: requests then wait for the next (nothingBefore).
+func (s *Store) readAfter(ctx context.Context, at time.Time) {
 	if end, ok := ctx.Deadline(); ok {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Until(end)/2)
 		defer cancel()
 	}
-	for read := false; !read; {
-		s.reg.mu.Lock()
-		read = !s.reg.at.Before(at)
-		s.reg.mu.Unlock()
-		if !read {
-			_, err := s.reg.renew(onStatus(ctx), s.nowFn, s.readRegister)
-			read = err != nil // the floor below has the requests wait for the next
+	for !s.reg.readSince(at) {
+		if _, err := s.reg.renew(onStatus(ctx), s.nowFn, s.readRegister); err != nil {
+			return
 		}
 	}
+}
+
+// nothingBefore has no register and no attribution read before at answer.
+func (s *Store) nothingBefore(at time.Time) {
 	s.reg.since(at)
 	for _, sn := range s.provSnap.asked() {
 		sn.since(at)
 	}
-	s.gatedBy.Store(&fingerprint)
+}
+
+// allReadSince reports whether the register and every attribution kept were
+// read at or after at.
+func (s *Store) allReadSince(at time.Time) bool {
+	for _, sn := range s.provSnap.asked() {
+		if !sn.readSince(at) {
+			return false
+		}
+	}
+	return s.reg.readSince(at)
+}
+
+// readSince reports whether the last read began at or after at.
+func (r *snapshot[T]) readSince(at time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.at.Before(at)
 }
 
 // hasItems reports whether a read is kept, however old.

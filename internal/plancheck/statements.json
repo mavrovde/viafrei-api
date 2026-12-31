@@ -355,7 +355,7 @@
 "api_provenance_static_probe": {"text":"bc6c2cba602df671","queryId":"1736508591054708248","meanMs":6.5344,"enough":true,"from":"2026-12-25T04:19:48.144874178Z","cap":{"maxMs":5,"basis":"viafrei-api 2.22.0's budget, kept: 2.24.0 changed the statement's text, which measured 7.5 ms per call (2026-12-24), and a release does not raise a budget"}},
 "api_punctuality_snapshot_age": {"text":"d93d05df202cb8ee","queryId":"-3967653678435349478","meanMs":0.0415,"enough":true,"from":"2026-12-21T12:23:58.923637892Z"},
 "api_recommendation_ids": {"text":"6694698fe5612950","queryId":"911150719585950656","from":"2026-12-25T10:15:13.269942135Z"},
-"api_reference_versions": {"text":"c3fca05b5f703a78","queryId":"-7341368851673588882","meanMs":284.1577,"from":"2026-12-25T04:19:48.144874178Z"},
+"api_reference_versions": {"text":"3cd00b17734ea48b","queryId":"-7341368851673588882","meanMs":284.1577,"from":"2026-12-25T04:19:48.144874178Z"},
 "api_register": {"text":"f4dab2e84acfc049","queryId":"7691612704999438434","meanMs":95.2708,"from":"2026-12-25T04:19:48.144874178Z"},
 "api_register_differences": {"text":"2e4d9017b7e85646","queryId":"-1775793815316781206","meanMs":20.9797,"from":"2026-12-24T09:27:26.280120301Z"},
 "api_register_probe": {"text":"330a94bffd52f344","queryId":"-1597011373250240295","meanMs":5.8482,"enough":true,"from":"2026-12-25T04:19:48.144874178Z","cap":{"maxMs":5,"basis":"viafrei-api 2.22.0's budget, kept: 2.24.0 changed the statement's text, which measured 7.2 ms per call (2026-12-24), and a release does not raise a budget"}},

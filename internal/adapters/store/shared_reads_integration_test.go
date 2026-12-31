@@ -3,10 +3,12 @@
 package store_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -120,5 +122,67 @@ func TestTheCreditIsAsNewAsTheVersions(t *testing.T) {
 	}
 	if credit, held := read(); credit != "the new line" || !held {
 		t.Errorf("%q, held %v after the versions were read", credit, held)
+	}
+}
+
+// A credit alone changes: no kept copy ends for it, and the answers are tagged
+// with the fingerprint from before until the register and the attribution were
+// read again.
+func TestANewCreditIsToldWithItsFingerprint(t *testing.T) {
+	_, cp := private(t)
+	st := storeWith(t, cp.ReaderURL, "VFAPI_DB_REGISTER_STALE_FOR=60s", "VFAPI_DB_PROVENANCE_STALE_FOR=60s")
+	ctx, write := bounded(t), owned(t, cp)
+	write(t, factsOf("tankerkoenig", "{licence,credit}", `"the old line"`)...)
+	read := func() (fingerprint, credit string) {
+		t.Helper()
+		vs, err := st.FreshnessVersions(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ps, err := st.Provenance(ctx, []string{"tankerkoenig"}, "de")
+		if err != nil || len(ps) == 0 {
+			t.Fatalf("%v, %v", ps, err)
+		}
+		return vs.Register, ps[0].Source.AttributionText
+	}
+	old, credit := read()
+	if credit != "the old line" {
+		t.Fatalf("credited %q", credit)
+	}
+	write(t, factsOf("tankerkoenig", "{licence,credit}", `"the new line"`)...)
+	if again, credit := read(); again != old || credit != "the old line" {
+		t.Errorf("credited %q, tagged with the new fingerprint: %v", credit, again != old)
+	}
+	if err := errors.Join(store.RefreshRegister(ctx, st), store.RenewProvenance(ctx, st)); err != nil {
+		t.Fatal(err)
+	}
+	if again, credit := read(); again == old || credit != "the new line" {
+		t.Errorf("credited %q, tagged with the old fingerprint: %v, after both were read again", credit, again == old)
+	}
+}
+
+// Sources written again with the same content, as an import of their
+// configuration does, move no fingerprint: only what they say does.
+func TestSourcesWrittenAgainAsTheyWereMoveNoFingerprint(t *testing.T) {
+	_, cp := private(t)
+	st := storeWith(t, cp.ReaderURL)
+	ctx, write := bounded(t), owned(t, cp)
+	write(t, factsOf("tankerkoenig", "{licence,credit}", `"the line"`)...)
+	read := func() string {
+		t.Helper()
+		vs, err := store.ReadVersions(ctx, st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return vs.Register
+	}
+	before := read()
+	write(t, `update public.source_facts set facts = facts, updated_at = updated_at + interval '1 hour', config_sha256 = md5(config_sha256) || md5(config_sha256)`)
+	if read() != before {
+		t.Error("the same content has another fingerprint")
+	}
+	write(t, factsOf("tankerkoenig", "{licence,credit}", `"another line"`)...)
+	if read() == before {
+		t.Error("another content has the same fingerprint")
 	}
 }

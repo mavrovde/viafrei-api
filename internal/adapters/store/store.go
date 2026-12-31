@@ -214,9 +214,7 @@ type Store struct {
 	answersMin  int
 	regKept     registerKept
 	live        liveReads
-	// gatedBy is the register fingerprint of the newest versions answered
-	// (registerMoved).
-	gatedBy atomic.Pointer[string]
+	under       answeredUnder
 	// life ends at Close, and every read with it (transact).
 	life    context.Context
 	endLife context.CancelFunc

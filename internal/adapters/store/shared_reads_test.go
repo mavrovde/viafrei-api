@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 )
 
 // waitersOf asks r n times at one moment, while the read of the first runs,
@@ -217,5 +219,67 @@ func TestNoReadFromBeforeAChangeAnswersAfterIt(t *testing.T) {
 	}
 	if get() != 3 {
 		t.Error("read again without a change")
+	}
+}
+
+// The new fingerprint is told at once when something is taken back, and the
+// copies from before answer no more; any other change is told once the copies
+// were read again, or are db.register_stale_for old, and they answer meanwhile.
+func TestOnlyWhatIsTakenBackEndsTheCopiesAtOnce(t *testing.T) {
+	const open = "consumer,commercial,public,shown,free,"
+	for name, c := range map[string]struct {
+		permits map[string]string
+		ends    bool
+	}{
+		"the same terms, another credit": {map[string]string{"a": open, "b": "consumer,shown,free,"}, false},
+		"a new source":                   {map[string]string{"a": open, "b": "consumer,shown,free,", "c": open}, false},
+		"more is permitted":              {map[string]string{"a": open, "b": open}, false},
+		"a hold":                         {map[string]string{"a": "consumer,commercial,public,free,", "b": "consumer,shown,free,"}, true},
+		"a use class withdrawn":          {map[string]string{"a": "consumer,public,shown,free,", "b": "consumer,shown,free,"}, true},
+		"for own keys alone":             {map[string]string{"a": "consumer,commercial,shown,free,", "b": "consumer,shown,free,"}, true},
+		"terms to accept":                {map[string]string{"a": "consumer,commercial,public,shown,terms x,", "b": "consumer,shown,free,"}, true},
+		"a source gone":                  {map[string]string{"a": open}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			now := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+			s := &Store{nowFn: func() time.Time { return now }}
+			s.reg.ttl, s.reg.staleFor, s.provSnap.staleFor = time.Second, 5*time.Second, 5*time.Second
+			attribution := s.provSnap.of("de")
+			readAgain := func() {
+				s.reg.items, s.reg.at = []access.Terms{{}}, now
+				attribution.items, attribution.at = []staticFamily{{}}, now
+			}
+			readAgain()
+			if got := s.registerMoved(t.Context(), "1", map[string]string{"a": open, "b": "consumer,shown,free,"}); got != "1" {
+				t.Fatalf("the first: %q", got)
+			}
+			now = now.Add(time.Second)
+			if c.ends {
+				// The register cannot be read again: its context is over.
+				ctx, cancel := context.WithCancel(t.Context())
+				cancel()
+				if got := s.registerMoved(ctx, "2", c.permits); got != "2" || s.reg.answers(now) || attribution.answers(now) {
+					t.Errorf("told %q, the register answers: %v, the attribution: %v", got, s.reg.answers(now), attribution.answers(now))
+				}
+				return
+			}
+			if got := s.registerMoved(t.Context(), "2", c.permits); got != "1" || !s.reg.answers(now) || !attribution.answers(now) {
+				t.Fatalf("told %q before the copies are as new", got)
+			}
+			now = now.Add(time.Second)
+			s.reg.at = now // the attribution is still from before
+			if got := s.registerMoved(t.Context(), "3", c.permits); got != "1" {
+				t.Errorf("told %q with the old attribution", got)
+			}
+			now = now.Add(time.Second)
+			readAgain()
+			if got := s.registerMoved(t.Context(), "3", c.permits); got != "2" {
+				t.Errorf("told %q, want the one the copies are as new as", got)
+			}
+			now = now.Add(5 * time.Second)
+			if got := s.registerMoved(t.Context(), "3", c.permits); got != "3" || s.reg.answers(now) {
+				t.Errorf("told %q after db.register_stale_for, the old register answers: %v", got, s.reg.answers(now))
+			}
+		})
 	}
 }

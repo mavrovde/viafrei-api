@@ -43,6 +43,8 @@ type fake struct {
 	streets    []*string
 	streetsErr error
 	gotStreets []geo.Point
+	// cutParks is whether the sites are cut to the limit asked, as the store does.
+	cutParks bool
 	// world are the car parks a radius holds, in the read's order, of which each
 	// read answers as many as it asks (fetches); the failFetch-th fails. streetAt is
 	// the street at a point.
@@ -296,7 +298,11 @@ func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []str
 	}
 	f.gotListed, f.gotOccupancy, f.gotNow, f.gotWithheld = listed, occ, at, q.Withheld
 	f.gotNear = append(f.gotNear, listed)
-	return askedOf(f.parks, q, listed), false, f.next, f.pkErr
+	parks := askedOf(f.parks, q, listed)
+	if f.cutParks && len(parks) > q.Limit {
+		return parks[:q.Limit], true, f.next, f.pkErr
+	}
+	return parks, false, f.next, f.pkErr
 }
 
 // askedOf are sites without those of a withheld family the read is not asked

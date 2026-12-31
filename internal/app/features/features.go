@@ -815,6 +815,19 @@ func (s *Service) coverageOfKind(ctx context.Context, q parking.Query, permitted
 	return ungated(parkingFamiliesOf(sites), gated), err
 }
 
+// parkingLots are the sites of a read that may be listed, and each lot of them
+// once, as the list answers it (parking.FoldSites); with the families whose terms
+// have no note (withholdUnnoted).
+func (s *Service) parkingLots(ctx context.Context, read []parking.Site, gated map[string]bool, pending []string, now time.Time) (sites, lots []parking.Site, unnoted []string, err error) {
+	if sites, err = s.insideRegisterLand(ctx, read); err != nil {
+		return nil, nil, nil, err
+	}
+	if sites, unnoted, err = s.withholdUnnoted(ctx, sites, gated, pending); err != nil {
+		return nil, nil, nil, err
+	}
+	return sites, parking.FoldSites(withholdPending(slices.Clone(sites), pending), now), unnoted, nil
+}
+
 // insideRegisterLand keeps a regional register's sites where they belong,
 // inside its own Land, as the platform's parking search does
 // (parking.OutsideRegisterLand): only the sites of a register that has a
@@ -888,27 +901,33 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// filter keeps no such site and the next report reads none of them
 	// (parking.Query.Withheld), so the page, its cut and its clock are the
 	// same whatever the withheld report says.
-	read, err := s.parkingList(ctx, q, fq, permitted, listed, now)
-	sites, more, next := read.Sites, read.More, read.Next
-	// whole are the families of every site of the kind asked in the circle,
-	// when the list read them all.
-	var whole []string
-	if fq.Circle() && fq.Limit > 0 && !more {
-		whole = parkingFamiliesOf(sites)
-	}
-	if err == nil {
-		sites, err = s.insideRegisterLand(ctx, sites)
-	}
-	if err != nil {
-		return Answer[parking.Site]{}, err
-	}
 	gated := map[string]bool{}
 	for _, t := range reg {
 		gated[t.Family] = t.AcceptanceRequired
 	}
-	sites, unnoted, err := s.withholdUnnoted(ctx, sites, gated, pending)
+	read, err := s.parkingList(ctx, q, fq, permitted, listed, now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
+	}
+	sites, folded, unnoted, err := s.parkingLots(ctx, read.Sites, gated, pending, now)
+	// Rows that are twins, or lie outside their register's Land, may leave the
+	// page short though the store has more: a page is short only where the list
+	// ends, for the next one begins where this one was to end.
+	for ask := fq; err == nil && q.Limit > 0 && read.More && len(folded) < q.From+q.Limit && len(read.Sites) >= ask.Limit; {
+		ask.Limit *= 2
+		if read.Sites, read.More, read.Next, err = s.repos.Parking.ParkingNear(ctx, ask, permitted, listed, now); err == nil {
+			sites, folded, unnoted, err = s.parkingLots(ctx, read.Sites, gated, pending, now)
+		}
+	}
+	if err != nil {
+		return Answer[parking.Site]{}, err
+	}
+	more, next := read.More, read.Next
+	// whole are the families of every site of the kind asked in the circle,
+	// when the list read them all.
+	var whole []string
+	if fq.Circle() && fq.Limit > 0 && !more {
+		whole = parkingFamiliesOf(read.Sites)
 	}
 	offered, err := s.parkingOffered(ctx, q, fq, sites, listed, pending, now)
 	if err != nil {
@@ -916,7 +935,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	}
 	var contributed, occupancy []string
 	// A query without a limit (0) is cut by its store alone.
-	sites = parking.FoldSites(withholdPending(sites, pending), now)
+	sites = folded
 	if to := q.From + q.Limit; q.Limit > 0 && len(sites) > to {
 		sites, more = sites[:to], true
 	}

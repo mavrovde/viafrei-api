@@ -466,3 +466,48 @@ func TestAShortPageReadsOn(t *testing.T) {
 		t.Errorf("fewer than counted: %v reads, %+v %v", f.fetches, a.Around, err)
 	}
 }
+
+// The pages of the sites themselves: rows that are one lot leave no page short,
+// and no lot is left out or told twice.
+func TestThePagesOfTheSitesAreOneList(t *testing.T) {
+	reg := append(slices.Clone(register), access.Terms{Family: "parkapi_bw_aalen", Domain: "parking", UseClasses: all, Version: "v1"})
+	k := key("commercial", allScopes, "p1", "parkapi_bw_aalen")
+	for _, twins := range []int{1, 4} {
+		f := &fake{cutParks: true, reg: reg}
+		for i := range 60 {
+			// each lot by as many rows of one place as twins says
+			lot := i / twins
+			f.parks = append(f.parks, parking.Site{ID: strconv.Itoa(i), Family: "p1", Kind: parking.KindGarage, Name: str("Lot " + strconv.Itoa(lot)),
+				Location: geo.Point{Lat: 50 + float64(lot)*0.01, Lon: 9}})
+			if i%twins > 0 {
+				f.parks[i].Family = "parkapi_bw_aalen" // it yields to another source's row within 30 m
+			}
+		}
+		pages := func(limit int) (out []string) {
+			for from := 0; ; from += limit {
+				a, err := service(f, nil).Parking(context.Background(), k, parking.Query{At: geo.Point{Lat: 50, Lon: 9}, RadiusM: 1000, Limit: limit, From: from})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, v := range a.Items {
+					out = append(out, v.ID)
+				}
+				if a.HasMore && len(a.Items) < limit {
+					t.Fatalf("limit %d from %d: %d entries and more", limit, from, len(a.Items))
+				}
+				if !a.HasMore {
+					return out
+				}
+			}
+		}
+		whole := pages(100)
+		if len(whole) != 60/twins {
+			t.Fatalf("%d rows a lot: %d lots, %q", twins, len(whole), whole)
+		}
+		for _, limit := range []int{1, 3, 20} {
+			if got := pages(limit); !slices.Equal(got, whole) {
+				t.Errorf("%d rows a lot, limit %d: %q, want %q", twins, limit, got, whole)
+			}
+		}
+	}
+}

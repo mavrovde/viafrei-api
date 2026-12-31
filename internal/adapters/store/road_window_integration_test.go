@@ -101,43 +101,46 @@ func TestAWindowHoldsWhatIsInForceNow(t *testing.T) {
 		{"a Land", area(roads.AreaQuery{State: *ramp.State})}, {"Germany", area(roads.AreaQuery{State: "de"})},
 	}
 	for _, r := range readers {
-		for _, kinds := range [][]roads.Kind{nil, {roads.KindClosure}, {roads.KindRoadworks}, {roads.KindRestriction}, {roads.KindClosure, roads.KindRoadworks}} {
-			got := map[string][]string{}
-			for _, w := range windows {
-				f := w.f
-				f.Kinds, f.MinSeverity = kinds, roads.SeverityInfo
-				c, err := r.ask(f)
-				if err != nil {
-					t.Fatalf("%s over %s: %v", r.name, w.name, err)
+		// One subtest a question, each a leaf within the 2 s bound (TST-012).
+		t.Run(r.name, func(t *testing.T) {
+			for _, kinds := range [][]roads.Kind{nil, {roads.KindClosure}, {roads.KindRoadworks}, {roads.KindRestriction}, {roads.KindClosure, roads.KindRoadworks}} {
+				got := map[string][]string{}
+				for _, w := range windows {
+					f := w.f
+					f.Kinds, f.MinSeverity = kinds, roads.SeverityInfo
+					c, err := r.ask(f)
+					if err != nil {
+						t.Fatalf("%s over %s: %v", r.name, w.name, err)
+					}
+					got[w.name] = ids(c.Items)
 				}
-				got[w.name] = ids(c.Items)
-			}
-			for _, p := range [][2]string{{"now", "a day"}, {"a day", "a week"}, {"now", "the days from today"}} {
-				for _, id := range got[p[0]] {
-					if !slices.Contains(got[p[1]], id) {
-						t.Errorf("%s, kinds %v: %s is listed over %s and not over %s", r.name, kinds, id, p[0], p[1])
+				for _, p := range [][2]string{{"now", "a day"}, {"a day", "a week"}, {"now", "the days from today"}} {
+					for _, id := range got[p[0]] {
+						if !slices.Contains(got[p[1]], id) {
+							t.Errorf("%s, kinds %v: %s is listed over %s and not over %s", r.name, kinds, id, p[0], p[1])
+						}
+					}
+				}
+				if r.name == "B27" {
+					continue
+				}
+				for _, w := range []struct {
+					window, id string
+					want       bool
+				}{
+					{"now", "win-ramp", kinds == nil || slices.Contains(kinds, roads.KindClosure)},
+					{"a week", "win-ramp", kinds == nil || slices.Contains(kinds, roads.KindClosure)},
+					{"now", "win-years", false}, {"a day", "win-years", false}, {"a week", "win-years", false},
+					{"now", "win-soon", false}, {"a day", "win-soon", false},
+					{"a week", "win-soon", kinds == nil || slices.Contains(kinds, roads.KindRoadworks)},
+					{"a week", "win-lanes", kinds == nil || slices.Contains(kinds, roads.KindRestriction) || (r.name == "a place" && slices.Contains(kinds, roads.KindRoadworks))},
+				} {
+					if in := slices.Contains(got[w.window], fixtures.PlantedEvent(w.id)); in != w.want {
+						t.Errorf("%s, kinds %v, over %s: %s listed %t, want %t", r.name, kinds, w.window, w.id, in, w.want)
 					}
 				}
 			}
-			if r.name == "B27" {
-				continue
-			}
-			for _, w := range []struct {
-				window, id string
-				want       bool
-			}{
-				{"now", "win-ramp", kinds == nil || slices.Contains(kinds, roads.KindClosure)},
-				{"a week", "win-ramp", kinds == nil || slices.Contains(kinds, roads.KindClosure)},
-				{"now", "win-years", false}, {"a day", "win-years", false}, {"a week", "win-years", false},
-				{"now", "win-soon", false}, {"a day", "win-soon", false},
-				{"a week", "win-soon", kinds == nil || slices.Contains(kinds, roads.KindRoadworks)},
-				{"a week", "win-lanes", kinds == nil || slices.Contains(kinds, roads.KindRestriction) || (r.name == "a place" && slices.Contains(kinds, roads.KindRoadworks))},
-			} {
-				if in := slices.Contains(got[w.window], fixtures.PlantedEvent(w.id)); in != w.want {
-					t.Errorf("%s, kinds %v, over %s: %s listed %t, want %t", r.name, kinds, w.window, w.id, in, w.want)
-				}
-			}
-		}
+		})
 	}
 }
 

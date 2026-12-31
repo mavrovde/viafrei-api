@@ -22,3 +22,15 @@ func TestAShortTextIsReadByItsOwnStatement(t *testing.T) {
 		}
 	}
 }
+
+// TestAShortReadIsMadeOfOneThatHoldsTheTextTest: a statement without the text
+// test gets no short text's twin that would silently ask the same as it does.
+func TestAShortReadIsMadeOfOneThatHoldsTheTextTest(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	defer func() {
+		if recover() == nil {
+			t.Error("a statement without the text test got a short text's twin")
+		}
+	}()
+	poiShort("api_place_poi_near_one", poiCategoryNearest, poiHoldsOne)
+}

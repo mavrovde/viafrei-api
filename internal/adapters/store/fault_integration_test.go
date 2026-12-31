@@ -596,6 +596,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
 			return err
 		},
+		"A short text in Resolve": func(ctx context.Context, s *store.Store) error {
+			_, err := s.ResolveReads(every).PoiRows(ctx, places.PoiRead{Statement: places.PoiAnywhere, Args: []any{"a1", "A1", 0.3, 5, nil, []string(nil)}})
+			return err
+		},
 		"Places": func(ctx context.Context, s *store.Store) error {
 			_, _, err := s.Places(ctx, places.Query{Text: town, Limit: 5}, every, every, every)
 			return err

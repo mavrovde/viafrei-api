@@ -33,7 +33,9 @@ func TestATrainsKindIsTheBoardsOnItsDay(t *testing.T) {
 	}
 	transit.NameTrains(rows, []transit.NamedTrain{
 		{Number: "377", Category: "ICE", PlannedAt: at.Add(-5 * time.Hour)}, {Number: "377", Category: "ICE", PlannedAt: at.Add(-4 * time.Hour)},
-		{Number: "60402", Category: "EN", PlannedAt: at}, {Number: "60402", Category: "NJ", PlannedAt: at}, {Number: "60403", PlannedAt: at}})
+		{Number: "60402", Category: "EN", PlannedAt: at}, {Number: "60402", Category: "NJ", PlannedAt: at}, {Number: "60403", PlannedAt: at},
+		// a regional line of the number is no train of it
+		{Number: "377", Category: "RB", PlannedAt: at}, {Number: "60403", Category: "RB", PlannedAt: at}})
 	want := []string{"ICE", "", "IC", "", "", "ECE", "", "", "ICE"}
 	for i, d := range rows {
 		got := ""

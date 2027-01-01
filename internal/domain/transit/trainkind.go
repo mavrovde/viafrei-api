@@ -53,15 +53,17 @@ func TrainsWithoutKind(rows []Departure) []string {
 
 // NameTrains sets the kind of each long-distance train without one that the
 // railway's boards name by its number on the day it leaves (Europe/Berlin), and
-// credits them: a number is another train on another day. A train they name not,
-// or in two ways, keeps none.
+// credits them: a number is another train on another day. Only the kinds of the
+// long-distance trains (longName) are taken: of a regional train the boards
+// write the line behind the kind ("RB 13"), which is no number of a train. A
+// train they name not, or in two ways, keeps none.
 func NameTrains(rows []Departure, named []NamedTrain) {
 	type run struct{ number, day string }
 	dayOf := func(at time.Time) string { return at.In(berlin).Format(time.DateOnly) }
 	kinds := map[run][]string{}
 	for _, t := range named {
 		k := run{t.Number, dayOf(t.PlannedAt)}
-		if t.Category != "" && !slices.Contains(kinds[k], t.Category) {
+		if longName.MatchString(t.Category) && !slices.Contains(kinds[k], t.Category) {
 			kinds[k] = append(kinds[k], t.Category)
 		}
 	}

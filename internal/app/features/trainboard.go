@@ -21,6 +21,9 @@ type TrainBoards interface {
 	// StoredTrainBoard returns the board the stored-boards worker wrote
 	// for the station of eva under the families, nil when none is.
 	StoredTrainBoard(ctx context.Context, eva string, families []string) (*transit.StoredBoard, error)
+	// TrainKinds reads the trains of these numbers on every board the
+	// stored-boards worker wrote under the families.
+	TrainKinds(ctx context.Context, numbers, families []string) ([]transit.NamedTrain, error)
 	// TrainInterchange reads the lines, the U-Bahn and tram calls in
 	// [from, to) around now and their Trip Updates of the timetable stops
 	// of the station of evas.

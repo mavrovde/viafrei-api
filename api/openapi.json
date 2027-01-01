@@ -7549,7 +7549,7 @@
             "type": "boolean"
           },
           "category": {
-            "description": "The train category (ICE, RE, S) where a live source names it; null otherwise.",
+            "description": "The train category (ICE, RE, S) where a live source names it, and for a long-distance train where its line says it or a board of the railway names the train by its number on that day; null otherwise, never guessed from the number.",
             "type": [
               "string",
               "null"

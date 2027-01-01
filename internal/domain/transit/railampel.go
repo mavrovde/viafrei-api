@@ -39,7 +39,7 @@ const (
 )
 
 var (
-	longName        = regexp.MustCompile(`^(?:ICE|ICD|IC|EC|ECE|EN|NJ|RJ|RJX|FLX|TGV)(?:\s?\d|$)`)
+	longName        = regexp.MustCompile(`^(ICE|ICD|IC|EC|ECE|EN|NJ|RJ|RJX|FLX|TGV)(?:\s?\d|$)`)
 	sbahnName       = regexp.MustCompile(`^S\s?\d`)
 	railLineName    = regexp.MustCompile(`^(?:S|RE|RB|IRE|ICE|IC|EC|ECE|RJ|RJX|NJ|EN|FLX|MEX|TGV)\s?\d`)
 	replacementWord = regexp.MustCompile(`(?i)(?:^|[^A-Za-z])(?:SEV(?:[^A-Za-z]|$)|Ersatz|Schienenersatz)`)

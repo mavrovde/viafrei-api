@@ -71,7 +71,9 @@ var ErrScopeDenied = errors.New("features: the key's plan does not include the p
 type OverviewQuery struct {
 	PlaceID string
 	// Needs are the parts asked for; empty asks for every part.
-	Needs        []Part
+	Needs []Part
+	// PlaceOnly asks for no part: the place alone, which needs none to be ok.
+	PlaceOnly    bool
 	RadiusM      int
 	PerPartLimit int
 }
@@ -83,7 +85,7 @@ var placeID = regexp.MustCompile(`^[0-9]+$`)
 // place is read from the places store, then each asked part from its own
 // store, one after the other in the order of Parts, each under the licence
 // gate on its own and within its own sub-deadline. The answer stands when at
-// least one part is ok (FR-BRIEF-005).
+// least one part is ok (FR-BRIEF-005), or when none is asked (PlaceOnly).
 func (s *Service) Overview(ctx context.Context, key access.Record, q OverviewQuery) (Overview, error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err == nil {
@@ -116,10 +118,10 @@ func (s *Service) Overview(ctx context.Context, key access.Record, q OverviewQue
 	out := Overview{Place: place}
 	families := []string{place.Family}
 	var hidden []string
-	ok := false
+	ok := q.PlaceOnly
 	for _, part := range Parts {
 		res := PartResult{Part: part, Status: StatusNotRequested}
-		if len(q.Needs) == 0 || slices.Contains(q.Needs, part) {
+		if !q.PlaceOnly && (len(q.Needs) == 0 || slices.Contains(q.Needs, part)) {
 			fams, withheld, partial, err := s.runPart(ctx, key, reg, gate, part, place, q, &out)
 			res.Status, res.Err = s.status(err), err
 			if errors.Is(err, ErrGateViolation) {

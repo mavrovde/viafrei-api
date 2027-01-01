@@ -64010,7 +64010,7 @@
     },
     "/v1/places/{placeId}/overview": {
       "get": {
-        "description": "A composed answer: the place, then each asked part (charging, parking) around it, each under the licence gate on its own and within its own sub-deadline (compose.part_deadline). A part that is not ok is absent from data and named in meta.parts. 200 when at least one part is ok. Needs the scope places; each part also needs its own scope.",
+        "description": "A composed answer: the place, then each asked part (charging, parking) around it, each under the licence gate on its own and within its own sub-deadline (compose.part_deadline). A part that is not ok is absent from data and named in meta.parts. 200 when at least one part is ok, or when none is asked (needs=none: the place alone, without the cost of a part). Needs the scope places; each part also needs its own scope.",
         "operationId": "getPlaceOverview",
         "parameters": [
           {
@@ -64043,16 +64043,17 @@
             }
           },
           {
-            "description": "The parts to compute, comma-separated. Default: every part.",
+            "description": "The parts to compute, comma-separated. Default: every part. none, given alone, computes none: the answer is the place by itself (its id, name, kind and position, meta.page and its own credit), every part is not_requested in meta.parts, and no scope but places is needed.",
             "explode": false,
             "in": "query",
             "name": "needs",
             "schema": {
-              "description": "The parts to compute, comma-separated. Default: every part.",
+              "description": "The parts to compute, comma-separated. Default: every part. none, given alone, computes none: the answer is the place by itself (its id, name, kind and position, meta.page and its own credit), every part is not_requested in meta.parts, and no scope but places is needed.",
               "items": {
                 "enum": [
                   "charging",
-                  "parking"
+                  "parking",
+                  "none"
                 ],
                 "type": "string"
               },

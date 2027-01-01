@@ -680,6 +680,26 @@ func TestPlaceOverviewAnswer(t *testing.T) {
 	}
 }
 
+// needs=none asks the place alone: no part is read, each says so, and the
+// answer is whole. Beside a part it is refused.
+func TestAnOverviewOfThePlaceAlone(t *testing.T) {
+	req.Covers(t, "FR-BRIEF-008")
+	f := everyAnswer()
+	f.overview.Charging, f.overview.Parking, f.overview.Partial = nil, nil, false
+	f.overview.Parts = []features.PartResult{{Part: features.PartCharging, Status: features.StatusNotRequested}, {Part: features.PartParking, Status: features.StatusNotRequested}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/places/pl-01-0001/overview?needs=none", bearer)
+	if w.Code != http.StatusOK || !f.gotOver.PlaceOnly || len(f.gotOver.Needs) != 0 {
+		t.Fatalf("%d %s, asked %+v", w.Code, w.Body, f.gotOver)
+	}
+	body := decode(t, w)
+	data, _ := body["data"].(map[string]any)
+	if pl, _ := data["place"].(map[string]any); len(data) != 1 || pl["id"] != "pl-01-0001" || slices.Contains(warningCodes(meta(t, body)), "partial") {
+		t.Errorf("body %v", body)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/places/pl-01-0001/overview?needs=none,parking", bearer), 400, "invalid-parameter")
+}
+
 func TestPartProblemTypes(t *testing.T) {
 	req.Covers(t, "FR-BRIEF-005")
 	for err, slug := range map[error]string{

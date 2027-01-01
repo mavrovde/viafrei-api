@@ -140,7 +140,7 @@ func cpStr(s string) *string { return &s }
 // A place whose asked terms another source's record states says them, and
 // credits that source.
 func TestAPlaceCreditsWhoStatesItsTerms(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-001", "LIC-017")
+	req.Covers(t, "FR-ENERGY-001", "LIC-003")
 	f := &cpFake{recs: []energy.PlaceRecord{{Source: "op", SiteID: "a", Location: cpCentre, TermsBy: []string{"lsr"}}, {Source: "op", SiteID: "b", Location: geo.Point{Lat: 52.53, Lon: 13.5}, DistanceM: 900}}}
 	a, err := cpService(f).ChargingPlaces(context.Background(), key("commercial", []access.Scope{"energy"}, "op", "lsr", "st"),
 		features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5, Terms: []string{"card"}})

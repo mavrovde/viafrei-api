@@ -14,17 +14,20 @@ import (
 )
 
 type boards struct {
-	board     *transit.TrainBoard
-	stored    *transit.StoredBoard
-	ic        transit.InterchangeRead
-	err       error
-	storedErr error
-	icErr     error
-	gotEVA    string
-	gotFams   []string
-	gotEVAs   []string
-	gotFrom   time.Time
-	gotTo     time.Time
+	board      *transit.TrainBoard
+	stored     *transit.StoredBoard
+	ic         transit.InterchangeRead
+	err        error
+	storedErr  error
+	icErr      error
+	gotEVA     string
+	kinds      []transit.NamedTrain
+	kindsErr   error
+	gotNumbers []string
+	gotFams    []string
+	gotEVAs    []string
+	gotFrom    time.Time
+	gotTo      time.Time
 }
 
 func (b *boards) TrainBoard(_ context.Context, eva string, fams []string) (*transit.TrainBoard, error) {
@@ -34,6 +37,11 @@ func (b *boards) TrainBoard(_ context.Context, eva string, fams []string) (*tran
 
 func (b *boards) StoredTrainBoard(_ context.Context, _ string, _ []string) (*transit.StoredBoard, error) {
 	return b.stored, b.storedErr
+}
+
+func (b *boards) TrainKinds(_ context.Context, numbers, _ []string) ([]transit.NamedTrain, error) {
+	b.gotNumbers = numbers
+	return b.kinds, b.kindsErr
 }
 
 func (b *boards) TrainInterchange(_ context.Context, evas []string, from, to, _ time.Time, _ []string) (transit.InterchangeRead, error) {

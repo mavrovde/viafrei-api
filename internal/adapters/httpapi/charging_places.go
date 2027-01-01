@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -76,28 +77,15 @@ type ChargingPricesPublished struct {
 }
 
 // refusedWithGroup are the inputs a place-grouped answer does not take:
-// the platform's place answer reads public sites under these filters alone.
+// the platform's place answer reads public sites alone.
 func (in *ChargingInput) refusedWithGroup() []error {
 	if in.Group != groupPlace {
 		return nil
 	}
-	refuse := func(name string, v any) error {
-		return &huma.ErrorDetail{Location: "query." + name, Message: "not with group=place", Value: v}
-	}
-	var errs []error
-	if in.MaxKw > 0 {
-		errs = append(errs, refuse("max_kw", in.MaxKw))
-	}
-	if in.Operator != "" {
-		errs = append(errs, refuse("operator", in.Operator))
-	}
-	if len(in.Conditions) > 0 {
-		errs = append(errs, refuse("conditions", in.Conditions))
-	}
 	if in.Access != "" && in.Access != string(energy.FilterPublic) {
-		errs = append(errs, refuse("access", in.Access))
+		return []error{&huma.ErrorDetail{Location: "query.access", Message: "not with group=place", Value: in.Access}}
 	}
-	return errs
+	return nil
 }
 
 func strOrNil(s *string) *string {
@@ -240,12 +228,13 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			place.ReportedLocation = &at
 		}
 		var recs []energy.PlaceRecord
-		var fams []string
+		var fams, held []string
 		var maxKw *float64
 		available, fresh := 0, false
 		for _, m := range p.Members {
 			recs = append(recs, m.Record)
-			fams = append(append(fams, m.Record.Source), m.StatusSources...)
+			fams = slices.Concat(fams, []string{m.Record.Source}, m.StatusSources, m.Record.TermsBy)
+			held = append(held, m.Record.HeldTerms...)
 			ids := m.Record.SiteIDs
 			if len(ids) == 0 {
 				ids = []string{m.Record.SiteID}
@@ -284,7 +273,9 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 		item.FromRegister = place.FromRegister
 		place.RegisterReleasedOn = energy.RegisterReleaseOf(recs, a.Register)
 		item.Summary = ChargingSummary{ChargePoints: len(item.ChargePoints), MaxPowerKw: maxKw}
-		item.Terms = siteTerms(item.ChargePoints)
+		// What another record of the place states is the place's, and no single
+		// point's.
+		item.Terms = siteTerms(append(slices.Clone(item.ChargePoints), ChargePoint{Terms: chargeTermsOf(held, held)}))
 		if fresh {
 			item.Summary.AvailableNow = &available
 		}

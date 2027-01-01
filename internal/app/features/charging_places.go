@@ -49,6 +49,11 @@ type PlaceQuery struct {
 	MinKw         float64
 	Connector     string
 	OnlyAvailable bool
+	// MaxKw, OperatorKey and Terms narrow the points as energy.Filter's do; 0
+	// and empty keep every one.
+	MaxKw       float64
+	OperatorKey string
+	Terms       []string
 }
 
 // connectorSpellings are the stored spellings of each asked plug
@@ -155,13 +160,22 @@ func (s *Service) chargingPlaces(ctx context.Context, families []string, q Place
 	if q.OnlyAvailable {
 		scan = energy.MaxScanSites
 	}
-	read := energy.PlaceRead{At: q.At, RadiusM: float64(q.RadiusM), Scan: scan + energy.MovedHeadroom, Connectors: connectorSpellings[q.Connector]}
+	read := energy.PlaceRead{At: q.At, RadiusM: float64(q.RadiusM), Scan: scan + energy.MovedHeadroom, Connectors: connectorSpellings[q.Connector],
+		OperatorKey: q.OperatorKey, Terms: q.Terms}
 	if q.MinKw > 0 {
 		read.MinKw = &q.MinKw
+	}
+	if q.MaxKw > 0 {
+		read.MaxKw = &q.MaxKw
 	}
 	recs, err := repo.ChargingPlaceRecords(ctx, read, fr, now)
 	if err != nil {
 		return PlacesAnswer{}, err
+	}
+	for i := range recs {
+		if len(recs[i].TermsBy) > 0 {
+			recs[i].HeldTerms = q.Terms
+		}
 	}
 	live, err := repo.ChargingLiveness(ctx, fr, now)
 	if err != nil {
@@ -250,8 +264,6 @@ func (s *Service) relocated(ctx context.Context, recs []energy.PlaceRecord, reg 
 	return moved, nil
 }
 
-// placeFamilies are the families of the places' records and of the status
-// sources that decided a point.
 // liveStatusSources are the status sources whose rows decided a fresh
 // state of a place's point.
 func liveStatusSources(ps []energy.Place) []string {
@@ -264,6 +276,8 @@ func liveStatusSources(ps []energy.Place) []string {
 	return out
 }
 
+// placeFamilies are the families of the places' records, of the status sources
+// that decided a point and of the records that state the asked terms.
 func placeFamilies(ps []energy.Place) []string {
 	var out []string
 	for _, p := range ps {
@@ -271,7 +285,7 @@ func placeFamilies(ps []energy.Place) []string {
 			if !slices.Contains(out, m.Record.Source) {
 				out = append(out, m.Record.Source)
 			}
-			for _, f := range m.StatusSources {
+			for _, f := range slices.Concat(m.StatusSources, m.Record.TermsBy) {
 				if !slices.Contains(out, f) {
 					out = append(out, f)
 				}

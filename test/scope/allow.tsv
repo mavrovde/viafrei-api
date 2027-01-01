@@ -133,6 +133,8 @@ denylist	internal/adapters/store/parity_named_integration_test.go	-	owner decisi
 denylist	internal/adapters/store/places.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/poi.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/relations.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/roads_near.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/roads_near_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
 denylist	internal/adapters/store/roads.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/roadshape.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/sharing.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

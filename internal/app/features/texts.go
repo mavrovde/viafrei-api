@@ -288,13 +288,17 @@ func alertText(header *string, carriedBy []string, place string, at *geo.Point, 
 }
 
 // liftTexts are where the lifts and escalators of a station at at are and what
-// is the matter with them, in their operators' words; the first is none of a
-// source that asks that it is not shown.
+// is the matter with them, in their operators' words; the first, which it also
+// states as Place, is none of a source that asks that it is not shown.
 func liftTexts(fs []transit.Facility, at *geo.Point) []freeText {
 	var out []freeText
 	for i := range fs {
 		if f := &fs[i]; answers.Of(f.Family).Units != answers.UnitsByNumber {
-			out = append(out, origin{family: f.ListedBy(), at: at}.words(f.Position, &f.PositionTranslation))
+			o := origin{family: f.ListedBy(), at: at}
+			out = append(out, o.words(f.Position, &f.PositionTranslation))
+			if f.Place = transit.UnitPlace(f.Position); f.Place != nil && *f.Place != *f.Position {
+				out = append(out, o.words(f.Place, &f.PlaceTranslation))
+			}
 		}
 		out = append(out, further(origin{family: fs[i].Family, at: at}.words(fs[i].StateExplanation, &fs[i].StateExplanationTranslation))...)
 	}

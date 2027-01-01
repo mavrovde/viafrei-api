@@ -205,6 +205,9 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 			return Board{}, err
 		}
 	}
+	if err := s.nameTrains(ctx, permitted, calls); err != nil {
+		return Board{}, err
+	}
 	b := transit.PlacedBoard(calls, q, place)
 	// The lines' colours of the departures the board answers.
 	if err := s.repos.Transit.LineColours(ctx, b.Rows); err != nil {
@@ -236,6 +239,27 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 		Answer:  Answer[transit.Departure]{Items: b.Rows, HasMore: b.Matched > len(b.Rows), Families: fams, Partial: partial, At: s.now()},
 		Station: st, Matched: b.Matched, MatchedAll: b.MatchedAll, Dropped: b.Dropped, Reach: reach, Choices: b.Choices,
 	}, nil
+}
+
+// nameTrains names the kind of the long-distance trains of boards that have
+// none (transit.NameTrains), from the railway's boards when the key may read
+// them; nothing is read when every train has its kind.
+func (s *Service) nameTrains(ctx context.Context, permitted []string, boards ...[]transit.Departure) error {
+	var numbers []string
+	for _, b := range boards {
+		numbers = appendNew(numbers, transit.TrainsWithoutKind(b)...)
+	}
+	if len(numbers) == 0 || !slices.Contains(permitted, transit.TrainBoardFamily()) {
+		return nil
+	}
+	named, err := s.repos.TrainBoards.TrainKinds(ctx, numbers, permitted)
+	if err != nil {
+		return err
+	}
+	for _, b := range boards {
+		transit.NameTrains(b, named)
+	}
+	return nil
 }
 
 // placementOf reads what the board's places and step-free filter read of
@@ -306,20 +330,24 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	}
 	// What is read about the boards is read side by side: each read asks the
 	// stops and their departures alone, none what another answers. Each sets a
-	// field of its own: the departures' colours, the stops' alerts, their
-	// surveys.
+	// field of its own: the departures' colours, their trains' kinds, the stops'
+	// alerts, their surveys.
 	var (
 		slugs                 map[string]transit.StationSlug
 		alertFams, surveyFams []string
 		alertsTotal           int
 		surveyPartial         bool
 	)
+	rows := make([][]transit.Departure, len(bs))
+	for i := range bs {
+		rows[i] = bs[i].Board.Rows
+	}
 	reads := []SideRead{
 		{"line_colours", func(ctx context.Context) error {
-			// The lines' colours of the departures the boards answer, in one read.
-			rows := make([][]transit.Departure, len(bs))
-			for i := range bs {
-				rows[i] = bs[i].Board.Rows
+			// The kinds of the trains and the lines' colours, each in one read and
+			// one after the other: both are written into the same departures.
+			if err := s.nameTrains(ctx, permitted, rows...); err != nil {
+				return err
 			}
 			return s.repos.Transit.LineColours(ctx, rows...)
 		}},

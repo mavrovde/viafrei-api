@@ -62,7 +62,11 @@ type roadFake struct {
 	// placed are the families that placed the scope's situations in a Land.
 	placed []string
 	// covering are the families an unregistered road's read names.
-	covering             []string
+	covering []string
+	// near is the municipality near every point, nearErr what its read fails with.
+	near                 *roads.NearMunicipality
+	nearErr              error
+	gotNear              []geo.Point
 	gotSince             time.Time
 	gotRoad              roads.CorridorQuery
 	gotArea              roads.AreaQuery
@@ -70,6 +74,17 @@ type roadFake struct {
 	gotFams              roads.Families
 	gotNow               time.Time
 	roadCalls, readCalls int
+}
+
+func (f *roadFake) MunicipalitiesNear(_ context.Context, at []geo.Point, _ float64, _ []string) (map[geo.Point]roads.NearMunicipality, error) {
+	f.gotNear = at
+	out := map[geo.Point]roads.NearMunicipality{}
+	if f.near != nil {
+		for _, p := range at {
+			out[p] = *f.near
+		}
+	}
+	return out, f.nearErr
 }
 
 func (f *roadFake) Road(_ context.Context, ref string) (roads.Road, error) {

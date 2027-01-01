@@ -104,6 +104,8 @@ type PageLift struct {
 	Position *string `json:"position" nullable:"true"`
 	// PositionTranslation is additive.
 	PositionTranslation *MessageTranslation `json:"positionTranslation,omitempty" doc:"position in the language asked (lang), as a service alert's headerTranslation: done, pending or none; absent when lang is German or not asked, when the source may not be translated, or asks that its description is not shown."`
+	Place               *string             `json:"place" nullable:"true" example:"zu Gleis 2" doc:"Where it is, to say behind the unit's kind: position without the word of its own kind and its own number in front (Aufzug 04 zu Gleis 2 is zu Gleis 2); null when position says nothing else, or is not published, or its source asks that it is not shown."`
+	PlaceTranslation    *MessageTranslation `json:"placeTranslation,omitempty" doc:"place in the language asked (lang), as positionTranslation."`
 	State               string              `json:"state" enum:"active,inactive,unknown"`
 	EquipmentNo         *string             `json:"equipmentNo" nullable:"true"`
 }
@@ -281,7 +283,7 @@ func stationPageData(ctx context.Context, p features.StationPage, lang string) *
 			lifts := make([]PageLift, len(p.Lifts))
 			ps.Lifts = &lifts
 			for i, f := range p.Lifts {
-				lifts[i] = PageLift{ID: f.ID, Kind: f.Kind, Position: f.Position, PositionTranslation: messageTranslation(f.PositionTranslation), State: f.State, EquipmentNo: f.EquipmentNo}
+				lifts[i] = PageLift{ID: f.ID, Kind: f.Kind, Position: f.Position, PositionTranslation: messageTranslation(f.PositionTranslation), Place: f.Place, PlaceTranslation: messageTranslation(f.PlaceIn()), State: f.State, EquipmentNo: f.EquipmentNo}
 			}
 		case "platforms":
 			ps.Platforms = platformsOf(p.Platforms, sec.At)

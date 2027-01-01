@@ -137,7 +137,8 @@ func (s *Service) WeatherRisk(ctx context.Context, key access.Record, q weather.
 
 // DrivingRules answers "what are the rules on this topic" for key. The
 // rules are curated content carried by the permitted rules families, which
-// the answer is attributed to.
+// the answer is attributed to. A language asked beside German and English has
+// its texts from the curated table (rules.TextIn), never from a machine.
 func (s *Service) DrivingRules(ctx context.Context, key access.Record, code string) (rules.Topic, Answer[rules.Rule], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -150,6 +151,10 @@ func (s *Service) DrivingRules(ctx context.Context, key access.Record, code stri
 	topic, err := s.repos.Rules.Topic(ctx, code, s.lang(ctx))
 	if err != nil {
 		return rules.Topic{}, Answer[rules.Rule]{}, err
+	}
+	if lang, ok := MessageLanguageOf(ctx); ok {
+		topic.Rules = slices.Clone(topic.Rules) // the read's own may be kept
+		topic.Translate(lang)
 	}
 	// Rule topics carry no source of their own: the curated content is
 	// published under every rules family, so the answer is attributed to

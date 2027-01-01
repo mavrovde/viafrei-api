@@ -179,10 +179,22 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		}
 	}
 	name, labelled := junctionLabelName(query)
+	var like *Resolution
 	if core, prefixed := junctionCoreOf(name); prefixed || labelled {
-		if j, err := rv.resolveJunction(core, query); err != nil || j != nil {
+		j, err := rv.resolveJunction(core, query)
+		if err != nil || j != nil && !j.similar {
 			return deref(j), err
 		}
+		like = j
+	}
+	// The same junction under the other form of its name goes before one that
+	// only resembles it, and before a stop or place that bears the text itself:
+	// the stop "Aachener Kreuz" is called after the junction.
+	if j, err := rv.resolveJunctionCalled(name); err != nil || j != nil {
+		return deref(j), err
+	}
+	if like != nil {
+		return *like, nil
 	}
 	asWritten := judgeCandidates(found, query, rv.lang, nil, nil)
 	listed := func(j *judged) (Resolution, error) { return rv.listedResolution(j, found, query) }
@@ -250,6 +262,11 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 			if b := judgePois(bearers, townName, rv.lang); b != nil && (b.Kind == ResolvedPoint || in.res != nil) {
 				return *b, nil
 			}
+		}
+	}
+	if in.res == nil || in.res.similar {
+		if r, err := rv.resolveTurned(query, town); err != nil || r != nil {
+			return deref(r), err
 		}
 	}
 	if in.res != nil {

@@ -41,7 +41,7 @@ func placesAnswer() features.PlacesAnswer {
 	reported := geo.Point{Lat: 52.6, Lon: 13.1}
 	far := energy.PlaceRecord{Source: "src-lsr-energy", SiteID: "q", Postcode: sp("80331"), City: sp("München"), Location: at, Reported: &reported, DistanceM: 900,
 		SourceVersion: sp("2026-10-01"), Points: []energy.PlacePoint{{PointKey: "k5"}}}
-	none := energy.PlaceRecord{Source: "src-alpha-energy", SiteID: "n", Name: sp("Ladepark"), Location: at, DistanceM: 1500, Points: []energy.PlacePoint{{PointKey: "k6"}}}
+	none := energy.PlaceRecord{Source: "src-alpha-energy", SiteID: "n", Name: sp("Ladepark"), Location: at, DistanceM: 1500, TermsBy: []string{"src-lsr-energy"}, HeldTerms: []string{"card"}, Points: []energy.PlacePoint{{PointKey: "k6"}}}
 	t1, t2 := fixedNow.Add(-time.Minute), fixedNow.Add(-3*time.Minute)
 	return features.PlacesAnswer{
 		Answer: features.Answer[energy.Place]{
@@ -72,12 +72,13 @@ func TestChargingOptionsByPlace(t *testing.T) {
 	f := everyAnswer()
 	f.chargePlaces = placesAnswer()
 	h := featureHandler(t, config.Defaults(), f, nil)
-	w := do(t, h, http.MethodGet, "/v1/charging-options?at=52.52,13.405&radius_m=10000&limit=3&group=place&min_kw=50&connector=ccs2&only_available=true", bearer)
+	w := do(t, h, http.MethodGet, "/v1/charging-options?at=52.52,13.405&radius_m=10000&limit=3&group=place&min_kw=50&max_kw=150&connector=ccs2&operator=EnBW%20AG&conditions=open247,card&only_available=true", bearer)
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
-	want := features.PlaceQuery{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 10000, Limit: 3, MinKw: 50, Connector: "ccs2", OnlyAvailable: true}
-	if f.gotPlaceQ != want || f.gotKey.ID != "abcdefghij" {
+	want := features.PlaceQuery{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 10000, Limit: 3, MinKw: 50, Connector: "ccs2", OnlyAvailable: true,
+		MaxKw: 150, OperatorKey: "enbw", Terms: []string{"open247", "card"}}
+	if !reflect.DeepEqual(f.gotPlaceQ, want) || f.gotKey.ID != "abcdefghij" {
 		t.Errorf("asked %+v", f.gotPlaceQ)
 	}
 	// a further fee is said at its point and at the place, and at no other
@@ -179,6 +180,10 @@ func TestChargingOptionsByPlace(t *testing.T) {
 	if c := body.Data[1].ChargePoints[0]; c.Availability == nil || c.Availability.State != "stale" {
 		t.Errorf("a stale point: %+v", c)
 	}
+	// What another record of the place states is the place's, and no point's.
+	if d := body.Data[2]; d.Terms.Card == nil || !*d.Terms.Card || d.Terms.Open247 != nil || d.ChargePoints[0].Terms.Card != nil {
+		t.Errorf("the terms of another record: %+v", d)
+	}
 	p2 := body.Data[2].Place
 	if p2["status"] != nil || p2["fromRegister"] != false || p2["registerReleasedOn"] != nil || p2["sourceEnded"] != true ||
 		!reflect.DeepEqual(p2["price"], map[string]any{"amount": 0.6, "basis": "gross", "currency": "EUR"}) || !reflect.DeepEqual(p2["connectors"], []any{}) {
@@ -214,7 +219,7 @@ func TestChargingOptionsByPlace(t *testing.T) {
 func TestChargingOptionsByPlaceRefusesWhatItDoesNotTake(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-004")
 	h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
-	for _, q := range []string{"max_kw=50", "operator=EnBW", "conditions=open247", "access=all"} {
+	for _, q := range []string{"access=all", "min_kw=50&max_kw=22", "operator=GmbH"} {
 		assertProblem(t, do(t, h, http.MethodGet, "/v1/charging-options?at=52.52,13.405&group=place&"+q, bearer), 400, "invalid-parameter")
 	}
 	if w := do(t, h, http.MethodGet, "/v1/charging-options?at=52.52,13.405&group=place&access=public", bearer); w.Code != http.StatusOK {

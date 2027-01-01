@@ -160,7 +160,7 @@ var categoryHints = func() []categoryHint {
 		hint([]string{"theater", "theatre"}, []tag{{"amenity", "theatre"}}),                              //nolint:misspell // the words a person may type, German and English spellings both
 		hint([]string{"kino", "cinema", "movie theater", "movie theatre"}, []tag{{"amenity", "cinema"}}), //nolint:misspell // the words a person may type, German and English spellings both
 		hint([]string{"stadion", "stadium"}, []tag{{"leisure", "stadium"}}),
-		hint([]string{"apotheke", "pharmacy"}, []tag{{"amenity", "pharmacy"}, {"healthcare", "pharmacy"}}),
+		hint([]string{"apotheke", "apotheken", "pharmacy", "pharmacies"}, []tag{{"amenity", "pharmacy"}, {"healthcare", "pharmacy"}}),
 		hint([]string{"polizei", "polizeiprasidium", "polizeirevier", "police", "police station"}, []tag{{"amenity", "police"}}),
 		hint([]string{"feuerwache", "feuerwehr", "fire station"}, []tag{{"amenity", "fire_station"}}),
 		hint([]string{"universitat", "hochschule", "university"}, []tag{{"amenity", "university"}, {"building", "university"}}),

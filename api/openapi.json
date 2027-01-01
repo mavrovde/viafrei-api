@@ -2574,6 +2574,10 @@
                 "description": "True when the source is the motorways' own operator.",
                 "type": "boolean"
               },
+              "nearMunicipality": {
+                "$ref": "#/components/schemas/NearMunicipality",
+                "description": "The municipality of location (BKG), for a situation that is placed on no junction: what to say of where it is when its publisher gives a road and a point alone. As getLocation chooses it: the town of the nearest address (inside true: say the town), else the municipality of the situation's own Land whose centre is nearest (inside false: say near it, as the register holds centres and no boundaries). Absent without a location, when position names a junction, when neither is found, for a situation beyond the first roads.municipality_reads of an answer, and for a key that may not read the municipalities."
+              },
               "place": {
                 "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
                 "type": "string"
@@ -7549,7 +7553,7 @@
             "type": "boolean"
           },
           "category": {
-            "description": "The train category (ICE, RE, S) where a live source names it; null otherwise.",
+            "description": "The train category (ICE, RE, S) where a live source names it, and for a long-distance train where its line says it or a board of the railway names the train by its number on that day; null otherwise, never guessed from the number.",
             "type": [
               "string",
               "null"
@@ -8318,6 +8322,10 @@
               "null"
             ]
           },
+          "basisNoteTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "basisNote as textTranslation has text; absent without a basisNote too."
+          },
           "id": {
             "description": "The rule's key, stable across reviews.",
             "type": "string"
@@ -8344,12 +8352,20 @@
           "text": {
             "type": "string"
           },
+          "textTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "text in the language asked (lang): done from the curated table of the rules, with its numbers and law references as published, never by a machine; none when the table does not hold this wording yet, so show text. Absent for de and en, for a language the rules are not held in (they are in ru, bg, uk, ro and tr)."
+          },
           "unconfirmed": {
             "description": "What of the rule is not confirmed, to check with the source; null when all is.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "unconfirmedTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "unconfirmed as textTranslation has text; absent without an unconfirmed too."
           }
         },
         "required": [
@@ -8387,6 +8403,10 @@
           },
           "title": {
             "type": "string"
+          },
+          "titleTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "title in the language asked, as a rule's textTranslation has its text."
           },
           "topic": {
             "type": "string"
@@ -12316,7 +12336,15 @@
             "description": "\u003csource\u003e/\u003czone id\u003e.",
             "type": "string"
           },
+          "label": {
+            "description": "The name to show: a zone's as zoneName prints it (a register zone by its city, never by its key), a road's or a released area's own.",
+            "examples": [
+              "Umweltzone Musterstadt"
+            ],
+            "type": "string"
+          },
           "name": {
+            "description": "As its publisher names it; a key of the register where nameIsRegisterKey is true. To show a name take label.",
             "type": "string"
           },
           "nameIsRegisterKey": {
@@ -12357,6 +12385,7 @@
           "key",
           "role",
           "name",
+          "label",
           "city",
           "publisher",
           "inside",
@@ -17909,6 +17938,60 @@
         ],
         "type": "object"
       },
+      "NearMunicipality": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Distance of the municipality's centre from location, in metres.",
+            "examples": [
+              2400
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "district": {
+            "description": "The name of the municipality's district (Kreis or district-free city); null when the register names none.",
+            "examples": [
+              "Musterkreis"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The place's id, as getPlaceOverview takes it.",
+            "type": "string"
+          },
+          "inside": {
+            "description": "True when the nearest address names it as its town; false when its centre is only the nearest: then the situation lies near it, and not necessarily in it.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The municipality's name.",
+            "examples": [
+              "Musterstadt"
+            ],
+            "type": "string"
+          },
+          "slug": {
+            "description": "The place's slug (koeln-05315000), as listCatalogue lists it; null when it has no place page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "district",
+          "inside",
+          "distanceM"
+        ],
+        "type": "object"
+      },
       "NearbyAmenity": {
         "additionalProperties": false,
         "properties": {
@@ -21801,6 +21884,20 @@
           "kind": {
             "type": "string"
           },
+          "place": {
+            "description": "Where it is, to say behind the unit's kind: position without the word of its own kind and its own number in front (Aufzug 04 zu Gleis 2 is zu Gleis 2); null when position says nothing else, or is not published, or its source asks that it is not shown.",
+            "examples": [
+              "zu Gleis 2"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "place in the language asked (lang), as positionTranslation."
+          },
           "position": {
             "type": [
               "string",
@@ -21824,6 +21921,7 @@
           "id",
           "kind",
           "position",
+          "place",
           "state",
           "equipmentNo"
         ],
@@ -29585,6 +29683,10 @@
             "description": "True when the source is the motorways' own operator.",
             "type": "boolean"
           },
+          "nearMunicipality": {
+            "$ref": "#/components/schemas/NearMunicipality",
+            "description": "The municipality of location (BKG), for a situation that is placed on no junction: what to say of where it is when its publisher gives a road and a point alone. As getLocation chooses it: the town of the nearest address (inside true: say the town), else the municipality of the situation's own Land whose centre is nearest (inside false: say near it, as the register holds centres and no boundaries). Absent without a location, when position names a junction, when neither is found, for a situation beyond the first roads.municipality_reads of an answer, and for a key that may not read the municipalities."
+          },
           "place": {
             "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
             "type": "string"
@@ -33237,6 +33339,20 @@
             "description": "Another unit of the station has the same kind and position, listed or beyond the limit: name this unit by its number.",
             "type": "boolean"
           },
+          "place": {
+            "description": "Where it is, to say behind the unit's kind: position without the word of its own kind and its own number in front (Aufzug 04 zu Gleis 2 is zu Gleis 2); null when position says nothing else, or is not published, or its source asks that it is not shown.",
+            "examples": [
+              "zu Gleis 2"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "place in the language asked (lang), as positionTranslation."
+          },
           "position": {
             "description": "Where it is, as published (zu Gleis 2); null when not published.",
             "type": [
@@ -33275,6 +33391,7 @@
           "id",
           "kind",
           "position",
+          "place",
           "state",
           "sourceFamily",
           "equipmentNo",
@@ -37973,12 +38090,12 @@
             }
           },
           {
-            "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only).",
+            "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only). With group=place the point may be that of any record of the place, one record that states all of them, where the listed point itself states the opposite of none: the item's terms then say them and alsoFamilies names the source (the register, mostly).",
             "explode": false,
             "in": "query",
             "name": "conditions",
             "schema": {
-              "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only).",
+              "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only). With group=place the point may be that of any record of the place, one record that states all of them, where the listed point itself states the opposite of none: the item's terms then say them and alsoFamilies names the source (the register, mostly).",
               "items": {
                 "enum": [
                   "open247",
@@ -38018,12 +38135,12 @@
             }
           },
           {
-            "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes min_kw, connector and only_available; not max_kw, operator, conditions or access other than public. Default: one item a site record.",
+            "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes every filter of the points (min_kw, max_kw, connector, operator, conditions, only_available), each asked of the points before the records are folded; not access other than public. Default: one item a site record.",
             "explode": false,
             "in": "query",
             "name": "group",
             "schema": {
-              "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes min_kw, connector and only_available; not max_kw, operator, conditions or access other than public. Default: one item a site record.",
+              "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes every filter of the points (min_kw, max_kw, connector, operator, conditions, only_available), each asked of the points before the records are folded; not access other than public. Default: one item a site record.",
               "enum": [
                 "place"
               ],
@@ -40450,14 +40567,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -64304,7 +64441,7 @@
     },
     "/v1/pois": {
       "get": {
-        "description": "The places of interest OpenStreetMap maps, with a name of their own or without, whose name or brand holds the text, or in a town and within 5 km of a position whose operator does: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places.",
+        "description": "The places of interest OpenStreetMap maps, with a name of their own or without, whose name or brand holds the text, or in a town and within 5 km of a position whose operator does: in a town, around a position, or anywhere. A text that is a kind of place (Apotheke, pharmacy, Messe, trade fair) also finds, in a town and within 10 km of a position, the places of that kind, whatever their name; a company's name with its legal form (adesso SE) also finds the company where it is mapped without one, or with another. Around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places.",
         "operationId": "listPois",
         "parameters": [
           {
@@ -72973,6 +73110,7 @@
                             "id": "equipment:100003",
                             "kind": "escalator",
                             "position": "zu Gleis 1",
+                            "place": "zu Gleis 1",
                             "state": "unknown",
                             "sourceFamily": "openstation_siri_fm",
                             "equipmentNo": null,
@@ -72985,6 +73123,7 @@
                             "id": "equipment:100004",
                             "kind": "escalator",
                             "position": "zu Gleis 2",
+                            "place": "zu Gleis 2",
                             "state": "unknown",
                             "sourceFamily": "openstation_siri_fm",
                             "equipmentNo": null,

@@ -137,6 +137,28 @@ func cpService(f *cpFake) *features.Service {
 
 func cpStr(s string) *string { return &s }
 
+// A place whose asked terms another source's record states says them, and
+// credits that source.
+func TestAPlaceCreditsWhoStatesItsTerms(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001", "LIC-003")
+	f := &cpFake{recs: []energy.PlaceRecord{{Source: "op", SiteID: "a", Location: cpCentre, TermsBy: []string{"lsr"}}, {Source: "op", SiteID: "b", Location: geo.Point{Lat: 52.53, Lon: 13.5}, DistanceM: 900}}}
+	a, err := cpService(f).ChargingPlaces(context.Background(), key("commercial", []access.Scope{"energy"}, "op", "lsr", "st"),
+		features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5, Terms: []string{"card"}})
+	if err != nil || len(a.Items) != 2 {
+		t.Fatalf("%+v %v", a.Items, err)
+	}
+	if first, second := a.Items[0].Members[0].Record, a.Items[1].Members[0].Record; !slices.Equal(first.HeldTerms, []string{"card"}) || second.HeldTerms != nil {
+		t.Errorf("held %v, %v", first.HeldTerms, second.HeldTerms)
+	}
+	var fams []string
+	for _, v := range a.Families {
+		fams = append(fams, v.Source.Family)
+	}
+	if slices.Sort(fams); !slices.Equal(fams, []string{"lsr", "op"}) {
+		t.Errorf("credited %v", fams)
+	}
+}
+
 // cpRecords are an operator's site with a free point of the status source, a
 // register row filed at its town's point, and a register row elsewhere.
 func cpRecords() []energy.PlaceRecord {
@@ -156,11 +178,12 @@ func TestChargingPlacesFoldsReadsAndCredits(t *testing.T) {
 	moved := geo.Point{Lat: 52.538, Lon: 13.405}
 	f := &cpFake{recs: cpRecords(), atTown: []int{0}, hits: []energy.AddressHit{{Street: "Hauptstraße", HouseNumber: "1", Location: moved,
 		LiteralScore: 1, ByPostcode: true}}, elsewhere: map[string]energy.Elsewhere{}}
-	a, err := cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 2, MinKw: 50, Connector: "ccs2"})
+	a, err := cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 2, MinKw: 50, Connector: "ccs2",
+		MaxKw: 150, OperatorKey: "op", Terms: []string{"card"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotFams, []string{"lsr", "op", "st"}) || f.gotRead.Scan != 13 || *f.gotRead.MinKw != 50 || f.gotRead.Connectors[0] != "iec62196T2COMBO" {
+	if !slices.Equal(f.gotFams, []string{"lsr", "op", "st"}) || f.gotRead.Scan != 13 || *f.gotRead.MinKw != 50 || *f.gotRead.MaxKw != 150 || f.gotRead.OperatorKey != "op" || !slices.Equal(f.gotRead.Terms, []string{"card"}) || f.gotRead.Connectors[0] != "iec62196T2COMBO" {
 		t.Errorf("the read: %v %+v", f.gotFams, f.gotRead)
 	}
 	if len(f.gotTown) != 1 || f.gotTown[0].SiteID != "r" {
@@ -187,7 +210,7 @@ func TestChargingPlacesFoldsReadsAndCredits(t *testing.T) {
 	// Only available: a free point alone answers; the rest are counted.
 	f = &cpFake{recs: cpRecords()}
 	a, err = cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5, OnlyAvailable: true})
-	if err != nil || f.gotRead.Scan != 105 || f.gotRead.MinKw != nil || f.gotRead.Connectors != nil {
+	if err != nil || f.gotRead.Scan != 105 || f.gotRead.MinKw != nil || f.gotRead.MaxKw != nil || f.gotRead.Connectors != nil {
 		t.Fatalf("only available: %v %+v", err, f.gotRead)
 	}
 	if len(a.Items) != 1 || a.Dropped == nil || *a.Dropped != (energy.Dropped{NoStatus: 2}) {

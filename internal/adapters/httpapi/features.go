@@ -817,10 +817,10 @@ type ChargingInput struct {
 	MaxKw         float64  `query:"max_kw" minimum:"0" maximum:"1000" doc:"Only points of at most this power, in kW, with a stated power; never below min_kw. Default 0, no upper limit."`
 	Connector     string   `query:"connector" enum:"ccs2,type2,chademo,mcs" doc:"Only points with this plug: ccs2 (CCS Combo 2), type2 (Typ 2, AC), chademo or mcs (Megawatt Charging System, for lorries)."`
 	Operator      string   `query:"operator" minLength:"1" maxLength:"80" doc:"Only sites of this operator brand, as a person names it. Spellings of one brand match together: the brand key is the first word of three letters or more that is not a legal-form or generic word (GmbH, Stadtwerke, Mobility, ...). Sites whose source names no operator are left out."`
-	Conditions    []string `query:"conditions" enum:"open247,card,free,public" doc:"Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only)."`
+	Conditions    []string `query:"conditions" enum:"open247,card,free,public" doc:"Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only). With group=place the point may be that of any record of the place, one record that states all of them, where the listed point itself states the opposite of none: the item's terms then say them and alsoFamilies names the source (the register, mostly)."`
 	OnlyAvailable bool     `query:"only_available" doc:"Only sites with a point reported available now. The nearest 100 sites are examined; meta.dropped counts the others by reason, so a site whose status is unknown is never silently hidden. Default false."`
 	Access        string   `query:"access" enum:"public,restricted,all" default:"public" doc:"Who may use the site."`
-	Group         string   `query:"group" enum:"place" doc:"place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes min_kw, connector and only_available; not max_kw, operator, conditions or access other than public. Default: one item a site record."`
+	Group         string   `query:"group" enum:"place" doc:"place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes every filter of the points (min_kw, max_kw, connector, operator, conditions, only_available), each asked of the points before the records are folded; not access other than public. Default: one item a site record."`
 	operatorKey   string
 }
 
@@ -1214,7 +1214,7 @@ func registerCharging(api huma.API, s *server, op huma.Operation) {
 // chargingByPlace answers listChargingOptions with group=place.
 func (s *server) chargingByPlace(ctx context.Context, in *ChargingInput) (*ChargingOutput, error) {
 	q := features.PlaceQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), MinKw: in.MinKw,
-		Connector: in.Connector, OnlyAvailable: in.OnlyAvailable}
+		Connector: in.Connector, OnlyAvailable: in.OnlyAvailable, MaxKw: in.MaxKw, OperatorKey: in.operatorKey, Terms: in.Conditions}
 	a, err := s.features.ChargingPlaces(ctx, principalFrom(ctx).Key, q)
 	if err != nil {
 		return nil, s.featureProblem(ctx, err)
@@ -1226,7 +1226,7 @@ func (s *server) chargingByPlace(ctx context.Context, in *ChargingInput) (*Charg
 			DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 			Page:     ChargingPage{Page: Page{Limit: q.Limit, HasMore: a.HasMore}, Total: a.InRadiusAll},
 			Query: ChargingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, MinKw: q.MinKw, Access: string(energy.FilterPublic),
-				Connector: q.Connector, OnlyAvailable: q.OnlyAvailable, Group: groupPlace},
+				MaxKw: positive(q.MaxKw), Connector: q.Connector, Operator: q.OperatorKey, Conditions: q.Terms, OnlyAvailable: q.OnlyAvailable, Group: groupPlace},
 			Dropped:  chargingDropped(a.Dropped),
 			InRadius: a.InRadius,
 			Prices:   &prices,

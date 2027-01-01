@@ -59,6 +59,41 @@ func (s *Store) StoredTrainBoard(ctx context.Context, eva string, families []str
 	})
 }
 
+// trainKinds are the trains of the numbers $1 on every station's stored board
+// of the families $2, as each names it: a board's line of a long-distance train
+// is its kind and its number ("ICE 377"). A departure whose planned time cannot
+// be read is left out.
+var trainKinds = named("api_train_kinds", `
+select distinct substr(d.line, length(d.category) + 2), d.category, d."plannedAt"
+from db_station_boards s
+cross join lateral jsonb_to_recordset(s.departures) d(line text, category text, "plannedAt" text)
+where s.source_feed = any((`+ruledFamilies("(select $2::text[])")+`)::text[])
+  and d.line = any(array(select d.category || ' ' || n from unnest((select $1::text[])) n))
+order by 1, 3, 2`, "text[]", "text[]")
+
+// TrainKinds reads how the railway's boards name the trains of the numbers
+// (features.TrainBoards).
+func (s *Store) TrainKinds(ctx context.Context, numbers, families []string) ([]transit.NamedTrain, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.NamedTrain, error) {
+		rows, _ := run(ctx, tx, trainKinds, numbers, families)
+		var (
+			out []transit.NamedTrain
+			t   transit.NamedTrain
+			at  *string
+		)
+		_, err := pgx.ForEachRow(rows, []any{&t.Number, &t.Category, &at}, func() error {
+			if at != nil {
+				if when, err := time.Parse(time.RFC3339Nano, *at); err == nil {
+					t.PlannedAt = when.UTC()
+					out = append(out, t)
+				}
+			}
+			return nil
+		})
+		return out, err
+	})
+}
+
 // interchangeLines is today's station pairing and "Lines here"
 // (STATION_DHIDS, STATION_TIMETABLE_STOPS, STATION_LINES_SQL): the zHV
 // stops within $2 m of the StaDa points of the EVA numbers $1, the

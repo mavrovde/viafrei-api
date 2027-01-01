@@ -18,6 +18,7 @@ type fakeReads struct {
 	kreise    map[string]string
 	stops     map[string][]GazetteerRow
 	junctions map[string][]NamedJunction
+	stopNamed string // what StopOfNames says where no candidate bears a name
 	lcl       []LCLPoint
 	lclAt     map[float64][]LCLPoint
 	pois      map[string][]PoiHit
@@ -116,6 +117,36 @@ func (f *fakeReads) JunctionsNamed(_ context.Context, core string, _ float64, li
 	}
 	rows := f.junctions[core]
 	return rows[:min(len(rows), limit)], nil
+}
+
+func (f *fakeReads) JunctionOfNames(_ context.Context, folds []string) (string, error) {
+	if err := f.err("junction of names"); err != nil {
+		return "", err
+	}
+	for _, fold := range folds {
+		for _, rows := range f.junctions {
+			for _, r := range rows {
+				if normalizeName(r.Name) == fold {
+					return r.Name, nil
+				}
+			}
+		}
+	}
+	return "", nil
+}
+
+func (f *fakeReads) StopOfNames(_ context.Context, folds []string) (string, error) {
+	if err := f.err("stop of names"); err != nil {
+		return "", err
+	}
+	for _, fold := range folds {
+		for _, r := range f.cands[fold] {
+			if r.NameNorm == fold && transportKinds[r.Kind] {
+				return r.Name, nil
+			}
+		}
+	}
+	return f.stopNamed, nil
 }
 
 func (f *fakeReads) LCLNear(_ context.Context, lons, _ []float64) ([][]LCLPoint, error) {

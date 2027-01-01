@@ -72,6 +72,24 @@ type SituationTown struct {
 	Slug *string `json:"slug" nullable:"true" doc:"The place's slug (koeln-05315000), as listCatalogue lists it; null when it has no place page."`
 }
 
+// NearMunicipality is the municipality near a situation's point.
+type NearMunicipality struct {
+	ID        string  `json:"id" doc:"The place's id, as getPlaceOverview takes it."`
+	Name      string  `json:"name" example:"Musterstadt" doc:"The municipality's name."`
+	Slug      *string `json:"slug" nullable:"true" doc:"The place's slug (koeln-05315000), as listCatalogue lists it; null when it has no place page."`
+	District  *string `json:"district" nullable:"true" example:"Musterkreis" doc:"The name of the municipality's district (Kreis or district-free city); null when the register names none."`
+	Inside    bool    `json:"inside" doc:"True when the nearest address names it as its town; false when its centre is only the nearest: then the situation lies near it, and not necessarily in it."`
+	DistanceM int     `json:"distanceM" example:"2400" doc:"Distance of the municipality's centre from location, in metres."`
+}
+
+// nearMunicipality is m as answered; nil for none.
+func nearMunicipality(m *roads.NearMunicipality) *NearMunicipality {
+	if m == nil {
+		return nil
+	}
+	return &NearMunicipality{ID: m.ID, Name: m.Name, Slug: m.Slug, District: m.District, Inside: m.Inside, DistanceM: m.DistanceM}
+}
+
 // JamEnd is where a jam ends, in the publisher's words and read apart.
 type JamEnd struct {
 	Text  string   `json:"text" doc:"The place as the description words it (German, verbatim, at most 80 characters): what a client quotes when km, side and place are null."`
@@ -124,6 +142,7 @@ type RoadSituation struct {
 	EventKey               *string             `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
 	JamEnd                 *JamEnd             `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
 	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
+	NearMunicipality       *NearMunicipality   `json:"nearMunicipality,omitempty" doc:"The municipality of location (BKG), for a situation that is placed on no junction: what to say of where it is when its publisher gives a road and a point alone. As getLocation chooses it: the town of the nearest address (inside true: say the town), else the municipality of the situation's own Land whose centre is nearest (inside false: say near it, as the register holds centres and no boundaries). Absent without a location, when position names a junction, when neither is found, for a situation beyond the first roads.municipality_reads of an answer, and for a key that may not read the municipalities."`
 	DescriptionTranslation *MessageTranslation `json:"descriptionTranslation,omitempty" doc:"The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."`
 	TitleTranslation       *MessageTranslation `json:"titleTranslation,omitempty" doc:"A city roadwork's headline, its publisher's title, in the language asked, as descriptionTranslation: done, pending or none. Absent for any other situation (a traffic message's headline is ViaFrei's own word, given in the language by headlineTranslation), when lang is German or not asked, and when the source may not be translated."`
 	AutobahnList           *string             `json:"autobahnList" nullable:"true" enum:"warning,roadworks,closure,closure_entry_exit" doc:"For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration."`
@@ -231,7 +250,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description, WordsPhase: wordsPhase(v.WordsPhase),
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		PositionApproximate: v.ByCode, DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), WorkFacts: workFacts(v.WorkFacts), Sections: roadSections(v.Sections), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
+		PositionApproximate: v.ByCode, DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), WorkFacts: workFacts(v.WorkFacts), NearMunicipality: nearMunicipality(v.Near), Sections: roadSections(v.Sections), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation), TitleTranslation: messageTranslation(v.TitleTranslation),
 	}
 	how := answers.Of(v.Family)
 	out.Scope, out.Precedence, out.MotorwayOperator, out.PlannedOnly = how.Scope, how.DuplicateRank, how.MotorwayOperator, how.Plan == answers.PlansOnly

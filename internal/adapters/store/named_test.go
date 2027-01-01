@@ -106,7 +106,7 @@ var opaqueParamRead = regexp.MustCompile(`\(\(select (\$[0-9]+)::[a-z0-9_ ]+(?:\
 // register's twin rule), and carried to that comparison in the column
 // lists of the sites read.
 var twinWords = regexp.MustCompile(`\b(?:[a-z_]+\.)?operator_tokens\s*&&\s*[a-z_]+\.operator_tokens\b|` +
-	`(?:\(c\.site\)|\b[sw])\.operator_tokens,|\bgeom, operator_tokens,`)
+	`(?:\(c\.site\)|\b[asw])\.operator_tokens,|\bgeom, operator_tokens,`)
 
 // withoutTwinRule cuts the twin rule's reads of the operator's words from
 // the place-grouped charging read and the motorway corridor's, whose answered columns (their last select

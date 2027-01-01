@@ -119,17 +119,19 @@ func TestAPlacesSourceMissingFromTheListCostsItsFactsAlone(t *testing.T) {
 			sql[s.Name] = s.SQL
 		}
 		for name, args := range map[string][]any{
-			"api_location_address":       {at.Lon, at.Lat, places.AddressReachM, fams},
-			"api_location_abroad_family": {at.Lon, at.Lat, fams},
-			"api_location_sectors":       {places.SectorWedges(at, places.AbroadScanM, places.AbroadSectors), fams},
-			"api_location_land_area":     {at.Lon, at.Lat, fams},
-			"api_address_nearest_door":   {[]float64{at.Lon}, []float64{at.Lat}, fams},
-			"api_nearby_need_food":       {at.Lon, at.Lat, places.NeedMaxM, fams, 3},
-			"api_coverage_addresses":     {fams},
-			"api_postcode_centre":        {fams, "99999"},
-			"api_near_national_border":   {[]float64{at.Lon}, []float64{at.Lat}, 5000, fams},
-			"api_place_junctions_named":  {"ost", 0.4, 5, fams},
-			"api_place_street_by_place":  {"weg", "weg", "ort", "ort", 5, fams},
+			"api_location_address":        {at.Lon, at.Lat, places.AddressReachM, fams},
+			"api_location_abroad_family":  {at.Lon, at.Lat, fams},
+			"api_location_sectors":        {places.SectorWedges(at, places.AbroadScanM, places.AbroadSectors), fams},
+			"api_location_land_area":      {at.Lon, at.Lat, fams},
+			"api_address_nearest_door":    {[]float64{at.Lon}, []float64{at.Lat}, fams},
+			"api_nearby_need_food":        {at.Lon, at.Lat, places.NeedMaxM, fams, 3},
+			"api_coverage_addresses":      {fams},
+			"api_postcode_centre":         {fams, "99999"},
+			"api_near_national_border":    {[]float64{at.Lon}, []float64{at.Lat}, 5000, fams},
+			"api_place_junctions_named":   {"ost", 0.4, 5, fams},
+			"api_town_near_each":          {[]float64{at.Lon}, []float64{at.Lat}, 5000, fams},
+			"api_place_junction_of_names": {[]string{"kreuz ost"}, fams},
+			"api_place_street_by_place":   {"weg", "weg", "ort", "ort", 5, fams},
 		} {
 			if sql[name] == "" {
 				t.Errorf("no statement %s", name)

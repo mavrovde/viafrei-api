@@ -264,6 +264,14 @@ func TestDrivingRulesCarryTheirTopicAndFamilies(t *testing.T) {
 		t.Errorf("answer %+v", a)
 	}
 
+	// a language asked beside German and English has its curated words, in a
+	// copy: the topic read stays as it was
+	f.topic.Rules[0].German.Text = "Außerorts 100 km/h für Pkw und Krafträder."
+	topic, a, err = wxService(f).DrivingRules(features.WithMessageLanguage(context.Background(), "uk"), key("commercial", []access.Scope{"rules"}, "k1"), "speed")
+	if err != nil || topic.Rules[0].TextTranslation == nil || topic.Rules[0].TextTranslation.Lang != "uk" || a.Items[0].TextTranslation == nil || f.topic.Rules[0].TextTranslation != nil {
+		t.Errorf("in Ukrainian: %+v, %+v, %v", topic.Rules, f.topic.Rules, err)
+	}
+
 	full := key("commercial", []access.Scope{"rules"}, "k1")
 	for name, c := range map[string]struct {
 		f    *wxFake

@@ -131,14 +131,23 @@ func (s *Store) ChargingPlaceRecords(ctx context.Context, q energy.PlaceRead, re
 	}
 	pairStatus, pairMaster := reg.Pairs()
 	twins, radius := reg.Twins()
-	var connectors []string
+	var (
+		connectors, terms []string
+		operator          *string
+	)
 	if len(q.Connectors) > 0 {
 		connectors = q.Connectors
+	}
+	if len(q.Terms) > 0 {
+		terms = q.Terms
+	}
+	if q.OperatorKey != "" {
+		operator = &q.OperatorKey
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.PlaceRecord, error) {
 		rows, _ := run(ctx, tx, chargingPlacesNear, q.At.Lon, q.At.Lat, q.RadiusM, int64(q.Scan), nonNil(reg.Masters(now)), q.MinKw,
 			connectors, status, int(window/time.Second), now, now.Add(-energy.DeltaTrustHorizon), rankKeys, rank32,
-			pairStatus, pairMaster, twins, radius)
+			pairStatus, pairMaster, twins, radius, operator, q.MaxKw, terms)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.PlaceRecord, error) { return placeRecordOf(r, false) })
 	})
 }
@@ -157,7 +166,7 @@ func placeRecordOf(r pgx.CollectableRow, also bool) (energy.PlaceRecord, error) 
 	if also {
 		dest = append(dest, &v.AlsoFeeds)
 	} else {
-		dest = append(dest, &said)
+		dest = append(dest, &said, &v.TermsBy)
 	}
 	err := r.Scan(dest...)
 	for _, p := range ps {

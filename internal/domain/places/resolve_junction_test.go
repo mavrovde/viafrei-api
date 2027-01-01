@@ -2,6 +2,7 @@ package places
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -155,5 +156,56 @@ func TestJunctionTwinsByTheirWords(t *testing.T) {
 	}
 	if junctionLabel("Dreieck", "en") != "Dreieck (Interchange)" {
 		t.Fatal(junctionLabel("Dreieck", "en"))
+	}
+}
+
+// A junction has two names, the one our sources write and the everyday one:
+// either finds it, whichever is ours, and our names decide whether there is one.
+func TestResolveAJunctionByItsOtherName(t *testing.T) {
+	f := &fakeReads{junctions: map[string][]NamedJunction{
+		"alsdorf":            {{ID: "n1", Name: "Kreuz Alsdorf", Lat: 50.8, Lon: 6.2, Score: 1}, {ID: "n2", Name: "Kreuz Alsdorf-West", Lat: 50.9, Lon: 6.1, Score: 0.7}},
+		"lindenrode":         {{ID: "n3", Name: "Dreieck Lindenrode", Lat: 51, Lon: 9, Score: 1}},
+		"munden":             {{ID: "n4", Name: "Kreuz Münden", Lat: 51.4, Lon: 9.6, Score: 1}},
+		"neustadter kreuz":   {{ID: "n5", Name: "Neustädter Kreuz", Lat: 50, Lon: 8, Score: 1}},
+		"haller kreuz":       {{ID: "n9", Name: "Haller Kreuz", Lat: 51.5, Lon: 12, Score: 1}},
+		"bremer kreuz":       {{ID: "n6", Name: "Bremer Kreuz", Lat: 53, Lon: 9, Score: 1}},
+		"giessener sudkreuz": {{ID: "n7", Name: "Gießener Südkreuz", Lat: 50.5, Lon: 8.7, Score: 1}},
+		"koln ost":           {{ID: "n8", Name: "Kreuz Köln-Ost", Lat: 50.9, Lon: 7, Score: 1}},
+	}}
+	for asked, want := range map[string]string{
+		"Alsdorfer Kreuz": "Kreuz Alsdorf", "Alsdorfer Kreuz (A44)": "Kreuz Alsdorf", "Lindenroder Dreieck": "Dreieck Lindenrode",
+		"Mündener Kreuz": "Kreuz Münden", "Mündner Autobahnkreuz": "Kreuz Münden", "Kölner Ostkreuz": "Kreuz Köln-Ost",
+		"AK Neustadt": "Neustädter Kreuz", "Kreuz Bremen": "Bremer Kreuz", "AK Halle": "Haller Kreuz", "Autobahnkreuz Gießen-Süd": "Gießener Südkreuz",
+	} {
+		r, err := resolveWith(f, asked, "de")
+		if err != nil || r.Kind != ResolvedPoint || !strings.HasPrefix(r.Label, want) || r.similar || r.PlaceKind != "junction" {
+			t.Errorf("%s: %+v %v, want %s", asked, r, err, want)
+		}
+	}
+	// no name of ours: another sort, a town without a junction, no interchange
+	for _, asked := range []string{"Alsdorfer Dreieck", "Aldenhovener Kreuz", "Alsdorfer Platz"} {
+		if r, err := resolveWith(f, asked, "de"); err != nil || r.Kind == ResolvedPoint {
+			t.Errorf("%s: %+v %v", asked, r, err)
+		}
+	}
+	f.fail = map[string]bool{"junction of names": true}
+	if r, err := resolveWith(f, "Alsdorfer Kreuz", "de"); err == nil {
+		t.Errorf("a failed read: %+v", r)
+	}
+}
+
+// What only resembles the junction asked gives way to the junction itself
+// under its other name, and is suggested where there is none.
+func TestAJunctionsOtherNameGoesBeforeOneLikeIt(t *testing.T) {
+	f := &fakeReads{junctions: map[string][]NamedJunction{
+		"neustadt":         {{ID: "n1", Name: "Kreuz Neustadt-Glewe", Lat: 53.4, Lon: 11.6, Score: 0.9}},
+		"neustadter kreuz": {{ID: "n2", Name: "Neustädter Kreuz", Lat: 50, Lon: 8, Score: 1}},
+	}}
+	if r, err := resolveWith(f, "Kreuz Neustadt", "de"); err != nil || r.Lat != 50 || r.similar {
+		t.Errorf("both: %+v %v", r, err)
+	}
+	delete(f.junctions, "neustadter kreuz")
+	if r, err := resolveWith(f, "Kreuz Neustadt", "de"); err != nil || len(r.Suggestions) != 1 || r.Suggestions[0].Lat != 53.4 {
+		t.Errorf("one like it: %+v %v", r, err)
 	}
 }

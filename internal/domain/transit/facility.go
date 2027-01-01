@@ -2,6 +2,7 @@ package transit
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +22,12 @@ type Facility struct {
 	// PositionTranslation is Position in the message language asked; nil when
 	// none is asked, or its source may not be translated or shown.
 	PositionTranslation *translation.Result
+	// Place is Position without the unit's own kind and number (UnitPlace);
+	// nil when nothing is left, and for a source whose description is not
+	// shown. PlaceTranslation is it in the message language
+	// asked, set where it is not Position itself (PlaceIn).
+	Place            *string
+	PlaceTranslation *translation.Result
 	// State is active, inactive or unknown: a state reported longer ago
 	// than its family's freshness threshold is unknown, never the last
 	// known word.
@@ -45,8 +52,45 @@ type Facility struct {
 	NameShared bool
 }
 
+// PlaceIn is Place in the message language asked: Position's where the two are
+// the same words, which are then translated once.
+func (f *Facility) PlaceIn() *translation.Result {
+	if f.Place != nil && *f.Place == deref(f.Position) {
+		return f.PositionTranslation
+	}
+	return f.PlaceTranslation
+}
+
 // ListedBy is the family Position comes from.
 func (f *Facility) ListedBy() string { return cmp.Or(f.Listing, f.Family) }
+
+// ownKind is the word of a unit's own kind a description begins with ("Aufzug",
+// "Personenaufzug", "PAufzug_").
+var ownKind = regexp.MustCompile(`(?i)^(?:personen|lasten|p)?-?(?:aufzug|fahrstuhl|lift|fahrtreppe|rolltreppe)(?:[^\pL]|$)`)
+
+// ownNumber is the unit's number behind that word ("Aufzug 04 zu Gleis 1"); a
+// number that goes on ("1/2") is a track's.
+var ownNumber = regexp.MustCompile(`^\d{1,4}(?:[^\d/\pL]|$)`)
+
+// unitEdge are what separates the parts of a description.
+const unitEdge = " \t,;:_-–"
+
+// UnitPlace is where a unit is by its description: without the word of its own
+// kind and its number in front, which an answer that names the kind would say
+// twice ("Lift Aufzug 04 zu Gleis 1"). nil when nothing else is described.
+func UnitPlace(description *string) *string {
+	at := strings.TrimSpace(deref(description))
+	if kind := ownKind.FindString(at); kind != "" {
+		at = strings.Trim(at[len(kind):], unitEdge)
+		if n := ownNumber.FindString(at); n != "" {
+			at = strings.Trim(at[len(n):], unitEdge)
+		}
+	}
+	if at == "" {
+		return nil
+	}
+	return &at
+}
 
 // OnePerUnit keeps one row per DB equipment number, as today's check keeps
 // them (dedupeByEquipment): the first, unless it is unknown and a later copy

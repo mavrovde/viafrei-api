@@ -70,7 +70,7 @@ type Departure struct {
 	RouteType       int        `json:"routeType" doc:"The timetable's route type code, basic or extended (3 bus, 2 and 100-199 rail, 109 S-Bahn)."`
 	TrainNumber     *string    `json:"trainNumber" nullable:"true" doc:"The train's number; null off the railway or when not published."`
 	OtherNames      []string   `json:"otherNames,omitempty" example:"[\"ICE 853\"]" doc:"The further names of a train DB lists under several numbers: coupled trains (ICE 843 and ICE 853), and the groups of through coaches of a night train. One departure, told once; two of one line are told apart by category and number (S 6947 beside S 1). Absent for every other train."`
-	Category        *string    `json:"category" nullable:"true" doc:"The train category (ICE, RE, S) where a live source names it; null otherwise."`
+	Category        *string    `json:"category" nullable:"true" doc:"The train category (ICE, RE, S) where a live source names it, and for a long-distance train where its line says it or a board of the railway names the train by its number on that day; null otherwise, never guessed from the number."`
 	Destination     *string    `json:"destination" nullable:"true" doc:"Where the trip goes: its headsign, else its last stop; null when neither is known."`
 	PlannedAt       time.Time  `json:"plannedAt" doc:"The planned departure."`
 	PlannedAtLocal  string     `json:"plannedAtLocal" format:"date-time" doc:"plannedAt in Europe/Berlin time."`

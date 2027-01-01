@@ -320,6 +320,8 @@ type Pagination struct {
 
 // Roads holds the settings of the road-conditions answers.
 type Roads struct {
+	MunicipalityNearM        int           `koanf:"municipality_near_m" default:"20000" validate:"min=1000,max=50000" desc:"How many metres the centre of a municipality may lie from a road situation's point and still be answered as the municipality near it, where no address names its town. 20000 by default."`
+	MunicipalityReads        int           `koanf:"municipality_reads" default:"20" validate:"min=1,max=100" desc:"How many points of one answer's road situations are asked for their municipality, in the answer's order; each reads the nearest address. A situation beyond them names none. 20 by default."`
 	CityStateRadiusM         int           `koanf:"city_state_radius_m" default:"2000" validate:"min=100,max=3000" desc:"listCityTraffic's radius when radius_m is not asked: how far from the position, in metres, a street segment's measured state is counted and listed. 2000 by default."`
 	CityStateLimit           int           `koanf:"city_state_limit" default:"10" validate:"min=1,max=50" desc:"Most street segments that are not flowing listCityTraffic lists per source, nearest first, when no limit is asked; the counts cover every one in the radius. 10 by default."`
 	CityStateMaxAge          time.Duration `koanf:"city_state_max_age" default:"30m" validate:"min=1m,max=6h" desc:"How old a city's published measuring time may be and its traffic state still be answered; an older one is no state. 30m by default."`

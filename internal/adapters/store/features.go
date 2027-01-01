@@ -159,16 +159,26 @@ var pointFilter = `($6::float8 <= 0 or p.power_max_kw >= $6)
 // states either way (the same rules, not null).
 var termsHeld, termsSaid = termsArray("then"), termsArray("is not null then")
 
+// chargeTermRules are the charging terms and the rule of each over a point p:
+// true, false, or null where nothing states it.
+var chargeTermRules = []struct{ term, rule string }{
+	{"open247", `(case p.opening_hours_kind when 'always' then true when 'restricted' then false end)`},
+	{"card", `(p.payment_card)`},
+	{"free", `(case when p.further_fee then false when p.free_of_charge is not null then p.free_of_charge when p.price_per_kwh > 0 then false
+                      when p.price_adhoc_zero = false then false
+                      when p.price_adhoc_zero and p.price_updated_at >= $8::timestamptz - interval '` + strconv.Itoa(energy.FreePriceMaxAgeDays) + ` days' then true end)`},
+	{"public", `(case p.parking_access when 'public' then true when 'customers' then false end)`},
+}
+
 // termsArray is the array of the terms whose rule over point p is followed
 // by cond ("then": it holds; "is not null then": it is stated).
 func termsArray(cond string) string {
-	return `array_remove(array[
-      case when (case p.opening_hours_kind when 'always' then true when 'restricted' then false end) ` + cond + ` 'open247' end,
-      case when (p.payment_card) ` + cond + ` 'card' end,
-      case when (case when p.further_fee then false when p.free_of_charge is not null then p.free_of_charge when p.price_per_kwh > 0 then false
-                      when p.price_adhoc_zero = false then false
-                      when p.price_adhoc_zero and p.price_updated_at >= $8::timestamptz - interval '` + strconv.Itoa(energy.FreePriceMaxAgeDays) + ` days' then true end) ` + cond + ` 'free' end,
-      case when (case p.parking_access when 'public' then true when 'customers' then false end) ` + cond + ` 'public' end]::text[], null)`
+	var of []string
+	for _, t := range chargeTermRules {
+		of = append(of, `
+      case when `+t.rule+` `+cond+` '`+t.term+`' end`)
+	}
+	return `array_remove(array[` + strings.Join(of, ",") + `]::text[], null)`
 }
 
 // ChargingNear reads the charging sites of the given families within the

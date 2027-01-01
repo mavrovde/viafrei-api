@@ -129,3 +129,24 @@ func TestTrainInterchangeReadsThePairedStops(t *testing.T) {
 		return err
 	})
 }
+
+// The boards name a train by its kind and number; one whose time cannot be
+// read, another number and a family not asked are none. A regional train's line
+// reads like one and is told from a train by its kind (transit.NameTrains).
+func TestTrainKindsAreReadOffEveryStoredBoard(t *testing.T) {
+	st, pdb := private(t, append(slices.Clone(storedBoardSeed),
+		`update public.db_station_boards set departures = '[{"line": "ICE 279", "category": "ICE", "plannedAt": "2026-07-01T10:00:00.000Z"}, {"line": "IC 2011", "category": "IC", "plannedAt": "soon"}, {"line": "IC 2011", "category": "IC"}, {"line": "RB 80", "category": "RB", "plannedAt": "2026-07-01T10:00:00.000Z"}]' where station_no = '9902'`)...)
+	fams := []string{"db_timetables"}
+	got, err := st.TrainKinds(bounded(t), []string{"279", "2011", "80"}, fams)
+	if err != nil || len(got) != 3 || got[2].Category != "RB" || got[0].Number != "279" || got[0].Category != "ICE" || !got[0].PlannedAt.Equal(time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)) {
+		t.Errorf("%+v %v", got, err)
+	}
+	if got, err = st.TrainKinds(bounded(t), []string{"279"}, []string{"other"}); err != nil || len(got) != 0 {
+		t.Errorf("another family: %+v %v", got, err)
+	}
+	fst, f := faultyOn(t, pdb.ReaderURL)
+	failEach(t, fst, f, "TrainKinds", func(ctx context.Context, s *store.Store) error {
+		_, err := s.TrainKinds(ctx, []string{"279"}, fams)
+		return err
+	})
+}

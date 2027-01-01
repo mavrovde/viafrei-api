@@ -146,3 +146,23 @@ func TestEveryTextOfAnAnswerIsTranslated(t *testing.T) {
 		}
 	}
 }
+
+// A unit's place without its own kind is translated beside its description;
+// where the two are the same words, once.
+func TestAUnitsPlaceIsTranslated(t *testing.T) {
+	relays(t)
+	rows := map[string]string{translation.Key("Aufzug zum Steg"): "lift to the jetty", translation.Key("zum Steg"): "to the jetty"}
+	s := translating(&cacheFake{rows: rows}, &fillFake{})
+	lifts := []transit.Facility{{Family: "permits", Position: text("Aufzug zum Steg")}, {Family: "permits", Position: text("zum Steg")}, {Family: "permits", Position: text("Aufzug")}}
+	texts := liftTexts(lifts, nil)
+	s.translateTexts(english(), nil, texts)
+	for i, want := range []string{"to the jetty", "to the jetty", ""} {
+		got := ""
+		if r := lifts[i].PlaceIn(); r != nil {
+			got = r.Text
+		}
+		if got != want || (lifts[i].Place != nil) != (want != "") {
+			t.Errorf("unit %d: %+v in English %q, want %q", i, lifts[i], got, want)
+		}
+	}
+}

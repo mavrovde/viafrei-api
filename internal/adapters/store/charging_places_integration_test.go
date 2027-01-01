@@ -222,6 +222,86 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 	}
 }
 
+// An operator, a highest power and the terms of use are asked of the points
+// before they are folded: the place two sources hold is one place under each,
+// with the points that meet it alone.
+func TestAPlaceIsOneUnderEveryCondition(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001")
+	store.UnknownToThePlatform(t)
+	st, _ := private(t, append(slices.Clone(placesSeed),
+		// the register's row of the operator's site, 5 m away under the same name
+		placeSite("charge_beta", "r0", "bnetza_lsr_70.00094_-30", "Q-Park GmbH", "Hafenstraße", "1", "99999", "Nordhafen", "2026-09-01", "70.000944"),
+		placePoint("charge_beta", "r0", "r0k1", "", "iec62196T2COMBO", "150", "", "", ""),
+		// and its row of a point the operator lists under the same EVSE id, far
+		// from any site of the operator's name
+		placeSite("charge_beta", "r8", "bnetza_lsr_70.01830_-30", "", "", "", "", "", "2026-09-01", "70.018800"),
+		placePoint("charge_beta", "r8", "r8k1", "XX*ALT*E1", "iec62196T2", "11", "", "", ""),
+		// the register alone says how one pays
+		`update public.charging_points set extras = coalesce(extras, '{}'::jsonb) || '{"device": {"payment": "Kreditkarte"}}'::jsonb where point_key in ('r0k1', 'r1k1', 'r8k1')`,
+		`update public.charging_points set extras = coalesce(extras, '{}'::jsonb) || '{"device": {"openingHours": "247"}}'::jsonb where point_key = 'a1k2'`,
+		// an operator's two sites, one with a price, that the register calls free
+		placeSite("charge_alpha", "a11", "Gratis Ost", "Freistrom", "Ostweg", "1", "99999", "Nordhafen", "", "70.050000"),
+		placePoint("charge_alpha", "a11", "a11k1", "", "iec62196T2", "7", "0.45", "true", ""),
+		placeSite("charge_beta", "r11", "bnetza_lsr_70.05004_-30", "Freistrom GmbH", "Ostweg", "1", "99999", "Nordhafen", "2026-09-01", "70.050040"),
+		placePoint("charge_beta", "r11", "r11k1", "", "iec62196T2", "7", "", "", ""),
+		placeSite("charge_alpha", "a12", "Gratis West", "Freistrom", "Westweg", "1", "99999", "Nordhafen", "", "70.055000"),
+		placePoint("charge_alpha", "a12", "a12k1", "XX*FRE*E2", "iec62196T2", "7", "", "", ""),
+		placeSite("charge_beta", "r12", "bnetza_lsr_70.05504_-30", "Freistrom GmbH", "Westweg", "1", "99999", "Nordhafen", "2026-09-01", "70.055040"),
+		placePoint("charge_beta", "r12", "r12k1", "", "iec62196T2", "7", "", "", ""),
+		// the same of one point under its EVSE id alone
+		placeSite("charge_alpha", "a13", "Gratis Nord", "", "", "", "", "", "", "70.060000"),
+		placePoint("charge_alpha", "a13", "a13k1", "XX*FRE*E3", "iec62196T2", "7", "0.45", "true", ""),
+		placeSite("charge_beta", "r13", "bnetza_lsr_70.06100_-30", "", "", "", "", "", "2026-09-01", "70.061000"),
+		placePoint("charge_beta", "r13", "r13k1", "XX*FRE*E3", "iec62196T2", "7", "", "", ""),
+		`update public.charging_points set extras = '{"device": {"payment": "Kostenlos"}}'::jsonb where point_key in ('r11k1', 'r12k1', 'r13k1')`)...)
+	ask := func(q features.PlaceQuery) []string {
+		t.Helper()
+		q.At, q.RadiusM, q.Limit = placesAt, 10000, 20
+		a, err := placesService(st).ChargingPlaces(bounded(t), placesKey, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, p := range a.Items {
+			var points []string
+			for _, m := range p.Members {
+				for _, pt := range m.Record.Points {
+					points = append(points, pt.PointKey)
+				}
+			}
+			slices.Sort(points)
+			out = append(out, p.Members[0].Record.SiteID+":"+strings.Join(append(points, p.Members[0].Record.TermsBy...), ","))
+		}
+		return out
+	}
+	key, _ := energy.OperatorKey("Ladewerk")
+	park, _ := energy.OperatorKey("Q-Park")
+	for name, c := range map[string]struct {
+		q    features.PlaceQuery
+		want []string
+	}{
+		"operator of two sources":  {features.PlaceQuery{OperatorKey: park}, []string{"a1:a1k1,a1k2"}},
+		"operator of the register": {features.PlaceQuery{OperatorKey: key}, []string{"r1:r1k1,r2k1,r3k1"}},
+		"no such operator":         {features.PlaceQuery{OperatorKey: "nobody"}, []string{}},
+		"operator and power":       {features.PlaceQuery{OperatorKey: park, MaxKw: 22}, []string{"a1:a1k2"}},
+		"operator and terms":       {features.PlaceQuery{OperatorKey: park, Terms: []string{"open247"}}, []string{"a1:a1k2"}},
+		"terms nobody states":      {features.PlaceQuery{OperatorKey: park, Terms: []string{"free"}}, []string{}},
+		"free but for a price":     {features.PlaceQuery{Terms: []string{"free"}}, []string{"a12:a12k1,charge_beta"}},
+		"terms of the twin":        {features.PlaceQuery{OperatorKey: park, Terms: []string{"card"}}, []string{"a1:a1k1,a1k2,charge_beta"}},
+		"terms in two records":     {features.PlaceQuery{OperatorKey: park, Terms: []string{"card", "open247"}}, []string{}},
+		"terms of every source":    {features.PlaceQuery{Terms: []string{"card"}}, []string{"a1:a1k1,a1k2,charge_beta", "r1:r1k1", "a5:a5k1,charge_beta"}},
+	} {
+		if got := ask(c.q); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	for _, p := range ask(features.PlaceQuery{MaxKw: 11}) {
+		if strings.Contains(p, "k1,") || strings.HasPrefix(p, "r") {
+			t.Errorf("up to 11 kW: %s", p)
+		}
+	}
+}
+
 func TestChargingPlacesRegisterAndEmptyMasters(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
 	st, _ := private(t, placesSeed...)

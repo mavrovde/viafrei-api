@@ -37,6 +37,15 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		return [][]any{{fuelBoardAt, int64(1800)}, {fuelBoardAt, int64(86400 * 30)}, {fuelBoardAt.Add(720 * time.Hour), int64(1800)}}
 	},
 	"api_schema_facts": casesOf(`select`),
+	// Points near the planted centre, one far from all, and none.
+	"api_municipality_near_each": casesOf(`select '{planten,keiner,nirgends}'::text[], '{-41.1,-41.2,0}'::float8[], '{79.1,79.15,0}'::float8[], 25000::float8, 20000::float8, '{bkg_gvisys}'::text[]
+	                             union all select '{}'::text[], '{}'::float8[], '{}'::float8[], 25000, 20000, '{bkg_gvisys}'::text[]`),
+	"api_town_near_each": casesOf(`select array_agg(x.lon), array_agg(x.lat), 5000::float8, ` + platformlessFamilies + ` from (select st_x(geom::geometry) lon, st_y(geom::geometry) lat from public.osm_addresses where closed_at is null order by id limit 5) x
+	                             union all select '{0}'::float8[], '{30}'::float8[], 5000, ` + platformlessFamilies),
+	// Names of which one is borne, and none that is.
+	"api_place_junction_of_names": casesOf(`select '{"planter kreuz","kreuz planten"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),
+	"api_place_stop_of_names":     casesOf(`select '{"markt planten","planten markt"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),
+	"api_train_kinds":             casesOf(`select '{279,2011}'::text[], '{db_timetables}'::text[] union all select '{}'::text[], '{db_timetables}'::text[]`),
 	// The reads near a point with every road of the sweeps, and with none.
 	"api_area_situations_sweeps": sweptCases(areaSituationCases),
 	"api_area_messages_sweeps":   sweptCases(areaMessageCases),
@@ -778,6 +787,13 @@ select 'charging', 'vf-was-' || v, 'vf_retired', v, now() from unnest(array['clo
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),
+	"api_municipality_near_each": platformlessCopy(`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
+	  values ('city', 'Planten', 'planten', 'bkg_gvisys', 'platformless-c', '99999001', st_setsrid(st_makepoint(-41.1, 79.1), 4326)::geography)`),
+	"api_place_junction_of_names": platformlessCopy(`insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, first_seen_at, last_seen_at)
+	  values ('node', 990021, 'Kreuz Planten', 'kreuz planten', 'highway', 'motorway_junction', st_setsrid(st_makepoint(-41.1, 79.1), 4326)::geography, 'osm', current_date, now(), now())`),
+	"api_place_stop_of_names": platformlessCopy(`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
+	  values ('stop', 'Planten Markt', 'planten markt', 'delfi_zhv', 'platformless-s', '99999001', st_setsrid(st_makepoint(-41.1, 79.1), 4326)::geography)`),
+	"api_train_kinds": platformlessCopy(storedBoardSeed...),
 	// The postcodes of TestPostcodesAreReadFromTheAddressesThatCarryThem.
 	"api_postcode_centre": platformlessCopy(postcodesSeed...),
 	"api_postcode_town":   platformlessCopy(postcodesSeed...),

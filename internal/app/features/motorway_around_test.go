@@ -37,7 +37,7 @@ func aroundService(f *cpFake, m *motorwaysFake) (*features.Service, *mapFake, *r
 		{Road: "A7", Chains: [][]roads.LatLon{{{Lat: 50.1, Lon: 8.9}, {Lat: 50.1, Lon: 9.3}}}},
 	}}
 	r := &roadFake{road: roads.Road{Ref: "A3"}, fake: f.fake}
-	set := features.Settings{Language: "en", MotorwaySummaryFresh: 30 * time.Minute, MotorwayLookAhead: time.Hour, Around: roads.AroundSettings{OnRoadM: 2000, ReachM: 5000, IPAreaM: 5000, ListMax: 30, LineMarginKm: 15, VG250BelowKm: 25, TownsMax: 12000},
+	set := features.Settings{Language: "en", MunicipalityReads: 5, MotorwaySummaryFresh: 30 * time.Minute, MotorwayLookAhead: time.Hour, Around: roads.AroundSettings{OnRoadM: 2000, ReachM: 5000, IPAreaM: 5000, ListMax: 30, LineMarginKm: 15, VG250BelowKm: 25, TownsMax: 12000},
 		MotorwayRuns: roads.RoadWeatherRuns{Unavailable: 24 * time.Hour}}
 	return features.New(features.Repositories{Register: f, Roads: r, Charging: f, ChargingPlaces: f, Parking: f, Motorways: m, MapLayers: mf, Places: f.fake},
 		set, func() time.Time { return now }), mf, r
@@ -68,6 +68,12 @@ func TestLorryParksPushNoClosureOffTheAroundList(t *testing.T) {
 	listed := roads.AroundCounts(a.Around.Listed(a.ListMax))
 	if all := roads.AroundCounts(a.Around.Items); all[roads.AroundParking] != 40 || listed[roads.AroundClosure] != 1 || listed[roads.AroundParking] != 29 || len(a.Situations) != 1 {
 		t.Errorf("of %v listed %v, situations %v", all, listed, a.Situations)
+	}
+	// The municipalities near the situations cannot be read: the block is an
+	// error, as with any of its reads.
+	rf.sits[0].Location, rf.nearErr = &geo.Point{Lat: lat, Lon: lon}, errStore
+	if _, err = s.MotorwayAround(context.Background(), aroundKey(), features.AroundQuery{Road: "A3", At: &roads.LatLon{Lat: 50.1, Lon: 9}, RadiusM: 5000}); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
 	}
 }
 

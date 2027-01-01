@@ -260,6 +260,15 @@ func ZoneName(z *Zone) string {
 	return "Umweltzone " + z.Name
 }
 
+// RowName is the name to show of a published row: a zone's as ZoneName prints
+// it, an exempt road's or a released area's own.
+func RowName(z *Zone) string {
+	if z.Role == "zone" {
+		return ZoneName(z)
+	}
+	return z.Name
+}
+
 // ZoneAnswer is what the platform's zone answer states beside the verdict.
 type ZoneAnswer struct {
 	// Name is the zone's printed name (ZoneName), the released area's own

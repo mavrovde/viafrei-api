@@ -235,6 +235,10 @@ type Situation struct {
 	// State is the two-digit key of the Land the platform placed the
 	// situation in; nil when it placed it in none.
 	State *string
+	// Near is the municipality whose centre is nearest to Location; nil for a
+	// situation without a point or on a stretch between junctions (Place), with
+	// none in reach, and for a key that may not read the municipalities.
+	Near *NearMunicipality
 	// EventKey is the platform's own key of the situation's event, stable
 	// across ticks: its source, the source record and the publisher's key
 	// (source:sourceId#sourceKey), as the platform keys the events of its

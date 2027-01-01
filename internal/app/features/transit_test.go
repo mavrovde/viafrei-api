@@ -793,3 +793,49 @@ func TestStopBoardsCarryTheirSurvey(t *testing.T) {
 		t.Errorf("failed read: %v", err)
 	}
 }
+
+// A long-distance train the timetable gives a number alone has its kind from
+// the railway's boards, credited to them, and the category filter keeps it; a
+// key that may not read the boards is told none, and a failed read is one.
+func TestALongDistanceTrainHasItsKind(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002")
+	fam := transit.TrainBoardFamily()
+	at := now.Add(time.Minute)
+	f := &trFake{station: transit.Station{ID: "1:s", Family: "t1"}, fake: &fake{}}
+	b := &boards{kinds: []transit.NamedTrain{{Number: "377", Category: "ICE", PlannedAt: at.Add(-time.Hour)}}}
+	svc := func() *features.Service {
+		f.calls = []transit.Departure{
+			{JourneyID: "a", PlannedAt: at, Mode: "rail", RouteType: 101, Line: ptr("12"), TrainNumber: ptr("000377"), Family: "t1", Families: []string{"t1"}},
+			{JourneyID: "b", PlannedAt: at, Mode: "rail", RouteType: 102, Line: ptr("43"), TrainNumber: ptr("000999"), Family: "t1", Families: []string{"t1"}},
+		}
+		f.reg = append(slices.Clone(trRegister), access.Terms{Family: fam, Domain: "transit", UseClasses: all, Version: "v1"})
+		return features.New(features.Repositories{Register: f, Transit: f, TrainBoards: b}, features.Settings{Language: "en"}, func() time.Time { return now })
+	}
+	q := transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Categories: []string{"ICE"}, Limit: 5}
+	got, err := svc().Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", fam), q)
+	if err != nil || len(got.Items) != 1 || got.Items[0].Category == nil || *got.Items[0].Category != "ICE" || !slices.Contains(names(got.Families), fam) {
+		t.Errorf("with the boards: %+v %v", got, err)
+	}
+	if !slices.Equal(b.gotNumbers, []string{"377", "999"}) {
+		t.Errorf("asked %v", b.gotNumbers)
+	}
+	q.Categories = nil
+	if got, err = svc().Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), q); err != nil || len(got.Items) != 2 || got.Items[0].Category != nil {
+		t.Errorf("without the boards: %+v %v", got, err)
+	}
+	k := svc()
+	f.stopBoards = []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:a", Family: "t1"}}, Board: transit.BoardAnswer{Rows: f.calls}}}
+	stops, err := k.StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", fam), transit.StopBoardsQuery{Limit: 8, PerStop: 4})
+	if err != nil || stops.Items[0].Board.Rows[0].Category == nil || !slices.Contains(names(stops.Families), fam) {
+		t.Errorf("the stops around: %+v %v", stops, err)
+	}
+	b.kindsErr = errStore
+	if _, err = svc().Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", fam), q); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
+	}
+	k = svc()
+	f.stopBoards[0].Board.Rows = f.calls
+	if _, err = k.StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", fam), transit.StopBoardsQuery{Limit: 8, PerStop: 4}); !errors.Is(err, errStore) {
+		t.Errorf("a failed read of the stops around: %v", err)
+	}
+}

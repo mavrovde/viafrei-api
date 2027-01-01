@@ -157,6 +157,7 @@ C	listStateRoadConditions	extra	data.situations[*].precedence	the order of the s
 C	listStateRoadConditions	extra	data.situations[*].scope	the area the source speaks for, by its facts
 C	listStationFacilities	extra	data.facilities[*].descriptionShown	false where the source's terms ask that its own description is not shown as the unit's name
 C	listStationFacilities	extra	data.facilities[*].label	what to call the unit where its own description is not shown: its number
+C	listStationFacilities	extra	data.facilities[*].place	where the unit is, from its own description without its kind and number
 C	listSpeedCameras	extra	data.officialWithoutPoint	how many official checks of the place have no position
 C	listSources	extra	data[*].changesNote	what was changed in the publisher's data; a new field of the list of sources
 C	listSources	extra	data[*].conditions	the conditions of its use, in every language held; a new field of the list of sources

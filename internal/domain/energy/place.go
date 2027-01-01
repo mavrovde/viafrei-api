@@ -146,6 +146,11 @@ type PlaceRead struct {
 	Scan       int
 	MinKw      *float64
 	Connectors []string
+	// MaxKw, OperatorKey and Terms narrow the points as Filter's do; nil and
+	// empty keep every one.
+	MaxKw       *float64
+	OperatorKey string
+	Terms       []string
 }
 
 // PlacePoint is one charge point of a place record, with its price and
@@ -210,6 +215,9 @@ type PlaceRecord struct {
 	// better-ranked source's hid (the corridor read's stand-ins); none for
 	// the near read.
 	AlsoFeeds []string
+	// TermsBy are the other sources whose record of the place states the asked
+	// terms (PlaceRead.Terms), HeldTerms those terms; none when it needs no other.
+	TermsBy, HeldTerms []string
 }
 
 // Key is the record's source and id.

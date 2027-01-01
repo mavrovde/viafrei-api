@@ -3,12 +3,16 @@
 package store_test
 
 import (
+	"context"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
 // The junctions near a position are OpenStreetMap's nodes, rest areas left
@@ -81,4 +85,76 @@ func TestNearestMotorwaysAreNamedByTheirNearestJunction(t *testing.T) {
 	if ms, err = st.NearestMotorways(bounded(t), at, 6, []string{"osm"}); err != nil || ms == nil || len(ms) != 0 {
 		t.Errorf("without the list: %+v %v", ms, err)
 	}
+}
+
+// A junction is found by the other form of its name through the index of the
+// names: one of no family asked, a closed one and another kind of place are
+// none, and a name of none is no error.
+func TestAJunctionIsFoundByEitherFormOfItsName(t *testing.T) {
+	req.Covers(t, "FR-PLACE-002")
+	row := func(id, name, norm, kind, closed, lat string) string {
+		return `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, first_seen_at, last_seen_at, closed_at)
+		 values ('node', ` + id + `, '` + name + `', '` + norm + `', '` + strings.Split(kind, "=")[0] + `', '` + strings.Split(kind, "=")[1] + `',
+		         st_setsrid(st_makepoint(11.04, ` + lat + `), 4326)::geography, 'osm', current_date, now(), now(), ` + closed + `)`
+	}
+	st, _ := private(t, `delete from public.osm_pois where category_value = 'motorway_junction'`,
+		row("990011", "Kreuz Alsdorf", "kreuz alsdorf", "highway=motorway_junction", "null", "49.1"),
+		row("990012", "Neustädter Dreieck", "neustadter dreieck", "highway=motorway_junction", "null", "49.2"),
+		row("990013", "Kreuz Lindern", "kreuz lindern", "highway=motorway_junction", "now()", "49.3"),
+		row("990014", "Kreuz Oberach", "kreuz oberach", "shop=kiosk", "null", "49.4"))
+	resolve := func(q string, fams ...string) places.Resolution {
+		t.Helper()
+		r, err := places.Resolve(bounded(t), st.ResolveReads(fams), q, "de")
+		if err != nil {
+			t.Fatal(q, err)
+		}
+		return r
+	}
+	for q, lat := range map[string]float64{"Alsdorfer Kreuz": 49.1, "AD Neustadt": 49.2} {
+		if r := resolve(q, "osm", "bast_lcl"); r.Kind != places.ResolvedPoint || r.Lat != lat || r.PlaceKind != "junction" {
+			t.Errorf("%s: %+v", q, r)
+		}
+		if r := resolve(q, "bast_lcl"); r.PlaceKind == "junction" {
+			t.Errorf("%s without the source: %+v", q, r)
+		}
+	}
+	for _, q := range []string{"Linderner Kreuz", "Oberacher Kreuz"} {
+		if r := resolve(q, "osm"); r.PlaceKind == "junction" {
+			t.Errorf("%s: %+v", q, r)
+		}
+	}
+}
+
+// A stop is found with its town behind its name, as a register of the families
+// asked holds it; a closed one and another kind of place are none.
+func TestAStopIsFoundWithItsTownBehind(t *testing.T) {
+	req.Covers(t, "FR-PLACE-002")
+	row := func(id, kind, name, norm, closed, lat string) string {
+		return `insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom, closed_at)
+		 values ('` + kind + `', '` + name + `', '` + norm + `', 'delfi_zhv', '` + id + `', '09999000', st_setsrid(st_makepoint(11.04, ` + lat + `), 4326)::geography, ` + closed + `)`
+	}
+	st, pdb := private(t, row("t1", "stop", "Alsdorf Fischmarkt", "alsdorf fischmarkt", "null", "49.1"),
+		row("t2", "stop", "Alsdorf Kornmarkt", "alsdorf kornmarkt", "now()", "49.2"),
+		row("t3", "island", "Alsdorf Holzmarkt", "alsdorf holzmarkt", "null", "49.3"))
+	resolve := func(q string, fams ...string) places.Resolution {
+		t.Helper()
+		r, err := places.Resolve(bounded(t), st.ResolveReads(fams), q, "de")
+		if err != nil {
+			t.Fatal(q, err)
+		}
+		return r
+	}
+	if r := resolve("Fischmarkt Alsdorf", "delfi_zhv"); r.Kind != places.ResolvedPoint || r.Lat != 49.1 || r.PlaceKind != "stop" {
+		t.Errorf("turned round: %+v", r)
+	}
+	for q, fam := range map[string]string{"Fischmarkt Alsdorf": "bkg_gvisys", "Kornmarkt Alsdorf": "delfi_zhv", "Holzmarkt Alsdorf": "delfi_zhv"} {
+		if r := resolve(q, fam); r.PlaceKind == "stop" {
+			t.Errorf("%s of %s: %+v", q, fam, r)
+		}
+	}
+	fst, f := faultyOn(t, pdb.ReaderURL)
+	failEach(t, fst, f, "StopOfNames", func(ctx context.Context, s *store.Store) error {
+		_, err := s.ResolveReads([]string{"delfi_zhv"}).StopOfNames(ctx, []string{"alsdorf fischmarkt"})
+		return err
+	})
 }

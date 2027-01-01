@@ -474,9 +474,12 @@ func behaviours() map[string]behaviour {
 		"pagination.places_largest": {"1200", func(_ *testing.T, c *config.Config) string {
 			return strconv.Itoa(wire.FeatureSettings(c).PlacesLargest)
 		}},
-		"compose.per_part_limit":            {"3", featureAsk("/v1/places/pl-1/overview")},
-		"charging.status_max_age":           {"5m", chargingState},
-		"charging.parking_nearest_m":        {"120", featureAsk("/v1/parking-options?at=1,2&include=nearest_charging")},
+		"compose.per_part_limit":     {"3", featureAsk("/v1/places/pl-1/overview")},
+		"charging.status_max_age":    {"5m", chargingState},
+		"charging.parking_nearest_m": {"120", featureAsk("/v1/parking-options?at=1,2&include=nearest_charging")},
+		"roads.municipality_near_m": {"15000", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MunicipalityNearM)
+		}},
 		"roads.city_state_radius_m":         {"700", featureAsk("/v1/city-traffic?at=1,2")},
 		"roads.city_state_limit":            {"3", featureAsk("/v1/city-traffic?at=1,2")},
 		"roads.city_state_max_age":          {"7m", featureAsk("/v1/city-traffic?at=1,2")},

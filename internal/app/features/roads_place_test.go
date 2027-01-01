@@ -2,12 +2,14 @@ package features_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -72,5 +74,55 @@ func TestPlacementsAreGatedAndCredited(t *testing.T) {
 	a, _ := placeService(f).RoadSituation(ctx, key("commercial", scopes, "r1", features.CorridorFamily, "bkg_gvisys"), "ev-1")
 	if !slices.Equal(names(a.Families), []string{"r1"}) {
 		t.Errorf("unplaced: %v", names(a.Families))
+	}
+}
+
+// A situation with a point and on no stretch between junctions names the
+// municipality near it, credited, for a key that may read the register; one
+// that is placed, or has no point, asks none.
+func TestTheMunicipalityNearASituation(t *testing.T) {
+	req.Covers(t, "FR-ROAD-002", "FR-ROAD-003", "SEC-030")
+	ctx := context.Background()
+	scopes := []access.Scope{"roads", "places"}
+	at := geo.Point{Lat: 52.35, Lon: 9.7}
+	sits := func() []roads.Situation {
+		v := placedSituations()
+		v[0].Location, v[1].Location = &at, &at
+		return append(v, roads.Situation{ID: "d", Family: "r1", Location: &at})
+	}
+	near := &roads.NearMunicipality{Town: roads.Town{ID: "7", Name: "Musterstadt"}, DistanceM: 900}
+	every := key("commercial", scopes, "r1", features.CorridorFamily, "bkg_gvisys")
+	f := &roadFake{road: roads.Road{Ref: "B6", Class: roads.ClassFederal}, sits: sits(), near: near}
+	m, err := placeService(f).MotorwayConditions(ctx, every, roads.CorridorQuery{Road: "B6"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := m.Items; i[0].Near != nil || i[1].Near == nil || i[1].Near.Name != "Musterstadt" || i[2].Near != nil || i[3].Near == nil || len(f.gotNear) != 1 ||
+		!slices.Contains(names(m.Families), "bkg_gvisys") {
+		t.Errorf("conditions %+v, asked %v, credited %v", i, f.gotNear, names(m.Families))
+	}
+	one := func(f *roadFake, k access.Record) (*roads.NearMunicipality, []string, error) {
+		f.sits = sits()[1:2]
+		a, err := placeService(f).RoadSituation(ctx, k, "ev-1")
+		if err != nil {
+			return nil, nil, err
+		}
+		return a.Items[0].Near, names(a.Families), nil
+	}
+	if n, fams, err := one(&roadFake{near: near}, every); err != nil || n == nil || !slices.Equal(fams, []string{"r1", "bkg_gvisys"}) {
+		t.Errorf("one: %+v %v %v", n, fams, err)
+	}
+	if n, fams, err := one(&roadFake{near: near}, key("commercial", scopes, "r1")); err != nil || n != nil || !slices.Equal(fams, []string{"r1"}) {
+		t.Errorf("a key without the register: %+v %v %v", n, fams, err)
+	}
+	if n, fams, err := one(&roadFake{}, every); err != nil || n != nil || !slices.Equal(fams, []string{"r1"}) {
+		t.Errorf("none near: %+v %v %v", n, fams, err)
+	}
+	if _, _, err := one(&roadFake{nearErr: errStore}, every); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
+	}
+	f = &roadFake{sits: sits(), nearErr: errStore}
+	if _, err := placeService(f).RoadConditions(ctx, every, roads.AreaQuery{At: at, RadiusM: 1000, Limit: 5}); !errors.Is(err, errStore) {
+		t.Errorf("a failed read of the conditions: %v", err)
 	}
 }

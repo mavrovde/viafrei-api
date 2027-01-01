@@ -205,6 +205,9 @@ type Settings struct {
 	// PlacesLargest caps the place catalogue above a population floor
 	// (pagination.places_largest).
 	PlacesLargest int
+	// MunicipalityNearM is how far the centre of a municipality may lie from a
+	// road situation's point and still name it (roads.municipality_near_m).
+	MunicipalityNearM float64
 	// StreetNearM is how far a street may lie from a message's point and
 	// still name it (translation.street_near_m); StreetReads how many
 	// messages of one answer get a street read (translation.street_reads).

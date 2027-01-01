@@ -2574,6 +2574,10 @@
                 "description": "True when the source is the motorways' own operator.",
                 "type": "boolean"
               },
+              "nearMunicipality": {
+                "$ref": "#/components/schemas/NearMunicipality",
+                "description": "The municipality whose centre is nearest to location (BKG), for a situation that is placed on no junction: what to say of where it is when its publisher gives a road and a point alone. The centre is what the register holds, not a boundary: the situation lies near the municipality, not necessarily in it. Absent without a location, when position names a junction, when no centre lies within roads.municipality_near_m, and for a key that may not read the municipalities."
+              },
               "place": {
                 "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
                 "type": "string"
@@ -17925,6 +17929,55 @@
         ],
         "type": "object"
       },
+      "NearMunicipality": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Distance of the municipality's centre from location, in metres.",
+            "examples": [
+              2400
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "district": {
+            "description": "The name of the municipality's district (Kreis or district-free city); null when the register names none.",
+            "examples": [
+              "Musterkreis"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The place's id, as getPlaceOverview takes it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The municipality's name.",
+            "examples": [
+              "Musterstadt"
+            ],
+            "type": "string"
+          },
+          "slug": {
+            "description": "The place's slug (koeln-05315000), as listCatalogue lists it; null when it has no place page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "district",
+          "distanceM"
+        ],
+        "type": "object"
+      },
       "NearbyAmenity": {
         "additionalProperties": false,
         "properties": {
@@ -29600,6 +29653,10 @@
           "motorwayOperator": {
             "description": "True when the source is the motorways' own operator.",
             "type": "boolean"
+          },
+          "nearMunicipality": {
+            "$ref": "#/components/schemas/NearMunicipality",
+            "description": "The municipality whose centre is nearest to location (BKG), for a situation that is placed on no junction: what to say of where it is when its publisher gives a road and a point alone. The centre is what the register holds, not a boundary: the situation lies near the municipality, not necessarily in it. Absent without a location, when position names a junction, when no centre lies within roads.municipality_near_m, and for a key that may not read the municipalities."
           },
           "place": {
             "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",

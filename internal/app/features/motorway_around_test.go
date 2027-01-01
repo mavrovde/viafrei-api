@@ -69,6 +69,12 @@ func TestLorryParksPushNoClosureOffTheAroundList(t *testing.T) {
 	if all := roads.AroundCounts(a.Around.Items); all[roads.AroundParking] != 40 || listed[roads.AroundClosure] != 1 || listed[roads.AroundParking] != 29 || len(a.Situations) != 1 {
 		t.Errorf("of %v listed %v, situations %v", all, listed, a.Situations)
 	}
+	// The municipalities near the situations cannot be read: the block is an
+	// error, as with any of its reads.
+	rf.sits[0].Location, rf.nearErr = &geo.Point{Lat: lat, Lon: lon}, errStore
+	if _, err = s.MotorwayAround(context.Background(), aroundKey(), features.AroundQuery{Road: "A3", At: &roads.LatLon{Lat: 50.1, Lon: 9}, RadiusM: 5000}); !errors.Is(err, errStore) {
+		t.Errorf("a failed read: %v", err)
+	}
 }
 
 func TestMotorwayAroundAnswersTheBlock(t *testing.T) {

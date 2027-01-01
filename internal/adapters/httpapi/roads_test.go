@@ -356,6 +356,16 @@ func TestRoadSituationAnswer(t *testing.T) {
 	if pos, _ := data["position"].(map[string]any); pos["fromKm"] != 41.3 || pos["junctionFrom"] != nil || pos["junctionTo"] != nil || data["town"] != nil {
 		t.Errorf("unplaced: %v %v", pos, data["town"])
 	}
+	if data["nearMunicipality"] != nil {
+		t.Errorf("near %v", data["nearMunicipality"])
+	}
+	district := "Musterkreis"
+	f.situation.Items[0].Near = &roads.NearMunicipality{Town: roads.Town{ID: "7", Name: "Musterstadt"}, District: &district, DistanceM: 900}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-situations/ev-01-0001", bearer)
+	data, _ = decode(t, w)["data"].(map[string]any)
+	if n, _ := data["nearMunicipality"].(map[string]any); n["id"] != "7" || n["name"] != "Musterstadt" || n["slug"] != nil || n["district"] != district || n["distanceM"] != 900.0 {
+		t.Errorf("near %v", data["nearMunicipality"])
+	}
 	// Placed with no chainage (an answer not about one road): a position all
 	// the same.
 	f.situation.Items[0].AtKm = nil

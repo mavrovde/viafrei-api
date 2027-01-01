@@ -532,3 +532,20 @@ func TestOneStatusPerKey(t *testing.T) {
 		t.Error("no statement reads feedStatus: the test looks for a text nothing has")
 	}
 }
+
+// TestScoredOnceRefusesAReadWithoutItsFloor: a read of the places by name whose
+// text holds not one relation and one floor behind it is refused at the start.
+func TestScoredOnceRefusesAReadWithoutItsFloor(t *testing.T) {
+	from, floor := "\n    from osm_pois p\n", "\n     and ("+poiScore+" >= 0.3)"
+	for what, sql := range map[string]string{
+		"no relation": "select 1" + floor, "no floor": "select 1" + from, "the floor first": "select 1" + floor + from,
+		"two relations": "select 1" + from + from + floor, "two floors": "select 1" + from + floor + floor,
+	} {
+		if msg := panics(func() { scoredOnce(sql) }); !strings.Contains(msg, "no single floor") {
+			t.Errorf("%s: %q", what, msg)
+		}
+	}
+	if got := scoredOnce("select " + poiScore + from + "   where true" + floor); !strings.HasPrefix(got, "select p.score\n") || !strings.HasSuffix(got, "where (p.score >= 0.3)") {
+		t.Errorf("read: %s", got)
+	}
+}

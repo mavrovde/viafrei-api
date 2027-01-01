@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"iter"
 	"strconv"
 	"strings"
 
@@ -125,12 +124,12 @@ type placeWhere struct {
 // streetsOfUnnamed sets the street nearest each place of a list that has
 // neither a name nor a street of its own, by a read of its own after the
 // list's; it reads nothing where none is so.
-func (s *Store) streetsOfUnnamed(ctx context.Context, families []string, list iter.Seq[placeWhere]) error {
+func (s *Store) streetsOfUnnamed(ctx context.Context, families []string, list []placeWhere) error {
 	var (
 		at     []geo.Point
 		wanted []**string
 	)
-	for p := range list {
+	for _, p := range list {
 		if parking.Unnamed(p.name) && parking.Unnamed(p.street) {
 			at, wanted = append(at, p.at), append(wanted, p.near)
 		}

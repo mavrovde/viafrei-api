@@ -400,13 +400,11 @@ func (s *Store) OSMFuelNear(ctx context.Context, q energy.FuelQuery, families []
 	if err != nil {
 		return nil, err
 	}
-	return out, s.streetsOfUnnamed(ctx, families, func(yield func(placeWhere) bool) {
-		for i := range out {
-			if !yield(placeWhere{out[i].Name, out[i].Address.Street, out[i].Location, &out[i].NearStreet}) {
-				return
-			}
-		}
-	})
+	list := make([]placeWhere, len(out))
+	for i := range out {
+		list[i] = placeWhere{out[i].Name, out[i].Address.Street, out[i].Location, &out[i].NearStreet}
+	}
+	return out, s.streetsOfUnnamed(ctx, families, list)
 }
 
 // nonEmpty is s, or nil when it is empty.

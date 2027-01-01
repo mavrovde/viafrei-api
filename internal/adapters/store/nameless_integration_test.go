@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -261,4 +262,34 @@ func TestAnOperatorNotShownIsInNoAnswer(t *testing.T) {
 	}
 	p, err := st.Poi(bounded(t), key, osm)
 	said("the place itself", 1, err, p.Operator)
+}
+
+// TestAFaultInWhatTellsAnUnnamedPlaceFailsTheRead: the street near a place
+// without a name, the road of a node without one and why no operator is shown are
+// reads behind the list's, and each that fails fails the answer.
+func TestAFaultInWhatTellsAnUnnamedPlaceFailsTheRead(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	_, cp := private(t, namelessSeed...)
+	st, f := faultyOn(t, cp.ReaderURL)
+	osm := []string{"osm"}
+	for name, call := range map[string]func(context.Context, *store.Store) error{
+		"NeedPlaces": func(ctx context.Context, s *store.Store) error {
+			_, err := s.NeedPlaces(ctx, places.NearbyQuery{At: namelessAt, Needs: []string{"money"}}, osm)
+			return err
+		},
+		"OSMFuelNear": func(ctx context.Context, s *store.Store) error {
+			_, err := s.OSMFuelNear(ctx, energy.FuelQuery{At: namelessAt, RadiusM: 1000}, osm, 5)
+			return err
+		},
+		"Junctions": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Junctions(ctx, places.NearbyQuery{At: namelessAt, RadiusM: 5000, Limit: 5}, osm)
+			return err
+		},
+		"PoiRows": func(ctx context.Context, s *store.Store) error {
+			_, err := s.ResolveReads(osm).PoiRows(ctx, places.PoiRead{Statement: places.PoiCategoryByPlace, Args: []any{"geldautomat", "Geldautomat", "leerort", "leerort", []string{"amenity"}, []string{"atm"}, 20, []string(nil), (*string)(nil)}})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) { failEach(t, st, f, name, call) })
+	}
 }

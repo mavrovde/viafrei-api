@@ -48,6 +48,10 @@ func TestAJunctionNodeTakesTheNumberItsAgreeingPointsGive(t *testing.T) {
 		{"Steinhausen", []LCLPoint{{Road: "A94", Name: s("München-Ost"), DistanceM: 400, Number: s("4")}}, ""},
 		{"Hafen", []LCLPoint{{Road: "A1", Name: s("Hafen"), DistanceM: 600}, {Road: "A1", Name: nil, DistanceM: 700, Number: s("5")}}, ""},
 		{"", []LCLPoint{{Road: "A1", Name: s("A1"), DistanceM: 600, Number: s("1")}}, ""},
+		{"", []LCLPoint{{Road: "A1", Name: s("A1"), DistanceM: 400, Number: s("1")}}, "1"},
+		// A name of no letter and no digit agrees with none, and is no missing one.
+		{"–", []LCLPoint{{Road: "A1", Name: s("–"), DistanceM: 100, Number: s("1")}}, ""},
+		{"Kreuz", []LCLPoint{{Road: "A1", Name: s("Hafen"), DistanceM: 100, Number: s("1")}}, ""},
 	} {
 		got := JunctionNumber(c.name, c.near)
 		if (got == nil) != (c.want == "") || got != nil && *got != c.want {

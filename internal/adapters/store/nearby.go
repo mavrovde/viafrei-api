@@ -226,16 +226,14 @@ func (s *Store) needPlaces(ctx context.Context, q places.NearbyQuery, families [
 	if err != nil {
 		return nil, err
 	}
-	return found, s.streetsOfUnnamed(ctx, families, func(yield func(placeWhere) bool) {
-		for _, f := range found {
-			for i := range f.Places {
-				p := &f.Places[i]
-				if !yield(placeWhere{p.Name, p.Street, p.Location, &p.NearStreet}) {
-					return
-				}
-			}
+	var list []placeWhere
+	for _, f := range found {
+		for i := range f.Places {
+			p := &f.Places[i]
+			list = append(list, placeWhere{p.Name, p.Street, p.Location, &p.NearStreet})
 		}
-	})
+	}
+	return found, s.streetsOfUnnamed(ctx, families, list)
 }
 
 // Junctions reads the junctions within q's radius, as today's

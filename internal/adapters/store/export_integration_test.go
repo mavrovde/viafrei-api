@@ -253,7 +253,7 @@ func WithNames(name string, args []any) []any {
 // names in its text or looks for in its table.
 var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13, "api_lorry_place_city": 6,
 	"api_parking_near": 12, "api_parking_near_own": 12, "api_parking_near_share_alike": 12, "api_parking_road": 13, "api_parking_circles": 9,
-	"api_motorway_plans_now": 4, "api_motorways": 6, "api_motorways_live_land": 6,
+	"api_motorway_plans_now": 4, "api_motorways": 6, "api_motorways_live_land": 6, "api_charging_places_near": 17,
 	"api_poi_match": 8, "api_poi_match_bigrams": 8}
 
 // behindFrozen are how many columns a named statement answers behind those of

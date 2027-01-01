@@ -222,6 +222,61 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 	}
 }
 
+// An operator, a highest power and the terms of use are asked of the points
+// before they are folded: the place two sources hold is one place under each,
+// with the points that meet it alone.
+func TestAPlaceIsOneUnderEveryCondition(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001")
+	store.UnknownToThePlatform(t)
+	st, _ := private(t, append(slices.Clone(placesSeed),
+		// the register's row of the operator's site, 5 m away under the same name
+		placeSite("charge_beta", "r0", "bnetza_lsr_70.00094_-30", "Q-Park GmbH", "Hafenstraße", "1", "99999", "Nordhafen", "2026-09-01", "70.000944"),
+		placePoint("charge_beta", "r0", "r0k1", "", "iec62196T2COMBO", "150", "", "", ""),
+		`update public.charging_points set extras = coalesce(extras, '{}'::jsonb) || '{"device": {"openingHours": "247"}}'::jsonb where point_key = 'a1k2'`)...)
+	ask := func(q features.PlaceQuery) []string {
+		t.Helper()
+		q.At, q.RadiusM, q.Limit = placesAt, 10000, 20
+		a, err := placesService(st).ChargingPlaces(bounded(t), placesKey, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, p := range a.Items {
+			var points []string
+			for _, m := range p.Members {
+				for _, pt := range m.Record.Points {
+					points = append(points, pt.PointKey)
+				}
+			}
+			slices.Sort(points)
+			out = append(out, p.Members[0].Record.SiteID+":"+strings.Join(points, ","))
+		}
+		return out
+	}
+	key, _ := energy.OperatorKey("Ladewerk")
+	park, _ := energy.OperatorKey("Q-Park")
+	for name, c := range map[string]struct {
+		q    features.PlaceQuery
+		want []string
+	}{
+		"operator of two sources":  {features.PlaceQuery{OperatorKey: park}, []string{"a1:a1k1,a1k2"}},
+		"operator of the register": {features.PlaceQuery{OperatorKey: key}, []string{"r1:r1k1,r2k1,r3k1"}},
+		"no such operator":         {features.PlaceQuery{OperatorKey: "nobody"}, []string{}},
+		"operator and power":       {features.PlaceQuery{OperatorKey: park, MaxKw: 22}, []string{"a1:a1k2"}},
+		"operator and terms":       {features.PlaceQuery{OperatorKey: park, Terms: []string{"open247"}}, []string{"a1:a1k2"}},
+		"terms nobody states":      {features.PlaceQuery{OperatorKey: park, Terms: []string{"card"}}, []string{}},
+	} {
+		if got := ask(c.q); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	for _, p := range ask(features.PlaceQuery{MaxKw: 11}) {
+		if strings.Contains(p, "k1,") || strings.HasPrefix(p, "r") {
+			t.Errorf("up to 11 kW: %s", p)
+		}
+	}
+}
+
 func TestChargingPlacesRegisterAndEmptyMasters(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
 	st, _ := private(t, placesSeed...)

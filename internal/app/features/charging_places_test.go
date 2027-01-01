@@ -156,11 +156,12 @@ func TestChargingPlacesFoldsReadsAndCredits(t *testing.T) {
 	moved := geo.Point{Lat: 52.538, Lon: 13.405}
 	f := &cpFake{recs: cpRecords(), atTown: []int{0}, hits: []energy.AddressHit{{Street: "Hauptstraße", HouseNumber: "1", Location: moved,
 		LiteralScore: 1, ByPostcode: true}}, elsewhere: map[string]energy.Elsewhere{}}
-	a, err := cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 2, MinKw: 50, Connector: "ccs2"})
+	a, err := cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 2, MinKw: 50, Connector: "ccs2",
+		MaxKw: 150, OperatorKey: "op", Terms: []string{"card"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotFams, []string{"lsr", "op", "st"}) || f.gotRead.Scan != 13 || *f.gotRead.MinKw != 50 || f.gotRead.Connectors[0] != "iec62196T2COMBO" {
+	if !slices.Equal(f.gotFams, []string{"lsr", "op", "st"}) || f.gotRead.Scan != 13 || *f.gotRead.MinKw != 50 || *f.gotRead.MaxKw != 150 || f.gotRead.OperatorKey != "op" || !slices.Equal(f.gotRead.Terms, []string{"card"}) || f.gotRead.Connectors[0] != "iec62196T2COMBO" {
 		t.Errorf("the read: %v %+v", f.gotFams, f.gotRead)
 	}
 	if len(f.gotTown) != 1 || f.gotTown[0].SiteID != "r" {
@@ -187,7 +188,7 @@ func TestChargingPlacesFoldsReadsAndCredits(t *testing.T) {
 	// Only available: a free point alone answers; the rest are counted.
 	f = &cpFake{recs: cpRecords()}
 	a, err = cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5, OnlyAvailable: true})
-	if err != nil || f.gotRead.Scan != 105 || f.gotRead.MinKw != nil || f.gotRead.Connectors != nil {
+	if err != nil || f.gotRead.Scan != 105 || f.gotRead.MinKw != nil || f.gotRead.MaxKw != nil || f.gotRead.Connectors != nil {
 		t.Fatalf("only available: %v %+v", err, f.gotRead)
 	}
 	if len(a.Items) != 1 || a.Dropped == nil || *a.Dropped != (energy.Dropped{NoStatus: 2}) {

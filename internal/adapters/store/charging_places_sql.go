@@ -4,6 +4,29 @@
 
 package store
 
+import (
+	"regexp"
+	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+)
+
+// placePointsKept are the conditions of an asked operator ($18), a highest
+// power ($19) and the terms of use ($20) on a point p of chargingPlacesNear, as
+// pointFilter puts them: asked before the records are folded and cut to the
+// limit, so what is listed is every place that meets them, each once.
+var placePointsKept = `
+    and ($18::text is null or coalesce(` + energy.OperatorKeySQL("p.operator") + `, '` + energy.NoOperatorKey + `') = $18::text)
+    and ($19::numeric is null or nullif(p.max_power_kw, 0) <= $19::numeric)
+    and ($20::text[] is null or exists (
+          select 1 from ` + chargePointRows + ` t
+           where t.source_feed = p.source_feed and t.raw_site = p.site_id
+             and t.point_id = coalesce(p.evse_id, p.source_feed || ':' || p.point_key)
+             and ` + ofPoint.ReplaceAllString(strings.ReplaceAll(termsHeld, "$8::timestamptz", "$10::timestamptz"), "t.") + ` @> $20::text[]))`
+
+// ofPoint is the alias termsHeld reads a point under.
+var ofPoint = regexp.MustCompile(`\bp\.`)
+
 // chargingPlacesNear is the platform's charging-sites-near statement on the
 // base tables (the live views' rule written out): the sites of the master
 // feeds $5 within $3 metres of ($1 lon, $2 lat), one record per feed and
@@ -162,7 +185,7 @@ pts as (
   where ($6::numeric is null or p.max_power_kw >= $6::numeric)
     and ($7::text[] is null or p.connector_types && $7::text[])
     and not ((p.evse_norm is not null and p.rank is not null and p.best_rank < p.rank) or (p.uuid_norm is not null and p.rank is not null and p.best_rank_uuid < p.rank))
-    and not p.is_twin
+    and not p.is_twin`+placePointsKept+`
 ),
 kept as (
   select d.source_feed, d.site_id, d.name, d.operator, d.street, d.house_number, d.postcode, d.city,
@@ -342,7 +365,7 @@ left join lateral (
 group by k.source_feed, k.site_id, k.name, k.operator, k.street, k.house_number, k.postcode, k.city,
          k.source_version, k.lat, k.lon, k.distance_m
 order by k.distance_m asc, k.site_id asc`,
-	"float8", "float8", "float8", "bigint", "text[]", "numeric", "text[]", "text[]", "int", "timestamptz", "timestamptz", "text[]", "int[]", "text[]", "text[]", "text[]", "float8")
+	"float8", "float8", "float8", "bigint", "text[]", "numeric", "text[]", "text[]", "int", "timestamptz", "timestamptz", "text[]", "int[]", "text[]", "text[]", "text[]", "float8", "text", "numeric", "text[]")
 
 // chargingStatusLiveness is the platform's status-feed liveness read: per
 // status feed $1 (whose points come from $6) the newest conclusive cycle of

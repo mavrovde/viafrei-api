@@ -49,6 +49,11 @@ type PlaceQuery struct {
 	MinKw         float64
 	Connector     string
 	OnlyAvailable bool
+	// MaxKw, OperatorKey and Terms narrow the points as energy.Filter's do; 0
+	// and empty keep every one.
+	MaxKw       float64
+	OperatorKey string
+	Terms       []string
 }
 
 // connectorSpellings are the stored spellings of each asked plug
@@ -155,9 +160,13 @@ func (s *Service) chargingPlaces(ctx context.Context, families []string, q Place
 	if q.OnlyAvailable {
 		scan = energy.MaxScanSites
 	}
-	read := energy.PlaceRead{At: q.At, RadiusM: float64(q.RadiusM), Scan: scan + energy.MovedHeadroom, Connectors: connectorSpellings[q.Connector]}
+	read := energy.PlaceRead{At: q.At, RadiusM: float64(q.RadiusM), Scan: scan + energy.MovedHeadroom, Connectors: connectorSpellings[q.Connector],
+		OperatorKey: q.OperatorKey, Terms: q.Terms}
 	if q.MinKw > 0 {
 		read.MinKw = &q.MinKw
+	}
+	if q.MaxKw > 0 {
+		read.MaxKw = &q.MaxKw
 	}
 	recs, err := repo.ChargingPlaceRecords(ctx, read, fr, now)
 	if err != nil {

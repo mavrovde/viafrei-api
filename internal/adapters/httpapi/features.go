@@ -820,7 +820,7 @@ type ChargingInput struct {
 	Conditions    []string `query:"conditions" enum:"open247,card,free,public" doc:"Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only)."`
 	OnlyAvailable bool     `query:"only_available" doc:"Only sites with a point reported available now. The nearest 100 sites are examined; meta.dropped counts the others by reason, so a site whose status is unknown is never silently hidden. Default false."`
 	Access        string   `query:"access" enum:"public,restricted,all" default:"public" doc:"Who may use the site."`
-	Group         string   `query:"group" enum:"place" doc:"place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes min_kw, connector and only_available; not max_kw, operator, conditions or access other than public. Default: one item a site record."`
+	Group         string   `query:"group" enum:"place" doc:"place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes every filter of the points (min_kw, max_kw, connector, operator, conditions, only_available), each asked of the points before the records are folded; not access other than public. Default: one item a site record."`
 	operatorKey   string
 }
 
@@ -1214,7 +1214,7 @@ func registerCharging(api huma.API, s *server, op huma.Operation) {
 // chargingByPlace answers listChargingOptions with group=place.
 func (s *server) chargingByPlace(ctx context.Context, in *ChargingInput) (*ChargingOutput, error) {
 	q := features.PlaceQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), MinKw: in.MinKw,
-		Connector: in.Connector, OnlyAvailable: in.OnlyAvailable}
+		Connector: in.Connector, OnlyAvailable: in.OnlyAvailable, MaxKw: in.MaxKw, OperatorKey: in.operatorKey, Terms: in.Conditions}
 	a, err := s.features.ChargingPlaces(ctx, principalFrom(ctx).Key, q)
 	if err != nil {
 		return nil, s.featureProblem(ctx, err)
@@ -1226,7 +1226,7 @@ func (s *server) chargingByPlace(ctx context.Context, in *ChargingInput) (*Charg
 			DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 			Page:     ChargingPage{Page: Page{Limit: q.Limit, HasMore: a.HasMore}, Total: a.InRadiusAll},
 			Query: ChargingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, MinKw: q.MinKw, Access: string(energy.FilterPublic),
-				Connector: q.Connector, OnlyAvailable: q.OnlyAvailable, Group: groupPlace},
+				MaxKw: positive(q.MaxKw), Connector: q.Connector, Operator: q.OperatorKey, Conditions: q.Terms, OnlyAvailable: q.OnlyAvailable, Group: groupPlace},
 			Dropped:  chargingDropped(a.Dropped),
 			InRadius: a.InRadius,
 			Prices:   &prices,

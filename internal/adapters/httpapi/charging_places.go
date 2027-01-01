@@ -76,28 +76,15 @@ type ChargingPricesPublished struct {
 }
 
 // refusedWithGroup are the inputs a place-grouped answer does not take:
-// the platform's place answer reads public sites under these filters alone.
+// the platform's place answer reads public sites alone.
 func (in *ChargingInput) refusedWithGroup() []error {
 	if in.Group != groupPlace {
 		return nil
 	}
-	refuse := func(name string, v any) error {
-		return &huma.ErrorDetail{Location: "query." + name, Message: "not with group=place", Value: v}
-	}
-	var errs []error
-	if in.MaxKw > 0 {
-		errs = append(errs, refuse("max_kw", in.MaxKw))
-	}
-	if in.Operator != "" {
-		errs = append(errs, refuse("operator", in.Operator))
-	}
-	if len(in.Conditions) > 0 {
-		errs = append(errs, refuse("conditions", in.Conditions))
-	}
 	if in.Access != "" && in.Access != string(energy.FilterPublic) {
-		errs = append(errs, refuse("access", in.Access))
+		return []error{&huma.ErrorDetail{Location: "query.access", Message: "not with group=place", Value: in.Access}}
 	}
-	return errs
+	return nil
 }
 
 func strOrNil(s *string) *string {

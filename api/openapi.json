@@ -38034,12 +38034,12 @@
             }
           },
           {
-            "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes min_kw, connector and only_available; not max_kw, operator, conditions or access other than public. Default: one item a site record.",
+            "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes every filter of the points (min_kw, max_kw, connector, operator, conditions, only_available), each asked of the points before the records are folded; not access other than public. Default: one item a site record.",
             "explode": false,
             "in": "query",
             "name": "group",
             "schema": {
-              "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes min_kw, connector and only_available; not max_kw, operator, conditions or access other than public. Default: one item a site record.",
+              "description": "place: one item a place, as the MCP charging search answers: the records of one place (an operator's site, the Bundesnetzagentur register's rows of it, one building listed per charging unit) folded into one item named by its name and address, with item.place. Takes every filter of the points (min_kw, max_kw, connector, operator, conditions, only_available), each asked of the points before the records are folded; not access other than public. Default: one item a site record.",
               "enum": [
                 "place"
               ],

@@ -583,7 +583,12 @@ func (s *Store) Stations(ctx context.Context, q transit.Query, families []string
 		spelled := stationSpellingsOf(q.Text)
 		forms, prefixes := transit.OperatorForms(append([]string{text}, spelled...))
 		rows, _ := run(ctx, tx, page, families, lat, lon, text, q.RadiusM, q.Limit+1, q.Code, q.Railway, q.Area, spelled, forms, prefixes)
-		return pgx.CollectRows(rows, stationRow)
+		found, err := pgx.CollectRows(rows, stationRow)
+		if err == nil && shape&(shapeText|shapeNear|shapeCode) == shapeText {
+			// A town's bare name means its main station.
+			return withTownLead(ctx, tx, q, families, found)
+		}
+		return found, err
 	})
 	if err == nil && len(out) == 0 && q.Code == "" && q.Area == "" {
 		out, err = s.stationsInTown(ctx, q, families)
@@ -1417,9 +1422,8 @@ order by q.i, st_distance(s.geom, q.g), s.station_no`, "float8[]", "float8[]", "
 func (s *Store) StationSlugs(ctx context.Context, stops []transit.SlugAsk, families []string) ([]transit.StationSlug, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StationSlug, error) {
 		var (
-			out  []transit.StationSlug
-			v    transit.StationSlug
-			name string
+			out []transit.StationSlug
+			v   transit.StationSlug
 		)
 		ids := make([]string, len(stops))
 		for i, st := range stops {
@@ -1427,7 +1431,7 @@ func (s *Store) StationSlugs(ctx context.Context, stops []transit.SlugAsk, famil
 		}
 		linked := map[string]bool{}
 		rows, _ := run(ctx, tx, affectedRecords, ids, families)
-		if _, err := pgx.ForEachRow(rows, []any{&v.ID, &v.Slug, &name, &v.Family}, func() error {
+		if _, err := pgx.ForEachRow(rows, []any{&v.ID, &v.Slug, &v.Name, &v.Family}, func() error {
 			out, linked[v.ID] = append(out, v), true
 			return nil
 		}); err != nil {
@@ -1459,7 +1463,7 @@ func (s *Store) StationSlugs(ctx context.Context, stops []transit.SlugAsk, famil
 		}
 		for k, st := range rest {
 			if n, ok := transit.NearestNamed(st.Name, near[k]); ok {
-				out = append(out, transit.StationSlug{ID: st.ID, Slug: n.Slug, Family: n.Family})
+				out = append(out, transit.StationSlug{ID: st.ID, Slug: n.Slug, Family: n.Family, Name: n.Name})
 			}
 		}
 		return out, nil

@@ -450,6 +450,9 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_station_towns":               "the stations DB's register holds in the towns a bare name may be, by rank and the towns' size; the platform took a stop of the name instead, and the outcome is asserted on its own (TestABareCityNameFindsItsMainStation)",
+	"api_stations_of_dhid":            "the stations a town's bare name means, by their DHIDs; the platform read none for it, and the outcome is asserted on its own (TestABareCityNameFindsItsMainStation)",
+	"api_stops_served":                "which stops have a call in the loaded timetable, as the station search orders by it; the platform asks it of one stop inside its resolver, and the outcome is asserted on its own (TestAStopsWholeNameStandsBeforeASmallTownsStation)",
 	"api_town_near_each":              "the town of the nearest address of each situation of a page, as api_location_address chooses it; the platform names none beside a situation, and the outcome is asserted on its own (TestTheMunicipalityNearEachPoint)",
 	"api_municipality_near_each":      "the municipality of each situation of a page, by the rule of api_location_gemeinde; the platform names none beside a situation, and the outcome is asserted on its own (TestTheMunicipalityNearEachPoint)",
 	"api_parking_site_points":         "where the sites of some sources lie, which spares a list the read of them where none is near; the platform read them every time, and the outcome is asserted on its own (TestThePlacesOfSitesAreThoseAListGives)",

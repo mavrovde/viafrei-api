@@ -36,6 +36,17 @@ func stationsAnswer() features.Answer[transit.Station] {
 	}, HasMore: true, Families: []provenance.Family{transitFamily}, At: fixedNow}
 }
 
+// The station a town's bare name means says whose it is; no other does.
+func TestAStationSaysTheTownItIsMeantFor(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-001")
+	f := everyAnswer()
+	f.stations.Items[0].TownNamed = sp("Köln")
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/stations?q=K%C3%B6ln", bearer)
+	if n := strings.Count(w.Body.String(), "townNamed"); w.Code != http.StatusOK || n != 1 || !strings.Contains(w.Body.String(), `"townNamed":"Köln"`) {
+		t.Errorf("%d, said %d times: %s", w.Code, n, w.Body)
+	}
+}
+
 func TestStationsAnswer(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-001", "ENV-040")
 	f := everyAnswer()

@@ -35,6 +35,40 @@ var slugRegister = append(slices.Clone(trRegister),
 
 var slugKey = key("commercial", []access.Scope{"transit"}, "t1", "a1", "db_stada", "delfi_static")
 
+// A station whose timetable calls it only "Hauptbahnhof" is named as DB's
+// register names it, in the search, at its board and among the stops around a
+// place; the register is credited, and a key that may not read it is given the
+// timetable's name.
+func TestAStationCalledOnlyHauptbahnhofIsNamedByTheRegister(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-001", "FR-TRANSIT-002")
+	const stop = "1:de:05315:11201"
+	plain := func() *trFake {
+		f := koeln()
+		f.station.Name = "Hauptbahnhof"
+		f.stations = []transit.Station{f.station}
+		f.stopBoards = []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Root: stop, Name: "Hauptbahnhof", Family: "t1"}}}}
+		f.slugRows[0].Name = "Köln Hbf"
+		return f
+	}
+	for want, k := range map[string]access.Record{"Köln Hbf": slugKey, "Hauptbahnhof": key("commercial", []access.Scope{"transit"}, "t1")} {
+		ss, err := trService(plain()).Stations(context.Background(), k, transit.Query{Text: "köln", Limit: 5})
+		if err != nil || len(ss.Items) != 1 || ss.Items[0].Name != want {
+			t.Errorf("the search: %+v, %v; want %s", ss.Items, err, want)
+		}
+		b, err := trService(plain()).Departures(context.Background(), k, boardOf(stop))
+		if err != nil || b.Station.Name != want {
+			t.Errorf("the board: %q, %v; want %s", b.Station.Name, err, want)
+		}
+		bs, err := trService(plain()).StopBoards(context.Background(), k, transit.StopBoardsQuery{Limit: 5})
+		if err != nil || bs.Items[0].Stop.Name != want {
+			t.Errorf("the stops around: %+v, %v; want %s", bs.Items, err, want)
+		}
+		if credited := slices.ContainsFunc(b.Families, func(f provenance.Family) bool { return f.Source.Family == "db_stada" }); credited != (want == "Köln Hbf") {
+			t.Errorf("%s: the register credited %t", want, credited)
+		}
+	}
+}
+
 func boardOf(id string) transit.DepartureQuery {
 	return transit.DepartureQuery{StationID: id, From: now, Window: time.Hour, Limit: 5}
 }

@@ -235,6 +235,13 @@
               "string",
               "null"
             ]
+          },
+          "townNamed": {
+            "description": "Only where q is the bare name of a town (Münster, Frankfurt, Munich) and this station is what such a name means: the town's official name. One station with it is the one meant, the town's main station, and stands first but for a stop whose whole name q is. Several with it are those to choose between, of a town without a main station or of several towns of the name, the largest town and the highest station category first: ask which one is meant. Absent from every other station.",
+            "examples": [
+              "Münster"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -33242,6 +33249,13 @@
               "string",
               "null"
             ]
+          },
+          "townNamed": {
+            "description": "Only where q is the bare name of a town (Münster, Frankfurt, Munich) and this station is what such a name means: the town's official name. One station with it is the one meant, the town's main station, and stands first but for a stop whose whole name q is. Several with it are those to choose between, of a town without a main station or of several towns of the name, the largest town and the highest station category first: ask which one is meant. Absent from every other station.",
+            "examples": [
+              "Münster"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -71981,7 +71995,7 @@
     },
     "/v1/stations": {
       "get": {
-        "description": "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter; or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit.",
+        "description": "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter. Before them all stands the main station of the town whose bare name q is (townNamed), by the station register's categories and the size of the towns of that name, never one the loaded timetable has nothing for; where the town has none, or towns of the name are alike, the stations to choose between. Or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit.",
         "operationId": "listStations",
         "parameters": [
           {

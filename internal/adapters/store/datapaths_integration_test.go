@@ -418,7 +418,7 @@ func TestStationRecordAndAlerts(t *testing.T) {
 	// under the register's family alone; a stop place the register holds no
 	// station of has none.
 	slugs, err := st.StationSlugs(bounded(t), []transit.SlugAsk{{ID: "1:de:99999:1"}, {ID: "1:de:99999:2"}}, fams)
-	if err != nil || len(slugs) != 1 || slugs[0] != (transit.StationSlug{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada"}) {
+	if err != nil || len(slugs) != 1 || slugs[0] != (transit.StationSlug{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada", Name: "Teststadt Hbf"}) {
 		t.Errorf("slugs: %+v %v", slugs, err)
 	}
 	if slugs, err = st.StationSlugs(bounded(t), []transit.SlugAsk{{ID: "1:de:99999:1"}}, []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
@@ -437,7 +437,7 @@ func TestStationRecordAndAlerts(t *testing.T) {
 		{ID: "1:de:99999:1", Name: "Teststadt Bremer Platz", At: at(53.5009)}, // the first rule's
 	}
 	slugs, err = st.StationSlugs(bounded(t), asks, fams)
-	want := []transit.StationSlug{{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada"}, {ID: "1:de:99999:7", Slug: "teststadt-hbf", Family: "db_stada"}}
+	want := []transit.StationSlug{{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada", Name: "Teststadt Hbf"}, {ID: "1:de:99999:7", Slug: "teststadt-hbf", Family: "db_stada", Name: "Teststadt Hbf"}}
 	slices.SortFunc(slugs, func(a, b transit.StationSlug) int { return strings.Compare(a.ID, b.ID) })
 	if err != nil || !slices.Equal(slugs, want) {
 		t.Errorf("near named: %+v %v", slugs, err)

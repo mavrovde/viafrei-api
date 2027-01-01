@@ -351,6 +351,7 @@ type Station struct {
 	DistanceM    *int     `json:"distanceM" nullable:"true" doc:"Distance from at, in metres; null when the question named no position."`
 	SourceFamily string   `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 	Slug         *string  `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
+	TownNamed    *string  `json:"townNamed,omitempty" example:"Münster" doc:"Only where q is the bare name of a town (Münster, Frankfurt, Munich) and this station is what such a name means: the town's official name. One station with it is the one meant, the town's main station, and stands first but for a stop whose whole name q is. Several with it are those to choose between, of a town without a main station or of several towns of the name, the largest town and the highest station category first: ask which one is meant. Absent from every other station."`
 }
 
 // StationsQuery is meta.query of listStations: the input actually answered.
@@ -385,7 +386,7 @@ type StationsOutput struct {
 
 func registerStations(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Find stations by name or near a position"
-	op.Description = "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter; or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit."
+	op.Description = "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter. Before them all stands the main station of the town whose bare name q is (townNamed), by the station register's categories and the size of the towns of that name, never one the loaded timetable has nothing for; where the town has none, or towns of the name are alike, the stations to choose between. Or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *StationsInput) (*StationsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -442,7 +443,7 @@ func station(v transit.Station) Station {
 	return Station{
 		ID: v.ID, Name: v.Name, Location: position(v.Location), StopCode: v.NationalCode,
 		DistrictCode: v.RegionCode, Modes: modes, DistanceM: v.DistanceM, SourceFamily: v.Family,
-		Eva: v.EVA, EvaNumbers: append([]string{}, v.EVANumbers...), Slug: v.Slug,
+		Eva: v.EVA, EvaNumbers: append([]string{}, v.EVANumbers...), Slug: v.Slug, TownNamed: v.TownNamed,
 	}
 }
 

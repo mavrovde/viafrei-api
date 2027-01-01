@@ -12336,7 +12336,15 @@
             "description": "\u003csource\u003e/\u003czone id\u003e.",
             "type": "string"
           },
+          "label": {
+            "description": "The name to show: a zone's as zoneName prints it (a register zone by its city, never by its key), a road's or a released area's own.",
+            "examples": [
+              "Umweltzone Musterstadt"
+            ],
+            "type": "string"
+          },
           "name": {
+            "description": "As its publisher names it; a key of the register where nameIsRegisterKey is true. To show a name take label.",
             "type": "string"
           },
           "nameIsRegisterKey": {
@@ -12377,6 +12385,7 @@
           "key",
           "role",
           "name",
+          "label",
           "city",
           "publisher",
           "inside",
@@ -21870,6 +21879,20 @@
           "kind": {
             "type": "string"
           },
+          "place": {
+            "description": "Where it is, to say behind the unit's kind: position without the word of its own kind and its own number in front (Aufzug 04 zu Gleis 2 is zu Gleis 2); null when position says nothing else, or is not published, or its source asks that it is not shown.",
+            "examples": [
+              "zu Gleis 2"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "place in the language asked (lang), as positionTranslation."
+          },
           "position": {
             "type": [
               "string",
@@ -21893,6 +21916,7 @@
           "id",
           "kind",
           "position",
+          "place",
           "state",
           "equipmentNo"
         ],
@@ -33310,6 +33334,20 @@
             "description": "Another unit of the station has the same kind and position, listed or beyond the limit: name this unit by its number.",
             "type": "boolean"
           },
+          "place": {
+            "description": "Where it is, to say behind the unit's kind: position without the word of its own kind and its own number in front (Aufzug 04 zu Gleis 2 is zu Gleis 2); null when position says nothing else, or is not published, or its source asks that it is not shown.",
+            "examples": [
+              "zu Gleis 2"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placeTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "place in the language asked (lang), as positionTranslation."
+          },
           "position": {
             "description": "Where it is, as published (zu Gleis 2); null when not published.",
             "type": [
@@ -33348,6 +33386,7 @@
           "id",
           "kind",
           "position",
+          "place",
           "state",
           "sourceFamily",
           "equipmentNo",

@@ -239,7 +239,8 @@ func (in *DrivingRulesInput) Resolve(huma.Context) []error {
 type LowEmissionZone struct {
 	Key          string   `json:"key" doc:"<source>/<zone id>."`
 	Role         string   `json:"role" enum:"zone,exempt_road,transfer" doc:"A zone, a road the zone does not apply to, or an area released at its edge."`
-	Name         string   `json:"name"`
+	Name         string   `json:"name" doc:"As its publisher names it; a key of the register where nameIsRegisterKey is true. To show a name take label."`
+	Label        string   `json:"label" example:"Umweltzone Musterstadt" doc:"The name to show: a zone's as zoneName prints it (a register zone by its city, never by its key), a road's or a released area's own."`
 	City         *string  `json:"city" nullable:"true"`
 	Publisher    *string  `json:"publisher" nullable:"true"`
 	Inside       bool     `json:"inside" doc:"Whether the position lies in it (its boundary counts); false without a position."`
@@ -400,7 +401,7 @@ func registerDrivingRules(api huma.API, s *server, op huma.Operation) {
 			}
 			for _, r := range z.Zones {
 				how := answers.Of(r.Family)
-				zones = append(zones, LowEmissionZone{National: how.Scope == answers.ScopeNational, NameIsRegisterKey: how.NameIsKey, Key: r.Key, Role: r.Role, Name: r.Name, City: r.City, Publisher: r.Publisher,
+				zones = append(zones, LowEmissionZone{National: how.Scope == answers.ScopeNational, NameIsRegisterKey: how.NameIsKey, Key: r.Key, Role: r.Role, Name: r.Name, Label: rules.RowName(&r), City: r.City, Publisher: r.Publisher,
 					Inside: r.Inside, DistanceM: r.DistanceM, SameZone: append([]string{}, r.SameZone...), SourceFamily: r.Family})
 			}
 			if v := z.Verdict; v != nil {

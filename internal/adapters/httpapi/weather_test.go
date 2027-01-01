@@ -259,6 +259,16 @@ func TestDrivingRulesZones(t *testing.T) {
 	if v["zoneName"] != "Umweltzone" || v["releasedAreaName"] != nil || v["exemptRoadName"] != nil {
 		t.Errorf("outside names: %v", v)
 	}
+	// A name to show beside the published one: of a register zone its city's.
+	town := "Musterstadt"
+	f.zones.Zones = []rules.Zone{{Key: "r/1", Role: "zone", Name: "DE_NW_23", City: &town, Family: "lez_alpha"}, {Key: "r/2", Role: "exempt_road", Name: "B 14", Family: "lez_alpha"}}
+	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&at=52.52,13.405", bearer))["data"].(map[string]any)
+	rows, _ := data["zones"].([]any)
+	for i, want := range []string{"Umweltzone Musterstadt", "B 14"} {
+		if row, _ := rows[i].(map[string]any); row["label"] != want {
+			t.Errorf("zone row %v, want the label %q", row, want)
+		}
+	}
 	tr := rules.Zone{Key: "lez_alpha/t1", Role: "transfer", Name: "Gewerbegebiet Nord", Inside: true, Family: "lez_alpha"}
 	ex := rules.Zone{Key: "lez_alpha/e1", Role: "exempt_road", Name: "B 14", Family: "lez_alpha"}
 	f.zones.Verdict = &rules.Verdict{Kind: "inside", Zone: &z, Transfer: &tr, ExemptRoad: &ex}

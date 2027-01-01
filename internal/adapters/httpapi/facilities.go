@@ -31,6 +31,8 @@ type StationFacility struct {
 	Position *string `json:"position" nullable:"true" doc:"Where it is, as published (zu Gleis 2); null when not published."`
 	// PositionTranslation and PositionFamily are additive.
 	PositionTranslation *MessageTranslation `json:"positionTranslation,omitempty" doc:"position in the language asked (lang), as a service alert's headerTranslation: done, pending or none; absent when lang is German or not asked, when the source may not be translated, or asks that its description is not shown."`
+	Place               *string             `json:"place" nullable:"true" example:"zu Gleis 2" doc:"Where it is, to say behind the unit's kind: position without the word of its own kind and its own number in front (Aufzug 04 zu Gleis 2 is zu Gleis 2); null when position says nothing else, or is not published, or its source asks that it is not shown."`
+	PlaceTranslation    *MessageTranslation `json:"placeTranslation,omitempty" doc:"place in the language asked (lang), as positionTranslation."`
 	PositionFamily      string              `json:"positionSourceFamily,omitempty" doc:"The source family of position, where it is another than sourceFamily, whose state it is."`
 	State               string              `json:"state" doc:"active, inactive or unknown: a state older than its family's freshness threshold is unknown. Open enumeration."`
 	SourceFamily        string              `json:"sourceFamily"`
@@ -214,7 +216,7 @@ func registerFacilities(api huma.API, s *server, op huma.Operation) {
 func facilitiesData(a features.StationFacilities) StationFacilitiesData {
 	rows := make([]StationFacility, len(a.Items))
 	for i, f := range a.Items {
-		rows[i] = StationFacility{ID: f.ID, Kind: f.Kind, Position: f.Position, PositionTranslation: messageTranslation(f.PositionTranslation), StateExplanationTranslation: messageTranslation(f.StateExplanationTranslation), State: f.State, SourceFamily: f.Family, EquipmentNo: f.EquipmentNo,
+		rows[i] = StationFacility{ID: f.ID, Kind: f.Kind, Position: f.Position, PositionTranslation: messageTranslation(f.PositionTranslation), Place: f.Place, PlaceTranslation: messageTranslation(f.PlaceIn()), StateExplanationTranslation: messageTranslation(f.StateExplanationTranslation), State: f.State, SourceFamily: f.Family, EquipmentNo: f.EquipmentNo,
 			StateExplanation: f.StateExplanation, NameShared: f.NameShared, DescriptionShown: answers.Of(f.Family).Units != answers.UnitsByNumber}
 		if by := f.ListedBy(); by != f.Family {
 			rows[i].PositionFamily = by

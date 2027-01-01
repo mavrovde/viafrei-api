@@ -245,6 +245,9 @@ func behaviours() map[string]behaviour {
 		"db.kept_places_max_entries": {"500", func(t *testing.T, c *config.Config) string {
 			return strconv.Itoa(wire.KeptSettings(c).PlacesMaxEntries)
 		}},
+		"db.kept_points_max_entries": {"500", func(t *testing.T, c *config.Config) string {
+			return strconv.Itoa(wire.KeptSettings(c).PointsMaxEntries)
+		}},
 		"db.kept_places_max_bytes": {"2097152", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatInt(wire.KeptSettings(c).PlacesMaxBytes, 10)
 		}},

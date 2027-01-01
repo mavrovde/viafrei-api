@@ -80,6 +80,10 @@ type Parking interface {
 	// (parking.Query.Circle), each as ParkingNear answers it alone, from one
 	// read.
 	ParkingCircles(ctx context.Context, qs []parking.Query, listed, occupancy []string, now time.Time) ([]parking.Near, error)
+	// ParkingSitePoints returns where every site of the families lies, whatever
+	// keeps it out of a list; known is false where nothing holds them, and a
+	// caller then asks for the sites it wants.
+	ParkingSitePoints(ctx context.Context, families []string) (at []geo.Point, known bool, err error)
 	// ParkingFamilies returns the family of each site of the listed families
 	// that q's circle holds of its kind, by distance then id, at most
 	// q.Limit, whatever its report or amenities.
@@ -1066,6 +1070,15 @@ func (s *Service) parkingOffered(ctx context.Context, q, fq parking.Query, sites
 	}
 	fq.FreeMin, fq.Limit = 0, s.set.CoverageScan
 	offered := pendingOf(sites, pending)
+	// The sites whose terms wait for a yes are a few in the country: most
+	// circles hold none, which their places alone tell.
+	if len(offered) < len(pending) {
+		if none, err := s.noSiteNear(ctx, fq, pending); err != nil {
+			return nil, err
+		} else if none {
+			scopes = scopes[1:]
+		}
+	}
 	for _, families := range scopes {
 		if len(offered) == len(pending) {
 			break
@@ -1082,6 +1095,19 @@ func (s *Service) parkingOffered(ctx context.Context, q, fq parking.Query, sites
 		offered = pendingOf(sites, pending)
 	}
 	return offered, nil
+}
+
+// noSiteNear is whether no site of the families lies in q's circle, as far as
+// the places of all of them tell it: false where they are not known, for a road's
+// list, and for a site so near the circle's edge that only the read decides.
+func (s *Service) noSiteNear(ctx context.Context, q parking.Query, families []string) (bool, error) {
+	if len(families) == 0 || !q.Circle() {
+		return false, nil
+	}
+	at, known, err := s.repos.Parking.ParkingSitePoints(ctx, families)
+	// The sphere's distance and the ellipsoid's differ by less than a hundredth.
+	reach := 1.01*float64(q.RadiusM) + 100
+	return known && !slices.ContainsFunc(at, func(p geo.Point) bool { return geo.MetresBetween(q.At, p) <= reach }), err
 }
 
 // pendingOf are the families of pending that a site of sites is of, or that

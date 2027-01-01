@@ -73,9 +73,9 @@ var OSMAccessValues = map[string]OSMAccess{
 }
 
 // OSMNameRule is what a word in a car park's name says. Pattern is a
-// PostgreSQL regular expression, matched without regard to case; Stem is a
-// plain one that every name it matches matches too, so that a statement asks
-// the few names with a stem alone (OSMNameStems).
+// PostgreSQL regular expression, matched without regard to case; Stem are
+// plain words, one of which every name it matches holds, so that a statement asks
+// it of the few names with one alone (Stems).
 type OSMNameRule struct {
 	Stem         string
 	Pattern      string
@@ -143,17 +143,12 @@ var OSMNameRules = []OSMNameRule{
 	{Stem: `lkw`, Pattern: `\mlkw`, Vehicle: "lorry"},
 	{Stem: `bus`, Pattern: `\m(reise|omni|linien|fern)?bus(se)?` + alone + `|` + vehicle(`(reise|omni|linien|fern|post)?bus(se)?`, `(halte)?platz`), Vehicle: "coach"},
 	{Stem: `wohnmobil`, Pattern: `\mwohnmobil(en?)?` + alone + `|` + vehicle(`wohnmobile?n?`, `hafen|platz`), Vehicle: "motorhome"},
-	{Stem: `r[aä]d|velo|bike`, Pattern: `\mfahrräder\M|\mvelo\M|\mbike ?(\+|&|and|und|n) ?ride\M|\mbikes?[- ]?(parking|parkplatz|parkhaus|stell|station|garage|box)|` + vehicle(`(fahr)?r[aä]d(er)?`, `station|abstell|ständer|bügel|box|käfig`), Vehicle: "bicycle"},
+	{Stem: `rad|räd|velo|bike`, Pattern: `\mfahrräder\M|\mvelo\M|\mbike ?(\+|&|and|und|n) ?ride\M|\mbikes?[- ]?(parking|parkplatz|parkhaus|stell|station|garage|box)|` + vehicle(`(fahr)?r[aä]d(er)?`, `station|abstell|ständer|bügel|box|käfig`), Vehicle: "bicycle"},
 }
 
-// OSMNameStems is the pattern of the names that any of OSMNameRules can match.
-func OSMNameStems() string {
-	stems := make([]string, len(OSMNameRules))
-	for i, r := range OSMNameRules {
-		stems[i] = r.Stem
-	}
-	return strings.Join(stems, "|")
-}
+// Stems are the words of r.Stem, in lower case: every name r matches holds one of
+// them.
+func (r OSMNameRule) Stems() []string { return strings.Split(r.Stem, "|") }
 
 // RuleOf reads a car park's rule from its access tag (nil: none), the
 // numbers of the OSMNameRules its name matches, and whether the two keep a

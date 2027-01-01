@@ -452,6 +452,7 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 var noPlatformRead = map[string]string{
 	"api_town_near_each":              "the town of the nearest address of each situation of a page, as api_location_address chooses it; the platform names none beside a situation, and the outcome is asserted on its own (TestTheMunicipalityNearEachPoint)",
 	"api_municipality_near_each":      "the municipality of each situation of a page, by the rule of api_location_gemeinde; the platform names none beside a situation, and the outcome is asserted on its own (TestTheMunicipalityNearEachPoint)",
+	"api_parking_site_points":         "where the sites of some sources lie, which spares a list the read of them where none is near; the platform read them every time, and the outcome is asserted on its own (TestThePlacesOfSitesAreThoseAListGives)",
 	"api_place_junction_of_names":     "the junction that bears another form of the name asked; the platform knew one form alone, and the outcome is asserted on its own (TestAJunctionIsFoundByEitherFormOfItsName)",
 	"api_place_stop_of_names":         "the stop that bears the words asked in another order; the platform knew one order alone, and the outcome is asserted on its own (TestAStopIsFoundWithItsTownBehind)",
 	"api_train_kinds":                 "how the railway's stored boards name a train by its number; the platform's boards name no kind the timetable lacks, and the outcome is asserted on its own (TestTrainKindsAreReadOffEveryStoredBoard)",
@@ -1209,6 +1210,10 @@ func VersionsBegan(ctx context.Context, s *Store, sent func() int) (int, error) 
 	_, err := s.FreshnessVersions(ctx)
 	return int(s.refs.seenAt.Sub(base) / time.Microsecond), err
 }
+
+// OSMParkingRule is the SQL of the rules a car park o's name matches, and of whether
+// a visitor's car may not park on it.
+func OSMParkingRule() (names, closed string) { return osmParkingNames, osmParkingClosed }
 
 // PlaceFlights is how many reads around a place run now, and PlaceReadsAsked how
 // often the one called name was asked since the last report.

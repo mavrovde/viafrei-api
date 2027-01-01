@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -64,8 +65,10 @@ func TestTheRulesNameTheClosedListsAlone(t *testing.T) {
 	}
 	for _, r := range parking.OSMNameRules {
 		check(r.Who, r.Vehicle)
-		if r.Stem == "" || !strings.Contains(parking.OSMNameStems(), r.Stem) {
-			t.Errorf("%s has no stem", r.Pattern)
+		for _, w := range r.Stems() {
+			if w == "" || w != strings.ToLower(w) || strings.ContainsFunc(w, func(c rune) bool { return !unicode.IsLetter(c) }) {
+				t.Errorf("%s: the stem %q is no plain word", r.Pattern, w)
+			}
 		}
 	}
 }

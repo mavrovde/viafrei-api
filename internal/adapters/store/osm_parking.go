@@ -21,7 +21,28 @@ const osmAccessWords = `array_remove(array(select lower(btrim(v)) from unnest(st
 // osmParkingNamed is whether the name of o holds a stem of any rule: the rules'
 // own patterns look around a word, which costs more than all else of a list, and
 // nine names in ten have none.
-var osmParkingNamed = `o.name ~* ` + sqlText(parking.OSMNameStems())
+var osmParkingNamed = func() string {
+	var stems []string
+	for _, r := range parking.OSMNameRules {
+		stems = append(stems, r.Stems()...)
+	}
+	return osmNameHolds(osmStems(stems))
+}()
+
+// osmNameHolds is whether the name of o holds one of stems (osmStems), in any case. It is no
+// regular expression: PostgreSQL compiles one of these anew for nearly every
+// statement (a connection keeps the last 32 it used), which took several times as
+// long as all else of a list.
+func osmNameHolds(stems string) string { return `lower(o.name) like any(` + stems + `)` }
+
+// osmStems are stems as the patterns osmNameHolds takes.
+func osmStems(stems []string) string {
+	like := make([]string, len(stems))
+	for i, w := range stems {
+		like[i] = "%" + w + "%"
+	}
+	return sqlText(`{`+strings.Join(like, ",")+`}`) + `::text[]`
+}
 
 // osmParkingClosed is whether a visitor's car may not park on o: the values its
 // access tag states, the unread ones apart, all keep it out, or its name says
@@ -37,14 +58,15 @@ var osmParkingClosed = func() string {
 		return `array[` + strings.Join(values, ", ") + `]::text[]`
 	}
 	stated := func(closed bool) string { return osmAccessWords + ` && ` + values(closed) }
+	// n.m are the numbers of the rules the name matches.
 	named := func(keep func(parking.OSMNameRule) bool) string {
-		var words []string
-		for _, r := range parking.OSMNameRules {
+		var numbers []string
+		for i, r := range parking.OSMNameRules {
 			if keep(r) {
-				words = append(words, `(`+r.Pattern+`)`)
+				numbers = append(numbers, strconv.Itoa(i+1))
 			}
 		}
-		return sqlText(strings.Join(words, "|"))
+		return `n.m && '{` + strings.Join(numbers, ",") + `}'::int[]`
 	}
 	group := named(func(r parking.OSMNameRule) bool { return r.Who != "" && !r.Opens() && r.Who != parking.WhoPrivate })
 	private := named(func(r parking.OSMNameRule) bool { return r.Who == parking.WhoPrivate })
@@ -55,18 +77,19 @@ var osmParkingClosed = func() string {
 	return `case when o.name is null and (o.access is null or o.access = any(` + values(false) + `)) then false
     when o.name is null and o.access = any(` + values(true) + `) then true
     else coalesce((` + stated(true) + ` and not ` + stated(false) + `)
-    or case when ` + osmParkingNamed + ` then ((o.name ~* ` + group + ` or (not (` + stated(true) + ` or ` + stated(false) + `) and o.name ~* ` + private + `)) and o.name !~* ` + visitors + `)
-    or (o.name ~* ` + vehicle + ` and o.name !~* ` + car + `) end, false) end`
+    or (select ((` + group + ` or (not (` + stated(true) + ` or ` + stated(false) + `) and ` + private + `)) and not ` + visitors + `)
+      or (` + vehicle + ` and not ` + car + `) from (select ` + osmParkingNames + ` m offset 0) n), false) end`
 }()
 
 // osmParkingNames are the numbers of the parking.OSMNameRules the name of o
-// matches.
+// matches. A rule's pattern is matched, and so compiled, only for a name that
+// holds a stem of it.
 var osmParkingNames = func() string {
 	rows := make([]string, len(parking.OSMNameRules))
 	for i, r := range parking.OSMNameRules {
-		rows[i] = `(` + strconv.Itoa(i+1) + `, ` + sqlText(r.Pattern) + `)`
+		rows[i] = `(` + strconv.Itoa(i+1) + `, ` + osmStems(r.Stems()) + `, ` + sqlText(r.Pattern) + `)`
 	}
-	return `case when ` + osmParkingNamed + ` then array(select r.n from (values ` + strings.Join(rows, ", ") + `) r(n, p) where o.name ~* r.p order by r.n)::int[] else '{}' end`
+	return `case when ` + osmParkingNamed + ` then array(select r.n from (values ` + strings.Join(rows, ", ") + `) r(n, s, p) where case when ` + osmNameHolds(`r.s`) + ` then o.name ~* r.p else false end order by r.n)::int[] else '{}' end`
 }()
 
 // osmRuleOf are the columns a car park's rule is read from (osmRule), for the

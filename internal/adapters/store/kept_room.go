@@ -162,6 +162,9 @@ func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int
 	if s.placesKept != nil {
 		s.placesKept.setRoom(room)
 	}
+	if s.pointsKept != nil {
+		s.pointsKept.setRoom(room)
+	}
 	return s
 }
 

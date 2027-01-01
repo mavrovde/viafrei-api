@@ -11,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -128,4 +130,68 @@ func TestTheParkingCirclesRefuseWhatTheyCannotRead(t *testing.T) {
 	if _, err := st.ParkingFamilies(ctx, parking.Query{At: at, Limit: 1}, nil); err == nil {
 		t.Error("ParkingFamilies on an ended context succeeded")
 	}
+}
+
+// The places of the sites of some sources are those of every site a list of the
+// whole country gives of them, read once for the questions of every place, and
+// not known to a store that holds nothing.
+func TestThePlacesOfSitesAreThoseAListGives(t *testing.T) {
+	req.Covers(t, "FR-PARK-003", "NFR-PERF-001")
+	site := func(id int, dLat float64, closed string) string {
+		return fmt.Sprintf(`select %d, p.source_feed, 'point-%d', 'truck', 'Point %d', st_translate(p.geom::geometry, 0, %g), p.attribution_id, now(), now(), %s
+	 from public.parking_facilities p where p.id = 1`, id, id, id, dLat, closed)
+	}
+	st, db := private(t, `insert into public.parking_facilities (id, source_feed, external_id, kind, name, geom, attribution_id, first_seen_at, updated_at, closed_at)
+	 overriding system value `+strings.Join([]string{site(970001, 0.009, "null::timestamptz"), site(970002, 0.18, "null"), site(970003, 0.3, "now()")}, "\n union all "))
+	held := storeWith(t, db.ReaderURL).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).
+		WithPlaceReads(100, 1<<20, time.Hour).WithKeptRoom(1000, 16<<20, 50)
+	vs, err := held.FreshnessVersions(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := db.Owner(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	var from geo.Point
+	if err := conn.QueryRow(bounded(t), `select st_y(geom::geometry), st_x(geom::geometry) from public.parking_facilities where id = 1`).Scan(&from.Lat, &from.Lon); err != nil {
+		t.Fatal(err)
+	}
+	listed := families(t, st, "parking")
+	sites, more, _, err := st.ParkingNear(bounded(t), parking.Query{At: from, RadiusM: everywhere, Limit: 1000}, listed, nil, time.Now())
+	if err != nil || more || len(sites) < 3 {
+		t.Fatalf("%d sites, more %t, %v", len(sites), more, err)
+	}
+	count := newStatementCounter(t, lapped(t), db, "api_parking_site_points")
+	before := count.read()
+	for range 2 {
+		at, known, err := held.ParkingSitePoints(provenance.WithVersions(bounded(t), vs), listed)
+		if err != nil || !known || len(at) < len(sites) {
+			t.Fatalf("%d places of %d sites, known %t, %v", len(at), len(sites), known, err)
+		}
+		for _, s := range sites {
+			if !slices.Contains(at, s.Location) {
+				t.Errorf("no place of %s at %v", s.ID, s.Location)
+			}
+		}
+	}
+	if n := since(before, count.read())["api_parking_site_points"].calls; n != 1 {
+		t.Errorf("read %d times, want once", n)
+	}
+	if at, known, err := held.ParkingSitePoints(bounded(t), []string{"nobody"}); err != nil || !known || len(at) != 0 {
+		t.Errorf("of no source %v, known %t, %v", at, known, err)
+	}
+	if at, known, err := st.ParkingSitePoints(bounded(t), listed); err != nil || known || at != nil {
+		t.Errorf("without held reads %v, known %t, %v", at, known, err)
+	}
+	fst, f := faultyOn(t, db.ReaderURL)
+	fst.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithPlaceReads(100, 1<<20, time.Hour)
+	failEach(t, fst, f, "ParkingSitePoints", func(ctx context.Context, s *store.Store) error {
+		_, known, err := s.ParkingSitePoints(ctx, listed)
+		if err != nil && known {
+			t.Error("known though the read failed")
+		}
+		return err
+	})
 }

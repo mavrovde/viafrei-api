@@ -103,6 +103,9 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	if s.placesKept != nil {
 		wg.Go(func() { s.placesKept.keep(ctx, s.nowKept.set.refreshAt) })
 	}
+	if s.pointsKept != nil {
+		wg.Go(func() { s.pointsKept.keep(ctx, s.nowKept.set.refreshAt) })
+	}
 	wg.Wait()
 }
 

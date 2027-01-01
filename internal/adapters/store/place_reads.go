@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"maps"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -101,16 +102,33 @@ type placeCount struct{ asked, held, joined int }
 // (WithKeptRoom) beside the keepers' own, each for at most keepFor. A no-op
 // without WithKeeper or with maxEntries 0; call it before WithKeptRoom.
 func (s *Store) WithPlaceReads(maxEntries int, maxBytes int64, keepFor time.Duration) *Store {
-	if s.landKept == nil || maxEntries <= 0 {
-		return s
+	if s.landKept != nil && maxEntries > 0 {
+		s.placesKept = s.newPlaceReads(maxEntries, maxBytes, keepFor)
 	}
+	return s
+}
+
+// WithPointReads holds the municipality of each point a road message lies at
+// (MunicipalitiesNear): at most maxEntries of them, each for at most keepFor.
+// They are apart from the reads around a place: a point is asked now and then by
+// every place around it and is a few hundred bytes, and those reads, of many
+// thousand, would push it out between two questions. Their bytes count in the
+// keepers' room. A no-op without WithKeeper or with maxEntries 0; call it before
+// WithKeptRoom.
+func (s *Store) WithPointReads(maxEntries int, keepFor time.Duration) *Store {
+	if s.landKept != nil && maxEntries > 0 {
+		s.pointsKept = s.newPlaceReads(maxEntries, math.MaxInt64, keepFor)
+	}
+	return s
+}
+
+func (s *Store) newPlaceReads(maxEntries int, maxBytes int64, keepFor time.Duration) *placeReads {
 	log := s.log
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	s.placesKept = &placeReads{maxEntries: maxEntries, maxBytes: maxBytes, keepFor: keepFor, now: s.nowFn, log: log,
+	return &placeReads{maxEntries: maxEntries, maxBytes: maxBytes, keepFor: keepFor, now: s.nowFn, log: log,
 		entries: map[placeKey]*placeRead{}, counts: map[string]*placeCount{}, flights: map[placeStampKey]*placeFlight{}}
-	return s
 }
 
 // WithMovingPlaceReads has the held reads over sources one of which always
@@ -193,28 +211,41 @@ type placeFlight struct {
 // when it was last read; nil when none does. Call it before the transaction
 // opens, and end it (end) whatever becomes of the read.
 func askHeld[T any](ctx context.Context, s *Store, ask placeAsk, family func(T) string) *heldAsk[T] {
-	p := s.placesKept
+	return askHeldEach(ctx, s, s.placesKept, ask, []any{nil}, family)[0]
+}
+
+// askHeldEach is askHeld for as many reads, held in p: each asks ask and one of
+// each beside it. What they all rest on is worked out once.
+func askHeldEach[E, T any](ctx context.Context, s *Store, p *placeReads, ask placeAsk, each []E, family func(T) string) []*heldAsk[T] {
+	out := make([]*heldAsk[T], len(each))
+	for i := range out {
+		out[i] = &heldAsk[T]{}
+	}
 	if p == nil {
-		return &heldAsk[T]{}
+		return out
 	}
 	vs, ok := s.versionsFor(ctx)
 	// Of the newest versions read, which may have failed at the fingerprints: a
 	// source restricted since is not answered (decided).
 	ruled := s.ruledAs(ctx, ask.families)
 	if !ok || vs.Register == "" || ruled == "" {
-		return &heldAsk[T]{}
+		return out
 	}
-	key, err := json.Marshal([]any{ask.name, access.AudienceOf(ctx), ask.now.In(berlinZone).Format(time.DateOnly), ask.asked})
-	if err != nil {
-		return &heldAsk[T]{}
+	stamp, day := placeStamp(ruled, vs, ask), ask.now.In(berlinZone).Format(time.DateOnly)
+	for i, one := range each {
+		key, err := json.Marshal([]any{ask.name, access.AudienceOf(ctx), day, ask.asked, one})
+		if err != nil {
+			continue
+		}
+		h := &heldAsk[T]{p: p, name: ask.name, confirmed: vs.Confirmations, at: p.now(), lasts: ask.lasts, family: family,
+			stamp: placeStampKey{sha256.Sum256(key), stamp}}
+		var e *placeRead
+		if e, h.flight, h.lead = p.claim(h.name, h.stamp, h.confirmed); e != nil {
+			h.takeHeld(ctx, e)
+		}
+		out[i] = h
 	}
-	h := &heldAsk[T]{p: p, name: ask.name, confirmed: vs.Confirmations, at: p.now(), lasts: ask.lasts, family: family,
-		stamp: placeStampKey{sha256.Sum256(key), placeStamp(ruled, vs, ask)}}
-	var e *placeRead
-	if e, h.flight, h.lead = p.claim(h.name, h.stamp, h.confirmed); e != nil {
-		h.takeHeld(ctx, e)
-	}
-	return h
+	return out
 }
 
 // takeHeld makes the rows of e the answer of h, as of their read where they

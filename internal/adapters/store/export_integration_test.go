@@ -257,8 +257,10 @@ var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_station
 	"api_poi_match": 8, "api_poi_match_bigrams": 8}
 
 // behindFrozen are how many columns a named statement answers behind those of
-// its frozen one: what the store keeps for its next read, no part of an answer.
-var behindFrozen = map[string]int{"api_road_status_autobahn": 1}
+// its frozen one: what the store keeps for its next read, no part of an answer,
+// and what a place beside a car park is told by since it may have no name (its
+// operator, brand, street and facts).
+var behindFrozen = map[string]int{"api_road_status_autobahn": 1, "api_parking_nearby_osm": 4}
 
 // asFrozen are the rows of the named statement without the columns its frozen
 // one has not.

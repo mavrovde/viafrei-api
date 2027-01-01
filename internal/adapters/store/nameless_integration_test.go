@@ -139,6 +139,7 @@ func TestPlacesWithoutANameAreShown(t *testing.T) {
 // place once, whichever of its texts holds the words; farther off and anywhere
 // by its name and brand alone, until an index holds the operators.
 func TestAPlaceIsFoundByItsOperator(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "FR-PLACE-001")
 	st, _ := private(t, namelessSeed...)
 	far := geo.Point{Lat: 73.45, Lon: -22.5}
@@ -223,6 +224,7 @@ func TestTheResolverReadsAPlaceWithoutAName(t *testing.T) {
 // TestAnOperatorNotShownIsInNoAnswer: what stands in the column beside the mark
 // that no operator is shown leaves the store by none of its reads.
 func TestAnOperatorNotShownIsInNoAnswer(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "FR-PLACE-001")
 	st, _ := private(t, append(slices.Clone(namelessSeed),
 		`insert into public.osm_pois (osm_type, osm_id, name, name_norm, operator, category, category_value, facts, geom, source_id, extract_date, place, place_norm)

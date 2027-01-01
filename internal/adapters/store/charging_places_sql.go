@@ -14,18 +14,97 @@ import (
 // placePointsKept are the conditions of an asked operator ($18), a highest
 // power ($19) and the terms of use ($20) on a point p of chargingPlacesNear, as
 // pointFilter puts them: asked before the records are folded and cut to the
-// limit, so what is listed is every place that meets them, each once.
+// limit, so what is listed is every place that meets them, each once. The terms
+// may be stated by any record of the point or its place (placeTermHolders).
 var placePointsKept = `
     and ($18::text is null or coalesce(` + energy.OperatorKeySQL("p.operator") + `, '` + energy.NoOperatorKey + `') = $18::text)
     and ($19::numeric is null or nullif(p.max_power_kw, 0) <= $19::numeric)
-    and ($20::text[] is null or exists (
-          select 1 from ` + chargePointRows + ` t
-           where t.source_feed = p.source_feed and t.raw_site = p.site_id
-             and t.point_id = coalesce(p.evse_id, p.source_feed || ':' || p.point_key)
-             and ` + ofPoint.ReplaceAllString(strings.ReplaceAll(termsHeld, "$8::timestamptz", "$10::timestamptz"), "t.") + ` @> $20::text[]))`
+    and ($20::text[] is null
+      or row(p.source_feed, p.site_id, p.point_key) in (select h.source_feed, h.site_id, h.point_key from holders h)
+      or row(p.source_feed, p.site_id, p.point_key) in (select v.source_feed, v.site_id, v.point_key from vouched v)
+      or row(p.source_feed, p.site_id) in (select v.source_feed, v.site_id from vouched v where v.point_key is null))`
+
+// placeTermHolders are the points near that state the asked terms ($20), and
+// what they vouch for: the records of the same point (by its EVSE id or the
+// provider's UUID) and, for a row of the register, the operator's site it is a
+// twin of. One source's record is listed, and mostly it is the register's that
+// says how one pays and when it is open.
+// The sites around a row are read by their place alone (offset 0): beside the
+// sources the generic plan read every site of every source for each row.
+//
+//nolint:misspell // materialized is the SQL keyword
+var placeTermHolders = `
+stated as materialized (
+  select h.source_feed, h.site_id, h.point_key, h.evse_norm, h.uuid_norm, h.is_twin, exists (
+          select 1 from ` + strings.TrimSuffix(chargePointRows, ")") + `
+             and p.source_feed = h.source_feed and p.point_key = h.point_key) t
+           where ` + ofPoint.ReplaceAllString(strings.ReplaceAll(termsHeld, "$8::timestamptz", "$10::timestamptz"), "t.") + ` @> $20::text[]) as holds
+  from near_pts h
+  where $20::text[] is not null
+),
+holders as materialized (
+  select h.source_feed, h.site_id, h.point_key, h.is_twin from stated h where h.holds
+),
+vouched as materialized (
+  select distinct p.source_feed, p.site_id, p.point_key, f.feed as by_feed
+  from (
+    select h.source_feed, h.site_id, h.point_key,
+           case when h.evse_norm is not null then array_agg(h.source_feed) filter (where h.holds) over (partition by h.evse_norm) end as by_evse,
+           case when h.uuid_norm is not null then array_agg(h.source_feed) filter (where h.holds) over (partition by h.uuid_norm) end as by_uuid
+    from stated h) p
+  cross join lateral unnest(p.by_evse || p.by_uuid) as f(feed)
+  union
+  select a.source_feed, a.site_id, null, n.source_feed
+  from (select distinct h.source_feed, h.site_id from holders h where h.is_twin) h
+  join charging_sites n on n.source_feed = h.source_feed and n.site_id = h.site_id
+  cross join lateral (
+    select a.source_feed, a.site_id
+      from (select a.source_feed, a.site_id, a.confidentiality, a.geom, a.operator_tokens, a.street_key, a.house_key, a.postcode from charging_sites a
+             where a.deleted_at is null and not a.access_private and a.closed_at is null
+               and ST_DWithin(a.geom, n.geom, greatest($17::float8, 150)) offset 0) a
+     where a.source_feed = any($5::text[]) and not (a.source_feed = any($16::text[]))
+       and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
+       and ` + twinPair("n") + `) a
+),`
+
+// placeVouchers are the other sources whose record states the asked terms for
+// the place k.
+const placeVouchers = `,
+       array(select distinct v.by_feed from vouched v
+              where v.source_feed = k.source_feed and v.by_feed <> k.source_feed
+                and v.site_id = any(array_agg(p.site_id))) as vouched_by`
 
 // ofPoint is the alias termsHeld reads a point under.
 var ofPoint = regexp.MustCompile(`\bp\.`)
+
+// twinPair is the platform's rule that the register's site s and the
+// operator's site a, live and within reach of each other, are one: near and of
+// one operator, or near at one address no operator's own register row stands at,
+// or of one operator at one address.
+func twinPair(s string) string {
+	return ofSite.ReplaceAllString(`((ST_DWithin(a.geom, n.geom, $17::float8)
+         and (a.operator_tokens && n.operator_tokens
+              or (a.street_key <> ''
+                  and a.street_key = n.street_key
+                  and (a.postcode is null or n.postcode is null or a.postcode = n.postcode)
+                  and (a.house_key is null or n.house_key is null or a.house_key = n.house_key)
+                  and not exists (
+                    select 1 from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) r
+                     where r.closed_at is null
+                       and r.source_feed = any($16::text[])
+                       and coalesce(r.confidentiality, 'noRestriction') = 'noRestriction'
+                       and ST_DWithin(r.geom, a.geom, $17::float8)
+                       and r.operator_tokens && a.operator_tokens))))
+              or (a.operator_tokens && n.operator_tokens
+                  and a.street_key <> ''
+                  and a.street_key = n.street_key
+                  and a.house_key is not null
+                  and a.house_key = n.house_key
+                  and (a.postcode is null or n.postcode is null or a.postcode = n.postcode)))`, s+".")
+}
+
+// ofSite is the alias twinPair writes the register's site under.
+var ofSite = regexp.MustCompile(`\bn\.`)
 
 // chargingPlacesNear is the platform's charging-sites-near statement on the
 // base tables (the live views' rule written out): the sites of the master
@@ -72,25 +151,7 @@ with near as materialized (
          and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
          and ST_DWithin(a.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8)
          and ST_DWithin(a.geom, s.geom, greatest($17::float8, 150))
-         and ((ST_DWithin(a.geom, s.geom, $17::float8)
-         and (a.operator_tokens && s.operator_tokens
-              or (a.street_key <> ''
-                  and a.street_key = s.street_key
-                  and (a.postcode is null or s.postcode is null or a.postcode = s.postcode)
-                  and (a.house_key is null or s.house_key is null or a.house_key = s.house_key)
-                  and not exists (
-                    select 1 from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) r
-                     where r.closed_at is null
-                       and r.source_feed = any($16::text[])
-                       and coalesce(r.confidentiality, 'noRestriction') = 'noRestriction'
-                       and ST_DWithin(r.geom, a.geom, $17::float8)
-                       and r.operator_tokens && a.operator_tokens))))
-              or (a.operator_tokens && s.operator_tokens
-                  and a.street_key <> ''
-                  and a.street_key = s.street_key
-                  and a.house_key is not null
-                  and a.house_key = s.house_key
-                  and (a.postcode is null or s.postcode is null or a.postcode = s.postcode)))
+         and `+twinPair("s")+`
          and exists (
            select 1 from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) ap
             where ap.source_feed = a.source_feed and ap.site_id = a.site_id
@@ -137,25 +198,7 @@ near_pts as (
          and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
          and ST_DWithin(a.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8)
          and ST_DWithin(a.geom, n.geom, greatest($17::float8, 150))
-         and ((ST_DWithin(a.geom, n.geom, $17::float8)
-         and (a.operator_tokens && n.operator_tokens
-              or (a.street_key <> ''
-                  and a.street_key = n.street_key
-                  and (a.postcode is null or n.postcode is null or a.postcode = n.postcode)
-                  and (a.house_key is null or n.house_key is null or a.house_key = n.house_key)
-                  and not exists (
-                    select 1 from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) r
-                     where r.closed_at is null
-                       and r.source_feed = any($16::text[])
-                       and coalesce(r.confidentiality, 'noRestriction') = 'noRestriction'
-                       and ST_DWithin(r.geom, a.geom, $17::float8)
-                       and r.operator_tokens && a.operator_tokens))))
-              or (a.operator_tokens && n.operator_tokens
-                  and a.street_key <> ''
-                  and a.street_key = n.street_key
-                  and a.house_key is not null
-                  and a.house_key = n.house_key
-                  and (a.postcode is null or n.postcode is null or a.postcode = n.postcode)))
+         and `+twinPair("n")+`
          and exists (
            select 1 from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) ap
             where ap.source_feed = a.source_feed and ap.site_id = a.site_id
@@ -167,7 +210,7 @@ near_pts as (
   left join ranks r on r.feed = p.source_feed
   where p.closed_at is null
     and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'
-),
+),`+placeTermHolders+`
 ranked as (
   select np.source_feed, np.site_id, np.point_key, np.evse_id, np.provider_point_id, np.connector_types, np.max_power_kw, np.evse_norm, np.uuid_norm, np.rank, np.is_twin, np.name, np.operator, np.street, np.house_number, np.postcode, np.city, np.source_version, np.lat, np.lon, np.distance_m,
          min(np.rank) over (partition by np.evse_norm) as best_rank,
@@ -217,25 +260,7 @@ select k.source_feed, k.site_id,
          and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
          and ST_DWithin(a.geom, o.geom, greatest($17::float8, 150))
          and ST_DWithin(a.geom, o.geom, greatest($17::float8, 150))
-         and ((ST_DWithin(a.geom, o.geom, $17::float8)
-         and (a.operator_tokens && o.operator_tokens
-              or (a.street_key <> ''
-                  and a.street_key = o.street_key
-                  and (a.postcode is null or o.postcode is null or a.postcode = o.postcode)
-                  and (a.house_key is null or o.house_key is null or a.house_key = o.house_key)
-                  and not exists (
-                    select 1 from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) r
-                     where r.closed_at is null
-                       and r.source_feed = any($16::text[])
-                       and coalesce(r.confidentiality, 'noRestriction') = 'noRestriction'
-                       and ST_DWithin(r.geom, a.geom, $17::float8)
-                       and r.operator_tokens && a.operator_tokens))))
-              or (a.operator_tokens && o.operator_tokens
-                  and a.street_key <> ''
-                  and a.street_key = o.street_key
-                  and a.house_key is not null
-                  and a.house_key = o.house_key
-                  and (a.postcode is null or o.postcode is null or a.postcode = o.postcode)))
+         and `+twinPair("o")+`
          and exists (
            select 1 from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) ap
             where ap.source_feed = a.source_feed and ap.site_id = a.site_id
@@ -253,25 +278,7 @@ select k.source_feed, k.site_id,
          and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
          and ST_DWithin(a.geom, o.geom, greatest($17::float8, 150))
          and ST_DWithin(a.geom, o.geom, greatest($17::float8, 150))
-         and ((ST_DWithin(a.geom, o.geom, $17::float8)
-         and (a.operator_tokens && o.operator_tokens
-              or (a.street_key <> ''
-                  and a.street_key = o.street_key
-                  and (a.postcode is null or o.postcode is null or a.postcode = o.postcode)
-                  and (a.house_key is null or o.house_key is null or a.house_key = o.house_key)
-                  and not exists (
-                    select 1 from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) r
-                     where r.closed_at is null
-                       and r.source_feed = any($16::text[])
-                       and coalesce(r.confidentiality, 'noRestriction') = 'noRestriction'
-                       and ST_DWithin(r.geom, a.geom, $17::float8)
-                       and r.operator_tokens && a.operator_tokens))))
-              or (a.operator_tokens && o.operator_tokens
-                  and a.street_key <> ''
-                  and a.street_key = o.street_key
-                  and a.house_key is not null
-                  and a.house_key = o.house_key
-                  and (a.postcode is null or o.postcode is null or a.postcode = o.postcode)))
+         and `+twinPair("o")+`
          and exists (
            select 1 from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) ap
             where ap.source_feed = a.source_feed and ap.site_id = a.site_id
@@ -319,7 +326,7 @@ select k.source_feed, k.site_id,
          'exchangeProtocol', s.exchange_protocol
        ) order by p.max_power_kw desc nulls last, p.point_key), '[]'::json) as points,
        array_agg(distinct p.site_id order by p.site_id) as site_ids,
-       `+siteStated+`
+       `+siteStated+placeVouchers+`
 from kept k
 join kpts p on k.source_feed = p.source_feed and k.lat = p.lat and k.lon = p.lon
 join lateral (

@@ -38,7 +38,11 @@ func TestAChargingItemNamesTheSourcesOfItsStatusAndItsBays(t *testing.T) {
 	if got := also("&group=place", 0); !reflect.DeepEqual(got, []any{"st", "src-lsr-energy"}) {
 		t.Errorf("a place: %v", got)
 	}
-	if got := also("&group=place", 2); !reflect.DeepEqual(got, []any{}) {
+	// The last place's asked terms are another source's word: it is named.
+	if got := also("&group=place", 2); !reflect.DeepEqual(got, []any{"src-lsr-energy"}) {
+		t.Errorf("a place whose terms another source states: %v", got)
+	}
+	if got := also("&group=place", 1); !reflect.DeepEqual(got, []any{}) {
 		t.Errorf("a place of one source: %v", got)
 	}
 }

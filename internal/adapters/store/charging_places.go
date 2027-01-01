@@ -166,7 +166,7 @@ func placeRecordOf(r pgx.CollectableRow, also bool) (energy.PlaceRecord, error) 
 	if also {
 		dest = append(dest, &v.AlsoFeeds)
 	} else {
-		dest = append(dest, &said)
+		dest = append(dest, &said, &v.TermsBy)
 	}
 	err := r.Scan(dest...)
 	for _, p := range ps {

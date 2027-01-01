@@ -137,6 +137,28 @@ func cpService(f *cpFake) *features.Service {
 
 func cpStr(s string) *string { return &s }
 
+// A place whose asked terms another source's record states says them, and
+// credits that source.
+func TestAPlaceCreditsWhoStatesItsTerms(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001", "LIC-017")
+	f := &cpFake{recs: []energy.PlaceRecord{{Source: "op", SiteID: "a", Location: cpCentre, TermsBy: []string{"lsr"}}, {Source: "op", SiteID: "b", Location: geo.Point{Lat: 52.53, Lon: 13.5}, DistanceM: 900}}}
+	a, err := cpService(f).ChargingPlaces(context.Background(), key("commercial", []access.Scope{"energy"}, "op", "lsr", "st"),
+		features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5, Terms: []string{"card"}})
+	if err != nil || len(a.Items) != 2 {
+		t.Fatalf("%+v %v", a.Items, err)
+	}
+	if first, second := a.Items[0].Members[0].Record, a.Items[1].Members[0].Record; !slices.Equal(first.HeldTerms, []string{"card"}) || second.HeldTerms != nil {
+		t.Errorf("held %v, %v", first.HeldTerms, second.HeldTerms)
+	}
+	var fams []string
+	for _, v := range a.Families {
+		fams = append(fams, v.Source.Family)
+	}
+	if slices.Sort(fams); !slices.Equal(fams, []string{"lsr", "op"}) {
+		t.Errorf("credited %v", fams)
+	}
+}
+
 // cpRecords are an operator's site with a free point of the status source, a
 // register row filed at its town's point, and a register row elsewhere.
 func cpRecords() []energy.PlaceRecord {

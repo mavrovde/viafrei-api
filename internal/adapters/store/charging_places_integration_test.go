@@ -232,6 +232,12 @@ func TestAPlaceIsOneUnderEveryCondition(t *testing.T) {
 		// the register's row of the operator's site, 5 m away under the same name
 		placeSite("charge_beta", "r0", "bnetza_lsr_70.00094_-30", "Q-Park GmbH", "Hafenstraße", "1", "99999", "Nordhafen", "2026-09-01", "70.000944"),
 		placePoint("charge_beta", "r0", "r0k1", "", "iec62196T2COMBO", "150", "", "", ""),
+		// and its row of a point the operator lists under the same EVSE id, far
+		// from any site of the operator's name
+		placeSite("charge_beta", "r8", "bnetza_lsr_70.01830_-30", "", "", "", "", "", "2026-09-01", "70.018800"),
+		placePoint("charge_beta", "r8", "r8k1", "XX*ALT*E1", "iec62196T2", "11", "", "", ""),
+		// the register alone says how one pays
+		`update public.charging_points set extras = coalesce(extras, '{}'::jsonb) || '{"device": {"payment": "Kreditkarte"}}'::jsonb where point_key in ('r0k1', 'r1k1', 'r8k1')`,
 		`update public.charging_points set extras = coalesce(extras, '{}'::jsonb) || '{"device": {"openingHours": "247"}}'::jsonb where point_key = 'a1k2'`)...)
 	ask := func(q features.PlaceQuery) []string {
 		t.Helper()
@@ -249,7 +255,7 @@ func TestAPlaceIsOneUnderEveryCondition(t *testing.T) {
 				}
 			}
 			slices.Sort(points)
-			out = append(out, p.Members[0].Record.SiteID+":"+strings.Join(points, ","))
+			out = append(out, p.Members[0].Record.SiteID+":"+strings.Join(append(points, p.Members[0].Record.TermsBy...), ","))
 		}
 		return out
 	}
@@ -264,7 +270,10 @@ func TestAPlaceIsOneUnderEveryCondition(t *testing.T) {
 		"no such operator":         {features.PlaceQuery{OperatorKey: "nobody"}, []string{}},
 		"operator and power":       {features.PlaceQuery{OperatorKey: park, MaxKw: 22}, []string{"a1:a1k2"}},
 		"operator and terms":       {features.PlaceQuery{OperatorKey: park, Terms: []string{"open247"}}, []string{"a1:a1k2"}},
-		"terms nobody states":      {features.PlaceQuery{OperatorKey: park, Terms: []string{"card"}}, []string{}},
+		"terms nobody states":      {features.PlaceQuery{OperatorKey: park, Terms: []string{"free"}}, []string{}},
+		"terms of the twin":        {features.PlaceQuery{OperatorKey: park, Terms: []string{"card"}}, []string{"a1:a1k1,a1k2,charge_beta"}},
+		"terms in two records":     {features.PlaceQuery{OperatorKey: park, Terms: []string{"card", "open247"}}, []string{}},
+		"terms of every source":    {features.PlaceQuery{Terms: []string{"card"}}, []string{"a1:a1k1,a1k2,charge_beta", "r1:r1k1", "a5:a5k1,charge_beta"}},
 	} {
 		if got := ask(c.q); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", name, got, c.want)

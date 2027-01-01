@@ -43,7 +43,7 @@ const (
 
 // siteIDsColumn is the final select's last columns: the corridor reads no facts
 // of the sites, its answer states none.
-var siteIDsColumn = "       array_agg(distinct p.site_id order by p.site_id) as site_ids,\n       " + siteStated + "\nfrom kept k"
+var siteIDsColumn = "       array_agg(distinct p.site_id order by p.site_id) as site_ids,\n       " + siteStated + placeVouchers + "\nfrom kept k"
 
 // chargingCorridorSitesPerPoint is how many nearest sites the corridor read
 // takes per point of the line, as the platform's CORRIDOR_SITES_PER_POINT.
@@ -155,8 +155,8 @@ from kept k`)
 // chargingCorridor is the corridor read (chargingCorridorOf) as a named
 // statement: $1 and $2 are the line's arrays, every other parameter
 // chargingPlacesNear's, without the conditions it is never asked
-// (placePointsKept).
-var chargingCorridor = named("api_charging_corridor", chargingCorridorOf(swapOnce(chargingPlacesNear.SQL, placePointsKept, "")),
+// (placePointsKept, placeTermHolders).
+var chargingCorridor = named("api_charging_corridor", chargingCorridorOf(swapOnce(swapOnce(chargingPlacesNear.SQL, placePointsKept, ""), placeTermHolders, "")),
 	append([]string{"float8[]", "float8[]"}, chargingPlacesNear.Types[2:17]...)...)
 
 // ChargingCorridor reads the charging sites along road (chargingCorridor):

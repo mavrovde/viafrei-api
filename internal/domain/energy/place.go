@@ -215,6 +215,9 @@ type PlaceRecord struct {
 	// better-ranked source's hid (the corridor read's stand-ins); none for
 	// the near read.
 	AlsoFeeds []string
+	// TermsBy are the other sources whose record of the place states the asked
+	// terms (PlaceRead.Terms), HeldTerms those terms; none when it needs no other.
+	TermsBy, HeldTerms []string
 }
 
 // Key is the record's source and id.

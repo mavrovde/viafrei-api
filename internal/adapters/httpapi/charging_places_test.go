@@ -41,7 +41,7 @@ func placesAnswer() features.PlacesAnswer {
 	reported := geo.Point{Lat: 52.6, Lon: 13.1}
 	far := energy.PlaceRecord{Source: "src-lsr-energy", SiteID: "q", Postcode: sp("80331"), City: sp("München"), Location: at, Reported: &reported, DistanceM: 900,
 		SourceVersion: sp("2026-10-01"), Points: []energy.PlacePoint{{PointKey: "k5"}}}
-	none := energy.PlaceRecord{Source: "src-alpha-energy", SiteID: "n", Name: sp("Ladepark"), Location: at, DistanceM: 1500, Points: []energy.PlacePoint{{PointKey: "k6"}}}
+	none := energy.PlaceRecord{Source: "src-alpha-energy", SiteID: "n", Name: sp("Ladepark"), Location: at, DistanceM: 1500, TermsBy: []string{"src-lsr-energy"}, HeldTerms: []string{"card"}, Points: []energy.PlacePoint{{PointKey: "k6"}}}
 	t1, t2 := fixedNow.Add(-time.Minute), fixedNow.Add(-3*time.Minute)
 	return features.PlacesAnswer{
 		Answer: features.Answer[energy.Place]{
@@ -179,6 +179,10 @@ func TestChargingOptionsByPlace(t *testing.T) {
 	}
 	if c := body.Data[1].ChargePoints[0]; c.Availability == nil || c.Availability.State != "stale" {
 		t.Errorf("a stale point: %+v", c)
+	}
+	// What another record of the place states is the place's, and no point's.
+	if d := body.Data[2]; d.Terms.Card == nil || !*d.Terms.Card || d.Terms.Open247 != nil || d.ChargePoints[0].Terms.Card != nil {
+		t.Errorf("the terms of another record: %+v", d)
 	}
 	p2 := body.Data[2].Place
 	if p2["status"] != nil || p2["fromRegister"] != false || p2["registerReleasedOn"] != nil || p2["sourceEnded"] != true ||

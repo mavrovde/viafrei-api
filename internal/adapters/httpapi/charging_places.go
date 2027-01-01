@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -227,12 +228,13 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			place.ReportedLocation = &at
 		}
 		var recs []energy.PlaceRecord
-		var fams []string
+		var fams, held []string
 		var maxKw *float64
 		available, fresh := 0, false
 		for _, m := range p.Members {
 			recs = append(recs, m.Record)
-			fams = append(append(fams, m.Record.Source), m.StatusSources...)
+			fams = slices.Concat(fams, []string{m.Record.Source}, m.StatusSources, m.Record.TermsBy)
+			held = append(held, m.Record.HeldTerms...)
 			ids := m.Record.SiteIDs
 			if len(ids) == 0 {
 				ids = []string{m.Record.SiteID}
@@ -271,7 +273,9 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 		item.FromRegister = place.FromRegister
 		place.RegisterReleasedOn = energy.RegisterReleaseOf(recs, a.Register)
 		item.Summary = ChargingSummary{ChargePoints: len(item.ChargePoints), MaxPowerKw: maxKw}
-		item.Terms = siteTerms(item.ChargePoints)
+		// What another record of the place states is the place's, and no single
+		// point's.
+		item.Terms = siteTerms(append(slices.Clone(item.ChargePoints), ChargePoint{Terms: chargeTermsOf(held, held)}))
 		if fresh {
 			item.Summary.AvailableNow = &available
 		}

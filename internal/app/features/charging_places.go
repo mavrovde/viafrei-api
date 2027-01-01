@@ -172,6 +172,11 @@ func (s *Service) chargingPlaces(ctx context.Context, families []string, q Place
 	if err != nil {
 		return PlacesAnswer{}, err
 	}
+	for i := range recs {
+		if len(recs[i].TermsBy) > 0 {
+			recs[i].HeldTerms = q.Terms
+		}
+	}
 	live, err := repo.ChargingLiveness(ctx, fr, now)
 	if err != nil {
 		return PlacesAnswer{}, err
@@ -259,8 +264,6 @@ func (s *Service) relocated(ctx context.Context, recs []energy.PlaceRecord, reg 
 	return moved, nil
 }
 
-// placeFamilies are the families of the places' records and of the status
-// sources that decided a point.
 // liveStatusSources are the status sources whose rows decided a fresh
 // state of a place's point.
 func liveStatusSources(ps []energy.Place) []string {
@@ -273,6 +276,8 @@ func liveStatusSources(ps []energy.Place) []string {
 	return out
 }
 
+// placeFamilies are the families of the places' records, of the status sources
+// that decided a point and of the records that state the asked terms.
 func placeFamilies(ps []energy.Place) []string {
 	var out []string
 	for _, p := range ps {
@@ -280,7 +285,7 @@ func placeFamilies(ps []energy.Place) []string {
 			if !slices.Contains(out, m.Record.Source) {
 				out = append(out, m.Record.Source)
 			}
-			for _, f := range m.StatusSources {
+			for _, f := range slices.Concat(m.StatusSources, m.Record.TermsBy) {
 				if !slices.Contains(out, f) {
 					out = append(out, f)
 				}

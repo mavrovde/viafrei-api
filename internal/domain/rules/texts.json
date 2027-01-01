@@ -44,7 +44,7 @@
   "ru": "значения в промилле взяты из судебной практики",
   "bg": "стойностите в промили са от съдебната практика",
   "uk": "значення в проміле взято із судової практики",
-  "ro": "valorile în la mie provin din jurisprudență",
+  "ro": "valorile alcoolemiei provin din jurisprudență",
   "tr": "promil değerleri yargı içtihadından gelmektedir"
  },
  {
@@ -116,7 +116,7 @@
   "ru": "значения в промилле для уголовного преступления взяты из судебной практики",
   "bg": "стойностите в промили за престъплението са от съдебната практика",
   "uk": "значення в проміле для кримінального злочину взято із судової практики",
-  "ro": "valorile în la mie pentru infracțiune provin din jurisprudență",
+  "ro": "valorile alcoolemiei pentru infracțiune provin din jurisprudență",
   "tr": "suç için geçerli promil değerleri yargı içtihadından gelmektedir"
  },
  {
@@ -317,7 +317,7 @@
   "bg": "Шофьорските книжки от ЕС и ЕИП важат тук, докато самите те са валидни. Книжките от други държави важат по същия начин, докато човек не живее в Германия; който се премести тук, може да кара с тях още шест месеца. Ученическите и временните книжки не важат. С книжка от държава извън ЕС и ЕИП трябва освен това да е навършена германската минимална възраст, за леки автомобили по правило 18 години. Ако такава книжка не е на немски, по правило е задължителен превод или международна шофьорска книжка; за някои държави, например Швейцария, не е.",
   "uk": "Посвідчення водія ЄС та ЄЕЗ діють тут, доки вони самі дійсні. Посвідчення інших держав діють так само, доки людина не живе в Німеччині; хто сюди переїжджає, може їздити з ними ще шість місяців. Учнівські та тимчасові посвідчення не діють. З посвідченням із країни поза ЄС та ЄЕЗ потрібно, крім того, досягти німецького мінімального віку, для легкових автомобілів зазвичай 18 років. Якщо таке посвідчення не німецькою мовою, переклад або міжнародне посвідчення водія зазвичай обов'язкові; для деяких держав, наприклад Швейцарії, — ні.",
   "ro": "Permisele de conducere din UE și SEE sunt valabile aici cât timp sunt ele însele valabile. La fel și permisele din alte state, cât timp nu locuiți în Germania; cine se mută aici mai poate conduce cu ele șase luni. Permisele de elev conducător și cele provizorii nu sunt valabile. Cu un permis din afara UE și a SEE trebuie, în plus, să aveți vârsta minimă germană, pentru autoturisme de regulă 18 ani. Dacă un astfel de permis nu este în limba germană, o traducere sau un permis internațional este de regulă obligatoriu; pentru unele state, de exemplu Elveția, nu.",
-  "tr": "AB ve AEA sürücü belgeleri, kendileri geçerli olduğu sürece burada da geçerlidir. Diğer ülkelerin belgeleri de Almanya'da yaşamadığınız sürece aynı şekilde geçerlidir; buraya taşınan, bunlarla altı ay daha araç kullanabilir. Öğrenci sürücü belgeleri ve geçici sürücü belgeleri geçerli değildir. AB ve AEA dışından bir belgeyle ayrıca Almanya'daki asgari yaşı, otomobiller için kural olarak 18 yaşı, doldurmuş olmanız gerekir. Böyle bir belge Almanca değilse kural olarak çeviri veya uluslararası sürücü belgesi zorunludur; İsviçre gibi bazı ülkeler için zorunlu değildir."
+  "tr": "AB ve AEA sürücü belgeleri, kendileri geçerli olduğu sürece burada da geçerlidir. Diğer ülkelerin belgeleri de Almanya'da yaşamadığınız sürece aynı şekilde geçerlidir; buraya taşınan, bunlarla altı ay daha araç kullanabilir. Sürücü adayı belgeleri ve geçici sürücü belgeleri geçerli değildir. AB ve AEA dışından bir belgeyle ayrıca Almanya'daki asgari yaşı, otomobiller için kural olarak 18 yaşı, doldurmuş olmanız gerekir. Böyle bir belge Almanca değilse kural olarak çeviri veya uluslararası sürücü belgesi zorunludur; İsviçre gibi bazı ülkeler için zorunlu değildir."
  },
  {
   "de": "die genaue Frist und ab wann sie läuft (Wohnsitzbegründung)",
@@ -524,7 +524,7 @@
   "ru": "Ниже 50 кВт и на новых зарядных точках достаточно безопасной оплаты через интернет, например по QR-коду. Для точек ниже 50 кВт, установленных до 13 апреля 2024 года, регламент ЕС не предписывает определённого способа оплаты. Немецкое постановление о зарядных колонках (Ladesäulenverordnung) с 2026 года оплату больше не регулирует.",
   "bg": "Под 50 kW и при новите зарядни точки е достатъчно сигурно плащане през интернет, например чрез QR код. За точки под 50 kW, изградени преди 13 април 2024 г., регламентът на ЕС не предписва определено платежно средство. Германската наредба за зарядните колонки (Ladesäulenverordnung) от 2026 г. вече не урежда плащането.",
   "uk": "Нижче 50 кВт і на нових зарядних точках достатньо безпечної оплати через інтернет, наприклад за QR-кодом. Для точок нижче 50 кВт, установлених до 13 квітня 2024 року, регламент ЄС не приписує певного способу оплати. Німецька постанова про зарядні колонки (Ladesäulenverordnung) з 2026 року оплату більше не регулює.",
-  "ro": "Sub 50 kW este suficientă și la punctele de încărcare noi o plată sigură prin internet, de exemplu prin cod QR. Pentru punctele sub 50 kW instalate înainte de 13 aprilie 2024, regulamentul UE nu prevede un anumit mijloc de plată. Regulamentul german al stațiilor de încărcare (Ladesäulenverordnung) nu mai reglementează plata din 2026.",
+  "ro": "Sub 50 kW este suficientă și la punctele de încărcare noi o plată sigură prin internet, de exemplu prin cod QR. Pentru punctele sub 50 kW instalate înainte de 13 aprilie 2024, regulamentul UE nu prevede un anumit mijloc de plată. Din 2026, regulamentul german al stațiilor de încărcare (Ladesäulenverordnung) nu mai reglementează plata.",
   "tr": "50 kW altında yeni şarj noktalarında da internet üzerinden güvenli ödeme, örneğin QR koduyla, yeterlidir. 13 Nisan 2024'ten önce kurulan 50 kW altındaki noktalar için AB tüzüğü belirli bir ödeme aracı öngörmez. Alman şarj istasyonu yönetmeliği (Ladesäulenverordnung) 2026'dan beri ödemeyi artık düzenlemez."
  },
  {
@@ -785,11 +785,11 @@
  },
  {
   "de": "Außerorts 100 km/h für Pkw, Krafträder und andere Kraftfahrzeuge bis 3,5 t ohne Anhänger. Das gilt nicht auf Autobahnen, auf Straßen mit baulich getrennten Fahrbahnen und auf Straßen mit mindestens zwei markierten Fahrstreifen je Richtung. Dort gilt die Richtgeschwindigkeit 130 km/h, wenn kein Schild etwas anderes anordnet.",
-  "ru": "Вне населённых пунктов 100 км/ч для легковых автомобилей, мотоциклов и других автомобилей до 3,5 т без прицепа. Это не относится к автомагистралям, дорогам с конструктивно разделёнными проезжими частями и дорогам не менее чем с двумя размеченными полосами в каждом направлении. Там действует рекомендуемая скорость 130 км/ч, если знак не предписывает иного.",
+  "ru": "Вне населённых пунктов 100 км/ч для легковых автомобилей, мотоциклов и других механических транспортных средств до 3,5 т без прицепа. Это не относится к автомагистралям, дорогам с конструктивно разделёнными проезжими частями и дорогам не менее чем с двумя размеченными полосами в каждом направлении. Там действует рекомендуемая скорость 130 км/ч, если знак не предписывает иного.",
   "bg": "Извън населени места 100 km/h за леки автомобили, мотоциклети и други моторни превозни средства до 3,5 t без ремарке. Това не важи по магистрали, по пътища с физически разделени платна и по пътища с поне две маркирани ленти в посока. Там важи препоръчителната скорост 130 km/h, ако знак не нарежда друго.",
-  "uk": "Поза населеними пунктами 100 км/год для легкових автомобілів, мотоциклів та інших автомобілів до 3,5 т без причепа. Це не стосується автомагістралей, доріг із конструктивно розділеними проїзними частинами та доріг із щонайменше двома розміченими смугами в кожному напрямку. Там діє рекомендована швидкість 130 км/год, якщо знак не приписує іншого.",
+  "uk": "Поза населеними пунктами 100 км/год для легкових автомобілів, мотоциклів та інших механічних транспортних засобів до 3,5 т без причепа. Це не стосується автомагістралей, доріг із конструктивно розділеними проїзними частинами та доріг із щонайменше двома розміченими смугами в кожному напрямку. Там діє рекомендована швидкість 130 км/год, якщо знак не приписує іншого.",
   "ro": "În afara localităților 100 km/h pentru autoturisme, motociclete și alte autovehicule de până la 3,5 t fără remorcă. Limita nu se aplică pe autostrăzi, pe drumurile cu sensuri de circulație separate fizic și pe drumurile cu cel puțin două benzi marcate pe sens. Acolo se aplică viteza recomandată de 130 km/h, dacă niciun indicator nu dispune altceva.",
-  "tr": "Yerleşim yerleri dışında otomobiller, motosikletler ve 3,5 t'ye kadar diğer motorlu araçlar için römorksuz 100 km/h. Bu sınır otoyollarda, gidiş ve geliş yolu fiziksel olarak ayrılmış yollarda ve yön başına en az iki çizgili şeridi olan yollarda geçerli değildir. Bir levha başka bir şey belirtmedikçe orada tavsiye edilen hız olan 130 km/h geçerlidir."
+  "tr": "Yerleşim yerleri dışında otomobiller, motosikletler ve 3,5 t'ye kadar diğer motorlu araçlar için römorksuz 100 km/h. Bu sınır otoyollarda, gidiş ve geliş yolu fiziksel olarak ayrılmış yollarda ve yön başına çizgiyle işaretlenmiş en az iki şeridi olan yollarda geçerli değildir. Bir levha başka bir şey belirtmedikçe orada tavsiye edilen hız olan 130 km/h geçerlidir."
  },
  {
   "de": "Pkw mit Anhänger und Fahrzeuge über 3,5 t: 80 km/h, auch auf der Autobahn (Lkw über 7,5 t außerorts 60 km/h, auf der Autobahn 80 km/h).",
@@ -805,7 +805,7 @@
   "bg": "Леки автомобили, кемпери и камиони до 3,5 t с ремарке: 80 km/h извън населени места и на магистрала, на магистрала с разрешение за 100 km/h — 100 km/h. Камиони над 3,5 t: на магистрала 80 km/h, извън населени места 80 km/h, а с ремарке или над 7,5 t извън населени места 60 km/h. Кемпери над 3,5 t и до 7,5 t без ремарке: извън населени места 80 km/h, на магистрала 100 km/h.",
   "uk": "Легкові автомобілі, автодоми та вантажівки до 3,5 т із причепом: 80 км/год поза населеними пунктами та на автомагістралі, на автомагістралі з допуском на 100 км/год — 100 км/год. Вантажівки понад 3,5 т: на автомагістралі 80 км/год, поза населеними пунктами 80 км/год, а з причепом або понад 7,5 т поза населеними пунктами 60 км/год. Автодоми понад 3,5 т і до 7,5 т без причепа: поза населеними пунктами 80 км/год, на автомагістралі 100 км/год.",
   "ro": "Autoturisme, autorulote și camioane de până la 3,5 t cu remorcă: 80 km/h în afara localităților și pe autostradă, pe autostradă cu autorizare de 100 km/h — 100 km/h. Camioane de peste 3,5 t: 80 km/h pe autostradă, 80 km/h în afara localităților, iar cu remorcă sau de peste 7,5 t 60 km/h în afara localităților. Autorulote de peste 3,5 t și până la 7,5 t fără remorcă: 80 km/h în afara localităților, 100 km/h pe autostradă.",
-  "tr": "Römorklu otomobiller, motokaravanlar ve 3,5 t'ye kadar kamyonlar: yerleşim yerleri dışında ve otoyolda 80 km/h, otoyolda 100 km/h izniyle 100 km/h. 3,5 t üzeri kamyonlar: otoyolda 80 km/h, yerleşim yerleri dışında 80 km/h, römorkla veya 7,5 t üzerinde ise yerleşim yerleri dışında 60 km/h. 3,5 t üzeri ve 7,5 t'ye kadar römorksuz motokaravanlar: yerleşim yerleri dışında 80 km/h, otoyolda 100 km/h."
+  "tr": "Otomobiller, motokaravanlar ve 3,5 t'ye kadar kamyonlar römorkla: yerleşim yerleri dışında ve otoyolda 80 km/h, otoyolda 100 km/h izniyle 100 km/h. 3,5 t üzeri kamyonlar: otoyolda 80 km/h, yerleşim yerleri dışında 80 km/h, römorkla veya 7,5 t üzerinde ise yerleşim yerleri dışında 60 km/h. 3,5 t üzeri ve 7,5 t'ye kadar römorksuz motokaravanlar: yerleşim yerleri dışında 80 km/h, otoyolda 100 km/h."
  },
  {
   "de": "ob die deutsche Tempo-100-Zulassung für Gespanne auf ausländisch zugelassene Gespanne anwendbar ist",
@@ -828,7 +828,7 @@
   "ru": "Радар-детекторы во время поездки нельзя ни использовать, ни держать готовыми к работе; в телефоне и навигаторе нельзя использовать предупреждение о радарах. Радар-детектор, как правило, стоит 75 € штрафа и один балл. Стационарный и мобильный контроль встречается часто.",
   "bg": "Забранено е по време на движение радар детектори да се използват или да се возят готови за работа; на телефона и навигацията е забранено да се използва предупреждението за радари. Радар детекторът по правило струва 75 € глоба и една точка. Стационарните и мобилните проверки са чести.",
   "uk": "Радар-детектори під час поїздки не можна ні використовувати, ні тримати готовими до роботи; у телефоні та навігаторі не можна використовувати попередження про радари. Радар-детектор зазвичай коштує 75 € штрафу й один бал. Стаціонарний і мобільний контроль трапляється часто.",
-  "ro": "În timpul mersului este interzis ca detectoarele de radar să fie folosite sau ținute în stare de funcționare; pe telefon și pe navigație este interzisă folosirea avertizării de radar. Un detector de radar costă de regulă 75 € amendă și un punct. Controalele fixe și mobile sunt frecvente.",
+  "ro": "În timpul mersului este interzis ca detectoarele de radar să fie folosite sau avute la bord gata de funcționare; pe telefon și pe navigație este interzisă folosirea avertizării de radar. Un detector de radar costă de regulă 75 € amendă și un punct. Controalele fixe și mobile sunt frecvente.",
   "tr": "Sürüş sırasında radar dedektörü kullanmak da çalışır durumda bulundurmak da yasaktır; telefonda ve navigasyonda radar uyarısını kullanmak yasaktır. Radar dedektörü kural olarak 75 € para cezası ve bir ceza puanı getirir. Sabit ve mobil denetimler sıktır."
  },
  {
@@ -841,7 +841,7 @@
  },
  {
   "de": "Bußgelder können innerhalb der EU grenzüberschreitend vollstreckt werden, in der Regel ab 70 € einschließlich der Verfahrenskosten.",
-  "ru": "Штрафы внутри ЕС могут взыскиваться и через границу, как правило, начиная с 70 € вместе с издержками производства.",
+  "ru": "Штрафы внутри ЕС могут взыскиваться и через границу, как правило, начиная с 70 € вместе с издержками по делу.",
   "bg": "Глобите могат да се събират и през граница в рамките на ЕС, по правило от 70 € нагоре заедно с разноските по производството.",
   "uk": "Штрафи в межах ЄС можуть стягуватися і через кордон, зазвичай від 70 € разом із витратами провадження.",
   "ro": "Amenzile pot fi executate transfrontalier în UE, de regulă de la 70 €, inclusiv cheltuielile de procedură.",
@@ -873,10 +873,10 @@
  },
  {
   "de": "Lkw für den Gütertransport zahlen Maut auf Autobahnen und Bundesstraßen, seit dem 1. Juli 2024 schon bei mehr als 3,5 t technisch zulässiger Gesamtmasse. Ausgenommen sind Fahrzeuge unter 7,5 t, mit denen Handwerker Material, Werkzeug und Maschinen für die eigene Arbeit befördern oder handwerklich hergestellte Waren ausliefern, solange die Beförderung nicht gewerblich ist.",
-  "ru": "Грузовики для перевозки грузов платят дорожный сбор на автомагистралях и федеральных дорогах, с 1 июля 2024 года — уже при технически допустимой полной массе более 3,5 т. Исключение — автомобили менее 7,5 т, на которых ремесленники везут материалы, инструменты и машины для собственной работы или доставляют изготовленные ремесленным способом товары, если это не коммерческие грузоперевозки.",
+  "ru": "Грузовики для перевозки грузов платят дорожный сбор на автомагистралях и федеральных дорогах, с 1 июля 2024 года — уже при технически допустимой полной массе более 3,5 т. Исключение — автомобили менее 7,5 т, на которых ремесленники везут материалы, инструменты и механизмы для собственной работы или доставляют изготовленные ремесленным способом товары, если это не коммерческие грузоперевозки.",
   "bg": "Камионите за превоз на товари плащат пътна такса по магистралите и федералните пътища, от 1 юли 2024 г. — още при технически допустима обща маса над 3,5 t. Изключение са превозни средства под 7,5 t, с които занаятчии превозват материали, инструменти и машини за собствената си работа или доставят занаятчийски произведени стоки, стига това да не е търговски превоз на товари.",
-  "uk": "Вантажівки для перевезення вантажів сплачують дорожній збір на автомагістралях і федеральних дорогах, з 1 липня 2024 року — вже за технічно допустимої повної маси понад 3,5 т. Виняток — автомобілі менше 7,5 т, якими ремісники везуть матеріали, інструменти та машини для власної роботи або доставляють виготовлені ремісничим способом товари, якщо це не комерційні вантажні перевезення.",
-  "ro": "Camioanele pentru transport de marfă plătesc taxă pe autostrăzi și pe drumurile federale, de la 1 iulie 2024 deja la o masă totală maximă tehnic admisibilă de peste 3,5 t. Sunt exceptate vehiculele sub 7,5 t cu care meșteșugarii transportă materiale, scule și mașini pentru propria lucrare sau livrează mărfuri produse meșteșugărește, atât timp cât nu este vorba de transport comercial de marfă.",
+  "uk": "Вантажівки для перевезення вантажів сплачують дорожній збір на автомагістралях і федеральних дорогах, з 1 липня 2024 року — вже за технічно допустимої повної маси понад 3,5 т. Виняток — автомобілі менше 7,5 т, якими ремісники везуть матеріали, інструменти та механізми для власної роботи або доставляють виготовлені ремісничим способом товари, якщо це не комерційні вантажні перевезення.",
+  "ro": "Camioanele pentru transport de marfă plătesc taxă pe autostrăzi și pe drumurile federale, de la 1 iulie 2024 deja la o masă totală maximă tehnic admisibilă de peste 3,5 t. Sunt exceptate vehiculele sub 7,5 t cu care meșteșugarii transportă materiale, scule și utilaje pentru propria lucrare sau livrează mărfuri produse meșteșugărește, atât timp cât nu este vorba de transport comercial de marfă.",
   "tr": "Yük taşımacılığı için olan kamyonlar otoyollarda ve federal yollarda geçiş ücreti öder; 1 Temmuz 2024'ten beri teknik olarak izin verilen azami kütle 3,5 t'yi aşınca bu zorunluluk başlar. Zanaatkârların kendi işleri için malzeme, alet ve makine taşıdığı veya zanaat ürünü malları teslim ettiği 7,5 t altındaki araçlar, taşıma ticari nakliyecilik olmadığı sürece muaftır."
  },
  {
@@ -913,9 +913,9 @@
  },
  {
   "de": "Abgerechnet wird über Toll Collect — On-Board-Unit, App oder Streckenbuchung — oder über einen zugelassenen europäischen Mautdienst. Wer die Maut nicht zahlt, riskiert ein Bußgeld und die Nacherhebung.",
-  "ru": "Расчёт ведётся через Toll Collect — бортовое устройство, приложение или бронирование маршрута — или через допущенную европейскую службу оплаты дорожного сбора. Кто не платит сбор, рискует штрафом и последующим взысканием сбора.",
+  "ru": "Расчёт ведётся через Toll Collect — бортовое устройство, приложение или бронирование маршрута — или через допущенную европейскую службу оплаты дорожного сбора. Тому, кто не платит сбор, грозят штраф и последующее взыскание сбора.",
   "bg": "Отчитането става чрез Toll Collect — бордово устройство, приложение или резервиране на маршрут — или чрез одобрена европейска услуга за пътно таксуване. Който не плати таксата, рискува глоба и последващо събиране на таксата.",
-  "uk": "Розрахунок ведеться через Toll Collect — бортовий пристрій, застосунок або бронювання маршруту — або через допущену європейську службу оплати дорожнього збору. Хто не сплачує збір, ризикує штрафом і подальшим стягненням збору.",
+  "uk": "Розрахунок ведеться через Toll Collect — бортовий пристрій, застосунок або бронювання маршруту — або через допущену європейську службу оплати дорожнього збору. Тому, хто не сплачує збір, загрожують штраф і подальше стягнення збору.",
   "ro": "Decontarea se face prin Toll Collect — unitate de bord, aplicație sau rezervarea traseului — sau printr-un serviciu european de taxare rutieră autorizat. Cine nu plătește taxa riscă amendă și încasarea ulterioară a taxei.",
   "tr": "Ücret Toll Collect üzerinden — araç içi ünite, uygulama veya güzergâh rezervasyonu — ya da onaylı bir Avrupa geçiş ücreti hizmeti üzerinden hesaplanır. Geçiş ücretini ödemeyen, para cezası ve ücretin sonradan tahsil edilmesi riskiyle karşılaşır."
  },
@@ -985,9 +985,9 @@
  },
  {
   "de": "Direkt hinter der Grenze sieht es anders aus: In Österreich braucht auch ein Pkw auf Autobahnen und Schnellstraßen grundsätzlich eine Vignette.",
-  "ru": "Сразу за границей всё иначе: в Австрии на автомагистралях и скоростных дорогах виньетка в принципе нужна и легковому автомобилю.",
+  "ru": "Сразу за границей всё иначе: в Австрии на автомагистралях и скоростных дорогах виньетка, как правило, нужна и легковому автомобилю.",
   "bg": "Веднага зад границата е различно: в Австрия по магистралите и скоростните пътища и лекият автомобил по принцип се нуждае от винетка.",
-  "uk": "Одразу за кордоном усе інакше: в Австрії на автомагістралях і швидкісних дорогах віньєтка в принципі потрібна й легковому автомобілю.",
+  "uk": "Одразу за кордоном усе інакше: в Австрії на автомагістралях і швидкісних дорогах віньєтка, як правило, потрібна й легковому автомобілю.",
   "ro": "Imediat dincolo de graniță lucrurile stau altfel: în Austria, pe autostrăzi și drumuri expres, și un autoturism are nevoie în principiu de vignetă.",
   "tr": "Sınırın hemen ötesinde durum farklıdır: Avusturya'da otoyollarda ve ekspres yollarda ilke olarak otomobilin de vinyete ihtiyacı vardır."
  },

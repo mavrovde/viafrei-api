@@ -242,7 +242,7 @@ func (s *Store) WarningsAt(ctx context.Context, q weather.Query, families []stri
 }
 
 // ruleTopic reads the rule topic $1 and its rules in their order, in the
-// language $2 (en: the English text where one is held).
+// language $2 (en: the English text where one is held), each with its German.
 var ruleTopic = named("api_rule_topic", `
 select t.topic_code, case when (select $2::text) = 'en' then coalesce(t.title_en, t.title_de) else t.title_de end,
        coalesce(min(s.reviewed_on), t.reviewed_on),
@@ -251,8 +251,10 @@ select t.topic_code, case when (select $2::text) = 'en' then coalesce(t.title_en
          'text', case when (select $2::text) = 'en' then coalesce(s.body_en, s.body_de) else s.body_de end,
          'basis', s.source_name, 'url', s.source_url, 'reviewed', s.reviewed_on,
          'note', nullif(btrim(case when (select $2::text) = 'en' then coalesce(s.source_note_en, s.source_note_de) else s.source_note_de end), ''),
-         'verify', nullif(btrim(case when (select $2::text) = 'en' then coalesce(s.to_verify_en, s.to_verify_de) else s.to_verify_de end), ''))
-         order by s.position, s.fact_key) filter (where s.fact_key is not null), '[]')
+         'verify', nullif(btrim(case when (select $2::text) = 'en' then coalesce(s.to_verify_en, s.to_verify_de) else s.to_verify_de end), ''),
+         'de', jsonb_build_object('text', s.body_de, 'note', coalesce(btrim(s.source_note_de), ''), 'toVerify', coalesce(btrim(s.to_verify_de), '')))
+         order by s.position, s.fact_key) filter (where s.fact_key is not null), '[]'),
+       t.title_de
 from driving_rule_topics t
 left join driving_rule_facts s on s.topic_code = t.topic_code
 where t.topic_code = (select $1::text)
@@ -266,16 +268,17 @@ func (s *Store) Topic(ctx context.Context, code, lang string) (rules.Topic, erro
 			var (
 				v   rules.Topic
 				raw []struct {
-					ID       string  `json:"id"`
-					Text     string  `json:"text"`
-					Basis    *string `json:"basis"`
-					URL      *string `json:"url"`
-					Reviewed string  `json:"reviewed"`
-					Verify   *string `json:"verify"`
-					Note     *string `json:"note"`
+					ID       string          `json:"id"`
+					Text     string          `json:"text"`
+					Basis    *string         `json:"basis"`
+					URL      *string         `json:"url"`
+					Reviewed string          `json:"reviewed"`
+					Verify   *string         `json:"verify"`
+					Note     *string         `json:"note"`
+					De       rules.RuleWords `json:"de"`
 				}
 			)
-			if err := r.Scan(&v.Code, &v.Title, &v.ReviewedOn, &raw); err != nil {
+			if err := r.Scan(&v.Code, &v.Title, &v.ReviewedOn, &raw, &v.German); err != nil {
 				return v, err
 			}
 			v.Rules = make([]rules.Rule, len(raw))
@@ -284,7 +287,7 @@ func (s *Store) Topic(ctx context.Context, code, lang string) (rules.Topic, erro
 				if err != nil {
 					return v, err
 				}
-				v.Rules[i] = rules.Rule{ID: x.ID, Text: x.Text, LegalBasis: x.Basis, LegalBasisURL: x.URL, LegalBasisNote: x.Note, ReviewedOn: on, ToVerify: x.Verify}
+				v.Rules[i] = rules.Rule{ID: x.ID, Text: x.Text, LegalBasis: x.Basis, LegalBasisURL: x.URL, LegalBasisNote: x.Note, ReviewedOn: on, ToVerify: x.Verify, German: x.De}
 			}
 			return v, nil
 		})

@@ -281,18 +281,23 @@ type DrivingRule struct {
 	SourceNote    *string `json:"basisNote" nullable:"true" doc:"The note on the provision, in the asked language (German when no English one is recorded), as the platform's driving rules state it; null when none is recorded."`
 	ReviewedOn    string  `json:"reviewedOn" format:"date" doc:"When the rule was last read against its source."`
 	ToVerify      *string `json:"unconfirmed" nullable:"true" doc:"What of the rule is not confirmed, to check with the source; null when all is."`
+
+	TextTranslation       *MessageTranslation `json:"textTranslation,omitempty" doc:"text in the language asked (lang): done from the curated table of the rules, with its numbers and law references as published, never by a machine; none when the table does not hold this wording yet, so show text. Absent for de and en, for a language the rules are not held in (they are in ru, bg, uk, ro and tr)."`
+	SourceNoteTranslation *MessageTranslation `json:"basisNoteTranslation,omitempty" doc:"basisNote as textTranslation has text; absent without a basisNote too."`
+	ToVerifyTranslation   *MessageTranslation `json:"unconfirmedTranslation,omitempty" doc:"unconfirmed as textTranslation has text; absent without an unconfirmed too."`
 }
 
 // DrivingRulesData is the answer of getDrivingRules.
 type DrivingRulesData struct {
-	Topic      string            `json:"topic"`
-	Title      string            `json:"title"`
-	Rules      []DrivingRule     `json:"rules" doc:"In their curated order."`
-	ReviewedOn string            `json:"reviewedOn" format:"date" doc:"The oldest review of its rules: the topic is as current as its least recently read rule."`
-	Disclaimer Disclaimer        `json:"disclaimer"`
-	Zones      []LowEmissionZone `json:"zones,omitempty" doc:"With topic lez and a position: the published zone rows, inside first, then by distance."`
-	Verdict    *ZoneVerdict      `json:"zoneVerdict,omitempty" doc:"With topic lez and a position: the platform's verdict."`
-	ZoneCity   *ZoneCity         `json:"zoneCity,omitempty" doc:"With topic lez and a city: the curated list's entry for it, or the city uncovered (no entry is not that the city has no zone; the condition note says so). With an ags instead: that Gemeinde's entry, absent when it has none."`
+	Topic            string              `json:"topic"`
+	Title            string              `json:"title"`
+	TitleTranslation *MessageTranslation `json:"titleTranslation,omitempty" doc:"title in the language asked, as a rule's textTranslation has its text."`
+	Rules            []DrivingRule       `json:"rules" doc:"In their curated order."`
+	ReviewedOn       string              `json:"reviewedOn" format:"date" doc:"The oldest review of its rules: the topic is as current as its least recently read rule."`
+	Disclaimer       Disclaimer          `json:"disclaimer"`
+	Zones            []LowEmissionZone   `json:"zones,omitempty" doc:"With topic lez and a position: the published zone rows, inside first, then by distance."`
+	Verdict          *ZoneVerdict        `json:"zoneVerdict,omitempty" doc:"With topic lez and a position: the platform's verdict."`
+	ZoneCity         *ZoneCity           `json:"zoneCity,omitempty" doc:"With topic lez and a city: the curated list's entry for it, or the city uncovered (no entry is not that the city has no zone; the condition note says so). With an ags instead: that Gemeinde's entry, absent when it has none."`
 }
 
 // ZoneCity is the curated zone list's entry for an asked city.
@@ -411,11 +416,12 @@ func registerDrivingRules(api huma.API, s *server, op huma.Operation) {
 		rs := make([]DrivingRule, len(t.Rules))
 		for i, r := range t.Rules {
 			rs[i] = DrivingRule{ID: r.ID, Text: r.Text, LegalBasis: r.LegalBasis, LegalBasisURL: r.LegalBasisURL, SourceNote: r.LegalBasisNote,
-				ReviewedOn: r.ReviewedOn.Format(time.DateOnly), ToVerify: r.ToVerify}
+				ReviewedOn: r.ReviewedOn.Format(time.DateOnly), ToVerify: r.ToVerify,
+				TextTranslation: messageTranslation(r.TextTranslation), SourceNoteTranslation: messageTranslation(r.NoteTranslation), ToVerifyTranslation: messageTranslation(r.VerifyTranslation)}
 		}
 		return &DrivingRulesOutput{CacheControl: noStore, Body: DrivingRulesEnvelope{
 			Data: DrivingRulesData{
-				Topic: t.Code, Title: t.Title, Rules: rs,
+				Topic: t.Code, Title: t.Title, TitleTranslation: messageTranslation(t.TitleTranslation), Rules: rs,
 				ReviewedOn: t.ReviewedOn.Format(time.DateOnly), Disclaimer: rules.Disclaimer, Zones: zones, Verdict: verdict, ZoneCity: city,
 			},
 			Meta:  rulesMeta(s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail), caveat),

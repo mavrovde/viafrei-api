@@ -13,6 +13,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -541,6 +542,41 @@ order by warning_id limit 1`, &p.Lat, &p.Lon, &from)
 		if !eq(w.CellID, cell) || !eq(w.Event, event) || !eq(w.Identifier, ident) ||
 			(published == nil) != (w.Published == nil) || (published != nil && !published.Equal(*w.Published)) {
 			t.Errorf("%s: %v %v %v %v, the view's %v %v %v %v", w.ID, w.CellID, w.Event, w.Identifier, w.Published, cell, event, ident, published)
+		}
+	}
+}
+
+// Every rule the database release holds is told in every language of the
+// curated table: an edited or a new rule without its words there fails here.
+func TestEveryCuratedRuleIsHeldInEveryLanguage(t *testing.T) {
+	req.Covers(t, "FR-RULES-001")
+	st := seeded(t)
+	var codes []string
+	owner(t, `select array_agg(topic_code order by topic_code) from driving_rule_topics where topic_code not like 'syn%'`, &codes)
+	if len(codes) < 9 {
+		t.Fatalf("topics %v", codes)
+	}
+	for _, code := range codes {
+		topic, err := st.Topic(bounded(t), code, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, lang := range rules.TextLanguages {
+			topic.Translate(lang)
+			held := func(what, de string, r *translation.Result) {
+				if de != "" && (r == nil || r.State != translation.Done) {
+					t.Errorf("%s in %s: %q is not held", what, lang, de)
+				}
+			}
+			held(code, topic.German, topic.TitleTranslation)
+			for _, r := range topic.Rules {
+				if r.German.Text == "" || r.German.Text == r.Text {
+					t.Errorf("%s: the German of %q is %q", r.ID, r.Text, r.German.Text)
+				}
+				held(r.ID, r.German.Text, r.TextTranslation)
+				held(r.ID+" note", r.German.Note, r.NoteTranslation)
+				held(r.ID+" doubt", r.German.ToVerify, r.VerifyTranslation)
+			}
 		}
 	}
 }

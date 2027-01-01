@@ -417,7 +417,7 @@
 "api_road_works": {"text":"409a8bb3cd7f2f4b"},
 "api_roads_lasting": {"text":"c32fd29361309505","background":{"meanMs":801,"p95Ms":1098}},
 "api_roads_messages": {"text":"4112618dd270b4d3","background":{"meanMs":561,"p95Ms":678}},
-"api_rule_topic": {"text":"745be090bf10606f","queryId":"-7704077647811568104","meanMs":0.2093,"enough":true,"from":"2026-12-20T08:53:20Z"},
+"api_rule_topic": {"text":"0bb11d3dd968aca4","queryId":"-7704077647811568104","meanMs":0.2093,"enough":true,"from":"2026-12-20T08:53:20Z"},
 "api_schema_facts": {"text":"23280aa2c2f46383","queryId":"4850946400790749740","meanMs":0.1,"from":"2026-12-20T08:53:20Z"},
 "api_service_alerts": {"text":"66242e189d60bd58","queryId":"2016611024013220","meanMs":14.6665,"enough":true,"from":"2026-12-22T21:54:16.131950948Z"},
 "api_sharing_nearest": {"text":"b1b20fac468159df","queryId":"5920310370395334933","meanMs":2.7249,"enough":true,"from":"2026-12-22T21:54:16.131950948Z"},

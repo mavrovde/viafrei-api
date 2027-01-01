@@ -5,6 +5,8 @@ package rules
 import (
 	"errors"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Disclaimer is carried by every rule topic (FR-RULES-001).
@@ -32,7 +34,15 @@ type Rule struct {
 	// ToVerify names what of the statement is not confirmed; nil when all
 	// is.
 	ToVerify *string
+	// German is the rule as it is curated, whatever language was asked.
+	German RuleWords
+	// The rule's texts in the language its reader asks (Topic.Translate); nil
+	// for none.
+	TextTranslation, NoteTranslation, VerifyTranslation *translation.Result
 }
+
+// RuleWords are a rule's own texts in one language, empty for none.
+type RuleWords struct{ Text, Note, ToVerify string }
 
 // Topic is a rule topic with its rules in their order.
 type Topic struct {
@@ -42,4 +52,8 @@ type Topic struct {
 	// current as its least recently read rule, as the platform states it.
 	ReviewedOn time.Time
 	Rules      []Rule
+	// German is the title as it is curated, and TitleTranslation it in the
+	// language its reader asks (Translate); nil for none.
+	German           string
+	TitleTranslation *translation.Result
 }

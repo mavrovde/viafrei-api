@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -213,6 +214,32 @@ func TestDrivingRulesAnswer(t *testing.T) {
 	}
 	if attr, _ := meta(t, body)["attribution"].([]any); len(attr) != 1 {
 		t.Errorf("attribution %v", attr)
+	}
+}
+
+// The curated words of a rule in the language asked stand beside its text; a
+// language they are not held in is asked all the same.
+func TestDrivingRulesInTheLanguageAsked(t *testing.T) {
+	req.Covers(t, "FR-RULES-001")
+	f := everyAnswer()
+	f.topic.Rules = slices.Clone(f.topic.Rules)
+	f.topic.Rules[0].TextTranslation = &translation.Result{State: translation.Done, Lang: "tr", Text: "Kış lastiği."}
+	f.topic.Rules[0].VerifyTranslation = &translation.Result{State: translation.None, Lang: "tr"}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/driving-rules?topic=winter_tyres&lang=tr", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	data, _ := decode(t, w)["data"].(map[string]any)
+	rs, _ := data["rules"].([]any)
+	r0, _ := rs[0].(map[string]any)
+	r1, _ := rs[1].(map[string]any)
+	text, _ := r0["textTranslation"].(map[string]any)
+	doubt, _ := r0["unconfirmedTranslation"].(map[string]any)
+	if text["state"] != "done" || text["text"] != "Kış lastiği." || text["machine"] != false || doubt["state"] != "none" || doubt["text"] != nil {
+		t.Errorf("the first rule %v", r0)
+	}
+	if _, has := r1["textTranslation"]; has || data["titleTranslation"] != nil || r0["basisNoteTranslation"] != nil {
+		t.Errorf("texts that have no translation: %v", data)
 	}
 }
 

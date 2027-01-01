@@ -1,14 +1,17 @@
 package features_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -21,6 +24,11 @@ type poiFake struct {
 	gotKey  int64
 	gotFams []string
 	byKey   map[int64]places.Poi
+	// asked are the names searched; second and secondErr answer the second.
+	asked     []string
+	second    []places.Poi
+	secondErr error
+	byKeyErr  error
 }
 
 func (f *poiFake) Poi(_ context.Context, key int64, families []string) (places.PoiPick, error) {
@@ -29,10 +37,14 @@ func (f *poiFake) Poi(_ context.Context, key int64, families []string) (places.P
 }
 
 func (f *poiFake) PoisByKey(context.Context, []int64, []string) (map[int64]places.Poi, error) {
-	return f.byKey, f.err
+	return f.byKey, cmp.Or(f.err, f.byKeyErr)
 }
 
-func (f *poiFake) Pois(context.Context, places.PoiQuery, []string) ([]places.Poi, error) {
+func (f *poiFake) Pois(_ context.Context, q places.PoiQuery, _ []string) ([]places.Poi, error) {
+	f.asked = append(f.asked, q.Name)
+	if len(f.asked) == 2 {
+		return f.second, f.secondErr
+	}
 	return f.v, f.err
 }
 
@@ -98,6 +110,54 @@ func TestAPoiIsPickedByItsKey(t *testing.T) {
 	} {
 		if _, err := poiService(c.f).Poi(context.Background(), full, 1); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+}
+
+// A text that is a kind finds the places of the kind beside those of the name,
+// and a company is found without the legal form asked; each read's failure is
+// the search's.
+func TestPoisByKindAndCompany(t *testing.T) {
+	req.Covers(t, "FR-PLACE-002")
+	full := key("commercial", []access.Scope{"places"}, "f1")
+	m, far := 300, 120.4
+	own, other := "adesso", "adesso Pizza"
+	at := &geo.Point{Lat: 52, Lon: 9}
+	ask := func(f *poiFake, r *resolveFake, q places.PoiQuery) ([]int64, error) {
+		f.fake = &fake{}
+		f.reg = registerOf("places")
+		r.fake = f.fake
+		q.Limit = 10
+		a, err := features.New(features.Repositories{Register: f, Pois: f, Resolver: r}, features.Settings{Language: "en"}, func() time.Time { return now }).Pois(context.Background(), full, q)
+		var keys []int64
+		for _, p := range a.Pois {
+			keys = append(keys, p.Key)
+		}
+		return keys, err
+	}
+	kind := places.PoiQuery{Name: "Messe", At: at, RadiusM: 5000}
+	named := []places.Poi{{Key: 1, Family: "f1", DistanceM: &m}}
+	hits := []places.PoiHit{{ID: "2", DistanceM: &far}, {ID: "1", DistanceM: &far}, {ID: "9"}}
+	held := map[int64]places.Poi{2: {Key: 2, Family: "f1"}, 1: {Key: 1, Family: "f1"}}
+	if got, err := ask(&poiFake{v: named, byKey: held}, &resolveFake{hits: hits}, kind); err != nil || !slices.Equal(got, []int64{2, 1}) {
+		t.Errorf("a kind: %v %v", got, err)
+	}
+	company := places.PoiQuery{Name: "adesso SE", In: "Ort"}
+	f := &poiFake{second: []places.Poi{{Key: 3, Family: "f1", Name: &own}, {Key: 4, Family: "f1", Name: &other}}}
+	if got, err := ask(f, &resolveFake{}, company); err != nil || !slices.Equal(got, []int64{3}) || !slices.Equal(f.asked, []string{"adesso SE", "adesso"}) {
+		t.Errorf("a company: %v %v, asked %v", got, err, f.asked)
+	}
+	for name, c := range map[string]struct {
+		f *poiFake
+		r *resolveFake
+		q places.PoiQuery
+	}{
+		"the company": {&poiFake{secondErr: errStore}, &resolveFake{}, company},
+		"the kind":    {&poiFake{}, &resolveFake{hitsErr: errStore}, kind},
+		"the places":  {&poiFake{byKeyErr: errStore}, &resolveFake{}, kind},
+	} {
+		if _, err := ask(c.f, c.r, c.q); !errors.Is(err, errStore) {
+			t.Errorf("a failed read of %s: %v", name, err)
 		}
 	}
 }

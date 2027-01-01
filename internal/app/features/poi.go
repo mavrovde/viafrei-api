@@ -34,7 +34,7 @@ type PoiAnswer struct {
 // place of interest pages it: q.Limit matches from q.Offset.
 func (s *Service) Pois(ctx context.Context, key access.Record, q places.PoiQuery) (PoiAnswer, error) {
 	v, meta, err := listedOwn(ctx, s, key, "places", func(permitted []string) (PoiAnswer, []string, error) {
-		all, err := s.repos.Pois.Pois(ctx, q, permitted)
+		all, err := s.poisOf(ctx, q, permitted)
 		if err != nil {
 			return PoiAnswer{}, nil, err
 		}
@@ -50,6 +50,46 @@ func (s *Service) Pois(ctx context.Context, key access.Record, q places.PoiQuery
 	})
 	v.Meta = meta
 	return v, err
+}
+
+// poisOf are the places q asks for: by its text as the store matches it, and
+// beside them those the text means without writing it on them: of the kind it
+// names, and of the company it names with a legal form.
+func (s *Service) poisOf(ctx context.Context, q places.PoiQuery, permitted []string) ([]places.Poi, error) {
+	all, err := s.repos.Pois.Pois(ctx, q, permitted)
+	if err != nil {
+		return nil, err
+	}
+	if bare, ok := places.WithoutLegalForm(q.Name); ok {
+		b := q
+		b.Name = bare
+		found, err := s.repos.Pois.Pois(ctx, b, permitted)
+		if err != nil {
+			return nil, err
+		}
+		all = places.JoinPois(all, places.SameCompany(found, bare))
+	}
+	read, ok := places.PoiKindRead(q)
+	if !ok {
+		return all, nil
+	}
+	hits, err := s.repos.Resolver.ResolveReads(permitted).PoiRows(ctx, read)
+	if err != nil {
+		return nil, err
+	}
+	keys, distanceM := places.HitKeys(hits)
+	held, err := s.repos.Pois.PoisByKey(ctx, keys, permitted)
+	if err != nil {
+		return nil, err
+	}
+	var of []places.Poi
+	for _, k := range keys {
+		if p, ok := held[k]; ok {
+			p.DistanceM = distanceM[k]
+			of = append(of, p)
+		}
+	}
+	return places.JoinPois(all, of), nil
 }
 
 // PoiPickAnswer is one place of interest picked by its key.

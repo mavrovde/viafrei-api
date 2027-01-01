@@ -20,6 +20,7 @@ type resolveFake struct {
 	gotFams []string
 	kreise  map[string]string
 	hits    []places.PoiHit
+	hitsErr error
 	pois    *poiFake
 }
 
@@ -62,7 +63,7 @@ func (f *resolveFake) LCLNear(_ context.Context, lons, _ []float64) ([][]places.
 }
 
 func (f *resolveFake) PoiRows(context.Context, places.PoiRead) ([]places.PoiHit, error) {
-	return f.hits, nil
+	return f.hits, f.hitsErr
 }
 
 func (f *resolveFake) PlaceWords(context.Context, []string) ([]string, bool, error) {

@@ -306,14 +306,41 @@ order by n.ord, o.name
 limit 1`, "text[]", "text[]")
 
 func (r resolveReads) JunctionOfNames(ctx context.Context, folds []string) (string, error) {
+	return r.firstName(ctx, placeJunctionOfNames, folds)
+}
+
+// firstName is the one name a read of folded names answers; "" for none.
+func (r resolveReads) firstName(ctx context.Context, read stmt, folds []string) (string, error) {
 	return ReadValue(ctx, r.s, func(ctx context.Context, tx pgx.Tx) (string, error) {
-		rows, _ := run(ctx, tx, placeJunctionOfNames, folds, r.families)
+		rows, _ := run(ctx, tx, read, folds, r.families)
 		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil || len(names) == 0 {
 			return "", err
 		}
 		return names[0], nil
 	})
+}
+
+// placeStopOfNames is the published name of an open stop or station of the
+// families $2 whose folded name is one of $1, the first of them that one bears,
+// each looked up by itself as in placeJunctionOfNames.
+//
+//nolint:misspell // materialized is the SQL keyword
+var placeStopOfNames = named("api_place_stop_of_names", `
+with asked as materialized (select n.name, n.ord from unnest($1::text[]) with ordinality n(name, ord))
+select g.name
+from asked n
+cross join lateral (
+  select p.name, p.kind, p.source_id
+  from gazetteer_places p
+  where p.name_norm = n.name and p.closed_at is null and p.geom is not null
+  offset 0) g
+where g.kind in ('stop', 'station') and g.source_id = any((select $2::text[])::text[])
+order by n.ord, g.name
+limit 1`, "text[]", "text[]")
+
+func (r resolveReads) StopOfNames(ctx context.Context, folds []string) (string, error) {
+	return r.firstName(ctx, placeStopOfNames, folds)
 }
 
 func (r resolveReads) LCLNear(ctx context.Context, lons, lats []float64) ([][]places.LCLPoint, error) {

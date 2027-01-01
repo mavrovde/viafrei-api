@@ -3,10 +3,12 @@
 package store_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -121,4 +123,38 @@ func TestAJunctionIsFoundByEitherFormOfItsName(t *testing.T) {
 			t.Errorf("%s: %+v", q, r)
 		}
 	}
+}
+
+// A stop is found with its town behind its name, as a register of the families
+// asked holds it; a closed one and another kind of place are none.
+func TestAStopIsFoundWithItsTownBehind(t *testing.T) {
+	req.Covers(t, "FR-PLACE-002")
+	row := func(id, kind, name, norm, closed, lat string) string {
+		return `insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom, closed_at)
+		 values ('` + kind + `', '` + name + `', '` + norm + `', 'delfi_zhv', '` + id + `', '09999000', st_setsrid(st_makepoint(11.04, ` + lat + `), 4326)::geography, ` + closed + `)`
+	}
+	st, pdb := private(t, row("t1", "stop", "Alsdorf Fischmarkt", "alsdorf fischmarkt", "null", "49.1"),
+		row("t2", "stop", "Alsdorf Kornmarkt", "alsdorf kornmarkt", "now()", "49.2"),
+		row("t3", "island", "Alsdorf Holzmarkt", "alsdorf holzmarkt", "null", "49.3"))
+	resolve := func(q string, fams ...string) places.Resolution {
+		t.Helper()
+		r, err := places.Resolve(bounded(t), st.ResolveReads(fams), q, "de")
+		if err != nil {
+			t.Fatal(q, err)
+		}
+		return r
+	}
+	if r := resolve("Fischmarkt Alsdorf", "delfi_zhv"); r.Kind != places.ResolvedPoint || r.Lat != 49.1 || r.PlaceKind != "stop" {
+		t.Errorf("turned round: %+v", r)
+	}
+	for q, fam := range map[string]string{"Fischmarkt Alsdorf": "bkg_gvisys", "Kornmarkt Alsdorf": "delfi_zhv", "Holzmarkt Alsdorf": "delfi_zhv"} {
+		if r := resolve(q, fam); r.PlaceKind == "stop" {
+			t.Errorf("%s of %s: %+v", q, fam, r)
+		}
+	}
+	fst, f := faultyOn(t, pdb.ReaderURL)
+	failEach(t, fst, f, "StopOfNames", func(ctx context.Context, s *store.Store) error {
+		_, err := s.ResolveReads([]string{"delfi_zhv"}).StopOfNames(ctx, []string{"alsdorf fischmarkt"})
+		return err
+	})
 }

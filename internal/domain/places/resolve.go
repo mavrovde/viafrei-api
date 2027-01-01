@@ -263,6 +263,11 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 			}
 		}
 	}
+	if in.res == nil || in.res.similar {
+		if r, err := rv.resolveTurned(query); err != nil || r != nil {
+			return deref(r), err
+		}
+	}
 	if in.res != nil {
 		return *in.res, nil
 	}

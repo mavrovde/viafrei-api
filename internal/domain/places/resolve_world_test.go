@@ -116,6 +116,9 @@ func (r *replay) JunctionsNamed(_ context.Context, core string, floor float64, l
 // junction under the one form of its name alone.
 func (r *replay) JunctionOfNames(context.Context, []string) (string, error) { return "", nil }
 
+// StopOfNames is another: it knew a stop in the one order of its words.
+func (r *replay) StopOfNames(context.Context, []string) (string, error) { return "", nil }
+
 func (r *replay) LCLNear(_ context.Context, lons, lats []float64) (v [][]LCLPoint, err error) {
 	if err = r.get("LCLNear", []any{lons, lats}, &v); err == nil && v == nil {
 		v = make([][]LCLPoint, len(lons))

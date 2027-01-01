@@ -249,6 +249,9 @@ type ResolveReads interface {
 	// JunctionOfNames is the name, as published, of the OpenStreetMap
 	// junction that bears one of the folded names; "" for none.
 	JunctionOfNames(ctx context.Context, folds []string) (string, error)
+	// StopOfNames is the name, as published, of the stop or station that
+	// bears one of the folded names, the first of them one bears; "" for none.
+	StopOfNames(ctx context.Context, folds []string) (string, error)
 	// LCLNear are the LCL motorway points near each point, nearest first.
 	LCLNear(ctx context.Context, lons, lats []float64) ([][]LCLPoint, error)
 	// PoiRows runs one POI statement.

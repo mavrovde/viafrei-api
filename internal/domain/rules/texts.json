@@ -17,11 +17,11 @@
  },
  {
   "de": "Ab 1,1 ‰ gilt absolute Fahruntüchtigkeit — das ist eine Straftat. Schon ab 0,3 ‰ wird es strafbar, wenn Ausfallerscheinungen oder ein Unfall dazukommen.",
-  "ru": "С 1,1 ‰ водитель считается абсолютно неспособным управлять автомобилем — это уголовное преступление. Уже с 0,3 ‰ наступает уголовная ответственность, если к этому добавляются признаки опьянения в вождении или авария.",
-  "bg": "От 1,1 ‰ важи абсолютна негодност за шофиране — това е престъпление. Още от 0,3 ‰ деянието е наказуемо, ако има и признаци на загуба на контрол или катастрофа.",
-  "uk": "Від 1,1 ‰ водій вважається абсолютно нездатним керувати — це кримінальний злочин. Уже від 0,3 ‰ настає кримінальна відповідальність, якщо додаються ознаки втрати контролю або аварія.",
-  "ro": "De la 1,1 ‰ se consideră incapacitate absolută de a conduce — este infracțiune. Chiar de la 0,3 ‰ fapta devine penală dacă se adaugă semne de pierdere a controlului sau un accident.",
-  "tr": "1,1 ‰ ve üzerinde mutlak sürüş yetersizliği kabul edilir — bu bir suçtur. Sürüş hataları veya bir kaza da eklenirse 0,3 ‰'den itibaren bile suç oluşur."
+  "ru": "С 1,1 ‰ водитель считается абсолютно неспособным управлять автомобилем — это уголовное преступление. Уже с 0,3 ‰ наступает уголовная ответственность, если к этому добавляются признаки ухудшения способности управлять автомобилем или авария.",
+  "bg": "От 1,1 ‰ важи абсолютна негодност за шофиране — това е престъпление. Още от 0,3 ‰ деянието е престъпление, ако има и признаци на намалена способност за шофиране или катастрофа.",
+  "uk": "Від 1,1 ‰ водій вважається абсолютно нездатним керувати — це кримінальний злочин. Уже від 0,3 ‰ настає кримінальна відповідальність, якщо додаються ознаки погіршення здатності керувати або аварія.",
+  "ro": "De la 1,1 ‰ se consideră incapacitate absolută de a conduce — este infracțiune. Chiar de la 0,3 ‰ fapta devine penală dacă se adaugă semne de afectare a capacității de a conduce sau un accident.",
+  "tr": "1,1 ‰ ve üzerinde mutlak sürüş yetersizliği kabul edilir — bu bir suçtur. Sürüş yeteneğinin bozulduğunu gösteren belirtiler veya bir kaza da eklenirse 0,3 ‰'den itibaren bile suç oluşur."
  },
  {
   "de": "Der erste Verstoß über 0,5 ‰ kostet mehrere hundert Euro, einen Monat Fahrverbot und Punkte.",
@@ -43,7 +43,7 @@
   "de": "Für Cannabis gilt ein eigener Grenzwert im Blutserum (3,5 ng/ml THC), für andere Drogen der Nachweis selbst; für Fahranfänger und unter 21-Jährige gilt am Steuer ein absolutes Cannabisverbot.",
   "ru": "Для каннабиса действует собственный предел в сыворотке крови (3,5 нг/мл ТГК), для других наркотиков — сам факт обнаружения; для начинающих водителей и лиц младше 21 года за рулём действует абсолютный запрет каннабиса.",
   "bg": "За канабис важи отделна граница в кръвния серум (3,5 ng/ml THC), за други наркотици — самото им установяване; за начинаещи шофьори и лица под 21 години зад волана важи абсолютна забрана за канабис.",
-  "uk": "Для канабісу діє окрема межа в сироватці крові (3,5 нг/мл ТГК), для інших наркотиків — сам факт виявлення; для водіїв-початківців і осіб молодших за 21 рік за кермом діє абсолютна заборона канабісу.",
+  "uk": "Для канабісу діє окрема межа в сироватці крові (3,5 нг/мл ТГК), для інших наркотиків — сам факт виявлення; для водіїв-початківців і осіб, молодших за 21 рік, за кермом діє абсолютна заборона канабісу.",
   "ro": "Pentru canabis se aplică o limită proprie în serul sanguin (3,5 ng/ml THC), pentru alte droguri simpla depistare; pentru șoferii începători și pentru cei sub 21 de ani canabisul este interzis complet la volan.",
   "tr": "Esrar için kan serumunda ayrı bir sınır (3,5 ng/ml THC) geçerlidir, diğer uyuşturucularda ise tespit edilmesi yeterlidir; yeni sürücüler ve 21 yaş altı için direksiyonda esrar tamamen yasaktır."
  },
@@ -76,7 +76,7 @@
   "ru": "Спасательный коридор (Rettungsgasse): как только движение на автомагистралях и загородных дорогах с не менее чем двумя полосами в каждом направлении замедляется, между крайней левой и соседней с ней полосой нужно освободить проезд — сразу, а не когда появятся мигалки.",
   "bg": "Спасителен коридор (Rettungsgasse): щом движението по магистрали и извънградски пътища с поне две ленти в посока се забави, между най-лявата и съседната ѝ лента трябва да се освободи коридор — веднага, а не едва когато се появят сините светлини.",
   "uk": "Рятувальний коридор (Rettungsgasse): щойно рух на автомагістралях і позаміських дорогах із щонайменше двома смугами в кожному напрямку сповільнюється, між крайньою лівою та сусідньою смугою треба звільнити проїзд — одразу, а не коли з'являться проблискові маячки.",
-  "ro": "Culoarul de salvare (Rettungsgasse): de îndată ce traficul se blochează pe autostrăzi și pe drumurile din afara localităților cu cel puțin două benzi pe sens, între banda din extrema stângă și cea de lângă ea trebuie lăsat liber un culoar — imediat, nu abia când apar girofarurile.",
+  "ro": "Culoarul de salvare (Rettungsgasse): de îndată ce traficul începe să stagneze pe autostrăzi și pe drumurile din afara localităților cu cel puțin două benzi pe sens, între banda din extrema stângă și cea de lângă ea trebuie lăsat liber un culoar — imediat, nu abia când apar girofarurile.",
   "tr": "Acil yardım koridoru (Rettungsgasse): otoyollarda ve yön başına en az iki şeritli şehir dışı yollarda trafik sıkışır sıkışmaz en soldaki şerit ile yanındaki şerit arasında bir koridor açık tutulmalıdır — tepe lambaları göründüğünde değil, hemen."
  },
  {
@@ -137,10 +137,10 @@
  },
  {
   "de": "Nach einem Unfall: Unfallstelle sichern, Erste Hilfe leisten — unterlassene Hilfeleistung ist strafbar —, bei Verletzten oder Streit die Polizei rufen, Personalien und Versicherung austauschen.",
-  "ru": "После аварии: обезопасить место происшествия, оказать первую помощь — неоказание помощи наказуемо —, при пострадавших или споре вызвать полицию, обменяться личными данными и данными страховки.",
-  "bg": "След катастрофа: обезопасете мястото, окажете първа помощ — неоказването на помощ е наказуемо —, при ранени или спор извикайте полиция, обменете лични данни и данни за застраховката.",
-  "uk": "Після аварії: убезпечити місце пригоди, надати першу допомогу — ненадання допомоги карається —, за наявності постраждалих або суперечки викликати поліцію, обмінятися особистими даними та даними страхування.",
-  "ro": "După un accident: asigurați locul, acordați primul ajutor — neacordarea ajutorului se pedepsește —, chemați poliția dacă sunt răniți sau neînțelegeri, faceți schimb de date personale și de asigurare.",
+  "ru": "После аварии: обезопасить место происшествия, оказать первую помощь — неоказание помощи уголовно наказуемо —, при пострадавших или споре вызвать полицию, обменяться личными данными и данными страховки.",
+  "bg": "След катастрофа: обезопасете мястото, окажете първа помощ — неоказването на помощ е престъпление —, при ранени или спор извикайте полиция, обменете лични данни и данни за застраховката.",
+  "uk": "Після аварії: убезпечити місце пригоди, надати першу допомогу — ненадання допомоги є кримінально караним —, за наявності постраждалих або суперечки викликати поліцію, обмінятися особистими даними та даними страхування.",
+  "ro": "După un accident: asigurați locul, acordați primul ajutor — neacordarea ajutorului constituie infracțiune —, chemați poliția dacă sunt răniți sau neînțelegeri, faceți schimb de date personale și de asigurare.",
   "tr": "Kazadan sonra: kaza yerini güvene alın, ilk yardım yapın — yardım etmemek suçtur —, yaralı veya anlaşmazlık varsa polisi çağırın, kimlik ve sigorta bilgilerini paylaşın."
  },
  {
@@ -290,9 +290,9 @@
  {
   "de": "Die Vorteile — kostenloses oder ermäßigtes Parken, Busspur, Ausnahmen von Zufahrtsverboten — gewährt jede Kommune einzeln. Es gibt kein bundesweites Recht auf kostenloses Parken: Es gilt nur dort, wo ein Zusatzzeichen „Elektrofahrzeuge frei“ steht.",
   "ru": "Преимущества — бесплатная или льготная парковка, автобусная полоса, исключения из запретов на въезд — каждая коммуна предоставляет отдельно. Общегерманского права на бесплатную парковку нет: она действует только там, где стоит дополнительная табличка «Elektrofahrzeuge frei».",
-  "bg": "Предимствата — безплатно или намалено паркиране, бус лента, изключения от забрани за влизане — се дават от всяка община поотделно. Няма право на безплатно паркиране за цялата страна: то важи само там, където има допълнителна табела „Elektrofahrzeuge frei“.",
+  "bg": "Предимствата — безплатно паркиране или паркиране с намаление, бус лента, изключения от забрани за влизане — се дават от всяка община поотделно. Няма право на безплатно паркиране за цялата страна: то важи само там, където има допълнителна табела „Elektrofahrzeuge frei“.",
   "uk": "Переваги — безкоштовне або пільгове паркування, автобусна смуга, винятки із заборон на в'їзд — надає кожна громада окремо. Загальнонімецького права на безкоштовне паркування немає: воно діє лише там, де стоїть додаткова табличка «Elektrofahrzeuge frei».",
-  "ro": "Avantajele — parcare gratuită sau redusă, banda de autobuz, excepții de la interdicțiile de acces — le acordă fiecare comună în parte. Nu există un drept național la parcare gratuită: se aplică numai acolo unde există un panou adițional „Elektrofahrzeuge frei”.",
+  "ro": "Avantajele — parcare gratuită sau cu tarif redus, banda de autobuz, excepții de la interdicțiile de acces — le acordă fiecare localitate în parte. Nu există un drept național la parcare gratuită: se aplică numai acolo unde există un panou adițional „Elektrofahrzeuge frei”.",
   "tr": "Avantajları — ücretsiz veya indirimli park, otobüs şeridi, giriş yasaklarından muafiyet — her belediye kendisi tanır. Ülke genelinde ücretsiz park hakkı yoktur: yalnızca “Elektrofahrzeuge frei” ek levhasının bulunduğu yerde geçerlidir."
  },
  {
@@ -308,7 +308,7 @@
   "ru": "Электромобилю для экологической зоны тоже нужна зелёная наклейка на стекле — отсутствие выбросов не освобождает от наклейки.",
   "bg": "И електромобилът се нуждае от зеления стикер на стъклото за екологичната зона — без емисии не значи без стикер.",
   "uk": "Електромобілю для екологічної зони теж потрібна зелена наліпка на склі — без викидів не означає без наліпки.",
-  "ro": "Și o mașină electrică are nevoie de vigneta verde pe parbriz pentru zona cu emisii reduse — fără emisii nu înseamnă fără vignetă.",
+  "ro": "Și o mașină electrică are nevoie de autocolantul verde pe parbriz pentru zona cu emisii reduse — fără emisii nu înseamnă fără autocolant.",
   "tr": "Elektrikli otomobilin de düşük emisyon bölgesi için camında yeşil etiket bulunmalıdır — emisyonsuz olmak etiketten muaf olmak demek değildir."
  },
  {
@@ -378,25 +378,25 @@
  {
   "de": "Bei Panne oder Unfall gilt dasselbe wie sonst: 112, Warnweste, Warndreieck. Der Rettungsdienst sollte wissen, dass es ein Elektroauto ist; orangefarbene Hochvoltleitungen nicht berühren. Mit leerer Batterie auf der Autobahn liegen zu bleiben gilt als vermeidbar.",
   "ru": "При поломке или аварии действует то же, что и всегда: 112, светоотражающий жилет, знак аварийной остановки. Спасателям следует знать, что это электромобиль; оранжевых высоковольтных проводов не касаться. Остановка на автомагистрали с разряженной батареей считается предотвратимой.",
-  "bg": "При повреда или катастрофа важи същото като иначе: 112, светлоотразителна жилетка, предупредителен триъгълник. Спасителите трябва да знаят, че е електромобил; не докосвайте оранжевите кабели за високо напрежение. Спирането на магистралата с изтощена батерия се смята за предотвратимо.",
+  "bg": "При повреда или катастрофа важи същото като винаги: 112, светлоотразителна жилетка, предупредителен триъгълник. Спасителите трябва да знаят, че е електромобил; не докосвайте оранжевите кабели за високо напрежение. Спирането на магистралата с изтощена батерия се смята за предотвратимо.",
   "uk": "У разі поломки чи аварії діє те саме, що й завжди: 112, світловідбивний жилет, знак аварійної зупинки. Рятувальники мають знати, що це електромобіль; помаранчевих високовольтних кабелів не торкатися. Зупинка на автомагістралі з розрядженою батареєю вважається такою, якої можна уникнути.",
   "ro": "La pană sau accident se aplică aceleași reguli ca de obicei: 112, vestă reflectorizantă, triunghi reflectorizant. Salvatorii trebuie să știe că este o mașină electrică; nu atingeți cablurile portocalii de înaltă tensiune. A rămâne pe autostradă cu bateria descărcată este considerat evitabil.",
   "tr": "Arıza veya kazada her zamanki kurallar geçerlidir: 112, reflektörlü yelek, reflektör üçgen. Kurtarma ekibi bunun elektrikli araç olduğunu bilmelidir; turuncu yüksek gerilim kablolarına dokunmayın. Otoyolda bitmiş bataryayla kalmak önlenebilir sayılır."
  },
  {
   "de": "Viele deutsche Städte haben eine Umweltzone: hineinfahren darf nur, wer eine gültige Feinstaubplakette sichtbar an der Windschutzscheibe hat — ausländische Fahrzeuge eingeschlossen.",
-  "ru": "Во многих немецких городах есть экологическая зона: въезжать можно только с действующей наклейкой Feinstaubplakette, видимо закреплённой на лобовом стекле, — это относится и к иностранным автомобилям.",
-  "bg": "Много германски градове имат екологична зона: в нея може да влиза само кола с валиден стикер Feinstaubplakette, видимо поставен на предното стъкло — включително чуждестранните автомобили.",
-  "uk": "Багато німецьких міст мають екологічну зону: в'їжджати можна лише з чинною наліпкою Feinstaubplakette, видимо закріпленою на лобовому склі, — це стосується й іноземних автомобілів.",
-  "ro": "Multe orașe germane au o zonă cu emisii reduse: are voie să intre numai cine are o vignetă Feinstaubplakette valabilă, vizibilă pe parbriz — inclusiv vehiculele străine.",
-  "tr": "Birçok Alman şehrinde düşük emisyon bölgesi vardır: yalnızca ön camında geçerli bir Feinstaubplakette etiketi görünür şekilde bulunan araçlar girebilir — yabancı araçlar dahil."
+  "ru": "Во многих немецких городах есть экологическая зона (Umweltzone): въезжать можно только с действующей наклейкой Feinstaubplakette, закреплённой на видном месте лобового стекла, — это относится и к иностранным автомобилям.",
+  "bg": "Много германски градове имат екологична зона (Umweltzone): в нея може да влиза само кола с валиден стикер Feinstaubplakette, поставен на видно място на предното стъкло — включително чуждестранните автомобили.",
+  "uk": "Багато німецьких міст мають екологічну зону (Umweltzone): в'їжджати можна лише з чинною наліпкою Feinstaubplakette, закріпленою на видному місці лобового скла, — це стосується й іноземних автомобілів.",
+  "ro": "Multe orașe germane au o zonă cu emisii reduse (Umweltzone): are voie să intre numai cine are un autocolant Feinstaubplakette valabil, vizibil pe parbriz — inclusiv vehiculele străine.",
+  "tr": "Birçok Alman şehrinde düşük emisyon bölgesi (Umweltzone) vardır: yalnızca ön camında geçerli bir Feinstaubplakette etiketi görünür şekilde bulunan araçlar girebilir — yabancı araçlar dahil."
  },
  {
   "de": "Praktisch alle ausgeschilderten Umweltzonen verlangen heute die grüne Plakette (Schadstoffgruppe 4). Das Zusatzzeichen unter dem Schild sagt verbindlich, welche Plakette gilt.",
-  "ru": "Практически все обозначенные экологические зоны сегодня требуют зелёную наклейку (группа вредных выбросов 4). Дополнительная табличка под знаком обязательна и указывает, какая наклейка действует.",
-  "bg": "Практически всички обозначени екологични зони днес изискват зеления стикер (група на вредните емисии 4). Допълнителната табела под знака задължително посочва кой стикер важи.",
-  "uk": "Практично всі позначені екологічні зони сьогодні вимагають зелену наліпку (група шкідливих викидів 4). Додаткова табличка під знаком обов'язково визначає, яка наліпка діє.",
-  "ro": "Practic toate zonele cu emisii reduse semnalizate cer astăzi vigneta verde (grupa de poluanți 4). Panoul adițional de sub indicator spune în mod obligatoriu ce vignetă este valabilă.",
+  "ru": "Практически все обозначенные экологические зоны сегодня требуют зелёную наклейку (группа вредных выбросов 4). Решающее значение имеет дополнительная табличка под знаком: она указывает, какая наклейка действует.",
+  "bg": "Практически всички обозначени екологични зони днес изискват зеления стикер (група на вредните емисии 4). Решаваща е допълнителната табела под знака: тя посочва кой стикер важи.",
+  "uk": "Практично всі позначені екологічні зони сьогодні вимагають зелену наліпку (група шкідливих викидів 4). Вирішальною є додаткова табличка під знаком: вона вказує, яка наліпка діє.",
+  "ro": "Practic toate zonele cu emisii reduse semnalizate cer astăzi autocolantul verde (grupa de poluanți 4). Hotărâtor este panoul adițional de sub indicator: el arată ce autocolant este valabil.",
   "tr": "İşaretlenmiş düşük emisyon bölgelerinin neredeyse tamamı bugün yeşil etiketi (kirletici grubu 4) ister. Hangi etiketin geçerli olduğunu levhanın altındaki ek levha bağlayıcı olarak belirtir."
  },
  {
@@ -404,16 +404,16 @@
   "ru": "есть ли ещё где-либо отдельная зона, допускающая жёлтые или красные наклейки, — при сомнении действует дополнительная табличка",
   "bg": "дали някъде още има отделна зона, която допуска жълти или червени стикери — при съмнение важи допълнителната табела",
   "uk": "чи є ще десь окрема зона, що допускає жовті або червоні наліпки, — у разі сумніву діє додаткова табличка",
-  "ro": "dacă mai există undeva o zonă care admite vignete galbene sau roșii — în caz de dubiu contează panoul adițional",
+  "ro": "dacă mai există undeva o zonă care admite autocolante galbene sau roșii — în caz de dubiu contează panoul adițional",
   "tr": "hâlâ sarı veya kırmızı etiketlere izin veren bir bölgenin olup olmadığı — şüphe halinde ek levha geçerlidir"
  },
  {
   "de": "Die Plakette gibt es bei Kfz-Zulassungsstellen, technischen Prüfstellen und Überwachungsorganisationen (TÜV, DEKRA, GTÜ, KÜS) und anerkannten Werkstätten. Mitbringen: die Zulassungsbescheinigung Teil I bzw. den ausländischen Fahrzeugschein. Sie gilt unbefristet und klebt fahrzeuggebunden.",
   "ru": "Наклейку выдают органы регистрации автомобилей, технические испытательные центры и контрольные организации (TÜV, DEKRA, GTÜ, KÜS), а также признанные мастерские. Взять с собой: свидетельство о регистрации часть I (Zulassungsbescheinigung Teil I) или иностранный документ на автомобиль. Она действует бессрочно и привязана к автомобилю.",
-  "bg": "Стикерът се издава от службите за регистрация на автомобили, техническите изпитвателни центрове и контролните организации (TÜV, DEKRA, GTÜ, KÜS) и от признати сервизи. Носете: свидетелството за регистрация част I (Zulassungsbescheinigung Teil I) или чуждестранния талон на автомобила. Той важи безсрочно и е обвързан с автомобила.",
+  "bg": "Стикерът се издава от службите за регистрация на автомобили, техническите изпитвателни центрове и контролните организации (TÜV, DEKRA, GTÜ, KÜS) и от признати сервизи. Носете: свидетелството за регистрация част I (Zulassungsbescheinigung Teil I) или чуждестранния талон на автомобила. Стикерът важи безсрочно и е обвързан с автомобила.",
   "uk": "Наліпку видають органи реєстрації автомобілів, технічні випробувальні центри та контрольні організації (TÜV, DEKRA, GTÜ, KÜS), а також визнані майстерні. Взяти із собою: свідоцтво про реєстрацію частина I (Zulassungsbescheinigung Teil I) або іноземний документ на автомобіль. Вона діє безстроково й прив'язана до автомобіля.",
-  "ro": "Vigneta se obține de la birourile de înmatriculare, centrele tehnice de verificare și organizațiile de control (TÜV, DEKRA, GTÜ, KÜS) și de la atelierele autorizate. De adus: certificatul de înmatriculare partea I (Zulassungsbescheinigung Teil I), respectiv actul străin al vehiculului. Este valabilă nelimitat și este legată de vehicul.",
-  "tr": "Etiket; araç tescil daireleri, teknik muayene merkezleri ve denetim kuruluşları (TÜV, DEKRA, GTÜ, KÜS) ile yetkili servislerden alınır. Yanınızda getirin: araç ruhsatı I. bölüm (Zulassungsbescheinigung Teil I) veya yabancı araç ruhsatı. Süresiz geçerlidir ve araca bağlıdır."
+  "ro": "Autocolantul se obține de la birourile de înmatriculare, centrele tehnice de verificare și organizațiile de control (TÜV, DEKRA, GTÜ, KÜS) și de la atelierele autorizate. De adus: certificatul de înmatriculare partea I (Zulassungsbescheinigung Teil I), respectiv actul străin al vehiculului. Autocolantul este valabil nelimitat și este legat de vehicul.",
+  "tr": "Etiket; araç tescil daireleri, teknik muayene merkezleri ve denetim kuruluşları (TÜV, DEKRA, GTÜ, KÜS) ile yetkili servislerden alınır. Yanınızda getirin: araç ruhsatı I. bölüm (Zulassungsbescheinigung Teil I) veya yabancı araç ruhsatı. Etiket süresiz geçerlidir ve araca bağlıdır."
  },
  {
   "de": "Die Gebühr liegt an der Ausgabestelle üblicherweise im niedrigen einstelligen Euro-Bereich; Online-Händler verlangen deutlich mehr.",
@@ -436,7 +436,7 @@
   "ru": "Въезд в экологическую зону без действующей наклейки карается штрафом порядка 100 €.",
   "bg": "Влизането в екологичната зона без валиден стикер се наказва с глоба от порядъка на 100 €.",
   "uk": "В'їзд в екологічну зону без чинної наліпки карається штрафом порядку 100 €.",
-  "ro": "Intrarea în zona cu emisii reduse fără vignetă valabilă costă o amendă de ordinul a 100 €.",
+  "ro": "Intrarea în zona cu emisii reduse fără autocolant valabil costă o amendă de ordinul a 100 €.",
   "tr": "Geçerli etiket olmadan düşük emisyon bölgesine girmenin cezası yaklaşık 100 € düzeyindedir."
  },
  {
@@ -444,7 +444,7 @@
   "ru": "Французская виньетка Crit'Air или другая иностранная экологическая наклейка в Германии не действует — засчитывается только немецкая Feinstaubplakette.",
   "bg": "Френската винетка Crit'Air или друг чуждестранен екологичен стикер не важи в Германия — признава се само германският Feinstaubplakette.",
   "uk": "Французька віньєтка Crit'Air чи інша іноземна екологічна наліпка в Німеччині не діє — зараховується лише німецька Feinstaubplakette.",
-  "ro": "O vignetă franceză Crit'Air sau altă vignetă ecologică străină nu este valabilă în Germania — contează numai Feinstaubplakette germană.",
+  "ro": "O vignetă franceză Crit'Air sau alt autocolant ecologic străin nu este valabil în Germania — contează numai Feinstaubplakette germană.",
   "tr": "Fransız Crit'Air etiketi veya başka bir yabancı çevre etiketi Almanya'da geçerli değildir — yalnızca Alman Feinstaubplakette geçerlidir."
  },
  {
@@ -452,7 +452,7 @@
   "ru": "Зона начинается у знака 270.1 и заканчивается у знака 270.2; дополнительная табличка под ним показывает допущенные наклейки.",
   "bg": "Зоната започва при знак 270.1 и свършва при знак 270.2; допълнителната табела под него показва допустимите стикери.",
   "uk": "Зона починається біля знака 270.1 і закінчується біля знака 270.2; додаткова табличка під ним показує дозволені наліпки.",
-  "ro": "Zona începe la indicatorul 270.1 și se termină la indicatorul 270.2; panoul adițional de dedesubt arată vignetele admise.",
+  "ro": "Zona începe la indicatorul 270.1 și se termină la indicatorul 270.2; panoul adițional de dedesubt arată autocolantele admise.",
   "tr": "Bölge 270.1 işaretinde başlar ve 270.2 işaretinde biter; altındaki ek levha izin verilen etiketleri gösterir."
  },
  {
@@ -460,7 +460,7 @@
   "ru": "В отдельных городах дополнительно действовали запреты на проезд дизельных автомобилей, которые не зависят от наклейки и неоднократно менялись, — перед поездкой проверьте на сайте города.",
   "bg": "Отделни градове имаха допълнително забрани за преминаване на дизелови автомобили, които важат независимо от стикера и са променяни неколкократно — проверете преди пътуване на страницата на града.",
   "uk": "В окремих містах додатково діяли заборони на проїзд дизельних автомобілів, які не залежать від наліпки й неодноразово змінювалися, — перед поїздкою перевірте на сайті міста.",
-  "ro": "Unele orașe au avut în plus interdicții de circulație pentru diesel, care se aplică indiferent de vignetă și s-au schimbat de mai multe ori — verificați înainte de drum pe pagina orașului.",
+  "ro": "Unele orașe au avut în plus interdicții de circulație pentru diesel, care se aplică indiferent de autocolant și s-au schimbat de mai multe ori — verificați înainte de drum pe pagina orașului.",
   "tr": "Bazı şehirlerde ayrıca etiketten bağımsız olarak geçerli olan ve birkaç kez değişen dizel geçiş yasakları vardı — yola çıkmadan önce şehrin sayfasından kontrol edin."
  },
  {
@@ -514,7 +514,7 @@
  {
   "de": "Blitzerwarner — Gerät oder App — dürfen während der Fahrt nicht betriebsbereit mitgeführt oder benutzt werden. Feste und mobile Kontrollen sind häufig.",
   "ru": "Предупреждающие о радарах устройства и приложения нельзя во время поездки ни держать готовыми к работе, ни использовать. Стационарный и мобильный контроль встречается часто.",
-  "bg": "Предупреждаващи за радари уреди или приложения не бива по време на движение да се возят готови за работа или да се използват. Стационарните и мобилните проверки са чести.",
+  "bg": "Забранено е по време на движение предупреждаващи за радари уреди или приложения да се возят готови за работа или да се използват. Стационарните и мобилните проверки са чести.",
   "uk": "Пристрої та застосунки, що попереджають про радари, під час поїздки не можна ні тримати готовими до роботи, ні використовувати. Стаціонарний і мобільний контроль трапляється часто.",
   "ro": "Avertizoarele de radar — aparat sau aplicație — nu pot fi ținute în stare de funcționare și nici folosite în timpul mersului. Controalele fixe și mobile sunt frecvente.",
   "tr": "Radar uyarıcıları — cihaz veya uygulama — sürüş sırasında çalışır durumda bulundurulamaz ve kullanılamaz. Sabit ve mobil denetimler sıktır."
@@ -537,9 +537,9 @@
  },
  {
   "de": "Für Pkw gibt es in Deutschland keine Maut und keine Vignette. Die geplante Pkw-Maut hat der Europäische Gerichtshof 2019 für unionsrechtswidrig erklärt; eingeführt wurde sie nie.",
-  "ru": "Для легковых автомобилей в Германии нет ни дорожного сбора, ни виньетки. Планировавшийся сбор для легковых автомобилей Европейский суд в 2019 году признал противоречащим праву ЕС; он так и не был введён.",
+  "ru": "Для легковых автомобилей в Германии нет ни дорожного сбора, ни виньетки. Планировавшийся сбор для легковых автомобилей Суд Европейского союза в 2019 году признал противоречащим праву ЕС; он так и не был введён.",
   "bg": "За леки автомобили в Германия няма пътна такса и няма винетка. Планираната такса за леки автомобили беше обявена през 2019 г. от Съда на Европейския съюз за противоречаща на правото на ЕС; тя никога не е въвеждана.",
-  "uk": "Для легкових автомобілів у Німеччині немає ні дорожнього збору, ні віньєтки. Запланований збір для легкових автомобілів Європейський суд у 2019 році визнав таким, що суперечить праву ЄС; його так і не запровадили.",
+  "uk": "Для легкових автомобілів у Німеччині немає ні дорожнього збору, ні віньєтки. Запланований збір для легкових автомобілів Суд Європейського Союзу у 2019 році визнав таким, що суперечить праву ЄС; його так і не запровадили.",
   "ro": "Pentru autoturisme nu există în Germania nici taxă de drum, nici vignetă. Taxa planificată pentru autoturisme a fost declarată în 2019 de Curtea Europeană de Justiție contrară dreptului Uniunii; nu a fost introdusă niciodată.",
   "tr": "Almanya'da otomobiller için ne geçiş ücreti ne de vinyet vardır. Planlanan otomobil geçiş ücretini Avrupa Adalet Divanı 2019'da AB hukukuna aykırı buldu; ücret hiçbir zaman uygulanmadı."
  },
@@ -613,7 +613,7 @@
   "bg": "Градска такса няма в нито един германски град: единствената пътна такса на федерацията е таксата за камиони по федералните пътища за далечно движение.",
   "uk": "Міського збору за в'їзд немає в жодному німецькому місті: єдиний дорожній збір федерації — збір для вантажівок на федеральних дорогах далекого сполучення.",
   "ro": "Nu există taxă de acces în oraș în niciun oraș german: singura taxă de drum a federației este cea pentru camioane pe drumurile federale de lungă distanță.",
-  "tr": "Hiçbir Alman şehrinde şehir giriş ücreti yoktur: federasyonun tek yol ücreti, federal uzun mesafe yollarındaki kamyon geçiş ücretidir."
+  "tr": "Hiçbir Alman şehrinde şehir giriş ücreti yoktur: federal devletin tek yol ücreti, federal uzun mesafe yollarındaki kamyon geçiş ücretidir."
  },
  {
   "de": "Maut nur für Lkw auf Bundesfernstraßen",
@@ -628,7 +628,7 @@
   "ru": "Экологическая зона — не система оплаты: наклейку покупают один раз, сам въезд ничего не стоит.",
   "bg": "Екологичната зона не е платежна система: стикерът се купува веднъж, самото влизане не струва нищо.",
   "uk": "Екологічна зона — не система оплати: наліпку купують один раз, сам в'їзд нічого не коштує.",
-  "ro": "Zona cu emisii reduse nu este un sistem de plată: vigneta se cumpără o singură dată, intrarea în sine nu costă nimic.",
+  "ro": "Zona cu emisii reduse nu este un sistem de plată: autocolantul se cumpără o singură dată, intrarea în sine nu costă nimic.",
   "tr": "Düşük emisyon bölgesi bir ücretlendirme sistemi değildir: etiket bir kez alınır, girişin kendisi ücretsizdir."
  },
  {
@@ -685,7 +685,7 @@
   "bg": "В неделя и на празници камиони над 7,5 t, както и камиони с ремарке нямат право да се движат от 0 до 22 часа.",
   "uk": "У неділю та святкові дні вантажівкам понад 7,5 т, а також вантажівкам із причепом заборонено рух з 0 до 22 години.",
   "ro": "Duminica și în zilele de sărbătoare camioanele de peste 7,5 t, precum și camioanele cu remorcă nu au voie să circule între orele 0 și 22.",
-  "tr": "Pazar ve tatil günlerinde 7,5 t üzeri kamyonlar ile römorklu kamyonlar saat 0 ile 22 arasında trafiğe çıkamaz."
+  "tr": "Pazar günleri ve resmî tatillerde 7,5 t üzeri kamyonlar ile römorklu kamyonlar saat 0 ile 22 arasında trafiğe çıkamaz."
  },
  {
   "de": "Für Pkw, Wohnmobile und Transporter unter 7,5 t gilt das Verbot nicht — der Sonntag ist für sie ein normaler Fahrtag.",
@@ -693,7 +693,7 @@
   "bg": "За леки автомобили, кемпери и бусове под 7,5 t забраната не важи — неделята за тях е обикновен ден за пътуване.",
   "uk": "На легкові автомобілі, автодоми та фургони до 7,5 т заборона не поширюється — для них неділя звичайний день для поїздок.",
   "ro": "Pentru autoturisme, autorulote și furgonete sub 7,5 t interdicția nu se aplică — duminica este pentru ele o zi normală de circulație.",
-  "tr": "Otomobiller, karavanlar ve 7,5 t altındaki kamyonetler için yasak geçerli değildir — pazar onlar için normal bir sürüş günüdür."
+  "tr": "Otomobiller, motokaravanlar ve 7,5 t altındaki kamyonetler için yasak geçerli değildir — pazar onlar için normal bir sürüş günüdür."
  },
  {
   "de": "Als Feiertage zählen bundesweit Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober, 25. und 26. Dezember; nur in einzelnen Ländern Fronleichnam (Baden-Württemberg, Bayern, Hessen, Nordrhein-Westfalen, Rheinland-Pfalz, Saarland), der Reformationstag am 31. Oktober (Brandenburg, Bremen, Hamburg, Mecklenburg-Vorpommern, Niedersachsen, Sachsen, Sachsen-Anhalt, Schleswig-Holstein, Thüringen) und Allerheiligen am 1. November (Baden-Württemberg, Bayern, Nordrhein-Westfalen, Rheinland-Pfalz, Saarland).",
@@ -701,7 +701,7 @@
   "bg": "За празници в цялата страна се смятат Нова година, Разпети петък, Великденски понеделник, 1 май, Възнесение Господне, понеделникът след Петдесетница, 3 октомври, 25 и 26 декември; само в отделни провинции — празникът Тяло Христово (Баден-Вюртемберг, Бавария, Хесен, Северен Рейн-Вестфалия, Рейнланд-Пфалц, Саарланд), Денят на Реформацията на 31 октомври (Бранденбург, Бремен, Хамбург, Мекленбург-Предна Померания, Долна Саксония, Саксония, Саксония-Анхалт, Шлезвиг-Холщайн, Тюрингия) и Вси светии на 1 ноември (Баден-Вюртемберг, Бавария, Северен Рейн-Вестфалия, Рейнланд-Пфалц, Саарланд).",
   "uk": "Святковими днями по всій Німеччині вважаються Новий рік, Страсна п'ятниця, Великодній понеділок, 1 травня, Вознесіння Господнє, понеділок після П'ятидесятниці, 3 жовтня, 25 і 26 грудня; лише в окремих землях — свято Тіла Христового (Баден-Вюртемберг, Баварія, Гессен, Північний Рейн-Вестфалія, Рейнланд-Пфальц, Саар), День Реформації 31 жовтня (Бранденбург, Бремен, Гамбург, Мекленбург-Передня Померанія, Нижня Саксонія, Саксонія, Саксонія-Ангальт, Шлезвіг-Гольштейн, Тюрингія) та День усіх святих 1 листопада (Баден-Вюртемберг, Баварія, Північний Рейн-Вестфалія, Рейнланд-Пфальц, Саар).",
   "ro": "Ca sărbători contează în toată Germania Anul Nou, Vinerea Mare, Lunea Paștelui, 1 mai, Înălțarea Domnului, Lunea Rusaliilor, 3 octombrie, 25 și 26 decembrie; numai în unele landuri Corpus Christi (Fronleichnam) (Baden-Württemberg, Bavaria, Hessa, Renania de Nord-Westfalia, Renania-Palatinat, Saarland), Ziua Reformei la 31 octombrie (Brandenburg, Bremen, Hamburg, Mecklenburg-Pomerania Inferioară, Saxonia Inferioară, Saxonia, Saxonia-Anhalt, Schleswig-Holstein, Turingia) și Ziua Tuturor Sfinților la 1 noiembrie (Baden-Württemberg, Bavaria, Renania de Nord-Westfalia, Renania-Palatinat, Saarland).",
-  "tr": "Ülke genelinde tatil sayılan günler: Yeni Yıl, Kutsal Cuma, Paskalya Pazartesisi, 1 Mayıs, İsa'nın Göğe Yükselişi, Pentekost Pazartesisi, 3 Ekim, 25 ve 26 Aralık; yalnızca bazı eyaletlerde Fronleichnam (Baden-Württemberg, Bavyera, Hessen, Kuzey Ren-Vestfalya, Rheinland-Pfalz, Saarland), 31 Ekim'deki Reformasyon Günü (Brandenburg, Bremen, Hamburg, Mecklenburg-Vorpommern, Aşağı Saksonya, Saksonya, Saksonya-Anhalt, Schleswig-Holstein, Thüringen) ve 1 Kasım'daki Azizler Günü (Baden-Württemberg, Bavyera, Kuzey Ren-Vestfalya, Rheinland-Pfalz, Saarland)."
+  "tr": "Ülke genelinde resmî tatil sayılan günler: Yeni Yıl, Kutsal Cuma, Paskalya Pazartesisi, 1 Mayıs, İsa'nın Göğe Yükselişi, Pentekost Pazartesisi, 3 Ekim, 25 ve 26 Aralık; yalnızca bazı eyaletlerde Fronleichnam (Baden-Württemberg, Bavyera, Hessen, Kuzey Ren-Vestfalya, Rheinland-Pfalz, Saarland), 31 Ekim'deki Reformasyon Günü (Brandenburg, Bremen, Hamburg, Mecklenburg-Vorpommern, Aşağı Saksonya, Saksonya, Saksonya-Anhalt, Schleswig-Holstein, Thüringen) ve 1 Kasım'daki Azizler Günü (Baden-Württemberg, Bavyera, Kuzey Ren-Vestfalya, Rheinland-Pfalz, Saarland)."
  },
  {
   "de": "Ein Feiertag nur einzelner Länder ist nur dort ein Fahrverbotstag: Am 31. Oktober gilt das Lkw-Verbot von 0 bis 22 Uhr in den neun genannten Ländern; in Baden-Württemberg, Bayern, Berlin, Hessen, Nordrhein-Westfalen, Rheinland-Pfalz und im Saarland ist der Tag kein Feiertag nach § 30 Abs. 4 — außer er fällt auf einen Sonntag.",
@@ -709,15 +709,15 @@
   "bg": "Празник само на отделни провинции е ден със забрана за движение само там: на 31 октомври забраната за камиони от 0 до 22 часа важи в деветте посочени провинции; в Баден-Вюртемберг, Бавария, Берлин, Хесен, Северен Рейн-Вестфалия, Рейнланд-Пфалц и Саарланд този ден не е празник по § 30 Abs. 4 — освен ако не се падне в неделя.",
   "uk": "Свято лише окремих земель є днем заборони руху тільки там: 31 жовтня заборона для вантажівок з 0 до 22 години діє в дев'яти названих землях; у Баден-Вюртемберзі, Баварії, Берліні, Гессені, Північному Рейні-Вестфалії, Рейнланд-Пфальці та Саарі цей день не є святом за § 30 Abs. 4 — хіба що він припадає на неділю.",
   "ro": "O sărbătoare doar a unor landuri este zi de interdicție numai acolo: la 31 octombrie interdicția pentru camioane între orele 0 și 22 se aplică în cele nouă landuri menționate; în Baden-Württemberg, Bavaria, Berlin, Hessa, Renania de Nord-Westfalia, Renania-Palatinat și Saarland ziua nu este sărbătoare conform § 30 Abs. 4 — cu excepția cazului în care cade duminica.",
-  "tr": "Yalnızca bazı eyaletlerin tatili sadece orada yasak günüdür: 31 Ekim'de kamyon yasağı saat 0 ile 22 arasında anılan dokuz eyalette geçerlidir; Baden-Württemberg, Bavyera, Berlin, Hessen, Kuzey Ren-Vestfalya, Rheinland-Pfalz ve Saarland'da bu gün § 30 Abs. 4 uyarınca tatil değildir — pazara denk gelmesi dışında."
+  "tr": "Yalnızca bazı eyaletlerin resmî tatili sadece orada yasak günüdür: 31 Ekim'de kamyon yasağı saat 0 ile 22 arasında anılan dokuz eyalette geçerlidir; Baden-Württemberg, Bavyera, Berlin, Hessen, Kuzey Ren-Vestfalya, Rheinland-Pfalz ve Saarland'da bu gün § 30 Abs. 4 uyarınca resmî tatil değildir — pazara denk gelmesi dışında."
  },
  {
   "de": "Ein Landesfeiertag, den § 30 Abs. 4 nicht nennt, ist kein Lkw-Fahrverbotstag — etwa in Bayern Heilige Drei Könige (6. Januar), Mariä Himmelfahrt (15. August, in Gemeinden mit überwiegend katholischer Bevölkerung) und in Augsburg das Friedensfest (8. August).",
   "ru": "Праздник земли, не названный в § 30 Abs. 4, не является днём запрета для грузовиков — например, в Баварии Богоявление (6 января), Успение Девы Марии (15 августа, в общинах с преимущественно католическим населением) и в Аугсбурге Праздник мира (8 августа).",
   "bg": "Празник на провинция, който § 30 Abs. 4 не посочва, не е ден със забрана за камиони — например в Бавария Богоявление (6 януари), Успение Богородично (15 август, в общини с преобладаващо католическо население) и в Аугсбург Празникът на мира (8 август).",
   "uk": "Свято землі, не назване в § 30 Abs. 4, не є днем заборони для вантажівок — наприклад, у Баварії Богоявлення (6 січня), Успіння Діви Марії (15 серпня, у громадах із переважно католицьким населенням) та в Аугсбурзі Свято миру (8 серпня).",
-  "ro": "O sărbătoare de land pe care § 30 Abs. 4 nu o menționează nu este zi de interdicție pentru camioane — de exemplu în Bavaria Boboteaza (6 ianuarie), Adormirea Maicii Domnului (15 august, în comunele cu populație majoritar catolică) și în Augsburg Sărbătoarea Păcii (8 august).",
-  "tr": "§ 30 Abs. 4'te anılmayan bir eyalet tatili kamyon yasağı günü değildir — örneğin Bavyera'da Epifani (6 Ocak), Meryem'in Göğe Alınışı (15 Ağustos, çoğunluğu Katolik olan belediyelerde) ve Augsburg'da Barış Bayramı (8 Ağustos)."
+  "ro": "O sărbătoare de land pe care § 30 Abs. 4 nu o menționează nu este zi de interdicție pentru camioane — de exemplu în Bavaria Boboteaza (6 ianuarie), Adormirea Maicii Domnului (15 august, în localitățile cu populație majoritar catolică) și în Augsburg Sărbătoarea Păcii (8 august).",
+  "tr": "§ 30 Abs. 4'te anılmayan, eyalete özgü bir resmî tatil kamyon yasağı günü değildir — örneğin Bavyera'da Epifani (6 Ocak), Meryem'in Göğe Alınışı (15 Ağustos, çoğunluğu Katolik olan belediyelerde) ve Augsburg'da Barış Bayramı (8 Ağustos)."
  },
  {
   "de": "Dazu kommt das Ferienreiseverbot: vom 1. Juli bis 31. August samstags von 7 bis 20 Uhr auf den in der Verordnung genannten Autobahn- und Bundesstraßenabschnitten.",
@@ -730,7 +730,7 @@
  {
   "de": "Ausgenommen sind unter anderem kombinierter Verkehr, frische Milch, frisches Fleisch, frisches Obst und Gemüse — und die dazugehörigen Leerfahrten.",
   "ru": "Исключения составляют, в частности, комбинированные перевозки, свежее молоко, свежее мясо, свежие фрукты и овощи — и связанные с ними порожние рейсы.",
-  "bg": "Изключения са между другото комбинираният превоз, прясното мляко, прясното месо, пресните плодове и зеленчуци — и свързаните с тях празни курсове.",
+  "bg": "Изключения са, наред с други, комбинираният превоз, прясното мляко, прясното месо, пресните плодове и зеленчуци — и свързаните с тях празни курсове.",
   "uk": "Винятки становлять, зокрема, комбіновані перевезення, свіже молоко, свіже м'ясо, свіжі фрукти й овочі — і пов'язані з ними порожні рейси.",
   "ro": "Sunt exceptate, printre altele, transportul combinat, laptele proaspăt, carnea proaspătă, fructele și legumele proaspete — și cursele goale aferente.",
   "tr": "Diğerlerinin yanı sıra kombine taşımacılık, taze süt, taze et, taze meyve ve sebze — ve bunlara ait boş seferler — muaftır."
@@ -757,13 +757,13 @@
   "bg": "В Германия задължението за зимни гуми не е по календар, а според обстановката: при поледица, заснежен хлъзгав път, снежна киша, заледяване или скреж моторно превозно средство може да се движи само със зимни гуми. През ноември без такива условия е разрешено — при такива условия не.",
   "uk": "У Німеччині зимові шини обов'язкові не за календарем, а за обстановкою: під час ожеледиці, снігового накату, снігової каші, крижаної слизькості чи слизькості від паморозі їхати автомобілем можна лише на зимових шинах. Тобто в листопаді без таких умов це дозволено — а за них ні.",
   "ro": "În Germania obligația anvelopelor de iarnă nu este după calendar, ci după situație: pe polei, zăpadă alunecoasă, zloată, gheață sau chiciură alunecoasă un autovehicul poate circula numai cu anvelope de iarnă. În noiembrie, fără asemenea condiții, este deci permis — cu ele, nu.",
-  "tr": "Almanya'da kış lastiği zorunluluğu takvime değil, duruma bağlıdır: buzlanma, karlı kaygan zemin, sulu kar, buz veya kırağı kayganlığında motorlu araç yalnızca kış lastiğiyle kullanılabilir. Yani kasımda böyle koşullar yoksa izin vardır — varsa yoktur."
+  "tr": "Almanya'da kış lastiği zorunluluğu takvime değil, duruma bağlıdır: buzlanma, karlı kaygan zemin, kar çamuru, buz veya kırağı kayganlığında motorlu araç yalnızca kış lastiğiyle kullanılabilir. Yani kasımda böyle koşullar yoksa izin vardır — varsa yoktur."
  },
  {
   "de": "Als Winterreifen zählt nur noch der Reifen mit dem Alpine-Symbol (Schneeflocke im Berg, 3PMSF); die Übergangsfrist für reine M+S-Reifen ist zum 30. September 2024 ausgelaufen.",
-  "ru": "Зимней считается теперь только шина с альпийским символом (снежинка в горе, 3PMSF); переходный срок для шин только с маркировкой M+S истёк 30 сентября 2024 года.",
+  "ru": "Зимней считается теперь только шина с альпийским символом (снежинка на фоне горы, 3PMSF); переходный срок для шин только с маркировкой M+S истёк 30 сентября 2024 года.",
   "bg": "За зимна гума вече се смята само гума с алпийския символ (снежинка в планина, 3PMSF); преходният срок за гуми само с M+S изтече на 30 септември 2024 г.",
-  "uk": "Зимовою вважається тепер лише шина з альпійським символом (сніжинка в горі, 3PMSF); перехідний строк для шин лише з маркуванням M+S закінчився 30 вересня 2024 року.",
+  "uk": "Зимовою вважається тепер лише шина з альпійським символом (сніжинка на тлі гори, 3PMSF); перехідний строк для шин лише з маркуванням M+S закінчився 30 вересня 2024 року.",
   "ro": "Ca anvelopă de iarnă contează acum numai cea cu simbolul alpin (fulg de zăpadă în munte, 3PMSF); perioada de tranziție pentru anvelopele doar M+S a expirat la 30 septembrie 2024.",
   "tr": "Artık yalnızca Alpin sembollü (dağ içinde kar tanesi, 3PMSF) lastik kış lastiği sayılır; yalnızca M+S işaretli lastikler için geçiş süresi 30 Eylül 2024'te sona erdi."
  },
@@ -868,7 +868,7 @@
   "ru": "Экологическая зона и наклейка Feinstaubplakette",
   "bg": "Екологична зона и стикер Feinstaubplakette",
   "uk": "Екологічна зона та наліпка Feinstaubplakette",
-  "ro": "Zona cu emisii reduse și vigneta Feinstaubplakette",
+  "ro": "Zona cu emisii reduse și autocolantul Feinstaubplakette",
   "tr": "Düşük emisyon bölgesi ve Feinstaubplakette etiketi"
  },
  {
@@ -893,7 +893,7 @@
   "bg": "Забрана за движение на камиони в неделя и на празници",
   "uk": "Заборона руху вантажівок у неділю та свята",
   "ro": "Interdicția de circulație pentru camioane duminica și de sărbători",
-  "tr": "Kamyonlar için pazar ve tatil günü trafik yasağı"
+  "tr": "Kamyonlar için pazar ve resmî tatil günü trafik yasağı"
  },
  {
   "de": "Winterreifen",

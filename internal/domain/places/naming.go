@@ -384,12 +384,8 @@ func (r Resolution) answered(asked, lang string) Resolution {
 func asksThing(text string) bool {
 	ws := words(normalizeName(text))
 	k := kindOf(ws)
-	return k != nil && k.pure || landmarkKindOf(text) != nil || centreWords.MatchString(strings.TrimSpace(text)) || townPartWords.MatchString(strings.TrimSpace(text)) || saysStreet(text)
-}
-
-// saysStreet reports whether a text says it is a street.
-func saysStreet(text string) bool {
-	return slices.ContainsFunc(words(normalizeName(text)), func(w string) bool { return strings.HasSuffix(w, "strasse") || strings.HasSuffix(w, "str") })
+	return k != nil && k.pure || landmarkKindOf(text) != nil || centreWords.MatchString(strings.TrimSpace(text)) || townPartWords.MatchString(strings.TrimSpace(text)) ||
+		slices.ContainsFunc(ws, func(w string) bool { return strings.HasSuffix(w, "strasse") || strings.HasSuffix(w, "str") })
 }
 
 // suggested are the places of a resolution, as suggestions.

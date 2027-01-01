@@ -32,9 +32,9 @@ func turnedNames(text string) []string {
 }
 
 // resolveTurned is the stop or station a turned form of the text names; nil
-// where none bears one. A stop is called after its street, so a text that says a
-// street of the town ("Bonner Straße, Alsdorf") is the street: one behind a
-// comma, or one whose name says it is one.
+// where none bears one. A stop is called after its street, so where the town has
+// a street of that name ("Königsallee Alsdorf") the text is the street, whatever
+// kind of name it has and with a comma or without.
 func (rv *resolver) resolveTurned(query string, town *commaTown) (*Resolution, error) {
 	names := turnedNames(query)
 	if len(names) == 0 {
@@ -56,7 +56,7 @@ func (rv *resolver) resolveTurned(query string, town *commaTown) (*Resolution, e
 		return nil, nil
 	}
 	street, err := rv.resolveStreet(query)
-	if err == nil && street == nil && town != nil && !strings.Contains(query, ",") && saysStreet(thingOf(*town)) {
+	if err == nil && street == nil && town != nil && !strings.Contains(query, ",") {
 		street, err = rv.streetInTown(thingOf(*town), *town)
 	}
 	if err != nil || street != nil {

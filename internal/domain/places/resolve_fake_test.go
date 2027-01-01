@@ -118,6 +118,22 @@ func (f *fakeReads) JunctionsNamed(_ context.Context, core string, _ float64, li
 	return rows[:min(len(rows), limit)], nil
 }
 
+func (f *fakeReads) JunctionOfNames(_ context.Context, folds []string) (string, error) {
+	if err := f.err("junction of names"); err != nil {
+		return "", err
+	}
+	for _, fold := range folds {
+		for _, rows := range f.junctions {
+			for _, r := range rows {
+				if normalizeName(r.Name) == fold {
+					return r.Name, nil
+				}
+			}
+		}
+	}
+	return "", nil
+}
+
 func (f *fakeReads) LCLNear(_ context.Context, lons, _ []float64) ([][]LCLPoint, error) {
 	if err := f.err("lcl"); err != nil {
 		return nil, err

@@ -246,6 +246,9 @@ type ResolveReads interface {
 	ShownStops(ctx context.Context, fold string, limit int) ([]GazetteerRow, error)
 	// JunctionsNamed are the OpenStreetMap junction nodes named like a core.
 	JunctionsNamed(ctx context.Context, core string, floor float64, limit int) ([]NamedJunction, error)
+	// JunctionOfNames is the name, as published, of the OpenStreetMap
+	// junction that bears one of the folded names; "" for none.
+	JunctionOfNames(ctx context.Context, folds []string) (string, error)
 	// LCLNear are the LCL motorway points near each point, nearest first.
 	LCLNear(ctx context.Context, lons, lats []float64) ([][]LCLPoint, error)
 	// PoiRows runs one POI statement.

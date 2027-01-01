@@ -286,6 +286,36 @@ func (r resolveReads) JunctionsNamed(ctx context.Context, core string, floor flo
 	})
 }
 
+// placeJunctionOfNames is the published name of an open OpenStreetMap junction
+// node of the families $2 whose folded name is one of $1, the first of them
+// that one bears. Each name is looked up by itself on the index of the names:
+// asked as one list, the plan read every junction node for it.
+//
+//nolint:misspell // materialized is the SQL keyword
+var placeJunctionOfNames = named("api_place_junction_of_names", `
+with asked as materialized (select n.name, n.ord from unnest($1::text[]) with ordinality n(name, ord))
+select o.name
+from asked n
+cross join lateral (
+  select p.name, p.category, p.category_value
+  from osm_pois p
+  where p.name_norm = n.name and p.closed_at is null and `+ofFamilies("osm_pois", "p", "(select $2::text[])::text[]")+`
+  offset 0) o
+where o.category = 'highway' and o.category_value = 'motorway_junction'
+order by n.ord, o.name
+limit 1`, "text[]", "text[]")
+
+func (r resolveReads) JunctionOfNames(ctx context.Context, folds []string) (string, error) {
+	return ReadValue(ctx, r.s, func(ctx context.Context, tx pgx.Tx) (string, error) {
+		rows, _ := run(ctx, tx, placeJunctionOfNames, folds, r.families)
+		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil || len(names) == 0 {
+			return "", err
+		}
+		return names[0], nil
+	})
+}
+
 func (r resolveReads) LCLNear(ctx context.Context, lons, lats []float64) ([][]places.LCLPoint, error) {
 	return ReadValue(ctx, r.s, func(ctx context.Context, tx pgx.Tx) ([][]places.LCLPoint, error) {
 		rows, _ := run(ctx, tx, junctionRoads, lons, lats, r.families)

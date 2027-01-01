@@ -26,9 +26,9 @@ func TestTheMunicipalityNearEachPoint(t *testing.T) {
   from generate_series(1, 2400) g`,
 		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom) values ('district', 'Musterkreis', 'musterkreis', 'bkg_gvisys', 'plan-d', '10000', st_setsrid(st_makepoint(9, 50), 4326)::geography)`,
 		// A town whose outskirts lie nearer to a neighbour's centre, as an address there says.
-		`insert into public.osm_addresses (osm_type, osm_id, street, house_number, place, geom, source_id, extract_date, first_seen_at, last_seen_at)
-  values ('node', 99880001, 'Am Rand', '1', 'G70', st_setsrid(st_makepoint(7.63, 47.58), 4326)::geography, 'osm', current_date, now(), now()),
-         ('node', 99880002, 'Am Rand', '2', 'G60', st_setsrid(st_makepoint(7.64, 47.58), 4326)::geography, 'osm', current_date, now(), now())`,
+		`insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, place, place_norm, geom, source_id, extract_date, first_seen_at, last_seen_at)
+  values ('node', 99880001, 'Am Rand', '1', 'am rand', '1', 'G70', 'g70', st_setsrid(st_makepoint(7.63, 47.58), 4326)::geography, 'osm', current_date, now(), now()),
+         ('node', 99880002, 'Am Rand', '2', 'am rand', '2', 'G60', 'g60', st_setsrid(st_makepoint(7.64, 47.58), 4326)::geography, 'osm', current_date, now(), now())`,
 		`analyse public.gazetteer_places`)
 	fams := []string{"bkg_gvisys", "osm"}
 	ctx := bounded(t)

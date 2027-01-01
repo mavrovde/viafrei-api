@@ -445,7 +445,8 @@ where gem.source_id = any((select $6::text[])::text[])`, "text", "float8", "floa
 // from) within $4 metres, else the one whose centre is nearest (at) within $5
 // (pref 2). cols are further columns of the Gemeinde g, each after a comma.
 func gemeindeRule(cols, town, from, named, at string) string {
-	return `select x.* from (
+	out := strings.NewReplacer("g.id::text id", "x.id", "g.geom", "x.geom").Replace(cols)
+	return `select x.pref, x.admin_code, x.name, x.source_id` + out + ` from (
     (select 1 pref, g.admin_code, g.name, g.source_id` + cols + `
        from ` + from + `
       where ` + town + ` is not null

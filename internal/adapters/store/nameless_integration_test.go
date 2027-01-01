@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -71,6 +72,7 @@ func tellsOf(said ...*string) string {
 // a place without a name of its own, in its turn and with the empty name, and
 // says what else tells it.
 func TestPlacesWithoutANameAreShown(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "FR-PLACE-001")
 	st, _ := private(t, namelessSeed...)
 	osm := []string{"osm"}

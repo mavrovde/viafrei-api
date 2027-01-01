@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -180,6 +181,7 @@ var partsOfAWorks = []string{
 // on the road, in the Land and in the country, and the count of the road's
 // situations is the length of its list, windows and copies included.
 func TestALaterWindowHoldsWhatIsStatedToLast(t *testing.T) {
+	store.UnknownToThePlatform(t)
 	req.Covers(t, "FR-ROAD-001", "FR-ROAD-003", "FR-ROAD-006")
 	st, _ := private(t, partsOfAWorks...)
 	now := time.Now()

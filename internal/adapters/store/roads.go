@@ -276,7 +276,7 @@ func worksName(rec string) string {
 // A window that begins later holds only what states that it lasts until then
 // or begins in time: a jam reported now, with no end, is no jam of next week,
 // and neither is a works that has begun and states no end.
-func situationFilter(w int) string { return situationFilterKind(w, "e.event_kind") }
+func situationFilter(w int) string { return trafficFilterKind(w, "e.event_kind") }
 
 // eventOfFamilies is whether the situation e is of the families $1. It is
 // written "is true" so that it is no index condition: the index of the traffic
@@ -308,6 +308,24 @@ func situationFilterKind(w int, kind string) string {
   and `+windowHolds+`
   and (`+kind+` = any($3) or ($4 and not `+kind+` = any($5)))
   and coalesce(array_position($6::text[], e.severity), 0) >= $7`, w, w+1)
+}
+
+// trafficFilterKind is situationFilterKind for the traffic situations e
+// (trafficEventsOf), whose Autobahn messages state no start as a time: it says
+// of them too that a window holds nothing that begins after its end.
+//
+// Their valid_from is then the instant they were seen, so an entry the operator
+// announces for next week had begun by it. Over a window that ends by now such
+// an entry is listed while it is in force (in_force). Over one that reaches
+// further it is listed when the start its description states (shown_from) is
+// before the window's end, and the validity windows it lists, if any, overlap
+// the window; one marked as future whose start cannot be read is listed there,
+// as announced.
+func trafficFilterKind(w int, kind string) string {
+	return situationFilterKind(w, kind) + fmt.Sprintf(`
+  and case when $%[2]d <= $2::timestamptz then e.in_force
+           else (e.shown_from < $%[2]d or e.shown_from <= $2::timestamptz)
+                and (e.in_force and $%[1]d <= $2::timestamptz or autobahn_validity_overlaps(e.validity_lines, $%[1]d, $%[2]d) is not false) end`, w, w+1)
 }
 
 // autobahnPrefix and messagePrefix begin the id of an Autobahn GmbH item
@@ -548,7 +566,7 @@ b as (
          a.subtitle, null::text place_text,
          case a.blocked when 'true' then true when 'false' then false end is_blocked,
          a.abnormal_traffic_type traffic_type, case when a.delay_s >= 0 then a.delay_s end delay_s, null::text confidentiality,
-         a.land_code, ` + autobahnInForce + ` in_force, null::tstzmultirange valid_windows,
+         a.land_code, ` + autobahnInForce + ` in_force, null::tstzmultirange valid_windows, a.lines validity_lines,
          ` + autobahnShownFrom + ` shown_from,
          case a.kind when 'closure_entry_exit' then 'ramp' when 'closure' then 'carriageway' end closure_scope,
          a.kind note_type, null::text referent_from, null::text referent_to,
@@ -566,7 +584,7 @@ b as (
          coalesce(e.overall_start, e.first_seen_at), e.overall_end,
          null::int, null::int, null::int, null::int, coalesce(e.event_type, 'situation'), null::text, 'de',
          e.source_feed, e.publication_id, e.feed_ts, e.first_seen_at, e.updated_at, e.closed_at, 'traffic_message',
-         null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows,
+         null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows, null::jsonb,
          ` + trafficShownFrom + `, null::text,
          e.event_type, e.referent_from, e.referent_to,
          st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)), e.id
@@ -579,7 +597,7 @@ select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.directi
        array[b.source_ref] source_refs,
        case when coalesce(b.confidentiality, 'noRestriction') <> 'noRestriction' then 'withhold'
             else coalesce(k.display_class, 'open') end display_class,
-       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.shown_from, b.closure_scope,
+       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.validity_lines, b.shown_from, b.closure_scope,
        b.note_type, b.referent_from, b.referent_to, b.note_lon, b.note_lat, b.note_ref, ` + state + `
 from b
 ` + eventRulePerRow + `
@@ -1539,7 +1557,7 @@ placed as (
 const stateKind = `case when $18::bool and e.source_ref = any($19::text[]) then 'roadworks' else e.event_kind end`
 
 // stateFilter is situationFilter(13) with its kinds judged on stateKind.
-var stateFilter = situationFilterKind(13, stateKind)
+var stateFilter = trafficFilterKind(13, stateKind)
 
 // stateLongEnough is the Land list's duration filter ($16 hours, 0 for
 // none): a stated end still to come at $2, before the open-ended sentinel
@@ -1653,7 +1671,7 @@ with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
 asked as materialized (
   select `+eventRowKind(planKind)+`, round(st_distance(e.location::geography, here.g))::int dist, null::geometry reach
   from `+messagesBuiltNear(motorwayNear(traffic, cityPoint+"::geography", "$10"), cityPoint+"::geography", "$10")+` e, here
-  where `+situationFilterKind(15, planKindAsked)+`
+  where `+trafficFilterKind(15, planKindAsked)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))

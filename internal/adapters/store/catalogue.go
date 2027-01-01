@@ -248,7 +248,7 @@ kept as materialized (
   from `+trafficEventsOf("", "$5::timestamptz")+` e
   where `+eventOfFamilies+` and `+eventPermitted+`
     and e.road_ref = any((array(select g.road from register g))::text[])
-    and e.withdrawn_at is null and e.valid_from <= $5 and (e.valid_to is null or e.valid_to > $5)
+    and e.withdrawn_at is null and e.valid_from <= $5 and (e.valid_to is null or e.valid_to > $5) and e.in_force
     and `+fmt.Sprintf(windowHolds, 5, 5)+`),
 `+strings.ReplaceAll(copiesIn("kept", "$1", "$7", "$8", "$9"), "$2::timestamptz", "$5::timestamptz")+`,
 es as materialized (

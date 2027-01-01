@@ -38090,12 +38090,12 @@
             }
           },
           {
-            "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only). With group=place the point may be that of any record of the place: where only another source states the terms (the register, mostly), the item's terms say them and alsoFamilies names the source.",
+            "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only). With group=place the point may be that of any record of the place, one record that states all of them, where the listed point itself states the opposite of none: the item's terms then say them and alsoFamilies names the source (the register, mostly).",
             "explode": false,
             "in": "query",
             "name": "conditions",
             "schema": {
-              "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only). With group=place the point may be that of any record of the place: where only another source states the terms (the register, mostly), the item's terms say them and alsoFamilies names the source.",
+              "description": "Only sites with one point that meets every listed term: open247 (open around the clock), card (pay by card at the charger), free (free of charge; a zero ad-hoc price counts for 90 days after its update), public (open to the public, not customers only). With group=place the point may be that of any record of the place, one record that states all of them, where the listed point itself states the opposite of none: the item's terms then say them and alsoFamilies names the source (the register, mostly).",
               "items": {
                 "enum": [
                   "open247",

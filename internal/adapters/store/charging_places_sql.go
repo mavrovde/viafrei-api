@@ -14,68 +14,109 @@ import (
 // placePointsKept are the conditions of an asked operator ($18), a highest
 // power ($19) and the terms of use ($20) on a point p of chargingPlacesNear, as
 // pointFilter puts them: asked before the records are folded and cut to the
-// limit, so what is listed is every place that meets them, each once. The terms
-// may be stated by any record of the point or its place (placeTermHolders).
+// limit, so what is listed is every place that meets them, each once.
+//
+// The terms: one record states them all, that of the point itself or, where the
+// point's own says nothing against any of them, another one's: of the same point
+// (by its EVSE id or the provider's UUID), or the register's row of the site
+// (vouched). One source's record is listed, and mostly it is the register's that
+// says how one pays and when it is open; but a price the operator publishes is
+// not free because the register says so.
 var placePointsKept = `
     and ($18::text is null or coalesce(` + energy.OperatorKeySQL("p.operator") + `, '` + energy.NoOperatorKey + `') = $18::text)
     and ($19::numeric is null or nullif(p.max_power_kw, 0) <= $19::numeric)
-    and ($20::text[] is null
-      or row(p.source_feed, p.site_id, p.point_key) in (select h.source_feed, h.site_id, h.point_key from holders h)
-      or row(p.source_feed, p.site_id, p.point_key) in (select v.source_feed, v.site_id, v.point_key from vouched v)
-      or row(p.source_feed, p.site_id) in (select v.source_feed, v.site_id from vouched v where v.point_key is null))`
+    and ($20::text[] is null or p.holds or not p.denies and (p.evse_by is not null or p.uuid_by is not null
+      or p.source_feed || ':' || p.site_id in (select v.site from vouched v)))`
 
-// placeTermHolders are the points near that state the asked terms ($20), and
-// what they vouch for: the records of the same point (by its EVSE id or the
-// provider's UUID) and, for a row of the register, the operator's site it is a
-// twin of. One source's record is listed, and mostly it is the register's that
-// says how one pays and when it is open.
-// The sites around a row are read by their place alone (offset 0): beside the
-// sources the generic plan read every site of every source for each row.
+// placeTwin are the operator's sites a near the register's row s of the near read
+// that are the same site (twinPair) and have an open point.
+var placeTwin = ` from unnest(s.cands) a
+       where a.closed_at is null
+         and a.source_feed = any($5::text[])
+         and not (a.source_feed = any($16::text[]))
+         and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
+         and ST_DWithin(a.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8)
+         and ST_DWithin(a.geom, s.geom, greatest($17::float8, 150))
+         and ` + twinPair("s") + `
+         and exists (
+           select 1 from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) ap
+            where ap.source_feed = a.source_feed and ap.site_id = a.site_id
+              and ap.closed_at is null and coalesce(ap.confidentiality, 'noRestriction') = 'noRestriction')`
+
+// The parts of chargingPlacesNear that serve the asked terms alone: each is
+// worked out where its row is read anyway, and not at all when none is asked.
 //
 //nolint:misspell // materialized is the SQL keyword
-var placeTermHolders = `
-stated as materialized (
-  select h.source_feed, h.site_id, h.point_key, h.evse_norm, h.uuid_norm, h.is_twin, exists (
-          select 1 from ` + strings.TrimSuffix(chargePointRows, ")") + `
-             and p.source_feed = h.source_feed and p.point_key = h.point_key) t
-           where ` + ofPoint.ReplaceAllString(strings.ReplaceAll(termsHeld, "$8::timestamptz", "$10::timestamptz"), "t.") + ` @> $20::text[]) as holds
-  from near_pts h
-  where $20::text[] is not null
-),
-holders as materialized (
-  select h.source_feed, h.site_id, h.point_key, h.is_twin from stated h where h.holds
-),
-vouched as materialized (
-  select distinct p.source_feed, p.site_id, p.point_key, f.feed as by_feed
-  from (
-    select h.source_feed, h.site_id, h.point_key,
-           case when h.evse_norm is not null then array_agg(h.source_feed) filter (where h.holds) over (partition by h.evse_norm) end as by_evse,
-           case when h.uuid_norm is not null then array_agg(h.source_feed) filter (where h.holds) over (partition by h.uuid_norm) end as by_uuid
-    from stated h) p
-  cross join lateral unnest(p.by_evse || p.by_uuid) as f(feed)
-  union
-  select a.source_feed, a.site_id, null, n.source_feed
-  from (select distinct h.source_feed, h.site_id from holders h where h.is_twin) h
-  join charging_sites n on n.source_feed = h.source_feed and n.site_id = h.site_id
+var (
+	// placeTwinKeys are the operator's sites (feed:id) the register's row s is a
+	// twin of (placeTwin), and placeTwinAsked tells a twin by them.
+	placeTwinKeys = `
   cross join lateral (
-    select a.source_feed, a.site_id
-      from (select a.source_feed, a.site_id, a.confidentiality, a.geom, a.operator_tokens, a.street_key, a.house_key, a.postcode from charging_sites a
-             where a.deleted_at is null and not a.access_private and a.closed_at is null
-               and ST_DWithin(a.geom, n.geom, greatest($17::float8, 150)) offset 0) a
-     where a.source_feed = any($5::text[]) and not (a.source_feed = any($16::text[]))
-       and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
-       and ` + twinPair("n") + `) a
+    select case when $20::text[] is not null and s.source_feed = any($16::text[]) then array(
+      select a.source_feed || ':' || a.site_id` + placeTwin + `) end as twin_of offset 0) t`
+	placeTwinAsked = `case when $20::text[] is not null then coalesce(cardinality(t.twin_of) > 0, false) else
+         `
+	placeTwinPlain = `coalesce((s.source_feed = any($16::text[])
+    and exists (
+      select 1` + placeTwin + `)), false)`
+	// placeFees are the columns of a point that its terms need beside those the
+	// plain read has.
+	placeFees = `, ` + furtherFee + ` further_fee, ` + priceDated + ` price_updated_at`
+	// placeStated are what the windows over the records of one point gather: who
+	// holds the terms. The records without a key are one window, and gather none:
+	// each of thousands of rows carried the list of them all. placeVouchedPoint and
+	// placeVouched carry it on.
+	placeStated = `, np.holds, np.denies, np.twin_of,
+         array_agg(np.source_feed) filter (where np.holds and np.evse_norm is not null) over (partition by np.evse_norm) as evse_by,
+         array_agg(np.source_feed) filter (where np.holds and np.uuid_norm is not null) over (partition by np.uuid_norm) as uuid_by`
+	placeVouched = `
+vouched as materialized (
+  select distinct k.site, r.source_feed
+    from ranked r
+    cross join lateral unnest(r.twin_of) as k(site)
+   where $20::text[] is not null and r.holds and r.is_twin
 ),`
+	placeVouchedPoint = `,
+         not p.holds as unsaid, p.evse_by || p.uuid_by as said_by`
+	placeVouchedKept = `, p.unsaid, p.said_by`
+	// placeOnce ends near_pts: its rows are worked out once, before the windows
+	// sort them. Pulled up, each window carried the facts the terms are read from,
+	// and read them again.
+	placeOnce = `
+  offset 0`
+	// placeVouchers are the other sources whose record states the asked terms for
+	// a listed point of the place k that does not state them itself.
+	placeVouchers = `,
+       case when $20::text[] is null then '{}'::text[] else array(
+         select distinct f.feed from kpts q cross join lateral (
+                select unnest(q.said_by) union all select v.source_feed from vouched v where v.site = q.source_feed || ':' || q.site_id) as f(feed)
+          where q.unsaid and q.source_feed = k.source_feed and q.lat = k.lat and q.lon = k.lon and f.feed <> k.source_feed) end as vouched_by`
+)
 
-// placeVouchers are the other sources whose record states the asked terms for
-// the place k.
-const placeVouchers = `,
-       array(select distinct v.by_feed from vouched v
-              where v.source_feed = k.source_feed and v.by_feed <> k.source_feed
-                and v.site_id = any(array_agg(p.site_id))) as vouched_by`
+// placeTerms are whether a point p of the near read holds every asked term, and
+// whether it states the opposite of one.
+var placeTerms = func() string {
+	var holds, denies []string
+	columns := strings.NewReplacer("p.opening_hours_kind", "p.register_opening_hours", "p.payment_card", "p.register_payment_card",
+		"p.free_of_charge", "p.register_free_of_charge", "p.parking_access", "p.register_parking", "$8::timestamptz", "$10::timestamptz")
+	for _, t := range chargeTermRules {
+		rule, asked := columns.Replace(t.rule), `'`+t.term+`' = any($20::text[])`
+		holds = append(holds, `(not `+asked+` or coalesce(`+rule+`, false))`)
+		denies = append(denies, `(`+asked+` and `+rule+` is false)`)
+	}
+	return `, n.twin_of,
+         case when $20::text[] is not null then ` + strings.Join(holds, "\n           and ") + ` end as holds,
+         case when $20::text[] is not null then ` + strings.Join(denies, "\n           or ") + ` end as denies`
+}()
 
-// ofPoint is the alias termsHeld reads a point under.
-var ofPoint = regexp.MustCompile(`\bp\.`)
+// withoutPlaceTerms is the text of chargingPlacesNear without what serves the
+// conditions of its points: a read that is never asked any does not pay for them.
+func withoutPlaceTerms(sql string) string {
+	for _, part := range []string{placePointsKept, placeTwinKeys, placeFees, placeTerms, placeStated, placeVouched, placeVouchedPoint, placeVouchedKept, placeOnce, `, t.twin_of`} {
+		sql = swapOnce(sql, part, "")
+	}
+	return swapOnce(sql, placeTwinAsked+placeTwinPlain+" end as is_twin", placeTwinPlain+" as is_twin")
+}
 
 // twinPair is the platform's rule that the register's site s and the
 // operator's site a, live and within reach of each other, are one: near and of
@@ -142,20 +183,7 @@ with near as materialized (
          s.source_version, s.geom, s.operator_tokens, s.street_key, s.house_key,
          ST_Y(s.geom::geometry) as lat, ST_X(s.geom::geometry) as lon,
          ST_Distance(s.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) as distance_m,
-         coalesce((s.source_feed = any($16::text[])
-    and exists (
-      select 1 from unnest(s.cands) a
-       where a.closed_at is null
-         and a.source_feed = any($5::text[])
-         and not (a.source_feed = any($16::text[]))
-         and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
-         and ST_DWithin(a.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8)
-         and ST_DWithin(a.geom, s.geom, greatest($17::float8, 150))
-         and `+twinPair("s")+`
-         and exists (
-           select 1 from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) ap
-            where ap.source_feed = a.source_feed and ap.site_id = a.site_id
-              and ap.closed_at is null and coalesce(ap.confidentiality, 'noRestriction') = 'noRestriction'))), false) as is_twin
+         `+placeTwinAsked+placeTwinPlain+` end as is_twin, t.twin_of
   from (
     select (c.site).source_feed, (c.site).site_id, (c.site).name, (c.site).operator, (c.site).street, (c.site).house_number, (c.site).postcode, (c.site).city, (c.site).source_version, (c.site).geom, (c.site).operator_tokens, (c.site).street_key, (c.site).house_key, c.cands
       from (
@@ -177,7 +205,7 @@ with near as materialized (
           ) g
       ) c
      where c.k = 0
-  ) s
+  ) s`+placeTwinKeys+`
 ),
 ranks as (
   select r.feed, r.rank from unnest($12::text[], $13::int[]) as r(feed, rank)
@@ -204,26 +232,26 @@ near_pts as (
             where ap.source_feed = a.source_feed and ap.site_id = a.site_id
               and ap.closed_at is null and coalesce(ap.confidentiality, 'noRestriction') = 'noRestriction' and ap.connector_types && array['mcs']::text[]))), false)
               else n.is_twin end as is_twin, n.name, n.operator, n.street, n.house_number, n.postcode, n.city, n.source_version,
-         n.lat, n.lon, n.distance_m
-  from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) p
+         n.lat, n.lon, n.distance_m`+placeTerms+`
+  from (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking`+placeFees+` from charging_points where deleted_at is null) p
   join near n on n.source_feed = p.source_feed and n.site_id = p.site_id
   left join ranks r on r.feed = p.source_feed
   where p.closed_at is null
-    and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'
-),`+placeTermHolders+`
+    and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'`+placeOnce+`
+),
 ranked as (
   select np.source_feed, np.site_id, np.point_key, np.evse_id, np.provider_point_id, np.connector_types, np.max_power_kw, np.evse_norm, np.uuid_norm, np.rank, np.is_twin, np.name, np.operator, np.street, np.house_number, np.postcode, np.city, np.source_version, np.lat, np.lon, np.distance_m,
          min(np.rank) over (partition by np.evse_norm) as best_rank,
          min(np.rank) over (partition by np.uuid_norm) as best_rank_uuid,
          array_agg(np.source_feed) filter (where np.uuid_norm is not null) over (partition by np.uuid_norm) as uuid_feeds,
-         array_agg(np.provider_point_id) filter (where np.uuid_norm is not null) over (partition by np.uuid_norm) as uuid_ids
+         array_agg(np.provider_point_id) filter (where np.uuid_norm is not null) over (partition by np.uuid_norm) as uuid_ids`+placeStated+`
   from near_pts np
-),
+),`+placeVouched+`
 pts as (
   select p.source_feed, p.site_id, p.point_key, p.evse_id, p.provider_point_id, p.connector_types,
          p.max_power_kw,
          p.name, p.operator, p.street, p.house_number, p.postcode, p.city, p.source_version,
-         p.lat, p.lon, p.distance_m, p.uuid_feeds, p.uuid_ids
+         p.lat, p.lon, p.distance_m, p.uuid_feeds, p.uuid_ids`+placeVouchedPoint+`
   from ranked p
   where ($6::numeric is null or p.max_power_kw >= $6::numeric)
     and ($7::text[] is null or p.connector_types && $7::text[])
@@ -242,7 +270,7 @@ kept as (
   limit $4::bigint
 ),
 kpts as materialized (
-  select p.source_feed, p.site_id, p.point_key, p.evse_id, p.provider_point_id, p.connector_types, p.max_power_kw, p.name, p.operator, p.street, p.house_number, p.postcode, p.city, p.source_version, p.lat, p.lon, p.distance_m, p.uuid_feeds, p.uuid_ids from pts p
+  select p.source_feed, p.site_id, p.point_key, p.evse_id, p.provider_point_id, p.connector_types, p.max_power_kw, p.name, p.operator, p.street, p.house_number, p.postcode, p.city, p.source_version, p.lat, p.lon, p.distance_m, p.uuid_feeds, p.uuid_ids`+placeVouchedKept+` from pts p
    where p.distance_m <= (select max(k.distance_m) from kept k)
      and row(p.source_feed, p.lat, p.lon) = any(array(select row(k.source_feed, k.lat, k.lon) from kept k))
 )

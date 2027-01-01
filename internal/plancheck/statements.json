@@ -127,7 +127,7 @@
 "api_charging_last_bodies": {"text":"4ab70e2e62f5f847","queryId":"109481243442865004","from":"2026-12-20T08:53:20Z"},
 "api_charging_near": {"text":"a716be64c872fd66","queryId":"2120927320768283585","meanMs":16.2871,"enough":true,"from":"2026-12-25T10:15:13.269942135Z","cap":{"maxMs":25,"basis":"viafrei-api 2.20.0's budget, kept: 2.21.0's text measured 19.8 ms per call (2026-12-22), and three times that would let a doubling pass"}},
 "api_charging_of": {"text":"6db4a288e74ae652"},
-"api_charging_places_near": {"text":"09e3ab0ebd9336e3","queryId":"-6537059074218431584","meanMs":21.2971,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
+"api_charging_places_near": {"text":"d362a27fa4ad7313","queryId":"-6537059074218431584","meanMs":21.2971,"enough":true,"from":"2026-12-25T10:15:13.269942135Z"},
 "api_charging_register_address": {"text":"2d66294b1e44ec14","queryId":"9120804980689401866","meanMs":25.2667,"from":"2026-12-20T08:53:20Z"},
 "api_charging_site_exit": {"text":"56f82c1e1684abf2","queryId":"-2049867770519563454","meanMs":0.0693,"enough":true,"from":"2026-12-20T08:53:20Z"},
 "api_charging_site_towns": {"text":"0b1fb6f566522560","queryId":"534618946175722031","meanMs":0.244,"enough":true,"from":"2026-12-20T08:53:20Z"},

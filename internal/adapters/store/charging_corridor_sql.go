@@ -155,8 +155,8 @@ from kept k`)
 // chargingCorridor is the corridor read (chargingCorridorOf) as a named
 // statement: $1 and $2 are the line's arrays, every other parameter
 // chargingPlacesNear's, without the conditions it is never asked
-// (placePointsKept, placeTermHolders).
-var chargingCorridor = named("api_charging_corridor", chargingCorridorOf(swapOnce(swapOnce(chargingPlacesNear.SQL, placePointsKept, ""), placeTermHolders, "")),
+// (withoutPlaceTerms).
+var chargingCorridor = named("api_charging_corridor", chargingCorridorOf(withoutPlaceTerms(chargingPlacesNear.SQL)),
 	append([]string{"float8[]", "float8[]"}, chargingPlacesNear.Types[2:17]...)...)
 
 // ChargingCorridor reads the charging sites along road (chargingCorridor):

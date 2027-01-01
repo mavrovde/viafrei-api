@@ -75,16 +75,13 @@ func (s *Store) motorwayRow(ctx context.Context, q roads.CatalogueQuery, familie
 				return motorwayList{ms: ms, counted: counted}, err
 			})
 		})
-	if err != nil {
-		return nil, nil, time.Time{}, err
-	}
 	ms := []roads.Motorway{}
 	for _, m := range l.ms {
 		if m.Road == q.Road {
 			ms = append(ms, m)
 		}
 	}
-	return ms, slices.Clone(l.counted), at, nil
+	return ms, slices.Clone(l.counted), at, err
 }
 
 // motorwaysAt reads the catalogue q asks at now (Motorways).

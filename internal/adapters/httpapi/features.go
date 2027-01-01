@@ -881,6 +881,7 @@ type Availability struct {
 // ChargePoint is one point of a charging site.
 type ChargePoint struct {
 	ID           string              `json:"id"`
+	RecordID     *string             `json:"recordId,omitempty" doc:"Only with group=place: the id of the record the point belongs to, as getWatch takes it (kind charger, target). A place may be several records, and only some of them may report a state: to watch the place, watch the record of a point whose availability is not null, not the place's first."`
 	Current      *string             `json:"current" nullable:"true" enum:"ac,dc,other" doc:"The current delivered; null when not published."`
 	MaxPowerKw   *float64            `json:"maxPowerKw" nullable:"true" doc:"The point's highest power in kW; null when not published."`
 	Availability *Availability       `json:"availability" doc:"The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code)."`

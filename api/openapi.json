@@ -4376,6 +4376,10 @@
             "$ref": "#/components/schemas/PointRanking",
             "description": "Only with sort=price: whether and how the point's price is compared."
           },
+          "recordId": {
+            "description": "Only with group=place: the id of the record the point belongs to, as getWatch takes it (kind charger, target). A place may be several records, and only some of them may report a state: to watch the place, watch the record of a point whose availability is not null, not the place's first.",
+            "type": "string"
+          },
           "terms": {
             "$ref": "#/components/schemas/ChargeTerms",
             "description": "The point's terms of use as its register states them (the terms the conditions filter keeps by): true or false as stated, null when not stated."
@@ -5363,7 +5367,7 @@
             "description": "Only when the place was located by its address: the point the operator published."
           },
           "siteId": {
-            "description": "The platform's key of the place's first record: the site a charger watch (watch_situation, kind charger) takes.",
+            "description": "The platform's key of the place's first record: the site a charger watch (watch_situation, kind charger) takes. Where the place is several records, the one that reports a state may be another: chargePoints[].recordId names each point's.",
             "type": "string"
           },
           "siteIds": {

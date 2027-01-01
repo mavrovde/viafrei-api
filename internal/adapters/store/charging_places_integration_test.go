@@ -215,6 +215,22 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 		t.Errorf("the site by its id: %+v %v", site.Items, err)
 	}
 
+	// So is the record each point names: the one it is read under alone, which
+	// of a place of several records is not always the first's.
+	for _, p := range a.Items {
+		for _, m := range p.Members {
+			for _, pt := range m.Record.Points {
+				if pt.SiteID == nil {
+					t.Fatalf("a point of %s names no record", m.Record.SiteID)
+				}
+				site, err := placesService(st).ChargingSite(bounded(t), placesKey, m.Record.Source+":"+*pt.SiteID, time.Hour)
+				if err != nil || len(site.Items) != 1 || len(site.Items[0].Points) == 0 {
+					t.Errorf("the record %s of the point %s: %+v, %v", *pt.SiteID, pt.PointKey, site.Items, err)
+				}
+			}
+		}
+	}
+
 	// No site within the radius: none, and the circle's count, 0.
 	none, err := placesService(st).ChargingPlaces(bounded(t), placesKey, features.PlaceQuery{At: geo.Point{Lat: 60, Lon: -40}, RadiusM: 1000, Limit: 5})
 	if err != nil || len(none.Items) != 0 || none.InRadius == nil || *none.InRadius != 0 {

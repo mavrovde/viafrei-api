@@ -51,7 +51,7 @@ type ChargingConnector struct {
 // ChargingPlace is what an item of a place-grouped answer adds: the
 // records folded into it and what they say together.
 type ChargingPlace struct {
-	SiteID             string               `json:"siteId" doc:"The platform's key of the place's first record: the site a charger watch (watch_situation, kind charger) takes."`
+	SiteID             string               `json:"siteId" doc:"The platform's key of the place's first record: the site a charger watch (watch_situation, kind charger) takes. Where the place is several records, the one that reports a state may be another: chargePoints[].recordId names each point's."`
 	SiteIDs            []string             `json:"siteIds" doc:"Every record id of the place, siteId first."`
 	Address            *ChargingAddress     `json:"address" doc:"The first record's published address; null when it was filed under an address that is not where the place lies (see reportedAddress)."`
 	ReportedAddress    *ChargingAddress     `json:"reportedAddress,omitempty" doc:"Only when the register row was filed under an address elsewhere (probably the operator's own): that address."`
@@ -245,7 +245,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 				}
 			}
 			for k, pt := range m.Record.Points {
-				cp := ChargePoint{ID: energy.SiteRef(m.Record.Source, pt.PointKey), MaxPowerKw: pt.MaxPowerKw,
+				cp := ChargePoint{ID: energy.SiteRef(m.Record.Source, pt.PointKey), RecordID: recordID(m.Record, pt), MaxPowerKw: pt.MaxPowerKw,
 					Connectors: pointConnectors(energy.ChargePoint{MaxPowerKw: pt.MaxPowerKw, ConnectorTypes: pt.ConnectorTypes}, a.Lang),
 					Terms:      chargeTermsOf(pt.Terms, pt.TermsSaid), FurtherFee: pt.FurtherFee, Prices: chargePrices(pt.Prices)}
 				place.FurtherFee = place.FurtherFee || pt.FurtherFee
@@ -292,6 +292,16 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 		noteChangesAt(ctx, a.At.Add(window))
 	}
 	return out, published
+}
+
+// recordID is the id of the record a point of a place belongs to, as a site
+// is asked by it: the point's own where its record folds several.
+func recordID(r energy.PlaceRecord, pt energy.PlacePoint) *string {
+	id := r.Source + ":" + r.SiteID
+	if pt.SiteID != nil {
+		id = r.Source + ":" + *pt.SiteID
+	}
+	return &id
 }
 
 func hasRegister(recs []energy.PlaceRecord, reg energy.SourceRegister) bool {

@@ -245,12 +245,12 @@ const chargingSiteShown = "c.deleted_at is null and c.geom is not null and c.clo
 // a traffic message carries none.
 var trafficEventsOfFamilies = strings.NewReplacer(
 	rulesPerRow("b.source_ref"), rulesOfFamilies("b.source_ref"),
-	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n            "+autobahnSiteKey+" AS site_key,\n",
+	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n            "+autobahnWritten+",\n            "+autobahnSiteKey+" AS site_key,\n",
 	autobahnBranchEnd, "            NULL::text AS confidentiality,\n"+
 		"            COALESCE(a.land_code, contract_junction_land(st_pointonsurface(a.geom::geometry)::geometry(Point,4326)::geography)) AS land_code,\n"+
 		"            a.site_key\n"+
 		"           FROM autobahn a\n"+
-		"          WHERE NOT (COALESCE(a.p ->> 'future', '') = 'true' OR COALESCE(NOT autobahn_validity_overlaps(a.p -> 'description', $2, $2), false))\n",
+		"          WHERE NOT "+autobahnOutOfForce("a.p ->> 'future'", autobahnStarts("a", "a.p ->> 'startTimestamp'", "(a.p -> 'description')"), autobahnPeriodHolds("a", "a.p -> 'description'", "$2::timestamptz"), "$2::timestamptz")+"\n",
 	datexBranchEnd, "            e.confidentiality,\n            e.land_code,\n            NULL::text AS site_key\n"+
 		"           FROM road_events e\n          WHERE (e.valid_windows IS NULL OR e.valid_windows @> $2) AND e.deleted_at IS NULL\n",
 	landPerEvent, "LEFT JOIN LATERAL ( SELECT b.land_code AS code) land ON true",

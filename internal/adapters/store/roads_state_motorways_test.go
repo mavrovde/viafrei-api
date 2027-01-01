@@ -42,7 +42,7 @@ func TestTheLandsMotorwaysReadTheAutobahnRowsAlone(t *testing.T) {
 // that holds a fragment the key extends other than once panics.
 func TestTheLandsMotorwaysCountTheAutobahnSites(t *testing.T) {
 	s := stateMotorways.SQL
-	for _, want := range []string{"count(distinct e.site_key)", "e.derived_site_key", "autobahn_site_key(", " site_key, ", "a.site_key\n", "b.site_key, "} {
+	for _, want := range []string{"count(distinct e.site_key)", "e.derived_site_key", "autobahn_site_key(", " site_key, ", "a.site_key, ", "b.site_key, "} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the Land's motorway counts lack %q", want)
 		}

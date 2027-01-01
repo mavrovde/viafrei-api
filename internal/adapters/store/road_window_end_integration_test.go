@@ -24,12 +24,13 @@ var endsAt = geo.Point{Lat: 51.4818, Lon: 7.2162}
 var endsStarts = map[string]string{"now": "-1 day", "soon": "12 hours", "week": "3 days", "later": "30 days"}
 
 // endsForms are the ways a source states a start: the operator's messages as a
-// time (op-time), marked as future with the start in words (op-words), by the
+// time (op-time), marked as future with the start in words (op-words), in words
+// alone, with no mark (op-said), by the
 // validity windows they list, one of them past (op-nights), and marked as
 // future with no start to read (op-open, later only); an access point's as the
 // whole validity (msg-time) and by its windows (msg-nights); and a city's works
 // (city).
-var endsForms = []string{"op-time", "op-words", "op-nights", "msg-time", "msg-nights", "city"}
+var endsForms = []string{"op-time", "op-words", "op-said", "op-nights", "msg-time", "msg-nights", "city"}
 
 // endsSeed plants on A991 and beside it one situation for each form and start,
 // its key the form and the start.
@@ -69,6 +70,7 @@ func endsSeed() []string {
 		out = append(out,
 			operator("op-time-"+when, `to_char((`+at+`) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`, future, `null::text`, n),
 			operator("op-words-"+when, `null::text`, future, words, n+10),
+			operator("op-said-"+when, `null::text`, "false", words, n+30),
 			operator("op-nights-"+when, `null::text`, "false", nights, n+20),
 			message("msg-time-"+when, "null", at, n),
 			message("msg-nights-"+when, `tstzmultirange(tstzrange(now() - interval '9 days', now() - interval '8 days'), tstzrange(`+at+`, `+at+` + interval '2 days'))`, `now() - interval '9 days'`, n+10),
@@ -178,6 +180,7 @@ func TestNoListHoldsWhatBeginsAfterItsWindow(t *testing.T) {
 				if r.name == "a motorway" && days == 0 {
 					inForce = len(got)
 				}
+				shownAsTheyBegin(t, p.Items, now, r.window(days).Ahead)
 			}
 		})
 	}
@@ -220,4 +223,133 @@ func TestNoListHoldsWhatBeginsAfterItsWindow(t *testing.T) {
 			t.Errorf("the national counts do not hold what is in force: %v", all)
 		}
 	})
+}
+
+// shownAsTheyBegin: each situation is shown from the start it has next, a works
+// by its windows too, however many are past; those to come, and the one that
+// states no start to read, stand in a list ahead after all in force.
+func shownAsTheyBegin(t *testing.T, items []roads.Situation, now time.Time, ahead bool) {
+	t.Helper()
+	after := map[string]time.Duration{"soon": 12 * time.Hour, "week": 3 * 24 * time.Hour, "later": 30 * 24 * time.Hour}
+	toCome := false
+	for _, v := range items {
+		i := strings.LastIndex(v.OriginKey, "-")
+		if i < 0 || !strings.HasPrefix(v.OriginKey, "op-") && !strings.HasPrefix(v.OriginKey, "msg-") {
+			continue
+		}
+		form, when := v.OriginKey[:i], v.OriginKey[i+1:]
+		if v.StartUnknown != (form == "op-open") {
+			t.Errorf("%s: start not known %v", v.OriginKey, v.StartUnknown)
+		}
+		in, later := after[when]
+		if later && form != "op-open" {
+			// The words state minutes.
+			if d := v.From.Sub(now.Add(in)); d < -2*time.Minute || d > 2*time.Minute {
+				t.Errorf("%s is shown from %s, want %s", v.OriginKey, v.From, now.Add(in))
+			}
+		}
+		if ahead && toCome && !later {
+			t.Errorf("%s, in force, stands after one to come", v.OriginKey)
+		}
+		toCome = toCome || later
+	}
+}
+
+// TestWhatBeginsInALaterWindow: a window that begins after now holds the
+// operator's works by any of the validity windows they list, also of one in
+// force now and of one whose first is past, beside those that begin sooner and
+// state no end; and a list of what starts holds the nights that come next.
+func TestWhatBeginsInALaterWindow(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	req.Covers(t, "FR-ROAD-001", "FR-ROAD-006")
+	seed := endsSeed()
+	berlin := func(at string) string {
+		return `to_char((now() + interval '` + at + `') at time zone 'Europe/Berlin', 'DD.MM.YYYY, "um" HH24:MI "Uhr"')`
+	}
+	// In force now and again in three days.
+	seed = append(seed, `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, geom, raw, raw_hash, source, land_code)
+		select observed_at, road, kind, 'op-again', title, geom, jsonb_build_object('isBlocked', 'false', 'future', 'false', 'description',
+		       jsonb_build_array('In folgenden Zeiträumen gültig:', `+berlin("-1 hour")+` || ' bis ' || `+berlin("5 hours")+`, `+berlin("72 hours")+` || ' bis ' || `+berlin("80 hours")+`)),
+		       decode(md5('op-again'), 'hex'), source, land_code from public.autobahn_events where ext_id = 'op-nights-now'`)
+	st, _ := private(t, seed...)
+	now := time.Now()
+	fams := roads.Families{Roads: []string{roads.MotorwayFamily}}
+	keys := func(p roads.Page) []string {
+		var out []string
+		for _, v := range p.Items {
+			if strings.HasPrefix(v.OriginKey, "op-") {
+				out = append(out, v.OriginKey)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	later := roads.Filter{MinSeverity: roads.SeverityInfo, From: now.Add(70 * time.Hour), Until: now.Add(90 * time.Hour), Ahead: true}
+	p, err := st.SituationsOnRoad(bounded(t), roads.CorridorQuery{Road: "A991", Direction: roads.DirectionBoth, Class: roads.ClassMotorway, Filter: later, Limit: 200}, fams, now)
+	if got, want := keys(p), []string{"op-again", "op-nights-week", "op-said-soon", "op-said-week", "op-time-soon", "op-time-week", "op-words-soon", "op-words-week"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("a later window: %v, want %v: %v", got, want, err)
+	}
+	week := roads.Filter{MinSeverity: roads.SeverityInfo, From: now, Until: now.Add(7 * 24 * time.Hour), Ahead: true}
+	p, err = st.SituationsNear(bounded(t), roads.AreaQuery{State: "de", Starting: true, Filter: week, Limit: 10000}, fams, now)
+	if got, want := keys(p), []string{"op-nights-soon", "op-nights-week", "op-said-soon", "op-said-week", "op-time-soon", "op-time-week", "op-words-soon", "op-words-week"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("what starts in the week: %v, want %v: %v", got, want, err)
+	}
+}
+
+// TestWhatTheWriterDerivedIsReadAsTheEntryItself: an operator's entry whose
+// writer stored the start it states and what its validity windows say answers as
+// the same entry without them, in the lists and in the national counts; and the
+// stored ones are what is read while they stand.
+func TestWhatTheWriterDerivedIsReadAsTheEntryItself(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	req.Covers(t, "FR-ROAD-001", "FR-ROAD-003")
+	st, db := private(t, endsSeed()...)
+	now := time.Now()
+	fams := roads.Families{Roads: []string{roads.MotorwayFamily}}
+	conn, err := db.Owner(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(bounded(t)) }()
+	write := func(sql string) {
+		t.Helper()
+		if _, err := conn.Exec(bounded(t), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() (out []string) {
+		t.Helper()
+		for _, f := range []roads.Filter{{MinSeverity: roads.SeverityInfo}, {MinSeverity: roads.SeverityInfo, From: now, Until: now.Add(7 * 24 * time.Hour), Ahead: true}} {
+			p, err := st.SituationsOnRoad(bounded(t), roads.CorridorQuery{Road: "A991", Direction: roads.DirectionBoth, Class: roads.ClassMotorway, Filter: f, Limit: 200}, fams, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, v := range p.Items {
+				out = append(out, fmt.Sprint(f.Ahead, " ", v.OriginKey, " ", v.From.UTC().Format(time.RFC3339), " ", v.StartUnknown))
+			}
+		}
+		return out
+	}
+	entry := read()
+	write(`update public.autobahn_events e set derived_starts_at = s.starts_at, derived_future = s.future,
+		states_validity = v.holds is not null, validity_at_write = v.holds, validity_next_change = autobahn_validity_next_change(e.raw->'description', e.observed_at)
+		from public.autobahn_events o cross join lateral autobahn_starts_at(o.raw) s
+		cross join lateral (select autobahn_validity_overlaps(o.raw->'description', o.observed_at, o.observed_at) holds) v
+		where o.ext_id = e.ext_id and o.observed_at = e.observed_at and e.road = 'A991'`)
+	if written := read(); !slices.Equal(entry, written) || len(entry) < 10 {
+		t.Errorf("with what the writer derived:\n%v\nwithout it:\n%v", written, entry)
+	}
+	write(`update public.autobahn_events set derived_starts_at = now() + interval '40 days' where ext_id = 'op-time-now'`)
+	write(`update public.autobahn_events set validity_at_write = false, validity_next_change = now() + interval '40 days' where ext_id = 'op-nights-now'`)
+	left := read()
+	for _, key := range []string{"op-time-now", "op-nights-now"} {
+		if slices.ContainsFunc(left, func(s string) bool { return strings.Contains(s, key) }) {
+			t.Errorf("%s is listed against what its writer derived", key)
+		}
+	}
+	// The verdict no longer stands: the entry is asked again.
+	write(`update public.autobahn_events set validity_next_change = now() - interval '10 seconds' where ext_id = 'op-nights-now'`)
+	if again := read(); !slices.ContainsFunc(again, func(s string) bool { return strings.Contains(s, "false op-nights-now ") }) {
+		t.Errorf("a verdict that has run out is still read: %v", again)
+	}
 }

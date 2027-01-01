@@ -70,6 +70,10 @@ var motorwayCountsEvery = namedOpaque("api_motorway_counts_every", `
   where e.road = any($1::text[])
   group by e.road, e.kind`, "text[]", "timestamptz[]", "timestamptz")
 
+// motorwayFrameTicks are the roads of $1 with a reading in the half hour before
+// the past instant $2, each with its newest (motorwayLatest at that instant).
+var motorwayFrameTicks = namedOpaque("api_motorway_frame_ticks", operatorReadingsAt("$1::text[]", "$2::timestamptz"), "text[]", "timestamptz")
+
 // motorwayFrameRows are the page's rows of every road of $1 at its tick of
 // $2 (the platform's autobahnRowsAtTicks), each row filed on its road and
 // each row whose title names another road of $1 as well, with its stored

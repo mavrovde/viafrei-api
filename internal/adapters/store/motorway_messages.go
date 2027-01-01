@@ -110,7 +110,7 @@ type operatorAsked struct {
 
 // operatorMessages is the relation of the road operator's messages as they
 // stand, in the columns of snapshotColumns. Of road_events a message stands
-// while it is open and was seen in the window: a road, or one of its lists,
+// while it is open, was there by now and was seen in the window: a road, or one of its lists,
 // that is not read keeps its messages that long and no other road's, as the
 // last snapshot of a road did.
 func operatorMessages(q operatorAsked) string {
@@ -130,7 +130,7 @@ func operatorMessages(q operatorAsked) string {
     select ` + stateColumns("r.payload", site, q.now) + `
       from road_events r
      where ` + operatorMoved + ` and r.feed_key = '` + autobahnFamily + `'` + open + ` and r.deleted_at is null
-       and r.last_seen_at > ` + q.now + ` - ` + window + ` and ` + q.state + `)`
+       and r.first_seen_at <= ` + q.now + ` and r.last_seen_at > ` + q.now + ` - ` + window + ` and ` + q.state + `)`
 }
 
 // seenWithin is whether the snapshot a was read in the window before now.
@@ -154,8 +154,18 @@ func operatorNewest(now string) string {
 	return `
   select case when ` + operatorMoved + ` then (
            select max(least(r.last_seen_at, ` + now + `)) from road_events r
-            where r.feed_key = '` + autobahnFamily + `' and r.closed_at is null and r.deleted_at is null and r.last_seen_at > ` + now + ` - ` + operatorWindow + `)
+            where r.feed_key = '` + autobahnFamily + `' and r.closed_at is null and r.deleted_at is null and r.first_seen_at <= ` + now + `
+              and r.last_seen_at > ` + now + ` - ` + operatorWindow + `)
          else (select max(a.observed_at) from autobahn_events a where ` + seenWithin(now, operatorWindow) + `) end as t`
+}
+
+// operatorReadingsAt are operatorReadings at the past instant at, of the
+// messages as operatorMessagesAt has them.
+func operatorReadingsAt(roads, at string) string {
+	return `
+  select m.road, max(m.observed_at) as t
+  from ` + operatorMessagesAt(at, `autobahn_events a`, `a.road = any(`+roads+`) and `+seenWithin(at, operatorWindow), `r.road_number = any(`+roads+`)`) + ` m
+  group by m.road`
 }
 
 // snapshotsAt is whether the snapshots hold the past instant at: one was read

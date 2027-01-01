@@ -170,7 +170,7 @@ func (s *Store) MotorwayCountsNow(ctx context.Context, families []string, now ti
 // MotorwayFrame returns the counts of each road of refs at the past
 // instant at, as the platform's live map counts a past frame: each road's
 // latest Autobahn GmbH sweep within half an hour before at
-// (motorwayLatest), its rows counted as the summary counts them
+// (motorwayFrameTicks), its rows counted as the summary counts them
 // (motorwayCountsEvery); a road without a sweep counts nothing (all zero).
 // With no sweep of any road the frame is unknown: nil. A frame is read once
 // at a time and kept (frameCache): a settled one until the Berlin day ends,
@@ -190,7 +190,7 @@ func (s *Store) motorwayFrame(ctx context.Context, refs []string, at time.Time, 
 // readFrame reads the frame MotorwayFrame answers.
 func (s *Store) readFrame(ctx context.Context, refs []string, at time.Time) (map[string]roads.SituationCounts, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]roads.SituationCounts, error) {
-		rows, _ := run(ctx, tx, motorwayLatest, refs, at)
+		rows, _ := run(ctx, tx, motorwayFrameTicks, refs, at)
 		var (
 			swept []string
 			ticks []time.Time

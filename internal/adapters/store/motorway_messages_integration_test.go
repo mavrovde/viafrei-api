@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
 // toState moves the road operator's messages as a writer of state has them:
@@ -43,6 +44,18 @@ var toState = []string{
 	`drop table moved`,
 	`delete from autobahn_events where source = 'autobahn'`,
 	`delete from autobahn_sweeps`,
+}
+
+// inEitherTable runs check over the planted rows as they are, the snapshots,
+// and with the road operator's messages moved to road_events.
+func inEitherTable(t *testing.T, rows []string, check func(*testing.T, *store.Store, *pgtest.DB)) {
+	t.Helper()
+	for name, all := range map[string][]string{"snapshots": rows, "state": slices.Concat(rows, toState)} {
+		t.Run(name, func(t *testing.T) {
+			st, db := private(t, all...)
+			check(t, st, db)
+		})
+	}
 }
 
 // stretchSeed is, beside motorwaySeed and autobahnListSeed, what the readers
@@ -266,7 +279,7 @@ func TestStoredValidityWindowsDecideAsTheWordsDo(t *testing.T) {
 // message of road_events by the content it had then, and not one that came or
 // ended otherwise.
 func TestAPastFrameHasWhatAMessageSaidThen(t *testing.T) {
-	st, _ := private(t, append(slices.Concat(motorwaySeed, toState),
+	st, db := private(t, append(slices.Concat(motorwaySeed, toState),
 		// a jam now, a warning that is none twenty minutes ago
 		`update road_event_ticks set payload = payload - 'abnormalTrafficType' where publication_id = 'j1.de1' and observed_at < now() - interval '15 minutes'`,
 		`update road_events set first_seen_at = now() - interval '1 hour', closed_at = now() - interval '5 minutes' where publication_id = 'r1.de1'`)...)
@@ -281,8 +294,17 @@ func TestAPastFrameHasWhatAMessageSaidThen(t *testing.T) {
 	if f := frame(0); f.Jams != 1 || f.Roadworks != 1 {
 		t.Errorf("now: %+v", f)
 	}
+	// the A99 had messages then, whatever became of them
+	if f, err := st.MotorwayFrameAt(bounded(t), []string{"A99"}, at.Add(-3*time.Hour), time.Now); err != nil || f != nil {
+		t.Errorf("a frame from before any reading: %+v %v", f, err)
+	}
 	if f := frame(15 * time.Minute); f.Jams != 0 || f.Warnings != 1 || f.Roadworks != 1 {
 		t.Errorf("15 minutes ago: %+v", f)
+	}
+	// The road is swept then though all its messages have ended since.
+	ownerExec(t, db, `update road_events set closed_at = now() where feed_key = 'autobahn' and closed_at is null`)
+	if f := frame(15*time.Minute + time.Millisecond); f.Warnings != 1 || f.Roadworks != 1 {
+		t.Errorf("15 minutes ago, ended since: %+v", f)
 	}
 }
 

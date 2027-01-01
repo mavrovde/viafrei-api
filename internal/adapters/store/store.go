@@ -185,6 +185,9 @@ type Store struct {
 	// placesKept holds the reads around a place that change with their
 	// sources alone (WithPlaceReads); nil when off.
 	placesKept *placeReads
+	// pointsKept holds the municipality of each point a road message lies at
+	// (WithPointReads); nil when off.
+	pointsKept *placeReads
 
 	refs  references
 	facts schemaFacts

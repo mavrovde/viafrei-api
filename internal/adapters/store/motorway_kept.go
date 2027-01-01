@@ -47,6 +47,24 @@ func motorwayKeptRead[T any](ctx context.Context, s *Store, read string, inputs 
 		v, err := live(ctx, at)
 		return v, time.Time{}, err
 	}
+	v, readAt, err := motorwayKeptOr(ctx, s, read, inputs, live, func(ctx context.Context) (T, error) {
+		return liveOnce(ctx, s, "motorway_page", append([]string{read}, inputs...), func(ctx context.Context) (T, error) { return live(ctx, at) })
+	})
+	if err != nil {
+		return v, time.Time{}, err
+	}
+	return clone(v), readAt, nil
+}
+
+// motorwayKeptOr is motorwayKeptRead with the read of a request that finds
+// nothing kept its own (now), which need not be the kept one (live): a kept
+// read may hold more than a request asks. The value is every request's.
+func motorwayKeptOr[T any](ctx context.Context, s *Store, read string, inputs []string,
+	live func(ctx context.Context, at time.Time) (T, error), now func(context.Context) (T, error)) (T, time.Time, error) {
+	if s.motorwayKept == nil {
+		v, err := now(ctx)
+		return v, time.Time{}, err
+	}
 	aud := access.AudienceOf(ctx)
 	key := strings.Join(append([]string{string(aud), read}, inputs...), "|")
 	r, readAt, ok := s.motorwayKept.lookup(key, func(ctx context.Context) (keptValue[any], error) {
@@ -56,14 +74,11 @@ func motorwayKeptRead[T any](ctx context.Context, s *Store, read string, inputs 
 		return keptValue[any]{at: now, v: v}, err
 	}, false)
 	if !ok {
-		v, err := liveOnce(ctx, s, "motorway_page", key, func(ctx context.Context) (T, error) { return live(ctx, at) })
-		if err != nil {
-			return v, time.Time{}, err
-		}
-		return clone(v), time.Time{}, nil
+		v, err := now(ctx)
+		return v, time.Time{}, err
 	}
 	provenance.NoteKeptRead(ctx, readAt)
 	// The read name in the key fixes T per entry, so this assertion cannot fail.
 	v, _ := r.v.(T)
-	return clone(v), readAt, nil
+	return v, readAt, nil
 }

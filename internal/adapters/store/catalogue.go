@@ -34,29 +34,57 @@ import (
 //
 // With WithKeeper, a list of every road or of one Land's (no Road) comes from
 // its kept read (#402) while it holds one, as of that read (readAt; zero
-// when read now). One road's row comes from the kept reads of its
-// motorway's page (WithMotorwayKeeper) while they hold it, as of that read.
+// when read now). One road's row comes from the kept read of every road's
+// (motorwayRow) while the motorways' keeper (WithMotorwayKeeper) holds it, as of
+// that read.
 func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) (ms []roads.Motorway, counted []string, readAt time.Time, err error) {
 	if r, ok := s.keptMotorways(ctx, q, families, s.motorwaysAt); ok {
 		return slices.Clone(r.v.ms), slices.Clone(r.v.counted), r.at, nil
 	}
 	if q.Road != "" && q.Near == nil {
-		inputs := []string{q.Road, "state=" + q.State, "limit=" + strconv.Itoa(q.Limit), "exits=" + strconv.FormatBool(q.WithExits),
-			"fresh=" + strconv.Itoa(int(q.SummaryFresh.Seconds())), familiesKey(families)}
-		l, at, err := motorwayKeptRead(ctx, s, "motorway_list", inputs, now,
-			func(ctx context.Context, at time.Time) (motorwayList, error) {
-				ms, counted, err := s.motorwaysAt(ctx, q, families, at)
-				return motorwayList{ms: ms, counted: counted}, err
-			}, func(l motorwayList) motorwayList {
-				return motorwayList{ms: slices.Clone(l.ms), counted: slices.Clone(l.counted)}
-			})
-		return l.ms, l.counted, at, err
+		return s.motorwayRow(ctx, q, families, now)
 	}
 	l, err := liveOnce(ctx, s, "motorways", []any{q, familiesKey(families)}, func(ctx context.Context) (motorwayList, error) {
 		ms, counted, err := s.motorwaysAt(ctx, q, families, now)
 		return motorwayList{ms: ms, counted: counted}, err
 	})
 	return slices.Clone(l.ms), slices.Clone(l.counted), time.Time{}, err
+}
+
+// everyMotorway is more roads than the register can hold: a motorway's number
+// has at most three digits (motorwaysOf).
+const everyMotorway = 1000
+
+// motorwayRow is the catalogue of the one road q asks: its row, and the
+// families counted on every road, from the kept read of every road's row while
+// the motorways' keeper holds it, as of that read. The families counted are of
+// all roads, so a read of one road reads every road's situations, as the read
+// of them all does: kept a road each, the country was read as often as there
+// are roads. Until every road's is kept the one road is read on its request.
+func (s *Store) motorwayRow(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) ([]roads.Motorway, []string, time.Time, error) {
+	every := roads.CatalogueQuery{State: q.State, Limit: everyMotorway, WithExits: true, SummaryFresh: q.SummaryFresh}
+	inputs := []string{"state=" + q.State, "fresh=" + strconv.Itoa(int(q.SummaryFresh.Seconds())), familiesKey(families)}
+	l, at, err := motorwayKeptOr(ctx, s, "motorway_list", inputs,
+		func(ctx context.Context, at time.Time) (motorwayList, error) {
+			ms, counted, err := s.motorwaysAt(ctx, every, families, at)
+			return motorwayList{ms: ms, counted: counted}, err
+		},
+		func(ctx context.Context) (motorwayList, error) {
+			return liveOnce(ctx, s, "motorway_row", []any{q, familiesKey(families)}, func(ctx context.Context) (motorwayList, error) {
+				ms, counted, err := s.motorwaysAt(ctx, q, families, now)
+				return motorwayList{ms: ms, counted: counted}, err
+			})
+		})
+	if err != nil {
+		return nil, nil, time.Time{}, err
+	}
+	ms := []roads.Motorway{}
+	for _, m := range l.ms {
+		if m.Road == q.Road {
+			ms = append(ms, m)
+		}
+	}
+	return ms, slices.Clone(l.counted), at, nil
 }
 
 // motorwaysAt reads the catalogue q asks at now (Motorways).

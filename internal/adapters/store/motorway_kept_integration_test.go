@@ -96,6 +96,47 @@ func TestAKeptMotorwayRowIsTheLiveRowAtItsRead(t *testing.T) {
 	}
 }
 
+// The families a motorway's row counts are of every road, so the rows of all are
+// one kept read: after one road's question each road, and one that is none, is
+// answered as its own read answers it, and the keeper read the country once.
+func TestEveryMotorwaysRowComesFromOneKeptRead(t *testing.T) {
+	now, _ := busiest(t)
+	st := seeded(t)
+	every := families(t, st, "roads")
+	kept := seeded(t).KeepMotorwaysAt(now)
+	of := func(road string) roads.CatalogueQuery {
+		return roads.CatalogueQuery{Road: road, Limit: 1, SummaryFresh: time.Hour}
+	}
+	if _, _, _, err := kept.Motorways(bounded(t), of("A101"), every, now); err != nil {
+		t.Fatal(err)
+	}
+	if cold := kept.WarmKept(lapped(t)); len(cold) != 0 {
+		t.Fatalf("not kept: %v", cold)
+	}
+	all, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Limit: 500}, every, now)
+	if err != nil || len(all) < 2 {
+		t.Fatalf("%d roads %v", len(all), err)
+	}
+	for _, road := range append([]string{"A998"}, refsOf(all)...) {
+		live, counted, _, err := st.Motorways(bounded(t), of(road), every, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms, c, readAt, err := kept.Motorways(bounded(t), of(road), every, now)
+		if err != nil || !readAt.Equal(now) || !reflect.DeepEqual(ms, live) || !reflect.DeepEqual(c, counted) {
+			t.Errorf("%s: kept %+v %v as of %v %v, live %+v %v", road, ms, c, readAt, err, live, counted)
+		}
+	}
+}
+
+func refsOf(ms []roads.Motorway) []string {
+	out := make([]string, len(ms))
+	for i, m := range ms {
+		out[i] = m.Road
+	}
+	return out
+}
+
 // The kept towns along a motorway are the live read at its instant.
 func TestTheKeptTownsAlongAMotorwayAreTheLiveReadAtItsRead(t *testing.T) {
 	st, _ := private(t, motorwayPlacesSeed...)

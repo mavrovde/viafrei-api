@@ -263,7 +263,7 @@ var (
      and `+planInForce+`
      and not `+planNowCopied+`
    order by array_position($2::text[], e.road_number), coalesce(lower(w.x), e.overall_start) nulls last, e.publication_id
-   limit $4::int`, "text[]", "text[]", "timestamptz", "int", "timestamptz", "text[]", "text[]", "text[]")
+   limit $4::int`, "text[]", "text[]", "timestamptz", "int", "timestamptz", "text[]", "text[]", "text[]", "text[]")
 	motorwayJamTicks = named("api_motorway_jam_ticks", `
   with q as (
     select q.road, q.stem, q.title, q.subtitle, (q.i - 1)::int as grp

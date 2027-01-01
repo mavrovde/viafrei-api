@@ -35,6 +35,32 @@ const copied = `((m0.feed_key, m0.publication_id) in (
 const operatorWorks = `(select jsonb_agg(distinct jsonb_strip_nulls(jsonb_build_object('number', regexp_replace(w.ext_id, '(--|#).*$', ''),
            'starts', coalesce(w.starts_at, case when not w.future then w.observed_at end), 'closes', w.kind = 'closure' or coalesce(w.is_blocked, '') = 'true'))) from m w)`
 
+// wordsClose is whether the words of the traffic message e say that it closes the
+// road, or, where they say nothing of it, its management type does: a closed lane
+// or path, a limit of weight and a closure called off are none.
+const wordsClose = `(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(coalesce((select string_agg(v #>> '{}', ' ') from jsonb_path_query(e.payload, '$.situationRecord[*].generalPublicComment[*].comment.values.value."#text"') v), ''), '(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*sperrung', ' ', 'gi'), '(?<![A-Za-zÄÖÜäöüß])(?<!(?:und|oder|sowie)\s+(?:(?:der|die|das|den)\s+)?)(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*(?:\s*(?:und|oder|sowie)\s*(?:(?:der|die|das|den)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*)*(?:\s+(?:ist|sind|wird|werden|teilweise|zeitweise|jeweils|abschnittsweise|einseitig|kurzzeitig))*\s+gesperrt', ' ', 'gi'), '(?:voll)?sperrung(?:\s*/\s*[A-Za-zÄÖÜäöüß]+)?\s+(?:nur\s+)?(?:(?:des|der|von|einer|eines|zweier|für\s+den|für\s+die)\s+)?(?:(?:link|recht|mittler|äußer|inner|erst|zweit|dritt)(?:en|er|es|e)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*', ' ', 'gi'), '(?:^|(?<=[.;:!?\n]))\s*?(?:(?:der|die|das)\s+)?(?:(?:link|recht|mittler|äußer|inner|erst|zweit|dritt)(?:en|er|es|e)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*(?:\s*(?:,|und|oder|sowie)\s*(?:(?:der|die|das)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*)*(?:\s+(?:der|des)(?:\s+[A-Za-zÄÖÜäöüß]+){1,3})?\s+(?:ist|sind|wird|werden|bleibt|bleiben)\s(?:(?!(?<![A-Za-zÄÖÜäöüß])(?:ist|sind|wird|werden|bleibt|bleiben|(?:und|oder|sowie)\s+(?:der|die|das))(?![A-Za-zÄÖÜäöüß]))(?:[^.;,\n]|[0-9]\.|,(?!\s*(?:der|die|das)\s)))*?gesperrt', ' ', 'gi'), '(?:halb|ein)seitig[A-Za-zÄÖÜäöüß]*\s+(?:gesperrt|sperrung)', ' ', 'gi'), 'sperrung\s+(?:ist\s+|wurde\s+|wird\s+)?(?:aufgehoben|beendet)', ' ', 'gi'), '(?:nicht|kein[A-Za-zÄÖÜäöüß]*)\s+(?:mehr\s+)?(?:gesperrt|sperrung)', ' ', 'gi'), 'für\s+(?:(?:kraft)?fahrzeuge|lkw|lastkraftwagen|lastwagen)\s+(?:mit\s+(?:einem\s+)?(?:zul[äa]ssigen\s+)?gesamtgewicht\s+)?(?:über|ab|von)\s+[0-9]+(?:[,.][0-9]+)?\s*t(?![A-Za-zÄÖÜäöüß])\s+gesperrt', ' ', 'gi'), '(?:gesperrt|sperrung)\s+für\s+(?:(?:kraft)?fahrzeuge|lkw|lastkraftwagen|lastwagen)\s+(?:mit\s+(?:einem\s+)?(?:zul[äa]ssigen\s+)?gesamtgewicht\s+)?(?:über|ab|von)\s+[0-9]+(?:[,.][0-9]+)?\s*t(?![A-Za-zÄÖÜäöüß])', ' ', 'gi') ~* 'gesperrt|sperrung'
+           or (jsonb_path_exists(e.payload, '$.situationRecord[*].roadOrCarriagewayOrLaneManagementType."#text" ? (@ == "roadClosed" || @ == "carriagewayClosures")')
+               and not coalesce((select string_agg(v #>> '{}', ' ') from jsonb_path_query(e.payload, '$.situationRecord[*].generalPublicComment[*].comment.values.value."#text"') v), '') ~* 'gesperrt|sperrung'))`
+
+// messageCloses is whether the traffic message e closes its road at at or later, as
+// the road status reads it: by its type, or, of a source whose words may say a
+// closure (worded, answers.Copies), by its words (wordsClose) until the closure
+// they state has ended.
+func messageCloses(e, worded, at string) string {
+	return `(` + typeCloses(e+".event_type") + ` or case when ` + e + `.feed_key = any(` + worded + `::text[]) then ` + wordsCloseFrom(e, at) + ` else false end)`
+}
+
+// typeCloses is whether a traffic message of the type closes its road.
+func typeCloses(eventType string) string {
+	return `coalesce(` + eventType + ` ~* 'closure|closed|blocked|sperrung', false)`
+}
+
+// wordsCloseFrom is whether the words of the traffic message e close its road at at
+// or later.
+func wordsCloseFrom(e, at string) string {
+	return `(coalesce(` + e + `.closure_ends_at > ` + at + `, true) and coalesce(` + strings.ReplaceAll(wordsClose, "e.payload", e+".payload") + `, false))`
+}
+
 // copiedByNumber is whether the message m0 of a road repeats a works the operator
 // lists there (works, operatorWorks): one of a source that is told to repeat the
 // operator by the works' number (source, of and by, answers.Copies). As in every
@@ -71,6 +97,6 @@ var operatorWorksNow = `(select coalesce(jsonb_agg(distinct jsonb_build_object('
      and not coalesce(s.future, false) and coalesce(s.starts_at <= $3::timestamptz, true) and not ` + exitSweepOutOfForce + `)`
 
 // planNowCopied is copiedByNumber for the plan's works in force e of a motorway
-// ($6 to $8 the copying sources), beside the operator's (operatorWorksNow).
+// ($6 to $9 the copying sources, answers.Copies), beside the operator's (operatorWorksNow).
 var planNowCopied = strings.ReplaceAll(copiedByNumber(operatorWorksNow, "$6", "$7", "$8",
-	`coalesce(m0.event_type ~* 'closure|closed|blocked|sperrung', false)`, "$3::timestamptz"), "m0.", "e.")
+	messageCloses("m0", "$9", "$3::timestamptz"), "$3::timestamptz"), "m0.", "e.")

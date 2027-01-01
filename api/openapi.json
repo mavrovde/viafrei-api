@@ -2732,7 +2732,7 @@
                 "type": "string"
               },
               "startUnknown": {
-                "description": "true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from says only when it was seen. Say that it is announced and that its start is not known. Absent otherwise.",
+                "description": "true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from is the past start it states, or the instant it was seen where it states none. Say that it is announced and that when it starts is not known. Absent otherwise.",
                 "type": "boolean"
               },
               "state": {
@@ -29743,7 +29743,7 @@
             "type": "string"
           },
           "startUnknown": {
-            "description": "true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from says only when it was seen. Say that it is announced and that its start is not known. Absent otherwise.",
+            "description": "true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from is the past start it states, or the instant it was seen where it states none. Say that it is announced and that when it starts is not known. Absent otherwise.",
             "type": "boolean"
           },
           "state": {

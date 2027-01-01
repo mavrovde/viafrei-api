@@ -98,7 +98,7 @@ type RoadSituation struct {
 	Location               *Position           `json:"location" doc:"Where it is; null when not published."`
 	PositionApproximate    bool                `json:"positionApproximate,omitempty" doc:"true when location is the point of a location code (TMC): the position is approximate. Absent otherwise. Additive."`
 	Validity               TimeWindow          `json:"validity" doc:"When it is in force. from is still ahead for one that is not in force now: the start of its next window where the publisher states windows (the nights of a works), else its own start."`
-	StartUnknown           bool                `json:"startUnknown,omitempty" doc:"true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from says only when it was seen. Say that it is announced and that its start is not known. Absent otherwise."`
+	StartUnknown           bool                `json:"startUnknown,omitempty" doc:"true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from is the past start it states, or the instant it was seen where it states none. Say that it is announced and that when it starts is not known. Absent otherwise."`
 	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
 	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
 	LengthM                *int                `json:"lengthM" nullable:"true" doc:"The published length in metres; null when not published."`

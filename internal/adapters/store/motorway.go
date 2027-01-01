@@ -133,7 +133,7 @@ func readPlansNow(ctx context.Context, tx pgx.Tx, road []string, q roads.Motorwa
 		return nil
 	}
 	c := answers.Current().Copies()
-	rows, _ := run(ctx, tx, motorwayPlans, q.Plans, road, q.Now, roads.MotorwayPlansMax, out.Tick, c.Source, c.Of, c.By)
+	rows, _ := run(ctx, tx, motorwayPlans, q.Plans, road, q.Now, roads.MotorwayPlansMax, out.Tick, c.Source, c.Of, c.By, c.Worded)
 	var err error
 	out.Plans, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.PlanNow, error) {
 		var v roads.PlanNow

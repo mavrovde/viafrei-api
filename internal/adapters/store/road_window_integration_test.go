@@ -145,10 +145,11 @@ func TestAWindowHoldsWhatIsInForceNow(t *testing.T) {
 	}
 }
 
-// partsOfAWorks are the motorway operator's newest sweep of A991, a jam and four
+// partsOfAWorks are the motorway operator's newest sweep of A991, a jam and six
 // parts of works, and the access point's messages of the same works: listed
 // apart (win-alone, whose number no part has), behind the operator's part
-// (win-same), and beside it as they say more: win-graver closes the road,
+// (win-same), and beside it as they say more: win-graver closes the road by its type
+// and number 6 by its words (number 7 a lane alone),
 // win-begun is in force before the operator's part begins.
 var partsOfAWorks = []string{
 	`select vf_test.ensure_day('public.autobahn_events', now())`,
@@ -158,15 +159,17 @@ var partsOfAWorks = []string{
 	        jsonb_build_object('isBlocked', 'false', 'future', 'false', 'startTimestamp', to_char((now() + v.f::interval) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
 	        decode(md5(v.x), 'hex'), 'autobahn', null
 	   from vf_seed.traffic_event e, (values ('warning', 'jam-now', 'STATIONARY_TRAFFIC', '-1 hour'), ('roadworks', '2026-000001--p.1', null, '-1 day'), ('roadworks', '2026-000001--p.2', null, '-1 day'),
-	                ('roadworks', '2026-000002--p.1', null, '-1 day'), ('roadworks', '2026-000003--p.1', null, '3 days')) v(k, x, t, f)
+	                ('roadworks', '2026-000002--p.1', null, '-1 day'), ('roadworks', '2026-000003--p.1', null, '3 days'),
+	                ('roadworks', '2026-000006--p.1', null, '-1 day'), ('roadworks', '2026-000007--p.1', null, '-1 day')) v(k, x, t, f)
 	  where e.event_id = '` + fixtures.PlantedEvent("ev-u-kind") + `'`,
 	`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at, land_code)
-	 select '` + fixtures.PlannedWorksFamily + `', 's', v.id, 1, '{"situationRecord": [{}]}', v.t, 'A991', e.location, now() + v.f::interval, now() + v.u::interval,
+	 select '` + fixtures.PlannedWorksFamily + `', 's', v.id, 1, ` + saidRecord + `, v.t, 'A991', e.location, now() + v.f::interval, now() + v.u::interval,
 	        '` + fixtures.PlannedWorksFamily + `', now(), now(), now(), contract_junction_land(e.location::geography)
-	   from vf_seed.traffic_event e, (values ('2026-000001#1', 'MaintenanceWorks', '-2 days', '40 days'), ('2026-000002#1', 'roadClosure', '-2 days', '40 days'),
-	                ('2026-000003#1', 'MaintenanceWorks', '-2 days', '40 days'), ('2026-000004#1', 'MaintenanceWorks', '-2 days', '40 days'),
-	                ('acc-now', 'Accident', '-1 hour', null), ('works-open', 'MaintenanceWorks', '-1 day', null),
-	                ('works-ahead', 'MaintenanceWorks', '22 days', null), ('works-after', 'MaintenanceWorks', '40 days', null)) v(id, t, f, u)
+	   from vf_seed.traffic_event e, (values ('2026-000001#1', 'MaintenanceWorks', '-2 days', '40 days', null, null), ('2026-000002#1', 'roadClosure', '-2 days', '40 days', null, null),
+	                ('2026-000003#1', 'MaintenanceWorks', '-2 days', '40 days', null, null), ('2026-000004#1', 'MaintenanceWorks', '-2 days', '40 days', null, null),
+	                ('acc-now', 'Accident', '-1 hour', null, null, null), ('works-open', 'MaintenanceWorks', '-1 day', null, null, null),
+	                ('works-ahead', 'MaintenanceWorks', '22 days', null, null, null), ('works-after', 'MaintenanceWorks', '40 days', null, null, null),
+	                ('2026-000006#1', 'MaintenanceWorks', '-2 days', '40 days', 'Die Strecke ist gesperrt.', null), ('2026-000007#1', 'MaintenanceWorks', '-2 days', '40 days', 'Der Standstreifen ist gesperrt.', null)) v(id, t, f, u, said, management)
 	  where e.event_id = '` + fixtures.PlantedEvent("ev-u-kind") + `'`,
 	`update public.road_events set valid_windows = tstzmultirange(tstzrange(now() - interval '1 day', now() - interval '18 hours'), tstzrange(now() + interval '23 days', now() + interval '24 days'))
 	  where publication_id = '2026-000004#1'`,
@@ -183,6 +186,7 @@ var partsOfAWorks = []string{
 func TestALaterWindowHoldsWhatIsStatedToLast(t *testing.T) {
 	store.UnknownToThePlatform(t)
 	req.Covers(t, "FR-ROAD-001", "FR-ROAD-003", "FR-ROAD-006")
+	wordsSayClosures(t, fixtures.PlannedWorksFamily, "plan")
 	st, _ := private(t, partsOfAWorks...)
 	now := time.Now()
 	fams := roads.Families{Roads: []string{roads.MotorwayFamily, fixtures.PlannedWorksFamily}}
@@ -227,17 +231,17 @@ func TestALaterWindowHoldsWhatIsStatedToLast(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got, want := short(p), []string{"2026-000001#1", "2026-000002#1", "2026-000003#1", "2026-000003--p.1", "2026-000004#1", "works-ahead"}; !slices.Equal(got, want) {
+		if got, want := short(p), []string{"2026-000001#1", "2026-000002#1", "2026-000003#1", "2026-000003--p.1", "2026-000004#1", "2026-000006#1", "2026-000007#1", "works-ahead"}; !slices.Equal(got, want) {
 			t.Errorf("%s in the days 20 to 27 lists %v, want %v", name, got, want)
 		}
 		if p, err = ask(info); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got, want := short(p), []string{"2026-000001--p.1", "2026-000001--p.2", "2026-000002#1", "2026-000002--p.1", "2026-000003#1", "acc-now", "jam-now", "works-open"}; !slices.Equal(got, want) {
+		if got, want := short(p), []string{"2026-000001--p.1", "2026-000001--p.2", "2026-000002#1", "2026-000002--p.1", "2026-000003#1", "2026-000006#1", "2026-000006--p.1", "2026-000007--p.1", "acc-now", "jam-now", "works-open"}; !slices.Equal(got, want) {
 			t.Errorf("%s now lists %v, want %v", name, got, want)
 		}
 		for _, v := range p.Items {
-			if folds := v.OriginKey == "2026-000001--p.1" || v.OriginKey == "2026-000001--p.2"; folds != slices.Contains(v.AlsoFrom, fixtures.PlannedWorksFamily) {
+			if folds := v.OriginKey == "2026-000001--p.1" || v.OriginKey == "2026-000001--p.2" || v.OriginKey == "2026-000007--p.1"; folds != slices.Contains(v.AlsoFrom, fixtures.PlannedWorksFamily) {
 				t.Errorf("%s: %s is also from %v", name, v.OriginKey, v.AlsoFrom)
 			}
 		}

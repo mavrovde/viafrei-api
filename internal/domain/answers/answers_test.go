@@ -107,6 +107,10 @@ func TestTheSeedGivesTheListsTheCodeHeld(t *testing.T) {
 			t.Errorf("%s copies %v, not the operator's works by their number", source, got)
 		}
 	}
+	// Of the copies, those whose words may say a closure: none of the plans.
+	if got := s.Copies().Worded; slices.ContainsFunc(got, func(name string) bool { return !slices.Contains(textual, name) }) || len(got) == 0 {
+		t.Errorf("worded copies: %v", got)
+	}
 	if got := s.Which(func(f answers.Facts) bool { return f.Copies != nil }); len(got) != 11 {
 		t.Errorf("copies: %v", got)
 	}

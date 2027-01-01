@@ -271,6 +271,14 @@ func TestWhatBeginsInALaterWindow(t *testing.T) {
 		select observed_at, road, kind, 'op-again', title, geom, jsonb_build_object('isBlocked', 'false', 'future', 'false', 'description',
 		       jsonb_build_array('In folgenden Zeiträumen gültig:', `+berlin("-1 hour")+` || ' bis ' || `+berlin("5 hours")+`, `+berlin("72 hours")+` || ' bis ' || `+berlin("80 hours")+`)),
 		       decode(md5('op-again'), 'hex'), source, land_code from public.autobahn_events where ext_id = 'op-nights-now'`)
+	// A start to come beside windows: the first is shut on that day until later,
+	// the other open on it.
+	for key, windows := range map[string]string{"at-window": berlin("60 hours") + ` || ' bis ' || ` + berlin("65 hours"), "at-stated": berlin("40 hours") + ` || ' bis ' || ` + berlin("50 hours")} {
+		seed = append(seed, `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, geom, raw, raw_hash, source, land_code)
+		select observed_at, road, kind, '`+key+`', title, geom, jsonb_build_object('isBlocked', 'false', 'future', 'true', 'description',
+		       jsonb_build_array('Beginn: ' || to_char((now() + interval '48 hours') at time zone 'Europe/Berlin', 'DD.MM.YY "um" HH24:MI "Uhr"'), 'In folgenden Zeiträumen gültig:', `+windows+`)),
+		       decode(md5('`+key+`'), 'hex'), source, land_code from public.autobahn_events where ext_id = 'op-nights-now'`)
+	}
 	st, _ := private(t, seed...)
 	now := time.Now()
 	fams := roads.Families{Roads: []string{roads.MotorwayFamily}}
@@ -293,6 +301,14 @@ func TestWhatBeginsInALaterWindow(t *testing.T) {
 	p, err = st.SituationsNear(bounded(t), roads.AreaQuery{State: "de", Starting: true, Filter: week, Limit: 10000}, fams, now)
 	if got, want := keys(p), []string{"op-nights-soon", "op-nights-week", "op-said-soon", "op-said-week", "op-time-soon", "op-time-week", "op-words-soon", "op-words-week"}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("what starts in the week: %v, want %v: %v", got, want, err)
+	}
+	for key, in := range map[string]time.Duration{"at-window": 60 * time.Hour, "at-stated": 48 * time.Hour} {
+		i := slices.IndexFunc(p.Items, func(v roads.Situation) bool { return v.OriginKey == key })
+		if i < 0 {
+			t.Errorf("%s does not start in the week", key)
+		} else if d := p.Items[i].From.Sub(now.Add(in)); d.Abs() > 2*time.Minute {
+			t.Errorf("%s is shown from %s, want %s", key, p.Items[i].From, now.Add(in))
+		}
 	}
 }
 

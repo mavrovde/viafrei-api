@@ -532,10 +532,12 @@ type Set struct {
 // Copies are the sources whose rows repeat another's, as the statements that
 // fold them read them. Placed name their original in the row itself, Linked
 // have it looked up by the location register's node; Source[i] is a copy of
-// Of[i], told as By[i] says.
+// Of[i], told as By[i] says. Worded are those of them whose words may say a
+// closure.
 type Copies struct {
 	Placed, Linked []string
 	Source, Of, By []string
+	Worded         []string
 }
 
 // readingWindowS and readingStaleMaxS bound the limits a source may state of its
@@ -605,7 +607,7 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 	for _, a := range readers {
 		s.reading[a] = s.which(func(v source) bool { return v.readBy(a) })
 	}
-	s.copies = Copies{Placed: []string{}, Linked: []string{}, Source: []string{}, Of: []string{}, By: []string{}}
+	s.copies = Copies{Placed: []string{}, Linked: []string{}, Source: []string{}, Of: []string{}, By: []string{}, Worded: []string{}}
 	s.parties = Parties{Source: []string{}, Role: []string{}, Property: []string{}}
 	s.readings = Readings{Source: []string{}, UnchangedMaxS: []int64{}, StaleS: []int64{}}
 	for _, name := range s.which(func(v source) bool { return v.facts.ReadingUnchangedMaxS > 0 || v.facts.ReadingStaleS > 0 }) {
@@ -615,6 +617,9 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 	s.works = Parties{Source: []string{}, Role: []string{}, Property: []string{}}
 	for _, name := range s.which(func(v source) bool { return v.facts.Copies != nil || v.facts.Parties != nil || v.facts.Works != nil }) {
 		f := s.sources[name].facts
+		if f.Copies != nil && f.ClosureInText {
+			s.copies.Worded = append(s.copies.Worded, name)
+		}
 		if slices.ContainsFunc(f.Copies, func(c Copy) bool { return c.By == ByPlace }) {
 			s.copies.Placed = append(s.copies.Placed, name)
 		} else if slices.ContainsFunc(f.Copies, func(c Copy) bool { return c.By == ByNode }) {

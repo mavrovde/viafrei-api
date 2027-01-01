@@ -1210,6 +1210,10 @@ func VersionsBegan(ctx context.Context, s *Store, sent func() int) (int, error) 
 	return int(s.refs.seenAt.Sub(base) / time.Microsecond), err
 }
 
+// OSMParkingRule is the SQL of the rules a car park o's name matches, and of whether
+// a visitor's car may not park on it.
+func OSMParkingRule() (names, closed string) { return osmParkingNames, osmParkingClosed }
+
 // PlaceFlights is how many reads around a place run now, and PlaceReadsAsked how
 // often the one called name was asked since the last report.
 func PlaceFlights(s *Store) int {

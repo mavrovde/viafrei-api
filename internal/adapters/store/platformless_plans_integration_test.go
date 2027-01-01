@@ -42,6 +42,7 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	                             union all select '{}'::text[], '{}'::float8[], '{}'::float8[], 25000, 20000, '{bkg_gvisys}'::text[]`),
 	"api_town_near_each": casesOf(`select array_agg(x.lon), array_agg(x.lat), 5000::float8, ` + platformlessFamilies + ` from (select st_x(geom::geometry) lon, st_y(geom::geometry) lat from public.osm_addresses where closed_at is null order by id limit 5) x
 	                             union all select '{0}'::float8[], '{30}'::float8[], 5000, ` + platformlessFamilies),
+	"api_parking_site_points": casesOf(`select array_agg(distinct source_feed) from public.parking_facilities union all select '{}'::text[]`),
 	// Names of which one is borne, and none that is.
 	"api_place_junction_of_names": casesOf(`select '{"planter kreuz","kreuz planten"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),
 	"api_place_stop_of_names":     casesOf(`select '{"markt planten","planten markt"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),

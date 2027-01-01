@@ -19,14 +19,7 @@ import (
 // moment, until a source's data move.
 func TestAHeldMunicipalityIsTheOneAReadFinds(t *testing.T) {
 	req.Covers(t, "FR-ROAD-002", "NFR-PERF-001")
-	st, cp := private(t, `insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
-  select 'city', 'G' || g, 'g' || g, 'bkg_gvisys', 'plan-' || g, (10000000 + g)::text,
-    st_setsrid(st_makepoint(6 + (g % 60) * 0.15, 47.4 + (g / 60) * 0.18), 4326)::geography
-  from generate_series(1, 2400) g`,
-		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom) values ('district', 'Musterkreis', 'musterkreis', 'bkg_gvisys', 'plan-d', '10000', st_setsrid(st_makepoint(9, 50), 4326)::geography)`,
-		`insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, place, place_norm, geom, source_id, extract_date, first_seen_at, last_seen_at)
-  values ('node', 99880001, 'Am Rand', '1', 'am rand', '1', 'G70', 'g70', st_setsrid(st_makepoint(7.63, 47.58), 4326)::geography, 'osm', current_date, now(), now())`,
-		`analyse public.gazetteer_places`)
+	st, cp := private(t, municipalitySeed...)
 	held := storeWith(t, cp.ReaderURL).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).
 		WithPointReads(1000, time.Hour).WithKeptRoom(1000, 16<<20, 50)
 	const address, centre = "api_town_near_each", "api_municipality_near_each"

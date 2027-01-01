@@ -93,8 +93,8 @@ func TestJoinPois(t *testing.T) {
 	if len(got) != PoiReach+1 || got[0] != 100 || got[PoiReach-1] != 1 || got[PoiReach] != -1 {
 		t.Errorf("a named place behind its kind: %v", got)
 	}
-	// More named than an answer holds: the nearest of both.
-	if got = keys(JoinPois(many(100, 100), []Poi{{Key: 1, DistanceM: m(5)}})); len(got) != PoiReach+1 || got[0] != 1 || got[PoiReach-1] != 100+PoiReach-2 {
+	// More named than an answer holds: the nearest of them.
+	if got = keys(JoinPois(many(100, 100), []Poi{{Key: 1, DistanceM: m(5)}})); len(got) != PoiReach+1 || got[0] != 100 || got[PoiReach-1] != 100+PoiReach-1 {
 		t.Errorf("a common word: %v", got)
 	}
 	d := 12.6

@@ -16,8 +16,8 @@ from (select `+parkingLocation+` at from `+parkingFacilities+` f
       where f.closed_at is null and f.geom is not null and f.source_feed = any((select $1::text[])::text[])) p`, "text[]")
 
 // ParkingSitePoints reads where every parking site of the families lies, and
-// whether that is known: it is read for the questions of every place at once
-// (askHeld), and not for one alone, which reads its own surroundings cheaper.
+// whether that is known: one read held for the questions of every place
+// (askHeld), and read live while the versions it is held under are unknown.
 func (s *Store) ParkingSitePoints(ctx context.Context, families []string) (at []geo.Point, known bool, err error) {
 	if s.placesKept == nil {
 		return nil, false, nil

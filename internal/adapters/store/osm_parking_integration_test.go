@@ -25,7 +25,8 @@ func TestACarParksRuleIsWhatThePatternsSay(t *testing.T) {
 		"Werkstatt für behinderte Menschen", "Behindertenparkplatz", "Rollstuhlfahrer", "An der Feuerwehr", "Feuerwehrparkplatz", "Parkplatz für die Polizei", "Einsatzkräfte",
 		"Alarmparkplatz", "Reserviert", "Nur für Mitglieder", "nicht für Kunden", "Schülerparkplatz", "Studentenwerk", "Motorradparkplatz", "Zweirad", "Dauerparker", "Privat",
 		"Privatparkplatz", "Privatklinik", "Privater Parkplatz", "Pkw", "Pkw und Busparkplatz", "Jelbi", "Carsharing", "Taxi", "Elterntaxi", "Dienstwagen", "Lkw-Parkplatz",
-		"Bus", "Busparkplatz", "Reisebusse", "Am Busbahnhof", "Wohnmobilhafen", "Wohnmobile", "Fahrräder", "Fahrradstation", "Radhaus", "Velo", "Bike + Ride", "Bikestation", "P'Haus"}
+		"Bus", "Busparkplatz", "Reisebusse", "Am Busbahnhof", "Wohnmobilhafen", "Wohnmobile", "Fahrräder", "Fahrradstation", "Radhaus", "Velo", "Bike + Ride", "Bikestation", "P'Haus",
+		"Nur Angestellte", "Parkplatz für Bedienstete", "Beschäftigte der Klinik", "Personalparkplatz", "Betriebsangehörige", "Studierende der Hochschule", "Studierendenwerk"}
 	oneOf := func(keep func(parking.OSMNameRule) bool) string {
 		var words []string
 		for _, r := range parking.OSMNameRules {
@@ -70,6 +71,7 @@ from (select n.name, a.access
 		got, want       []int
 		closed, closing bool
 		ruled, shut     int
+		matched         = make([]bool, len(parking.OSMNameRules)+1)
 	)
 	if _, err := pgx.ForEachRow(res, []any{&name, &access, &got, &want, &closed, &closing}, func() error {
 		if len(got) != len(want) || closed != closing {
@@ -83,6 +85,9 @@ from (select n.name, a.access
 		if len(got) > 0 {
 			ruled++
 		}
+		for _, n := range want {
+			matched[n] = true
+		}
 		if closed {
 			shut++
 		}
@@ -92,6 +97,11 @@ from (select n.name, a.access
 	}
 	if ruled < 400 || shut < 200 {
 		t.Errorf("only %d names with a rule and %d closed: the comparison says little", ruled, shut)
+	}
+	for i, r := range parking.OSMNameRules {
+		if !matched[i+1] {
+			t.Errorf("no name of this test matches rule %d (%s): its stem is not compared", i+1, r.Pattern)
+		}
 	}
 }
 

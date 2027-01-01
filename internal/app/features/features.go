@@ -1072,10 +1072,12 @@ func (s *Service) parkingOffered(ctx context.Context, q, fq parking.Query, sites
 	offered := pendingOf(sites, pending)
 	// The sites whose terms wait for a yes are a few in the country: most
 	// circles hold none, which their places alone tell.
-	if none, err := s.noSiteNear(ctx, fq, pending); err != nil {
-		return nil, err
-	} else if none {
-		scopes = scopes[1:]
+	if len(offered) < len(pending) {
+		if none, err := s.noSiteNear(ctx, fq, pending); err != nil {
+			return nil, err
+		} else if none {
+			scopes = scopes[1:]
+		}
 	}
 	for _, families := range scopes {
 		if len(offered) == len(pending) {

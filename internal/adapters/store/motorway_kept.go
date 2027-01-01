@@ -11,13 +11,14 @@ import (
 
 // WithMotorwayKeeper keeps the reads of one motorway's page off the request
 // path (motorwayKeptRead): its situations, the towns along it, its
-// crossings, the charging along it and its row of the motorway list. An
+// crossings and the charging along it, and the rows of the motorway list,
+// one read for all roads. An
 // exit page asks them all at once, each cold on prod for 0.2 to 0.6 s, and
 // about 130 roads are asked, so the site's key waited for its permits past
 // the site's deadline; the platform's motorway page answers them from a
 // round kept per road and read again at the road operator's sweep. They are
 // read again every refreshAt and answered until staleFor (at least
-// refreshAt): their own cadence, since every road's five reads would not
+// refreshAt): their own cadence, since every road's reads would not
 // fit the keepers' slots every db.kept_refresh_at. They share WithKeeper's
 // slots, idle and timeout; a no-op without WithKeeper.
 func (s *Store) WithMotorwayKeeper(refreshAt, staleFor time.Duration) *Store {

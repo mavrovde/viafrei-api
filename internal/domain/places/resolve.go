@@ -188,7 +188,8 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		like = j
 	}
 	// The same junction under the other form of its name goes before one that
-	// only resembles it.
+	// only resembles it, and before a stop or place that bears the text itself:
+	// the stop "Aachener Kreuz" is called after the junction.
 	if j, err := rv.resolveJunctionCalled(name); err != nil || j != nil {
 		return deref(j), err
 	}
@@ -264,7 +265,7 @@ func (rv *resolver) resolveAsWritten(asked string) (Resolution, error) {
 		}
 	}
 	if in.res == nil || in.res.similar {
-		if r, err := rv.resolveTurned(query); err != nil || r != nil {
+		if r, err := rv.resolveTurned(query, town); err != nil || r != nil {
 			return deref(r), err
 		}
 	}

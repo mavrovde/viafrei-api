@@ -27,7 +27,7 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
       from (
         select `+nearbyAmenityCase+` as amenity, o.name,
                round(st_distance(o.geom, st_setsrid(st_makepoint(s.lon, s.lat), 4326)::geography))::int as metres,
-               st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon, o.extract_date::text as extract_date, o.street, o.operator, o.brand, o.facts
+               st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon, o.extract_date::text as extract_date, o.street, `+operatorShown("o")+` operator, o.brand, o.facts
           from osm_pois o
          where o.closed_at is null and (o.category || '=' || o.category_value) in ('amenity=toilets', 'amenity=shower', 'amenity=restaurant', 'amenity=fast_food', 'amenity=cafe', 'shop=convenience', 'shop=kiosk', 'shop=supermarket', 'amenity=drinking_water')
            and `+ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")+`
@@ -49,7 +49,7 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
 // differ by a few in a thousand, so only the last few of a list may change
 // places with those behind them: 20 more than asked are measured.
 var parkingOSMNear = named("api_parking_osm_near", `
-select o.osm_type || '/' || o.osm_id::text as id, o.name, o.operator, o.street, o.house_number, o.postcode, o.place,
+select o.osm_type || '/' || o.osm_id::text as id, o.name, `+operatorShown("o")+` as operator, o.street, o.house_number, o.postcode, o.place,
        st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon,
        o.extract_date::text as extract_date, n.distance_m, o.access, `+osmParkingNames+` as names, n.closed, n.total, n.kerb, `+osmFacts("o")+`
 from (

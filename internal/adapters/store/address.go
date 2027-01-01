@@ -46,7 +46,7 @@ select y.id, y.name, y.kind, y.street, y.house_number, y.postcode, y.place, y.la
 select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id, x.key, x.operator, x.brand
 from pts cross join lateral (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
-         p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id, p.id key, p.operator, p.brand
+         p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id, p.id key, `+operatorShown("p")+` operator, p.brand
   from osm_pois p, fam
   where p.closed_at is null and p.geom is not null and `+ofFamilies("osm_pois", "p", "(select f from fam)::text[]")+`
     and st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.SameDoorM)+`)

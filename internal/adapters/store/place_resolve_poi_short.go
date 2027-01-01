@@ -16,7 +16,7 @@ import (
 // no trigram, and the indexes answer such a pattern with every entry they hold:
 // the whole table's, whatever town is asked about, so the read was cut at its
 // deadline. The reads of a short text ask another index the same question.
-const poiHolds = `(p.name_norm like '%' || $1::text || '%' or p.brand ilike '%' || $2::text || '%')`
+const poiHolds = `(p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || lower($2::text) || '%')`
 
 // poiHoldsTwo is poiHolds for a text of two letters: a name or brand holds it
 // only when it is one of its two-letter parts, which the places' two-letter

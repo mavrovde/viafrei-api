@@ -84,7 +84,7 @@ with k as materialized (
   order by p.geom <-> `+atPosition+` limit (select $5::int8)),
 shown as materialized (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
-         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id, p.brand, p.operator, `+osmFacts("p")+`,
+         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id, p.brand, `+operatorShown("p")+` operator, `+osmFacts("p")+`,
          p.geom <-> `+atPosition+` knn
   from osm_pois p
   where `+where+`

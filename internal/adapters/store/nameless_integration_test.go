@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,7 +37,12 @@ var namelessSeed = []string{
 	                (11, null, null, null, 'toilets', null, null, '{}'), (12, 'WC am Markt', null, null, 'toilets', null, null, '{}'),
 	                (21, null, 'Post', null, 'post_office', null, null, '{}'), (22, 'DHL Hermes Shop', null, null, 'post_office', null, null, '{}'),
 	                (23, 'Praxis am Markt', null, null, 'doctors', null, null, '{"operator_withheld": "yes"}'),
-	                (31, null, null, 'Freie Tanke', 'fuel', null, null, '{}'), (32, null, 'Nordgas', null, 'fuel', null, null, '{}'), (33, 'Propan Mitte', null, null, 'fuel', null, null, '{}')
+	                (31, null, null, 'Freie Tanke', 'fuel', null, null, '{}'), (32, null, 'Nordgas', null, 'fuel', null, null, '{}'), (33, 'Propan Mitte', null, null, 'fuel', null, null, '{}'),
+	                (41, null, 'Sparkasse KölnBonn', null, 'bank', null, null, '{}'), (42, null, 'H&M Hennes', null, 'vending_machine', null, null, '{}'),
+	                (43, null, null, 'Bäckerei Österle', 'vending_machine', null, null, '{}'), (44, null, null, 'H&M', 'vending_machine', null, null, '{}'),
+	                (45, null, 'Lidl-Markt', null, 'vending_machine', null, null, '{}'),
+	                (46, null, 'Erika Beispiel', null, 'vending_machine', null, null, '{"operator_withheld": "yes"}'),
+	                (47, 'Praxis Beispielweg', 'Erika Beispiel', null, 'vending_machine', null, null, '{"operator_private": "yes"}')
 	        ) v(n, name, operator, brand, kind, street, no, facts)`,
 	`insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date) values
 	   ('node', 9791, null, null, 'highway', 'motorway_junction', st_setsrid(st_makepoint(-22.5, 73.5), 4326)::geography, 'osm', '2026-12-30'),
@@ -88,10 +94,10 @@ func TestPlacesWithoutANameAreShown(t *testing.T) {
 		}
 		want := []string{"-|Sparkasse Leerort|-|-|Lindenufer", "-|-|Geldbank|-|Lindenufer", "-|Volksbank|Volksbank|-|Lindenufer", "-|-|-|Markt|-",
 			"-|-|-|-|Lindenufer", "-|-|-|-|Lindenufer", "-|-|-|-|Lindenufer", "-|Post|-|-|-"}
-		if want = want[:min(len(want), places.NeedRows)]; !slices.Equal(money, want) || got["money"].Total != 8 {
+		if want = want[:min(len(want), places.NeedRows)]; !slices.Equal(money, want) || got["money"].Total != 9 {
 			t.Errorf("money, %d in all: %q", got["money"].Total, money)
 		}
-		if wantMarks := []string{"", "", "", "", "", placefacts.OperatorWithheld, placefacts.OperatorPrivate, ""}; !slices.Equal(marks, wantMarks[:len(want)]) {
+		if wantMarks := []string{"", "", "", "", "", placefacts.OperatorWithheld, placefacts.OperatorPrivate, "", ""}; !slices.Equal(marks, wantMarks[:len(want)]) {
 			t.Errorf("marks %q", marks)
 		}
 		if ps := got["toilets"].Places; len(ps) != 2 || ps[0].Name != nil || ps[1].Name == nil || got["toilets"].Total != 2 {
@@ -141,7 +147,19 @@ func TestAPlaceIsFoundByItsOperator(t *testing.T) {
 		want []string
 	}{
 		"operator in the town":     {places.PoiQuery{Name: "Sparkasse Leerort", In: "Leerort"}, []string{"osm:node9701"}},
-		"operator near":            {places.PoiQuery{Name: "Sparkasse", At: &namelessAt, RadiusM: 20_000}, []string{"osm:node9701"}},
+		"operator near":            {places.PoiQuery{Name: "Sparkasse", At: &namelessAt, RadiusM: 20_000}, []string{"osm:node9701", "osm:node9741"}},
+		"an operator's umlaut":     {places.PoiQuery{Name: "Sparkasse KölnBonn", In: "Leerort"}, []string{"osm:node9741"}},
+		"and near":                 {places.PoiQuery{Name: "Sparkasse KölnBonn", At: &namelessAt, RadiusM: 5000}, []string{"osm:node9741"}},
+		"a brand's umlaut":         {places.PoiQuery{Name: "Bäckerei", In: "Leerort"}, []string{"osm:node9743"}},
+		"anywhere":                 {places.PoiQuery{Name: "Bäckerei Österle"}, []string{"osm:node9743"}},
+		"a sign, in the town":      {places.PoiQuery{Name: "H&M", In: "Leerort"}, []string{"osm:node9742", "osm:node9744"}},
+		"a sign, near":             {places.PoiQuery{Name: "H&M", At: &namelessAt, RadiusM: 5000}, []string{"osm:node9742", "osm:node9744"}},
+		"a sign, anywhere":         {places.PoiQuery{Name: "H&M"}, []string{"osm:node9744"}},
+		"a hyphen":                 {places.PoiQuery{Name: "Lidl-Markt", In: "Leerort"}, []string{"osm:node9745"}},
+		"a hyphen asked as space":  {places.PoiQuery{Name: "lidl markt", At: &namelessAt, RadiusM: 5000}, []string{"osm:node9745"}},
+		"a pattern is no name":     {places.PoiQuery{Name: "Geld%bank", In: "Leerort"}, nil},
+		"an operator not shown":    {places.PoiQuery{Name: "Erika Beispiel", In: "Leerort"}, nil},
+		"nor near":                 {places.PoiQuery{Name: "Erika Beispiel", At: &namelessAt, RadiusM: 5000}, nil},
 		"operator and brand, once": {places.PoiQuery{Name: "Volksbank", At: &namelessAt, RadiusM: 5000}, []string{"osm:node9703"}},
 		"brand beyond 5 km":        {places.PoiQuery{Name: "Geldbank", At: &far, RadiusM: 20_000}, []string{"osm:node9702"}},
 		"no operator beyond 5 km":  {places.PoiQuery{Name: "Sparkasse", At: &far, RadiusM: 20_000}, nil},
@@ -154,6 +172,9 @@ func TestAPlaceIsFoundByItsOperator(t *testing.T) {
 		}
 		var ids []string
 		for _, p := range got {
+			if p.Operator != nil && strings.Contains(*p.Operator, "Erika") || strings.Contains(what, "not shown") || strings.Contains(what, "nor near") {
+				t.Errorf("%s: %+v", what, p)
+			}
 			if p.Name == nil {
 				ids = append(ids, p.ID)
 			}
@@ -197,4 +218,45 @@ func TestTheResolverReadsAPlaceWithoutAName(t *testing.T) {
 	if len(byKind) != 7 || withheld != 1 || private != 1 {
 		t.Errorf("%d cash machines, %d withheld, %d private", len(byKind), withheld, private)
 	}
+}
+
+// TestAnOperatorNotShownIsInNoAnswer: what stands in the column beside the mark
+// that no operator is shown leaves the store by none of its reads.
+func TestAnOperatorNotShownIsInNoAnswer(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	st, _ := private(t, append(slices.Clone(namelessSeed),
+		`insert into public.osm_pois (osm_type, osm_id, name, name_norm, operator, category, category_value, facts, geom, source_id, extract_date, place, place_norm)
+		 select 'node', 9800 + n, null, null, 'Erika Beispiel', 'amenity', k, '{"operator_withheld": "yes"}', st_setsrid(st_makepoint(-22.49, 73.5 + n * 0.00001), 4326)::geography, 'osm', '2026-12-30', 'Leerort', 'leerort'
+		   from unnest(array['atm', 'toilets', 'fuel', 'parking']) with ordinality u(k, n)`)...)
+	osm, at := []string{"osm"}, geo.Point{Lat: 73.5, Lon: -22.49}
+	said := func(what string, n int, err error, operators ...*string) {
+		t.Helper()
+		if err != nil || n == 0 {
+			t.Errorf("%s: %d places, %v", what, n, err)
+		}
+		for _, o := range operators {
+			if o != nil && *o == "Erika Beispiel" {
+				t.Errorf("%s states the operator", what)
+			}
+		}
+	}
+	needs, err := st.NeedPlaces(bounded(t), places.NearbyQuery{At: at, Needs: []string{"money"}}, osm)
+	said("the needs", len(needs["money"].Places), err, needs["money"].Places[0].Operator)
+	fuel, err := st.OSMFuelNear(bounded(t), energy.FuelQuery{At: at, RadiusM: 500}, osm, 5)
+	said("filling stations", len(fuel), err, fuel[0].Operator)
+	r, err := st.ParkingAround(bounded(t), parking.AroundQuery{At: at, Now: time.Now(), Sites: []geo.Point{at}, Radii: []float64{100}, OSMFamilies: osm})
+	near := parking.NearbyOf(r.Nearby, 1, parking.Stated{})
+	said("beside a car park", len(near), err, near[0].Operator)
+	hits, err := st.ResolveReads(osm).PoiRows(bounded(t), places.PoiRead{Statement: places.PoiCategoryByPlace, Args: []any{"geldautomat", "Geldautomat", "leerort", "leerort", []string{"amenity"}, []string{"atm"}, 50, []string(nil), (*string)(nil)}})
+	for _, h := range hits {
+		said("the resolver", len(hits), err, h.Operator)
+	}
+	key := int64(0)
+	for _, h := range hits {
+		if h.Mark == placefacts.OperatorWithheld {
+			key = max(key, h.Key())
+		}
+	}
+	p, err := st.Poi(bounded(t), key, osm)
+	said("the place itself", 1, err, p.Operator)
 }

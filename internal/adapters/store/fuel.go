@@ -363,7 +363,7 @@ func (s *Store) FuelStation(ctx context.Context, id string, families []string, n
 //nolint:misspell // materialized is the SQL keyword
 var osmFuelUnpriced = named("api_osm_fuel_unpriced", `
 with cand as materialized (
-  select p.name, p.brand, p.street, p.house_number, p.postcode, p.place, p.geom, p.source_id, p.id, p.operator, `+osmFacts("p")+`,
+  select p.name, p.brand, p.street, p.house_number, p.postcode, p.place, p.geom, p.source_id, p.id, `+operatorShown("p")+` operator, `+osmFacts("p")+`,
          st_distance(p.geom, `+atPosition+`) d
   from osm_pois p
   where p.closed_at is null and p.category = 'amenity' and p.category_value = 'fuel'

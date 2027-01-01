@@ -2731,6 +2731,10 @@
                 "description": "The source family of the item; its attribution is in meta.attribution.",
                 "type": "string"
               },
+              "startUnknown": {
+                "description": "true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from says only when it was seen. Say that it is announced and that its start is not known. Absent otherwise.",
+                "type": "boolean"
+              },
               "state": {
                 "description": "The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none.",
                 "type": [
@@ -14646,7 +14650,7 @@
                 ]
               },
               "plannedNow": {
-                "description": "The plan's short-duration works in force on the road now (at most 20); empty when none or the key may not read the plan.",
+                "description": "The plan's short-duration works in force on the road now (at most 20), those left out that the road operator lists there itself; empty when none or the key may not read the plan.",
                 "items": {
                   "$ref": "#/components/schemas/MotorwayPlan"
                 },
@@ -29737,6 +29741,10 @@
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
+          },
+          "startUnknown": {
+            "description": "true when the publisher announces the situation as still to come and states no start ahead that can be read: it is not in force now, and validity.from says only when it was seen. Say that it is announced and that its start is not known. Absent otherwise.",
+            "type": "boolean"
           },
           "state": {
             "description": "The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none.",

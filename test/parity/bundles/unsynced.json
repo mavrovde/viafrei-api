@@ -6627,6 +6627,10 @@
           "value": "false"
         },
         {
+          "name": "data.facilities[equipment:100001].place",
+          "value": "zu Gleis 1"
+        },
+        {
           "name": "data.facilities[equipment:100001].position",
           "value": "zu Gleis 1"
         },
@@ -6661,6 +6665,10 @@
         {
           "name": "data.facilities[equipment:100002].nameShared",
           "value": "false"
+        },
+        {
+          "name": "data.facilities[equipment:100002].place",
+          "value": "zu Gleis 2"
         },
         {
           "name": "data.facilities[equipment:100002].position",
@@ -6762,6 +6770,10 @@
         {
           "name": "data.facilities[equipment:100001].nameShared",
           "value": "false"
+        },
+        {
+          "name": "data.facilities[equipment:100001].place",
+          "value": "zu Gleis 1"
         },
         {
           "name": "data.facilities[equipment:100001].position",

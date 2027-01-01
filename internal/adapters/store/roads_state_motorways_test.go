@@ -13,7 +13,7 @@ func TestTheLandsMotorwaysReadTheAutobahnRowsAlone(t *testing.T) {
 	events := trafficEventsOf("$3", "$2::timestamptz")
 	cut := cutMessagesBranch(events)
 	if strings.Count(events, "\n  union all\n") != 1 || strings.Contains(cut, "\n  union all\n") ||
-		strings.Contains(stateMotorways.SQL, "union all") || !strings.Contains(stateMotorways.SQL, "from autobahn a") {
+		strings.Contains(stateMotorways.SQL, "\n  union all\n") || !strings.Contains(stateMotorways.SQL, "from autobahn a") {
 		t.Error("the Land's motorways do not read the events with the messages' branch cut out")
 	}
 	const ok = "x\n  from autobahn a\n  union all\n  messages)\nselect b.event_id"

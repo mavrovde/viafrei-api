@@ -159,9 +159,9 @@ w0 as materialized (
   select e.road, e.ext_id, nullif(`+exitFiledRoads+`, array[e.road]) as roads, e.geom, e.family, e.seen, e.since from (
   select distinct on (e.road collate "C", e.ext_id collate "C") e.road, e.ext_id, e.title, e.geom, e.source as family, e.observed_at as seen,
          case when e.derived_starts_at <= e.observed_at then e.derived_starts_at end as since
-    from autobahn_events e
-   where e.observed_at > $2::timestamptz - interval '`+exitListWindow+`' and e.observed_at <= $2::timestamptz
-     and e.kind in ('closure', 'roadworks')
+    from `+operatorMessages(operatorAsked{now: "$2::timestamptz", window: "interval '" + exitListWindow + "'",
+	where: seenWithin("$2::timestamptz", "interval '"+exitListWindow+"'"), state: "true", ended: true})+` e
+   where e.kind in ('closure', 'roadworks')
      and e.source = any((`+ruledFamilies("$1::text[]")+`)::text[]) and e.geom is not null
      and not coalesce(e.derived_future, false) and coalesce(e.derived_starts_at <= e.observed_at, true)
      and not `+exitSweepOutOfForce+`

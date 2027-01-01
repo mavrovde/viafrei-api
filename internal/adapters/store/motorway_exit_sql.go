@@ -44,8 +44,5 @@ var (
   order by a.o`, "text")
 	// autobahnNewestTick is the road operator's newest sweep of any road in
 	// the half hour before $1 (the platform's AUTOBAHN_NEWEST_TICK_SQL).
-	autobahnNewestTick = named("api_autobahn_newest_tick", `
-  select max(observed_at) as t
-  from autobahn_events
-  where observed_at > $1::timestamptz - interval '30 minutes' and observed_at <= $1::timestamptz`, "timestamptz")
+	autobahnNewestTick = named("api_autobahn_newest_tick", operatorNewest("$1::timestamptz"), "timestamptz")
 )

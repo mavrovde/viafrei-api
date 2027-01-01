@@ -114,7 +114,7 @@ func TestTheStoreKeepsTheStatusForTheSetting(t *testing.T) {
 func TestEachBranchKeepsOnlyTheRowsNearTheJunctions(t *testing.T) {
 	got := trafficEventsNearJunctions("$99", "$2::timestamptz", "$98", "$97")
 	for _, want := range []string{
-		"and n.at = e.observed_at\n   and st_dwithin((select st_collect(nj.geom::geometry)::geography from ",
+		") c on true\n  where st_dwithin((select st_collect(nj.geom::geometry)::geography from ",
 		"= any($99)\n    and st_dwithin((select st_collect(nj.geom::geometry)::geography from ",
 		"st_pointonsurface(e.geom::geometry)::geometry(Point,4326)::geography, 1.01 * $97)",
 		"st_pointonsurface(e.geom)::geometry(Point,4326)::geography, 1.01 * $97))",

@@ -12,7 +12,8 @@ func TestEachBranchKeepsOnlyTheRoadsAsked(t *testing.T) {
 	got := trafficEventsOnRoads("$99", "$2::timestamptz")
 	for _, want := range []string{
 		"upper(replace(s.road, ' ', '')) = any($99)) x",
-		"where e.deleted_at is null and upper(replace(e.road_number, ' ', '')) = any($99))",
+		"upper(replace(r.road_number, ' ', '')) = any($99))",
+		"where e.deleted_at is null and e.feed_key <> 'autobahn' and upper(replace(e.road_number, ' ', '')) = any($99))",
 	} {
 		if strings.Count(got, want) != 1 {
 			t.Errorf("no filter %q", want)

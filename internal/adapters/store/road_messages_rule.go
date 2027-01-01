@@ -17,7 +17,7 @@ func messagesGiven(e, families string) string {
 
 // keptMessages is messagesGiven for keys that were decided before (text[]).
 func keptMessages(e, keys string) string {
-	return e + `.feed_key = any(` + keys + `) and ` + messageFree(e)
+	return e + `.feed_key = any(` + keys + `) and ` + notOperators(e) + ` and ` + messageFree(e)
 }
 
 // messageFree is whether the publisher of the message e restricts it not.

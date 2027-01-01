@@ -556,7 +556,7 @@ func trafficEvents(in, at string) string {
 
 // messageColumns are the columns of a traffic message r that trafficEvents
 // reads.
-const messageColumns = `r.id, r.source_id, r.publication_id, r.source_feed, r.event_type, r.payload, r.road_number, r.geom, r.overall_start, r.overall_end, r.first_seen_at, r.feed_ts, r.updated_at, r.closed_at, r.deleted_at, r.confidentiality, r.land_code, r.valid_windows, r.referent_from, r.referent_to`
+const messageColumns = `r.feed_key, r.id, r.source_id, r.publication_id, r.source_feed, r.event_type, r.payload, r.road_number, r.geom, r.overall_start, r.overall_end, r.first_seen_at, r.feed_ts, r.updated_at, r.closed_at, r.deleted_at, r.confidentiality, r.land_code, r.valid_windows, r.referent_from, r.referent_to`
 
 // landMessages are the traffic messages of the Land in, or of every Land for
 // de, as a relation trafficEvents reads in place of the table: one branch for
@@ -582,15 +582,16 @@ func trafficEventsNow(in string) string {
 	return `(with newest as (
   select x.road, x.kind, x.at from (
     select s.road, s.kind, s.observed_at as at, max(s.observed_at) over (partition by s.road) road_at from autobahn_sweeps s
-    where s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit'])) x
+    where s.kind = any(` + operatorKinds + `)) x
   where x.at = x.road_at and x.at > now() - interval '30 minutes'),
 autobahn as (
   select e.observed_at, e.road, e.kind, e.ext_id, e.title, e.subtitle, e.abnormal_traffic_type, e.delay_s, e.geom, e.source, ` + landA + ` land_code,
          coalesce(e.raw->>'isBlocked', c.blocked) blocked, coalesce(e.raw->>'startTimestamp', c.starts) starts,
          coalesce(e.raw->'description', c.lines) lines, coalesce(e.raw->>'future', c.future) future,
          ` + autobahnWritten + `
-  from autobahn_events e
-  join newest n on n.road = e.road and n.kind = e.kind and n.at = e.observed_at
+  from ` + operatorMessages(operatorAsked{now: "now()", from: `autobahn_events a
+      join newest n on n.road = a.road and n.kind = a.kind and n.at = a.observed_at`, where: "true",
+		state: `r.event_type = any(` + operatorKinds + `)`}) + ` e
   left join lateral (
     select r.raw->>'isBlocked' blocked, r.raw->>'startTimestamp' starts, r.raw->'description' lines, r.raw->>'future' future
     from autobahn_events r
@@ -643,7 +644,7 @@ b as (
          e.event_type, e.referent_from, e.referent_to,
          st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)), e.id, false
   from ` + messages + ` e
-  where e.deleted_at is null)
+  where e.deleted_at is null and ` + notOperators("e") + `)
 select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location,
        b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline,
        b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at,
@@ -721,18 +722,34 @@ func trafficEventsOf(in, at string) string {
 	return strings.Replace(trafficEvents(in, at), eventRulePerRow, rulesOfFamilies("b.source_ref"), 1)
 }
 
+// messagesStand is which rows of road_events the situations' traffic messages
+// are (trafficEventsNow): those not deleted that are not the road operator's.
+var messagesStand = `where e.deleted_at is null and ` + notOperators("e")
+
+// operatorBuilt is where the situations have read the road operator's messages
+// (trafficEventsNow), before a situation is built of them.
+const operatorBuilt = `
+    limit 1) c on true),
+b as (`
+
+// onOperatorRoads is the situations q (trafficEventsNow) with the road
+// operator's messages kept to the roads that on tells, in each table they may be in.
+func onOperatorRoads(q string, on func(road string) string) string {
+	q = replaceOnce(q, `where s.kind = any(`+operatorKinds+`)) x`, `where s.kind = any(`+operatorKinds+`)
+      and `+on("s.road")+`) x`)
+	return replaceOnce(q, `r.event_type = any(`+operatorKinds+`))`, `r.event_type = any(`+operatorKinds+`)
+       and `+on("r.road_number")+`)`)
+}
+
 // trafficEventsOnRoads is trafficEventsOf for the situations of the roads
 // in (text[], canonical references) alone: each branch keeps only its rows
 // of those roads before it builds a situation, so a count over a few roads
 // does not build every situation in the country (mcp #289 A8). A motorway's
 // newest sweep is per road, so keeping its roads first changes none.
 func trafficEventsOnRoads(in, at string) string {
-	out := trafficEventsOf("", at)
+	out := onOperatorRoads(trafficEventsOf("", at), func(road string) string { return fmt.Sprintf(canonicalRef, road) + ` = any(` + in + `)` })
 	for _, r := range [][2]string{
-		{`where s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit'])) x`,
-			`where s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit'])
-      and ` + fmt.Sprintf(canonicalRef, "s.road") + ` = any(` + in + `)) x`},
-		{`where e.deleted_at is null)`, `where e.deleted_at is null and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `))`},
+		{messagesStand + `)`, messagesStand + ` and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `))`},
 	} {
 		// Each filter is found once (TestEachBranchKeepsOnlyTheRoadsAsked).
 		out = strings.Replace(out, r[0], r[1], 1)
@@ -762,11 +779,12 @@ func trafficEventsNearJunctions(in, at, codes, reach string) string {
 	}
 	out := trafficEventsOnRoads(in, at)
 	for _, r := range [][2]string{
-		{`join newest n on n.road = e.road and n.kind = e.kind and n.at = e.observed_at`,
-			`join newest n on n.road = e.road and n.kind = e.kind and n.at = e.observed_at
-   and ` + near(`st_pointonsurface(e.geom::geometry)::geometry(Point,4326)`)},
-		{`where e.deleted_at is null and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `))`,
-			`where e.deleted_at is null and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `)
+		{operatorBuilt, `
+    limit 1) c on true
+  where ` + near(`st_pointonsurface(e.geom::geometry)::geometry(Point,4326)`) + `),
+b as (`},
+		{messagesStand + ` and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `))`,
+			messagesStand + ` and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `)
     and ` + near(`st_pointonsurface(e.geom)::geometry(Point,4326)`) + `)`},
 	} {
 		// Each filter is found once (TestEachBranchKeepsOnlyTheRowsNearTheJunctions).
@@ -1634,9 +1652,7 @@ var stateStarting = `(not $18::bool or (e.shown_from > $2::timestamptz and e.sho
 // keeps the same rows; without it each motorway row of the newest sweeps,
 // nationwide, was built and measured for every area read.
 func motorwayNear(q, at, r string) string {
-	return replaceOnce(q, `
-    limit 1) c on true),
-b as (`, `
+	return replaceOnce(q, operatorBuilt, `
     limit 1) c on true
   where e.geom && _st_expand(`+at+`, `+r+`)),
 b as (`)
@@ -1656,10 +1672,10 @@ func messagesBuiltNear(q, at, r string) string {
 		rewrite{old: messagePoint, times: 1, new: "e.at"},
 		rewrite{old: `
   from road_events e
-  where e.deleted_at is null)`, times: 1, new: `
+  ` + messagesStand + `)`, times: 1, new: `
   from (select ` + strings.NewReplacer("r.payload, ", "", "r.", "e.").Replace(messageColumns) + `, ` + messageKind + ` kind, ` + messageSeverity + ` severity, ` + messagePoint + ` at
     from road_events e
-    where e.deleted_at is null and e.closed_at is null and (e.source_feed = any($1::text[])) is true
+    ` + messagesStand + ` and e.closed_at is null and (e.source_feed = any($1::text[])) is true
       and (e.overall_end is null or e.overall_end > $15)
       and (coalesce(e.overall_start, e.first_seen_at) < $16 or coalesce(e.overall_start, e.first_seen_at) <= $2::timestamptz)
       and st_dwithin(` + messagePoint + `::geography, ` + at + `, ` + r + `)

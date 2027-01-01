@@ -77,7 +77,7 @@ func withAutobahnSiteKey(s string) string {
 		}
 		s = strings.Replace(s, r[0], r[1], 1)
 	}
-	return s
+	return withOperatorSites(s)
 }
 
 // cutMessagesBranch cuts the traffic messages' branch and its union out of

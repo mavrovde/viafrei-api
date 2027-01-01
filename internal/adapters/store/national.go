@@ -252,18 +252,18 @@ var trafficEventsOfFamilies = strings.NewReplacer(
 		"           FROM autobahn a\n"+
 		"          WHERE NOT "+autobahnOutOfForce("a.p ->> 'future'", autobahnStarts("a", "a.p ->> 'startTimestamp'", "(a.p -> 'description')"), autobahnPeriodHolds("a", "a.p -> 'description'", "$2::timestamptz"), "$2::timestamptz")+"\n",
 	datexBranchEnd, "            e.confidentiality,\n            e.land_code,\n            NULL::text AS site_key\n"+
-		"           FROM road_events e\n          WHERE (e.valid_windows IS NULL OR e.valid_windows @> $2) AND e.deleted_at IS NULL\n",
+		"           FROM road_events e\n          WHERE (e.valid_windows IS NULL OR e.valid_windows @> $2) AND e.deleted_at IS NULL AND "+notOperators("e")+"\n",
 	landPerEvent, "LEFT JOIN LATERAL ( SELECT b.land_code AS code) land ON true",
 	eventSourceRefs, "    b.site_key,\n"+eventSourceRefs,
 	messageWorksKind, "                    WHEN "+recommended+" THEN 'recommendation'::text\n"+messageWorksKind,
-).Replace(relTrafficEvent)
+).Replace(withOperatorSites(relTrafficEvent))
 
 // The fragments of relTrafficEvent the stored Land and the site key
 // replace, each once.
 const (
 	autobahnCarriesLand = "            e.raw_hash,\n"
 	autobahnBranchEnd   = "            NULL::text AS confidentiality\n           FROM autobahn a\n"
-	datexBranchEnd      = "            e.confidentiality\n           FROM road_events e\n          WHERE e.deleted_at IS NULL\n"
+	datexBranchEnd      = "            e.confidentiality\n           FROM road_events e\n          WHERE e.deleted_at IS NULL AND e.feed_key <> '" + autobahnFamily + "'\n"
 	landPerEvent        = "LEFT JOIN LATERAL ( SELECT contract_junction_land(b.location::geography) AS code) land ON true"
 	eventSourceRefs     = "    ARRAY[b.source_ref] AS source_refs,\n"
 	messageWorksKind    = "                    WHEN e.event_type ~* '(maintenance|roadworks|construction)'::text THEN 'roadworks'::text\n"

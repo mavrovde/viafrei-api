@@ -80,10 +80,9 @@ autobahn_tick as (
          a.delay_s                   as delay_s,
          a.observed_at               as last_seen_at,
          a.observed_at, ` + strings.ReplaceAll(autobahnWritten, "e.", "a.") + `
-    from autobahn_events a
-   where a.observed_at <= $1::timestamptz
-     and a.observed_at >  $1::timestamptz - make_interval(secs => $3::int)
-     and a.source = any((` + ruledFamilies("$2::text[]") + `)::text[])
+    from ` + operatorMessages(operatorAsked{now: "$1::timestamptz", window: "make_interval(secs => $3::int)",
+	where: seenWithin("$1::timestamptz", "make_interval(secs => $3::int)"), state: "true"}) + ` a
+   where a.source = any((` + ruledFamilies("$2::text[]") + `)::text[])
    order by a.road, a.ext_id, a.observed_at desc
 ),
 autobahn_owned as (

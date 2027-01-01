@@ -16,7 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-// toState moves the road operator's messages as an ingestor of state has them:
+// toState moves the road operator's messages as a writer of state has them:
 // one row of road_events for each message, its entry whole, closed at the first
 // reading of its road that lacks it, and in road_event_ticks what it said at
 // each reading.

@@ -9,7 +9,7 @@ import (
 // one place that knows which: autobahn_events holds them as snapshots (every
 // message again at each reading, a road's newest reading is what stands), and
 // road_events as state (one row a message, closed when it ends), under the
-// feed of the operator (autobahnFamily). Every reader takes them from
+// family of the operator (autobahnFamily). Every reader takes them from
 // operatorMessages, or from a sibling here for a past instant, in the columns
 // of the snapshots.
 //
@@ -28,7 +28,7 @@ const operatorKinds = `array['warning', 'roadworks', 'closure', 'closure_entry_e
 // operatorMoved is whether road_events holds the operator's messages: one is
 // open there that was seen after the newest snapshot. It names no row of the
 // statement around it, so it is tested once, by one entry of the open
-// messages' index by feed, and the arm it rules out is never run. A read is
+// messages' index by family, and the arm it rules out is never run. A read is
 // written in one transaction, so the answer changes for all messages at once;
 // until the first one the last snapshot stands as long as any does.
 const operatorMoved = `(select exists (select from road_events g

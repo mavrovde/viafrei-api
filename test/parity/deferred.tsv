@@ -281,6 +281,7 @@ C	listNearby	extra	data.needs[*].places[*].fee	whether it costs, its words and h
 C	listNearby	extra	data.needs[*].places[*].maxHeight	the greatest height of a vehicle
 C	listNearby	extra	data.needs[*].places[*].maxStay	the longest stay
 C	listNearby	extra	data.needs[*].places[*].moreFacts	what else the place states of itself, by name
+C	listNearby	extra	data.needs[*].places[*].nearStreet	the street nearest a place that has neither a name nor a street
 C	listNearby	extra	data.needs[*].places[*].openUntil	until when it is open now
 C	listNearby	extra	data.needs[*].places[*].openingHours	the opening hours as a table, null where they are not read
 C	listNearby	extra	data.needs[*].places[*].openingState	open, closed or unknown now, a doubt never open

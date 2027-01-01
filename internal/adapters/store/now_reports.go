@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -77,7 +78,8 @@ autobahn_tick as (
          a.raw_hash                  as raw_hash,
          null::timestamptz           as until,
          a.delay_s                   as delay_s,
-         a.observed_at               as last_seen_at
+         a.observed_at               as last_seen_at,
+         a.observed_at, ` + strings.ReplaceAll(autobahnWritten, "e.", "a.") + `
     from autobahn_events a
    where a.observed_at <= $1::timestamptz
      and a.observed_at >  $1::timestamptz - make_interval(secs => $3::int)
@@ -160,7 +162,7 @@ autobahn as (
          null::text as twin_of,
          null::jsonb as entry_facts
     from autobahn_keyed k
-   where not coalesce(not autobahn_validity_overlaps(k.payload->'description', $1::timestamptz, $1::timestamptz), false)
+   where not ` + autobahnOutOfForce("k.payload->>'future'", autobahnStarts("k", "k.payload->>'startTimestamp'", "(k.payload->'description')"), autobahnPeriodHolds("k", "k.payload->'description'", "$1::timestamptz"), "$1::timestamptz") + `
    order by k.site, (k.lat is null), k.source_key
 )
 select origin, source, source_id, source_key, event_type, abnormal_traffic_type, title, subtitle, road,

@@ -15,13 +15,18 @@ import (
 // (exact, landmark and whole-word matches) and vicinity (how many places
 // lie around an exact landmark).
 type PoiHit struct {
-	ID, Name, Category, CategoryValue                           string
+	ID, Category, CategoryValue string
+	// Name is nil for a place without one of its own.
+	Name                                                        *string
 	Brand, Operator, Street, HouseNumber, Postcode, Place, Land *string
 	Lat, Lon                                                    float64
 	ExtractDate                                                 string
 	DistanceM                                                   *float64
 	Score                                                       float64
 	Tier, Vicinity                                              int
+	// Mark is why no operator is shown (placefacts.Facts.OperatorMark), read
+	// where nothing names the place.
+	Mark string
 }
 
 // Key is the place's key; 0 for an id that is none.
@@ -116,7 +121,7 @@ func isCarPark(category, value string) bool {
 }
 
 func isParcelShop(h PoiHit) bool {
-	for _, t := range []*string{&h.Name, h.Brand, h.Operator} {
+	for _, t := range []*string{h.Name, h.Brand, h.Operator} {
 		if t != nil && parcelShop.MatchString(normalizeName(*t)) {
 			return true
 		}
@@ -272,7 +277,7 @@ func meetsName(h PoiHit, m *nameMust) bool {
 	if m == nil || !slices.Contains(m.values, h.CategoryValue) {
 		return true
 	}
-	return regexp.MustCompile(strings.ReplaceAll(m.pattern, `\M`, `\b`)).MatchString(normalizeName(h.Name))
+	return regexp.MustCompile(strings.ReplaceAll(m.pattern, `\M`, `\b`)).MatchString(normalizeName(textOf(h.Name)))
 }
 
 func isHinted(h PoiHit, tags []tag, m *nameMust) bool {
@@ -496,10 +501,10 @@ func withHinted(named, hinted, rest []PoiHit, kind *kindRead, limit int) []PoiHi
 		if kind.stripped && h.Tier >= categoryTier {
 			return true
 		}
-		own := words(normalizeName(h.Name))
+		own := words(normalizeName(textOf(h.Name)))
 		base := own
 		if kind.town != nil {
-			if phrase := withoutTown(h.Name, *kind.town); phrase != nil {
+			if phrase := withoutTown(textOf(h.Name), *kind.town); phrase != nil {
 				base = words(*phrase)
 			}
 		}
@@ -677,16 +682,6 @@ func samePoiAddress(a, b PoiHit) bool {
 		return false
 	}
 	return objFold(a.Street) == objFold(b.Street) && objFold(a.HouseNumber) == objFold(b.HouseNumber) && compatible(a.Postcode, b.Postcode) && compatible(a.Place, b.Place)
-}
-
-func isSamePoi(a, b PoiHit) bool {
-	if a.Category != b.Category && a.Category != "building" && b.Category != "building" {
-		return false
-	}
-	if normalizeName(a.Name) != normalizeName(b.Name) {
-		return false
-	}
-	return objectMetres(a.Lat, a.Lon, b.Lat, b.Lon) <= sameObjectM || samePoiAddress(a, b)
 }
 
 func poiRichness(h PoiHit) int {

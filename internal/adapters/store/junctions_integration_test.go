@@ -33,9 +33,9 @@ func TestJunctionsNearArePlacedOnTheirMotorway(t *testing.T) {
 		 values ('junction', 'Feucht (A9)', 'feucht a9', 'autobahn', 'j-990001', 'A9', `+pt("12.0000", "49.4000")+`)`)
 	fams := every(t)
 	js, err := st.Junctions(bounded(t), places.NearbyQuery{At: geo.Point{Lat: 49.4, Lon: 11.04}, RadiusM: 5000, Limit: 3}, fams)
-	if err != nil || js.From != places.JunctionsFromOSM || len(js.Rows) != 2 || js.Rows[0].Name != "Kreuz Nürnberg-Hafen" ||
+	if err != nil || js.From != places.JunctionsFromOSM || len(js.Rows) != 2 || *js.Rows[0].Name != "Kreuz Nürnberg-Hafen" ||
 		js.Rows[0].Road == nil || *js.Rows[0].Road != "A73" || js.Rows[0].RoadBy != "bast_lcl" || js.Rows[0].Family != "osm" ||
-		js.Rows[0].Number == nil || *js.Rows[0].Number != "58" || js.Rows[1].Name != "Joachimsplatz" || js.Rows[1].Road != nil || js.Rows[1].Number != nil || js.Rows[1].RoadBy != "" {
+		js.Rows[0].Number == nil || *js.Rows[0].Number != "58" || *js.Rows[1].Name != "Joachimsplatz" || js.Rows[1].Road != nil || js.Rows[1].Number != nil || js.Rows[1].RoadBy != "" {
 		t.Fatalf("osm: %+v %v", js, err)
 	}
 	js, err = st.Junctions(bounded(t), places.NearbyQuery{At: geo.Point{Lat: 49.4, Lon: 12.0}, RadiusM: 5000, Limit: 3}, fams)
@@ -45,7 +45,7 @@ func TestJunctionsNearArePlacedOnTheirMotorway(t *testing.T) {
 	// A location names the nearest one, on its road, with the number the LCL
 	// gives it there.
 	if l, err := st.Location(bounded(t), places.LocationQuery{At: geo.Point{Lat: 49.4, Lon: 11.0399}}, fams); err != nil || l.Junction == nil ||
-		l.Junction.Name != "Kreuz Nürnberg-Hafen" || l.JunctionFrom != places.JunctionsFromOSM || l.Junction.Road == nil || *l.Junction.Road != "A73" || l.Junction.Number == nil || *l.Junction.Number != "58" {
+		*l.Junction.Name != "Kreuz Nürnberg-Hafen" || l.JunctionFrom != places.JunctionsFromOSM || l.Junction.Road == nil || *l.Junction.Road != "A73" || l.Junction.Number == nil || *l.Junction.Number != "58" {
 		t.Errorf("location: %+v %v", l.Junction, err)
 	}
 	js, err = st.Junctions(bounded(t), places.NearbyQuery{At: geo.Point{Lat: 54.9, Lon: 5.0}, RadiusM: 5000, Limit: 3}, fams)

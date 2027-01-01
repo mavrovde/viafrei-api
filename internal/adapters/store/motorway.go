@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -125,12 +126,14 @@ func readMeasured(ctx context.Context, tx pgx.Tx, road []string, q roads.Motorwa
 	return err
 }
 
-// readPlansNow reads the plan's works in force when the key may read a plan.
+// readPlansNow reads the plan's works in force when the key may read a plan:
+// those the operator's sweep does not list by the same number.
 func readPlansNow(ctx context.Context, tx pgx.Tx, road []string, q roads.MotorwayQuery, out *roads.MotorwayRead) error {
 	if len(q.Plans) == 0 {
 		return nil
 	}
-	rows, _ := run(ctx, tx, motorwayPlans, q.Plans, road, q.Now, roads.MotorwayPlansMax)
+	c := answers.Current().Copies()
+	rows, _ := run(ctx, tx, motorwayPlans, q.Plans, road, q.Now, roads.MotorwayPlansMax, out.Tick, c.Source, c.Of, c.By, c.Worded)
 	var err error
 	out.Plans, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.PlanNow, error) {
 		var v roads.PlanNow

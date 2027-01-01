@@ -29,7 +29,7 @@ type RoadStatusCounts struct {
 	Restricted      int      `json:"restricted"`
 	Planned         int      `json:"planned"`
 	Programme       int      `json:"programme" doc:"Started records of a works programme, no restriction in force."`
-	Current         int      `json:"current" doc:"Plan works in force on a road the live sweep answers."`
+	Current         int      `json:"current" doc:"Plan works in force on a road the live sweep answers, those left out that the road operator lists there itself."`
 	Total           int      `json:"total"`
 	CurrentFamilies []string `json:"currentFamilies" doc:"The plan sources behind current, over every counted entry."`
 }

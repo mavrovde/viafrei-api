@@ -25,7 +25,7 @@ func TestParkingAroundIsServed(t *testing.T) {
 	d := "2026-10-27"
 	name := "Oper"
 	a := &parking.Around{
-		Nearby:   [][]parking.Nearby{{{Amenity: "cafe", Name: "Eck", Metres: 9, At: geo.Point{Lat: 1, Lon: 2}, ExtractDate: &d}}, {}},
+		Nearby:   [][]parking.Nearby{{{Amenity: "cafe", Name: new("Eck"), Metres: 9, At: geo.Point{Lat: 1, Lon: 2}, ExtractDate: &d}}, {}},
 		OSMAsked: true,
 		OSMCarParks: []parking.OSMCarPark{{ID: "way/1", Name: &name, At: geo.Point{Lat: 3, Lon: 4}, DistanceM: 12.5, ExtractDate: &d,
 			Rule: parking.Rule{Who: []string{parking.WhoCustomers}, StatedBy: []string{"access"}}}},

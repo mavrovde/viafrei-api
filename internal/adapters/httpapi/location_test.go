@@ -39,7 +39,7 @@ func TestLocationAnswer(t *testing.T) {
 	f.location = features.LocationAnswer{
 		Location: places.Location{Address: &places.Address{ID: "osm:node1", DistanceM: ip(40)}, District: &places.Place{ID: "d1", Name: "Kreis", DistanceM: ip(9000)},
 			Gemeinde: &places.Gemeinde{Name: "Köln", Code: "05315000", Inside: true, Kreis: sp("Köln"), Bezirk: sp("Köln"), Family: "f1"},
-			Junction: &places.Junction{Name: "Köln-Ost", Road: sp("A3"), Number: sp("27"), DistanceM: 3700, Family: "osm"}, JunctionFrom: "osm"},
+			Junction: &places.Junction{Name: new("Köln-Ost"), Road: sp("A3"), Number: sp("27"), DistanceM: 3700, Family: "osm"}, JunctionFrom: "osm"},
 		Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow},
 	}
 	h := featureHandler(t, config.Defaults(), f, nil)

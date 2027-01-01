@@ -100,7 +100,7 @@ func factsOf(rows pgx.Rows, n int) (map[int64]parking.OfPlace, error) {
 
 // nearStreets reads, for each point ($1 longitudes, $2 latitudes), the street
 // of the nearest open address of the families $3 within parking.NearStreetM:
-// what says where a car park without a name is. A read of its own, handed
+// what says where a place without a name is. A read of its own, handed
 // points as numbers, never joined to the places (ODbL: two OSM tables).
 var nearStreets = named("api_near_streets", `
 select u.ord::int, a.street
@@ -112,6 +112,40 @@ cross join lateral (
     and st_dwithin(a.geom, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography, `+strconv.Itoa(parking.NearStreetM)+`)
   order by a.geom <-> st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography
   limit 1) a`, "float8[]", "float8[]", "text[]")
+
+// placeWhere is what says where a place of a list is: its name and its own
+// street, its point, and where the street nearest it goes.
+type placeWhere struct {
+	name, street *string
+	at           geo.Point
+	near         **string
+}
+
+// streetsOfUnnamed sets the street nearest each place of a list that has
+// neither a name nor a street of its own, by a read of its own after the
+// list's; it reads nothing where none is so.
+func (s *Store) streetsOfUnnamed(ctx context.Context, families []string, list []placeWhere) error {
+	var (
+		at     []geo.Point
+		wanted []**string
+	)
+	for _, p := range list {
+		if parking.Unnamed(p.name) && parking.Unnamed(p.street) {
+			at, wanted = append(at, p.at), append(wanted, p.near)
+		}
+	}
+	if len(at) == 0 {
+		return nil
+	}
+	streets, err := s.NearStreets(ctx, at, families)
+	if err != nil {
+		return err
+	}
+	for i, near := range wanted {
+		*near = streets[i]
+	}
+	return nil
+}
 
 // streetsOf collects the rows of nearStreets into out: the street of each
 // point, nil for none.

@@ -6,3 +6,16 @@ GET /v1/stations/{stationId}/page the response property `data/sections/items/hea
 GET /v1/road-context removed the enum constraint from the `data/kinds/items/kind` response property for the response status `200`
 GET /v1/fuel-options/{fuelId} the response property `data` became nullable for the status `200`
 GET /v1/motorways/{road}/car-parks the response property `data/carParks/items/name` became nullable for the status `200`
+GET /v1/addresses the response property `data/addresses/items/objects/items/name` became nullable for the status `200`
+GET /v1/charging-options/{chargingId} the response property `data/whereabouts/junction/name` became nullable for the status `200`
+GET /v1/fuel-options the response property `osmWithoutPrice/items/name` became nullable for the status `200`
+GET /v1/location the response property `data/junction/name` became nullable for the status `200`
+GET /v1/motorways/{road}/exits/{exitId} the response property `data/whereabouts/junction/name` became nullable for the status `200`
+GET /v1/motorways/{road}/parking-options the response property `data/items/nearbyAmenities/items/name` became nullable for the status `200`
+GET /v1/nearby the response property `data/junctions/items/name` became nullable for the status `200`
+GET /v1/nearby the response property `data/needs/items/places/items/name` became nullable for the status `200`
+GET /v1/nearby the response property `data/osmFuel/items/name` became nullable for the status `200`
+GET /v1/nearby the response property `data/parking/items/nearbyAmenities/items/name` became nullable for the status `200`
+GET /v1/parking-options the response property `data/items/nearbyAmenities/items/name` became nullable for the status `200` (shared schema: `ParkingSite`, also at `meta/around/shareAlike/items/sites/items/nearbyAmenities/items/name`)
+GET /v1/places/{placeId}/overview the response property `data/parking/sites/items/nearbyAmenities/items/name` became nullable for the status `200`
+GET /v1/stations/{stationId}/page the response property `data/whereabouts/junction/name` became nullable for the status `200`

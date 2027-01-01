@@ -238,13 +238,13 @@ func TestFuelCoverageIsReadWhereThePlatformReadsIt(t *testing.T) {
 // read its places, at most the limit and five, and credited.
 func TestTheOSMStationsWithoutAPriceAreListedAndCredited(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
-	f := &fuFake{stations: []energy.FuelStation{{ID: "a", Family: "f1"}}, osm: []energy.OSMFuelStation{{Name: "Tank", Family: "o1"}}}
+	f := &fuFake{stations: []energy.FuelStation{{ID: "a", Family: "f1"}}, osm: []energy.OSMFuelStation{{Name: new("Tank"), Family: "o1"}}}
 	a, err := fuService(f).FuelStations(context.Background(), key("commercial", []access.Scope{"energy", "places"}, "f1", "o1"), energy.FuelQuery{Limit: 10})
 	if err != nil || len(a.OSMWithoutPrice) != 1 || f.osmLimit != energy.MaxOSMFuel || !slices.Equal(f.osmFams, []string{"o1"}) ||
 		!slices.Equal(names(a.Families), []string{"f1", "o1"}) {
 		t.Errorf("answer %+v %v", a, err)
 	}
-	f = &fuFake{stations: []energy.FuelStation{{ID: "a", Family: "f1"}}, osm: []energy.OSMFuelStation{{Name: "Tank", Family: "o1"}}}
+	f = &fuFake{stations: []energy.FuelStation{{ID: "a", Family: "f1"}}, osm: []energy.OSMFuelStation{{Name: new("Tank"), Family: "o1"}}}
 	a, err = fuService(f).FuelStations(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), energy.FuelQuery{Limit: 2})
 	if err != nil || len(a.OSMWithoutPrice) != 0 || f.osmFams != nil {
 		t.Errorf("a key without places: %+v %v", a, err)

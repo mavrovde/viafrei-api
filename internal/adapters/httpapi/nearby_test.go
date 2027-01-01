@@ -30,13 +30,13 @@ func TestNearbyAnswer(t *testing.T) {
 	ch, pk, st := chargingAnswer(), parkingAnswer(), stationsAnswer()
 	f.nearby = features.NearbyAnswer{
 		Fuel: &features.FuelStations{Answer: features.Answer[energy.FuelStation]{Items: []energy.FuelStation{{ID: "fu:1", Family: "src-alpha-energy"}}, At: fixedNow},
-			OSMWithoutPrice: []energy.OSMFuelStation{{Name: "Tank Ost", Location: geo.Point{Lat: 50.95, Lon: 6.97}, DistanceM: 1260, Family: "src-alpha-places"}}},
+			OSMWithoutPrice: []energy.OSMFuelStation{{Name: new("Tank Ost"), Location: geo.Point{Lat: 50.95, Lon: 6.97}, DistanceM: 1260, Family: "src-alpha-places"}}},
 		Charging:  &ch,
 		Parking:   &pk,
 		Stations:  &st,
-		Junctions: &features.Answer[places.Junction]{Items: []places.Junction{{ID: "j:1", Name: "Köln-Ost", Location: geo.Point{Lat: 50.9, Lon: 7}, Family: "src-alpha-places"}}}, JunctionsFrom: "osm",
+		Junctions: &features.Answer[places.Junction]{Items: []places.Junction{{ID: "j:1", Name: new("Köln-Ost"), Location: geo.Point{Lat: 50.9, Lon: 7}, Family: "src-alpha-places"}}}, JunctionsFrom: "osm",
 		Needs: map[string]places.NeedPick{"food": {Need: "food", RadiusM: 3000, Widened: true,
-			Places: []places.NeedPlace{{ID: "osm:1", Name: "Café", Kind: "amenity=cafe", DistanceM: 2500, Family: "src-alpha-places"}}, Total: 12}},
+			Places: []places.NeedPlace{{ID: "osm:1", Name: new("Café"), Kind: "amenity=cafe", DistanceM: 2500, Family: "src-alpha-places"}}, Total: 12}},
 		CityPlaces: []features.CityPlaces{{Category: "taxi", Known: true, ContextGroup: roads.ContextGroup{Kind: roads.ContextTaxiRank, RadiusM: 5000, Name: sp("Taxistand"), Language: sp("de"), Total: 9,
 			Items: []roads.ContextEntry{{Kind: roads.ContextTaxiRank, ID: "x1", Family: "src-alpha-roads", Name: sp("Hauptbahnhof"), DistanceM: 41.4}}}},
 			{Category: "bike_service", ContextGroup: roads.ContextGroup{Kind: roads.ContextBikeService, RadiusM: 5000}}},

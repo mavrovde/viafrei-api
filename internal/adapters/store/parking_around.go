@@ -10,6 +10,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 // nearbyAmenityCase maps an OpenStreetMap tag to the platform's amenity word.
@@ -19,14 +20,14 @@ const nearbyAmenityCase = `case when o.category || '=' || o.category_value in ('
 // radii), the nearest OpenStreetMap place of each amenity within its radius,
 // of the families $4, as today's PARKING_NEARBY_OSM.
 var parkingNearbyOSM = named("api_parking_nearby_osm", `
-select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_date
+select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_date, x.street, x.operator, x.brand, x.facts
   from unnest((select $1::float8[]), (select $2::float8[]), (select $3::float8[])) with ordinality as s(lon, lat, radius, ord)
   cross join lateral (
-    select distinct on (k.amenity) k.amenity, k.name, k.metres, k.lat, k.lon, k.extract_date
+    select distinct on (k.amenity) k.amenity, k.name, k.metres, k.lat, k.lon, k.extract_date, k.street, k.operator, k.brand, k.facts
       from (
         select `+nearbyAmenityCase+` as amenity, o.name,
                round(st_distance(o.geom, st_setsrid(st_makepoint(s.lon, s.lat), 4326)::geography))::int as metres,
-               st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon, o.extract_date::text as extract_date
+               st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon, o.extract_date::text as extract_date, o.street, `+operatorShown("o")+` operator, o.brand, o.facts
           from osm_pois o
          where o.closed_at is null and (o.category || '=' || o.category_value) in ('amenity=toilets', 'amenity=shower', 'amenity=restaurant', 'amenity=fast_food', 'amenity=cafe', 'shop=convenience', 'shop=kiosk', 'shop=supermarket', 'amenity=drinking_water')
            and `+ofFamilies("osm_pois", "o", "(select $4::text[])::text[]")+`
@@ -48,7 +49,7 @@ select s.ord::int as site, x.amenity, x.name, x.metres, x.lat, x.lon, x.extract_
 // differ by a few in a thousand, so only the last few of a list may change
 // places with those behind them: 20 more than asked are measured.
 var parkingOSMNear = named("api_parking_osm_near", `
-select o.osm_type || '/' || o.osm_id::text as id, o.name, o.operator, o.street, o.house_number, o.postcode, o.place,
+select o.osm_type || '/' || o.osm_id::text as id, o.name, `+operatorShown("o")+` as operator, o.street, o.house_number, o.postcode, o.place,
        st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon,
        o.extract_date::text as extract_date, n.distance_m, o.access, `+osmParkingNames+` as names, n.closed, n.total, n.kerb, `+osmFacts("o")+`
 from (
@@ -356,8 +357,12 @@ func (a *aroundReads) readNow(ctx context.Context, s *Store) ([]parking.Charging
 			out.Nearby, errs[0] = a.nearby.read(func() ([]parking.NearbyRow, error) {
 				rows, _ := run(ctx, tx, parkingNearbyOSM, a.nearbyArgs...)
 				return pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.NearbyRow, error) {
-					var v parking.NearbyRow
-					err := r.Scan(&v.Site, &v.Amenity, &v.Name, &v.Metres, &v.At.Lat, &v.At.Lon, &v.ExtractDate)
+					var (
+						v     parking.NearbyRow
+						facts placefacts.Columns
+					)
+					err := r.Scan(&v.Site, &v.Amenity, &v.Name, &v.Metres, &v.At.Lat, &v.At.Lon, &v.ExtractDate, &v.Street, &v.Operator, &v.Brand, &facts.Kind)
+					v.More = facts.Read("", nil).More
 					return v, err
 				})
 			})

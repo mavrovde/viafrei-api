@@ -93,7 +93,7 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		// The situations in force are read once, grouped by road, not twice
 		// per road, and the families counted come from the same read
 		// (motorwaysOf).
-		res, _ := run(ctx, tx, list, families, q.State, q.Road, q.Limit, now, inState, copies.Source, copies.Of, copies.By)
+		res, _ := run(ctx, tx, list, families, q.State, q.Road, q.Limit, now, inState, copies.Source, copies.Of, copies.By, copies.Worded)
 		ms, c, err := collectMotorways(res, shapes)
 		counted = c
 		if err != nil || len(ms) == 0 {
@@ -248,9 +248,9 @@ kept as materialized (
   from `+trafficEventsOf("", "$5::timestamptz")+` e
   where `+eventOfFamilies+` and `+eventPermitted+`
     and e.road_ref = any((array(select g.road from register g))::text[])
-    and e.withdrawn_at is null and e.valid_from <= $5 and (e.valid_to is null or e.valid_to > $5)
+    and e.withdrawn_at is null and e.valid_from <= $5 and (e.valid_to is null or e.valid_to > $5) and e.in_force
     and `+fmt.Sprintf(windowHolds, 5, 5)+`),
-`+strings.ReplaceAll(copiesIn("kept", "$1", "$7", "$8", "$9"), "$2::timestamptz", "$5::timestamptz")+`,
+`+strings.ReplaceAll(copiesIn("kept", "$1", "$7", "$8", "$9", "$10"), "$2::timestamptz", "$5::timestamptz")+`,
 es as materialized (
   select e.road_ref, (count(*) filter (where `+notCopied+`))::int as n, array_agg(distinct e.source_ref order by e.source_ref) as sources
   from kept e
@@ -271,7 +271,7 @@ m as (
 select m.road, m.road, m.junctions, m.situations, m.family, m.sources, m.registers, c.families
 from counted c
 left join m on true
-order by length(m.road), m.road`, "text[]", "text", "text", "int8", "timestamptz", "text[]", "text[]", "text[]", "text[]")
+order by length(m.road), m.road`, "text[]", "text", "text", "int8", "timestamptz", "text[]", "text[]", "text[]", "text[]", "text[]")
 }
 
 var (

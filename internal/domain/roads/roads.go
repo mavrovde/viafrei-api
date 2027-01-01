@@ -277,6 +277,10 @@ type Situation struct {
 	// code (TMC).
 	ByCode bool
 	From   time.Time
+	// StartUnknown is true when the publisher announces the situation and
+	// states no start ahead that can be read: it is not in force, and From is
+	// the instant it was seen or the past start it states.
+	StartUnknown bool
 	// Until is nil when the situation is open-ended.
 	Until       *time.Time
 	LanesClosed *int

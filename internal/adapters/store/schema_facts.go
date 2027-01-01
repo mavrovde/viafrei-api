@@ -77,7 +77,7 @@ func (s *Store) readFacts(ctx context.Context, tx pgx.Tx) error {
 	}
 	first := s.facts.at.Load() == 0
 	s.noteFact(first, &s.facts.folded, folded, "stops.search_fold", "api_stations_page_NN_folded, api_places_page_folded, api_lookup_eva_folded", "api_stations_page_NN, api_places_page, api_lookup_eva")
-	s.noteFact(first, &s.facts.bigrams, bigrams, "osm_pois_bigrams_gin", "api_poi_match_bigrams", "api_poi_match")
+	s.noteFact(first, &s.facts.bigrams, bigrams, "osm_pois_bigrams_gin", "api_poi_match_bigrams, api_place_poi_near_two, api_place_poi_anywhere_two", "api_poi_match, api_place_poi_near, api_place_poi_anywhere")
 	holdings := kept && granted && counted
 	s.noteFact(first, &s.facts.holdings, holdings, holdingsTable, "api_feeding_holdings", "api_feeding")
 	parts := bit(kept) | bit(granted)<<1 | bit(counted)<<2

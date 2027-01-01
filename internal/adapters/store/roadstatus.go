@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -121,6 +122,7 @@ func (s *Store) roadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (road
 		var out roads.RoadStatusRead
 		road := []string{q.Road}
 		var errs []error
+		works := json.RawMessage("[]")
 		if slices.Contains(q.Open, "autobahn") {
 			rows, _ := run(ctx, tx, roadStatusTicks, road, q.Now)
 			ticks, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (time.Time, error) {
@@ -132,7 +134,7 @@ func (s *Store) roadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (road
 			if len(ticks) > 0 {
 				out.Tick = ticks[0]
 				rows, _ = run(ctx, tx, roadStatusAutobahn, road, ticks, []string{"closure", "roadworks"}, q.Open, q.Limit, nil, nil, nil, q.WindowEnd, q.Now, true)
-				out.Live, err = pgx.CollectRows(rows, scanRoadStatusLive)
+				out.Live, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.RoadStatusLiveRow, error) { return scanRoadStatusListed(r, &works) })
 				errs = append(errs, err)
 			}
 		}
@@ -143,7 +145,7 @@ func (s *Store) roadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (road
 		c := answers.Current().Copies()
 		rows, _ := run(ctx, tx, roadStatusPlanned, road, q.Now, q.WindowEnd, q.Open, q.Limit, nil, nil, nil, live,
 			roads.RoadStatusClosesTextFamilies(), roads.RoadStatusMessageFamilies(), roads.RoadStatusPlanFamilies(), roads.RoadStatusProgrammeFamilies(),
-			c.Placed, c.Linked, c.Source, c.Of, c.By, roads.PlansOnlyFamilies())
+			c.Placed, c.Linked, c.Source, c.Of, c.By, roads.PlansOnlyFamilies(), works)
 		var err error
 		out.Planned, err = pgx.CollectRows(rows, scanRoadStatusPlanned)
 		errs = append(errs, err, readChecked(ctx, tx, &out), readStrategies(ctx, tx, q, &out))
@@ -159,10 +161,17 @@ func scanStrategyRow(r pgx.CollectableRow) (roads.StrategyRow, error) {
 }
 
 func scanRoadStatusLive(r pgx.CollectableRow) (roads.RoadStatusLiveRow, error) {
+	return scanRoadStatusListed(r)
+}
+
+// scanRoadStatusListed scans an entry of the operator's and the columns behind
+// it: roadStatusAutobahn's rows each carry the numbers of all its works on the
+// road (operatorWorks).
+func scanRoadStatusListed(r pgx.CollectableRow, more ...any) (roads.RoadStatusLiveRow, error) {
 	var v roads.RoadStatusLiveRow
 	var rank int64
-	return v, r.Scan(&v.Family, &v.Road, &v.Kind, &v.ID, &v.Title, &v.Subtitle, &v.Extent, &v.Lat, &v.Lon, &v.Blocked, &v.Start, &v.Description,
-		&v.ObservedAt, &v.DistanceM, &v.Segments, &v.Total, &v.Closed, &v.Near, &v.NearClose, &v.Families, &rank)
+	return v, r.Scan(append([]any{&v.Family, &v.Road, &v.Kind, &v.ID, &v.Title, &v.Subtitle, &v.Extent, &v.Lat, &v.Lon, &v.Blocked, &v.Start, &v.Description,
+		&v.ObservedAt, &v.DistanceM, &v.Segments, &v.Total, &v.Closed, &v.Near, &v.NearClose, &v.Families, &rank}, more...)...)
 }
 
 func scanRoadStatusPlanned(r pgx.CollectableRow) (roads.RoadStatusPlannedRow, error) {

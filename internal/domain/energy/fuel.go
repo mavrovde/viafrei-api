@@ -336,7 +336,7 @@ const MaxOSMFuel = 5
 // OSMFuelStation is an OpenStreetMap filling station no priced station stands
 // hold: no id, no state, no grade, no price.
 type OSMFuelStation struct {
-	Name      string
+	Name      *string
 	Brand     *string
 	Address   Address
 	Location  geo.Point
@@ -347,4 +347,7 @@ type OSMFuelStation struct {
 	Key      int64
 	Operator *string
 	Facts    placefacts.Facts
+	// NearStreet, for one without a name and a street, is the street nearest
+	// it; nil when none is known.
+	NearStreet *string
 }

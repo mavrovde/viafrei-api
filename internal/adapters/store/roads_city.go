@@ -128,7 +128,7 @@ func citySituations(rows, dist, noteAt string) string {
        coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
        null::text confidentiality, k.origin_restriction, null::tstzmultirange valid_windows, b.valid_from shown_from, null::text closure_scope, null::text state_code,
        null::text note_type, null::text referent_from, null::text referent_to, ` + noteAt + `,
-       null::bigint note_ref
+       null::bigint note_ref, false start_unread
 from (` + rows + `) b
 ` + rulesOfFamilies("b.source_ref") + `
 where not coalesce(k.excluded, false))`

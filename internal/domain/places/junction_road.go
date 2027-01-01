@@ -2,6 +2,7 @@ package places
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -53,11 +54,7 @@ func JunctionRoad(name string, near []LCLPoint) *string {
 	var agreeing []string
 	if core != "" {
 		for _, c := range near {
-			if c.Name == nil {
-				continue
-			}
-			other := junctionCoreFold(*c.Name)
-			if other == "" || !strings.Contains(other, core) && !strings.Contains(core, other) {
+			if !agrees(core, c.Name) {
 				continue
 			}
 			if !contains(agreeing, c.Road) {
@@ -80,19 +77,16 @@ func JunctionRoad(name string, near []LCLPoint) *string {
 // the points whose name agrees with the node's (as JunctionRoad reads them)
 // lie on one motorway and give it one number. A junction of two motorways
 // (a number on each), one whose road is only the nearest point's, or one
-// the list gives no number has none: nil.
+// the list gives no number has none: nil. A node without a name takes the
+// points that place its road (JunctionRoadNearM) for its own.
 func JunctionNumber(name string, near []LCLPoint) *string {
-	core := junctionCoreFold(name)
-	if core == "" {
+	core, unnamed := junctionCoreFold(name), strings.TrimSpace(name) == ""
+	if core == "" && !unnamed {
 		return nil
 	}
 	var road, number string
 	for _, c := range near {
-		if c.Name == nil {
-			continue
-		}
-		other := junctionCoreFold(*c.Name)
-		if other == "" || !strings.Contains(other, core) && !strings.Contains(core, other) {
+		if unnamed && c.DistanceM > JunctionRoadNearM || !unnamed && !agrees(core, c.Name) {
 			continue
 		}
 		if road != "" && c.Road != road {
@@ -145,6 +139,37 @@ func junctionCoreFold(raw string) string {
 	return strings.TrimSpace(trailingRoadFold.ReplaceAllString(fold, ""))
 }
 
+// agrees is whether a point's name holds the folded core of a node's or is held
+// by it.
+func agrees(core string, name *string) bool {
+	if name == nil {
+		return false
+	}
+	other := junctionCoreFold(*name)
+	return other != "" && (strings.Contains(other, core) || strings.Contains(core, other))
+}
+
+// FoldSameNumbered keeps the junctions in their order, a node without a name
+// and another node within withinM of it with the same road and number as one:
+// the one with a name, where there is one, else the nearer.
+func FoldSameNumbered(js []Junction, withinM float64) []Junction {
+	out := []Junction{}
+	for _, j := range js {
+		i := slices.IndexFunc(out, func(k Junction) bool {
+			return (k.Name == nil || j.Name == nil) && k.Number != nil && j.Number != nil && *k.Number == *j.Number &&
+				textOf(k.Road) == textOf(j.Road) && geo.MetresBetween(k.Location, j.Location) <= withinM
+		})
+		switch {
+		case i < 0:
+			out = append(out, j)
+		case out[i].Name == nil && j.Name != nil:
+			out[i] = j
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Junction) int { return a.DistanceM - b.DistanceM })
+	return out
+}
+
 // FoldSameNamed keeps the junctions in their order without a later one of
 // the same name (case, umlaut spelling and punctuation folded) within
 // withinM of an earlier one, as today's foldSameNamed.
@@ -156,7 +181,7 @@ func FoldSameNamed(js []Junction, withinM float64) []Junction {
 	var ks []kept
 	out := []Junction{}
 	for _, j := range js {
-		key := nameKey(j.Name)
+		key := nameKey(textOf(j.Name))
 		twin := false
 		for _, k := range ks {
 			if key != "" && k.key == key && geo.MetresBetween(k.j.Location, j.Location) <= withinM {

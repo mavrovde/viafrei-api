@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
@@ -58,6 +59,14 @@ func sameAsFrozen(t *testing.T, cp *pgtest.DB, name string, cases [][]any, atLea
 		}
 		out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (string, error) {
 			v, err := r.Values()
+			// Whether an announced entry states no start to read (situationInner's
+			// c32): no frozen list has it, and none of its rows is one.
+			if i := slices.IndexFunc(r.FieldDescriptions(), func(f pgconn.FieldDescription) bool { return f.Name == "c32" }); i >= 0 && err == nil {
+				if v[i] != false {
+					t.Errorf("%s %v: a start not known: %v", name, args, v[i])
+				}
+				v = slices.Delete(v, i, i+1)
+			}
 			if columns == 0 {
 				columns = len(v) // the frozen text is read first
 			}

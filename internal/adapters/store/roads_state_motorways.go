@@ -69,7 +69,7 @@ func autobahnEventsOf(in, at string) string {
 func withAutobahnSiteKey(s string) string {
 	for _, r := range [][2]string{
 		{"e.geom, e.source, ", "e.geom, e.source, " + autobahnSiteKey + " site_key, "},
-		{"null::bigint note_ref\n  from autobahn a", "null::bigint note_ref, a.site_key\n  from autobahn a"},
+		{"null::bigint note_ref, ", "null::bigint note_ref, a.site_key, "},
 		{"b.note_ref, ", "b.note_ref, b.site_key, "},
 	} {
 		if strings.Count(s, r[0]) != 1 {
@@ -85,9 +85,8 @@ func withAutobahnSiteKey(s string) string {
 // Autobahn rows: a statement built at start whose text no longer holds
 // what it cuts fails the start, never reads more rows than it should.
 func cutMessagesBranch(s string) string {
-	const last = "\n  from autobahn a"
-	from, to := strings.Index(s, last+"\n  union all\n")+len(last), strings.Index(s, ")\nselect b.event_id")
-	if from < len(last) || to < from || strings.Count(s, "\n  union all\n") != 1 {
+	from, to := strings.Index(s, "\n  union all\n"), strings.Index(s, ")\nselect b.event_id")
+	if from < 0 || to < from || !strings.Contains(s[:from], "\n  from autobahn a") || strings.Count(s, "\n  union all\n") != 1 {
 		panic("the traffic events have no single messages branch to cut")
 	}
 	return s[:from] + s[to:]

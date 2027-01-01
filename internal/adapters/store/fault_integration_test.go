@@ -197,6 +197,8 @@ func faultyOn(t *testing.T, url string, env ...string) (*store.Store, *fault) {
 	}
 	f := &fault{}
 	pc.MaxConns, pc.MinConns = 1, 0
+	// The pool pings a connection that took long to open: a statement of its own, which no fault is meant for.
+	pc.ShouldPing = func(context.Context, pgxpool.ShouldPingParams) bool { return false }
 	var d net.Dialer
 	pc.ConnConfig.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		c, err := d.DialContext(ctx, network, addr)

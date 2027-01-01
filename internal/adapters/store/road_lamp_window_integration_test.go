@@ -134,10 +134,11 @@ func TestATrafficMessageCountsOnlyWithinItsWindowsAndIsAJamByItsType(t *testing.
 	}
 }
 
-// An Autobahn message that is not in force and states a start ahead is
-// shown from that start, so a closure announced for a later night reads as
-// planned; one in force keeps the start it was published with. Neither
-// announced message is a lamp reason.
+// An Autobahn message that is not in force and states a start ahead is no
+// entry of a list about now; a list that reaches its start shows it from that
+// start, so a closure announced for a later night reads as planned. One in
+// force keeps the start it was published with. The announced message is no lamp
+// reason.
 func TestAnAnnouncedAutobahnClosureIsShownFromItsStatedStart(t *testing.T) {
 	st, _ := private(t, `insert into vf_seed.traffic_event (event_id, event_kind, road_ref, road_class, location, valid_from, headline, description, source_ref, origin_key, recorded_at, changed_at)
   select v.id, 'closure', 'A974', 'motorway', e.location, date_trunc('milliseconds', now()) - interval '2 hours', v.headline, v.description, 'autobahn', substr(v.id, 10),
@@ -152,8 +153,17 @@ func TestAnAnnouncedAutobahnClosureIsShownFromItsStatedStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if slices.ContainsFunc(p.Items, func(s roads.Situation) bool { return s.ID == "autobahn:ev-ann-planned" }) {
+		t.Error("the announced closure is listed now")
+	}
+	now := time.Now()
+	ahead, err := st.SituationsOnRoad(bounded(t), roads.CorridorQuery{Road: "A974", Direction: roads.DirectionBoth,
+		Filter: roads.Filter{MinSeverity: roads.SeverityInfo, From: now, Until: now.AddDate(80, 0, 0)}, Limit: 100}, roads.Families{Roads: []string{"autobahn"}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	from := map[string]time.Time{}
-	for _, s := range p.Items {
+	for _, s := range ahead.Items {
 		from[s.ID] = s.From
 	}
 	berlin, _ := time.LoadLocation("Europe/Berlin")

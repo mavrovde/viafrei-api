@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 )
 
 // needPlaces is each need's statement: the nearest places of interest of
-// its kinds (places.NeedKinds) with a name within $3 m of ($1, $2), of the
+// its kinds (places.NeedKinds), with a name of their own or without, within $3 m of ($1, $2), of the
 // families $4, at most $5, a distance tie broken by id; a post office named
 // after a parcel service is no post office, as the platform's. Each need's
 // kinds are its statement's own literal list, so its plan reads the need's
@@ -31,7 +32,7 @@ var needPlaces = func() map[string]stmt {
 	return out
 }()
 
-// needWhere is the filter of a need's places with its kinds: open, named,
+// needWhere is the filter of a need's places with its kinds: open,
 // placed, of the kinds, of the families $4, within $3 metres of ($1, $2).
 //
 // A narrow need (places.NeedWithin) carries the kinds of the need that
@@ -51,13 +52,13 @@ func needWhere(need string, kinds []string) string {
 		of = kindsIn(places.NeedKinds[within]) + `
   and ` + of
 	}
-	where := `p.closed_at is null and p.geom is not null and p.name is not null
+	where := `p.closed_at is null and p.geom is not null
   and ` + of + `
   and ` + ofFamilies("osm_pois", "p", "(select $4::text[])::text[]") + `
   and st_dwithin(p.geom, ` + atPosition + `, (select $3::float8), false)`
 	if need == "money" {
 		where += `
-  and not (p.category_value = 'post_office' and p.name ~* '\m(dpd|hermes|gls|ups|fedex)\M')`
+  and not (p.category_value = 'post_office' and coalesce(p.name, '') ~* '\m(dpd|hermes|gls|ups|fedex)\M')`
 	}
 	return where
 }
@@ -83,7 +84,7 @@ with k as materialized (
   order by p.geom <-> `+atPosition+` limit (select $5::int8)),
 shown as materialized (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
-         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id, p.brand, p.operator, `+osmFacts("p")+`,
+         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id, p.brand, `+operatorShown("p")+` operator, `+osmFacts("p")+`,
          p.geom <-> `+atPosition+` knn
   from osm_pois p
   where `+where+`
@@ -126,7 +127,7 @@ with k as materialized (
   where `+junctionNodes+`
   order by o.geom <-> `+atPosition+`
   limit (select $5::int8))
-select 'osm:' || o.osm_type || o.osm_id, coalesce(o.name, ''), st_y(o.geom::geometry), st_x(o.geom::geometry),
+select 'osm:' || o.osm_type || o.osm_id, o.name, st_y(o.geom::geometry), st_x(o.geom::geometry),
        round(st_distance(o.geom, `+atPosition+`))::int, o.source_id
 from osm_pois o
 where `+junctionNodes+`
@@ -187,7 +188,7 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 }
 
 func (s *Store) needPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string]places.NeedFound, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]places.NeedFound, error) {
+	found, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]places.NeedFound, error) {
 		out := map[string]places.NeedFound{}
 		var needs []string
 		var calls []call
@@ -222,6 +223,17 @@ func (s *Store) needPlaces(ctx context.Context, q places.NearbyQuery, families [
 		}
 		return out, nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	var list []placeWhere
+	for _, f := range found {
+		for i := range f.Places {
+			p := &f.Places[i]
+			list = append(list, placeWhere{p.Name, p.Street, p.Location, &p.NearStreet})
+		}
+	}
+	return found, s.streetsOfUnnamed(ctx, families, list)
 }
 
 // Junctions reads the junctions within q's radius, as today's
@@ -249,12 +261,22 @@ func junctionsNearTx(ctx context.Context, tx pgx.Tx, q places.NearbyQuery, famil
 	}
 	var nodes []places.Junction
 	for _, j := range js {
-		if !places.IsRestAreaName(j.Name) {
+		if j.Name == nil || !places.IsRestAreaName(*j.Name) {
 			nodes = append(nodes, j)
 		}
 	}
 	if len(nodes) > 0 {
 		nodes = places.FoldSameNamed(nodes, places.SameJunctionM)
+		if slices.ContainsFunc(nodes, func(j places.Junction) bool { return j.Name == nil }) {
+			// A node without a name is told by its motorway and number, and is
+			// no second junction beside another node of the same one.
+			if err := junctionRoadsOf(ctx, tx, nodes, families); err != nil {
+				return out, err
+			}
+			nodes = places.FoldSameNumbered(nodes, places.SameJunctionM)
+			out.Rows = nodes[:min(len(nodes), q.Limit)]
+			return out, nil
+		}
 		out.Rows = nodes[:min(len(nodes), q.Limit)]
 		return out, junctionRoadsOf(ctx, tx, out.Rows, families)
 	}
@@ -265,7 +287,7 @@ func junctionsNearTx(ctx context.Context, tx pgx.Tx, q places.NearbyQuery, famil
 		return j, err
 	})
 	for _, j := range gs {
-		if !places.IsRestAreaName(j.Name) && len(out.Rows) < q.Limit {
+		if (j.Name == nil || !places.IsRestAreaName(*j.Name)) && len(out.Rows) < q.Limit {
 			out.Rows = append(out.Rows, j)
 		}
 	}
@@ -293,9 +315,13 @@ func junctionRoadsOf(ctx context.Context, tx pgx.Tx, js []places.Junction, famil
 		return nil
 	})
 	for i := range js {
-		if r := places.JunctionRoad(js[i].Name, near[i]); r != nil {
+		name := ""
+		if js[i].Name != nil {
+			name = *js[i].Name
+		}
+		if r := places.JunctionRoad(name, near[i]); r != nil {
 			js[i].Road, js[i].RoadBy = r, "bast_lcl"
-			js[i].Number = places.JunctionNumber(js[i].Name, near[i])
+			js[i].Number = places.JunctionNumber(name, near[i])
 		}
 	}
 	return err

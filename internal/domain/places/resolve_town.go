@@ -219,7 +219,7 @@ func landmarkGrade(h PoiHit, heads []string, townWords map[string]bool) int {
 		return 0
 	}
 	var ws []string
-	for _, w := range strings.Split(normalizeName(h.Name), " ") {
+	for _, w := range strings.Split(normalizeName(textOf(h.Name)), " ") {
 		if w != "" && !townWords[w] && !isTownAdjective(w, townWords) && !nameJoiners[w] {
 			ws = append(ws, w)
 		}
@@ -324,7 +324,7 @@ func (rv *resolver) landmarkInTown(query, thing string, kind *landmarkKind, town
 	point := &poiPoint{lat: town.area.best.lat, lon: town.area.best.lon, radiusM: &radius}
 	exactNames := setOf(normalizeName(whole), normalizeName(thing))
 	isExact := func(h PoiHit) bool {
-		return exactNames[normalizeName(h.Name)] || (h.Brand != nil && exactNames[normalizeName(*h.Brand)])
+		return h.Name != nil && exactNames[normalizeName(*h.Name)] || (h.Brand != nil && exactNames[normalizeName(*h.Brand)])
 	}
 	gradeOf := func(h PoiHit) int {
 		if isExact(h) && isLandmarkPlace(h) {
@@ -384,7 +384,7 @@ func (rv *resolver) landmarkInTown(query, thing string, kind *landmarkKind, town
 	best := gs[0].h
 	label := poiLabel(best, "de")
 	if best.Place == nil {
-		label = best.Name + ", " + townName
+		label = best.called("de") + ", " + townName
 	}
 	r := poiAnswer(best, label)
 	return thingInTown{found: &r, held: true}, nil
@@ -504,8 +504,8 @@ func (rv *resolver) withLandmarks(query string, j *judged) (*Resolution, error) 
 	}
 	lone := landmarks[0]
 	if len(landmarks) == 1 && !slices.ContainsFunc(exact, func(c located) bool { return haversineM(lone.Lat, lone.Lon, c.lat, c.lon) > landmarkLocalityKm*1_000 }) {
-		label := lone.Name
-		if w := poiCategoryWord(lone.Category, lone.CategoryValue, rv.lang); w != "" {
+		label := lone.called(rv.lang)
+		if w := poiCategoryWord(lone.Category, lone.CategoryValue, rv.lang); w != "" && lone.Name != nil {
 			label += " (" + w + ")"
 		}
 		r := poiAnswer(lone, label)
@@ -525,7 +525,7 @@ func (rv *resolver) withLandmarks(query string, j *judged) (*Resolution, error) 
 	base := make([]string, len(landmarks))
 	for i, h := range landmarks {
 		qs := landmarkRow(h, rv.lang).tiers
-		base[i] = bracketed(h.Name, present(qs[:len(qs)-1]))
+		base[i] = bracketed(h.called(rv.lang), present(qs[:len(qs)-1]))
 	}
 	for i, h := range landmarks {
 		label := base[i]

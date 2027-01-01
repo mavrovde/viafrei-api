@@ -158,7 +158,10 @@ func namingOf(c GazetteerRow) rowNaming {
 }
 
 func poiNaming(h PoiHit) rowNaming {
-	names := []string{h.Name, legalCore(normalizeName(h.Name))}
+	var names []string
+	if h.Name != nil {
+		names = append(names, *h.Name, legalCore(normalizeName(*h.Name)))
+	}
 	if h.Brand != nil {
 		names = append(names, strings.Split(*h.Brand, ";")...)
 	}

@@ -22,7 +22,7 @@ const (
 
 // PoiInput is the input of listPois.
 type PoiInput struct {
-	Name     string `query:"name" required:"true" minLength:"2" maxLength:"80" example:"Apotheke" doc:"The name, or part of it, or a brand; case, umlauts and punctuation do not matter."`
+	Name     string `query:"name" required:"true" minLength:"2" maxLength:"80" example:"Apotheke" doc:"The name, or part of it, or a brand; with in, or within 5 km of at, an operator too; case, umlauts and punctuation do not matter."`
 	In       string `query:"in" maxLength:"80" doc:"A town to search in. Use this or at, not both."`
 	At       string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"52.52,13.405" doc:"A position to search around: lat,lon (WGS 84). Use this or in, not both."`
 	RadiusM  int    `query:"radius_m" minimum:"1000" maximum:"50000" doc:"Search radius around at in metres (1000 to 50000); default 10000."`
@@ -63,8 +63,8 @@ func (p *PoiInput) Resolve(huma.Context) []error {
 // Poi is a place of interest of an answer.
 type Poi struct {
 	ID           int64    `json:"id" minimum:"1" doc:"The place of interest's stable id, the key a client links it by (poi:<id>), as the platform's place search keys it."`
-	Name         *string  `json:"name" nullable:"true" doc:"The name; null for a car park without one: nearStreet then says where it is."`
-	NearStreet   *string  `json:"nearStreet" nullable:"true" doc:"For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known."`
+	Name         *string  `json:"name" nullable:"true" doc:"Its own name; null for a place without one, which its kind, operator or brand and nearStreet tell then: never made up, and the operator is never a name."`
+	NearStreet   *string  `json:"nearStreet" nullable:"true" doc:"For a place without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known."`
 	Category     string   `json:"category" doc:"The OpenStreetMap family."`
 	Kind         *string  `json:"kind" nullable:"true" doc:"The value in the family (pharmacy, hotel); null when not mapped."`
 	Brand        *string  `json:"brand" nullable:"true" doc:"The brand; null when not mapped."`
@@ -122,7 +122,7 @@ type PoiOutput struct {
 
 func registerPois(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Places of interest by name"
-	op.Description = "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places."
+	op.Description = "The places of interest OpenStreetMap maps, with a name of their own or without, whose name or brand holds the text, or in a town and within 5 km of a position whose operator does: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "place of interest search"
 	huma.Register(api, op, func(ctx context.Context, in *PoiInput) (*PoiOutput, error) {

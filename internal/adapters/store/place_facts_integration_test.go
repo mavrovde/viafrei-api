@@ -122,7 +122,7 @@ func TestEveryReadOfAPlaceReadsItsFacts(t *testing.T) {
 		}
 		for need, f := range got {
 			for _, p := range f.Places {
-				if p.Name == "Markt" && told(t, p.Facts) != bakeryTold {
+				if p.Name != nil && *p.Name == "Markt" && told(t, p.Facts) != bakeryTold {
 					t.Errorf("%s: %s", need, told(t, p.Facts))
 				}
 			}
@@ -141,7 +141,7 @@ func TestEveryReadOfAPlaceReadsItsFacts(t *testing.T) {
 		}
 		// the bakery and its car park are one object: the bakery's facts, the
 		// car park's rule
-		o := got[0].Objects[slices.IndexFunc(got[0].Objects, func(o places.AddressObject) bool { return o.Name == "Markt" })]
+		o := got[0].Objects[slices.IndexFunc(got[0].Objects, func(o places.AddressObject) bool { return o.Name != nil && *o.Name == "Markt" })]
 		if len(o.Keys) != 2 || told(t, o.Facts) != bakeryTold || o.Rule == nil || !slices.Equal(o.Rule.Who, []string{parking.WhoCustomers}) || o.HasSeveralRules {
 			t.Errorf("%+v", o)
 		}

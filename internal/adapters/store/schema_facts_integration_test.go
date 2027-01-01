@@ -197,8 +197,8 @@ func TestTheTwoLetterIndexAnswersAsTheScan(t *testing.T) {
 	// Logged at the first read and at the change, not at every read.
 	got := logs.String()
 	if strings.Count(got, "fact=osm_pois_bigrams_gin") != 2 ||
-		!strings.Contains(got, "fact=osm_pois_bigrams_gin present=false serves=api_poi_match") ||
-		!strings.Contains(got, "fact=osm_pois_bigrams_gin present=true serves=api_poi_match_bigrams") {
+		!strings.Contains(got, "fact=osm_pois_bigrams_gin present=false serves=\"api_poi_match, api_place_poi_near, api_place_poi_anywhere\"") ||
+		!strings.Contains(got, "fact=osm_pois_bigrams_gin present=true serves=\"api_poi_match_bigrams, api_place_poi_near_two, api_place_poi_anywhere_two\"") {
 		t.Errorf("the schema facts' log:\n%s", got)
 	}
 }

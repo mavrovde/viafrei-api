@@ -49,7 +49,7 @@ const (
 // NeedPlace is a place of interest answering a need.
 type NeedPlace struct {
 	ID          string
-	Name        string
+	Name        *string
 	Kind        string
 	Street      *string
 	HouseNumber *string
@@ -60,6 +60,9 @@ type NeedPlace struct {
 	Facts placefacts.Facts
 	// Brand and Operator are the place's own.
 	Brand, Operator *string
+	// NearStreet, for a place without a name and a street, is the street
+	// nearest it; nil when none is known.
+	NearStreet *string
 }
 
 // NeedFound is what a need's read found: its nearest places within
@@ -89,6 +92,14 @@ type NeedPick struct {
 	Total   int
 }
 
+// compareNames orders by name, a place without one after the others.
+func compareNames(a, b *string) int {
+	if a == nil || b == nil {
+		return cmp.Compare(boolInt(a == nil), boolInt(b == nil))
+	}
+	return strings.Compare(*a, *b)
+}
+
 // PickNeed picks a need's places from those read within NeedMaxM, as the
 // platform's place cards: the first radius when NeedEnough are inside it,
 // else the next whole kilometre that holds the NeedEnough-th, at most
@@ -101,7 +112,7 @@ type NeedPick struct {
 func PickNeed(need string, read NeedFound) NeedPick {
 	found := slices.Clone(read.Places)
 	slices.SortStableFunc(found, func(a, b NeedPlace) int {
-		return cmp.Or(cmp.Compare(a.DistanceM, b.DistanceM), strings.Compare(a.Name, b.Name))
+		return cmp.Or(cmp.Compare(a.DistanceM, b.DistanceM), compareNames(a.Name, b.Name))
 	})
 	base, radius := needBaseM[need], NeedMaxM
 	inBase := 0
@@ -143,10 +154,11 @@ func IsRestAreaName(name string) bool { return restArea.MatchString(NameFold(nam
 
 // Junction is a motorway junction near a position.
 type Junction struct {
-	ID        string
-	Road      *string
-	Number    *string
-	Name      string
+	ID     string
+	Road   *string
+	Number *string
+	// Name is nil for a node without one: its road and number tell it.
+	Name      *string
 	Location  geo.Point
 	DistanceM int
 	Family    string

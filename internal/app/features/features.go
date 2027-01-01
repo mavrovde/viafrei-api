@@ -1174,6 +1174,33 @@ func (s *Service) osmCarParks(ctx context.Context, aq parking.AroundQuery, read 
 	}
 }
 
+// streetsOfAmenities sets the street nearest each amenity that has neither a
+// name nor a street of its own, of at most as many as a list looks up.
+func (s *Service) streetsOfAmenities(ctx context.Context, sites [][]parking.Nearby, families []string) error {
+	var (
+		at     []geo.Point
+		wanted []*parking.Nearby
+	)
+	for _, site := range sites {
+		for i := range site {
+			if n := &site[i]; parking.Unnamed(n.Name) && parking.Unnamed(n.Street) && len(at) < s.set.StreetLookups {
+				at, wanted = append(at, n.At), append(wanted, n)
+			}
+		}
+	}
+	if len(at) == 0 {
+		return nil
+	}
+	near, err := s.repos.Parking.NearStreets(ctx, at, families)
+	if err != nil {
+		return err
+	}
+	for i, n := range wanted {
+		n.NearStreet = near[i]
+	}
+	return nil
+}
+
 // parkingAround reads and composes what q asks beside the listed sites:
 // the amenities near each (none its publisher states), OpenStreetMap's car
 // parks that are no listed site, and the road context near the place; with
@@ -1233,6 +1260,9 @@ func (s *Service) parkingAround(ctx context.Context, reg []access.Terms, gate ac
 			if len(out.Nearby[i]) > 0 {
 				fams = append(fams, parking.OSMFamily)
 			}
+		}
+		if err := s.streetsOfAmenities(ctx, out.Nearby, aq.OSMFamilies); err != nil {
+			return nil, nil, err
 		}
 	}
 	if out.OSMAsked {

@@ -72,25 +72,25 @@ func TestOneDoorMappedTwiceIsOneAddress(t *testing.T) {
 func TestWhatIsMappedAtAnAddress(t *testing.T) {
 	a := door("w1", "Unter den Linden", "1", s("10117"), s("Berlin"), 52.5172, 13.3978)
 	cs := []AddressCandidate{
-		{ID: "osm:node9", Name: "Bertelsmann Stiftung", Kind: "office=ngo", Street: s("Unter den Linden"), HouseNumber: s("1"), Postcode: s("10117"), DistanceM: 3, Family: "osm"},
-		{ID: "osm:way7", Name: "Kommandantenhaus", Kind: "building=house", Street: s("Unter den Linden"), HouseNumber: s("1"), DistanceM: 5.4, Family: "osm"},
-		{ID: "osm:node8", Name: "kommandantenhaus", Kind: "historic=building", Street: s("Unter den Linden"), HouseNumber: s(" 1 "), DistanceM: 6, Family: "osm"},
+		{ID: "osm:node9", Name: new("Bertelsmann Stiftung"), Kind: "office=ngo", Street: s("Unter den Linden"), HouseNumber: s("1"), Postcode: s("10117"), DistanceM: 3, Family: "osm"},
+		{ID: "osm:way7", Name: new("Kommandantenhaus"), Kind: "building=house", Street: s("Unter den Linden"), HouseNumber: s("1"), DistanceM: 5.4, Family: "osm"},
+		{ID: "osm:node8", Name: new("kommandantenhaus"), Kind: "historic=building", Street: s("Unter den Linden"), HouseNumber: s(" 1 "), DistanceM: 6, Family: "osm"},
 		// Another door, another postcode, too far, another street: none of them.
-		{ID: "osm:node1", Name: "Café", Kind: "amenity=cafe", Street: s("Unter den Linden"), HouseNumber: s("2"), DistanceM: 1},
-		{ID: "osm:node2", Name: "Laden", Kind: "shop=books", Street: s("Unter den Linden"), HouseNumber: s("1"), Postcode: s("10178"), DistanceM: 1},
-		{ID: "osm:node3", Name: "Weit", Kind: "shop=books", Street: s("Unter den Linden"), HouseNumber: s("1"), DistanceM: 151},
-		{ID: "osm:node4", Name: "Ohne Straße", Kind: "shop=books", HouseNumber: s("1"), DistanceM: 1},
+		{ID: "osm:node1", Name: new("Café"), Kind: "amenity=cafe", Street: s("Unter den Linden"), HouseNumber: s("2"), DistanceM: 1},
+		{ID: "osm:node2", Name: new("Laden"), Kind: "shop=books", Street: s("Unter den Linden"), HouseNumber: s("1"), Postcode: s("10178"), DistanceM: 1},
+		{ID: "osm:node3", Name: new("Weit"), Kind: "shop=books", Street: s("Unter den Linden"), HouseNumber: s("1"), DistanceM: 151},
+		{ID: "osm:node4", Name: new("Ohne Straße"), Kind: "shop=books", HouseNumber: s("1"), DistanceM: 1},
 		// No number of its own: at the address only as its nearest, near, on no other street.
-		{ID: "osm:node5", Name: "Kiosk", Kind: "shop=kiosk", DistanceM: 12, NearestHere: true, Family: "osm"},
-		{ID: "osm:node6", Name: "Nachbar", Kind: "shop=kiosk", DistanceM: 12},
-		{ID: "osm:node7", Name: "Fern", Kind: "shop=kiosk", DistanceM: 31, NearestHere: true},
-		{ID: "osm:node10", Name: "Querstraße", Kind: "shop=kiosk", Street: s("Behrenstraße"), DistanceM: 5, NearestHere: true},
-		{ID: "osm:node11", Name: "Ecke", Kind: "shop=kiosk", Street: s("Unter den Linden"), HouseNumber: s(""), DistanceM: 5, NearestHere: true},
+		{ID: "osm:node5", Name: new("Kiosk"), Kind: "shop=kiosk", DistanceM: 12, NearestHere: true, Family: "osm"},
+		{ID: "osm:node6", Name: new("Nachbar"), Kind: "shop=kiosk", DistanceM: 12},
+		{ID: "osm:node7", Name: new("Fern"), Kind: "shop=kiosk", DistanceM: 31, NearestHere: true},
+		{ID: "osm:node10", Name: new("Querstraße"), Kind: "shop=kiosk", Street: s("Behrenstraße"), DistanceM: 5, NearestHere: true},
+		{ID: "osm:node11", Name: new("Ecke"), Kind: "shop=kiosk", Street: s("Unter den Linden"), HouseNumber: s(""), DistanceM: 5, NearestHere: true},
 	}
 	got := ObjectsAt(a, cs)
 	var names []string
 	for _, o := range got {
-		names = append(names, o.Name)
+		names = append(names, *o.Name)
 	}
 	if !slices.Equal(names, []string{"Kommandantenhaus", "Bertelsmann Stiftung", "Ecke", "Kiosk"}) {
 		t.Fatalf("objects %v", names)
@@ -127,7 +127,7 @@ func TestWhatIsMappedAtAnAddress(t *testing.T) {
 func TestAnObjectTellsWhatItsRowsState(t *testing.T) {
 	a := door("w1", "Ring", "1", nil, nil, 50, 9)
 	row := func(key int64) AddressCandidate {
-		return AddressCandidate{ID: "x", Name: "Markt", Kind: "k", Key: key, Street: s("Ring"), HouseNumber: s("1")}
+		return AddressCandidate{ID: "x", Name: new("Markt"), Kind: "k", Key: key, Street: s("Ring"), HouseNumber: s("1")}
 	}
 	customers, private := &parking.Rule{Who: []string{parking.WhoCustomers}}, &parking.Rule{Who: []string{parking.WhoPrivate}, Closed: true}
 	open, shut := placefacts.Facts{Phone: s("+49 30 5550100")}, placefacts.Facts{Phone: s("+49 30 5550101")}
@@ -154,5 +154,35 @@ func TestAnObjectTellsWhatItsRowsState(t *testing.T) {
 		if !slices.Equal(o.Keys, c.keys) || o.Rule != c.rule || o.HasSeveralRules != c.several || o.Facts.Phone != c.phone {
 			t.Errorf("%s: %+v", name, o)
 		}
+	}
+}
+
+// TestAPlaceWithoutANameAtAnAddressStandsForItself: two places without a name
+// are two objects, each told by its operator or brand and by the street of the
+// address where it has none; rows of one name keep the operator they agree on.
+func TestAPlaceWithoutANameAtAnAddressStandsForItself(t *testing.T) {
+	a := door("w1", "Unter den Linden", "1", s("10117"), s("Berlin"), 52.5172, 13.3978)
+	own := func(id string, name, operator, brand *string) AddressCandidate {
+		return AddressCandidate{ID: id, Name: name, Operator: operator, Brand: brand, Kind: "amenity=atm", Street: s("Unter den Linden"), HouseNumber: s("1"), DistanceM: 3}
+	}
+	got := ObjectsAt(a, []AddressCandidate{
+		own("osm:node1", nil, s("Bank"), nil), own("osm:node2", nil, nil, s("Bank")),
+		{ID: "osm:node3", Kind: "amenity=toilets", DistanceM: 9, NearestHere: true},
+		own("osm:node4", s("Post"), s("Post AG"), s("Post")), own("osm:node5", s("post"), s("Post AG"), nil),
+	})
+	if len(got) != 4 {
+		t.Fatalf("%d objects: %+v", len(got), got)
+	}
+	if o := got[0]; o.Name != nil || o.Operator == nil || *o.Operator != "Bank" || o.Brand != nil || o.NearStreet != nil || len(o.AlsoNamed) != 0 {
+		t.Errorf("by its operator %+v", o)
+	}
+	if o := got[1]; o.Name != nil || o.Operator != nil || o.Brand == nil || *o.Brand != "Bank" {
+		t.Errorf("by its brand %+v", o)
+	}
+	if o := got[2]; *o.Name != "Post" || o.Operator == nil || *o.Operator != "Post AG" || o.Brand != nil || !slices.Equal(o.AlsoNamed, []string{"post"}) {
+		t.Errorf("one name's rows %+v", o)
+	}
+	if o := got[3]; o.Name != nil || o.NearStreet == nil || *o.NearStreet != "Unter den Linden" {
+		t.Errorf("by the street %+v", o)
 	}
 }

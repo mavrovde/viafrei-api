@@ -39,7 +39,7 @@ func TestNearbyOfFollowsThePlatformRule(t *testing.T) {
 		{Site: 2, Amenity: "shower", Name: sp("Dusche"), Metres: 1},
 	}
 	got := parking.NearbyOf(rows, 1, parking.Stated{Present: []string{"toilet"}})
-	want := []parking.Nearby{{Amenity: "cafe", Name: "Café Eck", Metres: 20, ExtractDate: d}, {Amenity: "restaurant", Name: "Zur Post", Metres: 20}}
+	want := []parking.Nearby{{Amenity: "shop", Metres: 10}, {Amenity: "snack", Metres: 11}, {Amenity: "cafe", Name: new("Café Eck"), Metres: 20, ExtractDate: d}, {Amenity: "restaurant", Name: new("Zur Post"), Metres: 20}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v", got)
 	}

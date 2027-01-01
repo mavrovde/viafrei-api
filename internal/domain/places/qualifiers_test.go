@@ -240,8 +240,8 @@ func TestATownWithoutAKeyLiesInItsLand(t *testing.T) {
 // given to, in either language; the read of it, failing, fails the answer.
 func TestALabelOfAPlaceOfInterestIsUnderstood(t *testing.T) {
 	hits := []PoiHit{
-		{ID: "a", Name: "Kaltenstein", Category: "castle", Lat: 48.1, Lon: 8.1},
-		{ID: "b", Name: "Kaltenstein", Category: "shop", CategoryValue: "supermarket", Lat: 52.1, Lon: 9.1},
+		{ID: "a", Name: new("Kaltenstein"), Category: "castle", Lat: 48.1, Lon: 8.1},
+		{ID: "b", Name: new("Kaltenstein"), Category: "shop", CategoryValue: "supermarket", Lat: 52.1, Lon: 9.1},
 	}
 	for _, lang := range []string{"de", "en"} {
 		for i, label := range poiOptionLabels(hits, lang) {

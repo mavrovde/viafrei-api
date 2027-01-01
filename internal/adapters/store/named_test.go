@@ -87,6 +87,8 @@ func withoutTrafficEvents(sql string) string {
 		motorwayFrameRows,
 		// an Autobahn row's site key, computed from the payload where its writer stored none, never answered
 		autobahnSiteKey,
+		// and its start, computed from the payload where its writer stored none, never answered
+		autobahnStartByPayload,
 		// a Land's traffic messages, handed whole to the traffic events relation around them
 		landMessages("$3"), landMessages("$8")}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
@@ -403,11 +405,11 @@ var messageReads = []struct {
 	needs *regexp.Regexp
 }{
 	{why: "the traffic events, their restriction in the columns", needs: carriedRule,
-		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from road_events e\s`)},
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id, false\s+from road_events e\s`)},
 	{why: "the traffic events of a Land or of de, their restriction in the columns", needs: carriedRule,
-		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from \(select [a-z_., ]+ from road_events r where [^;=]{1,60} = 'de' union all select [a-z_., ]+ from road_events r where [^;]{1,60} <> 'de' and r\.land_code = [^;=]{1,60}\) e\s`)},
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id, false\s+from \(select [a-z_., ]+ from road_events r where [^;=]{1,60} = 'de' union all select [a-z_., ]+ from road_events r where [^;]{1,60} <> 'de' and r\.land_code = [^;=]{1,60}\) e\s`)},
 	{why: "the traffic events near a point, their restriction in the columns", needs: carriedRule,
-		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from \(select [^;]*? kind, [^;]*? severity, [^;]*? at\s+from road_events e\s`)},
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id, false\s+from \(select [^;]*? kind, [^;]*? severity, [^;]*? at\s+from road_events e\s`)},
 	{why: "the platform's relation of the traffic events, its restriction in the columns", needs: carriedRule,
 		is: regexp.MustCompile(`e\.confidentiality(?:,\s+e\.land_code,\s+NULL::text AS site_key)?\s+FROM road_events e\s`)},
 	{why: "the keys were decided before, in cur", needs: keysRuled,
@@ -528,5 +530,22 @@ func TestOneStatusPerKey(t *testing.T) {
 	}
 	if reads == 0 {
 		t.Error("no statement reads feedStatus: the test looks for a text nothing has")
+	}
+}
+
+// TestScoredOnceRefusesAReadWithoutItsFloor: a read of the places by name whose
+// text holds not one relation and one floor behind it is refused at the start.
+func TestScoredOnceRefusesAReadWithoutItsFloor(t *testing.T) {
+	from, floor := "\n    from osm_pois p\n", "\n     and ("+poiScore+" >= 0.3)"
+	for what, sql := range map[string]string{
+		"no relation": "select 1" + floor, "no floor": "select 1" + from, "the floor first": "select 1" + floor + from,
+		"two relations": "select 1" + from + from + floor, "two floors": "select 1" + from + floor + floor,
+	} {
+		if msg := panics(func() { scoredOnce(sql) }); !strings.Contains(msg, "no single floor") {
+			t.Errorf("%s: %q", what, msg)
+		}
+	}
+	if got := scoredOnce("select " + poiScore + from + "   where true" + floor); !strings.HasPrefix(got, "select p.score\n") || !strings.HasSuffix(got, "where (p.score >= 0.3)") {
+		t.Errorf("read: %s", got)
 	}
 }

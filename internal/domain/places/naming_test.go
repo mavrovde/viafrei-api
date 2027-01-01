@@ -354,7 +354,7 @@ func TestEveryNameOfTheWorldBearsItself(t *testing.T) {
 // the text that is not the town, or by all of it; found by a name alone, by
 // that name.
 func TestAThingIsWhatWasAskedByItsNameOrItsKind(t *testing.T) {
-	hit := PoiHit{Name: "Löwen Drogerie", Tier: categoryTier}
+	hit := PoiHit{Name: new("Löwen Drogerie"), Tier: categoryTier}
 	r := poiAnswer(hit, "Löwen Drogerie")
 	if r.ofPoiPart("Apotheke", "Apotheke, Rostock", hit).similar {
 		t.Error("one of the kind asked for")
@@ -366,7 +366,7 @@ func TestAThingIsWhatWasAskedByItsNameOrItsKind(t *testing.T) {
 	if !r.ofPoiName("Drogerie").similar || r.ofPoiName("löwen drogerie").similar {
 		t.Error("found by a name")
 	}
-	castle := poiAnswer(PoiHit{Name: "Burg Eltz"}, "Burg Eltz")
+	castle := poiAnswer(PoiHit{Name: new("Burg Eltz")}, "Burg Eltz")
 	if castle.ofPoiName("Schloss Eltz").similar || r.isPartOf("--") {
 		t.Error("a castle is a Schloss or a Burg; no word is no part")
 	}
@@ -374,7 +374,7 @@ func TestAThingIsWhatWasAskedByItsNameOrItsKind(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 	brand := "Aral;Bistro"
-	if n := poiNaming(PoiHit{Name: "Tankstelle Nord", Brand: &brand}); !n.is("Aral") || n.is("Shell") {
+	if n := poiNaming(PoiHit{Name: new("Tankstelle Nord"), Brand: &brand}); !n.is("Aral") || n.is("Shell") {
 		t.Error("a brand is a name")
 	}
 }
@@ -382,7 +382,7 @@ func TestAThingIsWhatWasAskedByItsNameOrItsKind(t *testing.T) {
 // An answer names the places of interest it gives by their keys: the point and
 // the suggestions; a town, and an id that is no key, have none.
 func TestPoiKeysOfAnAnswer(t *testing.T) {
-	r := poiAnswer(PoiHit{ID: "7", Name: "Mitte"}, "Mitte")
+	r := poiAnswer(PoiHit{ID: "7", Name: new("Mitte")}, "Mitte")
 	r.Suggestions = append(r.suggested("de"), Option{Label: "Lindau"}, Option{Label: "Nord", PoiKey: 9})
 	if got := r.PoiKeys(); !slices.Equal(got, []int64{7, 7, 9}) {
 		t.Errorf("keys %v", got)

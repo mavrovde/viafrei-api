@@ -95,21 +95,21 @@ func (s *Store) Road(ctx context.Context, ref string) (roads.Road, error) {
 const roadDelayMin = `floor(e.delay_s / 60.0 + 0.5)::int`
 
 // situationInner are the columns of situationColumns a read selects before
-// its order and limit, named c1 to c31: every column but a traffic
+// its order and limit, named c1 to c32: every column but a traffic
 // message's own words, which noteWords reads after them from the message
 // (c31, note_ref, its road_events id; null for any other row).
 const situationInner = `e.event_id c1, e.source_ref c2, e.event_kind c3, e.severity c4, e.road_ref c5, e.road_class c6,
        e.direction c7, e.direction_label c8, st_y(e.location) c9, st_x(e.location) c10, e.shown_from c11, e.valid_to c12,
        e.lanes_closed c13, e.lanes_total c14, ` + roadDelayMin + ` c15, e.affected_length_m c16, e.headline c17, e.description c18,
        e.text_lang c19, e.changed_at c20, e.subtitle c21, coalesce(e.is_blocked, false) c22, e.closure_scope c23, e.origin_key c24, e.state_code c25,
-       e.note_type c26, e.referent_from c27, e.referent_to c28, e.note_lon c29, e.note_lat c30, e.note_ref c31`
+       e.note_type c26, e.referent_from c27, e.referent_to c28, e.note_lon c29, e.note_lat c30, e.note_ref c31, e.start_unread c32`
 
 // situationColumns are the columns every situation read selects, over
 // situationInner (s) and noteWords (n), in scanSituation's order.
 const situationColumns = `s.c1, s.c2, s.c3, s.c4, s.c5, s.c6, s.c7, s.c8, s.c9, s.c10, s.c11, s.c12,
        s.c13, s.c14, s.c15, s.c16, s.c17, coalesce(s.c18, n.note_text),
        s.c19, s.c20, s.c21, s.c22, s.c23, s.c24, s.c25,
-       s.c26, n.note_place, s.c27, s.c28, s.c29, s.c30, n.note_jam, n.note_works, n.note_kind, n.note_phase`
+       s.c26, n.note_place, s.c27, s.c28, s.c29, s.c30, n.note_jam, n.note_works, n.note_kind, n.note_phase, s.c32`
 
 // noteWords are a traffic message's own words (its description, its place
 // words, its kind rule's jam and works reading at at, and the kind of works
@@ -276,7 +276,7 @@ func worksName(rec string) string {
 // A window that begins later holds only what states that it lasts until then
 // or begins in time: a jam reported now, with no end, is no jam of next week,
 // and neither is a works that has begun and states no end.
-func situationFilter(w int) string { return situationFilterKind(w, "e.event_kind") }
+func situationFilter(w int) string { return trafficFilterKind(w, "e.event_kind") }
 
 // eventOfFamilies is whether the situation e is of the families $1. It is
 // written "is true" so that it is no index condition: the index of the traffic
@@ -291,23 +291,46 @@ const windowHolds = `(e.valid_windows is null or e.valid_windows && case when $%
 
 // begunFirst is the first order of every list of situations over a window ($w):
 // where it holds the present, those in force now stand before those that begin
-// in it, so that a limit leaves out what is to come and never a jam of now for
+// in it or are announced with no start to read (start_unread), so that a limit leaves out what is to come and never a jam of now for
 // a closure of tomorrow. A list about now, or about later, keeps its own order.
 func begunFirst(w int) string {
-	return fmt.Sprintf("case when $%d <= $2::timestamptz and e.shown_from > $2::timestamptz then 1 else 0 end, ", w)
+	return fmt.Sprintf("case when $%d <= $2::timestamptz and (e.shown_from > $2::timestamptz or e.start_unread) then 1 else 0 end, ", w)
 }
 
 // situationFilterKind is situationFilter with the kinds judged on kind, an
 // expression over e.
-func situationFilterKind(w int, kind string) string {
+func situationFilterKind(w int, kind string) string { return openInWindow(w, kind, "") }
+
+// openInWindow is situationFilterKind where a situation with no end is, over a
+// window that begins later, one of it also by the condition or (over e).
+func openInWindow(w int, kind, or string) string {
 	return fmt.Sprintf(`e.withdrawn_at is null
   and `+eventOfFamilies+`
   and `+eventPermitted+`
   and (e.valid_from < $%[2]d or e.valid_from <= $2::timestamptz) and (e.valid_to > $%[1]d or (e.valid_to is null and ($%[1]d <= $2::timestamptz or e.valid_windows is not null
-       or (e.shown_from > $2::timestamptz and e.shown_from < $%[2]d))))
+       or (e.shown_from > $2::timestamptz and e.shown_from < $%[2]d)`+or+`)))
   and `+windowHolds+`
   and (`+kind+` = any($3) or ($4 and not `+kind+` = any($5)))
   and coalesce(array_position($6::text[], e.severity), 0) >= $7`, w, w+1)
+}
+
+// trafficFilterKind is situationFilterKind for the traffic situations e
+// (trafficEventsOf), whose Autobahn messages state no start as a time: it says
+// of them too that a window holds nothing that begins after its end.
+//
+// Their valid_from is then the instant they were seen, so an entry the operator
+// announces for next week had begun by it. Over a window that ends by now such
+// an entry is listed while it is in force (in_force). Over one that reaches
+// further it is listed when its next start (shown_from) is before the window's
+// end, and the validity windows it lists, if any, overlap the window, however
+// many of them are past; one that is announced with no start to read is listed
+// there, as announced (start_unread).
+func trafficFilterKind(w int, kind string) string {
+	overlaps := fmt.Sprintf("autobahn_validity_overlaps(e.validity_lines, $%d, $%d)", w, w+1)
+	return openInWindow(w, kind, "\n       or "+overlaps) + fmt.Sprintf(`
+  and case when $%[2]d <= $2::timestamptz then e.in_force
+           else (e.shown_from < $%[2]d or e.shown_from <= $2::timestamptz)
+                and (e.in_force and $%[1]d <= $2::timestamptz or %[3]s is not false) end`, w, w+1, overlaps)
 }
 
 // autobahnPrefix and messagePrefix begin the id of an Autobahn GmbH item
@@ -352,7 +375,7 @@ func eventRowKind(kind string) string {
 	if kind != "e.event_kind" {
 		kind += " event_kind"
 	}
-	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code, note_type, referent_from, referent_to, note_lon, note_lat, note_ref", ", "), ", e.")
+	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code, note_type, referent_from, referent_to, note_lon, note_lat, note_ref, start_unread", ", "), ", e.")
 }
 
 // eventPermitted is rowRule over the traffic events aliased e.
@@ -395,12 +418,57 @@ func opaqueNamed(name, sql string, types ...string) stmt {
 // written before it was stored, the platform's rule on the row's point.
 const autobahnLand = `coalesce(e.land_code, contract_junction_land(st_pointonsurface(e.geom::geometry)::geography))`
 
-// autobahnInForce is whether an Autobahn message is in force now, the
-// motorway read's rule for an announced entry turned round: the publisher
-// marks it future, or its description lists validity windows of which none
-// holds now. A closure announced for next week, or one valid only at night,
-// gives the lamp no reason while it is not in force (it is still listed).
-const autobahnInForce = `not (coalesce(a.future, '') = 'true' or coalesce(not autobahn_validity_overlaps(a.lines, now(), now()), false))`
+// autobahnOutOfForce is whether an Autobahn message is not in force at at, the
+// one rule of every read of them: the publisher marks it as future (future),
+// it states a start that is ahead (starts, as a time or in its words), or its
+// description lists validity windows of which none holds then (holds,
+// autobahnPeriodHolds). A
+// closure announced for next week, or one valid only at night, gives the lamp
+// no reason while it is not in force. motorway_sql.go, maplayer_sql.go and
+// now_jams.go spell the same rule in the platform's words.
+func autobahnOutOfForce(future, starts, holds, at string) string {
+	return `(coalesce(` + future + `, '') = 'true' or coalesce(` + starts + ` > ` + at + `, false) or coalesce(not ` + holds + `, false))`
+}
+
+// autobahnWritten are the columns of an operator's row e that its writer derived
+// from the entry: the start it states and whether it has derived one
+// (derived_future), and whether the entry lists validity windows, whether one of
+// them held when the row was written, and until when that stands. Each read takes
+// them first, and asks the entry itself only for a row written without them.
+const autobahnWritten = `e.derived_starts_at, e.derived_future, e.states_validity, e.validity_at_write, e.validity_next_change`
+
+// autobahnVerdictStands is whether the writer's verdict on the validity windows of
+// the row a (autobahnWritten) stands at at.
+func autobahnVerdictStands(a, at string) string {
+	return strings.NewReplacer("a.", a+".", "now()", at).Replace(`(a.validity_at_write is not null and a.observed_at <= now() and now() < a.validity_next_change)`)
+}
+
+// autobahnPeriodHolds is whether one of the validity windows that the row a lists
+// (lines) holds at at; null when it lists none.
+func autobahnPeriodHolds(a, lines, at string) string {
+	return `(case when ` + a + `.states_validity is false then null when ` + autobahnVerdictStands(a, at) + ` then ` + a + `.validity_at_write
+        else autobahn_validity_overlaps(` + lines + `, ` + at + `, ` + at + `) end)`
+}
+
+// autobahnJudged is what is judged of each Autobahn message a, once (offset 0):
+// whether it is in force now (i.in_force), the start it states (i.starts), and
+// when it is not in force, its next start (i.ahead): of the instant it states to
+// come, or else now (o.base), when one of its validity windows holds or it lists
+// none, that start, and else the start of the next window after it (mostly the
+// first window opens at the stated start: then it is what the writer stored, and
+// nothing is read again). Infinity
+// when all its windows are past, null when it states none to come that can be
+// read.
+var autobahnJudged = `
+  cross join lateral (select o.in_force, o.starts, case when not o.in_force then
+      case when o.at_base is false then coalesce(nullif(case when ` + autobahnVerdictStands("a", "o.base") + ` then a.validity_next_change
+                                                             else autobahn_validity_next_change(a.lines, o.base) end, 'infinity'), o.ahead, 'infinity')
+           else o.ahead end end ahead
+    from (select h.in_force, h.starts, h.ahead, h.base, case when h.ahead is null then h.holds
+                      when h.ahead = a.validity_next_change and h.holds is false and ` + autobahnVerdictStands("a", "now()") + ` then true else ` + autobahnPeriodHolds("a", "a.lines", "h.ahead") + ` end at_base
+      from (select s.starts, s.holds, case when s.starts > now() then s.starts end ahead, greatest(now(), s.starts) base,
+                   not ` + autobahnOutOfForce("a.future", "s.starts", "s.holds", "now()") + ` in_force
+            from (select ` + autobahnStarts("a", "a.starts", "a.lines") + ` starts, ` + autobahnPeriodHolds("a", "a.lines", "now()") + ` holds offset 0) s offset 0) h offset 0) o offset 0) i`
 
 // jamShaped is whether a traffic message (aliased e) is a jam by its
 // publisher's own type: some record of it states an abnormal traffic type
@@ -420,24 +488,27 @@ const jamTypes = `^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$`
 // one as a time, else when it was seen.
 const autobahnStarted = `coalesce(case when a.starts ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d' then a.starts::timestamptz end, a.observed_at)`
 
-// autobahnStatedStart is the first start an Autobahn message's description
-// states ("gültig: 03.12.26 20:00", "Beginn: 03.12.26 um 20:00"), in
-// Europe/Berlin time, as the motorway read reads it; null when it states
-// none it can read.
-const autobahnStatedStart = `(select case when ph is not null
+// autobahnStarts is the start an Autobahn message states, as the motorway read
+// reads it: its time (starts), or else the first start its description (lines)
+// words ("gültig: 03.12.26 20:00", "Beginn: 03.12.26 um 20:00"), in
+// Europe/Berlin time; null when it states none that can be read. The row a holds
+// it as its writer derived it (autobahnWritten).
+func autobahnStarts(a, starts, lines string) string {
+	return `(case when ` + a + `.derived_future is not null then ` + a + `.derived_starts_at else coalesce(case when pg_input_is_valid(` + starts + `, 'timestamptz') then (` + starts + `)::timestamptz end,
+         (select case when ph is not null
                     and pg_input_is_valid(format('20%s-%s-%s %s:%s', ph[3], ph[2], ph[1], ph[4], ph[5]), 'timestamp')
                then format('20%s-%s-%s %s:%s', ph[3], ph[2], ph[1], ph[4], ph[5])::timestamp at time zone 'Europe/Berlin' end
           from regexp_match(
-                 case when jsonb_typeof(a.lines) = 'array'
-                      then concat_ws(' ', a.lines->>0, a.lines->>1, a.lines->>2, a.lines->>3) end,
-                 '(?:gültig:|Beginn:)[[:space:]]*([0-9]{1,2})[.]([0-9]{1,2})[.](?:20)?([0-9]{2})[[:space:]]+(?:(?:um|von)[[:space:]]+)?([0-9]{1,2}):([0-9]{2})') as ph)`
+                 case when jsonb_typeof(` + lines + `) = 'array'
+                      then concat_ws(' ', ` + lines + `->>0, ` + lines + `->>1, ` + lines + `->>2, ` + lines + `->>3) end,
+                 '(?:gültig:|Beginn:)[[:space:]]*([0-9]{1,2})[.]([0-9]{1,2})[.](?:20)?([0-9]{2})[[:space:]]+(?:(?:um|von)[[:space:]]+)?([0-9]{1,2}):([0-9]{2})') as ph)) end)`
+}
 
-// autobahnShownFrom is the start an Autobahn message is shown with: while
-// it is not in force (autobahnInForce) and its description states a start
-// ahead of now, that start, so a closure announced for next week reads as
-// planned from then; else its start (autobahnStarted).
-const autobahnShownFrom = `case when not (` + autobahnInForce + `) and ` + autobahnStatedStart + ` > now()
-            then ` + autobahnStatedStart + ` else ` + autobahnStarted + ` end`
+// autobahnShownFrom is the start an Autobahn message is shown with: while it is
+// not in force, its next start (autobahnJudged), so a closure announced for
+// next week reads as planned from then and a night's works at noon from the
+// evening; else the start it states; in force, its start (autobahnStarted).
+const autobahnShownFrom = `coalesce(nullif(i.ahead, 'infinity'), case when not i.in_force then i.starts end, ` + autobahnStarted + `)`
 
 // trafficShownFrom is the start a traffic message is shown with: while its
 // validity windows (valid_windows) hold now none, the next one's start, so a
@@ -516,7 +587,8 @@ func trafficEventsNow(in string) string {
 autobahn as (
   select e.observed_at, e.road, e.kind, e.ext_id, e.title, e.subtitle, e.abnormal_traffic_type, e.delay_s, e.geom, e.source, ` + landA + ` land_code,
          coalesce(e.raw->>'isBlocked', c.blocked) blocked, coalesce(e.raw->>'startTimestamp', c.starts) starts,
-         coalesce(e.raw->'description', c.lines) lines, coalesce(e.raw->>'future', c.future) future
+         coalesce(e.raw->'description', c.lines) lines, coalesce(e.raw->>'future', c.future) future,
+         ` + autobahnWritten + `
   from autobahn_events e
   join newest n on n.road = e.road and n.kind = e.kind and n.at = e.observed_at
   left join lateral (
@@ -548,13 +620,13 @@ b as (
          a.subtitle, null::text place_text,
          case a.blocked when 'true' then true when 'false' then false end is_blocked,
          a.abnormal_traffic_type traffic_type, case when a.delay_s >= 0 then a.delay_s end delay_s, null::text confidentiality,
-         a.land_code, ` + autobahnInForce + ` in_force, null::tstzmultirange valid_windows,
+         a.land_code, i.in_force, null::tstzmultirange valid_windows, a.lines validity_lines,
          ` + autobahnShownFrom + ` shown_from,
          case a.kind when 'closure_entry_exit' then 'ramp' when 'closure' then 'carriageway' end closure_scope,
          a.kind note_type, null::text referent_from, null::text referent_to,
          st_x(st_pointonsurface(a.geom::geometry)) note_lon, st_y(st_pointonsurface(a.geom::geometry)) note_lat,
-         null::bigint note_ref
-  from autobahn a
+         null::bigint note_ref, not i.in_force and i.ahead is null start_unread
+  from autobahn a` + autobahnJudged + `
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
          ` + messageKind + `,
@@ -566,10 +638,10 @@ b as (
          coalesce(e.overall_start, e.first_seen_at), e.overall_end,
          null::int, null::int, null::int, null::int, coalesce(e.event_type, 'situation'), null::text, 'de',
          e.source_feed, e.publication_id, e.feed_ts, e.first_seen_at, e.updated_at, e.closed_at, 'traffic_message',
-         null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows,
+         null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows, null::jsonb,
          ` + trafficShownFrom + `, null::text,
          e.event_type, e.referent_from, e.referent_to,
-         st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)), e.id
+         st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)), e.id, false
   from ` + messages + ` e
   where e.deleted_at is null)
 select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location,
@@ -579,34 +651,24 @@ select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.directi
        array[b.source_ref] source_refs,
        case when coalesce(b.confidentiality, 'noRestriction') <> 'noRestriction' then 'withhold'
             else coalesce(k.display_class, 'open') end display_class,
-       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.shown_from, b.closure_scope,
-       b.note_type, b.referent_from, b.referent_to, b.note_lon, b.note_lat, b.note_ref, ` + state + `
+       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.validity_lines, b.shown_from, b.closure_scope,
+       b.note_type, b.referent_from, b.referent_to, b.note_lon, b.note_lat, b.note_ref, b.start_unread, ` + state + `
 from b
 ` + eventRulePerRow + `
 where not coalesce(k.excluded, false))`
 }
 
-// judgedOnce is the situations q (trafficEventsOf at at) with what is judged of
-// each found once: a traffic message's kind and severity, regular expressions
-// over its record type, and whether an Autobahn message is in force and the
-// start its description states. A Land's list names them in its filter, its
-// order and its columns, and the planner put the whole expression in each place:
-// for all of Germany, thousands of situations judged up to four times (offset 0
-// keeps each in its own place).
-func judgedOnce(q, at string) string {
-	inForce, stated := strings.ReplaceAll(autobahnInForce, "now()", at), strings.ReplaceAll(autobahnStatedStart, "now()", at)
+// judgedOnce is the situations q (trafficEventsOf) with a traffic message's kind
+// and severity, regular expressions over its record type, found once. A Land's
+// list names them in its filter, its order and its columns, and the planner put
+// the whole expression in each place: for all of Germany, thousands of
+// situations judged up to four times (offset 0 keeps each in its own place).
+func judgedOnce(q string) string {
 	return rewriteExactly(q,
 		rewrite{old: "         " + messageKind + ",\n         " + messageSeverity + ",", times: 1, new: "         j.kind,\n         j.severity,"},
 		rewrite{old: " e\n  where e.deleted_at is null", times: 1, new: ` e
   cross join lateral (select ` + messageKind + ` kind, ` + messageSeverity + ` severity offset 0) j
-  where e.deleted_at is null`},
-		rewrite{old: stated, times: 2, new: "i.stated"},
-		rewrite{old: inForce, times: 2, new: "i.in_force"},
-		rewrite{old: "\n  from autobahn a\n", times: 1, new: `
-  from autobahn a
-  cross join lateral (select o.in_force, case when not o.in_force then ` + stated + ` end stated
-    from (select ` + inForce + ` in_force offset 0) o offset 0) i
-`})
+  where e.deleted_at is null`})
 }
 
 // messageKind is the kind of the traffic message e (event_kind), by its record
@@ -1162,7 +1224,7 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		&direction, &v.Towards, &lat, &lon, &from, &until,
 		&lanesClosed, &lanesTotal, &delay, &length, &headline, &v.Description,
 		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.OriginKey, &v.State,
-		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.Note.JamRecord, &v.Note.WorksText, &v.Note.WorksKind, &v.WordsPhase, &v.AtKm, &v.DistanceM}, extra...)...)
+		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.Note.JamRecord, &v.Note.WorksText, &v.Note.WorksKind, &v.WordsPhase, &v.StartUnknown, &v.AtKm, &v.DistanceM}, extra...)...)
 	if noteLat != nil && noteLon != nil {
 		v.Note.Road, v.Note.At = road, &geo.Point{Lat: *noteLat, Lon: *noteLon}
 	}
@@ -1432,19 +1494,19 @@ const listedRoads = `(select coalesce(array_agg(distinct upper(replace(a.road_re
 var (
 	situationsOnRoad        = roadSituations("api_road_situations", "")
 	situationsOnRoadStretch = roadSituations("api_road_situations_stretch", `
-    and `+inStretch("e.location", 19), "float8[]", "float8[]", "int4", "int4")
+    and `+inStretch("e.location", 20), "float8[]", "float8[]", "int4", "int4")
 	situationsNear = areaSituations("api_area_situations", trafficEventsOf("", "$2::timestamptz"), areaCityRows(cityWorksNear), areaCityRows(domainWorksNear))
 	// situationsNearSweeps is situationsNear with the Autobahn rows of the
-	// roads $29 alone (sweepRoadsNear).
-	situationsNearSweeps  = areaSituations("api_area_situations_sweeps", ofSweepRoads(trafficEventsOf("", "$2::timestamptz"), "$29"), areaCityRows(cityWorksNear), areaCityRows(domainWorksNear), "text[]")
+	// roads $30 alone (sweepRoadsNear).
+	situationsNearSweeps  = areaSituations("api_area_situations_sweeps", ofSweepRoads(trafficEventsOf("", "$2::timestamptz"), "$30"), areaCityRows(cityWorksNear), areaCityRows(domainWorksNear), "text[]")
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with kept as materialized (
   select `+eventRowKind(stateKind)+`
-  from `+judgedOnce(trafficEventsOf("$8", "$2::timestamptz"), "$2::timestamptz")+` e
+  from `+judgedOnce(trafficEventsOf("$8", "$2::timestamptz"))+` e
   where `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))),
-`+copiesIn("kept", "$1", "$20", "$21", "$22")+`,
+`+copiesIn("kept", "$1", "$20", "$21", "$22", "$23")+`,
 answering as materialized (select `+eventRow+` from kept e where `+notCopied+`)
 `+situationSelectListed("$2::timestamptz", `null::float8 x1, null::int x2,
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
@@ -1452,16 +1514,16 @@ answering as materialized (select `+eventRow+` from kept e where `+notCopied+`)
           where road_ref is not null group by 1) c) x4,
        (with anywhere as materialized (
           select `+copyRow+`
-          from `+judgedOnce(trafficEventsOnRoads(listedRoads, "$2::timestamptz"), "$2::timestamptz")+` e
+          from `+judgedOnce(trafficEventsOnRoads(listedRoads, "$2::timestamptz"))+` e
           where $8 <> 'de' and `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))),
-        `+copiesIn("anywhere", "$1", "$20", "$21", "$22")+`
+        `+copiesIn("anywhere", "$1", "$20", "$21", "$22", "$23")+`
         select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n from anywhere e where `+notCopied+` group by 1) k) x5`, 5, copiedFrom, `from answering e`,
 		begunFirst(13)+`coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id`, `
   limit $12 offset $15`),
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool", "text[]", "text[]", "text[]", "text[]")
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool", "text[]", "text[]", "text[]", "text[]", "text[]")
 )
 
 // inStretch is the stretch condition on a situation's point loc, its
@@ -1506,7 +1568,7 @@ kept as materialized (
     and ($15 or exists (select 1 from road))
     and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $8 and `+roadKeyIs("e.road_ref", "$8")+`
     and ($9::text = 'both' or e.direction = $9::text or not e.direction = any($10))`+stretch+`),
-`+copiesIn("kept", "$1", "$16", "$17", "$18")+`,
+`+copiesIn("kept", "$1", "$16", "$17", "$18", "$19")+`,
 answering as materialized (select `+eventRow+`, e.road_km, e.road_total from kept e where `+notCopied+`),
 placed as (
   select `+strings.ReplaceAll(eventRow, "e.", "a.")+`, a.road_km, a.road_total, at.share
@@ -1528,7 +1590,7 @@ placed as (
               when 'HEAVY_TRAFFIC' then 2 when 'SLOW_TRAFFIC' then 3 else 4 end,
          e.delay_s desc nulls last, e.headline, e.origin_key, e.event_id`, `
   limit $11 offset $14`),
-		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text", "text[]", "int8", "timestamptz", "timestamptz", "int8", "bool", "text[]", "text[]", "text[]"}, types...)...)
+		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text", "text[]", "int8", "timestamptz", "timestamptz", "int8", "bool", "text[]", "text[]", "text[]", "text[]"}, types...)...)
 }
 
 // stateKind is the kind of a situation in a Land's list: with starting
@@ -1539,7 +1601,7 @@ placed as (
 const stateKind = `case when $18::bool and e.source_ref = any($19::text[]) then 'roadworks' else e.event_kind end`
 
 // stateFilter is situationFilter(13) with its kinds judged on stateKind.
-var stateFilter = situationFilterKind(13, stateKind)
+var stateFilter = trafficFilterKind(13, stateKind)
 
 // stateLongEnough is the Land list's duration filter ($16 hours, 0 for
 // none): a stated end still to come at $2, before the open-ended sentinel
@@ -1653,12 +1715,12 @@ with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
 asked as materialized (
   select `+eventRowKind(planKind)+`, round(st_distance(e.location::geography, here.g))::int dist, null::geometry reach
   from `+messagesBuiltNear(motorwayNear(traffic, cityPoint+"::geography", "$10"), cityPoint+"::geography", "$10")+` e, here
-  where `+situationFilterKind(15, planKindAsked)+`
+  where `+trafficFilterKind(15, planKindAsked)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))
   union all`+city+`),
-`+copiesIn("asked", "$1", "$26", "$27", "$28")+`,
+`+copiesIn("asked", "$1", "$26", "$27", "$28", "$29")+`,
 listed as materialized (select `+eventRow+`, e.dist, e.reach from asked e where `+notCopied+`),
 works as materialized (`+domain+`),
 twins as materialized (`+domainTwins+`),
@@ -1684,7 +1746,7 @@ answering as (select `+eventRow+`, e.dist from parts e where e.stands = e.event_
 		`from answering e`, begunFirst(15)+`coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
-			"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8", "text[]", "text[]", "text[]", "text[]"}, more...)...)
+			"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "float8", "text[]", "text[]", "text[]", "text[]", "text[]"}, more...)...)
 }
 
 // planKind is the kind of a traffic situation in the list near a point: a row
@@ -1700,7 +1762,7 @@ const planKindAsked = `case when e.source_ref = any($25::text[]) and e.event_kin
 
 // copiesIn are the situations of the list in (a relation of copyRow's columns, at least)
 // that repeat another of it, as the register states whose copies a source
-// publishes (answers.Copies: source, of and by its three lists, as the
+// publishes (answers.Copies: source, of, by and worded its lists, as the
 // statement spells them; families the families the key may read): by the same
 // id, by the id the row's payload names, by the location register's node
 // (road_event_twins), or by the publisher's number of the works (worksNumber).
@@ -1710,7 +1772,9 @@ const planKindAsked = `case when e.source_ref = any($25::text[]) and e.event_kin
 // no twin of the copy, so one that says less folds nothing either: a graver
 // copy, or one that has begun before the part does, stays beside it, and no
 // closure and nothing in force hides behind a later part (grave, null for the
-// other ways, which name the one same record).
+// other ways, which name the one same record). A copy whose type or, of a source in
+// worded, whose words close the road (messageCloses) is a closure there: the
+// words are read only where an original that closes nothing would hide it.
 //
 // copying are the rows of the copying sources with what they name of the
 // original: its publisher's key or number (id), its node's row (node). repeats
@@ -1721,41 +1785,46 @@ const planKindAsked = `case when e.source_ref = any($25::text[]) and e.event_kin
 // no join, for the same reason.
 //
 //nolint:misspell // materialized is the SQL keyword
-func copiesIn(in, families, source, of, by string) string {
+func copiesIn(in, families, source, of, by, worded string) string {
 	// told is whether the situation o is of a source whose copies are told so.
 	told := func(ways string) string {
 		return `o.source_ref = any(array(select k.o from unnest(` + of + `::text[], ` + by + `::text[]) k(o, b) where k.b = any('{` + ways + `}')))`
 	}
+	// An original announced with no start to read has not begun: nothing in
+	// force hides behind it.
+	const begins = `case when o.start_unread then 'infinity' else o.shown_from end`
 	return `copying as materialized (
-  select c.event_id, c.source_ref, k.o, case when k.b = 'number' then ` + graveOf("c") + ` end grave, c.shown_from starts,
+  select c.event_id, c.source_ref, k.o, case when k.b = 'number' then case when ` + typeCloses("c.note_type") + ` then ` + closedGrave + ` else ` + graveOf("c") + ` end end grave, c.shown_from starts, c.note_ref,
          case k.b when 'place' then (select e.payload ->> 'twinOf' from road_events e where e.id = c.note_ref and ` + messagesGiven("e", families) + `)
                   when 'number' then ` + worksNumber("c") + ` else c.origin_key end id,
          case when k.b = 'node' then (select t.origin_id from road_event_twins t where t.twin_id = c.note_ref) end node
   from ` + in + ` c join unnest(` + source + `::text[], ` + of + `::text[], ` + by + `::text[]) k(f, o, b) on k.f = c.source_ref),
 repeats as materialized (
   select distinct w.copy collate "C" copy, w.family collate "C" family, o.original collate "C" original
-  from (select s.copy, s.family, s.grave, s.starts,
+  from (select s.copy, s.family, s.grave, s.starts, s.note_ref,
                array_agg(s.original) filter (where s.copy is null) over same originals,
                array_agg(s.grave) filter (where s.copy is null) over same graves,
                array_agg(s.starts) filter (where s.copy is null) over same begins
-        from (select c.event_id copy, c.source_ref family, null::text original, c.o, c.id, null::bigint node, c.grave, c.starts from copying c where c.id is not null
+        from (select c.event_id copy, c.source_ref family, null::text original, c.o, c.id, null::bigint node, c.grave, c.starts, c.note_ref from copying c where c.id is not null
               union all
-              select c.event_id, c.source_ref, null, c.o, null, c.node, c.grave, c.starts from copying c where c.node is not null
+              select c.event_id, c.source_ref, null, c.o, null, c.node, c.grave, c.starts, c.note_ref from copying c where c.node is not null
               union all
-              select null, null, o.event_id, o.source_ref, o.origin_key, null, ` + graveOf("o") + `, o.shown_from from ` + in + ` o where ` + told("id,place,node") + ` and (o.origin_key in (select c.id from copying c)) is true
+              select null, null, o.event_id, o.source_ref, o.origin_key, null, ` + graveOf("o") + `, ` + begins + `, null from ` + in + ` o where ` + told("id,place,node") + ` and (o.origin_key in (select c.id from copying c)) is true
               union all
-              select null, null, o.event_id, o.source_ref, ` + worksNumber("o") + `, null, ` + graveOf("o") + `, o.shown_from from ` + in + ` o where ` + told("number") + ` and (` + worksNumber("o") + ` in (select c.id from copying c)) is true
+              select null, null, o.event_id, o.source_ref, ` + worksNumber("o") + `, null, ` + graveOf("o") + `, ` + begins + `, null from ` + in + ` o where ` + told("number") + ` and (` + worksNumber("o") + ` in (select c.id from copying c)) is true
               union all
-              select null, null, o.event_id, o.source_ref, null, o.note_ref, ` + graveOf("o") + `, o.shown_from from ` + in + ` o where ` + told("node") + ` and (o.note_ref in (select c.node from copying c)) is true) s
+              select null, null, o.event_id, o.source_ref, null, o.note_ref, ` + graveOf("o") + `, ` + begins + `, null from ` + in + ` o where ` + told("node") + ` and (o.note_ref in (select c.node from copying c)) is true) s
         window same as (partition by s.o collate "C", s.id collate "C", s.node)) w
   cross join unnest(w.originals, w.graves, w.begins) o(original, grave, starts)
-  where w.copy is not null and (w.grave is null or o.grave >= w.grave and o.starts <= greatest(w.starts, $2::timestamptz))),
+  where w.copy is not null and case when w.grave is null then true when o.grave < w.grave or o.starts > greatest(w.starts, $2::timestamptz) then false
+        when o.grave >= ` + closedGrave + ` or not w.family = any(` + worded + `::text[]) then true
+        else not coalesce((select ` + wordsCloseFrom("e", "$2::timestamptz") + ` from road_events e where e.id = w.note_ref and ` + messagesGiven("e", families) + `), false) end),
 copies as materialized (select r.copy, r.family, r.original from repeats r where not exists (select from repeats q where q.copy = r.original))`
 }
 
 // copyRow are the columns of a situation e that copiesIn reads, for a list that
 // is counted and not shown.
-const copyRow = `e.event_id, e.source_ref, e.origin_key, e.note_ref, e.severity, e.shown_from, e.road_ref, e.state_code`
+const copyRow = `e.event_id, e.source_ref, e.origin_key, e.note_ref, e.note_type, e.severity, e.shown_from, e.start_unread, e.road_ref, e.state_code`
 
 // notCopied is whether the row e of a list is no copy of another of it (copiesIn).
 // It is written as a list, which is hashed once: as a condition on each row the
@@ -1771,6 +1840,9 @@ const copiedFrom = `,
 func graveOf(e string) string {
 	return `coalesce(array_position('{` + strings.Join(codes(roads.Ordered()), ",") + `}'::text[], ` + e + `.severity), 0)`
 }
+
+// closedGrave is how grave a closed road is (graveOf).
+var closedGrave = strconv.Itoa(roads.SeverityRoadClosed.Rank())
 
 // worksNumber is what tells the works of the situation e by the publisher's
 // number: the motorway operator publishes the parts and phases of one works
@@ -1907,7 +1979,7 @@ func clonePage(p roads.Page) roads.Page {
 func (s *Store) situationsOnRoadAt(ctx context.Context, q roads.CorridorQuery, fams roads.Families, now time.Time) (roads.Page, error) {
 	start, end := q.Window(now)
 	copies := answers.Current().Copies()
-	args := append(filterArgs(q.Filter, fams.Roads, now), q.Road, string(q.Direction), codes(roads.Compass()), q.Limit+1, start, end, q.Offset, q.Unregistered, copies.Source, copies.Of, copies.By)
+	args := append(filterArgs(q.Filter, fams.Roads, now), q.Road, string(q.Direction), codes(roads.Compass()), q.Limit+1, start, end, q.Offset, q.Unregistered, copies.Source, copies.Of, copies.By, copies.Worded)
 	var sc scope
 	if q.Unregistered {
 		sc.covering, sc.coveringArgs = coveringSelect, []any{fams.Roads, string(q.Class), now}
@@ -1999,7 +2071,7 @@ func (s *Store) situationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	start, end := q.Window(now)
 	parties, works, copies := answers.Current().Parties(), answers.Current().Works(), answers.Current().Copies()
 	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property, works.Source, works.Role, works.Property, float64(q.SectionsM),
-		fams.MotorwayPlans, copies.Source, copies.Of, copies.By)
+		fams.MotorwayPlans, copies.Source, copies.Of, copies.By, copies.Worded)
 	list, messages, messageArgs := situationsNear, messagesNear, []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM}
 	if swept, ok := s.sweepRoadsNear(ctx, q.At, float64(q.RadiusM), now); ok {
 		list, messages = situationsNearSweeps, messagesNearSweeps
@@ -2039,7 +2111,7 @@ func stateListArgs(q roads.AreaQuery, fams roads.Families, now time.Time) []any 
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
 	copies := answers.Current().Copies()
-	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour), q.Starting, fams.MotorwayPlans, copies.Source, copies.Of, copies.By)
+	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour), q.Starting, fams.MotorwayPlans, copies.Source, copies.Of, copies.By, copies.Worded)
 }
 
 // stateScope is the scope of a Land's read at now: everything it reads

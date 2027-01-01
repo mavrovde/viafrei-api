@@ -70,7 +70,10 @@ type MergedPoint struct {
 
 // Object is one named thing mapped at an address.
 type Object struct {
-	Name         string   `json:"name"`
+	Name         *string  `json:"name" nullable:"true" doc:"Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name."`
+	NearStreet   *string  `json:"nearStreet" nullable:"true" doc:"For a place without a name and a street of its own, the street of this address, its nearest: say \"near\" it, never \"in\" it. Null otherwise."`
+	Brand        *string  `json:"brand" nullable:"true" doc:"The brand all its rows state; null when none does or they differ."`
+	Operator     *string  `json:"operator" nullable:"true" doc:"The operator all its rows state; null when none does or they differ."`
 	AlsoNamed    []string `json:"alsoNamed" doc:"The other names its folded rows carry; empty when none."`
 	Kinds        []string `json:"kinds" doc:"Its OpenStreetMap kinds (key=value, such as building=house or office=ngo), in the order met."`
 	DistanceM    int      `json:"distanceM" minimum:"0" doc:"Its distance in metres from the nearest point of the address."`
@@ -137,7 +140,7 @@ func addressEnvelope(s *server, ctx context.Context, a features.AddressAnswer, q
 			data.Addresses[i].MergedFrom.Points[j] = MergedPoint{OSMType: p.OSMType, Location: position(p.Location), DistanceM: p.DistanceM}
 		}
 		for j, o := range v.Objects {
-			v := Object{Name: o.Name, AlsoNamed: o.AlsoNamed, Kinds: o.Kinds, DistanceM: o.DistanceM,
+			v := Object{Name: o.Name, NearStreet: o.NearStreet, Brand: o.Brand, Operator: o.Operator, AlsoNamed: o.AlsoNamed, Kinds: o.Kinds, DistanceM: o.DistanceM,
 				OwnAddress: o.OwnAddress, Location: position(o.Location), SourceFamily: o.Family,
 				HasSeveralRules: o.HasSeveralRules, StatedFacts: statedFacts(ctx, fmt.Sprint("address object ", o.Keys), o.Facts, a.Meta.At)}
 			if o.Rule != nil {

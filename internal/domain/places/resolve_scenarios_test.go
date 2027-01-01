@@ -12,7 +12,7 @@ func cityRows(name string, lat, lon float64, pop int, ags string) []GazetteerRow
 }
 
 func poi(id, name, category, value string, lat, lon, score float64, tier int) PoiHit {
-	return PoiHit{ID: id, Name: name, Category: category, CategoryValue: value, Lat: lat, Lon: lon, Score: score, Tier: tier, ExtractDate: "2026-10-27"}
+	return PoiHit{ID: id, Name: new(name), Category: category, CategoryValue: value, Lat: lat, Lon: lon, Score: score, Tier: tier, ExtractDate: "2026-10-27"}
 }
 
 func TestResolveAMainStation(t *testing.T) {

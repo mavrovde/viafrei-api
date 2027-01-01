@@ -548,7 +548,7 @@ func TestTheOSMStationsWithoutAPriceAreTheUnheldFuelAmenities(t *testing.T) {
 		}
 		out := []string{}
 		for _, o := range got {
-			out = append(out, o.Name)
+			out = append(out, *o.Name)
 		}
 		return out
 	}

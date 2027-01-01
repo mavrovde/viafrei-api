@@ -38,10 +38,15 @@ type AddressPoint struct {
 	DistanceM int
 }
 
-// AddressObject is one named thing OpenStreetMap maps at an address, its
-// rows of one name folded into one.
+// AddressObject is one thing OpenStreetMap maps at an address, its rows of one
+// name folded into one; each without a name is one of its own.
 type AddressObject struct {
-	Name string
+	Name *string
+	// Operator and Brand are those its rows state alike.
+	Operator, Brand *string
+	// NearStreet, for one without a name and a street, is the street of the
+	// address, its nearest.
+	NearStreet *string
 	// AlsoNamed are the other names the folded rows carry.
 	AlsoNamed []string
 	// Kinds are the kinds (key=value) the folded rows carry, in the order
@@ -90,11 +95,13 @@ func (o *AddressObject) Tell(stated map[int64]parking.OfPlace) {
 	o.Facts = placefacts.Common(place)
 }
 
-// AddressCandidate is a named place of interest near a point of an
+// AddressCandidate is a place of interest near a point of an
 // address, as read: its own address tags, if any, and its distance from
 // the nearest point of the address.
 type AddressCandidate struct {
-	ID, Name, Kind      string
+	ID, Kind            string
+	Name                *string
+	Operator, Brand     *string
 	Key                 int64
 	Street, HouseNumber *string
 	Postcode, Place     *string
@@ -179,12 +186,13 @@ func boolInt(b bool) int {
 // its nearest.
 func (c AddressCandidate) Loose() bool { return !heldText(c.HouseNumber) }
 
-// ObjectsAt are the named objects at the address a (its street and number
+// ObjectsAt are the objects at the address a (its street and number
 // present), from the candidates read around its points: those whose own
 // tags carry its street and number (postcode and town not contradicting),
 // then those with no number of their own within AtAddressM, on no other
 // street, whose nearest address it is; nearest first within each. Rows of
-// one folded name are one object listing every kind and name, and the
+// one folded name are one object listing every kind and name, one without a
+// name is never folded, and the
 // object that is the building is listed first among those carrying the
 // address. Never nil: none is an empty list.
 func ObjectsAt(a Address, candidates []AddressCandidate) []AddressObject {
@@ -211,22 +219,29 @@ func ObjectsAt(a Address, candidates []AddressCandidate) []AddressObject {
 	out := []AddressObject{}
 	index := map[string]int{}
 	for _, k := range ks {
-		name := NameFold(k.c.Name)
+		name := NameFold(textOf(k.c.Name))
 		i, ok := index[name]
-		if !ok {
-			index[name] = len(out)
-			out = append(out, AddressObject{Name: k.c.Name, AlsoNamed: []string{}, Kinds: []string{k.c.Kind},
+		if !ok || k.c.Name == nil {
+			if k.c.Name != nil {
+				index[name] = len(out)
+			}
+			o := AddressObject{Name: k.c.Name, Operator: k.c.Operator, Brand: k.c.Brand, AlsoNamed: []string{}, Kinds: []string{k.c.Kind},
 				DistanceM: int(math.Round(k.c.DistanceM)), OwnAddress: k.own, Location: k.c.Location, Family: k.c.Family,
-				Keys: []int64{k.c.Key}})
+				Keys: []int64{k.c.Key}}
+			if k.c.Name == nil && !heldText(k.c.Street) {
+				o.NearStreet = a.Street
+			}
+			out = append(out, o)
 			continue
 		}
 		o := &out[i]
+		o.Operator, o.Brand = alike(o.Operator, k.c.Operator), alike(o.Brand, k.c.Brand)
 		o.Keys = append(o.Keys, k.c.Key)
 		if !slices.Contains(o.Kinds, k.c.Kind) {
 			o.Kinds = append(o.Kinds, k.c.Kind)
 		}
-		if k.c.Name != o.Name && !slices.Contains(o.AlsoNamed, k.c.Name) {
-			o.AlsoNamed = append(o.AlsoNamed, k.c.Name)
+		if *k.c.Name != *o.Name && !slices.Contains(o.AlsoNamed, *k.c.Name) {
+			o.AlsoNamed = append(o.AlsoNamed, *k.c.Name)
 		}
 		o.OwnAddress = o.OwnAddress || k.own
 	}
@@ -262,6 +277,14 @@ func holdsTheAddress(kind string) bool {
 		return value == "townhall" || value == "place_of_worship"
 	}
 	return false
+}
+
+// alike is the text both state; nil where they differ or one states none.
+func alike(a, b *string) *string {
+	if a == nil || b == nil || *a != *b {
+		return nil
+	}
+	return a
 }
 
 func textOf(s *string) string {

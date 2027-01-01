@@ -237,16 +237,22 @@ const chargingSiteShown = "c.deleted_at is null and c.geom is not null and c.clo
 // summary cost on prod; an Autobahn row written before 0338 has none
 // stored and is looked up as the relation does.
 //
+// It holds what is in force at $2: an Autobahn message announced for later or
+// outside its validity windows is left out, and a traffic message outside its
+// own, as the lists of situations leave them out.
+//
 // Each Autobahn row also carries its site key (site_key, autobahnSiteKey);
 // a traffic message carries none.
 var trafficEventsOfFamilies = strings.NewReplacer(
 	rulesPerRow("b.source_ref"), rulesOfFamilies("b.source_ref"),
-	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n            "+autobahnSiteKey+" AS site_key,\n",
+	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n            "+autobahnWritten+",\n            "+autobahnSiteKey+" AS site_key,\n",
 	autobahnBranchEnd, "            NULL::text AS confidentiality,\n"+
 		"            COALESCE(a.land_code, contract_junction_land(st_pointonsurface(a.geom::geometry)::geometry(Point,4326)::geography)) AS land_code,\n"+
 		"            a.site_key\n"+
-		"           FROM autobahn a\n",
-	datexBranchEnd, "            e.confidentiality,\n            e.land_code,\n            NULL::text AS site_key\n           FROM road_events e\n",
+		"           FROM autobahn a\n"+
+		"          WHERE NOT "+autobahnOutOfForce("a.p ->> 'future'", autobahnStarts("a", "a.p ->> 'startTimestamp'", "(a.p -> 'description')"), autobahnPeriodHolds("a", "a.p -> 'description'", "$2::timestamptz"), "$2::timestamptz")+"\n",
+	datexBranchEnd, "            e.confidentiality,\n            e.land_code,\n            NULL::text AS site_key\n"+
+		"           FROM road_events e\n          WHERE (e.valid_windows IS NULL OR e.valid_windows @> $2) AND e.deleted_at IS NULL\n",
 	landPerEvent, "LEFT JOIN LATERAL ( SELECT b.land_code AS code) land ON true",
 	eventSourceRefs, "    b.site_key,\n"+eventSourceRefs,
 	messageWorksKind, "                    WHEN "+recommended+" THEN 'recommendation'::text\n"+messageWorksKind,
@@ -257,7 +263,7 @@ var trafficEventsOfFamilies = strings.NewReplacer(
 const (
 	autobahnCarriesLand = "            e.raw_hash,\n"
 	autobahnBranchEnd   = "            NULL::text AS confidentiality\n           FROM autobahn a\n"
-	datexBranchEnd      = "            e.confidentiality\n           FROM road_events e\n"
+	datexBranchEnd      = "            e.confidentiality\n           FROM road_events e\n          WHERE e.deleted_at IS NULL\n"
 	landPerEvent        = "LEFT JOIN LATERAL ( SELECT contract_junction_land(b.location::geography) AS code) land ON true"
 	eventSourceRefs     = "    ARRAY[b.source_ref] AS source_refs,\n"
 	messageWorksKind    = "                    WHEN e.event_type ~* '(maintenance|roadworks|construction)'::text THEN 'roadworks'::text\n"

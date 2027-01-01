@@ -16,6 +16,14 @@
   "tr": "Deneme süresindeki yeni sürücüler ve 21 yaşın altındaki herkes için 0,0 promil — sürücü belgesinin nerede verildiğinden bağımsız olarak."
  },
  {
+  "de": "Absolutes Alkoholverbot am Steuer für Fahranfänger in der Probezeit, in der Regel zwei Jahre, und für alle unter 21 Jahren. Die Altersregel gilt mit jedem ausländischen Führerschein, die Probezeit auch mit einem EU- oder EWR-Führerschein, wenn man in Deutschland wohnt.",
+  "ru": "Полный запрет алкоголя за рулём для начинающих водителей в период испытательного срока (Probezeit), как правило два года, и для всех младше 21 года. Правило о возрасте действует с любым иностранным водительским удостоверением, испытательный срок — также с удостоверением ЕС или ЕЭЗ, если человек живёт в Германии.",
+  "bg": "Пълна забрана за алкохол зад волана за начинаещи шофьори в пробния период (Probezeit), по правило две години, и за всички под 21 години. Правилото за възрастта важи с всяка чуждестранна шофьорска книжка, а пробният период — и с книжка от ЕС или ЕИП, ако човек живее в Германия.",
+  "uk": "Повна заборона алкоголю за кермом для водіїв-початківців у випробувальний період (Probezeit), зазвичай два роки, і для всіх молодших за 21 рік. Правило про вік діє з будь-яким іноземним посвідченням водія, випробувальний період — також із посвідченням ЄС або ЄЕЗ, якщо людина живе в Німеччині.",
+  "ro": "Interdicție totală a alcoolului la volan pentru șoferii începători aflați în perioada de probă (Probezeit), de regulă doi ani, și pentru toți cei sub 21 de ani. Regula de vârstă se aplică cu orice permis de conducere străin, iar perioada de probă și cu un permis din UE sau SEE, dacă locuiți în Germania.",
+  "tr": "Kural olarak iki yıl olan deneme süresindeki (Probezeit) yeni sürücüler ve 21 yaşın altındaki herkes için direksiyonda alkol tamamen yasaktır. Yaş kuralı her yabancı sürücü belgesiyle geçerlidir; deneme süresi ise Almanya'da yaşayanlar için AB veya AEA sürücü belgesiyle de geçerlidir."
+ },
+ {
   "de": "Ab 1,1 ‰ gilt absolute Fahruntüchtigkeit — das ist eine Straftat. Schon ab 0,3 ‰ wird es strafbar, wenn Ausfallerscheinungen oder ein Unfall dazukommen.",
   "ru": "С 1,1 ‰ водитель считается абсолютно неспособным управлять автомобилем — это уголовное преступление. Уже с 0,3 ‰ наступает уголовная ответственность, если к этому добавляются признаки ухудшения способности управлять автомобилем или авария.",
   "bg": "От 1,1 ‰ важи абсолютна негодност за шофиране — това е престъпление. Още от 0,3 ‰ деянието е престъпление, ако има и признаци на намалена способност за шофиране или катастрофа.",
@@ -24,12 +32,36 @@
   "tr": "1,1 ‰ ve üzerinde mutlak sürüş yetersizliği kabul edilir — bu bir suçtur. Sürüş yeteneğinin bozulduğunu gösteren belirtiler veya bir kaza da eklenirse 0,3 ‰'den itibaren bile suç oluşur."
  },
  {
+  "de": "Ab 1,1 ‰ gilt absolute Fahruntüchtigkeit — das ist eine Straftat. Schon ab 0,3 ‰ kann es strafbar sein, wenn alkoholbedingte Ausfallerscheinungen dazukommen, etwa ein Fahrfehler oder ein Unfall.",
+  "ru": "С 1,1 ‰ водитель считается абсолютно неспособным управлять автомобилем — это уголовное преступление. Уже с 0,3 ‰ может наступить уголовная ответственность, если добавляются вызванные алкоголем признаки ухудшения способности управлять автомобилем, например ошибка в вождении или авария.",
+  "bg": "От 1,1 ‰ важи абсолютна негодност за шофиране — това е престъпление. Още от 0,3 ‰ деянието може да е престъпление, ако има и причинени от алкохола признаци на намалена способност за шофиране, например грешка при шофирането или катастрофа.",
+  "uk": "Від 1,1 ‰ водій вважається абсолютно нездатним керувати — це кримінальний злочин. Уже від 0,3 ‰ може настати кримінальна відповідальність, якщо додаються спричинені алкоголем ознаки погіршення здатності керувати, наприклад помилка в керуванні або аварія.",
+  "ro": "De la 1,1 ‰ se consideră incapacitate absolută de a conduce — este infracțiune. Chiar de la 0,3 ‰ fapta poate fi infracțiune dacă se adaugă semne de afectare a capacității de a conduce cauzate de alcool, de exemplu o greșeală de conducere sau un accident.",
+  "tr": "1,1 ‰ ve üzerinde mutlak sürüş yetersizliği kabul edilir — bu bir suçtur. Sürüş yeteneğinin alkol nedeniyle bozulduğunu gösteren belirtiler, örneğin bir sürüş hatası veya kaza eklenirse 0,3 ‰'den itibaren bile suç oluşabilir."
+ },
+ {
+  "de": "die Promillewerte stammen aus der Rechtsprechung",
+  "ru": "значения в промилле взяты из судебной практики",
+  "bg": "стойностите в промили са от съдебната практика",
+  "uk": "значення в проміле взято із судової практики",
+  "ro": "valorile în la mie provin din jurisprudență",
+  "tr": "promil değerleri yargı içtihadından gelmektedir"
+ },
+ {
   "de": "Der erste Verstoß über 0,5 ‰ kostet mehrere hundert Euro, einen Monat Fahrverbot und Punkte.",
   "ru": "Первое нарушение свыше 0,5 ‰ обходится в несколько сотен евро, месяц запрета на управление и штрафные баллы.",
   "bg": "Първото нарушение над 0,5 ‰ струва няколкостотин евро, един месец забрана за шофиране и наказателни точки.",
   "uk": "Перше порушення понад 0,5 ‰ коштує кілька сотень євро, місяць заборони керування та штрафні бали.",
   "ro": "Prima abatere peste 0,5 ‰ costă câteva sute de euro, o lună de interdicție de a conduce și puncte de penalizare.",
   "tr": "0,5 ‰ üzerindeki ilk ihlal birkaç yüz avro, bir ay sürüş yasağı ve ceza puanı demektir."
+ },
+ {
+  "de": "Der erste Verstoß ab 0,5 ‰ kostet in der Regel 500 €, zwei Punkte und einen Monat Fahrverbot.",
+  "ru": "Первое нарушение начиная с 0,5 ‰, как правило, стоит 500 €, два штрафных балла и месяц запрета на управление.",
+  "bg": "Първото нарушение от 0,5 ‰ нагоре по правило струва 500 €, две наказателни точки и един месец забрана за шофиране.",
+  "uk": "Перше порушення від 0,5 ‰ зазвичай коштує 500 €, два штрафні бали та місяць заборони керування.",
+  "ro": "Prima abatere de la 0,5 ‰ costă de regulă 500 €, două puncte de penalizare și o lună de interdicție de a conduce.",
+  "tr": "0,5 ‰ ve üzerindeki ilk ihlal kural olarak 500 €, iki ceza puanı ve bir ay sürüş yasağı demektir."
  },
  {
   "de": "die genauen Beträge und Fahrverbotsdauern im aktuellen Katalog",
@@ -48,6 +80,14 @@
   "tr": "Esrar için kan serumunda ayrı bir sınır (3,5 ng/ml THC) geçerlidir, diğer uyuşturucularda ise tespit edilmesi yeterlidir; yeni sürücüler ve 21 yaş altı için direksiyonda esrar tamamen yasaktır."
  },
  {
+  "de": "Für Cannabis gilt ein eigener Grenzwert (3,5 ng/ml THC im Blutserum), für die anderen im Gesetz genannten Drogen reicht der Nachweis im Blut; für Fahranfänger in der Probezeit und unter 21-Jährige ist Cannabis am Steuer ganz verboten. Ausgenommen ist ein verschriebenes Arzneimittel, das wie verordnet eingenommen wird.",
+  "ru": "Для каннабиса действует собственный предел (3,5 нг/мл ТГК в сыворотке крови), для других названных в законе наркотиков достаточно обнаружения в крови; начинающим водителям в период испытательного срока и лицам младше 21 года каннабис за рулём полностью запрещён. Исключение — прописанное лекарство, которое принимают по назначению врача.",
+  "bg": "За канабис важи отделна граница (3,5 ng/ml THC в кръвния серум), за другите посочени в закона наркотици е достатъчно установяване в кръвта; за начинаещи шофьори в пробния период и лица под 21 години канабисът зад волана е напълно забранен. Изключение е предписано лекарство, което се приема според предписанието.",
+  "uk": "Для канабісу діє окрема межа (3,5 нг/мл ТГК у сироватці крові), для інших названих у законі наркотиків достатньо виявлення в крові; водіям-початківцям у випробувальний період і особам, молодшим за 21 рік, канабіс за кермом повністю заборонено. Виняток — виписані ліки, які приймають за призначенням лікаря.",
+  "ro": "Pentru canabis se aplică o limită proprie (3,5 ng/ml THC în serul sanguin), pentru celelalte droguri numite în lege este suficientă depistarea în sânge; pentru șoferii începători în perioada de probă și pentru cei sub 21 de ani canabisul este interzis complet la volan. Este exceptat un medicament prescris, luat conform prescripției.",
+  "tr": "Esrar için ayrı bir sınır (kan serumunda 3,5 ng/ml THC) geçerlidir, yasada adı geçen diğer uyuşturucularda kanda tespit edilmesi yeterlidir; deneme süresindeki yeni sürücüler ve 21 yaş altı için direksiyonda esrar tamamen yasaktır. Reçeteli olup reçeteye uygun alınan ilaç bunun dışındadır."
+ },
+ {
   "de": "ob der Grenzwert aus der Novelle von 2024 unverändert gilt",
   "ru": "действует ли без изменений предельное значение из поправки 2024 года",
   "bg": "дали граничната стойност от изменението от 2024 г. е в сила без промяна",
@@ -62,6 +102,22 @@
   "uk": "Це стосується й їзди на велосипеді: від 1,6 ‰ це кримінальний злочин, який може коштувати посвідчення водія.",
   "ro": "Se aplică și mersului cu bicicleta: de la 1,6 ‰ este infracțiune și vă poate costa permisul auto.",
   "tr": "Bu, bisiklet kullanımını da kapsar: 1,6 ‰ ve üzeri suçtur ve sürücü belgesinin kaybına yol açabilir."
+ },
+ {
+  "de": "Auch Radfahren betrifft das: ab 1,6 ‰ ist es eine Straftat und kann den Autoführerschein kosten. Mit alkoholbedingten Ausfallerscheinungen kann es schon ab 0,3 ‰ strafbar sein.",
+  "ru": "Это касается и езды на велосипеде: с 1,6 ‰ это уголовное преступление и может стоить водительского удостоверения. При вызванных алкоголем признаках ухудшения способности к езде уголовная ответственность возможна уже с 0,3 ‰.",
+  "bg": "Това важи и за карането на велосипед: от 1,6 ‰ то е престъпление и може да коства шофьорската книжка. При причинени от алкохола признаци на намалена способност за каране то може да е престъпление още от 0,3 ‰.",
+  "uk": "Це стосується й їзди на велосипеді: від 1,6 ‰ це кримінальний злочин, який може коштувати посвідчення водія. За спричинених алкоголем ознак погіршення здатності їхати кримінальна відповідальність можлива вже від 0,3 ‰.",
+  "ro": "Se aplică și mersului cu bicicleta: de la 1,6 ‰ este infracțiune și vă poate costa permisul auto. Cu semne de afectare a capacității de a conduce cauzate de alcool, poate fi infracțiune chiar de la 0,3 ‰.",
+  "tr": "Bu, bisiklet kullanımını da kapsar: 1,6 ‰ ve üzeri suçtur ve sürücü belgesinin kaybına yol açabilir. Sürüş yeteneğinin alkol nedeniyle bozulduğunu gösteren belirtiler varsa 0,3 ‰'den itibaren bile suç oluşabilir."
+ },
+ {
+  "de": "die Promillewerte für die Straftat stammen aus der Rechtsprechung",
+  "ru": "значения в промилле для уголовного преступления взяты из судебной практики",
+  "bg": "стойностите в промили за престъплението са от съдебната практика",
+  "uk": "значення в проміле для кримінального злочину взято із судової практики",
+  "ro": "valorile în la mie pentru infracțiune provin din jurisprudență",
+  "tr": "suç için geçerli promil değerleri yargı içtihadından gelmektedir"
  },
  {
   "de": "112 ruft Rettungsdienst und Feuerwehr (europaweit), 110 die Polizei — kostenlos aus jedem Netz, auch ohne Guthaben.",
@@ -80,12 +136,28 @@
   "tr": "Acil yardım koridoru (Rettungsgasse): otoyollarda ve yön başına en az iki şeritli şehir dışı yollarda trafik sıkışır sıkışmaz en soldaki şerit ile yanındaki şerit arasında bir koridor açık tutulmalıdır — tepe lambaları göründüğünde değil, hemen."
  },
  {
+  "de": "Rettungsgasse: Sobald die Fahrzeuge auf Autobahnen und Außerortsstraßen mit mindestens zwei Spuren je Richtung nur noch Schrittgeschwindigkeit fahren oder stehen, ist zwischen der äußerst linken und der rechts daneben liegenden Spur eine Gasse frei zu halten — sofort, nicht erst wenn das Blaulicht kommt.",
+  "ru": "Спасательный коридор (Rettungsgasse): как только автомобили на автомагистралях и загородных дорогах с не менее чем двумя полосами в каждом направлении движутся лишь со скоростью пешехода или стоят, между крайней левой и соседней с ней справа полосой нужно освободить проезд — сразу, а не когда появятся мигалки.",
+  "bg": "Спасителен коридор (Rettungsgasse): щом превозните средства по магистрали и извънградски пътища с поне две ленти в посока се движат само със скоростта на пешеходец или стоят, между най-лявата и съседната ѝ отдясно лента трябва да се освободи коридор — веднага, а не едва когато се появят сините светлини.",
+  "uk": "Рятувальний коридор (Rettungsgasse): щойно автомобілі на автомагістралях і позаміських дорогах із щонайменше двома смугами в кожному напрямку рухаються лише зі швидкістю пішохода або стоять, між крайньою лівою та сусідньою праворуч смугою треба звільнити проїзд — одразу, а не коли з'являться проблискові маячки.",
+  "ro": "Culoarul de salvare (Rettungsgasse): de îndată ce vehiculele de pe autostrăzi și de pe drumurile din afara localităților cu cel puțin două benzi pe sens circulă doar la pas sau stau pe loc, între banda din extrema stângă și cea din dreapta ei trebuie lăsat liber un culoar — imediat, nu abia când apar girofarurile.",
+  "tr": "Acil yardım koridoru (Rettungsgasse): otoyollarda ve yön başına en az iki şeritli şehir dışı yollarda araçlar yalnızca yürüyüş hızıyla ilerlemeye başlar başlamaz veya durur durmaz en soldaki şerit ile onun sağındaki şerit arasında bir koridor açık tutulmalıdır — tepe lambaları göründüğünde değil, hemen."
+ },
+ {
   "de": "Keine Rettungsgasse zu bilden kostet ein dreistelliges Bußgeld, Punkte und in der Regel ein Fahrverbot; durch die Rettungsgasse zu fahren ebenso.",
   "ru": "Тому, кто не образует спасательный коридор, грозят трёхзначный штраф, штрафные баллы и, как правило, запрет на управление; то же — за проезд по спасательному коридору.",
   "bg": "Който не образува спасителен коридор, получава трицифрена глоба, наказателни точки и по правило забрана за шофиране; същото важи за движение по спасителния коридор.",
   "uk": "За неутворення рятувального коридору передбачено тризначний штраф, штрафні бали та зазвичай заборону керування; те саме — за проїзд рятувальним коридором.",
   "ro": "Neformarea culoarului de salvare costă o amendă de trei cifre, puncte și, de regulă, o interdicție de a conduce; la fel și circulația prin culoarul de salvare.",
   "tr": "Acil yardım koridoru oluşturmamak üç haneli para cezası, ceza puanı ve kural olarak sürüş yasağı getirir; koridordan geçmek de aynı şekilde cezalandırılır."
+ },
+ {
+  "de": "Keine Rettungsgasse zu bilden kostet in der Regel 200 €, unberechtigt durch sie zu fahren 240 €; dazu kommen jeweils zwei Punkte und ein Monat Fahrverbot. Mit Behinderung, Gefährdung oder Sachschaden wird es teurer.",
+  "ru": "Не образовать спасательный коридор, как правило, стоит 200 €, проехать по нему без права на это — 240 €; к этому в каждом случае добавляются два штрафных балла и месяц запрета на управление. Если при этом созданы помехи или опасность либо причинён материальный ущерб, выходит дороже.",
+  "bg": "Необразуването на спасителен коридор по правило струва 200 €, движението по него без право — 240 €; към това във всеки от случаите се добавят две наказателни точки и един месец забрана за шофиране. При пречене, създаване на опасност или материални щети става по-скъпо.",
+  "uk": "Не утворити рятувальний коридор зазвичай коштує 200 €, проїхати ним без права на це — 240 €; до цього в кожному випадку додаються два штрафні бали та місяць заборони керування. Якщо при цьому створено перешкоди чи небезпеку або завдано матеріальної шкоди, виходить дорожче.",
+  "ro": "Neformarea culoarului de salvare costă de regulă 200 €, circulația neautorizată prin el 240 €; la acestea se adaugă în fiecare caz două puncte de penalizare și o lună de interdicție de a conduce. Dacă sunt împiedicați sau puși în pericol alții ori se produc pagube materiale, costă mai mult.",
+  "tr": "Acil yardım koridoru oluşturmamak kural olarak 200 €, koridordan yetkisiz geçmek 240 € tutar; her iki durumda da iki ceza puanı ve bir ay sürüş yasağı eklenir. Başkaları engellenir veya tehlikeye atılırsa ya da maddi hasar olursa ceza artar."
  },
  {
   "de": "die genauen Beträge und die Dauer des Fahrverbots",
@@ -102,6 +174,14 @@
   "uk": "Поломка: увімкнути аварійну сигналізацію, одягнути світловідбивний жилет, за можливості з'їхати на узбіччя, поставити знак аварійної зупинки на помітній відстані позаду автомобіля (на автомагістралі приблизно 150–200 м) і відійти за огорожу.",
   "ro": "Pană: porniți avariile, îmbrăcați vesta reflectorizantă, dacă se poate trageți pe banda de urgență, așezați triunghiul reflectorizant la distanță clară în spatele vehiculului (pe autostradă circa 150–200 m) și treceți în spatele parapetului.",
   "tr": "Arıza: dörtlü flaşörleri yakın, reflektörlü yeleği giyin, mümkünse emniyet şeridine çekin, reflektör üçgeni aracın belirgin şekilde gerisine koyun (otoyolda yaklaşık 150–200 m) ve bariyerin arkasına geçin."
+ },
+ {
+  "de": "Panne: Bleibt das Auto liegen, wo es nicht rechtzeitig zu erkennen ist, sofort den Warnblinker einschalten, dann das Warndreieck gut sichtbar aufstellen, bei schnellem Verkehr in etwa 100 m Entfernung. Rat, keine Vorschrift: Warnweste anziehen und hinter der Leitplanke warten.",
+  "ru": "Поломка: если автомобиль остановился там, где его нельзя вовремя заметить, сразу включить аварийную сигнализацию, затем поставить знак аварийной остановки на хорошо видимом месте, при быстром движении на расстоянии примерно 100 м. Совет, а не предписание: надеть светоотражающий жилет и ждать за ограждением.",
+  "bg": "Повреда: ако автомобилът спре там, където не може да бъде забелязан навреме, веднага включете аварийните светлини, след това поставете предупредителния триъгълник на добре видимо място, при бързо движение на около 100 m разстояние. Съвет, не предписание: облечете светлоотразителната жилетка и изчакайте зад мантинелата.",
+  "uk": "Поломка: якщо автомобіль зупинився там, де його не можна вчасно помітити, одразу ввімкнути аварійну сигналізацію, потім поставити знак аварійної зупинки на добре видимому місці, за швидкого руху на відстані приблизно 100 м. Порада, а не припис: одягнути світловідбивний жилет і чекати за огорожею.",
+  "ro": "Pană: dacă mașina rămâne pe loc acolo unde nu poate fi observată la timp, porniți imediat avariile, apoi așezați triunghiul reflectorizant la loc bine vizibil, în trafic rapid la circa 100 m distanță. Sfat, nu obligație: îmbrăcați vesta reflectorizantă și așteptați în spatele parapetului.",
+  "tr": "Arıza: araç zamanında fark edilemeyeceği bir yerde kalırsa hemen dörtlü flaşörleri yakın, ardından reflektör üçgeni iyi görünecek şekilde, hızlı trafikte yaklaşık 100 m uzağa koyun. Kural değil, tavsiye: reflektörlü yeleği giyin ve bariyerin arkasında bekleyin."
  },
  {
   "de": "An Autobahnen stehen orangefarbene Notrufsäulen; die kleinen schwarzen Pfeile auf den Leitpfosten zeigen zur nächsten. Sie funktionieren auch ohne Mobilfunknetz.",
@@ -160,6 +240,14 @@
   "tr": "Emniyet şeridi yalnızca acil durumlar içindir. Boş depo veya bitmiş batarya yüzünden yolda kalmak önlenebilir sayılır ve cezalandırılır."
  },
  {
+  "de": "Halten ist auf der Autobahn verboten, auch auf dem Seitenstreifen; er ist nur für den Notfall da, etwa eine Panne. Verbotenes Halten kostet in der Regel 30 €, Parken 70 € und einen Punkt.",
+  "ru": "Остановка на автомагистрали запрещена, в том числе на обочине; обочина предназначена только для экстренных случаев, например поломки. Запрещённая остановка, как правило, стоит 30 €, стоянка — 70 € и один балл.",
+  "bg": "Спирането на магистрала е забранено, също и на аварийната лента; тя е само за спешни случаи, например повреда. Забраненото спиране по правило струва 30 €, паркирането — 70 € и една точка.",
+  "uk": "Зупинка на автомагістралі заборонена, зокрема й на узбіччі; воно призначене лише для екстрених випадків, наприклад поломки. Заборонена зупинка зазвичай коштує 30 €, стоянка — 70 € й один бал.",
+  "ro": "Oprirea pe autostradă este interzisă, și pe banda de urgență; aceasta este doar pentru urgențe, de exemplu o pană. Oprirea interzisă costă de regulă 30 €, parcarea 70 € și un punct.",
+  "tr": "Otoyolda durmak yasaktır, emniyet şeridinde de; bu şerit yalnızca arıza gibi acil durumlar içindir. Yasak duraklama kural olarak 30 €, park etme 70 € ve bir ceza puanı tutar."
+ },
+ {
   "de": "Pflicht im Pkw: Warndreieck, Verbandkasten und eine Warnweste.",
   "ru": "В легковом автомобиле обязательны: знак аварийной остановки, аптечка и один светоотражающий жилет.",
   "bg": "Задължителни в лекия автомобил: предупредителен триъгълник, аптечка и една светлоотразителна жилетка.",
@@ -174,6 +262,14 @@
   "uk": "Аптечка має відповідати чинному стандарту DIN 13164 і не бути простроченою; нова редакція додатково містить медичні маски.",
   "ro": "Trusa de prim ajutor trebuie să corespundă standardului DIN 13164 în vigoare și să nu fie expirată; noua versiune conține în plus măști medicale.",
   "tr": "İlk yardım çantası güncel DIN 13164 standardına uygun olmalı ve son kullanma tarihi geçmemiş olmalıdır; yeni sürüm ayrıca tıbbi maske içerir."
+ },
+ {
+  "de": "Vorgeschrieben ist Erste-Hilfe-Material, das mindestens der DIN 13164 in der Ausgabe von Januar 1998 oder Januar 2014 entspricht. Medizinische Masken verlangt die Vorschrift nicht.",
+  "ru": "Обязательны средства первой помощи, которые как минимум соответствуют стандарту DIN 13164 в редакции от января 1998 года или января 2014 года. Медицинских масок предписание не требует.",
+  "bg": "Задължителни са материали за първа помощ, които отговарят най-малко на стандарта DIN 13164 в изданието от януари 1998 г. или януари 2014 г. Медицински маски предписанието не изисква.",
+  "uk": "Обов'язкові засоби першої допомоги, які щонайменше відповідають стандарту DIN 13164 у редакції від січня 1998 року або січня 2014 року. Медичних масок припис не вимагає.",
+  "ro": "Sunt obligatorii materiale de prim ajutor care corespund cel puțin standardului DIN 13164 în ediția din ianuarie 1998 sau ianuarie 2014. Prevederea nu cere măști medicale.",
+  "tr": "En az DIN 13164 standardının Ocak 1998 veya Ocak 2014 baskısına uygun ilk yardım malzemesi zorunludur. Hüküm tıbbi maske istemez."
  },
  {
   "de": "ob die Masken-Fassung der DIN bereits verbindlich ist oder eine Übergangsfrist läuft",
@@ -200,12 +296,28 @@
   "tr": "Yanınızda bulundurun: sürücü belgesi, araç ruhsatı I. bölüm (Zulassungsbescheinigung Teil I) ve sigorta belgesi; AB dışı ülkelerin araçlarında gerekirse Yeşil Kart."
  },
  {
+  "de": "Mitführen: den Führerschein (einen deutschen innerhalb Deutschlands auch digital) und die Zulassungsbescheinigung Teil I. Für im Ausland zugelassene Fahrzeuge außerdem den Versicherungsnachweis, etwa die Grüne Karte; davon ausgenommen sind Fahrzeuge mit Kennzeichen aus der EU und einigen weiteren Staaten, etwa der Schweiz und dem Vereinigten Königreich.",
+  "ru": "Иметь при себе: водительское удостоверение (немецкое в пределах Германии — также в цифровом виде) и свидетельство о регистрации часть I (Zulassungsbescheinigung Teil I). Для автомобилей, зарегистрированных за границей, также подтверждение страховки, например «Зелёную карту»; это не требуется для автомобилей с номерными знаками ЕС и некоторых других государств, например Швейцарии и Великобритании.",
+  "bg": "Носете: шофьорска книжка (германска в рамките на Германия — и в цифров вид) и свидетелство за регистрация част I (Zulassungsbescheinigung Teil I). За автомобили, регистрирани в чужбина, също и доказателство за застраховка, например „Зелена карта“; това не се изисква за автомобили с регистрационни номера от ЕС и някои други държави, например Швейцария и Обединеното кралство.",
+  "uk": "Мати при собі: посвідчення водія (німецьке в межах Німеччини — також у цифровому вигляді) та свідоцтво про реєстрацію частина I (Zulassungsbescheinigung Teil I). Для автомобілів, зареєстрованих за кордоном, також підтвердження страхування, наприклад «Зелену картку»; це не потрібно для автомобілів із номерними знаками ЄС і деяких інших держав, наприклад Швейцарії та Великої Британії.",
+  "ro": "De avut la bord: permisul de conducere (cel german, în Germania, și în format digital) și certificatul de înmatriculare partea I (Zulassungsbescheinigung Teil I). Pentru vehiculele înmatriculate în străinătate și dovada asigurării, de exemplu Cartea Verde; sunt exceptate de la aceasta vehiculele cu numere de înmatriculare din UE și din alte câteva state, de exemplu Elveția și Regatul Unit.",
+  "tr": "Yanınızda bulundurun: sürücü belgesi (Alman belgesi Almanya içinde dijital olarak da olur) ve araç ruhsatı I. bölüm (Zulassungsbescheinigung Teil I). Yurt dışında tescilli araçlar için ayrıca sigorta belgesi, örneğin Yeşil Kart; AB ile İsviçre ve Birleşik Krallık gibi bazı başka devletlerin plakasını taşıyan araçlar bundan muaftır."
+ },
+ {
   "de": "EU- und EWR-Führerscheine gelten unbefristet. Führerscheine aus anderen Staaten gelten für Besucher befristet; ein internationaler Führerschein oder eine Übersetzung wird empfohlen.",
   "ru": "Водительские удостоверения ЕС и ЕЭЗ действуют бессрочно. Удостоверения других государств действуют для приезжих ограниченное время; рекомендуется международное водительское удостоверение или перевод.",
   "bg": "Шофьорските книжки от ЕС и ЕИП важат безсрочно. Книжките от други държави важат за посетители за ограничен срок; препоръчва се международна шофьорска книжка или превод.",
   "uk": "Посвідчення водія ЄС та ЄЕЗ діють безстроково. Посвідчення інших держав діють для приїжджих обмежений час; рекомендовано міжнародне посвідчення водія або переклад.",
   "ro": "Permisele de conducere din UE și SEE sunt valabile fără limită de timp. Permisele din alte state sunt valabile pentru vizitatori pe timp limitat; se recomandă un permis internațional sau o traducere.",
   "tr": "AB ve AEA sürücü belgeleri süresiz geçerlidir. Diğer ülkelerin belgeleri ziyaretçiler için sınırlı süreyle geçerlidir; uluslararası sürücü belgesi veya çeviri tavsiye edilir."
+ },
+ {
+  "de": "EU- und EWR-Führerscheine gelten hier, solange sie selbst gültig sind. Führerscheine anderer Staaten gelten ebenso, solange man nicht in Deutschland wohnt; wer hierher zieht, darf damit noch sechs Monate fahren. Lernführerscheine und vorläufige Führerscheine gelten nicht. Mit einem Führerschein von außerhalb der EU und des EWR muss man außerdem das deutsche Mindestalter haben, für Pkw in der Regel 18 Jahre. Ist ein solcher Führerschein nicht auf Deutsch, ist in der Regel eine Übersetzung oder ein Internationaler Führerschein Pflicht; für einige Staaten, etwa die Schweiz, nicht.",
+  "ru": "Водительские удостоверения ЕС и ЕЭЗ действуют здесь, пока они сами действительны. Удостоверения других государств действуют так же, пока человек не живёт в Германии; кто сюда переезжает, может ездить с ними ещё шесть месяцев. Ученические и временные удостоверения не действуют. С удостоверением из страны вне ЕС и ЕЭЗ нужно, кроме того, достичь немецкого минимального возраста, для легковых автомобилей, как правило, 18 лет. Если такое удостоверение не на немецком языке, перевод или международное водительское удостоверение, как правило, обязательны; для некоторых государств, например Швейцарии, — нет.",
+  "bg": "Шофьорските книжки от ЕС и ЕИП важат тук, докато самите те са валидни. Книжките от други държави важат по същия начин, докато човек не живее в Германия; който се премести тук, може да кара с тях още шест месеца. Ученическите и временните книжки не важат. С книжка от държава извън ЕС и ЕИП трябва освен това да е навършена германската минимална възраст, за леки автомобили по правило 18 години. Ако такава книжка не е на немски, по правило е задължителен превод или международна шофьорска книжка; за някои държави, например Швейцария, не е.",
+  "uk": "Посвідчення водія ЄС та ЄЕЗ діють тут, доки вони самі дійсні. Посвідчення інших держав діють так само, доки людина не живе в Німеччині; хто сюди переїжджає, може їздити з ними ще шість місяців. Учнівські та тимчасові посвідчення не діють. З посвідченням із країни поза ЄС та ЄЕЗ потрібно, крім того, досягти німецького мінімального віку, для легкових автомобілів зазвичай 18 років. Якщо таке посвідчення не німецькою мовою, переклад або міжнародне посвідчення водія зазвичай обов'язкові; для деяких держав, наприклад Швейцарії, — ні.",
+  "ro": "Permisele de conducere din UE și SEE sunt valabile aici cât timp sunt ele însele valabile. La fel și permisele din alte state, cât timp nu locuiți în Germania; cine se mută aici mai poate conduce cu ele șase luni. Permisele de elev conducător și cele provizorii nu sunt valabile. Cu un permis din afara UE și a SEE trebuie, în plus, să aveți vârsta minimă germană, pentru autoturisme de regulă 18 ani. Dacă un astfel de permis nu este în limba germană, o traducere sau un permis internațional este de regulă obligatoriu; pentru unele state, de exemplu Elveția, nu.",
+  "tr": "AB ve AEA sürücü belgeleri, kendileri geçerli olduğu sürece burada da geçerlidir. Diğer ülkelerin belgeleri de Almanya'da yaşamadığınız sürece aynı şekilde geçerlidir; buraya taşınan, bunlarla altı ay daha araç kullanabilir. Öğrenci sürücü belgeleri ve geçici sürücü belgeleri geçerli değildir. AB ve AEA dışından bir belgeyle ayrıca Almanya'daki asgari yaşı, otomobiller için kural olarak 18 yaşı, doldurmuş olmanız gerekir. Böyle bir belge Almanca değilse kural olarak çeviri veya uluslararası sürücü belgesi zorunludur; İsviçre gibi bazı ülkeler için zorunlu değildir."
  },
  {
   "de": "die genaue Frist und ab wann sie läuft (Wohnsitzbegründung)",
@@ -232,6 +344,14 @@
   "tr": "Direksiyonda cep telefonu yalnızca eller serbest kullanılabilir — ele almak, trafik sıkışıklığında bile, para cezası ve bir ceza puanı getirir."
  },
  {
+  "de": "Das Handy darf man am Steuer nicht in die Hand nehmen; das kostet in der Regel 100 € und einen Punkt, auch im Stau. Erlaubt ist es nur, wenn das Auto steht und der Motor ganz ausgeschaltet ist.",
+  "ru": "За рулём нельзя брать телефон в руку; это, как правило, стоит 100 € и один балл, даже в пробке. Разрешено это только тогда, когда автомобиль стоит, а двигатель полностью выключен.",
+  "bg": "Зад волана е забранено телефонът да се взема в ръка; това по правило струва 100 € и една точка, дори в задръстване. Разрешено е само когато автомобилът е спрял и двигателят е напълно изключен.",
+  "uk": "За кермом не можна брати телефон у руку; це зазвичай коштує 100 € й один бал, навіть у заторі. Дозволено це лише тоді, коли автомобіль стоїть, а двигун повністю вимкнено.",
+  "ro": "La volan este interzis să luați telefonul în mână; costă de regulă 100 € și un punct, chiar și în ambuteiaj. Este permis numai când mașina stă pe loc și motorul este oprit complet.",
+  "tr": "Direksiyonda cep telefonunu ele almak yasaktır; bu, trafik sıkışıklığında bile kural olarak 100 € ve bir ceza puanı tutar. Yalnızca araç dururken ve motor tamamen kapalıyken buna izin vardır."
+ },
+ {
   "de": "der genaue Betrag im aktuellen Bußgeldkatalog",
   "ru": "точная сумма в действующем каталоге штрафов",
   "bg": "точната сума в действащия каталог на глобите",
@@ -246,6 +366,14 @@
   "uk": "Не вимагаються алкотестер, вогнегасник чи запасні лампи — на відміну від деяких сусідніх країн.",
   "ro": "Nu sunt obligatorii etilotestul, extinctorul sau becurile de rezervă — spre deosebire de unele țări vecine.",
   "tr": "Bazı komşu ülkelerin aksine alkolmetre, yangın söndürücü veya yedek ampul zorunlu değildir."
+ },
+ {
+  "de": "Im Pkw nicht vorgeschrieben sind Alkoholtester, Feuerlöscher oder Ersatzlampen — anders als in manchen Nachbarländern.",
+  "ru": "В легковом автомобиле не предписаны алкотестер, огнетушитель и запасные лампы — в отличие от некоторых соседних стран.",
+  "bg": "В лекия автомобил не са задължителни дрегер, пожарогасител или резервни крушки — за разлика от някои съседни държави.",
+  "uk": "У легковому автомобілі не вимагаються алкотестер, вогнегасник чи запасні лампи — на відміну від деяких сусідніх країн.",
+  "ro": "În autoturism nu sunt obligatorii etilotestul, extinctorul sau becurile de rezervă — spre deosebire de unele țări vecine.",
+  "tr": "Bazı komşu ülkelerin aksine otomobilde alkolmetre, yangın söndürücü veya yedek ampul zorunlu değildir."
  },
  {
   "de": "Umkehrschluss",
@@ -264,6 +392,14 @@
   "tr": "Otomobiller için gündüz farı zorunlu değildir; ancak karanlıkta, siste, yağmurda ve kar yağışında kısa far zorunludur; motosikletler her zaman farları açık gider."
  },
  {
+  "de": "Am Tag müssen Pkw bei guter Sicht nicht mit Licht fahren. Abblendlicht ist Pflicht im Tunnel (Zeichen 327), in der Dämmerung, bei Dunkelheit und am Tag, wenn Nebel, Schneefall oder Regen die Sicht erheblich behindert; Krafträder fahren auch am Tag mit Abblendlicht oder Tagfahrlicht.",
+  "ru": "Днём при хорошей видимости легковые автомобили не обязаны ездить со светом. Ближний свет обязателен в туннеле (знак 327), в сумерках, в темноте и днём, если туман, снегопад или дождь значительно ухудшает видимость; мотоциклы и днём ездят с ближним светом или дневными ходовыми огнями.",
+  "bg": "През деня при добра видимост леките автомобили не са длъжни да се движат със светлини. Късите светлини са задължителни в тунел (знак 327), при здрач, при тъмнина и през деня, когато мъгла, снеговалеж или дъжд значително намалява видимостта; мотоциклетите и през деня се движат с къси или дневни светлини.",
+  "uk": "Удень за доброї видимості легкові автомобілі не зобов'язані їздити зі світлом. Ближнє світло обов'язкове в тунелі (знак 327), у сутінках, у темряві та вдень, якщо туман, снігопад або дощ значно погіршує видимість; мотоцикли й удень їздять із ближнім світлом або денними ходовими вогнями.",
+  "ro": "Ziua, pe vizibilitate bună, autoturismele nu sunt obligate să circule cu luminile aprinse. Luminile de întâlnire sunt obligatorii în tunel (indicatorul 327), în amurg și în zori, pe întuneric și ziua, când ceața, ninsoarea sau ploaia reduce considerabil vizibilitatea; motocicletele circulă și ziua cu luminile de întâlnire sau cu luminile de zi.",
+  "tr": "Gündüz görüş iyiyken otomobillerin farlarını yakması zorunlu değildir. Kısa far tünelde (327 işareti), alacakaranlıkta, karanlıkta ve gündüz sis, kar yağışı veya yağmur görüşü önemli ölçüde engellediğinde zorunludur; motosikletler gündüz de kısa farla veya gündüz farıyla gider."
+ },
+ {
   "de": "Ein EU-Kennzeichen mit Länderkürzel genügt als Nationalitätskennzeichen; sonst gehört ein Länderaufkleber ans Heck.",
   "ru": "Номерного знака ЕС с кодом страны достаточно как отличительного знака государства; иначе сзади нужна наклейка с кодом страны.",
   "bg": "Регистрационен номер от ЕС с код на държавата е достатъчен като национален знак; в противен случай отзад трябва стикер с кода на държавата.",
@@ -272,12 +408,28 @@
   "tr": "Ülke kodlu bir AB plakası ülke işareti olarak yeterlidir; aksi takdirde aracın arkasına ülke çıkartması gerekir."
  },
  {
+  "de": "Ein im Ausland zugelassenes Fahrzeug muss hinten das Länderkürzel zeigen. Bei einer Zulassung in der EU oder im EWR genügt das Kennzeichen mit dem Länderkürzel am linken Rand.",
+  "ru": "На автомобиле, зарегистрированном за границей, сзади должен быть указан код страны. При регистрации в ЕС или ЕЭЗ достаточно номерного знака с кодом страны у левого края.",
+  "bg": "Автомобил, регистриран в чужбина, трябва да показва отзад кода на държавата. При регистрация в ЕС или ЕИП е достатъчен регистрационният номер с кода на държавата в левия край.",
+  "uk": "На автомобілі, зареєстрованому за кордоном, ззаду має бути вказано код країни. У разі реєстрації в ЄС або ЄЕЗ достатньо номерного знака з кодом країни біля лівого краю.",
+  "ro": "Un vehicul înmatriculat în străinătate trebuie să arate în spate codul țării. La o înmatriculare în UE sau SEE este suficient numărul de înmatriculare cu codul țării pe marginea stângă.",
+  "tr": "Yurt dışında tescilli bir araç arkasında ülke kodunu göstermelidir. AB veya AEA'da tescilli araçlarda sol kenarında ülke kodu bulunan plaka yeterlidir."
+ },
+ {
   "de": "Das E-Kennzeichen ist ein Nummernschild mit angehängtem „E“. Es bekommen reine Elektro- und Brennstoffzellenautos sowie Plug-in-Hybride, die die Grenzwerte des Elektromobilitätsgesetzes erfüllen.",
   "ru": "E-Kennzeichen — это номерной знак с буквой «E» в конце. Его получают чисто электрические автомобили и автомобили на топливных элементах, а также подключаемые гибриды, которые соответствуют предельным значениям закона об электромобильности (Elektromobilitätsgesetz).",
   "bg": "E-Kennzeichen е регистрационен номер с добавено „E“ накрая. Получават го чисто електрически автомобили и автомобили с горивни клетки, както и плъгин хибриди, които покриват граничните стойности на закона за електромобилността (Elektromobilitätsgesetz).",
   "uk": "E-Kennzeichen — це номерний знак із літерою «E» наприкінці. Його отримують суто електричні автомобілі та автомобілі на паливних елементах, а також гібриди з підзарядкою, що відповідають граничним значенням закону про електромобільність (Elektromobilitätsgesetz).",
   "ro": "E-Kennzeichen este un număr de înmatriculare cu un „E” la sfârșit. Îl primesc mașinile pur electrice și cele cu pile de combustie, precum și hibridele plug-in care respectă valorile-limită ale legii electromobilității (Elektromobilitätsgesetz).",
   "tr": "E-Kennzeichen, sonuna “E” eklenmiş bir plakadır. Bunu tam elektrikli ve yakıt hücreli otomobiller ile elektromobilite yasasının (Elektromobilitätsgesetz) sınır değerlerini karşılayan plug-in hibritler alır."
+ },
+ {
+  "de": "Das E-Kennzeichen ist ein Nummernschild mit einem „E“ am Ende. Auf Antrag bekommen es reine Elektro- und Brennstoffzellenautos sowie Plug-in-Hybride mit höchstens 50 g CO₂ je Kilometer oder mindestens 80 km elektrischer Reichweite innerorts. Vor dem 29. Dezember 2026 zugeteilte E-Kennzeichen bleiben gültig. Für im Ausland zugelassene Autos gibt es eine E-Plakette; Kennzeichen und Plaketten, die andere Staaten eigens für Elektrofahrzeuge ausgeben, zählen ebenso.",
+  "ru": "Номерной знак E (E-Kennzeichen) — это номерной знак с буквой «E» в конце. По заявлению его получают чисто электрические автомобили и автомобили на топливных элементах, а также подключаемые гибриды с выбросами не более 50 г CO₂ на километр или с запасом хода на электротяге в городе не менее 80 км. Номерные знаки E, выданные до 29 декабря 2026 года, остаются действительными. Для автомобилей, зарегистрированных за границей, есть наклейка E (E-Plakette); номерные знаки и наклейки, которые другие государства выдают специально для электромобилей, тоже засчитываются.",
+  "bg": "Номер E (E-Kennzeichen) е регистрационен номер с „E“ накрая. По заявление го получават чисто електрически автомобили и автомобили с горивни клетки, както и плъгин хибриди с най-много 50 g CO₂ на километър или поне 80 km електрически пробег в градски условия. Номерата E, издадени преди 29 декември 2026 г., остават валидни. За автомобили, регистрирани в чужбина, има стикер E (E-Plakette); регистрационните номера и стикерите, които други държави издават специално за електромобили, също се признават.",
+  "uk": "Номерний знак E (E-Kennzeichen) — це номерний знак із літерою «E» наприкінці. За заявою його отримують суто електричні автомобілі та автомобілі на паливних елементах, а також гібриди з підзарядкою з викидами не більше 50 г CO₂ на кілометр або із запасом ходу на електротязі в місті щонайменше 80 км. Номерні знаки E, видані до 29 грудня 2026 року, залишаються чинними. Для автомобілів, зареєстрованих за кордоном, є наліпка E (E-Plakette); номерні знаки та наліпки, які інші держави видають спеціально для електромобілів, теж зараховуються.",
+  "ro": "Numărul E (E-Kennzeichen) este un număr de înmatriculare cu un „E” la sfârșit. Îl primesc, la cerere, mașinile pur electrice și cele cu pile de combustie, precum și hibridele plug-in cu cel mult 50 g CO₂ pe kilometru sau cu o autonomie electrică în localitate de cel puțin 80 km. Numerele E atribuite înainte de 29 decembrie 2026 rămân valabile. Pentru mașinile înmatriculate în străinătate există un autocolant E (E-Plakette); numerele de înmatriculare și autocolantele pe care alte state le eliberează special pentru vehicule electrice sunt și ele recunoscute.",
+  "tr": "E plakası (E-Kennzeichen), sonunda “E” bulunan bir plakadır. Başvuru üzerine bunu tam elektrikli ve yakıt hücreli otomobiller ile kilometre başına en fazla 50 g CO₂ salan veya şehir içinde en az 80 km elektrikli menzili olan plug-in hibritler alır. 29 Aralık 2026'dan önce verilen E plakaları geçerli kalır. Yurt dışında tescilli otomobiller için bir E etiketi (E-Plakette) vardır; diğer devletlerin özel olarak elektrikli araçlar için verdiği plakalar ve etiketler de geçerli sayılır."
  },
  {
   "de": "der aktuelle Reichweiten-/CO₂-Grenzwert für Plug-in-Hybride und wie ausländische E-Fahrzeuge gekennzeichnet werden",
@@ -296,12 +448,28 @@
   "tr": "Avantajları — ücretsiz veya indirimli park, otobüs şeridi, giriş yasaklarından muafiyet — her belediye kendisi tanır. Ülke genelinde ücretsiz park hakkı yoktur: yalnızca “Elektrofahrzeuge frei” ek levhasının bulunduğu yerde geçerlidir."
  },
  {
+  "de": "Die Vorteile — kostenloses oder ermäßigtes Parken, Busspur, Ausnahmen von Zufahrtsverboten — gelten nicht überall gleich: Meist legt sie die Kommune fest und zeigt sie durch Zusatzzeichen an, beim Parken auch am Automaten. Ein bundesweites Recht auf kostenloses Parken gibt es nicht. In Bayern sind auf öffentlichen Straßen und Plätzen die ersten drei Stunden mit E-Kennzeichen oder E-Plakette gebührenfrei, mit Parkscheibe oder der dort vorgeschriebenen Parkzeiterfassung.",
+  "ru": "Преимущества — бесплатная или льготная парковка, автобусная полоса, исключения из запретов на въезд — действуют не везде одинаково: чаще всего их устанавливает коммуна и указывает на дополнительных табличках, для парковки — также на автомате. Общегерманского права на бесплатную парковку нет. В Баварии на общественных улицах и площадях первые три часа с номерным знаком E (E-Kennzeichen) или наклейкой E (E-Plakette) бесплатны — с парковочным диском или предписанным там учётом времени парковки.",
+  "bg": "Предимствата — безплатно паркиране или паркиране с намаление, бус лента, изключения от забрани за влизане — не важат навсякъде еднакво: най-често ги определя общината и ги обозначава с допълнителни табели, при паркиране и на автомата. Няма право на безплатно паркиране за цялата страна. В Бавария по обществените улици и площади първите три часа с номер E (E-Kennzeichen) или стикер E (E-Plakette) са безплатни — с паркинг диск или с предписаното там отчитане на времето за паркиране.",
+  "uk": "Переваги — безкоштовне або пільгове паркування, автобусна смуга, винятки із заборон на в'їзд — діють не всюди однаково: здебільшого їх установлює громада й позначає на додаткових табличках, для паркування — також на автоматі. Загальнонімецького права на безкоштовне паркування немає. У Баварії на громадських вулицях і площах перші три години з номерним знаком E (E-Kennzeichen) або наліпкою E (E-Plakette) безкоштовні — з паркувальним диском або приписаним там обліком часу паркування.",
+  "ro": "Avantajele — parcare gratuită sau cu tarif redus, banda de autobuz, excepții de la interdicțiile de acces — nu sunt peste tot la fel: de cele mai multe ori le stabilește localitatea și le semnalizează prin panouri adiționale, la parcare și pe automat. Nu există un drept național la parcare gratuită. În Bavaria, pe străzile și în piețele publice, primele trei ore sunt gratuite cu număr E (E-Kennzeichen) sau autocolant E (E-Plakette), cu disc de parcare sau cu sistemul de înregistrare a timpului de parcare prevăzut acolo.",
+  "tr": "Avantajlar — ücretsiz veya indirimli park, otobüs şeridi, giriş yasaklarından muafiyet — her yerde aynı değildir: çoğunlukla belediye belirler ve ek levhalarla, park için otomatın üzerinde de gösterir. Ülke genelinde ücretsiz park hakkı yoktur. Bavyera'da halka açık cadde ve meydanlarda E plakası (E-Kennzeichen) veya E etiketi (E-Plakette) ile ilk üç saat ücretsizdir; bunun için park diski veya orada öngörülen park süresi kaydı kullanılır."
+ },
+ {
   "de": "welche Stadt derzeit was gewährt — konkret auch, ob München kostenloses Parken für E-Kennzeichen gewährt",
   "ru": "какой город что сейчас предоставляет — в частности, разрешает ли Мюнхен бесплатную парковку с E-Kennzeichen",
   "bg": "кой град какво дава в момента — конкретно и дали Мюнхен дава безплатно паркиране за E-Kennzeichen",
   "uk": "яке місто що зараз надає — зокрема, чи дозволяє Мюнхен безкоштовне паркування з E-Kennzeichen",
   "ro": "ce oraș ce acordă în prezent — concret și dacă München acordă parcare gratuită pentru E-Kennzeichen",
   "tr": "hangi şehrin şu anda ne tanıdığı — özellikle Münih'in E-Kennzeichen için ücretsiz park tanıyıp tanımadığı"
+ },
+ {
+  "de": "welche Stadt derzeit was gewährt",
+  "ru": "какой город что сейчас предоставляет",
+  "bg": "кой град какво дава в момента",
+  "uk": "яке місто що зараз надає",
+  "ro": "ce oraș ce acordă în prezent",
+  "tr": "hangi şehrin şu anda ne tanıdığı"
  },
  {
   "de": "Auch ein Elektroauto braucht für die Umweltzone die grüne Plakette an der Scheibe — emissionsfrei heißt nicht plakettenfrei.",
@@ -312,12 +480,28 @@
   "tr": "Elektrikli otomobilin de düşük emisyon bölgesi için camında yeşil etiket bulunmalıdır — emisyonsuz olmak etiketten muaf olmak demek değildir."
  },
  {
+  "de": "Mit E-Kennzeichen oder E-Plakette darf ein Auto seit dem 1. Oktober 2026 ohne Feinstaubplakette in die Umweltzone; Kennzeichen und Plaketten, die andere Staaten eigens für Elektrofahrzeuge ausgeben, zählen ebenso. Ohne diese Kennzeichnung braucht auch ein Elektroauto die grüne Plakette.",
+  "ru": "С номерным знаком E (E-Kennzeichen) или наклейкой E (E-Plakette) автомобиль с 1 октября 2026 года может въезжать в экологическую зону без Feinstaubplakette; номерные знаки и наклейки, которые другие государства выдают специально для электромобилей, тоже засчитываются. Без такого обозначения зелёная наклейка нужна и электромобилю.",
+  "bg": "С номер E (E-Kennzeichen) или стикер E (E-Plakette) автомобил от 1 октомври 2026 г. може да влиза в екологичната зона без Feinstaubplakette; регистрационните номера и стикерите, които други държави издават специално за електромобили, също се признават. Без такова обозначение и електромобилът се нуждае от зеления стикер.",
+  "uk": "З номерним знаком E (E-Kennzeichen) або наліпкою E (E-Plakette) автомобіль з 1 жовтня 2026 року може в'їжджати в екологічну зону без Feinstaubplakette; номерні знаки та наліпки, які інші держави видають спеціально для електромобілів, теж зараховуються. Без такого позначення зелена наліпка потрібна й електромобілю.",
+  "ro": "Cu număr E (E-Kennzeichen) sau autocolant E (E-Plakette), o mașină are voie de la 1 octombrie 2026 să intre în zona cu emisii reduse fără Feinstaubplakette; numerele de înmatriculare și autocolantele pe care alte state le eliberează special pentru vehicule electrice sunt și ele recunoscute. Fără acest marcaj, și o mașină electrică are nevoie de autocolantul verde.",
+  "tr": "E plakası (E-Kennzeichen) veya E etiketi (E-Plakette) olan bir otomobil 1 Ekim 2026'dan beri düşük emisyon bölgesine Feinstaubplakette olmadan girebilir; diğer devletlerin özel olarak elektrikli araçlar için verdiği plakalar ve etiketler de geçerli sayılır. Bu işaret yoksa elektrikli otomobilin de yeşil etikete ihtiyacı vardır."
+ },
+ {
   "de": "Ad-hoc-Laden ist ein Recht: An öffentlich zugänglichen Ladepunkten kann man ohne Vertrag und ohne App laden. Neue Punkte ab 50 kW, die seit dem 13. April 2024 in Betrieb gehen, müssen ein Karten-Lesegerät für Debit- und Kreditkarten haben.",
   "ru": "Зарядка без договора (ad hoc) — это право: на общедоступных зарядных точках можно заряжаться без договора и без приложения. Новые точки от 50 кВт, введённые в эксплуатацию с 13 апреля 2024 года, должны иметь считыватель дебетовых и кредитных карт.",
   "bg": "Зареждането ad hoc е право: на обществено достъпните точки може да се зарежда без договор и без приложение. Новите точки от 50 kW нагоре, които влизат в експлоатация от 13 април 2024 г., трябва да имат четец за дебитни и кредитни карти.",
   "uk": "Заряджання ad hoc — це право: на загальнодоступних зарядних точках можна заряджатися без договору та без застосунку. Нові точки від 50 кВт, введені в експлуатацію з 13 квітня 2024 року, повинні мати зчитувач дебетових і кредитних карток.",
   "ro": "Încărcarea ad-hoc este un drept: la punctele de încărcare accesibile publicului se poate încărca fără contract și fără aplicație. Punctele noi de la 50 kW, puse în funcțiune începând cu 13 aprilie 2024, trebuie să aibă cititor pentru carduri de debit și de credit.",
   "tr": "Sözleşmesiz (ad hoc) şarj bir haktır: halka açık şarj noktalarında sözleşme ve uygulama olmadan şarj edilebilir. 13 Nisan 2024'ten itibaren işletmeye alınan 50 kW ve üzeri yeni noktalarda banka ve kredi kartı okuyucusu bulunmalıdır."
+ },
+ {
+  "de": "Ad-hoc-Laden ist ein Recht: An öffentlich zugänglichen Ladepunkten kann man ohne Vertrag laden. Kostenpflichtige Punkte ab 50 kW, die seit dem 13. April 2024 errichtet wurden, müssen Zahlungskarten annehmen, am Kartenleser oder kontaktlos. Seit dem 1. Januar 2027 gilt das auch für ältere Punkte ab 50 kW an den Straßen des europäischen TEN-V-Netzes und auf gesicherten Parkplätzen.",
+  "ru": "Зарядка без договора (ad hoc) — это право: на общедоступных зарядных точках можно заряжаться без договора. Платные точки от 50 кВт, установленные с 13 апреля 2024 года, должны принимать платёжные карты — через считыватель или бесконтактно. С 1 января 2027 года это относится и к более старым точкам от 50 кВт на дорогах европейской сети TEN-T и на охраняемых стоянках.",
+  "bg": "Зареждането ad hoc е право: на обществено достъпните зарядни точки може да се зарежда без договор. Платените точки от 50 kW нагоре, изградени от 13 април 2024 г. насам, трябва да приемат платежни карти — на четец или безконтактно. От 1 януари 2027 г. това важи и за по-старите точки от 50 kW нагоре по пътищата на европейската мрежа TEN-T и на охраняемите паркинги.",
+  "uk": "Заряджання ad hoc — це право: на загальнодоступних зарядних точках можна заряджатися без договору. Платні точки від 50 кВт, установлені з 13 квітня 2024 року, повинні приймати платіжні картки — через зчитувач або безконтактно. З 1 січня 2027 року це стосується й старіших точок від 50 кВт на дорогах європейської мережі TEN-T і на охоронюваних стоянках.",
+  "ro": "Încărcarea ad-hoc este un drept: la punctele de încărcare accesibile publicului se poate încărca fără contract. Punctele cu plată de la 50 kW, instalate începând cu 13 aprilie 2024, trebuie să accepte carduri de plată, la cititor sau contactless. De la 1 ianuarie 2027 acest lucru este valabil și pentru punctele mai vechi de la 50 kW de pe drumurile rețelei europene TEN-T și din parcările securizate.",
+  "tr": "Sözleşmesiz (ad hoc) şarj bir haktır: halka açık şarj noktalarında sözleşme olmadan şarj edilebilir. 13 Nisan 2024'ten itibaren kurulan 50 kW ve üzeri ücretli noktalar, kart okuyucuda veya temassız olarak ödeme kartlarını kabul etmelidir. 1 Ocak 2027'den beri bu, Avrupa TEN-T ağının yollarındaki ve güvenlikli park alanlarındaki 50 kW ve üzeri eski noktalar için de geçerlidir."
  },
  {
   "de": "die Frist, bis zu der ältere Punkte ab 50 kW nachgerüstet sein müssen",
@@ -336,6 +520,14 @@
   "tr": "Eski istasyonlar ad hoc şarjı çoğunlukla QR kodu ve web ödemesiyle sunar; şarj istasyonu yönetmeliği (Ladesäulenverordnung) yeni noktalarda en az bir yaygın kartlı ödeme sistemi ister."
  },
  {
+  "de": "Unter 50 kW genügt auch an neuen Ladepunkten eine sichere Zahlung über das Internet, etwa per QR-Code. Für Punkte unter 50 kW, die vor dem 13. April 2024 errichtet wurden, schreibt die EU-Verordnung kein bestimmtes Zahlungsmittel vor. Die deutsche Ladesäulenverordnung regelt das Bezahlen seit 2026 nicht mehr.",
+  "ru": "Ниже 50 кВт и на новых зарядных точках достаточно безопасной оплаты через интернет, например по QR-коду. Для точек ниже 50 кВт, установленных до 13 апреля 2024 года, регламент ЕС не предписывает определённого способа оплаты. Немецкое постановление о зарядных колонках (Ladesäulenverordnung) с 2026 года оплату больше не регулирует.",
+  "bg": "Под 50 kW и при новите зарядни точки е достатъчно сигурно плащане през интернет, например чрез QR код. За точки под 50 kW, изградени преди 13 април 2024 г., регламентът на ЕС не предписва определено платежно средство. Германската наредба за зарядните колонки (Ladesäulenverordnung) от 2026 г. вече не урежда плащането.",
+  "uk": "Нижче 50 кВт і на нових зарядних точках достатньо безпечної оплати через інтернет, наприклад за QR-кодом. Для точок нижче 50 кВт, установлених до 13 квітня 2024 року, регламент ЄС не приписує певного способу оплати. Німецька постанова про зарядні колонки (Ladesäulenverordnung) з 2026 року оплату більше не регулює.",
+  "ro": "Sub 50 kW este suficientă și la punctele de încărcare noi o plată sigură prin internet, de exemplu prin cod QR. Pentru punctele sub 50 kW instalate înainte de 13 aprilie 2024, regulamentul UE nu prevede un anumit mijloc de plată. Regulamentul german al stațiilor de încărcare (Ladesäulenverordnung) nu mai reglementează plata din 2026.",
+  "tr": "50 kW altında yeni şarj noktalarında da internet üzerinden güvenli ödeme, örneğin QR koduyla, yeterlidir. 13 Nisan 2024'ten önce kurulan 50 kW altındaki noktalar için AB tüzüğü belirli bir ödeme aracı öngörmez. Alman şarj istasyonu yönetmeliği (Ladesäulenverordnung) 2026'dan beri ödemeyi artık düzenlemez."
+ },
+ {
   "de": "ab welchem Datum die LSV-Kartenpflicht für neue Punkte gilt",
   "ru": "с какой даты действует требование LSV об оплате картой для новых точек",
   "bg": "от коя дата важи изискването на LSV за плащане с карта при новите точки",
@@ -352,12 +544,28 @@
   "tr": "Fişler: alternatif akım için Typ 2 (22 kW'a kadar), doğru akımla hızlı şarj için CCS2, CHAdeMO artık nadir. Avrupa aracı adaptörsüz uyar; kendi Typ 2 kablonuz araçta bulunmalıdır, çünkü AC istasyonlarında çoğu zaman kablo yoktur."
  },
  {
+  "de": "Stecker: Typ 2 für Wechselstrom (Normalladen bis 22 kW), CCS2 für Gleichstrom-Schnellladen, CHAdeMO nur noch selten. Die meisten europäischen Autos passen ohne Adapter; das eigene Typ-2-Kabel gehört ins Auto, weil AC-Säulen oft keins haben.",
+  "ru": "Разъёмы: Typ 2 для переменного тока (обычная зарядка до 22 кВт), CCS2 для быстрой зарядки постоянным током, CHAdeMO встречается уже редко. Большинство европейских автомобилей подходят без адаптера; собственный кабель Typ 2 должен быть в машине, потому что на колонках переменного тока его часто нет.",
+  "bg": "Конектори: Typ 2 за променлив ток (нормално зареждане до 22 kW), CCS2 за бързо зареждане с постоянен ток, CHAdeMO вече рядко. Повечето европейски автомобили се свързват без адаптер; собственият кабел Typ 2 трябва да е в колата, защото колонките за променлив ток често нямат кабел.",
+  "uk": "Роз'єми: Typ 2 для змінного струму (звичайне заряджання до 22 кВт), CCS2 для швидкого заряджання постійним струмом, CHAdeMO трапляється вже рідко. Більшість європейських автомобілів підходять без адаптера; власний кабель Typ 2 має бути в авто, бо на колонках змінного струму його часто немає.",
+  "ro": "Conectori: Typ 2 pentru curent alternativ (încărcare normală până la 22 kW), CCS2 pentru încărcare rapidă în curent continuu, CHAdeMO doar rar. Cele mai multe mașini europene se potrivesc fără adaptor; cablul Typ 2 propriu trebuie să fie în mașină, deoarece stațiile de curent alternativ adesea nu au cablu.",
+  "tr": "Fişler: alternatif akım için Typ 2 (22 kW'a kadar normal şarj), doğru akımla hızlı şarj için CCS2, CHAdeMO artık nadir. Avrupa otomobillerinin çoğu adaptörsüz uyar; kendi Typ 2 kablonuz araçta bulunmalıdır, çünkü AC istasyonlarında çoğu zaman kablo yoktur."
+ },
+ {
   "de": "Der Preis wird je Kilowattstunde ausgewiesen und geeicht abgerechnet; dazu kann eine Blockiergebühr je Minute kommen, wenn das Auto nach dem Laden stehen bleibt.",
   "ru": "Цена указывается за киловатт-час и рассчитывается по поверенному счётчику; к ней может добавиться поминутная плата за занятое место, если автомобиль остаётся стоять после зарядки.",
   "bg": "Цената се посочва на киловатчас и се отчита с проверен измервателен уред; към нея може да се добави такса за блокиране на минута, ако автомобилът остане след зареждането.",
   "uk": "Ціна вказується за кіловат-годину й обліковується повіреним лічильником; до неї може додатися похвилинна плата за зайняте місце, якщо автомобіль лишається стояти після заряджання.",
   "ro": "Prețul se afișează pe kilowatt-oră și se decontează cu contor verificat metrologic; se poate adăuga o taxă de blocare pe minut dacă mașina rămâne pe loc după încărcare.",
   "tr": "Fiyat kilovatsaat başına gösterilir ve ayarı onaylı sayaçla hesaplanır; araç şarjdan sonra yerinde kalırsa dakika başına işgal ücreti eklenebilir."
+ },
+ {
+  "de": "Der Ad-hoc-Preis je Kilowattstunde muss vor dem Laden angegeben sein, am Ladepunkt oder auf einer kostenlosen Webseite, auf die dort hingewiesen wird. Ab 50 kW muss er an Ladestationen, die seit dem 13. April 2024 errichtet wurden, an der Station selbst stehen. Weitere Preisteile müssen dabeistehen, etwa eine Blockiergebühr je Minute.",
+  "ru": "Цена зарядки ad hoc за киловатт-час должна быть указана до начала зарядки — на зарядной точке или на бесплатной веб-странице, на которую там есть ссылка. От 50 кВт на зарядных станциях, установленных с 13 апреля 2024 года, она должна быть указана на самой станции. Рядом должны быть указаны и другие составляющие цены, например поминутная плата за занятое место.",
+  "bg": "Цената ad hoc на киловатчас трябва да е посочена преди зареждането — на зарядната точка или на безплатна уеб страница, към която там има указание. От 50 kW нагоре на зарядни станции, изградени от 13 април 2024 г. насам, тя трябва да е посочена на самата станция. До нея трябва да са посочени и другите части на цената, например такса за блокиране на минута.",
+  "uk": "Ціну ad hoc за кіловат-годину має бути вказано до початку заряджання — на зарядній точці або на безкоштовній вебсторінці, на яку там є посилання. Від 50 кВт на зарядних станціях, установлених з 13 квітня 2024 року, її має бути вказано на самій станції. Поруч має бути вказано й інші складники ціни, наприклад похвилинну плату за зайняте місце.",
+  "ro": "Prețul ad-hoc pe kilowatt-oră trebuie indicat înainte de încărcare, la punctul de încărcare sau pe o pagină web gratuită la care se face trimitere acolo. De la 50 kW, la stațiile de încărcare instalate începând cu 13 aprilie 2024, el trebuie afișat chiar la stație. Alături trebuie indicate și celelalte componente ale prețului, de exemplu o taxă de blocare pe minut.",
+  "tr": "Kilovatsaat başına ad hoc fiyat, şarjdan önce şarj noktasında veya orada belirtilen ücretsiz bir web sayfasında gösterilmelidir. 50 kW ve üzerinde, 13 Nisan 2024'ten itibaren kurulan şarj istasyonlarında fiyat istasyonun kendisinde yazmalıdır. Fiyatın diğer bölümleri de, örneğin dakika başına işgal ücreti, yanında belirtilmelidir."
  },
  {
   "de": "Mit der Ladekarte eines Anbieters lädt man über Roaming auch an fremden Säulen — dann gilt der Tarif der Karte, nicht der Aushang. Ad-hoc mit Karte ist oft teurer, aber immer möglich.",
@@ -368,12 +576,28 @@
   "tr": "Bir sağlayıcının şarj kartıyla dolaşım (roaming) üzerinden başkalarının istasyonlarında da şarj edilir — o zaman istasyondaki fiyat değil, kartın tarifesi geçerlidir. Kartla ad hoc şarj çoğu zaman daha pahalıdır, ama her zaman mümkündür."
  },
  {
+  "de": "Mit der Ladekarte eines Anbieters lädt man über Roaming auch an fremden Säulen — dann gilt der Tarif der Karte, nicht der Ad-hoc-Preis der Säule. Der Anbieter der Karte muss den Preis samt Roamingkosten vor dem Laden nennen.",
+  "ru": "С зарядной картой одного оператора через роуминг можно заряжаться и на чужих колонках — тогда действует тариф карты, а не цена ad hoc на колонке. Тот, кто выдал карту, должен назвать цену вместе с расходами на роуминг до начала зарядки.",
+  "bg": "С картата за зареждане на един доставчик чрез роуминг се зарежда и на чужди колонки — тогава важи тарифата на картата, а не цената ad hoc на колонката. Доставчикът на картата трябва да посочи цената заедно с разходите за роуминг преди зареждането.",
+  "uk": "Із зарядною карткою одного постачальника через роумінг можна заряджатися й на чужих колонках — тоді діє тариф картки, а не ціна ad hoc на колонці. Постачальник картки має назвати ціну разом із витратами на роумінг до початку заряджання.",
+  "ro": "Cu cardul de încărcare al unui furnizor se poate încărca prin roaming și la stațiile altora — atunci se aplică tariful cardului, nu prețul ad-hoc al stației. Furnizorul cardului trebuie să comunice prețul, inclusiv costurile de roaming, înainte de încărcare.",
+  "tr": "Bir sağlayıcının şarj kartıyla dolaşım (roaming) üzerinden başkalarının istasyonlarında da şarj edilir — o zaman istasyonun ad hoc fiyatı değil, kartın tarifesi geçerlidir. Kartın sağlayıcısı, dolaşım masrafları dahil fiyatı şarjdan önce bildirmelidir."
+ },
+ {
   "de": "Ladeplätze sind mit Zeichen 314 und dem Sinnbild Elektrofahrzeug ausgewiesen: Dort darf nur ein ladendes E-Auto stehen. Nach dem Laden wegfahren, Kabel aufräumen, fremde Ladevorgänge nicht abbrechen.",
   "ru": "Места для зарядки обозначены знаком 314 и символом электромобиля: там может стоять только заряжающийся электромобиль. После зарядки уехать, убрать кабель, не прерывать чужую зарядку.",
   "bg": "Местата за зареждане са обозначени със знак 314 и символа за електромобил: там може да стои само зареждащ се електромобил. След зареждане потеглете, приберете кабела, не прекъсвайте чуждо зареждане.",
   "uk": "Місця для заряджання позначені знаком 314 і символом електромобіля: там може стояти лише електромобіль, що заряджається. Після заряджання від'їхати, прибрати кабель, не переривати чуже заряджання.",
   "ro": "Locurile de încărcare sunt marcate cu indicatorul 314 și simbolul vehicul electric: acolo poate sta numai o mașină electrică aflată la încărcare. După încărcare plecați, strângeți cablul, nu întrerupeți încărcarea altora.",
   "tr": "Şarj yerleri 314 işareti ve elektrikli araç simgesiyle belirtilir: orada yalnızca şarj olan bir elektrikli araç durabilir. Şarjdan sonra ayrılın, kabloyu toplayın, başkalarının şarjını kesmeyin."
+ },
+ {
+  "de": "Ladeplätze sind meist mit Zeichen 314 und einem Zusatzzeichen ausgewiesen. Das Zusatzzeichen sagt, wer dort stehen darf: je nach Schild alle Elektrofahrzeuge, nur ladende oder nur für eine bestimmte Zeit. Als Elektrofahrzeug zählt dabei nur eines mit E-Kennzeichen, E-Plakette oder gleichgestellter ausländischer Kennzeichnung. Nach dem Laden wegfahren, Kabel aufräumen, fremde Ladevorgänge nicht abbrechen.",
+  "ru": "Места для зарядки чаще всего обозначены знаком 314 и дополнительной табличкой. Дополнительная табличка указывает, кому можно там стоять: в зависимости от неё — всем электромобилям, только заряжающимся или только в течение определённого времени. Электромобилем при этом считается только автомобиль с номерным знаком E (E-Kennzeichen), наклейкой E (E-Plakette) или приравненным к ним иностранным обозначением. После зарядки уехать, убрать кабель, не прерывать чужую зарядку.",
+  "bg": "Местата за зареждане най-често са обозначени със знак 314 и допълнителна табела. Допълнителната табела посочва кой може да стои там: според табелата всички електромобили, само зареждащите се или само за определено време. За електромобил при това се смята само автомобил с номер E (E-Kennzeichen), стикер E (E-Plakette) или приравнено чуждестранно обозначение. След зареждане потеглете, приберете кабела, не прекъсвайте чуждо зареждане.",
+  "uk": "Місця для заряджання здебільшого позначені знаком 314 і додатковою табличкою. Додаткова табличка вказує, кому можна там стояти: залежно від неї — усім електромобілям, лише тим, що заряджаються, або лише протягом певного часу. Електромобілем при цьому вважається лише автомобіль із номерним знаком E (E-Kennzeichen), наліпкою E (E-Plakette) або прирівняним до них іноземним позначенням. Після заряджання від'їхати, прибрати кабель, не переривати чуже заряджання.",
+  "ro": "Locurile de încărcare sunt marcate de cele mai multe ori cu indicatorul 314 și un panou adițional. Panoul adițional arată cine poate sta acolo: în funcție de panou, toate vehiculele electrice, numai cele aflate la încărcare sau numai pentru un anumit timp. Drept vehicul electric contează aici numai unul cu număr E (E-Kennzeichen), autocolant E (E-Plakette) sau un marcaj străin echivalent. După încărcare plecați, strângeți cablul, nu întrerupeți încărcarea altora.",
+  "tr": "Şarj yerleri çoğunlukla 314 işareti ve bir ek levhayla belirtilir. Orada kimin durabileceğini ek levha söyler: levhaya göre tüm elektrikli araçlar, yalnızca şarj olanlar veya yalnızca belirli bir süre için. Burada yalnızca E plakası (E-Kennzeichen), E etiketi (E-Plakette) veya eşdeğer bir yabancı işareti olan araç elektrikli araç sayılır. Şarjdan sonra ayrılın, kabloyu toplayın, başkalarının şarjını kesmeyin."
  },
  {
   "de": "Bei Panne oder Unfall gilt dasselbe wie sonst: 112, Warnweste, Warndreieck. Der Rettungsdienst sollte wissen, dass es ein Elektroauto ist; orangefarbene Hochvoltleitungen nicht berühren. Mit leerer Batterie auf der Autobahn liegen zu bleiben gilt als vermeidbar.",
@@ -384,12 +608,28 @@
   "tr": "Arıza veya kazada her zamanki kurallar geçerlidir: 112, reflektörlü yelek, reflektör üçgen. Kurtarma ekibi bunun elektrikli araç olduğunu bilmelidir; turuncu yüksek gerilim kablolarına dokunmayın. Otoyolda bitmiş bataryayla kalmak önlenebilir sayılır."
  },
  {
+  "de": "Bei Panne oder Unfall gilt dasselbe wie sonst: 112, Warnweste, Warndreieck. Der Rettungsdienst sollte wissen, dass es ein Elektroauto ist; orangefarbene Hochvoltleitungen nicht berühren.",
+  "ru": "При поломке или аварии действует то же, что и всегда: 112, светоотражающий жилет, знак аварийной остановки. Спасателям следует знать, что это электромобиль; оранжевых высоковольтных проводов не касаться.",
+  "bg": "При повреда или катастрофа важи същото като винаги: 112, светлоотразителна жилетка, предупредителен триъгълник. Спасителите трябва да знаят, че е електромобил; не докосвайте оранжевите кабели за високо напрежение.",
+  "uk": "У разі поломки чи аварії діє те саме, що й завжди: 112, світловідбивний жилет, знак аварійної зупинки. Рятувальники мають знати, що це електромобіль; помаранчевих високовольтних кабелів не торкатися.",
+  "ro": "La pană sau accident se aplică aceleași reguli ca de obicei: 112, vestă reflectorizantă, triunghi reflectorizant. Salvatorii trebuie să știe că este o mașină electrică; nu atingeți cablurile portocalii de înaltă tensiune.",
+  "tr": "Arıza veya kazada her zamanki kurallar geçerlidir: 112, reflektörlü yelek, reflektör üçgen. Kurtarma ekibi bunun elektrikli araç olduğunu bilmelidir; turuncu yüksek gerilim kablolarına dokunmayın."
+ },
+ {
   "de": "Viele deutsche Städte haben eine Umweltzone: hineinfahren darf nur, wer eine gültige Feinstaubplakette sichtbar an der Windschutzscheibe hat — ausländische Fahrzeuge eingeschlossen.",
   "ru": "Во многих немецких городах есть экологическая зона (Umweltzone): въезжать можно только с действующей наклейкой Feinstaubplakette, закреплённой на видном месте лобового стекла, — это относится и к иностранным автомобилям.",
   "bg": "Много германски градове имат екологична зона (Umweltzone): в нея може да влиза само кола с валиден стикер Feinstaubplakette, поставен на видно място на предното стъкло — включително чуждестранните автомобили.",
   "uk": "Багато німецьких міст мають екологічну зону (Umweltzone): в'їжджати можна лише з чинною наліпкою Feinstaubplakette, закріпленою на видному місці лобового скла, — це стосується й іноземних автомобілів.",
   "ro": "Multe orașe germane au o zonă cu emisii reduse (Umweltzone): are voie să intre numai cine are un autocolant Feinstaubplakette valabil, vizibil pe parbriz — inclusiv vehiculele străine.",
   "tr": "Birçok Alman şehrinde düşük emisyon bölgesi (Umweltzone) vardır: yalnızca ön camında geçerli bir Feinstaubplakette etiketi görünür şekilde bulunan araçlar girebilir — yabancı araçlar dahil."
+ },
+ {
+  "de": "Viele deutsche Städte haben eine Umweltzone: hineinfahren darf in der Regel nur, wer eine gültige Feinstaubplakette sichtbar an der Windschutzscheibe hat — ausländische Fahrzeuge eingeschlossen. Ausgenommen sind unter anderem Motorräder, Oldtimer mit entsprechendem Kennzeichen und Fahrzeuge mit E-Kennzeichen oder E-Plakette.",
+  "ru": "Во многих немецких городах есть экологическая зона (Umweltzone): въезжать, как правило, можно только с действующей наклейкой Feinstaubplakette, закреплённой на видном месте лобового стекла, — это относится и к иностранным автомобилям. Исключения составляют, в частности, мотоциклы, ретроавтомобили с соответствующим номерным знаком и автомобили с номерным знаком E (E-Kennzeichen) или наклейкой E (E-Plakette).",
+  "bg": "Много германски градове имат екологична зона (Umweltzone): в нея по правило може да влиза само автомобил с валиден стикер Feinstaubplakette, поставен на видно място на предното стъкло — включително чуждестранните автомобили. Изключения са, наред с други, мотоциклетите, ретро автомобилите със съответен регистрационен номер и автомобилите с номер E (E-Kennzeichen) или стикер E (E-Plakette).",
+  "uk": "Багато німецьких міст мають екологічну зону (Umweltzone): в'їжджати зазвичай можна лише з чинною наліпкою Feinstaubplakette, закріпленою на видному місці лобового скла, — це стосується й іноземних автомобілів. Винятки становлять, зокрема, мотоцикли, ретроавтомобілі з відповідним номерним знаком і автомобілі з номерним знаком E (E-Kennzeichen) або наліпкою E (E-Plakette).",
+  "ro": "Multe orașe germane au o zonă cu emisii reduse (Umweltzone): de regulă are voie să intre numai cine are un autocolant Feinstaubplakette valabil, vizibil pe parbriz — inclusiv vehiculele străine. Sunt exceptate, printre altele, motocicletele, vehiculele de epocă cu numărul de înmatriculare corespunzător și vehiculele cu număr E (E-Kennzeichen) sau autocolant E (E-Plakette).",
+  "tr": "Birçok Alman şehrinde düşük emisyon bölgesi (Umweltzone) vardır: kural olarak yalnızca ön camında geçerli bir Feinstaubplakette etiketi görünür şekilde bulunan araçlar girebilir — yabancı araçlar dahil. Diğerlerinin yanı sıra motosikletler, buna uygun plakası olan klasik araçlar ve E plakası (E-Kennzeichen) veya E etiketi (E-Plakette) bulunan araçlar muaftır."
  },
  {
   "de": "Praktisch alle ausgeschilderten Umweltzonen verlangen heute die grüne Plakette (Schadstoffgruppe 4). Das Zusatzzeichen unter dem Schild sagt verbindlich, welche Plakette gilt.",
@@ -416,12 +656,28 @@
   "tr": "Etiket; araç tescil daireleri, teknik muayene merkezleri ve denetim kuruluşları (TÜV, DEKRA, GTÜ, KÜS) ile yetkili servislerden alınır. Yanınızda getirin: araç ruhsatı I. bölüm (Zulassungsbescheinigung Teil I) veya yabancı araç ruhsatı. Etiket süresiz geçerlidir ve araca bağlıdır."
  },
  {
+  "de": "Die Plakette gibt es bei Kfz-Zulassungsstellen, technischen Prüfstellen und Überwachungsorganisationen (TÜV, DEKRA, GTÜ, KÜS) und anerkannten Werkstätten. Mitbringen: die Zulassungsbescheinigung Teil I bzw. den ausländischen Fahrzeugschein. Sie ist nicht befristet, gilt aber nur für das Kennzeichen, das darauf eingetragen ist.",
+  "ru": "Наклейку выдают органы регистрации автомобилей, технические испытательные центры и контрольные организации (TÜV, DEKRA, GTÜ, KÜS), а также признанные мастерские. Взять с собой: свидетельство о регистрации часть I (Zulassungsbescheinigung Teil I) или иностранный документ на автомобиль. Срок действия наклейки не ограничен, но она действительна только для того номерного знака, который на ней указан.",
+  "bg": "Стикерът се издава от службите за регистрация на автомобили, техническите изпитвателни центрове и контролните организации (TÜV, DEKRA, GTÜ, KÜS) и от признати сервизи. Носете: свидетелството за регистрация част I (Zulassungsbescheinigung Teil I) или чуждестранния талон на автомобила. Стикерът е безсрочен, но важи само за регистрационния номер, който е вписан на него.",
+  "uk": "Наліпку видають органи реєстрації автомобілів, технічні випробувальні центри та контрольні організації (TÜV, DEKRA, GTÜ, KÜS), а також визнані майстерні. Взяти із собою: свідоцтво про реєстрацію частина I (Zulassungsbescheinigung Teil I) або іноземний документ на автомобіль. Строк дії наліпки не обмежений, але вона дійсна лише для того номерного знака, який на ній зазначено.",
+  "ro": "Autocolantul se obține de la birourile de înmatriculare, centrele tehnice de verificare și organizațiile de control (TÜV, DEKRA, GTÜ, KÜS) și de la atelierele autorizate. De adus: certificatul de înmatriculare partea I (Zulassungsbescheinigung Teil I), respectiv actul străin al vehiculului. Autocolantul nu expiră, dar este valabil numai pentru numărul de înmatriculare înscris pe el.",
+  "tr": "Etiket; araç tescil daireleri, teknik muayene merkezleri ve denetim kuruluşları (TÜV, DEKRA, GTÜ, KÜS) ile yetkili servislerden alınır. Yanınızda getirin: araç ruhsatı I. bölüm (Zulassungsbescheinigung Teil I) veya yabancı araç ruhsatı. Etiketin süresi dolmaz, ancak yalnızca üzerinde yazılı plaka için geçerlidir."
+ },
+ {
   "de": "Die Gebühr liegt an der Ausgabestelle üblicherweise im niedrigen einstelligen Euro-Bereich; Online-Händler verlangen deutlich mehr.",
   "ru": "В пункте выдачи плата обычно составляет несколько евро (небольшая однозначная сумма); интернет-продавцы берут заметно больше.",
   "bg": "В мястото на издаване таксата обикновено е няколко евро (ниска едноцифрена сума); онлайн търговците искат значително повече.",
   "uk": "У пункті видачі плата зазвичай становить кілька євро (невелика однозначна сума); інтернет-продавці беруть помітно більше.",
   "ro": "La punctul de eliberare taxa este de obicei de câțiva euro (o sumă mică, de o cifră); comercianții online cer mult mai mult.",
   "tr": "Veriliş yerinde ücret genellikle birkaç avrodur (düşük, tek haneli bir tutar); çevrimiçi satıcılar belirgin şekilde daha fazla ister."
+ },
+ {
+  "de": "Die Verordnung nennt keinen einheitlichen Preis. Bei der Zulassungsbehörde Berlin kostet die Plakette zum Beispiel 5 €, mit Online-Bestellung und Versand 6 €.",
+  "ru": "Постановление не устанавливает единой цены. Например, в органе регистрации автомобилей Берлина наклейка стоит 5 €, при заказе онлайн с доставкой — 6 €.",
+  "bg": "Наредбата не определя единна цена. Например в службата за регистрация в Берлин стикерът струва 5 €, а с онлайн поръчка и изпращане — 6 €.",
+  "uk": "Постанова не встановлює єдиної ціни. Наприклад, в органі реєстрації автомобілів Берліна наліпка коштує 5 €, у разі замовлення онлайн із доставкою — 6 €.",
+  "ro": "Regulamentul nu stabilește un preț unic. La biroul de înmatriculare din Berlin, de exemplu, autocolantul costă 5 €, iar cu comandă online și expediere 6 €.",
+  "tr": "Yönetmelik tek bir fiyat belirlemez. Örneğin Berlin araç tescil dairesinde etiket 5 €, çevrimiçi sipariş ve gönderimle 6 € tutar."
  },
  {
   "de": "der genaue Gebührenrahmen je Ausgabestelle",
@@ -432,6 +688,14 @@
   "tr": "her veriliş yeri için kesin ücret aralığı"
  },
  {
+  "de": "die Gebühr anderer Ausgabestellen",
+  "ru": "плата в других пунктах выдачи",
+  "bg": "таксата в други места на издаване",
+  "uk": "плата в інших пунктах видачі",
+  "ro": "taxa la alte puncte de eliberare",
+  "tr": "diğer veriliş yerlerindeki ücret"
+ },
+ {
   "de": "Ohne gültige Plakette in die Umweltzone zu fahren kostet ein Bußgeld in der Größenordnung von 100 €.",
   "ru": "Въезд в экологическую зону без действующей наклейки карается штрафом порядка 100 €.",
   "bg": "Влизането в екологичната зона без валиден стикер се наказва с глоба от порядъка на 100 €.",
@@ -440,12 +704,28 @@
   "tr": "Geçerli etiket olmadan düşük emisyon bölgesine girmenin cezası yaklaşık 100 € düzeyindedir."
  },
  {
+  "de": "Ohne gültige Plakette in der Umweltzone zu fahren oder zu parken kostet in der Regel 100 €, wenn das Fahrzeug nicht ausgenommen ist.",
+  "ru": "Движение или стоянка в экологической зоне без действующей наклейки, как правило, стоит 100 €, если автомобиль не относится к исключениям.",
+  "bg": "Движението или паркирането в екологичната зона без валиден стикер по правило струва 100 €, ако автомобилът не е сред изключенията.",
+  "uk": "Рух або паркування в екологічній зоні без чинної наліпки зазвичай коштує 100 €, якщо автомобіль не належить до винятків.",
+  "ro": "Circulația sau parcarea în zona cu emisii reduse fără autocolant valabil costă de regulă 100 €, dacă vehiculul nu este exceptat.",
+  "tr": "Araç muaf değilse, düşük emisyon bölgesinde geçerli etiket olmadan araç kullanmak veya park etmek kural olarak 100 € tutar."
+ },
+ {
   "de": "Eine französische Crit'Air-Vignette oder eine andere ausländische Umweltplakette gilt in Deutschland nicht — es zählt allein die deutsche Feinstaubplakette.",
   "ru": "Французская виньетка Crit'Air или другая иностранная экологическая наклейка в Германии не действует — засчитывается только немецкая Feinstaubplakette.",
   "bg": "Френската винетка Crit'Air или друг чуждестранен екологичен стикер не важи в Германия — признава се само германският Feinstaubplakette.",
   "uk": "Французька віньєтка Crit'Air чи інша іноземна екологічна наліпка в Німеччині не діє — зараховується лише німецька Feinstaubplakette.",
   "ro": "O vignetă franceză Crit'Air sau alt autocolant ecologic străin nu este valabil în Germania — contează numai Feinstaubplakette germană.",
   "tr": "Fransız Crit'Air etiketi veya başka bir yabancı çevre etiketi Almanya'da geçerli değildir — yalnızca Alman Feinstaubplakette geçerlidir."
+ },
+ {
+  "de": "Eine französische Crit'Air-Vignette oder eine andere ausländische Umweltplakette ersetzt die deutsche Feinstaubplakette in der Regel nicht. Anerkannt sind nur Kennzeichen und Plaketten, die andere Staaten eigens für Elektrofahrzeuge ausgeben.",
+  "ru": "Французская виньетка Crit'Air или другая иностранная экологическая наклейка, как правило, не заменяет немецкую Feinstaubplakette. Признаются только номерные знаки и наклейки, которые другие государства выдают специально для электромобилей.",
+  "bg": "Френската винетка Crit'Air или друг чуждестранен екологичен стикер по правило не замества германския Feinstaubplakette. Признават се само регистрационни номера и стикери, които други държави издават специално за електромобили.",
+  "uk": "Французька віньєтка Crit'Air чи інша іноземна екологічна наліпка зазвичай не замінює німецьку Feinstaubplakette. Визнаються лише номерні знаки та наліпки, які інші держави видають спеціально для електромобілів.",
+  "ro": "O vignetă franceză Crit'Air sau alt autocolant ecologic străin nu înlocuiește de regulă autocolantul german Feinstaubplakette. Sunt recunoscute numai numerele de înmatriculare și autocolantele pe care alte state le eliberează special pentru vehicule electrice.",
+  "tr": "Fransız Crit'Air etiketi veya başka bir yabancı çevre etiketi kural olarak Alman Feinstaubplakette etiketinin yerini tutmaz. Yalnızca diğer devletlerin özel olarak elektrikli araçlar için verdiği plakalar ve etiketler tanınır."
  },
  {
   "de": "Die Zone beginnt am Zeichen 270.1 und endet am Zeichen 270.2; das Zusatzzeichen darunter zeigt die zugelassenen Plaketten.",
@@ -480,6 +760,14 @@
   "tr": "Otoyollarda, bir levha başka bir şey belirtmedikçe genel hız sınırı yoktur; tavsiye edilen hız 130 km/h'dir. Daha hızlı giden, bir kazada kısmen sorumlu tutulabilir."
  },
  {
+  "de": "Für Pkw und Krafträder ohne Anhänger gibt es auf Autobahnen kein allgemeines Tempolimit, wo kein Schild etwas anderes anordnet; empfohlen ist die Richtgeschwindigkeit 130 km/h.",
+  "ru": "Для легковых автомобилей и мотоциклов без прицепа на автомагистралях нет общего ограничения скорости там, где знак не предписывает иного; рекомендуемая скорость — 130 км/ч.",
+  "bg": "За леки автомобили и мотоциклети без ремарке по магистралите няма общо ограничение на скоростта, освен ако знак не нарежда друго; препоръчителната скорост е 130 km/h.",
+  "uk": "Для легкових автомобілів і мотоциклів без причепа на автомагістралях немає загального обмеження швидкості там, де знак не приписує іншого; рекомендована швидкість — 130 км/год.",
+  "ro": "Pentru autoturisme și motociclete fără remorcă nu există pe autostrăzi o limită generală de viteză acolo unde niciun indicator nu dispune altceva; viteza recomandată este de 130 km/h.",
+  "tr": "Römorksuz otomobiller ve motosikletler için otoyollarda, bir levha başka bir şey belirtmedikçe genel hız sınırı yoktur; tavsiye edilen hız 130 km/h'dir."
+ },
+ {
   "de": "Innerorts 50 km/h, wenn nichts anderes angeordnet ist — viele Wohnstraßen sind Tempo-30-Zonen.",
   "ru": "В населённых пунктах 50 км/ч, если не предписано иное, — многие жилые улицы находятся в зонах 30 км/ч.",
   "bg": "В населени места 50 km/h, ако не е наредено друго — много жилищни улици са зони с 30 km/h.",
@@ -496,12 +784,28 @@
   "tr": "Yerleşim yerleri dışında otomobiller ve motosikletler için 100 km/h."
  },
  {
+  "de": "Außerorts 100 km/h für Pkw, Krafträder und andere Kraftfahrzeuge bis 3,5 t ohne Anhänger. Das gilt nicht auf Autobahnen, auf Straßen mit baulich getrennten Fahrbahnen und auf Straßen mit mindestens zwei markierten Fahrstreifen je Richtung. Dort gilt die Richtgeschwindigkeit 130 km/h, wenn kein Schild etwas anderes anordnet.",
+  "ru": "Вне населённых пунктов 100 км/ч для легковых автомобилей, мотоциклов и других автомобилей до 3,5 т без прицепа. Это не относится к автомагистралям, дорогам с конструктивно разделёнными проезжими частями и дорогам не менее чем с двумя размеченными полосами в каждом направлении. Там действует рекомендуемая скорость 130 км/ч, если знак не предписывает иного.",
+  "bg": "Извън населени места 100 km/h за леки автомобили, мотоциклети и други моторни превозни средства до 3,5 t без ремарке. Това не важи по магистрали, по пътища с физически разделени платна и по пътища с поне две маркирани ленти в посока. Там важи препоръчителната скорост 130 km/h, ако знак не нарежда друго.",
+  "uk": "Поза населеними пунктами 100 км/год для легкових автомобілів, мотоциклів та інших автомобілів до 3,5 т без причепа. Це не стосується автомагістралей, доріг із конструктивно розділеними проїзними частинами та доріг із щонайменше двома розміченими смугами в кожному напрямку. Там діє рекомендована швидкість 130 км/год, якщо знак не приписує іншого.",
+  "ro": "În afara localităților 100 km/h pentru autoturisme, motociclete și alte autovehicule de până la 3,5 t fără remorcă. Limita nu se aplică pe autostrăzi, pe drumurile cu sensuri de circulație separate fizic și pe drumurile cu cel puțin două benzi marcate pe sens. Acolo se aplică viteza recomandată de 130 km/h, dacă niciun indicator nu dispune altceva.",
+  "tr": "Yerleşim yerleri dışında otomobiller, motosikletler ve 3,5 t'ye kadar diğer motorlu araçlar için römorksuz 100 km/h. Bu sınır otoyollarda, gidiş ve geliş yolu fiziksel olarak ayrılmış yollarda ve yön başına en az iki çizgili şeridi olan yollarda geçerli değildir. Bir levha başka bir şey belirtmedikçe orada tavsiye edilen hız olan 130 km/h geçerlidir."
+ },
+ {
   "de": "Pkw mit Anhänger und Fahrzeuge über 3,5 t: 80 km/h, auch auf der Autobahn (Lkw über 7,5 t außerorts 60 km/h, auf der Autobahn 80 km/h).",
   "ru": "Легковые автомобили с прицепом и транспортные средства свыше 3,5 т: 80 км/ч, в том числе на автомагистрали (грузовики свыше 7,5 т вне населённых пунктов 60 км/ч, на автомагистрали 80 км/ч).",
   "bg": "Леки автомобили с ремарке и превозни средства над 3,5 t: 80 km/h, също и на магистрала (камиони над 7,5 t извън населени места 60 km/h, на магистрала 80 km/h).",
   "uk": "Легкові автомобілі з причепом і транспортні засоби понад 3,5 т: 80 км/год, також на автомагістралі (вантажівки понад 7,5 т поза населеними пунктами 60 км/год, на автомагістралі 80 км/год).",
   "ro": "Autoturisme cu remorcă și vehicule de peste 3,5 t: 80 km/h, și pe autostradă (camioane de peste 7,5 t: 60 km/h în afara localităților, 80 km/h pe autostradă).",
   "tr": "Römorklu otomobiller ve 3,5 t üzeri araçlar: otoyolda da 80 km/h (7,5 t üzeri kamyonlar yerleşim yerleri dışında 60 km/h, otoyolda 80 km/h)."
+ },
+ {
+  "de": "Pkw, Wohnmobile und Lkw bis 3,5 t mit Anhänger: 80 km/h außerorts und auf der Autobahn, dort mit Tempo-100-Zulassung 100 km/h. Lkw über 3,5 t: auf der Autobahn 80 km/h, außerorts 80 km/h, mit Anhänger oder über 7,5 t außerorts 60 km/h. Wohnmobile über 3,5 t bis 7,5 t ohne Anhänger: außerorts 80 km/h, auf der Autobahn 100 km/h.",
+  "ru": "Легковые автомобили, автодома и грузовики до 3,5 т с прицепом: 80 км/ч вне населённых пунктов и на автомагистрали, на автомагистрали с допуском на 100 км/ч — 100 км/ч. Грузовики свыше 3,5 т: на автомагистрали 80 км/ч, вне населённых пунктов 80 км/ч, а с прицепом или свыше 7,5 т вне населённых пунктов 60 км/ч. Автодома свыше 3,5 т и до 7,5 т без прицепа: вне населённых пунктов 80 км/ч, на автомагистрали 100 км/ч.",
+  "bg": "Леки автомобили, кемпери и камиони до 3,5 t с ремарке: 80 km/h извън населени места и на магистрала, на магистрала с разрешение за 100 km/h — 100 km/h. Камиони над 3,5 t: на магистрала 80 km/h, извън населени места 80 km/h, а с ремарке или над 7,5 t извън населени места 60 km/h. Кемпери над 3,5 t и до 7,5 t без ремарке: извън населени места 80 km/h, на магистрала 100 km/h.",
+  "uk": "Легкові автомобілі, автодоми та вантажівки до 3,5 т із причепом: 80 км/год поза населеними пунктами та на автомагістралі, на автомагістралі з допуском на 100 км/год — 100 км/год. Вантажівки понад 3,5 т: на автомагістралі 80 км/год, поза населеними пунктами 80 км/год, а з причепом або понад 7,5 т поза населеними пунктами 60 км/год. Автодоми понад 3,5 т і до 7,5 т без причепа: поза населеними пунктами 80 км/год, на автомагістралі 100 км/год.",
+  "ro": "Autoturisme, autorulote și camioane de până la 3,5 t cu remorcă: 80 km/h în afara localităților și pe autostradă, pe autostradă cu autorizare de 100 km/h — 100 km/h. Camioane de peste 3,5 t: 80 km/h pe autostradă, 80 km/h în afara localităților, iar cu remorcă sau de peste 7,5 t 60 km/h în afara localităților. Autorulote de peste 3,5 t și până la 7,5 t fără remorcă: 80 km/h în afara localităților, 100 km/h pe autostradă.",
+  "tr": "Römorklu otomobiller, motokaravanlar ve 3,5 t'ye kadar kamyonlar: yerleşim yerleri dışında ve otoyolda 80 km/h, otoyolda 100 km/h izniyle 100 km/h. 3,5 t üzeri kamyonlar: otoyolda 80 km/h, yerleşim yerleri dışında 80 km/h, römorkla veya 7,5 t üzerinde ise yerleşim yerleri dışında 60 km/h. 3,5 t üzeri ve 7,5 t'ye kadar römorksuz motokaravanlar: yerleşim yerleri dışında 80 km/h, otoyolda 100 km/h."
  },
  {
   "de": "ob die deutsche Tempo-100-Zulassung für Gespanne auf ausländisch zugelassene Gespanne anwendbar ist",
@@ -520,12 +824,28 @@
   "tr": "Radar uyarıcıları — cihaz veya uygulama — sürüş sırasında çalışır durumda bulundurulamaz ve kullanılamaz. Sabit ve mobil denetimler sıktır."
  },
  {
+  "de": "Radarwarngeräte dürfen während der Fahrt weder benutzt noch betriebsbereit mitgeführt werden; bei Handy und Navi darf die Blitzerwarnung nicht benutzt werden. Ein Radarwarngerät kostet in der Regel 75 € und einen Punkt. Feste und mobile Kontrollen sind häufig.",
+  "ru": "Радар-детекторы во время поездки нельзя ни использовать, ни держать готовыми к работе; в телефоне и навигаторе нельзя использовать предупреждение о радарах. Радар-детектор, как правило, стоит 75 € штрафа и один балл. Стационарный и мобильный контроль встречается часто.",
+  "bg": "Забранено е по време на движение радар детектори да се използват или да се возят готови за работа; на телефона и навигацията е забранено да се използва предупреждението за радари. Радар детекторът по правило струва 75 € глоба и една точка. Стационарните и мобилните проверки са чести.",
+  "uk": "Радар-детектори під час поїздки не можна ні використовувати, ні тримати готовими до роботи; у телефоні та навігаторі не можна використовувати попередження про радари. Радар-детектор зазвичай коштує 75 € штрафу й один бал. Стаціонарний і мобільний контроль трапляється часто.",
+  "ro": "În timpul mersului este interzis ca detectoarele de radar să fie folosite sau ținute în stare de funcționare; pe telefon și pe navigație este interzisă folosirea avertizării de radar. Un detector de radar costă de regulă 75 € amendă și un punct. Controalele fixe și mobile sunt frecvente.",
+  "tr": "Sürüş sırasında radar dedektörü kullanmak da çalışır durumda bulundurmak da yasaktır; telefonda ve navigasyonda radar uyarısını kullanmak yasaktır. Radar dedektörü kural olarak 75 € para cezası ve bir ceza puanı getirir. Sabit ve mobil denetimler sıktır."
+ },
+ {
   "de": "Bußgelder werden innerhalb der EU grenzüberschreitend vollstreckt — ein Bescheid erreicht Sie auch zu Hause.",
   "ru": "Штрафы внутри ЕС взыскиваются и через границу — постановление дойдёт до вас и дома.",
   "bg": "Глобите се събират и през граница в рамките на ЕС — постановлението ще стигне до вас и у дома.",
   "uk": "Штрафи в межах ЄС стягуються і через кордон — постанова дійде до вас і вдома.",
   "ro": "Amenzile se execută transfrontalier în UE — o decizie vă ajunge și acasă.",
   "tr": "Para cezaları AB içinde sınır ötesi tahsil edilir — ceza kararı size evinizde de ulaşır."
+ },
+ {
+  "de": "Bußgelder können innerhalb der EU grenzüberschreitend vollstreckt werden, in der Regel ab 70 € einschließlich der Verfahrenskosten.",
+  "ru": "Штрафы внутри ЕС могут взыскиваться и через границу, как правило, начиная с 70 € вместе с издержками производства.",
+  "bg": "Глобите могат да се събират и през граница в рамките на ЕС, по правило от 70 € нагоре заедно с разноските по производството.",
+  "uk": "Штрафи в межах ЄС можуть стягуватися і через кордон, зазвичай від 70 € разом із витратами провадження.",
+  "ro": "Amenzile pot fi executate transfrontalier în UE, de regulă de la 70 €, inclusiv cheltuielile de procedură.",
+  "tr": "Para cezaları AB içinde sınır ötesi tahsil edilebilir; bu, kural olarak işlem masrafları dahil 70 € ve üzeri için geçerlidir."
  },
  {
   "de": "die Bagatellgrenze, ab der vollstreckt wird (häufig 70 € inkl. Kosten genannt)",
@@ -552,6 +872,14 @@
   "tr": "Kamyonlar otoyollarda ve federal yollarda geçiş ücreti öder; 1 Temmuz 2024'ten beri teknik olarak izin verilen azami kütlesi 3,5 t ve üzeri olanlar, zanaat işletmeleri için bir istisnayla."
  },
  {
+  "de": "Lkw für den Gütertransport zahlen Maut auf Autobahnen und Bundesstraßen, seit dem 1. Juli 2024 schon bei mehr als 3,5 t technisch zulässiger Gesamtmasse. Ausgenommen sind Fahrzeuge unter 7,5 t, mit denen Handwerker Material, Werkzeug und Maschinen für die eigene Arbeit befördern oder handwerklich hergestellte Waren ausliefern, solange die Beförderung nicht gewerblich ist.",
+  "ru": "Грузовики для перевозки грузов платят дорожный сбор на автомагистралях и федеральных дорогах, с 1 июля 2024 года — уже при технически допустимой полной массе более 3,5 т. Исключение — автомобили менее 7,5 т, на которых ремесленники везут материалы, инструменты и машины для собственной работы или доставляют изготовленные ремесленным способом товары, если это не коммерческие грузоперевозки.",
+  "bg": "Камионите за превоз на товари плащат пътна такса по магистралите и федералните пътища, от 1 юли 2024 г. — още при технически допустима обща маса над 3,5 t. Изключение са превозни средства под 7,5 t, с които занаятчии превозват материали, инструменти и машини за собствената си работа или доставят занаятчийски произведени стоки, стига това да не е търговски превоз на товари.",
+  "uk": "Вантажівки для перевезення вантажів сплачують дорожній збір на автомагістралях і федеральних дорогах, з 1 липня 2024 року — вже за технічно допустимої повної маси понад 3,5 т. Виняток — автомобілі менше 7,5 т, якими ремісники везуть матеріали, інструменти та машини для власної роботи або доставляють виготовлені ремісничим способом товари, якщо це не комерційні вантажні перевезення.",
+  "ro": "Camioanele pentru transport de marfă plătesc taxă pe autostrăzi și pe drumurile federale, de la 1 iulie 2024 deja la o masă totală maximă tehnic admisibilă de peste 3,5 t. Sunt exceptate vehiculele sub 7,5 t cu care meșteșugarii transportă materiale, scule și mașini pentru propria lucrare sau livrează mărfuri produse meșteșugărește, atât timp cât nu este vorba de transport comercial de marfă.",
+  "tr": "Yük taşımacılığı için olan kamyonlar otoyollarda ve federal yollarda geçiş ücreti öder; 1 Temmuz 2024'ten beri teknik olarak izin verilen azami kütle 3,5 t'yi aşınca bu zorunluluk başlar. Zanaatkârların kendi işleri için malzeme, alet ve makine taşıdığı veya zanaat ürünü malları teslim ettiği 7,5 t altındaki araçlar, taşıma ticari nakliyecilik olmadığı sürece muaftır."
+ },
+ {
   "de": "die genauen Voraussetzungen der Handwerkerausnahme",
   "ru": "точные условия исключения для ремесленных предприятий",
   "bg": "точните условия на изключението за занаятчии",
@@ -568,12 +896,28 @@
   "tr": "Geçiş ücreti Aralık 2023'ten beri bir CO₂ ek ücreti içerir; emisyonsuz kamyonlar avantajlıdır."
  },
  {
+  "de": "Der Mautsatz enthält seit Dezember 2023 einen CO₂-Aufschlag. Emissionsfreie Lkw zahlen bis zum 30. Juni 2031 keine Maut, die bis 4,25 t sind ohne Frist befreit.",
+  "ru": "С декабря 2023 года ставка сбора включает надбавку за CO₂. Грузовики без выбросов не платят сбор до 30 июня 2031 года, а грузовики без выбросов до 4,25 т освобождены бессрочно.",
+  "bg": "От декември 2023 г. ставката на таксата включва надбавка за CO₂. Камионите без емисии не плащат такса до 30 юни 2031 г., а тези до 4,25 t са освободени безсрочно.",
+  "uk": "З грудня 2023 року ставка збору містить надбавку за CO₂. Вантажівки без викидів не сплачують збір до 30 червня 2031 року, а вантажівки без викидів до 4,25 т звільнені безстроково.",
+  "ro": "Din decembrie 2023 tariful taxei include un supliment pentru CO₂. Camioanele fără emisii nu plătesc taxă până la 30 iunie 2031, iar cele de până la 4,25 t sunt scutite fără termen.",
+  "tr": "Geçiş ücreti Aralık 2023'ten beri bir CO₂ ek ücreti içerir. Emisyonsuz kamyonlar 30 Haziran 2031'e kadar geçiş ücreti ödemez; 4,25 t'ye kadar olanlar süresiz muaftır."
+ },
+ {
   "de": "Abgerechnet wird über Toll Collect — On-Board-Unit, App oder Streckenbuchung. Wer ohne Anmeldung fährt, riskiert ein Bußgeld und Nachzahlung.",
   "ru": "Расчёт ведётся через Toll Collect — бортовое устройство, приложение или бронирование маршрута. Кто едет без регистрации, рискует штрафом и доплатой.",
   "bg": "Отчитането става чрез Toll Collect — бордово устройство, приложение или резервиране на маршрут. Който пътува без регистрация, рискува глоба и доплащане.",
   "uk": "Розрахунок ведеться через Toll Collect — бортовий пристрій, застосунок або бронювання маршруту. Хто їде без реєстрації, ризикує штрафом і доплатою.",
   "ro": "Decontarea se face prin Toll Collect — unitate de bord, aplicație sau rezervarea traseului. Cine circulă fără înregistrare riscă amendă și plată ulterioară.",
   "tr": "Ücret Toll Collect üzerinden hesaplanır — araç içi ünite, uygulama veya güzergâh rezervasyonu. Kayıt olmadan seyreden, para cezası ve sonradan ödeme riskiyle karşılaşır."
+ },
+ {
+  "de": "Abgerechnet wird über Toll Collect — On-Board-Unit, App oder Streckenbuchung — oder über einen zugelassenen europäischen Mautdienst. Wer die Maut nicht zahlt, riskiert ein Bußgeld und die Nacherhebung.",
+  "ru": "Расчёт ведётся через Toll Collect — бортовое устройство, приложение или бронирование маршрута — или через допущенную европейскую службу оплаты дорожного сбора. Кто не платит сбор, рискует штрафом и последующим взысканием сбора.",
+  "bg": "Отчитането става чрез Toll Collect — бордово устройство, приложение или резервиране на маршрут — или чрез одобрена европейска услуга за пътно таксуване. Който не плати таксата, рискува глоба и последващо събиране на таксата.",
+  "uk": "Розрахунок ведеться через Toll Collect — бортовий пристрій, застосунок або бронювання маршруту — або через допущену європейську службу оплати дорожнього збору. Хто не сплачує збір, ризикує штрафом і подальшим стягненням збору.",
+  "ro": "Decontarea se face prin Toll Collect — unitate de bord, aplicație sau rezervarea traseului — sau printr-un serviciu european de taxare rutieră autorizat. Cine nu plătește taxa riscă amendă și încasarea ulterioară a taxei.",
+  "tr": "Ücret Toll Collect üzerinden — araç içi ünite, uygulama veya güzergâh rezervasyonu — ya da onaylı bir Avrupa geçiş ücreti hizmeti üzerinden hesaplanır. Geçiş ücretini ödemeyen, para cezası ve ücretin sonradan tahsil edilmesi riskiyle karşılaşır."
  },
  {
   "de": "Betreiberin der Lkw-Maut",
@@ -640,6 +984,14 @@
   "tr": "Sınırın hemen ötesinde durum farklıdır: Avusturya'da otomobilin de vinyete ihtiyacı vardır."
  },
  {
+  "de": "Direkt hinter der Grenze sieht es anders aus: In Österreich braucht auch ein Pkw auf Autobahnen und Schnellstraßen grundsätzlich eine Vignette.",
+  "ru": "Сразу за границей всё иначе: в Австрии на автомагистралях и скоростных дорогах виньетка в принципе нужна и легковому автомобилю.",
+  "bg": "Веднага зад границата е различно: в Австрия по магистралите и скоростните пътища и лекият автомобил по принцип се нуждае от винетка.",
+  "uk": "Одразу за кордоном усе інакше: в Австрії на автомагістралях і швидкісних дорогах віньєтка в принципі потрібна й легковому автомобілю.",
+  "ro": "Imediat dincolo de graniță lucrurile stau altfel: în Austria, pe autostrăzi și drumuri expres, și un autoturism are nevoie în principiu de vignetă.",
+  "tr": "Sınırın hemen ötesinde durum farklıdır: Avusturya'da otoyollarda ve ekspres yollarda ilke olarak otomobilin de vinyete ihtiyacı vardır."
+ },
+ {
   "de": "Preise und Gültigkeit der österreichischen Vignette (Auskunft: ASFINAG)",
   "ru": "цены и срок действия австрийской виньетки (справка: ASFINAG)",
   "bg": "цени и валидност на австрийската винетка (справка: ASFINAG)",
@@ -688,12 +1040,28 @@
   "tr": "Pazar günleri ve resmî tatillerde 7,5 t üzeri kamyonlar ile römorklu kamyonlar saat 0 ile 22 arasında trafiğe çıkamaz."
  },
  {
+  "de": "Sonntags und an Feiertagen dürfen Lkw über 7,5 t sowie Lkw mit Anhänger von 0 bis 22 Uhr keine Güter geschäftsmäßig oder gegen Entgelt befördern; auch die dazugehörigen Leerfahrten sind verboten.",
+  "ru": "По воскресеньям и праздничным дням грузовикам свыше 7,5 т, а также грузовикам с прицепом с 0 до 22 часов запрещено перевозить грузы в деловых целях или за плату; связанные с этим порожние рейсы тоже запрещены.",
+  "bg": "В неделя и на празници на камиони над 7,5 t, както и на камиони с ремарке от 0 до 22 часа е забранено да превозват товари със стопанска цел или срещу заплащане; забранени са и свързаните с това празни курсове.",
+  "uk": "У неділю та святкові дні вантажівкам понад 7,5 т, а також вантажівкам із причепом з 0 до 22 години заборонено перевозити вантажі з діловою метою або за плату; пов'язані з цим порожні рейси теж заборонені.",
+  "ro": "Duminica și în zilele de sărbătoare camioanele de peste 7,5 t, precum și camioanele cu remorcă nu au voie să transporte între orele 0 și 22 mărfuri în scop profesional sau contra cost; sunt interzise și cursele goale aferente.",
+  "tr": "Pazar günleri ve resmî tatillerde 7,5 t üzeri kamyonlar ile römorklu kamyonlar saat 0 ile 22 arasında iş amacıyla veya ücret karşılığında yük taşıyamaz; buna ait boş seferler de yasaktır."
+ },
+ {
   "de": "Für Pkw, Wohnmobile und Transporter unter 7,5 t gilt das Verbot nicht — der Sonntag ist für sie ein normaler Fahrtag.",
   "ru": "На легковые автомобили, автодома и фургоны до 7,5 т запрет не распространяется — для них воскресенье обычный день для поездок.",
   "bg": "За леки автомобили, кемпери и бусове под 7,5 t забраната не важи — неделята за тях е обикновен ден за пътуване.",
   "uk": "На легкові автомобілі, автодоми та фургони до 7,5 т заборона не поширюється — для них неділя звичайний день для поїздок.",
   "ro": "Pentru autoturisme, autorulote și furgonete sub 7,5 t interdicția nu se aplică — duminica este pentru ele o zi normală de circulație.",
   "tr": "Otomobiller, motokaravanlar ve 7,5 t altındaki kamyonetler için yasak geçerli değildir — pazar onlar için normal bir sürüş günüdür."
+ },
+ {
+  "de": "Für Pkw, Wohnmobile und Lkw bis 7,5 t ohne Anhänger gilt das Verbot nicht. Ein als Lkw zugelassener Transporter mit Anhänger fällt aber darunter, wenn er geschäftsmäßig oder gegen Entgelt Güter befördert.",
+  "ru": "На легковые автомобили, автодома и грузовики до 7,5 т без прицепа запрет не распространяется. Но фургон с прицепом, зарегистрированный как грузовик, под него подпадает, если перевозит грузы в деловых целях или за плату.",
+  "bg": "За леки автомобили, кемпери и камиони до 7,5 t без ремарке забраната не важи. Но бус с ремарке, регистриран като камион, попада под нея, ако превозва товари със стопанска цел или срещу заплащане.",
+  "uk": "На легкові автомобілі, автодоми та вантажівки до 7,5 т без причепа заборона не поширюється. Але фургон із причепом, зареєстрований як вантажівка, під неї підпадає, якщо перевозить вантажі з діловою метою або за плату.",
+  "ro": "Pentru autoturisme, autorulote și camioane de până la 7,5 t fără remorcă interdicția nu se aplică. O furgonetă cu remorcă, înmatriculată ca autocamion, intră însă sub interdicție dacă transportă mărfuri în scop profesional sau contra cost.",
+  "tr": "Otomobiller, motokaravanlar ve 7,5 t'ye kadar römorksuz kamyonlar için yasak geçerli değildir. Ancak kamyon olarak tescilli, römorklu bir kamyonet iş amacıyla veya ücret karşılığında yük taşıyorsa yasağa girer."
  },
  {
   "de": "Als Feiertage zählen bundesweit Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober, 25. und 26. Dezember; nur in einzelnen Ländern Fronleichnam (Baden-Württemberg, Bayern, Hessen, Nordrhein-Westfalen, Rheinland-Pfalz, Saarland), der Reformationstag am 31. Oktober (Brandenburg, Bremen, Hamburg, Mecklenburg-Vorpommern, Niedersachsen, Sachsen, Sachsen-Anhalt, Schleswig-Holstein, Thüringen) und Allerheiligen am 1. November (Baden-Württemberg, Bayern, Nordrhein-Westfalen, Rheinland-Pfalz, Saarland).",
@@ -728,6 +1096,14 @@
   "tr": "Buna tatil dönemi yasağı (Ferienreiseverordnung) eklenir: 1 Temmuz ile 31 Ağustos arasında cumartesi günleri saat 7 ile 20 arasında, yönetmelikte anılan otoyol ve federal yol kesimlerinde."
  },
  {
+  "de": "Dazu kommt für dieselben Lkw und Fahrten das Ferienreiseverbot: vom 1. Juli bis 31. August samstags von 7 bis 20 Uhr auf den in der Verordnung genannten Autobahn- und Bundesstraßenabschnitten.",
+  "ru": "К этому для тех же грузовиков и рейсов добавляется запрет на время каникул (Ferienreiseverordnung): с 1 июля по 31 августа по субботам с 7 до 20 часов на названных в постановлении участках автомагистралей и федеральных дорог.",
+  "bg": "Към това за същите камиони и курсове се добавя забраната за ваканционния период (Ferienreiseverordnung): от 1 юли до 31 август в събота от 7 до 20 часа по посочените в наредбата участъци от магистрали и федерални пътища.",
+  "uk": "До цього для тих самих вантажівок і рейсів додається заборона на час канікул (Ferienreiseverordnung): з 1 липня до 31 серпня щосуботи з 7 до 20 години на названих у постанові ділянках автомагістралей і федеральних доріг.",
+  "ro": "Pentru aceleași camioane și curse se adaugă interdicția din perioada vacanțelor (Ferienreiseverordnung): de la 1 iulie până la 31 august, sâmbăta între orele 7 și 20, pe tronsoanele de autostradă și de drum federal menționate în regulament.",
+  "tr": "Aynı kamyonlar ve seferler için buna tatil dönemi yasağı (Ferienreiseverordnung) eklenir: 1 Temmuz ile 31 Ağustos arasında cumartesi günleri saat 7 ile 20 arasında, yönetmelikte anılan otoyol ve federal yol kesimlerinde."
+ },
+ {
   "de": "Ausgenommen sind unter anderem kombinierter Verkehr, frische Milch, frisches Fleisch, frisches Obst und Gemüse — und die dazugehörigen Leerfahrten.",
   "ru": "Исключения составляют, в частности, комбинированные перевозки, свежее молоко, свежее мясо, свежие фрукты и овощи — и связанные с ними порожние рейсы.",
   "bg": "Изключения са, наред с други, комбинираният превоз, прясното мляко, прясното месо, пресните плодове и зеленчуци — и свързаните с тях празни курсове.",
@@ -736,12 +1112,28 @@
   "tr": "Diğerlerinin yanı sıra kombine taşımacılık, taze süt, taze et, taze meyve ve sebze — ve bunlara ait boş seferler — muaftır."
  },
  {
+  "de": "Ausgenommen sind unter anderem Fahrten mit frischer Milch, frischem Fleisch, frischem Fisch und leicht verderblichem Obst und Gemüse samt den dazugehörigen Leerfahrten, außerdem kombinierter Verkehr zum oder vom nächsten geeigneten Bahnhof (bis 200 km) oder einem Hafen (bis 150 km).",
+  "ru": "Исключения составляют, в частности, рейсы со свежим молоком, свежим мясом, свежей рыбой и скоропортящимися фруктами и овощами вместе со связанными с ними порожними рейсами, а также комбинированные перевозки до ближайшей подходящей железнодорожной станции или от неё (до 200 км) либо до порта или от него (до 150 км).",
+  "bg": "Изключения са, наред с други, курсовете с прясно мляко, прясно месо, прясна риба и бързо развалящи се плодове и зеленчуци заедно със свързаните с тях празни курсове, както и комбинираният превоз до или от най-близката подходяща жп гара (до 200 km) или до или от пристанище (до 150 km).",
+  "uk": "Винятки становлять, зокрема, рейси зі свіжим молоком, свіжим м'ясом, свіжою рибою та швидкопсувними фруктами й овочами разом із пов'язаними з ними порожніми рейсами, а також комбіновані перевезення до найближчої придатної залізничної станції або від неї (до 200 км) чи до порту або від нього (до 150 км).",
+  "ro": "Sunt exceptate, printre altele, cursele cu lapte proaspăt, carne proaspătă, pește proaspăt și fructe și legume ușor perisabile, împreună cu cursele goale aferente, precum și transportul combinat spre sau dinspre cea mai apropiată gară adecvată (până la 200 km) sau un port (până la 150 km).",
+  "tr": "Diğerlerinin yanı sıra taze süt, taze et, taze balık ve çabuk bozulan meyve ve sebze seferleri, bunlara ait boş seferlerle birlikte muaftır; ayrıca en yakın uygun tren istasyonuna veya istasyonundan (200 km'ye kadar) ya da bir limana veya limandan (150 km'ye kadar) yapılan kombine taşımacılık da muaftır."
+ },
+ {
   "de": "Verstöße treffen Fahrer und Unternehmen getrennt; kontrolliert wird an Rastplätzen und Grenzübergängen.",
   "ru": "За нарушения водитель и предприятие отвечают отдельно; контроль проводится на стоянках для отдыха и пограничных переходах.",
   "bg": "За нарушенията шофьорът и предприятието отговарят поотделно; проверки има на местата за отдих и граничните пунктове.",
   "uk": "За порушення водій і підприємство відповідають окремо; контроль проводиться на місцях відпочинку та пунктах перетину кордону.",
   "ro": "Pentru abateri răspund separat șoferul și firma; controalele se fac la parcările de odihnă și la punctele de trecere a frontierei.",
   "tr": "İhlallerde sürücü ve şirket ayrı ayrı sorumlu tutulur; denetimler dinlenme yerlerinde ve sınır kapılarında yapılır."
+ },
+ {
+  "de": "Ein Verstoß kostet in der Regel den Fahrer 120 € und den Halter, der die Fahrt anordnet oder zulässt, 570 €.",
+  "ru": "Нарушение, как правило, стоит водителю 120 €, а владельцу автомобиля, который распорядился о рейсе или допустил его, — 570 €.",
+  "bg": "Нарушението по правило струва 120 € на шофьора и 570 € на собственика на автомобила, който нареди или допусне курса.",
+  "uk": "Порушення зазвичай коштує водієві 120 €, а власникові автомобіля, який розпорядився про рейс або допустив його, — 570 €.",
+  "ro": "O abatere îl costă de regulă pe șofer 120 €, iar pe deținătorul vehiculului care dispune sau permite cursa 570 €.",
+  "tr": "İhlal kural olarak sürücüye 120 €, seferi emreden veya buna izin veren araç sahibine 570 € tutar."
  },
  {
   "de": "die Beträge für Fahrer und Unternehmen",
@@ -758,6 +1150,14 @@
   "uk": "У Німеччині зимові шини обов'язкові не за календарем, а за обстановкою: під час ожеледиці, снігового накату, снігової каші, крижаної слизькості чи слизькості від паморозі їхати автомобілем можна лише на зимових шинах. Тобто в листопаді без таких умов це дозволено — а за них ні.",
   "ro": "În Germania obligația anvelopelor de iarnă nu este după calendar, ci după situație: pe polei, zăpadă alunecoasă, zloată, gheață sau chiciură alunecoasă un autovehicul poate circula numai cu anvelope de iarnă. În noiembrie, fără asemenea condiții, este deci permis — cu ele, nu.",
   "tr": "Almanya'da kış lastiği zorunluluğu takvime değil, duruma bağlıdır: buzlanma, karlı kaygan zemin, kar çamuru, buz veya kırağı kayganlığında motorlu araç yalnızca kış lastiğiyle kullanılabilir. Yani kasımda böyle koşullar yoksa izin vardır — varsa yoktur."
+ },
+ {
+  "de": "Deutschland hat keine Winterreifenpflicht nach Kalender, sondern eine situative: bei Glatteis, Schneeglätte, Schneematsch, Eis- oder Reifglätte darf ein Auto nur mit Winterreifen gefahren werden. Ohne solche Verhältnisse darf man auch im Winter mit Sommerreifen fahren. Motorräder ohne Beiwagen sind von der Reifenpflicht ausgenommen.",
+  "ru": "В Германии зимние шины обязательны не по календарю, а по обстановке: при гололёде, снежном накате, снежной каше, ледяной или инеевой скользкости ехать на автомобиле можно только на зимних шинах. Без таких условий и зимой можно ездить на летних шинах. На мотоциклы без коляски требование о шинах не распространяется.",
+  "bg": "В Германия задължението за зимни гуми не е по календар, а според обстановката: при поледица, заснежен хлъзгав път, снежна киша, заледяване или хлъзгавост от скреж автомобил може да се движи само със зимни гуми. Без такива условия и през зимата може да се кара с летни гуми. Мотоциклетите без кош са освободени от изискването за гуми.",
+  "uk": "У Німеччині зимові шини обов'язкові не за календарем, а за обстановкою: під час ожеледиці, снігового накату, снігової каші, крижаної слизькості чи слизькості від паморозі їхати автомобілем можна лише на зимових шинах. Без таких умов і взимку можна їздити на літніх шинах. На мотоцикли без коляски вимога щодо шин не поширюється.",
+  "ro": "În Germania obligația anvelopelor de iarnă nu este după calendar, ci după situație: pe polei, zăpadă alunecoasă, zloată, gheață sau chiciură alunecoasă o mașină poate circula numai cu anvelope de iarnă. Fără asemenea condiții se poate circula și iarna cu anvelope de vară. Motocicletele fără ataș sunt exceptate de la obligația privind anvelopele.",
+  "tr": "Almanya'da kış lastiği zorunluluğu takvime değil, duruma bağlıdır: buzlanma, karlı kaygan zemin, kar çamuru, buz veya kırağı kayganlığında otomobil yalnızca kış lastiğiyle kullanılabilir. Böyle koşullar yoksa kışın da yaz lastiğiyle araç kullanılabilir. Sepetsiz motosikletler lastik zorunluluğundan muaftır."
  },
  {
   "de": "Als Winterreifen zählt nur noch der Reifen mit dem Alpine-Symbol (Schneeflocke im Berg, 3PMSF); die Übergangsfrist für reine M+S-Reifen ist zum 30. September 2024 ausgelaufen.",
@@ -800,6 +1200,14 @@
   "tr": "Kış koşullarında kış lastiği olmadan araç kullanmak para cezası ve bir ceza puanı getirir; başkalarını engelleyen daha fazla öder, araç sahibi de ayrıca sorumludur."
  },
  {
+  "de": "Bei winterlichen Verhältnissen ohne Winterreifen zu fahren kostet in der Regel 60 € und einen Punkt, mit Behinderung anderer 80 €. Der Halter, der die Fahrt anordnet oder zulässt, zahlt 75 € und bekommt ebenfalls einen Punkt.",
+  "ru": "Езда без зимних шин в зимних условиях, как правило, стоит 60 € и один балл, а если это мешает другим — 80 €. Владелец автомобиля, который распорядился о поездке или допустил её, платит 75 € и тоже получает один балл.",
+  "bg": "Карането без зимни гуми при зимни условия по правило струва 60 € и една точка, а ако пречи на други — 80 €. Собственикът на автомобила, който нареди или допусне пътуването, плаща 75 € и също получава една точка.",
+  "uk": "Їзда без зимових шин у зимових умовах зазвичай коштує 60 € й один бал, а якщо це заважає іншим — 80 €. Власник автомобіля, який розпорядився про поїздку або допустив її, платить 75 € і теж отримує один бал.",
+  "ro": "Circulația fără anvelope de iarnă în condiții de iarnă costă de regulă 60 € și un punct, iar dacă îi împiedică pe alții 80 €. Deținătorul vehiculului care dispune sau permite cursa plătește 75 € și primește și el un punct.",
+  "tr": "Kış koşullarında kış lastiği olmadan araç kullanmak kural olarak 60 € ve bir ceza puanı, başkaları engellenirse 80 € tutar. Yolculuğu emreden veya buna izin veren araç sahibi 75 € öder ve o da bir ceza puanı alır."
+ },
+ {
   "de": "die genauen Beträge für Fahrer und Halter",
   "ru": "точные суммы для водителя и владельца",
   "bg": "точните суми за шофьора и собственика",
@@ -814,6 +1222,14 @@
   "uk": "Ланцюги протиковзання обов'язкові лише там, де стоїть знак 268; тоді там дозволено не більше 50 км/год.",
   "ro": "Lanțurile de zăpadă sunt obligatorii numai acolo unde există indicatorul 268; atunci acolo se circulă cu cel mult 50 km/h.",
   "tr": "Kar zinciri yalnızca 268 işaretinin bulunduğu yerde zorunludur; orada o zaman en fazla 50 km/h geçerlidir."
+ },
+ {
+  "de": "Schneeketten sind nur dort vorgeschrieben, wo Zeichen 268 steht. Mit Schneeketten gilt überall höchstens 50 km/h.",
+  "ru": "Цепи противоскольжения обязательны только там, где стоит знак 268. С цепями противоскольжения везде разрешено не более 50 км/ч.",
+  "bg": "Вериги за сняг са задължителни само там, където има знак 268. С вериги за сняг максималната скорост навсякъде е 50 km/h.",
+  "uk": "Ланцюги протиковзання обов'язкові лише там, де стоїть знак 268. Із ланцюгами протиковзання всюди дозволено не більше 50 км/год.",
+  "ro": "Lanțurile de zăpadă sunt obligatorii numai acolo unde există indicatorul 268. Cu lanțuri de zăpadă se circulă peste tot cu cel mult 50 km/h.",
+  "tr": "Kar zinciri yalnızca 268 işaretinin bulunduğu yerde zorunludur. Kar zinciriyle her yerde en fazla 50 km/h geçerlidir."
  },
  {
   "de": "Vor dem Losfahren Schnee und Eis vom ganzen Fahrzeug räumen, auch vom Dach und von den Kennzeichen — ein freigekratztes Guckloch genügt nicht.",

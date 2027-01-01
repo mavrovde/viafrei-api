@@ -26,17 +26,18 @@ func TestATrainsKindIsTheBoardsOnItsDay(t *testing.T) {
 		train(106, "RE 1", "377", nil, at),              // a regional train
 		train(101, "12", "3x7", nil, at),                // no number
 		train(101, "12", "377", nil, at),                // the same train again
+		train(101, "96", "962", nil, at),                // the boards say WB
 	}
 	rows[8].Families = []string{"t", transit.TrainBoardFamily()}
-	if got := transit.TrainsWithoutKind(rows); !slices.Equal(got, []string{"377", "60402", "60403"}) {
+	if got := transit.TrainsWithoutKind(rows); !slices.Equal(got, []string{"377", "60402", "60403", "962"}) {
 		t.Errorf("asked %v", got)
 	}
 	transit.NameTrains(rows, []transit.NamedTrain{
 		{Number: "377", Category: "ICE", PlannedAt: at.Add(-5 * time.Hour)}, {Number: "377", Category: "ICE", PlannedAt: at.Add(-4 * time.Hour)},
 		{Number: "60402", Category: "EN", PlannedAt: at}, {Number: "60402", Category: "NJ", PlannedAt: at}, {Number: "60403", PlannedAt: at},
 		// a regional line of the number is no train of it
-		{Number: "377", Category: "RB", PlannedAt: at}, {Number: "60403", Category: "RB", PlannedAt: at}})
-	want := []string{"ICE", "", "IC", "", "", "ECE", "", "", "ICE"}
+		{Number: "377", Category: "RB", PlannedAt: at}, {Number: "60403", Category: "RB", PlannedAt: at}, {Number: "962", Category: "WB", PlannedAt: at}})
+	want := []string{"ICE", "", "IC", "", "", "ECE", "", "", "ICE", "WB"}
 	for i, d := range rows {
 		got := ""
 		if d.Category != nil {
@@ -45,7 +46,7 @@ func TestATrainsKindIsTheBoardsOnItsDay(t *testing.T) {
 		if got != want[i] {
 			t.Errorf("row %d is %q, want %q", i, got, want[i])
 		}
-		if n := len(d.Families); (n == 2) != (i == 0 || i == 8) {
+		if n := len(d.Families); (n == 2) != (i == 0 || i == 8 || i == 9) {
 			t.Errorf("row %d is credited to %v", i, d.Families)
 		}
 	}

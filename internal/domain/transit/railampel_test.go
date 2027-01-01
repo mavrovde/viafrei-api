@@ -33,6 +33,10 @@ func TestTravelOfAsToday(t *testing.T) {
 	for d, want := range map[*transit.Departure]string{
 		{Line: strp("IC 2"), RouteType: 102}:                 "long",
 		{Line: strp("S 3"), RouteType: 2}:                    "sbahn",
+		{Line: strp("EUR 9438"), RouteType: 2}:               "long",
+		{Line: strp("WB 962"), RouteType: 100}:               "long",
+		{Line: strp("Bus WB 962"), RouteType: 3}:             "sev",
+		{Line: strp("WBA"), RouteType: 3}:                    "bus",
 		{Line: strp("Bus RE 7"), RouteType: 3}:               "sev",
 		{Line: strp("EV1"), RouteType: 3}:                    "sev",
 		{Line: strp("X"), RouteType: 714}:                    "sev",

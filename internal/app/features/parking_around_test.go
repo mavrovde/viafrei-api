@@ -87,6 +87,41 @@ func TestParkingAroundComposesTheThreeBlocks(t *testing.T) {
 	}
 }
 
+// TestTheStreetOfAnAmenityWithoutAName: one with neither a name nor a street is
+// said by the street nearest it, of at most as many as a list looks up; a
+// failure of that read fails the answer.
+func TestTheStreetOfAnAmenityWithoutAName(t *testing.T) {
+	req.Covers(t, "FR-PARK-002")
+	at := geo.Point{Lat: 53.55, Lon: 10}
+	f := &fake{
+		parks: []parking.Site{{ID: "a", Family: "p1", Kind: parking.KindGarage, Location: at, Name: str("Am Markt")}},
+		around: parking.AroundRead{Nearby: []parking.NearbyRow{
+			{Site: 1, Amenity: "toilet", Metres: 5, At: geo.Point{Lat: 1}},
+			{Site: 1, Amenity: "cafe", Name: str("Eck"), Metres: 9, At: geo.Point{Lat: 2}},
+			{Site: 1, Amenity: "shop", Metres: 10, At: geo.Point{Lat: 3}, AmenityOf: parking.AmenityOf{Street: str("Markt")}},
+			{Site: 1, Amenity: "restaurant", Metres: 11, At: geo.Point{Lat: 4}},
+		}},
+		streets: []*string{str("Lindenufer"), nil},
+	}
+	q := parking.Query{At: at, RadiusM: 1000, Limit: 3, CarParks: true, Around: true}
+	a, err := aroundAsk(t, f, q, "p1", parking.OSMFamily)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotStreets, []geo.Point{{Lat: 1}, {Lat: 4}}) {
+		t.Errorf("asked the streets of %v", f.gotStreets)
+	}
+	n := a.Around.Nearby[0]
+	if len(n) != 4 || n[0].NearStreet == nil || *n[0].NearStreet != "Lindenufer" || n[1].NearStreet != nil || n[2].NearStreet != nil || n[3].NearStreet != nil {
+		t.Errorf("nearby %+v", n)
+	}
+	f.streetsErr = errors.New("down")
+	f.streets = nil
+	if _, err := aroundAsk(t, f, q, "p1", parking.OSMFamily); err == nil {
+		t.Error("a failed read of the streets is no failure")
+	}
+}
+
 func TestParkingAroundOfAKeyWithoutOpenStreetMap(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	f := &fake{parks: []parking.Site{{ID: "a", Family: "p1"}}}

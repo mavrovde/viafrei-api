@@ -61,8 +61,8 @@ func TestAJunctionNodeTakesTheNumberItsAgreeingPointsGive(t *testing.T) {
 func TestSameNamedJunctionNodesAreOne(t *testing.T) {
 	at := func(lat float64) geo.Point { return geo.Point{Lat: lat, Lon: 11} }
 	got := FoldSameNamed([]Junction{
-		{ID: "a", Name: "Köln-Süd", Location: at(50)}, {ID: "b", Name: "Koeln Sued", Location: at(50.005)},
-		{ID: "c", Name: "Köln-Süd", Location: at(50.1)}, {ID: "d", Location: at(50)}, {ID: "e", Location: at(50)},
+		{ID: "a", Name: new("Köln-Süd"), Location: at(50)}, {ID: "b", Name: new("Koeln Sued"), Location: at(50.005)},
+		{ID: "c", Name: new("Köln-Süd"), Location: at(50.1)}, {ID: "d", Location: at(50)}, {ID: "e", Location: at(50)},
 	}, SameJunctionM)
 	var ids string
 	for _, j := range got {

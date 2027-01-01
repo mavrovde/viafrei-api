@@ -132,13 +132,14 @@ type FuelQueryMeta struct {
 
 // OSMFuelStation is an OpenStreetMap filling station without a price.
 type OSMFuelStation struct {
-	Name         string        `json:"name"`
+	Name         *string       `json:"name" nullable:"true" doc:"Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name."`
 	Brand        *string       `json:"brand" nullable:"true" doc:"The brand; null when not mapped."`
 	Address      PostalAddress `json:"address"`
 	Location     Position      `json:"location"`
 	DistanceM    int           `json:"distanceM" doc:"Distance from the asked position in metres, to the nearest 100 m, as the stations' distanceM."`
 	SourceFamily string        `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 	Operator     *string       `json:"operator" nullable:"true" doc:"The operator; null when not mapped."`
+	NearStreet   *string       `json:"nearStreet" nullable:"true" doc:"For a place without a name and a street of its own, the street of the nearest address within 100 m: say \"near\" it, never \"in\" it. Null otherwise, and when no street is known."`
 	StatedFacts
 }
 
@@ -149,7 +150,7 @@ func osmFuelStations(ctx context.Context, in []energy.OSMFuelStation, at time.Ti
 	for i, o := range in {
 		out[i] = OSMFuelStation{Name: o.Name, Brand: o.Brand, Address: PostalAddress{Street: o.Address.Street, Number: o.Address.HouseNumber,
 			Postcode: o.Address.Postcode, Place: o.Address.City}, Location: position(o.Location), DistanceM: tenthKm(o.DistanceM), SourceFamily: o.Family,
-			Operator: o.Operator, StatedFacts: statedFacts(ctx, "osm fuel "+strconv.FormatInt(o.Key, 10), o.Facts, at)}
+			Operator: o.Operator, NearStreet: o.NearStreet, StatedFacts: statedFacts(ctx, "osm fuel "+strconv.FormatInt(o.Key, 10), o.Facts, at)}
 	}
 	return out
 }

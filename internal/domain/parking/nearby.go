@@ -47,7 +47,7 @@ const (
 	// OSMSameStreetM: spaces along the kerb of streets of one name this near
 	// are those of one street; farther off lies another town's.
 	OSMSameStreetM = 1000
-	// NearStreetM is how far from a car park without a name the street that
+	// NearStreetM is how far from a place without a name the street that
 	// says where it is may lie.
 	NearStreetM = 100
 	// SameStreetPointM: spaces along a kerb this near each other are said to be at
@@ -80,20 +80,33 @@ type NearbyRow struct {
 	Metres      int
 	At          geo.Point
 	ExtractDate *string
+	AmenityOf
 }
 
-// Nearby is an amenity named near a site.
+// AmenityOf is what tells an amenity without a name from others: its own
+// street, its operator and brand, and the facts of its kind.
+type AmenityOf struct {
+	Street, Operator, Brand *string
+	More                    map[string]any
+}
+
+// Nearby is an amenity near a site.
 type Nearby struct {
 	Amenity     string
-	Name        string
+	Name        *string
 	Metres      int
 	At          geo.Point
 	ExtractDate *string
+	AmenityOf
+	// NearStreet, for one without a name and a street, is the street nearest
+	// it; nil when none is known.
+	NearStreet *string
 }
 
-// NearbyOf names the amenities near the site numbered site: nearest first
+// NearbyOf are the amenities near the site numbered site: nearest first
 // (then by amenity), one per amenity, none its own publisher states it has,
-// none without a name, at most NearbyPerSiteMax; the platform's nearbyOsmOf.
+// at most NearbyPerSiteMax; the platform's nearbyOsmOf, which leaves out one
+// without a name.
 func NearbyOf(rows []NearbyRow, site int, stated Stated) []Nearby {
 	mine := slices.DeleteFunc(slices.Clone(rows), func(r NearbyRow) bool { return r.Site != site })
 	slices.SortStableFunc(mine, func(a, b NearbyRow) int {
@@ -108,10 +121,13 @@ func NearbyOf(rows []NearbyRow, site int, stated Stated) []Nearby {
 			slices.ContainsFunc(out, func(n Nearby) bool { return n.Amenity == r.Amenity }) {
 			continue
 		}
-		if r.Name == nil || strings.TrimSpace(*r.Name) == "" {
-			continue
+		name := r.Name
+		if Unnamed(name) {
+			name = nil
+		} else if t := strings.TrimSpace(*name); t != *name {
+			name = &t
 		}
-		out = append(out, Nearby{Amenity: r.Amenity, Name: strings.TrimSpace(*r.Name), Metres: r.Metres, At: r.At, ExtractDate: r.ExtractDate})
+		out = append(out, Nearby{Amenity: r.Amenity, Name: name, Metres: r.Metres, At: r.At, ExtractDate: r.ExtractDate, AmenityOf: r.AmenityOf})
 		if len(out) >= NearbyPerSiteMax {
 			break
 		}

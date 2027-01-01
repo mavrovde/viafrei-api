@@ -11,7 +11,7 @@ import (
 func near(ms ...int) []places.NeedPlace {
 	out := make([]places.NeedPlace, len(ms))
 	for i, m := range ms {
-		out[i] = places.NeedPlace{Name: string(rune('z' - i)), DistanceM: m}
+		out[i] = places.NeedPlace{Name: new(string(rune('z' - i))), DistanceM: m}
 	}
 	return out
 }
@@ -38,8 +38,8 @@ func TestPickNeedWidensAsThePlatformsCards(t *testing.T) {
 			t.Errorf("%s: %+v", name, p)
 		}
 	}
-	p := places.PickNeed("food", places.NeedFound{Places: []places.NeedPlace{{Name: "b", DistanceM: 5}, {Name: "a", DistanceM: 5}}})
-	if p.Places[0].Name != "a" {
+	p := places.PickNeed("food", places.NeedFound{Places: []places.NeedPlace{{Name: new("b"), DistanceM: 5}, {Name: new("a"), DistanceM: 5}}})
+	if *p.Places[0].Name != "a" {
 		t.Errorf("a tie goes by name: %+v", p.Places)
 	}
 }

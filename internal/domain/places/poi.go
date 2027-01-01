@@ -38,14 +38,15 @@ type Poi struct {
 	// Rule is who may park there and with what, for a car park; nil for a
 	// place of any other kind.
 	Rule *parking.Rule
-	// NearStreet, for a car park without a name, is its own street or one of
+	// NearStreet, for a place without a name, is its own street or one of
 	// the nearest to it; nil when none is known.
 	NearStreet *string
 	// Facts are what it states of itself.
 	Facts placefacts.Facts
 }
 
-// PoiQuery asks for the places of interest whose name or brand holds Name:
+// PoiQuery asks for the places of interest whose name or brand (in a town and near a point, its
+// operator too) holds Name:
 // in the town In, or within RadiusM of At, or anywhere; in Category when
 // set; Limit of them from Offset, best match first.
 type PoiQuery struct {

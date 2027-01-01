@@ -69,7 +69,7 @@ func TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt(t *testing.T) {
 	// address it is; never the café nearer to 1a, nor the shop of 1a.
 	var names []string
 	for _, o := range one.Objects {
-		names = append(names, o.Name)
+		names = append(names, *o.Name)
 	}
 	if !slices.Equal(names, []string{"Kommandantenhaus", "Stiftung am Ufer", "Kiosk"}) {
 		t.Errorf("objects %v", names)
@@ -125,7 +125,7 @@ func TestADenseBlockKeepsWhatIsAtTheDoor(t *testing.T) {
 	}
 	var names []string
 	for _, o := range got[0].Objects {
-		names = append(names, o.Name)
+		names = append(names, *o.Name)
 	}
 	if !slices.Equal(names, []string{"Hafenamt", "Kiosk am Kai"}) {
 		t.Errorf("objects %v", names)

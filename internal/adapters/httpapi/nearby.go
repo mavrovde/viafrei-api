@@ -28,7 +28,7 @@ type NearbyInput struct {
 // NearbyJunction is a motorway junction near the position.
 type NearbyJunction struct {
 	ID           string   `json:"id"`
-	Name         string   `json:"name"`
+	Name         *string  `json:"name" nullable:"true" doc:"Null for an OpenStreetMap node without one: road and number tell it then, where the location code list knows it."`
 	Road         *string  `json:"road" nullable:"true" doc:"The motorway: the gazetteer point's own, or for an OpenStreetMap node the one the BASt Location Code List places it on (two for an interchange named on both, A3/A46); null for a junction off any motorway that can be named."`
 	Number       *string  `json:"number" nullable:"true" doc:"The junction's number; null when not published."`
 	Location     Position `json:"location"`
@@ -58,7 +58,7 @@ func nearbyFuel(in []FuelStation) []NearbyFuelStation {
 
 // NeedPlace is a place of interest answering an everyday need.
 type NeedPlace struct {
-	Name         string   `json:"name"`
+	Name         *string  `json:"name" nullable:"true" doc:"Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name."`
 	Kind         string   `json:"kind" doc:"The OpenStreetMap kind, category=value (shop=bakery)."`
 	Street       *string  `json:"street" nullable:"true"`
 	HouseNumber  *string  `json:"houseNo" nullable:"true"`
@@ -67,6 +67,7 @@ type NeedPlace struct {
 	SourceFamily string   `json:"sourceFamily"`
 	Brand        *string  `json:"brand" nullable:"true" doc:"The brand; null when not mapped."`
 	Operator     *string  `json:"operator" nullable:"true" doc:"The operator; null when not mapped."`
+	NearStreet   *string  `json:"nearStreet" nullable:"true" doc:"For a place without a name and a street of its own, the street of the nearest address within 100 m: say \"near\" it, never \"in\" it. Null otherwise, and when no street is known."`
 	StatedFacts
 }
 
@@ -281,7 +282,7 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 		for _, v := range p.Places {
 			b.Places = append(b.Places, NeedPlace{Name: v.Name, Kind: v.Kind, Street: v.Street, HouseNumber: v.HouseNumber,
 				Location: position(v.Location), DistanceM: tenthKm(v.DistanceM), SourceFamily: v.Family,
-				Brand: v.Brand, Operator: v.Operator, StatedFacts: statedFacts(ctx, v.ID, v.Facts, a.Meta.At)})
+				Brand: v.Brand, Operator: v.Operator, NearStreet: v.NearStreet, StatedFacts: statedFacts(ctx, v.ID, v.Facts, a.Meta.At)})
 		}
 		needs = append(needs, b)
 	}

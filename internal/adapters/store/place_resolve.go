@@ -322,7 +322,7 @@ func (r resolveReads) PoiRows(ctx context.Context, read places.PoiRead) ([]place
 			return nil, err
 		}
 		rows, _ := run(ctx, tx, s, append(slices.Clone(read.Args), r.families)...)
-		return pgx.CollectRows(rows, func(row pgx.CollectableRow) (places.PoiHit, error) {
+		hits, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (places.PoiHit, error) {
 			var h places.PoiHit
 			var extract *string
 			err := row.Scan(&h.ID, &h.Name, &h.Category, &h.CategoryValue, &h.Brand, &h.Operator, &h.Street, &h.HouseNumber, &h.Postcode, &h.Place, &h.Land,
@@ -332,7 +332,28 @@ func (r resolveReads) PoiRows(ctx context.Context, read places.PoiRead) ([]place
 			}
 			return h, err
 		})
+		if err != nil {
+			return nil, err
+		}
+		return hits, operatorMarks(ctx, tx, hits)
 	})
+}
+
+// operatorMarks reads, for the hits nothing names, why no operator is shown.
+func operatorMarks(ctx context.Context, tx pgx.Tx, hits []places.PoiHit) error {
+	var keys []int64
+	for _, h := range hits {
+		if h.Nameless() {
+			keys = append(keys, h.Key())
+		}
+	}
+	d, err := detailsOfPlaces(ctx, tx, keys, nil, nil)
+	for i, h := range hits {
+		if h.Nameless() {
+			hits[i].Mark = d.Stated[h.Key()].Facts.OperatorMark()
+		}
+	}
+	return err
 }
 
 func (r resolveReads) PlaceWords(ctx context.Context, words []string) ([]string, bool, error) {

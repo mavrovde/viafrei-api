@@ -39,7 +39,7 @@ func TestFuelStationsAnswer(t *testing.T) {
 			{ID: "f2", Family: "src-gamma-energy"},
 		}, HasMore: true, Families: []provenance.Family{fam}, At: fixedNow},
 		Matched: 3, DroppedClosed: 1, DroppedUnknown: 2,
-		OSMWithoutPrice: []energy.OSMFuelStation{{Name: "Tank Süd", Address: energy.Address{City: sp("Leipzig")}, Location: geo.Point{Lat: 50.2, Lon: 8.7}, DistanceM: 1260, Family: "src-gamma-energy"}},
+		OSMWithoutPrice: []energy.OSMFuelStation{{Name: new("Tank Süd"), Address: energy.Address{City: sp("Leipzig")}, Location: geo.Point{Lat: 50.2, Lon: 8.7}, DistanceM: 1260, Family: "src-gamma-energy"}},
 	}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&radius_m=10000&fuel=e5&brand=aral&name=nord&open_now=true&sort=name&limit=1", bearer)

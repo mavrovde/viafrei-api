@@ -158,7 +158,7 @@ func TestResolvePlaceCreditsItsSuggestionsAndTheKreis(t *testing.T) {
 // states rides along, and a failed read fails.
 func TestAResolvedPlaceOfInterestIsReadWhole(t *testing.T) {
 	k := key("commercial", []access.Scope{"places"}, "f1", "osm")
-	hit := places.PoiHit{ID: "7", Name: "Turmhaus Mitte", Category: "amenity", CategoryValue: "parking", Lat: 50, Lon: 9, Tier: 9, Score: 1}
+	hit := places.PoiHit{ID: "7", Name: new("Turmhaus Mitte"), Category: "amenity", CategoryValue: "parking", Lat: 50, Lon: 9, Tier: 9, Score: 1}
 	f := &resolveFake{hits: []places.PoiHit{hit}, pois: &poiFake{byKey: map[int64]places.Poi{7: {Key: 7, Family: "f1"}}}}
 	f.fake = &fake{reg: registerOf("places")}
 	f.reg = append(f.reg, access.Terms{Family: "osm", Domain: "places", UseClasses: all, Version: "v1"})

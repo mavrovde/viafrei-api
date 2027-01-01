@@ -356,7 +356,7 @@ func (s *Store) FuelStation(ctx context.Context, id string, families []string, n
 // $4 within $3 metres of ($1, $2) that no station the prices are held for
 // stands within 300 m of, nearest first, $5 at most, as today's
 // OSM_FUEL_STATIONS_NEAR and its twin filter read them: the forty nearest
-// fuel amenities in Germany's boundary whose name is not a gas dealer's
+// fuel amenities in Germany's boundary whose name, where it has one, is not a gas dealer's
 // ($6 the brand, $7 the name filter, as the station search spells them),
 // then those without a held twin. No id, no state, no grade, no price.
 //
@@ -368,7 +368,7 @@ with cand as materialized (
   from osm_pois p
   where p.closed_at is null and p.category = 'amenity' and p.category_value = 'fuel'
     and exists (select 1 from osm_boundary_de de_b where st_covers(de_b.geom, p.geom::geometry))
-    and p.name !~* '(propan|fl(ü|ue)ssiggas(handel|vertrieb)|gashandel|gasflaschen)'
+    and coalesce(p.name, '') !~* '(propan|fl(ü|ue)ssiggas(handel|vertrieb)|gashandel|gasflaschen)'
     and st_dwithin(p.geom, `+atPosition+`, (select $3::float8))
     and `+ofFamilies("osm_pois", "p", "(select $4::text[])::text[]")+`
     and ((select $6::text) is null or coalesce(p.brand, '') ilike '%' || (select $6::text) || '%' or p.name ilike '%' || (select $6::text) || '%')
@@ -384,7 +384,7 @@ limit (select $5::bigint)`, "float8", "float8", "float8", "text[]", "bigint", "t
 // OSMFuelNear reads the OpenStreetMap filling stations without a price
 // within q's radius (features.FuelStations).
 func (s *Store) OSMFuelNear(ctx context.Context, q energy.FuelQuery, families []string, limit int) ([]energy.OSMFuelStation, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.OSMFuelStation, error) {
+	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.OSMFuelStation, error) {
 		rows, _ := runLast(ctx, tx, osmFuelUnpriced, q.At.Lon, q.At.Lat, float64(q.RadiusM), families, limit, nonEmpty(q.Brand), nonEmpty(q.Name))
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.OSMFuelStation, error) {
 			var (
@@ -396,6 +396,16 @@ func (s *Store) OSMFuelNear(ctx context.Context, q energy.FuelQuery, families []
 			v.Facts = facts.facts()
 			return v, err
 		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, s.streetsOfUnnamed(ctx, families, func(yield func(placeWhere) bool) {
+		for i := range out {
+			if !yield(placeWhere{out[i].Name, out[i].Address.Street, out[i].Location, &out[i].NearStreet}) {
+				return
+			}
+		}
 	})
 }
 

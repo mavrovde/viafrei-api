@@ -70,7 +70,7 @@ func unquotedName(name string) string {
 	return name
 }
 
-// poiLabel is a POI's name and where it is: its town, else its postcode,
+// poiLabel is what a POI is called and where it is: its town, else its postcode,
 // else its Land.
 func poiLabel(h PoiHit, lang string) string {
 	where := h.Place
@@ -80,7 +80,7 @@ func poiLabel(h PoiHit, lang string) string {
 	if where == nil {
 		where = osmLandName(h.Land, lang)
 	}
-	name := unquotedName(h.Name)
+	name := unquotedName(h.called(lang))
 	if where == nil || *where == "" {
 		return name
 	}
@@ -89,6 +89,10 @@ func poiLabel(h PoiHit, lang string) string {
 
 // poiRow is a place of interest with what tells it from others of its name.
 func poiRow(h PoiHit, lang string) distinguishable {
+	if h.Name == nil {
+		// Its kind and street are part of what it is called.
+		return distinguishable{name: poiLabel(h, lang), tiers: []*string{nil, h.Postcode, nil, sp(coordinateWord(h.Lat, h.Lon))}}
+	}
 	return distinguishable{name: poiLabel(h, lang), tiers: []*string{
 		StreetLine(h.Street, h.HouseNumber), h.Postcode, sp(poiCategoryWord(h.Category, h.CategoryValue, lang)), sp(coordinateWord(h.Lat, h.Lon)),
 	}}
@@ -97,7 +101,11 @@ func poiRow(h PoiHit, lang string) distinguishable {
 // landmarkRow is a landmark with what tells it from the settlements and the
 // landmarks of its name (withLandmarks).
 func landmarkRow(h PoiHit, lang string) distinguishable {
-	return distinguishable{name: h.Name, tiers: []*string{sp(poiCategoryWord(h.Category, h.CategoryValue, lang)), osmLandName(h.Land, lang), sp(coordinateWord(h.Lat, h.Lon))}}
+	kind := sp(poiCategoryWord(h.Category, h.CategoryValue, lang))
+	if h.Name == nil {
+		kind = nil
+	}
+	return distinguishable{name: h.called(lang), tiers: []*string{kind, osmLandName(h.Land, lang), sp(coordinateWord(h.Lat, h.Lon))}}
 }
 
 func poiOptionLabels(hits []PoiHit, lang string) []string {
@@ -115,19 +123,21 @@ func poiAnswer(h PoiHit, label string) Resolution {
 // poiInTownLabel is a POI's label, its town named when it carries none.
 func poiInTownLabel(h PoiHit, townName *string, lang string) string {
 	if h.Place == nil && townName != nil {
-		return h.Name + ", " + *townName
+		return h.called(lang) + ", " + *townName
 	}
 	return poiLabel(h, lang)
 }
 
 // judgePois answers with the leading POI when it leads by the margin, else
-// lists them.
+// lists them. One without a name of its own does not contest one that bears the
+// name: the cash machine of a bank is no second bank.
 func judgePois(hits []PoiHit, townName *string, lang string) *Resolution {
 	if len(hits) == 0 {
 		return nil
 	}
 	best := hits[0]
-	if len(hits) == 1 || best.Score-hits[1].Score >= WinnerMargin {
+	next := slices.IndexFunc(hits[1:], func(h PoiHit) bool { return best.Name == nil || h.Name != nil })
+	if next < 0 || best.Score-hits[1+next].Score >= WinnerMargin {
 		r := poiAnswer(best, poiInTownLabel(best, townName, lang))
 		return &r
 	}
@@ -238,7 +248,7 @@ func organisationOf(hits []PoiHit, thing string, townName *string) *Resolution {
 	byBrand := func(h PoiHit) bool {
 		return h.Brand != nil && slices.ContainsFunc(strings.Split(*h.Brand, ";"), func(b string) bool { return legalCore(normalizeName(b)) == core })
 	}
-	names := func(h PoiHit) bool { return legalCore(normalizeName(h.Name)) == core || byBrand(h) }
+	names := func(h PoiHit) bool { return h.Name != nil && legalCore(normalizeName(*h.Name)) == core || byBrand(h) }
 	if !names(best) || (!organisationKeys[best.Category] && !byBrand(best)) {
 		return nil
 	}

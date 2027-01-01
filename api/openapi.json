@@ -5665,7 +5665,7 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -6113,7 +6113,7 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -11605,10 +11605,14 @@
                 "$ref": "#/components/schemas/Position"
               },
               "name": {
-                "type": "string"
+                "description": "Null for an OpenStreetMap node without one: road and number tell it then, where the location code list knows it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "number": {
-                "description": "Its number in the BASt Location Code List (A57 30 Köln-Ehrenfeld), credited to that list: stated where the list's points that name the junction lie on one motorway and give it one number; null for a junction of two motorways, one the list numbers nowhere near, or one from the gazetteer.",
+                "description": "Its number in the BASt Location Code List (A57 30 Köln-Ehrenfeld), credited to that list: stated where the list's points that name the junction lie on one motorway and give it one number, for a junction without a name the points within 500 m; null for a junction of two motorways, one the list numbers nowhere near, or one from the gazetteer.",
                 "type": [
                   "string",
                   "null"
@@ -13714,7 +13718,7 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -17904,6 +17908,13 @@
       "NearbyAmenity": {
         "additionalProperties": false,
         "properties": {
+          "brand": {
+            "description": "The brand; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from the site, in metres.",
             "format": "int64",
@@ -17925,12 +17936,45 @@
           "location": {
             "$ref": "#/components/schemas/Position"
           },
+          "moreFacts": {
+            "additionalProperties": {},
+            "description": "What the place states of its kind, by name, as in listPois; operator_withheld and operator_private say why no operator is stated. Null when nothing is.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "name": {
-            "type": "string"
+            "description": "Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a place without a name and a street of its own, the street of the nearest address within 100 m: say \"near\" it, never \"in\" it. Null otherwise, and when no street is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "description": "The operator; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "osmDataAsOf": {
             "description": "The day of the OpenStreetMap extract the entry comes from.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street": {
+            "description": "Its own street; null when not mapped.",
             "type": [
               "string",
               "null"
@@ -17940,9 +17984,14 @@
         "required": [
           "kind",
           "name",
+          "operator",
+          "brand",
+          "street",
+          "nearStreet",
           "distanceM",
           "location",
-          "osmDataAsOf"
+          "osmDataAsOf",
+          "moreFacts"
         ],
         "type": "object"
       },
@@ -18137,7 +18186,11 @@
             "$ref": "#/components/schemas/Position"
           },
           "name": {
-            "type": "string"
+            "description": "Null for an OpenStreetMap node without one: road and number tell it then, where the location code list knows it.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "number": {
             "description": "The junction's number; null when not published.",
@@ -18616,14 +18669,25 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
             ]
           },
           "name": {
-            "type": "string"
+            "description": "Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a place without a name and a street of its own, the street of the nearest address within 100 m: say \"near\" it, never \"in\" it. Null otherwise, and when no street is known.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "openUntil": {
             "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
@@ -18834,6 +18898,7 @@
           "sourceFamily",
           "brand",
           "operator",
+          "nearStreet",
           "fee",
           "maxStay",
           "capacityTotal",
@@ -19973,7 +20038,7 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -20462,14 +20527,25 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
             ]
           },
           "name": {
-            "type": "string"
+            "description": "Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a place without a name and a street of its own, the street of the nearest address within 100 m: say \"near\" it, never \"in\" it. Null otherwise, and when no street is known.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "openUntil": {
             "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
@@ -20673,6 +20749,7 @@
           "distanceM",
           "sourceFamily",
           "operator",
+          "nearStreet",
           "fee",
           "maxStay",
           "capacityTotal",
@@ -20701,6 +20778,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "brand": {
+            "description": "The brand all its rows state; null when none does or they differ.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "capacityDisabled": {
             "description": "The spaces for disabled drivers. 0 is stated as none; null is not stated, and there may be some.",
@@ -20880,14 +20964,25 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
             ]
           },
           "name": {
-            "type": "string"
+            "description": "Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearStreet": {
+            "description": "For a place without a name and a street of its own, the street of this address, its nearest: say \"near\" it, never \"in\" it. Null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "openUntil": {
             "description": "When an open place closes; null when it is not open, never closes, or the hours do not say.",
@@ -20966,6 +21061,13 @@
           "opensAt": {
             "description": "When a closed place opens next; null when it is not closed or the hours do not say.",
             "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "description": "The operator all its rows state; null when none does or they differ.",
             "type": [
               "string",
               "null"
@@ -21119,6 +21221,9 @@
         },
         "required": [
           "name",
+          "nearStreet",
+          "brand",
+          "operator",
           "alsoNamed",
           "kinds",
           "distanceM",
@@ -22919,7 +23024,7 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -23738,7 +23843,7 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
@@ -25227,21 +25332,21 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
             ]
           },
           "name": {
-            "description": "The name; null for a car park without one: nearStreet then says where it is.",
+            "description": "Its own name; null for a place without one, which its kind, operator or brand and nearStreet tell then: never made up, and the operator is never a name.",
             "type": [
               "string",
               "null"
             ]
           },
           "nearStreet": {
-            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+            "description": "For a place without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
             "type": [
               "string",
               "null"
@@ -25904,21 +26009,21 @@
           },
           "moreFacts": {
             "additionalProperties": {},
-            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+            "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
             "type": [
               "object",
               "null"
             ]
           },
           "name": {
-            "description": "The name; null for a car park without one: nearStreet then says where it is.",
+            "description": "Its own name; null for a place without one, which its kind, operator or brand and nearStreet tell then: never made up, and the operator is never a name.",
             "type": [
               "string",
               "null"
             ]
           },
           "nearStreet": {
-            "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+            "description": "For a place without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
             "type": [
               "string",
               "null"
@@ -27094,21 +27199,21 @@
                   },
                   "moreFacts": {
                     "additionalProperties": {},
-                    "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+                    "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
                     "type": [
                       "object",
                       "null"
                     ]
                   },
                   "name": {
-                    "description": "The name; null for a car park without one: nearStreet then says where it is.",
+                    "description": "Its own name; null for a place without one, which its kind, operator or brand and nearStreet tell then: never made up, and the operator is never a name.",
                     "type": [
                       "string",
                       "null"
                     ]
                   },
                   "nearStreet": {
-                    "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+                    "description": "For a place without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
                     "type": [
                       "string",
                       "null"
@@ -34192,21 +34297,21 @@
               },
               "moreFacts": {
                 "additionalProperties": {},
-                "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network. An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
+                "description": "What the place states of its kind and no other member holds, by name: a word of the source, most often yes, no, only or limited, or a number; several words of one fact are parted by semicolons. The names: parking (how a car park is built: surface, multi-storey, underground, rooftop, street_side, lane, carports, sheds, garage_boxes, half_on_kerb, on_kerb, shoulder), park_ride, supervised, attended, video, covered, lit, surface, elevator, capacity_women, capacity_parent, capacity_charging, capacity_motorcycle, hgv, bus, motorcar, motorcycle, motorhome, caravan, access_condition; kitchen_hours, outdoor_seating, indoor_seating, vegetarian, vegan, halal, kosher, gluten_free, lactose_free, takeaway, delivery, drive_through, breakfast, reservation, smoking; organic, self_service, second_hand; toilets, toilets_wheelchair, changing_table, dogs, internet_access, internet_access_fee, level; speciality, dispensing, emergency; cash_machine, social_facility, social_facility_for; sport, religion, denomination, stars, rooms, beds, shower; compressed_air, car_wash, shop, fuels, network; operator_withheld (yes: an operator is stated and not shown, for it may be a person), operator_private (yes: stated is only that the place is run privately). An open list: leave out a name or a word you do not know. A name that is missing is not stated, never no; null when none is stated.",
                 "type": [
                   "object",
                   "null"
                 ]
               },
               "name": {
-                "description": "The name; null for a car park without one: nearStreet then says where it is.",
+                "description": "Its own name; null for a place without one, which its kind, operator or brand and nearStreet tell then: never made up, and the operator is never a name.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "nearStreet": {
-                "description": "For a car park without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
+                "description": "For a place without a name, its own street, or one of the nearest within 100 m: say \"near\" it, never \"in\" it. Null when it has a name, or no street is known.",
                 "type": [
                   "string",
                   "null"
@@ -57978,6 +58083,7 @@
                                 "sourceFamily": "osm",
                                 "brand": null,
                                 "operator": null,
+                                "nearStreet": null,
                                 "openingState": "unknown",
                                 "openUntil": null,
                                 "opensAt": null,
@@ -64190,17 +64296,17 @@
     },
     "/v1/pois": {
       "get": {
-        "description": "The places of interest OpenStreetMap maps whose name or brand holds the text: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places.",
+        "description": "The places of interest OpenStreetMap maps, with a name of their own or without, whose name or brand holds the text, or in a town and within 5 km of a position whose operator does: in a town, around a position, or anywhere; around a position the nearest first, else the name spelt as asked first, then one that begins with it. A car park carries who may park there (whoMayPark, forVehicles), and every place what it states of itself: hours, fee, website, telephone, access for wheelchairs, means of payment and more. Pages of up to 25, at most 50 in all. Needs the scope places.",
         "operationId": "listPois",
         "parameters": [
           {
-            "description": "The name, or part of it, or a brand; case, umlauts and punctuation do not matter.",
+            "description": "The name, or part of it, or a brand; with in, or within 5 km of at, an operator too; case, umlauts and punctuation do not matter.",
             "explode": false,
             "in": "query",
             "name": "name",
             "required": true,
             "schema": {
-              "description": "The name, or part of it, or a brand; case, umlauts and punctuation do not matter.",
+              "description": "The name, or part of it, or a brand; with in, or within 5 km of at, an operator too; case, umlauts and punctuation do not matter.",
               "examples": [
                 "Apotheke"
               ],

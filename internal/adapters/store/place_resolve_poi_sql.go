@@ -1,9 +1,10 @@
 package store
 
 // Code generated from the platform's statements (scratch generator); the texts are the platform's,
-// each parameter cast at its use and the families the key reads kept, and a
-// car park without a name left out: no text names it, and it is no place that
-// makes a landmark's surroundings busy.
+// each parameter cast at its use and the families the key reads kept. A
+// place without a name of its own is found by its brand or kind, after those
+// whose name the text resembles; it is left out of the count of what stands
+// around a landmark (vicinity), which tells how known a landmark is.
 
 // poiAnywhere is the platform's POI_ANYWHERE_SQL
 var poiAnywhere = named("api_place_poi_anywhere", `with p0 as materialized (
@@ -18,7 +19,7 @@ var poiAnywhere = named("api_place_poi_anywhere", `with p0 as materialized (
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, p.geom, p.osm_type, p.osm_id
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $7::text[])::text[]")+`
      and true
      and (($5::text is null and $6::text[] is null) or p.category = $5::text or (p.category || '=' || p.category_value) = any($6::text[]))
@@ -52,7 +53,7 @@ var poiByPlace = named("api_place_poi_by_place", `with p0 as materialized (
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, p.geom, p.osm_type, p.osm_id
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $9::text[])::text[]")+`
      and p.place_norm = any(array[$3::text, $4::text])
      and (($7::text is null and $8::text[] is null) or p.category = $7::text or (p.category || '=' || p.category_value) = any($8::text[]))
@@ -86,7 +87,7 @@ var poiByPlaceFuzzy = named("api_place_poi_by_place_fuzzy", `with p0 as material
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, p.geom, p.osm_type, p.osm_id
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $10::text[])::text[]")+`
      and p.place_norm = any(array[$3::text, $4::text])
      and (($7::text is null and $8::text[] is null) or p.category = $7::text or (p.category || '=' || p.category_value) = any($8::text[]))
@@ -120,7 +121,7 @@ var poiNear = named("api_place_poi_near", `select p.id::text as id, p.name, p.ca
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $10::text[])::text[]")+`
      and st_dwithin(p.geom, st_point($3::double precision, $4::double precision)::geography, $5::double precision)
      and (($8::text is null and $9::text[] is null) or p.category = $8::text or (p.category || '=' || p.category_value) = any($9::text[]))
@@ -141,7 +142,7 @@ var poiNearFuzzy = named("api_place_poi_near_fuzzy", `select p.id::text as id, p
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $11::text[])::text[]")+`
      and st_dwithin(p.geom, st_point($3::double precision, $4::double precision)::geography, $5::double precision)
      and (($8::text is null and $9::text[] is null) or p.category = $8::text or (p.category || '=' || p.category_value) = any($9::text[]))
@@ -163,13 +164,13 @@ var poiCategoryByPlace = named("api_place_poi_category_by_place", `select p.id::
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, null::float8 as distance_m, 0 as vicinity
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $10::text[])::text[]")+`
      and p.category = any($5::text[])
      and p.category_value = any($6::text[])
      and ($8::text[] is null or p.category_value <> all($8::text[]) or p.name_norm ~ $9::text)
      and p.place_norm = any(array[$3::text, $4::text])
-   order by similarity(p.name_norm, $1::text) desc, word_similarity($1::text, p.name_norm) desc, p.osm_type, p.osm_id
+   order by similarity(p.name_norm, $1::text) desc nulls last, word_similarity($1::text, p.name_norm) desc nulls last, p.osm_type, p.osm_id
    limit $7::integer`, "text", "text", "text", "text", "text[]", "text[]", "integer", "text[]", "text", "text[]")
 
 // poiCategoryNear is the platform's CATEGORY_NEAR_SQL
@@ -184,13 +185,13 @@ var poiCategoryNear = named("api_place_poi_category_near", `select p.id::text as
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $11::text[])::text[]")+`
      and p.category = any($6::text[])
      and p.category_value = any($7::text[])
      and ($9::text[] is null or p.category_value <> all($9::text[]) or p.name_norm ~ $10::text)
      and st_dwithin(p.geom, st_point($3::double precision, $4::double precision)::geography, $5::double precision)
-   order by similarity(p.name_norm, $1::text) desc, word_similarity($1::text, p.name_norm) desc, distance_m asc, p.osm_type, p.osm_id
+   order by similarity(p.name_norm, $1::text) desc nulls last, word_similarity($1::text, p.name_norm) desc nulls last, distance_m asc, p.osm_type, p.osm_id
    limit $8::integer`, "text", "text", "double precision", "double precision", "double precision", "text[]", "text[]", "integer", "text[]", "text", "text[]")
 
 // poiCategoryNearest is the platform's CATEGORY_NEAREST_SQL
@@ -205,7 +206,7 @@ var poiCategoryNearest = named("api_place_poi_category_nearest", `select p.id::t
          or (p.category = 'amenity' and p.category_value in ('townhall', 'place_of_worship'))) and ((p.name_norm = $1::text or coalesce(lower(p.brand) = lower($2::text), false)) or p.name_norm ~ ('\m' || $1::text || '\M')) then 2 else 0 end)
          + (case when p.name_norm ~ ('\m' || $1::text || '\M') then 1 else 0 end) end) as tier, st_distance(p.geom, st_point($3::double precision, $4::double precision)::geography) as distance_m, 0 as vicinity
     from osm_pois p
-   where p.closed_at is null and p.name is not null
+   where p.closed_at is null
      and `+ofFamilies("osm_pois", "p", "(select $11::text[])::text[]")+`
      and p.category = any($6::text[])
      and p.category_value = any($7::text[])

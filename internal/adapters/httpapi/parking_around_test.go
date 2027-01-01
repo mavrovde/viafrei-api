@@ -22,7 +22,7 @@ func TestParkingAround(t *testing.T) {
 	seen := time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
 	n, name, next := "P1", "Oper", "4"
 	a := &parking.Around{
-		Nearby:   [][]parking.Nearby{{{Amenity: "cafe", Name: "Eck", Metres: 9, At: geo.Point{Lat: 1, Lon: 2}, ExtractDate: &d}}, {}},
+		Nearby:   [][]parking.Nearby{{{Amenity: "cafe", Name: new("Eck"), Metres: 9, At: geo.Point{Lat: 1, Lon: 2}, ExtractDate: &d}}, {}},
 		OSMAsked: true,
 		OSMCarParks: []parking.OSMCarPark{{ID: "way/1", Name: &name, At: geo.Point{Lat: 3, Lon: 4}, DistanceM: 12.5, ExtractDate: &d,
 			Rule: parking.Rule{Who: []string{parking.WhoCustomers}, StatedBy: []string{"access"}}}},
@@ -44,7 +44,7 @@ func TestParkingAround(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
 	}
-	if got := siteNearby(a, 0); !reflect.DeepEqual(got, []NearbyAmenity{{Kind: "cafe", Name: "Eck", DistanceM: 9, Location: Position{Lat: 1, Lon: 2}, OSMDataAsOf: &d}}) {
+	if got := siteNearby(a, 0); !reflect.DeepEqual(got, []NearbyAmenity{{Kind: "cafe", Name: new("Eck"), DistanceM: 9, Location: Position{Lat: 1, Lon: 2}, OSMDataAsOf: &d}}) {
 		t.Errorf("nearby %+v", got)
 	}
 	if got := siteNearby(a, 1); got == nil || len(got) != 0 {

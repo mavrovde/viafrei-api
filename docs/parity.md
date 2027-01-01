@@ -274,6 +274,9 @@ nothing, so that family contributed nothing and neither side credits it.
   answer that lists none credits no family. Equal matches rank by trigram
   similarity to the asked name, then by name, as the platform's search
   ranks them.
+- **Places without a name of their own** are listed by every operation with
+  `name` null; the platform left them out. The questions are asked on rows
+  that all have a name, so both sides answer the same.
 - **What is around** (`listNearby`): a vehicle category or the junctions
   that list nothing credit no family; the needs credit the families they
   consulted. A need's place carries no identifier and its distance is stated

@@ -56,14 +56,14 @@ var namedWith = map[string]struct {
 		f.poiPick = features.PoiPickAnswer{Poi: places.PoiPick{Poi: places.Poi{Key: 1, ID: "osm:node1", Family: "src-alpha-places", Facts: facts}}, Meta: placesMeta()}
 	}},
 	"listAddresses": {"/v1/addresses?q=Ring+1,+50667+K%C3%B6ln", func(f *fakeFeatures, facts placefacts.Facts) {
-		f.addresses = features.AddressAnswer{Addresses: []places.Address{{ID: "n1", OSMType: "node", Family: "src-alpha-places", Objects: []places.AddressObject{{Name: "Markt",
+		f.addresses = features.AddressAnswer{Addresses: []places.Address{{ID: "n1", OSMType: "node", Family: "src-alpha-places", Objects: []places.AddressObject{{Name: new("Markt"),
 			AlsoNamed: []string{}, Kinds: []string{"shop=bakery"}, Family: "src-alpha-places", Facts: facts}}}}, Meta: placesMeta()}
 	}},
 	"listNearby, needs": {"/v1/nearby?at=50.94,6.96&categories=food", func(f *fakeFeatures, facts placefacts.Facts) {
-		f.nearby = features.NearbyAnswer{Needs: map[string]places.NeedPick{"food": {Need: "food", RadiusM: 1000, Places: []places.NeedPlace{{ID: "osm:node1", Name: "Markt", Family: "src-alpha-places", Facts: facts}}}}, Meta: placesMeta()}
+		f.nearby = features.NearbyAnswer{Needs: map[string]places.NeedPick{"food": {Need: "food", RadiusM: 1000, Places: []places.NeedPlace{{ID: "osm:node1", Name: new("Markt"), Family: "src-alpha-places", Facts: facts}}}}, Meta: placesMeta()}
 	}},
 	"listNearby, fuel": {"/v1/nearby?at=50.94,6.96", func(f *fakeFeatures, facts placefacts.Facts) {
-		f.nearby = features.NearbyAnswer{Fuel: &features.FuelStations{OSMWithoutPrice: []energy.OSMFuelStation{{Name: "Tank Ost", Family: "src-alpha-places", Facts: facts}},
+		f.nearby = features.NearbyAnswer{Fuel: &features.FuelStations{OSMWithoutPrice: []energy.OSMFuelStation{{Name: new("Tank Ost"), Family: "src-alpha-places", Facts: facts}},
 			Answer: features.Answer[energy.FuelStation]{At: fixedNow}}, Meta: placesMeta()}
 	}},
 	"listMotorwayCarParks": {"/v1/motorways/A3/car-parks", func(f *fakeFeatures, facts placefacts.Facts) {
@@ -170,8 +170,8 @@ func TestACarParkWithoutANameSaysWhereItIs(t *testing.T) {
 		return o
 	}
 	f.addresses = features.AddressAnswer{Addresses: []places.Address{{ID: "n1", OSMType: "node", Family: "src-alpha-places", Objects: []places.AddressObject{
-		object(places.AddressObject{Name: "Markt", HasSeveralRules: true}),
-		object(places.AddressObject{Name: "Hof", Rule: &parking.Rule{Who: []string{parking.WhoPrivate}, StatedBy: []string{"access"}}}),
+		object(places.AddressObject{Name: new("Markt"), HasSeveralRules: true}),
+		object(places.AddressObject{Name: new("Hof"), Rule: &parking.Rule{Who: []string{parking.WhoPrivate}, StatedBy: []string{"access"}}}),
 	}}}, Meta: placesMeta()}
 	body := do(t, h, http.MethodGet, "/v1/addresses?q=Ring+1,+50667+K%C3%B6ln", bearer).Body.String()
 	for _, want := range []string{`"whoMayPark":null,"forVehicles":null,"ruleStatedBy":null,"hasSeveralRules":true`, `"whoMayPark":["private"],"forVehicles":null,"ruleStatedBy":["access"],"hasSeveralRules":false`} {

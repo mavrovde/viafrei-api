@@ -14,10 +14,17 @@ import (
 // NearbyAmenity is an amenity OpenStreetMap maps near a parking site.
 type NearbyAmenity struct {
 	Kind        string   `json:"kind" enum:"toilet,shower,restaurant,snack,cafe,shop,drinking_water" doc:"Open enumeration; treat an unknown value as other."`
-	Name        string   `json:"name"`
+	Name        *string  `json:"name" nullable:"true" doc:"Its own name; null for a place without one, which its kind, operator or brand and street tell then: never made up, and the operator is never a name."`
+	Operator    *string  `json:"operator" nullable:"true" doc:"The operator; null when not mapped."`
+	Brand       *string  `json:"brand" nullable:"true" doc:"The brand; null when not mapped."`
+	Street      *string  `json:"street" nullable:"true" doc:"Its own street; null when not mapped."`
+	NearStreet  *string  `json:"nearStreet" nullable:"true" doc:"For a place without a name and a street of its own, the street of the nearest address within 100 m: say \"near\" it, never \"in\" it. Null otherwise, and when no street is known."`
 	DistanceM   int      `json:"distanceM" doc:"Distance from the site, in metres."`
 	Location    Position `json:"location"`
 	OSMDataAsOf *string  `json:"osmDataAsOf" nullable:"true" format:"date" doc:"The day of the OpenStreetMap extract the entry comes from."`
+	// What it states of its kind, operator_withheld and operator_private among
+	// them.
+	MoreFacts map[string]any `json:"moreFacts" nullable:"true" doc:"What the place states of its kind, by name, as in listPois; operator_withheld and operator_private say why no operator is stated. Null when nothing is."`
 }
 
 // OSMCarPark is a car park OpenStreetMap maps near the asked position.
@@ -103,7 +110,8 @@ type ShareAlikeParking struct {
 func nearbyAmenities(n []parking.Nearby) []NearbyAmenity {
 	out := make([]NearbyAmenity, len(n))
 	for i, v := range n {
-		out[i] = NearbyAmenity{Kind: v.Amenity, Name: v.Name, DistanceM: v.Metres, Location: position(v.At), OSMDataAsOf: v.ExtractDate}
+		out[i] = NearbyAmenity{Kind: v.Amenity, Name: v.Name, Operator: v.Operator, Brand: v.Brand, Street: v.Street, NearStreet: v.NearStreet,
+			DistanceM: v.Metres, Location: position(v.At), OSMDataAsOf: v.ExtractDate, MoreFacts: v.More}
 	}
 	return out
 }

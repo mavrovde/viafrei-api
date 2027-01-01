@@ -30,7 +30,7 @@ where a.street_norm = (select $1::text) and a.house_number_norm = (select $2::te
 order by a.postcode is not distinct from (select $3::text) desc, address_id
 limit (select $6::int)`, "text", "text", "text", "text", "text[]", "int")
 
-// addressObjects reads the named places of interest within
+// addressObjects reads the places of interest, with a name or without, within
 // places.SameDoorM of the points ($1 longitudes, $2 latitudes) of one
 // address whose house number ($3, its search form) is the address's or
 // that carry none, of the families $4 (ruledFamilies): each once, at its
@@ -42,13 +42,13 @@ var addressObjects = named("api_address_objects", `
 with fam as (`+ruledFamilies("(select $4::text[])")+`),
 pts as (select st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography g
         from unnest((select $1::float8[]), (select $2::float8[])) u(lon, lat))
-select y.id, y.name, y.kind, y.street, y.house_number, y.postcode, y.place, y.lat, y.lon, y.d, y.source_id, y.key from (
-select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id, x.key
+select y.id, y.name, y.kind, y.street, y.house_number, y.postcode, y.place, y.lat, y.lon, y.d, y.source_id, y.key, y.operator, y.brand from (
+select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id, x.key, x.operator, x.brand
 from pts cross join lateral (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
-         p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id, p.id key
+         p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id, p.id key, p.operator, p.brand
   from osm_pois p, fam
-  where p.closed_at is null and p.geom is not null and p.name is not null and `+ofFamilies("osm_pois", "p", "(select f from fam)::text[]")+`
+  where p.closed_at is null and p.geom is not null and `+ofFamilies("osm_pois", "p", "(select f from fam)::text[]")+`
     and st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.SameDoorM)+`)
     and case when nullif(btrim(p.house_number), '') is null then st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.AtAddressM)+`)
              else lower(replace(p.house_number, ' ', '')) = (select $3::text) end) x
@@ -122,7 +122,7 @@ func (s *Store) objectsAt(ctx context.Context, tx pgx.Tx, a places.Address, stre
 	rows, _ := run(ctx, tx, addressObjects, lons, lats, number, families)
 	cs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.AddressCandidate, error) {
 		var c places.AddressCandidate
-		err := r.Scan(&c.ID, &c.Name, &c.Kind, &c.Street, &c.HouseNumber, &c.Postcode, &c.Place, &c.Location.Lat, &c.Location.Lon, &c.DistanceM, &c.Family, &c.Key)
+		err := r.Scan(&c.ID, &c.Name, &c.Kind, &c.Street, &c.HouseNumber, &c.Postcode, &c.Place, &c.Location.Lat, &c.Location.Lon, &c.DistanceM, &c.Family, &c.Key, &c.Operator, &c.Brand)
 		return c, err
 	})
 	if err != nil {

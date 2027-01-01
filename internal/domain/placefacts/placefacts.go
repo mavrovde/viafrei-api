@@ -51,6 +51,26 @@ type Facts struct {
 	StatedOn *time.Time
 }
 
+// Why no operator of a place is shown, where more is known than that none is
+// stated.
+const (
+	// OperatorWithheld: one is stated and not shown, for it may be a person.
+	OperatorWithheld = "withheld"
+	// OperatorPrivate: all that is stated is that the place is run privately.
+	OperatorPrivate = "private"
+)
+
+// OperatorMark is why no operator is shown (OperatorWithheld,
+// OperatorPrivate); "" where none is stated.
+func (f Facts) OperatorMark() string {
+	for _, mark := range []string{OperatorWithheld, OperatorPrivate} {
+		if f.More["operator_"+mark] == "yes" {
+			return mark
+		}
+	}
+	return ""
+}
+
 // Wheelchairs is the closed list of what is said of a wheelchair user's use of
 // a place.
 var Wheelchairs = []string{"yes", "limited", "no", "designated"}

@@ -11,12 +11,13 @@ import (
 )
 
 // poiMatch reads the places of interest whose name or brand holds $1 (both
-// in their search form): in the town $2, or within $5 metres of ($3, $4),
+// in their search form), or, in a town or within poiOperatorM of a point, whose
+// operator does: in the town $2, or within $5 metres of ($3, $4),
 // or anywhere; in the family $6 when set. Around a position the nearest
 // first (a pharmacy asked near a point is the closest one, whatever its
 // name); else the name spelt as asked first, then one that begins with it,
 // then the closest in trigrams and by name, as the platform ranks equal
-// matches, one without a name (found by its brand) after them; at most
+// matches, one without a name (found by its brand or operator) after them; at most
 // places.PoiReach+1 from the start, so the total says whether more matched;
 // $7 the families.
 // Every parameter is opaque (opaqued), as in every other read, so the plan
@@ -52,6 +53,12 @@ var (
 		strings.Replace(poiMatchText, poiShortScan, poiShortIndexed, 1), poiTypes...)
 )
 
+// poiOperatorM is how far from a point a place is found by its operator: no
+// index holds the operators, so every place of the circle is looked at. In a
+// town the town's places are. Anywhere, and by a text of fewer than three
+// letters around a point, no place is found by its operator.
+const poiOperatorM = `5000`
+
 // poiCandidates are the places the match then filters, from the one branch
 // its parameters name: the town's places through its index; else those
 // within the radius of the point through the GiST; else those whose name or
@@ -68,7 +75,7 @@ var (
 const poiCandidates = `(
   select ` + poiColumns + ` from osm_pois p
   where $2::text is not null and length($1::text) >= 3 and p.closed_at is null and p.place_norm = $2::text
-    and (p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%')
+    and (p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%' or lower(p.operator) like '%' || $1::text || '%')
   union all
   select ` + poiColumns + ` from osm_pois p
   where $2::text is null and $3::float8 is not null and length($1::text) >= 3 and p.closed_at is null
@@ -81,7 +88,13 @@ const poiCandidates = `(
   union all
   select ` + poiColumns + ` from osm_pois p
   where $2::text is not null and length($1::text) < 3 and p.closed_at is null and p.place_norm = $2::text
-    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0 or strpos(lower(p.operator), $1::text) > 0)
+  union all
+  select ` + poiColumns + ` from osm_pois p
+  where $2::text is null and $3::float8 is not null and length($1::text) >= 3 and p.closed_at is null
+    and st_dwithin(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, least($5::float8, ` + poiOperatorM + `))
+    and lower(p.operator) like '%' || $1::text || '%'
+    and (p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%') is not true
   union all` + poiShortScan + `)`
 
 // poiShortScan is poiCandidates' branches of a text of fewer than three

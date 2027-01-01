@@ -154,9 +154,9 @@ func registerLocation(api huma.API, s *server, op huma.Operation) {
 
 // LocationJunction is the nearest motorway junction.
 type LocationJunction struct {
-	Name         string   `json:"name"`
+	Name         *string  `json:"name" nullable:"true" doc:"Null for an OpenStreetMap node without one: road and number tell it then, where the location code list knows it."`
 	Road         *string  `json:"road" nullable:"true" doc:"The motorway it lies on; null for a junction off any motorway that can be named."`
-	Number       *string  `json:"number" nullable:"true" doc:"Its number in the BASt Location Code List (A57 30 Köln-Ehrenfeld), credited to that list: stated where the list's points that name the junction lie on one motorway and give it one number; null for a junction of two motorways, one the list numbers nowhere near, or one from the gazetteer."`
+	Number       *string  `json:"number" nullable:"true" doc:"Its number in the BASt Location Code List (A57 30 Köln-Ehrenfeld), credited to that list: stated where the list's points that name the junction lie on one motorway and give it one number, for a junction without a name the points within 500 m; null for a junction of two motorways, one the list numbers nowhere near, or one from the gazetteer."`
 	Location     Position `json:"location"`
 	DistanceM    int      `json:"distanceM"`
 	From         string   `json:"from" enum:"osm,gazetteer" doc:"osm, or gazetteer when no OpenStreetMap junction node is within reach: the gazetteer's points are sparse, so one beyond 15 km may not be the nearest there is."`

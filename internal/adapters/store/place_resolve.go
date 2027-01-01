@@ -293,7 +293,7 @@ func (r resolveReads) JunctionsNamed(ctx context.Context, core string, floor flo
 //
 //nolint:misspell // materialized is the SQL keyword
 var placeJunctionOfNames = named("api_place_junction_of_names", `
-with asked as materialized (select n.name, n.ord from unnest($1::text[]) with ordinality n(name, ord))
+with asked as materialized (select n.name, n.ord from unnest((select $1::text[])) with ordinality n(name, ord))
 select o.name
 from asked n
 cross join lateral (
@@ -327,7 +327,7 @@ func (r resolveReads) firstName(ctx context.Context, read stmt, folds []string) 
 //
 //nolint:misspell // materialized is the SQL keyword
 var placeStopOfNames = named("api_place_stop_of_names", `
-with asked as materialized (select n.name, n.ord from unnest($1::text[]) with ordinality n(name, ord))
+with asked as materialized (select n.name, n.ord from unnest((select $1::text[])) with ordinality n(name, ord))
 select g.name
 from asked n
 cross join lateral (

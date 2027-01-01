@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -114,9 +115,14 @@ func nearestOpenAddress(n, within string) string {
 // distance of the nearest one, read from a metre around it through the GiST:
 // the nearest address and those that tie with it.
 func addressesAtNearest(n, within string) string {
+	return addressesAt(n, nearestOpenAddress(n, within))
+}
+
+// addressesAt are the open addresses of the families $n at the distance d.
+func addressesAt(n, d string) string {
 	return `a.closed_at is null and a.geom is not null and ` + ofFamilies("osm_addresses", "a", `(select $`+n+`::text[])::text[]`) + `
-  and st_dwithin(a.geom, ` + atPosition + `, ` + nearestOpenAddress(n, within) + ` + 1, false)
-  and a.geom <-> ` + atPosition + ` = ` + nearestOpenAddress(n, within)
+  and st_dwithin(a.geom, ` + atPosition + `, ` + d + ` + 1, false)
+  and a.geom <-> ` + atPosition + ` = ` + d
 }
 
 // nearestAddressFamily reads the family of the open address of the families
@@ -192,12 +198,32 @@ limit 1`, "text", "text[]")
 var nearestAddress = named("api_location_address", `
 select 'osm:' || a.osm_type || a.osm_id, a.street, a.house_number, a.postcode, a.place, a.land,
        st_y(a.geom::geometry), st_x(a.geom::geometry), a.extract_date, a.source_id,
-       round(st_distance(a.geom, `+atPosition+`))::int
+       round(st_distance(a.geom, `+atPosition+`))::int`+nearestAddressRow(nearestOpenAddress("4", withinReach)), "float8", "float8", "float8", "text[]")
+
+// withinReach is the reach of the nearest address.
+const withinReach = ` and st_dwithin(a.geom, ` + atPosition + `, (select $3::float8))`
+
+// nearestAddressRow is where nearestAddress reads its one row from: of the
+// addresses at the distance d of the nearest, the first by id.
+func nearestAddressRow(d string) string {
+	return `
 from osm_addresses a
-where `+addressesAtNearest("4", ` and st_dwithin(a.geom, `+atPosition+`, (select $3::float8))`)+`
-  and st_dwithin(a.geom, `+atPosition+`, (select $3::float8))
+where ` + addressesAt("4", d) + `
+ ` + withinReach + `
 order by 'osm:' || a.osm_type || a.osm_id
-limit 1`, "float8", "float8", "float8", "text[]")
+limit 1`
+}
+
+// townNearEach is the town and the family of the nearest address, as
+// nearestAddress chooses it, of each of the points ($1 longitudes, $2
+// latitudes); a point with no address within $3 metres has no row. The distance
+// of the nearest (d) is read once a point.
+var townNearEach = named("api_town_near_each", `
+select q.n, a.place, a.source_id
+from (select v.n, st_setsrid(st_makepoint(v.lon, v.lat), 4326)::geography g
+        from unnest((select $1::float8[]), (select $2::float8[])) with ordinality v(lon, lat, n) offset 0) q
+cross join lateral (select `+strings.ReplaceAll(nearestOpenAddress("4", withinReach), atPosition, "q.g")+` d offset 0) n
+cross join lateral (select a.place, a.source_id`+strings.ReplaceAll(nearestAddressRow("n.d"), atPosition, "q.g")+`) a`, "float8[]", "float8[]", "float8", "text[]")
 
 func scanPlace(r pgx.CollectableRow) (places.Place, error) {
 	var v places.Place
@@ -401,24 +427,7 @@ func stateAt(ctx context.Context, tx pgx.Tx, q places.LocationQuery, district *p
 var gemeindeAt = named("api_location_gemeinde", `
 with pt as (select st_setsrid(st_makepoint((select $2::float8), (select $3::float8)), 4326)::geography g),
 gem as (
-  select x.pref, x.admin_code, x.name, x.source_id from (
-    (select 1 pref, g.admin_code, g.name, g.source_id
-       from gazetteer_places g, pt
-      where (select $1::text) is not null
-        and `+keyedGemeinde+` and g.name_norm = (select $1::text)
-        and st_dwithin(g.geom, pt.g, (select $4::float8))
-      order by g.geom <-> pt.g
-      limit 1)
-    union all
-    (select 2 pref, g.admin_code, g.name, g.source_id
-       from gazetteer_places g
-      where `+keyedGemeinde+`
-        and st_dwithin(g.geom, (select pt.g from pt), (select $5::float8))
-      order by g.geom <-> (select pt.g from pt)
-      limit 1)
-  ) x
-  order by pref
-  limit 1)
+  `+gemeindeRule("", "(select $1::text)", "gazetteer_places g, pt", "pt.g", "(select pt.g from pt)")+`)
 select gem.pref = 1, gem.admin_code, gem.name,
        (select d.name from gazetteer_places d
          where d.closed_at is null and d.source_id = 'bkg_gvisys' and d.kind = 'district' and d.admin_code = left(gem.admin_code, 5)
@@ -430,6 +439,31 @@ select gem.pref = 1, gem.admin_code, gem.name,
        (select s.slug from place_slugs s where s.ags = gem.admin_code)
 from gem
 where gem.source_id = any((select $6::text[])::text[])`, "text", "float8", "float8", "float8", "float8", "text[]")
+
+// gemeindeRule chooses the Gemeinde of a point: the one its nearest address
+// names as its town (town, folded; pref 1), nearest to the point (named, over
+// from) within $4 metres, else the one whose centre is nearest (at) within $5
+// (pref 2). cols are further columns of the Gemeinde g, each after a comma.
+func gemeindeRule(cols, town, from, named, at string) string {
+	return `select x.* from (
+    (select 1 pref, g.admin_code, g.name, g.source_id` + cols + `
+       from ` + from + `
+      where ` + town + ` is not null
+        and ` + keyedGemeinde + ` and g.name_norm = ` + town + `
+        and st_dwithin(g.geom, ` + named + `, (select $4::float8))
+      order by g.geom <-> ` + named + `
+      limit 1)
+    union all
+    (select 2 pref, g.admin_code, g.name, g.source_id` + cols + `
+       from gazetteer_places g
+      where ` + keyedGemeinde + `
+        and st_dwithin(g.geom, ` + at + `, (select $5::float8))
+      order by g.geom <-> ` + at + `
+      limit 1)
+  ) x
+  order by pref
+  limit 1`
+}
 
 // keyedGemeinde is an open BKG Gemeinde row g with its eight-digit key, as
 // the platform's keyedGemeinde.

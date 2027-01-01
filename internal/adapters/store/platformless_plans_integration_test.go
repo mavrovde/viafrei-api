@@ -38,7 +38,10 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	},
 	"api_schema_facts": casesOf(`select`),
 	// Points near the planted centre, one far from all, and none.
-	"api_municipality_near_each": casesOf(`select '{-41.1,-41.2,0}'::float8[], '{79.1,79.15,0}'::float8[], 20000::float8 union all select '{}'::float8[], '{}'::float8[], 20000`),
+	"api_municipality_near_each": casesOf(`select '{planten,null,nirgends}'::text[], '{-41.1,-41.2,0}'::float8[], '{79.1,79.15,0}'::float8[], 25000::float8, 20000::float8, '{bkg_gvisys}'::text[]
+	                             union all select '{}'::text[], '{}'::float8[], '{}'::float8[], 25000, 20000, '{bkg_gvisys}'::text[]`),
+	"api_town_near_each": casesOf(`select array_agg(x.lon), array_agg(x.lat), 5000::float8, ` + platformlessFamilies + ` from (select st_x(geom::geometry) lon, st_y(geom::geometry) lat from public.osm_addresses where closed_at is null order by id limit 5) x
+	                             union all select '{0}'::float8[], '{30}'::float8[], 5000, ` + platformlessFamilies),
 	// Names of which one is borne, and none that is.
 	"api_place_junction_of_names": casesOf(`select '{"planter kreuz","kreuz planten"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),
 	"api_place_stop_of_names":     casesOf(`select '{"markt planten","planten markt"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),

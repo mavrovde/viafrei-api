@@ -129,6 +129,7 @@ func TestAPlacesSourceMissingFromTheListCostsItsFactsAlone(t *testing.T) {
 			"api_postcode_centre":         {fams, "99999"},
 			"api_near_national_border":    {[]float64{at.Lon}, []float64{at.Lat}, 5000, fams},
 			"api_place_junctions_named":   {"ost", 0.4, 5, fams},
+			"api_town_near_each":          {[]float64{at.Lon}, []float64{at.Lat}, 5000, fams},
 			"api_place_junction_of_names": {[]string{"kreuz ost"}, fams},
 			"api_place_street_by_place":   {"weg", "weg", "ort", "ort", 5, fams},
 		} {

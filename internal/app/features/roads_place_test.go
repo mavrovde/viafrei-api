@@ -29,7 +29,7 @@ func placeService(f *roadFake) *features.Service {
 	f.fake = &fake{}
 	f.reg = placeRegister
 	return features.New(features.Repositories{Register: f, Roads: f},
-		features.Settings{Language: "en", EndedRetention: 24 * time.Hour}, func() time.Time { return now })
+		features.Settings{Language: "en", EndedRetention: 24 * time.Hour, MunicipalityReads: 5}, func() time.Time { return now })
 }
 
 // A situation's junctions are read only by a key that may read the
@@ -87,10 +87,11 @@ func TestTheMunicipalityNearASituation(t *testing.T) {
 	at := geo.Point{Lat: 52.35, Lon: 9.7}
 	sits := func() []roads.Situation {
 		v := placedSituations()
-		v[0].Location, v[1].Location = &at, &at
-		return append(v, roads.Situation{ID: "d", Family: "r1", Location: &at})
+		land := "03"
+		v[0].Location, v[1].Location, v[1].State = &at, &at, &land
+		return append(v, roads.Situation{ID: "d", Family: "r1", Location: &at, State: &land})
 	}
-	near := &roads.NearMunicipality{Town: roads.Town{ID: "7", Name: "Musterstadt"}, DistanceM: 900}
+	near := &roads.NearMunicipality{Town: roads.Town{ID: "7", AGS: "03241001", Name: "Musterstadt"}, DistanceM: 900}
 	every := key("commercial", scopes, "r1", features.CorridorFamily, "bkg_gvisys")
 	f := &roadFake{road: roads.Road{Ref: "B6", Class: roads.ClassFederal}, sits: sits(), near: near}
 	m, err := placeService(f).MotorwayConditions(ctx, every, roads.CorridorQuery{Road: "B6"})
@@ -117,6 +118,12 @@ func TestTheMunicipalityNearASituation(t *testing.T) {
 	}
 	if n, fams, err := one(&roadFake{}, every); err != nil || n != nil || !slices.Equal(fams, []string{"r1"}) {
 		t.Errorf("none near: %+v %v %v", n, fams, err)
+	}
+	// Named by an address, the address is credited too.
+	named := *near
+	named.Inside, named.AddressFamily = true, "addr"
+	if n, fams, err := one(&roadFake{near: &named}, every); err != nil || n == nil || !n.Inside || !slices.Equal(fams, []string{"r1", "bkg_gvisys", "addr"}) {
+		t.Errorf("by the address: %+v %v %v", n, fams, err)
 	}
 	if _, _, err := one(&roadFake{nearErr: errStore}, every); !errors.Is(err, errStore) {
 		t.Errorf("a failed read: %v", err)

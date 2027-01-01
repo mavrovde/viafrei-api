@@ -76,7 +76,7 @@ type roadFake struct {
 	roadCalls, readCalls int
 }
 
-func (f *roadFake) MunicipalitiesNear(_ context.Context, at []geo.Point, _ float64) (map[geo.Point]roads.NearMunicipality, error) {
+func (f *roadFake) MunicipalitiesNear(_ context.Context, at []geo.Point, _ float64, _ []string) (map[geo.Point]roads.NearMunicipality, error) {
 	f.gotNear = at
 	out := map[geo.Point]roads.NearMunicipality{}
 	if f.near != nil {

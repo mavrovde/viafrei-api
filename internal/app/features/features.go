@@ -207,7 +207,10 @@ type Settings struct {
 	PlacesLargest int
 	// MunicipalityNearM is how far the centre of a municipality may lie from a
 	// road situation's point and still name it (roads.municipality_near_m).
+	// MunicipalityReads is how many points of one answer are asked for it
+	// (roads.municipality_reads).
 	MunicipalityNearM float64
+	MunicipalityReads int
 	// StreetNearM is how far a street may lie from a message's point and
 	// still name it (translation.street_near_m); StreetReads how many
 	// messages of one answer get a street read (translation.street_reads).

@@ -16,10 +16,10 @@ import (
 
 // Roads is the port to the road-conditions store.
 type Roads interface {
-	// MunicipalitiesNear returns, by the point, the municipality whose centre
-	// is nearest to each point and within maxM metres of it; a point with none
-	// is absent.
-	MunicipalitiesNear(ctx context.Context, at []geo.Point, maxM float64) (map[geo.Point]roads.NearMunicipality, error)
+	// MunicipalitiesNear returns, by the point, the municipality of each point:
+	// the town of its nearest address, else the one whose centre is nearest,
+	// within maxM metres of it, of the families; a point with none is absent.
+	MunicipalitiesNear(ctx context.Context, at []geo.Point, maxM float64, families []string) (map[geo.Point]roads.NearMunicipality, error)
 	// Road returns the road with a canonical reference, or
 	// roads.ErrUnknownRoad.
 	Road(ctx context.Context, ref string) (roads.Road, error)
@@ -178,7 +178,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, place strin
 		return Conditions{}, err
 	}
 	s.countUnlisted(ctx, p.Items)
-	registers, err := s.placed(ctx, gate, p.Items)
+	registers, err := s.placed(ctx, reg, gate, p.Items)
 	if err != nil {
 		return Conditions{}, err
 	}
@@ -508,7 +508,7 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	}
 	items := []roads.Situation{sit}
 	s.translateSituations(ctx, items, "")
-	registers, err := s.placed(ctx, gate, items)
+	registers, err := s.placed(ctx, reg, gate, items)
 	if err != nil {
 		return Answer[roads.Situation]{}, err
 	}
@@ -528,22 +528,24 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	return out, nil
 }
 
-// placed is placedFor, and names the municipality near each of items that lies
-// on no stretch between junctions (roads.NearMunicipality), within
-// roads.municipality_near_m: many a roadwork is published with a road and a
-// point alone. It returns the families that then say where one lies.
-func (s *Service) placed(ctx context.Context, gate access.Gate, items []roads.Situation) ([]string, error) {
+// placed is placedFor, and names the municipality of each of items that lies
+// on no stretch between junctions (roads.NearMunicipality), for the first
+// roads.municipality_reads of their points: many a roadwork is published with a
+// road and a point alone. It returns the families that then say where one lies,
+// the addresses among them where one named the town.
+func (s *Service) placed(ctx context.Context, reg []access.Terms, gate access.Gate, items []roads.Situation) ([]string, error) {
 	out := placedFor(gate, items)
-	at := roads.Unplaced(items)
-	if len(at) == 0 || !gate.Permits(gazetteerFamily) {
+	at := roads.Unplaced(items, s.set.MunicipalityReads)
+	permitted, _, err := gate.Answer(access.Answering(reg, "places"))
+	if len(at) == 0 || err != nil || !slices.Contains(permitted, gazetteerFamily) {
 		return out, nil
 	}
-	near, err := s.repos.Roads.MunicipalitiesNear(ctx, at, s.set.MunicipalityNearM)
+	near, err := s.repos.Roads.MunicipalitiesNear(ctx, at, s.set.MunicipalityNearM, permitted)
 	if err != nil {
 		return nil, err
 	}
-	if roads.SetNear(items, near) {
-		out = appendNew(out, gazetteerFamily)
+	if addresses, some := roads.SetNear(items, near); some {
+		out = appendNew(appendNew(out, gazetteerFamily), addresses...)
 	}
 	return out, nil
 }

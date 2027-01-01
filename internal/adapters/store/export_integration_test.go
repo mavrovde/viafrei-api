@@ -449,7 +449,8 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
-	"api_municipality_near_each":      "the municipality near each situation of a page; the platform names none beside a situation, and the outcome is asserted on its own (TestTheMunicipalityNearEachPoint)",
+	"api_town_near_each":              "the town of the nearest address of each situation of a page, as api_location_address chooses it; the platform names none beside a situation, and the outcome is asserted on its own (TestTheMunicipalityNearEachPoint)",
+	"api_municipality_near_each":      "the municipality of each situation of a page, by the rule of api_location_gemeinde; the platform names none beside a situation, and the outcome is asserted on its own (TestTheMunicipalityNearEachPoint)",
 	"api_place_junction_of_names":     "the junction that bears another form of the name asked; the platform knew one form alone, and the outcome is asserted on its own (TestAJunctionIsFoundByEitherFormOfItsName)",
 	"api_place_stop_of_names":         "the stop that bears the words asked in another order; the platform knew one order alone, and the outcome is asserted on its own (TestAStopIsFoundWithItsTownBehind)",
 	"api_train_kinds":                 "how the railway's stored boards name a train by its number; the platform's boards name no kind the timetable lacks, and the outcome is asserted on its own (TestTrainKindsAreReadOffEveryStoredBoard)",

@@ -354,7 +354,7 @@ func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate
 	// Their descriptions in the page's language, as getMotorwayConditions
 	// answers its situations.
 	s.translateSituations(ctx, sits, "")
-	credited, err := s.placed(ctx, gate, sits)
+	credited, err := s.placed(ctx, reg, gate, sits)
 	if err != nil {
 		return nil, nil, err
 	}

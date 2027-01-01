@@ -55,6 +55,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		FurtherTextsOff:   !cfg.Translation.FurtherTexts,
 		Length:            translationLength(cfg),
 		MunicipalityNearM: float64(cfg.Roads.MunicipalityNearM),
+		MunicipalityReads: cfg.Roads.MunicipalityReads,
 		StreetNearM:       float64(cfg.Translation.StreetNearM),
 		StreetReads:       cfg.Translation.StreetReads,
 		StreetLookups:     cfg.Parking.StreetLookups,

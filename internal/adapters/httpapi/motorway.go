@@ -66,7 +66,7 @@ type MotorwayBlock struct {
 	RoadWide         MotorwayRoadWide    `json:"roadWide" doc:"The counts of the whole road at the sweep, whatever direction, kinds, limit or cursor ask."`
 	Measured         *MotorwayMeasured   `json:"measured" doc:"The measured state at the road's counting sites in the last 30 minutes; null when the key may not read it or no site measured."`
 	LampReasonsTotal int                 `json:"lampReasonsTotal" doc:"The lamp's reasons when a measure published as several sections is one reason, as the platform counts them."`
-	PlannedNow       []MotorwayPlan      `json:"plannedNow" doc:"The plan's short-duration works in force on the road now (at most 20); empty when none or the key may not read the plan."`
+	PlannedNow       []MotorwayPlan      `json:"plannedNow" doc:"The plan's short-duration works in force on the road now (at most 20), those left out that the road operator lists there itself; empty when none or the key may not read the plan."`
 	Events           []MotorwayEntryView `json:"events" doc:"The road operator's warnings, roadworks and closures at the sweep, one entry per site, in the platform's order (jams first), up to limit."`
 }
 

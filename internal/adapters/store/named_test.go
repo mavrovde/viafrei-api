@@ -87,6 +87,8 @@ func withoutTrafficEvents(sql string) string {
 		motorwayFrameRows,
 		// an Autobahn row's site key, computed from the payload where its writer stored none, never answered
 		autobahnSiteKey,
+		// and its start, computed from the payload where its writer stored none, never answered
+		autobahnStartByPayload,
 		// a Land's traffic messages, handed whole to the traffic events relation around them
 		landMessages("$3"), landMessages("$8")}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
@@ -403,11 +405,11 @@ var messageReads = []struct {
 	needs *regexp.Regexp
 }{
 	{why: "the traffic events, their restriction in the columns", needs: carriedRule,
-		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from road_events e\s`)},
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id, false\s+from road_events e\s`)},
 	{why: "the traffic events of a Land or of de, their restriction in the columns", needs: carriedRule,
-		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from \(select [a-z_., ]+ from road_events r where [^;=]{1,60} = 'de' union all select [a-z_., ]+ from road_events r where [^;]{1,60} <> 'de' and r\.land_code = [^;=]{1,60}\) e\s`)},
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id, false\s+from \(select [a-z_., ]+ from road_events r where [^;=]{1,60} = 'de' union all select [a-z_., ]+ from road_events r where [^;]{1,60} <> 'de' and r\.land_code = [^;=]{1,60}\) e\s`)},
 	{why: "the traffic events near a point, their restriction in the columns", needs: carriedRule,
-		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id\s+from \(select [^;]*? kind, [^;]*? severity, [^;]*? at\s+from road_events e\s`)},
+		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id, false\s+from \(select [^;]*? kind, [^;]*? severity, [^;]*? at\s+from road_events e\s`)},
 	{why: "the platform's relation of the traffic events, its restriction in the columns", needs: carriedRule,
 		is: regexp.MustCompile(`e\.confidentiality(?:,\s+e\.land_code,\s+NULL::text AS site_key)?\s+FROM road_events e\s`)},
 	{why: "the keys were decided before, in cur", needs: keysRuled,

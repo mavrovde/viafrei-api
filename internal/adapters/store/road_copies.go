@@ -1,6 +1,10 @@
 package store
 
-import "github.com/mavrovde/viafrei-api/internal/domain/roads"
+import (
+	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+)
 
 // twinOf is the publisher's id of the row that the road event e repeats: the
 // one its own payload (p) names, for a source of placed, or its twin by the
@@ -31,14 +35,42 @@ const copied = `((m0.feed_key, m0.publication_id) in (
 const operatorWorks = `(select jsonb_agg(distinct jsonb_strip_nulls(jsonb_build_object('number', regexp_replace(w.ext_id, '(--|#).*$', ''),
            'starts', coalesce(w.starts_at, case when not w.future then w.observed_at end), 'closes', w.kind = 'closure' or coalesce(w.is_blocked, '') = 'true'))) from m w)`
 
-// copiedByNumber is whether the message m0 of a road's status repeats a works
-// the operator lists there ($20, operatorWorks): one of a source that is told to
-// repeat the operator by the works' number ($16 to $18). As in every list of
-// situations (copiesIn), nothing graver and nothing in force hides behind it: a
-// closure, now or ahead, stays beside works that close nothing, and a works
-// begun beside one that begins later.
-const copiedByNumber = `exists (select from unnest($16::text[], $17::text[], $18::text[]) c(f, o, b), jsonb_to_recordset($20::jsonb) w(number text, starts timestamptz, closes boolean)
+// copiedByNumber is whether the message m0 of a road repeats a works the operator
+// lists there (works, operatorWorks): one of a source that is told to repeat the
+// operator by the works' number (source, of and by, answers.Copies). As in every
+// list of situations (copiesIn), nothing graver and nothing in force at at hides
+// behind it: a message that closes the road (closes, over m0) stays beside works
+// that close nothing, and a works begun beside one that begins later.
+func copiedByNumber(works, source, of, by, closes, at string) string {
+	return `exists (select from unnest(` + source + `::text[], ` + of + `::text[], ` + by + `::text[]) c(f, o, b), jsonb_to_recordset(` + works + `) w(number text, starts timestamptz, closes boolean)
            where c.f = m0.feed_key and c.o = '` + roads.MotorwayFamily + `' and c.b = 'number' and w.number = regexp_replace(m0.publication_id, '(--|#).*$', '')
-             and (w.closes or not (coalesce(m0.type_closes, false) or coalesce(m0.closes_text, false) or m0.closure_ahead_from is not null))
-             and w.starts <= greatest($2::timestamptz, case when m0.valid_windows is not null and not m0.valid_windows @> $2::timestamptz
-               then (select min(lower(x)) from unnest(m0.valid_windows) x where lower(x) > $2::timestamptz) else m0.overall_start end))`
+             and (w.closes or not (` + closes + `))
+             and w.starts <= greatest(` + at + `, case when m0.valid_windows is not null and not m0.valid_windows @> ` + at + `
+               then (select min(lower(x)) from unnest(m0.valid_windows) x where lower(x) > ` + at + `) else m0.overall_start end))`
+}
+
+// statusCopied is copiedByNumber for the road status: $20 the works its listing
+// of the operator's entries found, $16 to $18 the copying sources.
+var statusCopied = copiedByNumber("$20::jsonb", "$16", "$17", "$18",
+	`coalesce(m0.type_closes, false) or coalesce(m0.closes_text, false) or m0.closure_ahead_from is not null`, "$2::timestamptz")
+
+// autobahnStartByPayload is when the operator's entry e begins and whether it is
+// marked as future, out of its payload, for a row its writer derived neither for.
+const autobahnStartByPayload = `select x.starts_at, x.future from autobahn_starts_at(autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) x where e.derived_site_key is null`
+
+// operatorWorksNow are the works the operator lists on the road ($2) at its
+// newest sweep $5 and that are in force then, as operatorWorks states them: by
+// the start each row was written with, or for a row without one by its payload.
+var operatorWorksNow = `(select coalesce(jsonb_agg(distinct jsonb_build_object('number', regexp_replace(e.ext_id, '(--|#).*$', ''),
+           'starts', coalesce(s.starts_at, e.observed_at), 'closes', e.kind = 'closure' or coalesce(e.is_blocked, false))), '[]')
+    from autobahn_events e
+    cross join lateral (select e.derived_starts_at starts_at, e.derived_future future where e.derived_site_key is not null
+      union all
+      ` + autobahnStartByPayload + `) s
+   where e.road = any($2::text[]) and e.observed_at = $5::timestamptz and e.kind in ('closure', 'roadworks')
+     and not coalesce(s.future, false) and coalesce(s.starts_at <= $3::timestamptz, true) and not ` + exitSweepOutOfForce + `)`
+
+// planNowCopied is copiedByNumber for the plan's works in force e of a motorway
+// ($6 to $8 the copying sources), beside the operator's (operatorWorksNow).
+var planNowCopied = strings.ReplaceAll(copiedByNumber(operatorWorksNow, "$6", "$7", "$8",
+	`coalesce(m0.event_type ~* 'closure|closed|blocked|sperrung', false)`, "$3::timestamptz"), "m0.", "e.")

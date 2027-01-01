@@ -166,7 +166,7 @@ var (
                when e.feed_key = any($11::text[]) then not `+jamShaped+` and not `+planSuspended+`
                else not `+jamShaped+` end
   ),
-  m as (select id, feed_key, road_number, event_type, publisher, referent_from, referent_to, distance_from_m, distance_to_m, overall_start, overall_end, last_seen_at, publication_id, source_id, feed_ts, valid_windows, type_closes, closes_text, closure_ahead_from, closure_ahead_to, twin_of, distance_m from m0 where not (`+copied+` or `+copiedByNumber+`)),
+  m as (select id, feed_key, road_number, event_type, publisher, referent_from, referent_to, distance_from_m, distance_to_m, overall_start, overall_end, last_seen_at, publication_id, source_id, feed_ts, valid_windows, type_closes, closes_text, closure_ahead_from, closure_ahead_to, twin_of, distance_m from m0 where not (`+copied+` or `+statusCopied+`)),
   page as (
     select id, feed_key, road_number, event_type, publisher, referent_from, referent_to, distance_from_m, distance_to_m, overall_start, overall_end, last_seen_at, publication_id, source_id, feed_ts, valid_windows, type_closes, closes_text, closure_ahead_from, closure_ahead_to, twin_of, distance_m, total_rows, total_planned, total_current, total_closed, near_rows, near_closed, total_programme, feed_keys, current_feed_keys, class_rn from (
     select m.id, m.feed_key, m.road_number, m.event_type, m.publisher, m.referent_from, m.referent_to, m.distance_from_m, m.distance_to_m, m.overall_start, m.overall_end, m.last_seen_at, m.publication_id, m.source_id, m.feed_ts, m.valid_windows, m.type_closes, m.closes_text, m.closure_ahead_from, m.closure_ahead_to, m.twin_of, m.distance_m,
@@ -224,7 +224,7 @@ var (
          jsonb_path_query_first(o.n, '$.groupOfLocations[0].**.roadName[0].values[0].value[0]."#text"') #>> '{}' as section_name,
          jsonb_path_query_first(o.n, '$.cause[0].causeDescription[0].values[0].value[0]."#text"') #>> '{}' as cause,
          p.total_rows, p.total_planned, p.total_current, p.total_closed, p.total_programme, p.near_rows, p.near_closed, p.feed_keys, p.current_feed_keys,
-         (select array_agg(distinct m0.feed_key) from m0 where `+copied+` or `+copiedByNumber+`) as also_feed_keys,
+         (select array_agg(distinct m0.feed_key) from m0 where `+copied+` or `+statusCopied+`) as also_feed_keys,
          coalesce(
            jsonb_path_query_first(dp.p, '$.headerInformation.headerInformationExtension.EventName."#text"') #>> '{}',
            jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',

@@ -261,8 +261,9 @@ var (
     left join lateral (select x from unnest(e.valid_windows) x where x @> $3::timestamptz limit 1) w on true
    where e.deleted_at is null and `+messagesGiven("e", "$1::text[]")+` and e.closed_at is null and e.road_number = any($2::text[])
      and `+planInForce+`
+     and not `+planNowCopied+`
    order by array_position($2::text[], e.road_number), coalesce(lower(w.x), e.overall_start) nulls last, e.publication_id
-   limit $4::int`, "text[]", "text[]", "timestamptz", "int")
+   limit $4::int`, "text[]", "text[]", "timestamptz", "int", "timestamptz", "text[]", "text[]", "text[]")
 	motorwayJamTicks = named("api_motorway_jam_ticks", `
   with q as (
     select q.road, q.stem, q.title, q.subtitle, (q.i - 1)::int as grp

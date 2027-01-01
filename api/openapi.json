@@ -30155,7 +30155,7 @@
             "type": "integer"
           },
           "current": {
-            "description": "Plan works in force on a road the live sweep answers.",
+            "description": "Plan works in force on a road the live sweep answers, those left out that the road operator lists there itself.",
             "format": "int64",
             "type": "integer"
           },

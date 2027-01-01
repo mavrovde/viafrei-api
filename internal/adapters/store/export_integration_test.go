@@ -252,15 +252,32 @@ func WithNames(name string, args []any) []any {
 // has, where the named one takes, behind them, the sources the frozen one
 // names in its text or looks for in its table.
 var frozenParams = map[string]int{"api_road_forecast_near": 7, "api_road_stations_loaded": 1, "api_motorway_measured": 3, "api_motorway_webcams": 4, "api_road_status_planned": 13, "api_lorry_place_city": 6,
-	"api_parking_near": 12, "api_parking_near_own": 12, "api_parking_near_share_alike": 12, "api_parking_road": 13, "api_parking_circles": 9}
+	"api_parking_near": 12, "api_parking_near_own": 12, "api_parking_near_share_alike": 12, "api_parking_road": 13, "api_parking_circles": 9,
+	"api_motorways": 6, "api_motorways_live_land": 6}
+
+// behindFrozen are how many columns a named statement answers behind those of
+// its frozen one: what the store keeps for its next read, no part of an answer.
+var behindFrozen = map[string]int{"api_road_status_autobahn": 1}
+
+// asFrozen are the rows of the named statement without the columns its frozen
+// one has not.
+func asFrozen(name string, rows []string) []string {
+	for range behindFrozen[name] {
+		for i, r := range rows {
+			rows[i] = r[:strings.LastIndex(r, "\x1f")]
+		}
+	}
+	return rows
+}
 
 // unknownToPlatform are the tests, by name, that answer from sources the
 // platform never knew.
 var unknownToPlatform sync.Map
 
 // UnknownToThePlatform says that t and its subtests register a source the
-// platform never knew, or state how one is answered or dated otherwise than
-// it did:
+// platform never knew, or rows it never listed (a place without a name, a
+// works two sources number alike, one announced in words), or state how one is
+// answered or dated otherwise than it did:
 // the frozen statements name their sources in their text and their register
 // reads no facts of a source, so there is nothing to compare; t asserts the
 // rows itself.
@@ -826,7 +843,7 @@ func replay(ctx context.Context, conn *pgx.Conn, c parityCheck, onMiss func(Pari
 			return nil
 		}
 		// Order is each caller's (its own tests hold it): rows compare as a set.
-		if !slices.Equal(sorted(got), sorted(want)) {
+		if got = asFrozen(c.name, got); !slices.Equal(sorted(got), sorted(want)) {
 			miss(plan, got, want)
 		}
 	}

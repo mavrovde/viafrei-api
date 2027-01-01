@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
 // roadStatusSeed is the motorway's sweep and live entries, a plan works in
@@ -116,5 +117,52 @@ func TestARoadStatusRowNamesWhoseCopyItStandsFor(t *testing.T) {
 	want := map[string][]string{"both": {"traffic_hamburg"}, "node": {"traffic_hamburg"}, "alone": nil, "own": nil, "plan-14": {"ald_14d"}, "plan-akd": {"roadworks_akd"}}
 	if !maps.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+// TestTheRoadStatusCountsAWorksOnce: a works the operator lists on the road,
+// which a plan source repeats by its number, is one entry of the status and of
+// its counts, and the source that repeats it is credited. What says more stays:
+// an entry that closes the road, one in force beside a works the operator
+// announces, and one of a number the operator does not list.
+func TestTheRoadStatusCountsAWorksOnce(t *testing.T) {
+	store.UnknownToThePlatform(t)
+	req.Covers(t, "FR-ROAD-003")
+	st, _ := private(t,
+		`select vf_test.ensure_day('public.autobahn_events', now())`,
+		`insert into public.autobahn_roads (road) values ('A992') on conflict do nothing`,
+		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, geom, raw, raw_hash, source)
+		 select now() - interval '1 minute', 'A992', 'roadworks', v.x, 'A992 | ' || v.x, 'SRID=4326;POINT(11.9 48.4)'::geography,
+		        jsonb_build_object('isBlocked', 'false', 'future', v.f, 'description', jsonb_build_array('Beginn: ' || to_char((now() + v.s::interval) at time zone 'Europe/Berlin', 'DD.MM.YY "um" HH24:MI'))),
+		        decode(md5(v.x), 'hex'), 'autobahn'
+		   from (values ('2026-000001--p.1', 'false', '-3 days'), ('2026-000001--p.2', 'false', '-2 days'), ('2026-000002--p.1', 'false', '-3 days'),
+		                ('2026-000003--p.1', 'true', '1 day'), ('2026-000004--p.1', 'true', '1 day')) v(x, f, s)`,
+		`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at)
+		 select 'roadworks_bast', 's', v.id, 1, '{"situationRecord": [{}]}', v.t, 'A992', now() + v.s::interval, now() + interval '30 days', 'roadworks_bast', now(), now(), now()
+		   from (values ('2026-000001#1', 'MaintenanceWorks', '-9 days'), ('2026-000002#1', 'roadClosure', '-9 days'), ('2026-000003#1', 'MaintenanceWorks', '-9 days'),
+		                ('2026-000004#1', 'MaintenanceWorks', '2 days'), ('2026-000005#1', 'MaintenanceWorks', '-9 days')) v(id, t, s)`)
+	q, ok := roads.RoadStatusQueryOf("A992", roads.ClassMotorway, 20, time.Now(), time.Time{}, append(every(t), "autobahn", "roadworks_bast"))
+	if !ok {
+		t.Fatalf("query %+v", q)
+	}
+	r, err := st.RoadStatus(bounded(t), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan []string
+	for _, v := range r.Planned {
+		plan = append(plan, *v.PublicationID)
+	}
+	slices.Sort(plan)
+	if want := []string{"2026-000002#1", "2026-000003#1", "2026-000005#1"}; !slices.Equal(plan, want) || len(r.Live) != 5 {
+		t.Errorf("the plan's entries %v, want %v beside %d of the operator's", plan, want, len(r.Live))
+	}
+	if c := roads.RoadStatusAnswerOf(q, r).Counts; c.Total != 8 || c.Closed != 1 || c.Current != 2 || c.Planned != 0 {
+		t.Errorf("counts %+v", c)
+	}
+	// Without the operator's newest sweep nothing is repeated.
+	q.Now, q.WindowEnd = q.Now.Add(2*time.Hour), q.WindowEnd.Add(2*time.Hour)
+	if r, err = st.RoadStatus(bounded(t), q); err != nil || len(r.Live) != 0 || len(r.Planned) != 5 {
+		t.Errorf("no sweep: %d of the operator's, %d of the plan's, %v", len(r.Live), len(r.Planned), err)
 	}
 }

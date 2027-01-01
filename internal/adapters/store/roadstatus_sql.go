@@ -38,7 +38,7 @@ var (
            e.observed_at,
            case when $6::float8 is null then null
                 else ST_Distance(e.geom, ST_SetSRID(ST_MakePoint($6::float8, $7::float8), 4326)::geography)::int end as distance_m,
-           k.site
+           k.site, s.starts_at, s.future
     from (
 `+motorwaySweepRows("$10", "$11::boolean")+`
     cross join lateral (
@@ -98,7 +98,7 @@ var (
            (count(*) over (partition by m.site))::int as segments
     from m
   )
-  select feed_key, road, kind, ext_id, title, subtitle, extent, lat, lon, is_blocked, start_ts, description, observed_at, distance_m, segments, total_rows, total_closed, near_rows, near_closed, feed_keys, class_rn from (
+  select feed_key, road, kind, ext_id, title, subtitle, extent, lat, lon, is_blocked, start_ts, description, observed_at, distance_m, segments, total_rows, total_closed, near_rows, near_closed, feed_keys, class_rn, works from (
   select m.feed_key, m.road, m.kind, m.ext_id, m.title, m.subtitle, m.extent,
          m.lat, m.lon, m.is_blocked, m.start_ts, m.description, m.observed_at, m.distance_m, m.segments,
          (count(*) over ())::int as total_rows,
@@ -110,6 +110,7 @@ var (
             where m.distance_m <= 3000 and (m.kind = 'closure' or coalesce(m.is_blocked, '') = 'true')
           ) over ())::int as near_closed,
          (select array_agg(distinct feed_key) from m) as feed_keys,
+         `+operatorWorks+` as works,
          row_number() over (
            partition by (m.kind = 'closure' or coalesce(m.is_blocked, '') = 'true')
            order by case when $6::float8 is null then array_position($1::text[], m.road) end,
@@ -165,7 +166,7 @@ var (
                when e.feed_key = any($11::text[]) then not `+jamShaped+` and not `+planSuspended+`
                else not `+jamShaped+` end
   ),
-  m as (select id, feed_key, road_number, event_type, publisher, referent_from, referent_to, distance_from_m, distance_to_m, overall_start, overall_end, last_seen_at, publication_id, source_id, feed_ts, valid_windows, type_closes, closes_text, closure_ahead_from, closure_ahead_to, twin_of, distance_m from m0 where not `+copied+`),
+  m as (select id, feed_key, road_number, event_type, publisher, referent_from, referent_to, distance_from_m, distance_to_m, overall_start, overall_end, last_seen_at, publication_id, source_id, feed_ts, valid_windows, type_closes, closes_text, closure_ahead_from, closure_ahead_to, twin_of, distance_m from m0 where not (`+copied+` or `+copiedByNumber+`)),
   page as (
     select id, feed_key, road_number, event_type, publisher, referent_from, referent_to, distance_from_m, distance_to_m, overall_start, overall_end, last_seen_at, publication_id, source_id, feed_ts, valid_windows, type_closes, closes_text, closure_ahead_from, closure_ahead_to, twin_of, distance_m, total_rows, total_planned, total_current, total_closed, near_rows, near_closed, total_programme, feed_keys, current_feed_keys, class_rn from (
     select m.id, m.feed_key, m.road_number, m.event_type, m.publisher, m.referent_from, m.referent_to, m.distance_from_m, m.distance_to_m, m.overall_start, m.overall_end, m.last_seen_at, m.publication_id, m.source_id, m.feed_ts, m.valid_windows, m.type_closes, m.closes_text, m.closure_ahead_from, m.closure_ahead_to, m.twin_of, m.distance_m,
@@ -223,7 +224,7 @@ var (
          jsonb_path_query_first(o.n, '$.groupOfLocations[0].**.roadName[0].values[0].value[0]."#text"') #>> '{}' as section_name,
          jsonb_path_query_first(o.n, '$.cause[0].causeDescription[0].values[0].value[0]."#text"') #>> '{}' as cause,
          p.total_rows, p.total_planned, p.total_current, p.total_closed, p.total_programme, p.near_rows, p.near_closed, p.feed_keys, p.current_feed_keys,
-         (select array_agg(distinct m0.feed_key) from m0 where `+copied+`) as also_feed_keys,
+         (select array_agg(distinct m0.feed_key) from m0 where `+copied+` or `+copiedByNumber+`) as also_feed_keys,
          coalesce(
            jsonb_path_query_first(dp.p, '$.headerInformation.headerInformationExtension.EventName."#text"') #>> '{}',
            jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
@@ -251,7 +252,7 @@ var (
   order by case when $6::float8 is null then array_position($1::text[], p.road_number) end,
            p.distance_m nulls last,
            p.overall_start nulls first, p.referent_from, p.publication_id`, "text[]", "timestamptz", "timestamptz", "text[]", "int", "float8", "float8", "float8", "text[]", "text[]", "text[]", "text[]", "text[]",
-		"text[]", "text[]", "text[]", "text[]", "text[]", "text[]")
+		"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "jsonb")
 	roadStatusChecked = namedOpaque("api_road_status_checked", `select k as feed_key,
          (select r.finished_at
             from feed_runs r

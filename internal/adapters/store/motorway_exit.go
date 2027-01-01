@@ -115,7 +115,7 @@ func readExitLists(ctx context.Context, tx pgx.Tx, road string, tick, now time.T
 	r, at := []string{road}, []time.Time{tick}
 	rows, _ := run(ctx, tx, roadStatusAutobahn, r, at, []string{"closure", "roadworks"}, []string{roads.MotorwayFamily}, roads.ExitListMax, nil, nil, nil, now, now, true)
 	var lerr, werr error
-	out.Listing, lerr = pgx.CollectRows(rows, scanRoadStatusLive)
+	out.Listing, lerr = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.RoadStatusLiveRow, error) { return scanRoadStatusListed(r, nil) })
 	if len(out.Listing) > 0 {
 		out.Live.Listed = out.Listing[0].Total
 	}

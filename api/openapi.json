@@ -3717,7 +3717,8 @@
             "description": "The card that gives the text: a field of data.",
             "enum": [
               "stops",
-              "roadContext"
+              "roadContext",
+              "rules"
             ],
             "type": "string"
           },
@@ -24351,7 +24352,7 @@
             "description": "listParkingBays at the position, kind disabled, radius_m 1000, limit 3."
           },
           "cardTexts": {
-            "description": "The German texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), and the road context's detail. A client shows translation where the card named by card (data.stops, data.roadContext) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published; absent when lang is German or not asked, or when none may be.",
+            "description": "The texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), the road context's detail, and the driving rules' title, text, basisNote and unconfirmed. A client shows translation where the card named by card (data.stops, data.roadContext, data.rules) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published. The driving rules are held in ru, bg, uk, ro and tr by the service itself (machine false; no translator takes part): original is the text as the card gives it, English on a page that is not German; none says that the wording is not held yet. Absent when lang is German or not asked, or when none may be.",
             "items": {
               "$ref": "#/components/schemas/CardText"
             },

@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
@@ -35,7 +36,17 @@ func (f *fakeFeatures) LowEmissionZones(_ context.Context, _ access.Record, q ru
 }
 
 func (f *fakeFeatures) DrivingRules(_ context.Context, key access.Record, topic string) (rules.Topic, features.Answer[rules.Rule], error) {
-	f.record(func() { f.gotKey, f.gotTopic = key, topic })
+	var err error
+	f.record(func() {
+		f.gotKey, f.gotTopic = key, topic
+		f.topicReads++
+		if f.topicErrAfter > 0 && f.topicReads > f.topicErrAfter {
+			err = errors.New("the rules cannot be read")
+		}
+	})
+	if err != nil {
+		return rules.Topic{}, features.Answer[rules.Rule]{}, err
+	}
 	return f.topic, features.Answer[rules.Rule]{Items: f.topic.Rules, Families: []provenance.Family{rulesFamily}, At: fixedNow}, f.err
 }
 

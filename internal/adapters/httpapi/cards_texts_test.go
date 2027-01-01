@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -124,6 +125,68 @@ func TestEqualTextsAreAskedForEveryAuthor(t *testing.T) {
 	slices.Sort(by)
 	if !slices.Equal(by, []string{"credited", "forbids", "permits"}) {
 		t.Errorf("asked for %q", by)
+	}
+}
+
+// The driving rules' card is one for every page that is not German, in
+// English: their texts are beside it in the page's language, each once, from
+// the service's own table. No translator is asked, so they are there when it
+// is down; a wording the table does not hold says none.
+func TestTheDrivingRulesAreAmongTheTexts(t *testing.T) {
+	held := func(text string) *translation.Result {
+		return &translation.Result{State: translation.Done, Lang: "uk", Text: text}
+	}
+	f := everyAnswer()
+	f.cardTextsErr = errors.New("the translator is down")
+	f.topic.Title, f.topic.TitleTranslation = "Zones", held("Зони")
+	f.topic.Rules = []rules.Rule{
+		{Text: "A green sticker.", TextTranslation: held("Зелена наклейка."), LegalBasisNote: sp("See the annex."), NoteTranslation: held("Див. додаток."), ToVerify: sp("The fee."), VerifyTranslation: held("Плата.")},
+		{Text: "A green sticker.", TextTranslation: held("Зелена наклейка.")},
+		{Text: "New wording.", TextTranslation: &translation.Result{State: translation.None, Lang: "uk"}},
+	}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	type said struct {
+		Card, Original string
+		Translation    struct {
+			State, Text string
+			Machine     bool
+		}
+	}
+	read := func(lang string) []said {
+		w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&lang="+lang, bearer)
+		var body struct{ Data struct{ CardTexts []said } }
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("%d %v", w.Code, err)
+		}
+		return slices.DeleteFunc(body.Data.CardTexts, func(s said) bool { return s.Card != "rules" })
+	}
+	var got []string
+	for _, s := range read("uk") {
+		got = append(got, s.Original+"|"+s.Translation.State+"|"+s.Translation.Text)
+		if s.Translation.Machine {
+			t.Errorf("%q is called a machine's", s.Original)
+		}
+	}
+	if want := []string{"Zones|done|Зони", "A green sticker.|done|Зелена наклейка.", "See the annex.|done|Див. додаток.", "The fee.|done|Плата.", "New wording.|none|"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if f.gotTopic != "lez" {
+		t.Errorf("read the topic %q", f.gotTopic)
+	}
+	if got := read("de"); len(got) != 0 {
+		t.Errorf("a German page: %+v", got)
+	}
+}
+
+// Where the rules cannot be read there are no texts of them, and the other
+// cards stand.
+func TestRulesThatCannotBeReadGiveNoTexts(t *testing.T) {
+	f := everyAnswer()
+	f.topicErrAfter = 1
+	var log bytes.Buffer
+	w := do(t, featureHandler(t, config.Defaults(), f, &log), http.MethodGet, "/v1/place-cards?at=52.52,13.405&lang=tr", bearer)
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"card":"rules"`) || !strings.Contains(log.String(), "card_texts_failed") {
+		t.Errorf("%d %s", w.Code, log.String())
 	}
 }
 

@@ -109,30 +109,32 @@ type fakeFeatures struct {
 	situation     features.Answer[roads.Situation]
 	risk          features.WeatherRisk
 	topic         rules.Topic
-	zones         features.ZonesAnswer
-	gotZones      *rules.ZoneQuery
-	gotRisk       weather.Query
-	cell          features.CellAnswer
-	cellErr       error
-	gotCell       weather.CellQuery
-	gotTopic      string
-	gotStates     []string
-	gotDays       int
-	outlookAt     time.Time
-	err           error
-	gotRoad       roads.CorridorQuery
-	gotArea       roads.AreaQuery
-	gotSitID      string
-	gotCharge     energy.Query
-	gotPark       parking.Query
-	gotOver       features.OverviewQuery
-	gotKey        access.Record
-	chargeCall    int
-	stations      features.Answer[transit.Station]
-	gotStation    transit.Query
-	board         features.Board
-	gotBoard      transit.DepartureQuery
-	stops         features.StopBoards
+	// topicErrAfter fails every read of the topic after so many; 0 for none.
+	topicReads, topicErrAfter int
+	zones                     features.ZonesAnswer
+	gotZones                  *rules.ZoneQuery
+	gotRisk                   weather.Query
+	cell                      features.CellAnswer
+	cellErr                   error
+	gotCell                   weather.CellQuery
+	gotTopic                  string
+	gotStates                 []string
+	gotDays                   int
+	outlookAt                 time.Time
+	err                       error
+	gotRoad                   roads.CorridorQuery
+	gotArea                   roads.AreaQuery
+	gotSitID                  string
+	gotCharge                 energy.Query
+	gotPark                   parking.Query
+	gotOver                   features.OverviewQuery
+	gotKey                    access.Record
+	chargeCall                int
+	stations                  features.Answer[transit.Station]
+	gotStation                transit.Query
+	board                     features.Board
+	gotBoard                  transit.DepartureQuery
+	stops                     features.StopBoards
 	// stopsPanic, when set, is what StopBoards panics with.
 	stopsPanic  any
 	gotStops    transit.StopBoardsQuery

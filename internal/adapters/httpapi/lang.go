@@ -86,7 +86,8 @@ var SiteLanguageOperations = []string{
 // does the stops' card, whose departures are its cost and are the same in
 // every language: the cards give its texts in the page's own language
 // beside it (PlaceCardsData.CardTexts). The driving rules' card is one card
-// too: it is there for the zone at the place.
+// too, for its cost is the zone at the place: its texts are given beside it in
+// the same way.
 func ownPageLanguage(op, l string) bool {
 	return slices.Contains(SiteLanguageOperations, op) && op != "listStopBoards" && op != "getDrivingRules" && (op != "listRoadContext" || answers.Current().NamesKindsIn(l))
 }

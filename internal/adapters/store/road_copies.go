@@ -45,7 +45,8 @@ const wordsClose = `(regexp_replace(regexp_replace(regexp_replace(regexp_replace
 // messageCloses is whether the traffic message e closes its road at at or later, as
 // the road status reads it: by its type, or, of a source whose words may say a
 // closure (worded, answers.Copies), by its words (wordsClose) until the closure
-// they state has ended.
+// they state has ended. The status asks that end of a closure by type as well, where the
+// source's words may say one; here such a row stays, which can only list one too many.
 func messageCloses(e, worded, at string) string {
 	return `(` + typeCloses(e+".event_type") + ` or case when ` + e + `.feed_key = any(` + worded + `::text[]) then ` + wordsCloseFrom(e, at) + ` else false end)`
 }

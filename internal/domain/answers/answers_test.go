@@ -106,6 +106,9 @@ func TestTheSeedGivesTheListsTheCodeHeld(t *testing.T) {
 		if got := s.Of(source).Copies; !slices.Contains(got, answers.Copy{Source: "autobahn", By: answers.ByNumber}) {
 			t.Errorf("%s copies %v, not the operator's works by their number", source, got)
 		}
+		if slices.Contains(s.Copies().Worded, source) {
+			t.Errorf("%s: a plan's words are not asked for a closure", source)
+		}
 	}
 	// Of the copies, those whose words may say a closure: none of the plans.
 	if got := s.Copies().Worded; slices.ContainsFunc(got, func(name string) bool { return !slices.Contains(textual, name) }) || len(got) == 0 {

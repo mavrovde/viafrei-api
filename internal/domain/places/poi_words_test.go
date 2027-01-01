@@ -66,9 +66,12 @@ func TestWithoutLegalForm(t *testing.T) {
 
 func TestJoinPois(t *testing.T) {
 	m := func(v int) *int { return &v }
-	keys := func(ps []Poi) (out []int64) {
+	keys := func(ps []Poi, beyond bool) (out []int64) {
 		for _, p := range ps {
 			out = append(out, p.Key)
+		}
+		if beyond {
+			out = append(out, -1)
 		}
 		return out
 	}
@@ -77,6 +80,22 @@ func TestJoinPois(t *testing.T) {
 	}
 	if got := keys(JoinPois([]Poi{{Key: 1, DistanceM: m(5)}, {Key: 2, DistanceM: m(50)}}, []Poi{{Key: 3, DistanceM: m(20)}})); !slices.Equal(got, []int64{1, 3, 2}) {
 		t.Errorf("around a position %v", got)
+	}
+	// Fifty-one nearer places of the kind: the named one stays, the farthest of
+	// the kind go.
+	many := func(from int64, metres int) (out []Poi) {
+		for i := range PoiReach + 1 {
+			out = append(out, Poi{Key: from + int64(i), DistanceM: m(metres + i)})
+		}
+		return out
+	}
+	got := keys(JoinPois([]Poi{{Key: 1, DistanceM: m(4000)}}, many(100, 10)))
+	if len(got) != PoiReach+1 || got[0] != 100 || got[PoiReach-1] != 1 || got[PoiReach] != -1 {
+		t.Errorf("a named place behind its kind: %v", got)
+	}
+	// More named than an answer holds: the nearest of both.
+	if got = keys(JoinPois(many(100, 100), []Poi{{Key: 1, DistanceM: m(5)}})); len(got) != PoiReach+1 || got[0] != 1 || got[PoiReach-1] != 100+PoiReach-2 {
+		t.Errorf("a common word: %v", got)
 	}
 	d := 12.6
 	ks, far := HitKeys([]PoiHit{{ID: "7", DistanceM: &d}, {ID: "8"}})

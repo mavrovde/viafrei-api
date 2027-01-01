@@ -73,25 +73,34 @@ func SameCompany(found []Poi, bare string) []Poi {
 	})
 }
 
-// JoinPois are the places of found, then those of more that it does not hold:
-// around a position the nearest first, else in that order.
-func JoinPois(found, more []Poi) []Poi {
-	out := slices.Clone(found)
-	have := map[int64]bool{}
-	for _, p := range found {
-		have[p.Key] = true
+// JoinPois are the first PoiReach places of found, which the text itself names,
+// and of more, which are of what it means, each once, and whether there are
+// others: around a position the nearest first, else in that order. All of found
+// stay where they fit in, however near the others lie: the cathedral a text asks
+// for ("Dom") is not pushed out by fifty nearer churches. Where found alone are
+// more than an answer holds, the text is the common word of what it means
+// ("Apotheke"), and the nearest of both are the answer.
+func JoinPois(found, more []Poi) (joined []Poi, beyond bool) {
+	nearest := func(ps []Poi) {
+		slices.SortStableFunc(ps, func(a, b Poi) int {
+			if a.DistanceM == nil || b.DistanceM == nil {
+				return 0
+			}
+			return *a.DistanceM - *b.DistanceM
+		})
 	}
-	for _, p := range more {
+	have := map[int64]bool{}
+	for _, p := range slices.Concat(found, more) {
 		if !have[p.Key] {
 			have[p.Key] = true
-			out = append(out, p)
+			joined = append(joined, p)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b Poi) int {
-		if a.DistanceM == nil || b.DistanceM == nil {
-			return 0
-		}
-		return *a.DistanceM - *b.DistanceM
-	})
-	return out
+	if len(found) > PoiReach {
+		nearest(joined)
+	}
+	beyond = len(joined) > PoiReach
+	joined = joined[:min(len(joined), PoiReach)]
+	nearest(joined)
+	return joined, beyond
 }

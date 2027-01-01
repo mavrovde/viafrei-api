@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,11 +25,14 @@ type poiFake struct {
 	gotKey  int64
 	gotFams []string
 	byKey   map[int64]places.Poi
-	// asked are the names searched; second and secondErr answer the second.
-	asked     []string
-	second    []places.Poi
-	secondErr error
-	byKeyErr  error
+	// asked are the names searched, in any order; second and secondErr answer
+	// the name secondName.
+	mu         sync.Mutex
+	asked      []string
+	secondName string
+	second     []places.Poi
+	secondErr  error
+	byKeyErr   error
 }
 
 func (f *poiFake) Poi(_ context.Context, key int64, families []string) (places.PoiPick, error) {
@@ -41,8 +45,10 @@ func (f *poiFake) PoisByKey(context.Context, []int64, []string) (map[int64]place
 }
 
 func (f *poiFake) Pois(_ context.Context, q places.PoiQuery, _ []string) ([]places.Poi, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.asked = append(f.asked, q.Name)
-	if len(f.asked) == 2 {
+	if f.secondName != "" && q.Name == f.secondName {
 		return f.second, f.secondErr
 	}
 	return f.v, f.err
@@ -61,7 +67,7 @@ func TestPoisPagesWithinTheReach(t *testing.T) {
 	full := key("commercial", []access.Scope{"places"}, "f1")
 	many := make([]places.Poi, places.PoiReach+1)
 	for i := range many {
-		many[i] = places.Poi{ID: fmt.Sprint(i), Family: "f1"}
+		many[i] = places.Poi{ID: fmt.Sprint(i), Key: int64(i), Family: "f1"}
 	}
 	a, err := poiService(&poiFake{v: many}).Pois(context.Background(), full, places.PoiQuery{Limit: 10, Offset: 45})
 	if err != nil || len(a.Pois) != 5 || a.Pois[0].ID != "45" || a.Total != places.PoiReach || !a.Beyond || len(a.Meta.Families) != 1 {
@@ -143,8 +149,8 @@ func TestPoisByKindAndCompany(t *testing.T) {
 		t.Errorf("a kind: %v %v", got, err)
 	}
 	company := places.PoiQuery{Name: "adesso SE", In: "Ort"}
-	f := &poiFake{second: []places.Poi{{Key: 3, Family: "f1", Name: &own}, {Key: 4, Family: "f1", Name: &other}}}
-	if got, err := ask(f, &resolveFake{}, company); err != nil || !slices.Equal(got, []int64{3}) || !slices.Equal(f.asked, []string{"adesso SE", "adesso"}) {
+	f := &poiFake{secondName: "adesso", second: []places.Poi{{Key: 3, Family: "f1", Name: &own}, {Key: 4, Family: "f1", Name: &other}}}
+	if got, err := ask(f, &resolveFake{}, company); err != nil || !slices.Equal(got, []int64{3}) || !slices.Equal(slices.Sorted(slices.Values(f.asked)), []string{"adesso", "adesso SE"}) {
 		t.Errorf("a company: %v %v, asked %v", got, err, f.asked)
 	}
 	for name, c := range map[string]struct {
@@ -152,7 +158,7 @@ func TestPoisByKindAndCompany(t *testing.T) {
 		r *resolveFake
 		q places.PoiQuery
 	}{
-		"the company": {&poiFake{secondErr: errStore}, &resolveFake{}, company},
+		"the company": {&poiFake{secondName: "adesso", secondErr: errStore}, &resolveFake{}, company},
 		"the kind":    {&poiFake{}, &resolveFake{hitsErr: errStore}, kind},
 		"the places":  {&poiFake{byKeyErr: errStore}, &resolveFake{}, kind},
 	} {

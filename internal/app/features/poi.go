@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -34,13 +35,11 @@ type PoiAnswer struct {
 // place of interest pages it: q.Limit matches from q.Offset.
 func (s *Service) Pois(ctx context.Context, key access.Record, q places.PoiQuery) (PoiAnswer, error) {
 	v, meta, err := listedOwn(ctx, s, key, "places", func(permitted []string) (PoiAnswer, []string, error) {
-		all, err := s.poisOf(ctx, q, permitted)
+		all, beyond, err := s.poisOf(ctx, q, permitted)
 		if err != nil {
 			return PoiAnswer{}, nil, err
 		}
-		a := PoiAnswer{Beyond: len(all) > places.PoiReach}
-		all = all[:min(len(all), places.PoiReach)]
-		a.Total = len(all)
+		a := PoiAnswer{Beyond: beyond, Total: len(all)}
 		a.Pois = all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))]
 		var contributed []string
 		for _, p := range a.Pois {
@@ -52,27 +51,40 @@ func (s *Service) Pois(ctx context.Context, key access.Record, q places.PoiQuery
 	return v, err
 }
 
-// poisOf are the places q asks for: by its text as the store matches it, and
-// beside them those the text means without writing it on them: of the kind it
-// names, and of the company it names with a legal form.
-func (s *Service) poisOf(ctx context.Context, q places.PoiQuery, permitted []string) ([]places.Poi, error) {
-	all, err := s.repos.Pois.Pois(ctx, q, permitted)
-	if err != nil {
-		return nil, err
-	}
+// poisOf are the places q asks for, and whether there are more than an answer
+// holds: by its text as the store matches it, and beside them those the text
+// means without writing it on them: of the company it names with a legal form,
+// and of the kind it names. The three are read side by side.
+func (s *Service) poisOf(ctx context.Context, q places.PoiQuery, permitted []string) ([]places.Poi, bool, error) {
+	var named, company, kind []places.Poi
+	reads := []SideRead{{"text", func(ctx context.Context) (err error) {
+		named, err = s.repos.Pois.Pois(ctx, q, permitted)
+		return err
+	}}}
 	if bare, ok := places.WithoutLegalForm(q.Name); ok {
-		b := q
-		b.Name = bare
-		found, err := s.repos.Pois.Pois(ctx, b, permitted)
-		if err != nil {
-			return nil, err
-		}
-		all = places.JoinPois(all, places.SameCompany(found, bare))
+		reads = append(reads, SideRead{"company", func(ctx context.Context) error {
+			b := q
+			b.Name = bare
+			found, err := s.repos.Pois.Pois(ctx, b, permitted)
+			company = places.SameCompany(found, bare)
+			return err
+		}})
 	}
-	read, ok := places.PoiKindRead(q)
-	if !ok {
-		return all, nil
+	if read, ok := places.PoiKindRead(q); ok {
+		reads = append(reads, SideRead{"kind", func(ctx context.Context) (err error) {
+			kind, err = s.poisOfKind(ctx, read, permitted)
+			return err
+		}})
 	}
+	if err := SideBySide(ctx, s.log, "pois", s.set.ReadsAtOnce, reads...); err != nil {
+		return nil, false, err
+	}
+	all, beyond := places.JoinPois(slices.Concat(named, company), kind)
+	return all, beyond, nil
+}
+
+// poisOfKind are the places the read finds (places.PoiKindRead), in its order.
+func (s *Service) poisOfKind(ctx context.Context, read places.PoiRead, permitted []string) ([]places.Poi, error) {
 	hits, err := s.repos.Resolver.ResolveReads(permitted).PoiRows(ctx, read)
 	if err != nil {
 		return nil, err
@@ -89,7 +101,7 @@ func (s *Service) poisOf(ctx context.Context, q places.PoiQuery, permitted []str
 			of = append(of, p)
 		}
 	}
-	return places.JoinPois(all, of), nil
+	return of, nil
 }
 
 // PoiPickAnswer is one place of interest picked by its key.

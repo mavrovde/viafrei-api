@@ -69,6 +69,10 @@ type Station struct {
 	// found in (the gazetteer's Gemeinden), credited with it; nil when the
 	// town was a district's own name.
 	TownBy *string
+	// TownNamed is the town whose bare name the search's text is, where the
+	// station is the one such a name means, or one of those it may mean
+	// (StationsMeant); nil for every other.
+	TownNamed *string
 	// RegisterName is the station's name in DB's station register, of the
 	// family RegisterBy; nil for a stop the register does not list.
 	RegisterName *string

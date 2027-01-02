@@ -863,6 +863,24 @@ func TestOverviewComposesTheParts(t *testing.T) {
 // A station the place search lists is of the station register, a transit
 // family: the overview reads its place with the transit families too, so the
 // search's id opens here.
+// The place alone reads no part, and a key with no part's scope has it.
+func TestOverviewOfThePlaceAloneReadsNoPart(t *testing.T) {
+	req.Covers(t, "FR-BRIEF-008")
+	f := &fake{place: berlin, chErr: errStore, pkErr: errStore}
+	o, err := service(f, nil).Overview(context.Background(), key("commercial", []access.Scope{"places"}, everything...), features.OverviewQuery{PlaceOnly: true})
+	if err != nil || o.Place.ID != berlin.ID || o.Charging != nil || o.Parking != nil || o.Partial {
+		t.Fatalf("%+v, %v", o, err)
+	}
+	for _, p := range o.Parts {
+		if p.Status != features.StatusNotRequested || p.Err != nil {
+			t.Errorf("part %+v", p)
+		}
+	}
+	if len(o.Families) != 1 || o.Families[0].Source.Family != berlin.Family {
+		t.Errorf("credits %+v", o.Families)
+	}
+}
+
 func TestOverviewOpensAStationOfTheSearch(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001")
 	f := &fake{place: berlin}

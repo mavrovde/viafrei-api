@@ -189,7 +189,7 @@ func termsArray(cond string) string {
 // inRadius is ChargingInRadius's count of q, carried on the same statement
 // (mcp #292); nil when the read listed no site, as no row carried it.
 func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []string, now time.Time) (sites []energy.Site, more bool, next *time.Time, inRadius *int, err error) {
-	return s.chargingRead(ctx, chargingNear, q, q.SiteID, families, now)
+	return s.chargingRead(ctx, chargingNear, q, energy.PublicRef(q.SiteID), families, now)
 }
 
 // ChargingOf reads the charging sites ids of the given families whole, each with
@@ -308,7 +308,7 @@ func (s *Store) ChargingSiteOfSlug(ctx context.Context, slug string) (string, er
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (string, error) {
 			var feed, site string
 			err := r.Scan(&feed, &site)
-			return feed + ":" + site, err
+			return energy.SiteRef(feed, site), err
 		})
 	})
 	if err != nil || len(ids) != 1 {
@@ -1143,7 +1143,7 @@ near as (
          c.geom <-> here.g d
   from ` + chargingSitesWhen("(s.closed_at is null or s.closed_at >= $16)") + ` c, here
   where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
-    and $14::text <> '' and c.source_feed = split_part($14::text, ':', 1) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)
+    and $14::text <> '' and c.source_feed = any(` + energy.SourcesOfRefSQL("$14::text") + `) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)
     and c.site_id = $14 and $4 >= 0
     and ` + filters("c") + `
   order by c.geom <-> here.g
@@ -1212,7 +1212,7 @@ func chargingOfRead() stmt {
          round(st_distance(c.geom, here.g))::int dist,
          c.geom <-> here.g d
   from unnest($14) w(id)
-  join ` + chargingSiteRows + ` c on c.source_feed = split_part(w.id, ':', 1) and c.origin_key = substr(w.id, length(split_part(w.id, ':', 1)) + 2)
+  join ` + chargingSiteRows + ` c on c.source_feed = any(` + energy.SourcesOfRefSQL("w.id") + `) and c.origin_key = substr(w.id, length(split_part(w.id, ':', 1)) + 2)
   cross join here
   where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
     and $4 >= 0 and ($5::text[] is null or c.access = any($5)) and $11::text is null and not $12::boolean and $16::timestamptz is null),
@@ -1231,8 +1231,8 @@ func chargingStated(s string) string {
 
 // chargingSiteRows are the charging sites a read may list: not deleted nor
 // closed, with a position, and not withheld (a confidentiality other than
-// noRestriction, or a private access). The site's id is its family and the
-// provider's id, joined by a colon.
+// noRestriction, or a private access). The site's id is its public reference
+// (energy.SiteRef).
 var chargingSiteRows = chargingSitesWhen("s.closed_at is null")
 
 // chargingSitesWhen are the charging sites a read may list with listed, the
@@ -1240,7 +1240,7 @@ var chargingSiteRows = chargingSitesWhen("s.closed_at is null")
 // last_reported is when the source last listed one it lists no more.
 func chargingSitesWhen(listed string) string {
 	return `(
-  select s.source_feed || ':' || s.site_id site_id, s.source_feed, s.site_id origin_key, s.name, s.operator operator_name,
+  select ` + energy.SiteRefSQL("s.source_feed", "s.site_id") + ` site_id, s.source_feed, s.site_id origin_key, s.name, s.operator operator_name,
          case when s.access_private then 'restricted' else 'public' end access, s.geom,
          s.street, s.house_number, s.postcode, s.city, s.source_version,
          case when s.closed_at is not null then s.last_seen_at end last_reported, ` + chargingStated("s") + `
@@ -1275,7 +1275,7 @@ const chargeCurrentKind = `case when p.current_type ~* '^ac' then 'ac' when p.cu
 // is its EVSE id, else its family and key. Its family is its site's, so its
 // source rule is the one the site was read under.
 var chargePointRows = `(
-  select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.provider_point_id, p.source_feed, p.site_id raw_site,
+  select coalesce(p.evse_id, ` + energy.SiteRefSQL("p.source_feed", "p.point_key") + `) point_id, p.provider_point_id, p.source_feed, p.site_id raw_site,
          ` + chargeCurrentKind + ` current_kind,
          ` + publishedNumber("p.max_power_kw") + `::numeric(7,2) power_max_kw, array_remove(p.connector_types, null) connector_types,
          array_remove(array[
@@ -1335,7 +1335,7 @@ with owner as (
 keyed as (
   select s.source_feed, s.site_id item_id from charging_sites s
    where not exists (select 1 from owner) and $2::text <> ''
-     and vf_page_key('charging:' || s.source_feed || ':' || s.site_id) = $2::text
+     and `+energy.SiteOfKeySQL("s.source_feed", "s.site_id", "$2::text")+`
      and s.deleted_at is null and s.closed_at is null
    limit 2),
 found as (select o.source_feed, o.item_id from owner o union all select k.source_feed, k.item_id from keyed k)
@@ -1359,7 +1359,7 @@ with asked as (
   select h.source_feed, h.item_id, 1 rank from energy_page_slug_history h where h.kind = 'charging' and h.slug = $1::text
   union all
   select c.source_feed, c.item_id, 0 from energy_page_slugs c where c.kind = 'charging' and c.slug = $1::text)
-select coalesce(s.source_feed || ':' || `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`, ''), a.source_feed,
+select coalesce(`+energy.SiteRefSQL("s.source_feed", chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id"))+`, ''), a.source_feed,
        coalesce(s.closed_at, s.deleted_at, case when s.site_id is null and not exists (
            select 1 from energy_page_slugs c where c.kind = 'charging' and c.source_feed = a.source_feed and c.item_id = a.item_id) then
          (select l.retired_at from energy_page_slug_history l where l.kind = 'charging' and l.source_feed = a.source_feed and l.item_id = a.item_id

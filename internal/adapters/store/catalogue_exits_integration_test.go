@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
 // exitNow is the instant the exits test reads at: noon in Berlin, so the
@@ -106,7 +108,10 @@ var exitsSeed = []string{
 // own audience; the location-code list under a withhold rule lists
 // nothing for anyone.
 func TestExitsAreListedForTheWindowAfterTheirSweep(t *testing.T) {
-	st, cp := private(t, exitsSeed...)
+	inEitherTable(t, exitsSeed, exitsListed)
+}
+
+func exitsListed(t *testing.T, st *store.Store, cp *pgtest.DB) {
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	read := func(q catalogue.Query, families ...string) catalogue.Page {
 		t.Helper()
@@ -427,7 +432,10 @@ func TestExitCrossingsPairByNameOrNearness(t *testing.T) {
 // apart), for the audience that asked; the first
 // question reads live and registers its key for the start lap.
 func TestAKeptExitCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
-	st, cp := private(t, exitsSeed...)
+	inEitherTable(t, exitsSeed, keptExitsAreTheLive)
+}
+
+func keptExitsAreTheLive(t *testing.T, st *store.Store, cp *pgtest.DB) {
 	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	live := storeOn(t, cp)
 	fams := []string{"autobahn", "bast_lcl", "vrr_park_ride", "truckpark_static"}

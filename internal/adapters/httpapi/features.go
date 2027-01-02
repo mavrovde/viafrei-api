@@ -881,6 +881,7 @@ type Availability struct {
 // ChargePoint is one point of a charging site.
 type ChargePoint struct {
 	ID           string              `json:"id"`
+	RecordID     *string             `json:"recordId,omitempty" doc:"Only with group=place: the id of the record the point belongs to, as getWatch takes it (kind charger, target). A place may be several records, and only some of them may report a state: to watch the place, watch the record of a point whose availability is not null, not the place's first."`
 	Current      *string             `json:"current" nullable:"true" enum:"ac,dc,other" doc:"The current delivered; null when not published."`
 	MaxPowerKw   *float64            `json:"maxPowerKw" nullable:"true" doc:"The point's highest power in kW; null when not published."`
 	Availability *Availability       `json:"availability" doc:"The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code)."`
@@ -1625,9 +1626,21 @@ func registerMotorwayParking(api huma.API, s *server, op huma.Operation) {
 type OverviewInput struct {
 	TermsAcceptance
 	PlaceID      string   `path:"placeId" maxLength:"80" pattern:"^[A-Za-z0-9_.-]+$" example:"100001" doc:"The place's id, as listPlaces answers it, or a Gemeinde's place page slug (koeln), as listPlaces and listCatalogue kind=places name it."`
-	Needs        []string `query:"needs" enum:"charging,parking" doc:"The parts to compute, comma-separated. Default: every part."`
+	Needs        []string `query:"needs" enum:"charging,parking,none" doc:"The parts to compute, comma-separated. Default: every part. none, given alone, computes none: the answer is the place by itself (its id, name, kind and position, meta.page and its own credit), every part is not_requested in meta.parts, and no scope but places is needed."`
 	RadiusM      int      `query:"radius_m" minimum:"1" maximum:"50000" doc:"Radius around the place, in metres. Default: geo.default_radius_m."`
 	PerPartLimit int      `query:"per_part_limit" minimum:"1" maximum:"20" doc:"Most items per part. Default: compose.per_part_limit."`
+}
+
+// needsNone is the need that asks the place without any part.
+const needsNone = "none"
+
+// Resolve reads the accepted terms and refuses none beside a part (huma calls it after the schema checks).
+func (in *OverviewInput) Resolve(ctx huma.Context) []error {
+	errs := in.TermsAcceptance.Resolve(ctx)
+	if slices.Contains(in.Needs, needsNone) && len(in.Needs) > 1 {
+		errs = append(errs, &huma.ErrorDetail{Location: "query.needs", Message: "none is given alone", Value: strings.Join(in.Needs, ",")})
+	}
+	return errs
 }
 
 // PlaceSummary is the place an overview is about.
@@ -1781,7 +1794,7 @@ func missingPart(parts []features.PartResult) bool {
 
 func registerOverview(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What is around a place"
-	op.Description = "A composed answer: the place, then each asked part (charging, parking) around it, each under the licence gate on its own and within its own sub-deadline (compose.part_deadline). A part that is not ok is absent from data and named in meta.parts. 200 when at least one part is ok. Needs the scope places; each part also needs its own scope."
+	op.Description = "A composed answer: the place, then each asked part (charging, parking) around it, each under the licence gate on its own and within its own sub-deadline (compose.part_deadline). A part that is not ok is absent from data and named in meta.parts. 200 when at least one part is ok, or when none is asked (needs=none: the place alone, without the cost of a part). Needs the scope places; each part also needs its own scope."
 	featureResponses(api, &op, "No place with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	op.Responses["403"].Description = "The key's plan lacks the scope places (scope-denied), no places family is permitted to it (source-not-permitted, terms-not-accepted), or no asked part is permitted (source-not-permitted)."
 	goneResponse(&op, "The page slug of a Gemeinde that no longer exists, for longer than the service waits, 14 days by default (gone).")
@@ -1795,6 +1808,10 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 			q.PerPartLimit = s.cfg.Compose.PerPartLimit
 		}
 		for _, n := range in.Needs {
+			if n == needsNone {
+				q.PlaceOnly = true
+				continue
+			}
 			if p := features.Part(n); !slices.Contains(q.Needs, p) {
 				q.Needs = append(q.Needs, p)
 			}

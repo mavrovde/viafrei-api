@@ -22,11 +22,7 @@ const (
 )
 
 var (
-	roadStatusTicks = namedOpaque("api_road_status_ticks", `
-  select road, max(observed_at) as t
-  from autobahn_events
-  where road = any($1::text[]) and observed_at > $2::timestamptz - interval '30 minutes' and observed_at <= $2::timestamptz
-  group by road`, "text[]", "timestamptz")
+	roadStatusTicks    = namedOpaque("api_road_status_ticks", operatorReadings("$1::text[]", "$2::timestamptz"), "text[]", "timestamptz")
 	roadStatusAutobahn = namedOpaque("api_road_status_autobahn", `
   with m as (
     select distinct on (e.ext_id)

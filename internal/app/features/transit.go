@@ -380,7 +380,7 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	for i, b := range bs {
 		if sl, ok := slugs[b.Stop.Root]; ok {
 			v := sl.Slug
-			bs[i].Slug = &v
+			bs[i].Slug, bs[i].Stop.Name = &v, sl.NameOf(b.Stop.Name)
 			contributed = append(contributed, sl.Family)
 			labels = append(labels, sl.Family)
 		}
@@ -759,14 +759,15 @@ func (s *Service) slugsOf(ctx context.Context, permitted []string, stops []trans
 	return out, nil
 }
 
-// slugStation sets st's page slug from slugs and returns the family to
-// credit for it; "" when it has none.
+// slugStation sets st's page slug from slugs, and its name where its own says
+// only that it is a station (transit.StationSlug.NameOf), and returns the
+// family to credit for them; "" when it has none.
 func slugStation(st *transit.Station, slugs map[string]transit.StationSlug) string {
 	sl, ok := slugs[st.ID]
 	if !ok {
 		return ""
 	}
 	v := sl.Slug
-	st.Slug = &v
+	st.Slug, st.Name = &v, sl.NameOf(st.Name)
 	return sl.Family
 }

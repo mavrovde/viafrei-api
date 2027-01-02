@@ -34,7 +34,7 @@ import (
 // two: the fuel pages and the stop pages' stations; the
 // stop lists' stations and facilities (StopFacilities) add two, and the
 // checks of a road's plan sources the last.
-const wantOpaque = 127
+const wantOpaque = 133
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;

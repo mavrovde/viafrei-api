@@ -12,12 +12,25 @@ package store
 // the key the page folds by: the stored one of a row filed on its own road,
 // else the same key computed; in force is the stored validity where it is
 // current, else the description's.
-var motorwayCountsEvery = namedOpaque("api_motorway_counts_every", `
+var motorwayCountsEvery = countsEvery("api_motorway_counts_every", ``)
+
+// motorwayCountsNow is motorwayCountsEvery with the delay the first item of the
+// kind states: a jam before another warning, then in the order of the page
+// (motorwayEvents).
+var motorwayCountsNow = countsEvery("api_motorway_counts_now", `,
+         (array_agg(e.delay_s order by e.abnormal_traffic_type is null,
+                    case e.abnormal_traffic_type when 'QUEUING_TRAFFIC' then 0 when 'STATIONARY_TRAFFIC' then 1 when 'HEAVY_TRAFFIC' then 2 when 'SLOW_TRAFFIC' then 3 else 4 end,
+                    e.delay_s desc nulls last, e.title, e.ext_id) filter (where not nf.off))[1] as worst_delay_s`)
+
+// countsEvery is the statement of motorwayCountsEvery, named name, with more
+// columns.
+func countsEvery(name, more string) stmt {
+	return namedOpaque(name, `
   select e.road, e.kind,
          (count(distinct k.site) filter (where not nf.off))::int as n,
          (count(distinct k.site) filter (where e.abnormal_traffic_type is not null and not nf.off))::int as jams,
          (count(distinct k.site) filter (where nf.off and ((s.future or coalesce(s.starts_at > $3::timestamptz, false)) or not coalesce(not autobahn_validity_overlaps(rr.raw->'description', $3::timestamptz, 'infinity'::timestamptz), false))))::int as announced,
-         min(s.starts_at) filter (where s.starts_at > $3::timestamptz) as announced_from
+         min(s.starts_at) filter (where s.starts_at > $3::timestamptz) as announced_from`+more+`
   from (
 `+motorwayFrameRows+`
 `+autobahnRawResolved+`
@@ -69,6 +82,11 @@ var motorwayCountsEvery = namedOpaque("api_motorway_counts_every", `
       else coalesce(not autobahn_validity_overlaps(rr.raw->'description', $3::timestamptz, $3::timestamptz), false) end)) as off offset 0) nf
   where e.road = any($1::text[])
   group by e.road, e.kind`, "text[]", "timestamptz[]", "timestamptz")
+}
+
+// motorwayFrameTicks are the roads of $1 with a reading in the half hour before
+// the past instant $2, each with its newest (motorwayLatest at that instant).
+var motorwayFrameTicks = namedOpaque("api_motorway_frame_ticks", operatorReadingsAt("$1::text[]", "$2::timestamptz"), "text[]", "timestamptz")
 
 // motorwayFrameRows are the page's rows of every road of $1 at its tick of
 // $2 (the platform's autobahnRowsAtTicks), each row filed on its road and
@@ -76,20 +94,32 @@ var motorwayCountsEvery = namedOpaque("api_motorway_counts_every", `
 // derivations (the statement resolves the payload, autobahnRawResolved): the counts
 // derive their fields from the payload as the platform does, and never
 // answer it.
-const motorwayFrameRows = `
+var motorwayFrameRows = `
       select distinct on (u.road, u.ext_id)
              u.source, u.road, u.filed_road, u.kind, u.ext_id, u.title, u.subtitle, u.abnormal_traffic_type,
              u.delay_s, u.extent, u.geom, u.raw, u.raw_hash, u.observed_at, u.derived_starts_at, u.derived_future, u.derived_site_key, u.states_validity, u.validity_at_write, u.validity_next_change
         from (
-          select a.source, p.road, a.road as filed_road, a.kind, a.ext_id, a.title, a.subtitle, a.abnormal_traffic_type,
+          select a.source, a.road, a.road as filed_road, a.kind, a.ext_id, a.title, a.subtitle, a.abnormal_traffic_type,
                  a.delay_s, a.extent, a.geom, a.raw, a.raw_hash, a.observed_at, a.derived_starts_at, a.derived_future, a.derived_site_key, a.states_validity, a.validity_at_write, a.validity_next_change, 0 as foreign_rank
-            from unnest($1::text[], $2::timestamptz[]) as p(road, t)
-            cross join lateral (select a0.* from autobahn_events a0 where a0.road = p.road and a0.observed_at = p.t offset 0) a
+            from ` + frameFiled + ` a
            where (select p is null or p ~ ('(^|[^0-9])' || substr(a.road, 2) || '([^0-9]|$)') from substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p)
           union all
           select a.source, q.road, a.road as filed_road, a.kind, a.ext_id, a.title, a.subtitle, a.abnormal_traffic_type,
                  a.delay_s, a.extent, a.geom, a.raw, a.raw_hash, a.observed_at, a.derived_starts_at, a.derived_future, a.derived_site_key, a.states_validity, a.validity_at_write, a.validity_next_change, 1 as foreign_rank
-            from (select lt.road,
+            from ` + frameNamed + ` a
+            cross join lateral (select distinct 'A' || m[1] as road from regexp_matches(substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)'), 'A\s?([0-9]{1,3})', 'g') as m) q
+           where q.road <> a.road and q.road = any($1::text[]) and (select p is not null and p ~ ('(^|[^0-9])' || substr(q.road, 2) || '([^0-9]|$)') from substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p)
+        ) u
+       order by u.road, u.ext_id, u.foreign_rank, u.filed_road) e`
+
+// frameFiled are the operator's messages of the roads of $1 at the instant $3,
+// the snapshots at each road's reading of $2.
+var frameFiled = operatorMessagesAt("$3::timestamptz", `unnest($1::text[], $2::timestamptz[]) as p(road, t)
+            cross join lateral (select a0.* from autobahn_events a0 where a0.road = p.road and a0.observed_at = p.t offset 0) a`,
+	`true`, `r.road_number = any($1::text[])`)
+
+// frameNamed are those of every road with a title that names another road of $1.
+var frameNamed = operatorMessagesAt("$3::timestamptz", `(select lt.road,
                          coalesce((select p.t from unnest($1::text[], $2::timestamptz[]) as p(road, t) where p.road = lt.road limit 1), lt.t) as t
                     from (select lt0.road, max(lt0.observed_at) as t from autobahn_events lt0
                            where lt0.observed_at > $3::timestamptz - interval '30 minutes' and lt0.observed_at <= $3::timestamptz
@@ -99,8 +129,5 @@ const motorwayFrameRows = `
                                   where c0.road = lt.road and c0.observed_at = lt.t
                                     and n0.road <> c0.road and n0.road = any($1::text[])
                                     and (select p is not null and p ~ ('(^|[^0-9])' || substr(n0.road, 2) || '([^0-9]|$)') from substring(coalesce(c0.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p))) ft
-            cross join lateral (select a1.* from autobahn_events a1 where a1.road = ft.road and a1.observed_at = ft.t offset 0) a
-            cross join lateral (select distinct 'A' || m[1] as road from regexp_matches(substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)'), 'A\s?([0-9]{1,3})', 'g') as m) q
-           where q.road <> a.road and q.road = any($1::text[]) and (select p is not null and p ~ ('(^|[^0-9])' || substr(q.road, 2) || '([^0-9]|$)') from substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p)
-        ) u
-       order by u.road, u.ext_id, u.foreign_rank, u.filed_road) e`
+            cross join lateral (select a1.* from autobahn_events a1 where a1.road = ft.road and a1.observed_at = ft.t offset 0) a`,
+	`true`, `true`)

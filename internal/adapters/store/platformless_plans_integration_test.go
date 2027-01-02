@@ -43,6 +43,12 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_town_near_each": casesOf(`select array_agg(x.lon), array_agg(x.lat), 5000::float8, ` + platformlessFamilies + ` from (select st_x(geom::geometry) lon, st_y(geom::geometry) lat from public.osm_addresses where closed_at is null order by id limit 5) x
 	                             union all select '{0}'::float8[], '{30}'::float8[], 5000, ` + platformlessFamilies),
 	"api_parking_site_points": casesOf(`select array_agg(distinct source_feed) from public.parking_facilities union all select '{}'::text[]`),
+	// The towns of a whole name and of a beginning, in an area, and none.
+	"api_station_towns": casesOf(`select '{planten}'::text[], '{}'::text[], '' union all select '{}'::text[], '{planten}'::text[], '99999'
+	                             union all select '{}'::text[], '{}'::text[], ''`),
+	"api_stations_of_dhid": casesOf(`select ` + platformlessFamilies + `, array_agg(x.id) from (select id from public.stops where gtfs_feed_key = 1 and deleted_at is null order by id limit 5) x
+	                             union all select ` + platformlessFamilies + `, '{}'::text[]`),
+	"api_stops_served": casesOf(`select array_agg(x.id) from (select '1:' || id id from public.stops where gtfs_feed_key = 1 and deleted_at is null order by id limit 5) x union all select '{}'::text[]`),
 	// Names of which one is borne, and none that is.
 	"api_place_junction_of_names": casesOf(`select '{"planter kreuz","kreuz planten"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),
 	"api_place_stop_of_names":     casesOf(`select '{"markt planten","planten markt"}'::text[], ` + platformlessFamilies + ` union all select '{}'::text[], ` + platformlessFamilies),
@@ -449,6 +455,14 @@ union all select 'none'`),
 	"api_motorway_exit_held_warnings": casesOf(`select 'A1' union all select 'A999'`),
 	// The newest sweep of any road: at the fixture's newest, and before any.
 	"api_autobahn_newest_tick": casesOf(`select coalesce(max(observed_at), now()) from public.autobahn_events union all select timestamptz '2000-01-01'`),
+	// every road with a planted message at its newest sweep, and no road
+	"api_motorway_counts_now": casesOf(`select array_agg(x.road order by x.road), array_agg(x.t order by x.road), max(x.t)
+  from (select road, max(observed_at) t from public.autobahn_events group by road) x
+union all select '{}'::text[], '{}'::timestamptz[], now()`),
+	"api_motorway_frame_ticks": casesOf(`select array_agg(distinct road order by road), max(observed_at) from public.autobahn_events
+union all select array_agg(distinct road order by road), timestamptz '2000-01-01' from public.autobahn_events
+union all select '{}'::text[], now()`),
+	"api_motorways_counted": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	"api_motorway_summary": casesOf(`select ` + platformlessFamilies + `, now(), 1800 union all select ` + platformlessFamilies + `, now(), 1000000000
 union all select '{}'::text[], now(), 1000000000`),
 	"api_now_jams_autobahn": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -788,6 +802,10 @@ select 'charging', 'vf-was-' || v, 'vf_retired', v, now() from unnest(array['clo
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),
+	"api_station_towns": platformlessCopy(`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, population, geom)
+	  values ('city', 'Planten', 'planten', 'bkg_gvisys', 'platformless-t', '99999001', 9000, st_setsrid(st_makepoint(-41.1, 79.1), 4326)::geography), ('city', 'Planten (See)', 'planten see', 'bkg_gvisys', 'platformless-u', '99999002', 800, st_setsrid(st_makepoint(-41.1, 79.2), 4326)::geography)`,
+		`insert into public.db_stations (station_no, name, content_hash, first_seen_at, last_seen_at, updated_at, ifopt, source_id, eva_no, category, municipality_code)
+	  values ('99990001', 'Planten Hbf', 'test', now(), now(), now(), 'de:99999:71', 'db_stada', '9999001', 2, '99999001'), ('99990002', 'Planten (See)', 'test', now(), now(), now(), 'de:99999:72', 'db_stada', '9999002', 6, '99999002')`),
 	"api_municipality_near_each": platformlessCopy(`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
 	  values ('city', 'Planten', 'planten', 'bkg_gvisys', 'platformless-c', '99999001', st_setsrid(st_makepoint(-41.1, 79.1), 4326)::geography)`),
 	"api_place_junction_of_names": platformlessCopy(`insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, first_seen_at, last_seen_at)
@@ -873,6 +891,9 @@ select 'charging', 'vf-was-' || v, 'vf_retired', v, now() from unnest(array['clo
 	"api_stations_near_named": platformlessCopy(`update public.db_stations d set geom = s.geom::geography from public.stops s
   where s.id = d.ifopt and s.geom is not null`),
 	// A summary of two roads, as TestMotorwaysCarryTheirEndsAndTheSummarysCounts plants it.
+	// The motorways' messages TestMotorwaysAreCountedWithoutASummary plants.
+	"api_motorway_counts_now":  platformlessCopy(unsummed...),
+	"api_motorway_frame_ticks": platformlessCopy(unsummed...),
 	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),

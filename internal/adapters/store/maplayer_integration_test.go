@@ -12,6 +12,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
 // mapSeed is a closure in force on A99 titled on A99 and A8, an A97 jam
@@ -120,7 +121,10 @@ func TestTheLiveMapsCountsNowAreTheSummarys(t *testing.T) {
 // names A8 too; a road without a sweep counts nothing; with no sweep of any
 // road the frame is unknown.
 func TestALiveMapFrameCountsEachRoadAtItsSweep(t *testing.T) {
-	st, _ := private(t, mapSeed...)
+	inEitherTable(t, mapSeed, framesCountEachRoad)
+}
+
+func framesCountEachRoad(t *testing.T, st *store.Store, _ *pgtest.DB) {
 	at := time.Now()
 	refs := []string{"A8", "A96", "A97", "A99"}
 	c, err := st.MotorwayFrame(bounded(t), refs, at)

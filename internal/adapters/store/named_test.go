@@ -94,8 +94,15 @@ func withoutTrafficEvents(sql string) string {
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
 		sql = strings.ReplaceAll(sql, part, "")
 	}
-	return withoutTwinRule(sql)
+	return withoutTwinRule(operatorEntry.ReplaceAllString(sql, " "))
 }
+
+// operatorEntry is where the road operator's messages (operatorMessages and
+// its siblings) hand the publisher's entry on, for the statements to derive a
+// message's fields from: as a column of the relation, and as what a changed
+// message said before. A statement that answers the column still names it.
+var operatorEntry = regexp.MustCompile(`a\.geom::geometry place, a\.raw, a\.raw_hash,|r\.geom, r\.payload, null::bytea,|` +
+	`\(select k\.payload from road_event_ticks k|then r\.payload else|, r\.payload\) else r\.payload end p offset 0`)
 
 // opaqueParamRead is a parameter as opaque writes it, ((select $n::type)::type),
 // its first group the parameter ($n, its cast after it as written).
@@ -412,6 +419,8 @@ var messageReads = []struct {
 		is: regexp.MustCompile(`st_y\(st_centroid\(e\.geom\)\), e\.id, false\s+from \(select [^;]*? kind, [^;]*? severity, [^;]*? at\s+from road_events e\s`)},
 	{why: "the platform's relation of the traffic events, its restriction in the columns", needs: carriedRule,
 		is: regexp.MustCompile(`e\.confidentiality(?:,\s+e\.land_code,\s+NULL::text AS site_key)?\s+FROM road_events e\s`)},
+	{why: "the road operator's own messages, of its family alone (operatorMessages): restricted by none, and its family's rule is asked of the relation as of the snapshots",
+		is: regexp.MustCompile(`(?:from|join) road_events [gr]\b[^;]{0,900}?\b[gr]\.feed_key = '` + autobahnFamily + `'`)},
 	{why: "the keys were decided before, in cur", needs: keysRuled,
 		is: regexp.MustCompile(`(?s)from road_events e\s+cross join lateral \([^;]*?` + regexp.QuoteMeta(keptMessages("e", "cur.keys")))},
 	{why: "the words of a listed situation", needs: rowRuled,
@@ -427,7 +436,7 @@ var messageReads = []struct {
 	{why: "names the families that have rows, no row; the gate reads their terms after it",
 		is: regexp.MustCompile(`select e\.source_feed, e\.source_feed from road_events e where e\.deleted_at is null`)},
 	{why: "whether a family of the register has a row, no row",
-		is: regexp.MustCompile(`s\.source_ref in \(select distinct e\.source_feed from road_events e where e\.deleted_at is null\)`)},
+		is: regexp.MustCompile(`s\.source_ref in \(select distinct e\.source_feed from road_events e where e\.deleted_at is null and ` + regexp.QuoteMeta(notOperators("e")) + `\)`)},
 }
 
 // anyOf is the pattern of messagesGiven's text for every alias and families.

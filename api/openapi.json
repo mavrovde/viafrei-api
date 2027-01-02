@@ -235,6 +235,13 @@
               "string",
               "null"
             ]
+          },
+          "townNamed": {
+            "description": "Only where q is the bare name of a town (Münster, Frankfurt, Munich) and this station is what such a name means: the town's official name. One station with it is the one meant, the town's main station, and stands first but for a stop whose whole name q is. Several with it are those to choose between, of a town without a main station or of several towns of the name, the largest town and the highest station category first: ask which one is meant. Absent from every other station.",
+            "examples": [
+              "Münster"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -3717,7 +3724,8 @@
             "description": "The card that gives the text: a field of data.",
             "enum": [
               "stops",
-              "roadContext"
+              "roadContext",
+              "rules"
             ],
             "type": "string"
           },
@@ -4375,6 +4383,10 @@
           "ranking": {
             "$ref": "#/components/schemas/PointRanking",
             "description": "Only with sort=price: whether and how the point's price is compared."
+          },
+          "recordId": {
+            "description": "Only with group=place: the id of the record the point belongs to, as getWatch takes it (kind charger, target). A place may be several records, and only some of them may report a state: to watch the place, watch the record of a point whose availability is not null, not the place's first.",
+            "type": "string"
           },
           "terms": {
             "$ref": "#/components/schemas/ChargeTerms",
@@ -5363,7 +5375,7 @@
             "description": "Only when the place was located by its address: the point the operator published."
           },
           "siteId": {
-            "description": "The platform's key of the place's first record: the site a charger watch (watch_situation, kind charger) takes.",
+            "description": "The platform's key of the place's first record: the site a charger watch (watch_situation, kind charger) takes. Where the place is several records, the one that reports a state may be another: chargePoints[].recordId names each point's.",
             "type": "string"
           },
           "siteIds": {
@@ -24347,7 +24359,7 @@
             "description": "listParkingBays at the position, kind disabled, radius_m 1000, limit 3."
           },
           "cardTexts": {
-            "description": "The German texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), and the road context's detail. A client shows translation where the card named by card (data.stops, data.roadContext) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published; absent when lang is German or not asked, or when none may be.",
+            "description": "The texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), the road context's detail, and the driving rules' title, text, basisNote and unconfirmed. A client shows translation where the card named by card (data.stops, data.roadContext, data.rules) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published. The driving rules are held in ru, bg, uk, ro and tr by the service itself (machine false; no translator takes part): original is the text as the card gives it, English on a page that is not German; none says that the wording is not held yet. Absent when lang is German or not asked, or when none may be.",
             "items": {
               "$ref": "#/components/schemas/CardText"
             },
@@ -33237,6 +33249,13 @@
               "string",
               "null"
             ]
+          },
+          "townNamed": {
+            "description": "Only where q is the bare name of a town (Münster, Frankfurt, Munich) and this station is what such a name means: the town's official name. One station with it is the one meant, the town's main station, and stands first but for a stop whose whole name q is. Several with it are those to choose between, of a town without a main station or of several towns of the name, the largest town and the highest station category first: ask which one is meant. Absent from every other station.",
+            "examples": [
+              "Münster"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -64010,7 +64029,7 @@
     },
     "/v1/places/{placeId}/overview": {
       "get": {
-        "description": "A composed answer: the place, then each asked part (charging, parking) around it, each under the licence gate on its own and within its own sub-deadline (compose.part_deadline). A part that is not ok is absent from data and named in meta.parts. 200 when at least one part is ok. Needs the scope places; each part also needs its own scope.",
+        "description": "A composed answer: the place, then each asked part (charging, parking) around it, each under the licence gate on its own and within its own sub-deadline (compose.part_deadline). A part that is not ok is absent from data and named in meta.parts. 200 when at least one part is ok, or when none is asked (needs=none: the place alone, without the cost of a part). Needs the scope places; each part also needs its own scope.",
         "operationId": "getPlaceOverview",
         "parameters": [
           {
@@ -64043,16 +64062,17 @@
             }
           },
           {
-            "description": "The parts to compute, comma-separated. Default: every part.",
+            "description": "The parts to compute, comma-separated. Default: every part. none, given alone, computes none: the answer is the place by itself (its id, name, kind and position, meta.page and its own credit), every part is not_requested in meta.parts, and no scope but places is needed.",
             "explode": false,
             "in": "query",
             "name": "needs",
             "schema": {
-              "description": "The parts to compute, comma-separated. Default: every part.",
+              "description": "The parts to compute, comma-separated. Default: every part. none, given alone, computes none: the answer is the place by itself (its id, name, kind and position, meta.page and its own credit), every part is not_requested in meta.parts, and no scope but places is needed.",
               "items": {
                 "enum": [
                   "charging",
-                  "parking"
+                  "parking",
+                  "none"
                 ],
                 "type": "string"
               },
@@ -71975,7 +71995,7 @@
     },
     "/v1/stations": {
       "get": {
-        "description": "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter; or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit.",
+        "description": "The stations whose name contains q: those of that name first, then those that start with it, then the others, and of each those the loaded timetable has a departure or arrival for before those it has none for, then by name; the letters an operator puts before a name (S, U, S+U) and the spellings Hbf and Hauptbahnhof do not matter. Before them all stands the main station of the town whose bare name q is (townNamed), by the station register's categories and the size of the towns of that name, never one the loaded timetable has nothing for; where the town has none, or towns of the name are alike, the stations to choose between. Or the stations within the radius of at, nearest first; or, with both, the stations named so within the radius, nearest first. Ties go by name, then id. area keeps any of these to one Land or Kreis. It answers a search field's suggestions as the user types (limit 8) as well as a full search. Needs the scope transit.",
         "operationId": "listStations",
         "parameters": [
           {

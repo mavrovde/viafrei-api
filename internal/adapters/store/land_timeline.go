@@ -43,13 +43,15 @@ with q as materialized (
 select q.i::int, l.land
 from q
 cross join lateral (
-  select e.geom
+  select e.geom, e.observed_at
   from autobahn_events e
   where e.road = q.road
     and e.observed_at >= q.last_h and e.observed_at < q.last_h + interval '1 hour'
     and e.title = q.title and e.subtitle is not distinct from q.subtitle
     and e.abnormal_traffic_type is not null and e.geom is not null
-  order by e.observed_at desc
+  union all
+  `+operatorJamPlace+`
+  order by observed_at desc
   limit 1) e
 cross join lateral (
   select left(g.admin_code, 2) land

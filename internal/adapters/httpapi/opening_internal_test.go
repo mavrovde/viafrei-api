@@ -3,10 +3,14 @@ package httpapi
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/openinghours"
+	"github.com/mavrovde/viafrei-api/internal/domain/placefacts"
 )
 
 // TestThePublishedExceptionsStandInTheAnswer: each exception that is not
@@ -53,6 +57,37 @@ func TestHoursThatNeverChangeKeepNoAnswerShort(t *testing.T) {
 		noteOpening(context.WithValue(t.Context(), cacheNoteKey{}, n), "s:1", c.s)
 		if !n.until.Equal(c.until) || !slices.Equal(n.shown, c.shown) {
 			t.Errorf("%s: kept until %v with %q, want %v with %q", name, n.until, n.shown, c.until, c.shown)
+		}
+	}
+}
+
+// TestTheOpeningNoteOfAChargingPlaceNamesItsItem: what the cache is told of a
+// place's hours names the place as the answer does, also where its source is
+// read under another name than its references have.
+func TestTheOpeningNoteOfAChargingPlaceNamesItsItem(t *testing.T) {
+	for _, source := range []string{"autobahn", "autobahn_charging", "src-alpha-energy"} {
+		n := &cacheNote{}
+		a := features.PlacesAnswer{Answer: features.Answer[energy.Place]{At: time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC), Items: []energy.Place{{
+			Members: []energy.Judged{{Record: energy.PlaceRecord{Source: source, SiteID: "29804"}}},
+			Facts:   placefacts.Facts{Hours: &openinghours.Hours{Text: "Mo-Sa 7-20 Uhr", Land: "05"}}}}}}
+		items, _ := chargingPlaces(context.WithValue(t.Context(), cacheNoteKey{}, n), a)
+		if len(items) != 1 || items[0].ID != energy.SiteRef(source, "29804") || len(n.shown) == 0 || !strings.HasPrefix(n.shown[0], "opening "+items[0].ID+" ") {
+			t.Errorf("%s: %+v, noted %q", source, items, n.shown)
+		}
+	}
+}
+
+// TestTheRecordOfAChargePointIsNamedAsItsSiteIs: of the point's own site
+// where it has one, else of the record's, by the public name of the source.
+func TestTheRecordOfAChargePointIsNamedAsItsSiteIs(t *testing.T) {
+	own := "29805"
+	for source, public := range map[string]string{"autobahn": "autobahn", "autobahn_charging": "autobahn", "src-alpha-energy": "src-alpha-energy"} {
+		r := energy.PlaceRecord{Source: source, SiteID: "29804"}
+		if got := *recordID(r, energy.PlacePoint{}); got != public+":29804" {
+			t.Errorf("%s: %q", source, got)
+		}
+		if got := *recordID(r, energy.PlacePoint{SiteID: &own}); got != public+":29805" {
+			t.Errorf("%s, a point with a site of its own: %q", source, got)
 		}
 	}
 }

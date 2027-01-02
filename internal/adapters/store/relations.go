@@ -516,7 +516,7 @@ const relStopPlace = `
 // relTrafficEvent is the platform's traffic event (kind v), a traffic
 // message typed abnormal traffic a jam only by its publisher's type
 // (jamShaped), as trafficEvents reads it.
-const relTrafficEvent = `
+var relTrafficEvent = `
  WITH newest AS (
          SELECT s.road,
             s.kind,
@@ -536,15 +536,15 @@ const relTrafficEvent = `
             e.extent,
             e.raw,
             e.source,
-            e.source_run_id,
             e.raw_hash,
             COALESCE(e.raw, ( SELECT r.raw
                    FROM autobahn_events r
                   WHERE r.ext_id = e.ext_id AND r.raw IS NOT NULL AND r.raw_hash = e.raw_hash AND r.observed_at <= e.observed_at AND r.observed_at >= date_trunc('day'::text, e.observed_at, 'UTC'::text)
                   ORDER BY r.observed_at DESC
                  LIMIT 1)) AS p
-           FROM autobahn_events e
-             JOIN newest n ON n.road = e.road AND n.kind = e.kind AND n.at = e.observed_at
+           FROM ` + operatorMessages(operatorAsked{now: "now()", window: "'1 day'::interval", from: `autobahn_events a
+             JOIN newest n ON n.road = a.road AND n.kind = a.kind AND n.at = a.observed_at`, where: "true",
+	state: `r.event_type = ANY (` + operatorKinds + `)`}) + ` e
         ), b AS (
          SELECT 'autobahn:'::text || a.ext_id AS event_id,
                 CASE
@@ -667,7 +667,7 @@ const relTrafficEvent = `
             NULL::integer,
             e.confidentiality
            FROM road_events e
-          WHERE e.deleted_at IS NULL
+          WHERE e.deleted_at IS NULL AND ` + notOperators("e") + `
         )
  SELECT b.event_id,
     b.event_kind,

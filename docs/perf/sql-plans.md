@@ -1262,3 +1262,16 @@ best of two runs, the statement alone); a held answer costs none of it:
 | `api_area_messages_sweeps` | 16.2, 999 | 1.4, 24 | 0.5, 3 | 3.8, 122 | 1.5, 49 |
 | `api_place_neighbours` | 1.1, 328 | 1.0, 325 | 1.0, 325 | 1.1, 325 | 1.1, 325 |
 | `api_nearby_need_health` | 3.1, 342 | 0.9, 64 | 0.7, 42 | 1.0, 66 | 0.7, 43 |
+
+## The station a town's bare name means
+
+A search of the stations by name alone also reads whether the name is a town's.
+Most texts name none and cost the first read alone; the third is read only where
+the text is the beginning of a smaller town's name and a stop bears it whole.
+Each measured once on prod, 2027-01-01, in milliseconds and blocks:
+
+| statement | measured | plan |
+| --- | --- | --- |
+| `api_station_towns` | 27.5, 1 246 (Münster and Neustadt at once, 34 stations) | the names from `gazetteer_places_name_norm_btree`, the beginnings as a range of `gazetteer_places_name_norm_pattern`, each range on its own (`offset 0`; joined, every Gemeinde was compared: 45 ms), hashed to one scan of DB's station register (5 405 stations, 7 ms) |
+| `api_stations_of_dhid` | 9.1, 396 (six main stations) | each stop by its key, its calls by one probe a stop of its family |
+| `api_stops_served` | 1.3, 62 (two stops) | as the probe above |

@@ -34,7 +34,7 @@ type rowTable struct {
 // scanned so without the distinct too
 // (TestNoTableOfTheKindsIsScannedForEachSource).
 var rowTables = []rowTable{
-	rowsOfTable("road_events", access.RowsRoadEvents, `s.source_ref in (select distinct e.source_feed from road_events e where e.deleted_at is null)`),
+	rowsOfTable("road_events", access.RowsRoadEvents, `s.source_ref in (select distinct e.source_feed from road_events e where e.deleted_at is null and `+notOperators("e")+`)`),
 	rowsOfTable("opendata_roadworks", access.RowsCityWorks, firstRowOf("opendata_roadworks", "site_id")),
 	rowsOfTable("domains.road_works", access.RowsCityWorks, `s.source_ref in (select distinct w.source_id from domains.road_works w)`),
 	rowsOfTable("bfrk_stops", access.RowsStopSurvey, sourceIn("bfrk_stops")),

@@ -26,7 +26,7 @@ var placePointsKept = `
     and ($18::text is null or coalesce(` + energy.OperatorKeySQL("p.operator") + `, '` + energy.NoOperatorKey + `') = $18::text)
     and ($19::numeric is null or nullif(p.max_power_kw, 0) <= $19::numeric)
     and ($20::text[] is null or p.holds or not p.denies and (p.evse_by is not null or p.uuid_by is not null
-      or p.source_feed || ':' || p.site_id in (select v.site from vouched v)))`
+      or ` + energy.SiteRefSQL("p.source_feed", "p.site_id") + ` in (select v.site from vouched v)))`
 
 // placeTwin are the operator's sites a near the register's row s of the near read
 // that are the same site (twinPair) and have an open point.
@@ -53,7 +53,7 @@ var (
 	placeTwinKeys = `
   cross join lateral (
     select case when $20::text[] is not null and s.source_feed = any($16::text[]) then array(
-      select a.source_feed || ':' || a.site_id` + placeTwin + `) end as twin_of offset 0) t`
+      select ` + energy.SiteRefSQL("a.source_feed", "a.site_id") + placeTwin + `) end as twin_of offset 0) t`
 	placeTwinAsked = `case when $20::text[] is not null then coalesce(cardinality(t.twin_of) > 0, false) else
          `
 	placeTwinPlain = `coalesce((s.source_feed = any($16::text[])
@@ -89,7 +89,7 @@ vouched as materialized (
 	placeVouchers = `,
        case when $20::text[] is null then '{}'::text[] else array(
          select distinct f.feed from kpts q cross join lateral (
-                select unnest(q.said_by) union all select v.source_feed from vouched v where v.site = q.source_feed || ':' || q.site_id) as f(feed)
+                select unnest(q.said_by) union all select v.source_feed from vouched v where v.site = ` + energy.SiteRefSQL("q.source_feed", "q.site_id") + `) as f(feed)
           where q.unsaid and q.source_feed = k.source_feed and q.lat = k.lat and q.lon = k.lon and f.feed <> k.source_feed) end as vouched_by`
 )
 

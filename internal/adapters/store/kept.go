@@ -190,6 +190,42 @@ type readInstant interface {
 	readAt() time.Time
 }
 
+// failed notes that a request's own read of key failed: the next one waits as
+// the keeper's does (retryAfter). It answers false when that is noted already.
+// Without the keeper or the key nothing is noted, and every failure is a first.
+func (k *kept[V]) failed(key string) bool {
+	if k == nil {
+		return true
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	e := k.entries[key]
+	if e == nil {
+		return true
+	}
+	if e.restingAt(k.now()) {
+		return false
+	}
+	e.fails++
+	e.wait = k.now().Add(k.set.retryAfter(e.fails))
+	return true
+}
+
+// restingAt is whether the last read of e, the keeper's or a request's, failed
+// and the next is not due at now.
+func (e *keptEntry[V]) restingAt(now time.Time) bool { return e.fails > 0 && now.Before(e.wait) }
+
+// resting is restingAt of key now.
+func (k *kept[V]) resting(key string) bool {
+	if k == nil {
+		return false
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	e := k.entries[key]
+	return e != nil && e.restingAt(k.now())
+}
+
 // finish runs one read of e that started at at, keeps a good answer as of
 // its own read instant when it has one, else at, and releases the flight.
 func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read func() (V, error)) (V, time.Time, error) {

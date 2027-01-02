@@ -287,11 +287,12 @@ func (s *Store) keptStops(ctx context.Context, families []string,
 	return r.v, true
 }
 
-// motorwayList is a kept motorway catalogue: its roads and the families its
-// counts state (Motorways).
+// motorwayList is a kept motorway catalogue: its roads, the families its
+// counts state (Motorways) and whether a fresh summary counted the roads.
 type motorwayList struct {
 	ms      []roads.Motorway
 	counted []string
+	summed  bool
 }
 
 // keptMotorways answers the catalogue q asks of the families from its kept
@@ -301,7 +302,7 @@ type motorwayList struct {
 // counts are as of the read: the motorway summary's freshness is judged at
 // its instant (SummaryFresh), and the answer states it (ReadAt).
 func (s *Store) keptMotorways(ctx context.Context, q roads.CatalogueQuery, families []string,
-	read func(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) ([]roads.Motorway, []string, error)) (keptValue[motorwayList], bool) {
+	read func(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) (motorwayList, error)) (keptValue[motorwayList], bool) {
 	if s.motorwaysKept == nil || q.Road != "" {
 		return keptValue[motorwayList]{}, false
 	}
@@ -310,8 +311,8 @@ func (s *Store) keptMotorways(ctx context.Context, q roads.CatalogueQuery, famil
 	r, at, ok := s.motorwaysKept.lookup(key, func(ctx context.Context) (keptValue[motorwayList], error) {
 		ctx = access.WithAudience(ctx, aud)
 		now := s.nowFn()
-		ms, counted, err := read(ctx, q, families, now)
-		return keptValue[motorwayList]{at: now, v: motorwayList{ms: ms, counted: counted}}, err
+		l, err := read(ctx, q, families, now)
+		return keptValue[motorwayList]{at: now, v: l}, err
 	}, false)
 	r.at = at
 	return r, ok

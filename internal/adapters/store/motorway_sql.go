@@ -16,21 +16,37 @@ import "strings"
 // road files it, and keeps from a road's own the event its title gives to
 // another (the road path).
 func motorwaySweepRows(now, byRoad string) string {
-	return strings.NewReplacer("{now}", now+"::timestamptz", "{byRoad}", byRoad).Replace(`
+	at := now + "::timestamptz"
+	// The snapshots of the asked roads at the readings asked, and every
+	// message of them in road_events.
+	swept := operatorMessages(operatorAsked{now: at, from: `autobahn_events a
+            join unnest($1::text[], $2::timestamptz[]) as p(road, t) on p.road = a.road and p.t = a.observed_at`,
+		where: `a.road = any($1::text[])`, state: `r.road_number = any($1::text[])`})
+	// The snapshots of the roads with a title that names an asked one, and,
+	// for the road path, every message of road_events.
+	named := operatorMessages(operatorAsked{now: at, from: titledSnapshots, where: `true`, state: `{byRoad} is true`})
+	return strings.NewReplacer("{now}", at, "{byRoad}", byRoad).Replace(strings.NewReplacer("{swept}", swept, "{named}", named).Replace(`
       select distinct on (u.road, u.ext_id)
              u.source, u.road, u.filed_road, u.kind, u.ext_id, u.title, u.subtitle, u.abnormal_traffic_type,
              u.delay_s, u.extent, u.geom, u.raw, u.raw_hash, u.observed_at
         from (
           select a.source, a.road, a.road as filed_road, a.kind, a.ext_id, a.title, a.subtitle, a.abnormal_traffic_type,
                  a.delay_s, a.extent, a.geom, a.raw, a.raw_hash, a.observed_at, 0 as foreign_rank
-            from autobahn_events a
-            join unnest($1::text[], $2::timestamptz[]) as p(road, t) on p.road = a.road and p.t = a.observed_at
-           where a.road = any($1::text[])
-             and ({byRoad} is not true or (select p is null or p ~ ('(^|[^0-9])' || substr(a.road, 2) || '([^0-9]|$)') from substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p))
+            from {swept} a
+           where ({byRoad} is not true or (select p is null or p ~ ('(^|[^0-9])' || substr(a.road, 2) || '([^0-9]|$)') from substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p))
           union all
           select a.source, q.road, a.road as filed_road, a.kind, a.ext_id, a.title, a.subtitle, a.abnormal_traffic_type,
                  a.delay_s, a.extent, a.geom, a.raw, a.raw_hash, a.observed_at, 1 as foreign_rank
-            from (select c.road,
+            from {named} a
+            join unnest($1::text[]) as q(road) on q.road <> a.road and (select p is not null and p ~ ('(^|[^0-9])' || substr(q.road, 2) || '([^0-9]|$)') from substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p)
+        ) u
+       order by u.road, u.ext_id, u.foreign_rank, u.filed_road) e
+  cross join lateral (select autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at) as raw offset 0) rr`))
+}
+
+// titledSnapshots are the snapshots a of each road with a title that names
+// another road that is asked ($1), at the reading asked ($2) or its newest.
+const titledSnapshots = `(select c.road,
                          coalesce((select p.t from unnest($1::text[], $2::timestamptz[]) as p(road, t) where p.road = c.road limit 1),
                                   (select max(x.observed_at) from autobahn_events x
                                     where x.road = c.road and x.observed_at > {now} - interval '30 minutes' and x.observed_at <= {now})) as t
@@ -41,23 +57,14 @@ func motorwaySweepRows(now, byRoad string) string {
                            where {byRoad} is true
                              and exists (select 1 from unnest($1::text[]) as q0(road)
                                           where q0.road <> c0.road and (select p is not null and p ~ ('(^|[^0-9])' || substr(q0.road, 2) || '([^0-9]|$)') from substring(coalesce(c0.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p))) c) ft
-            join autobahn_events a on a.road = ft.road and a.observed_at = ft.t
-            join unnest($1::text[]) as q(road) on q.road <> a.road and (select p is not null and p ~ ('(^|[^0-9])' || substr(q.road, 2) || '([^0-9]|$)') from substring(coalesce(a.title, '') from '^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)') as p)
-        ) u
-       order by u.road, u.ext_id, u.foreign_rank, u.filed_road) e
-  cross join lateral (select autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at) as raw offset 0) rr`)
-}
+            join autobahn_events a on a.road = ft.road and a.observed_at = ft.t`
 
 // planInForce is the platform's rule of a plan entry in force now, which
 // reads the entry's validity from its payload.
 const planInForce = `road_event_in_force(e.overall_start, e.overall_end, e.payload, e.valid_windows, $3::timestamptz)`
 
 var (
-	motorwayLatest = namedOpaque("api_motorway_latest_ticks", `
-  select road, max(observed_at) as t
-  from autobahn_events
-  where road = any($1::text[]) and observed_at > $2::timestamptz - interval '30 minutes' and observed_at <= $2::timestamptz
-  group by road`, "text[]", "timestamptz")
+	motorwayLatest = namedOpaque("api_motorway_latest_ticks", operatorReadings("$1::text[]", "$2::timestamptz"), "text[]", "timestamptz")
 	motorwayCounts = namedOpaque("api_motorway_counts", `
   select e.road, e.kind,
          (count(distinct k.site) filter (where not nf.off))::int as n,
@@ -269,20 +276,23 @@ var (
     select q.road, q.stem, q.title, q.subtitle, (q.i - 1)::int as grp
     from unnest($1::text[], $2::text[], $3::text[], $4::text[]) with ordinality as q(road, stem, title, subtitle, i)
   )
-  select q.grp, e.observed_at as at, array_agg(e.extent order by e.ext_id) as extents, max(e.delay_s)::int as delay_s
+  select x.grp, x.at, array_agg(x.extent order by x.ext_id) as extents, max(x.delay_s)::int as delay_s
+  from (
+    select q.grp, e.observed_at as at, e.extent, e.delay_s, e.ext_id
   from autobahn_events e
   join q
     on e.road = q.road
    and e.title is not distinct from q.title
    and e.subtitle is not distinct from q.subtitle
    and regexp_replace(e.ext_id, '[.]de[0-9]+$', '') = q.stem
-  where e.road = any($1::text[])
+  where not `+operatorMoved+` and e.road = any($1::text[])
     and e.observed_at > $5::timestamptz - interval '30 minutes'
     and e.observed_at <= $5::timestamptz
     and e.kind = 'warning'
     and e.abnormal_traffic_type is not null
-  group by q.grp, e.observed_at
-  order by q.grp, e.observed_at`, "text[]", "text[]", "text[]", "text[]", "timestamptz")
+    union all`+operatorJamReadings("$5::timestamptz")+`) x
+  group by x.grp, x.at
+  order by x.grp, x.at`, "text[]", "text[]", "text[]", "text[]", "timestamptz")
 	motorwayJamUsual = named("api_motorway_jam_usual", `
   with q as (
     select q.road, q.title, q.subtitle, q.i

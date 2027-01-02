@@ -78,6 +78,23 @@ with cur as (
     ) j on true
    order by c.ord, j.distance_m, j.version_at desc, j.publication_id`, "float8[]", "float8[]", "text[]", "timestamptz", "float8", "int", "float8", "float8", "text[]", "text[]")
 
+// jamsSeen are the operator's messages seen in the $7 seconds to $6, snapshots
+// where where holds, messages of road_events where state does.
+func jamsSeen(where, state string) operatorAsked {
+	const at, window = "$6::timestamptz", "make_interval(secs => $7::int)"
+	return operatorAsked{now: at, window: window, where: seenWithin(at, window) + ` and ` + where, state: state}
+}
+
+// jamsNewest are, of them, those of the newest reading of each road of the
+// statement's roads.
+var jamsNewest = func() operatorAsked {
+	q := jamsSeen(`a.road in (select road from roads)`, `r.road_number in (select road from roads)`)
+	q.from = `autobahn_events a
+      join (select a.road, max(a.observed_at) as t from autobahn_events a where ` + q.where + ` group by a.road) p on p.road = a.road and p.t = a.observed_at`
+	q.sited = true
+	return q
+}()
+
 // nowJamsAutobahn are the road operator's jam warnings within $3 metres of
 // each city ($1 longitudes, $2 latitudes) of the sources $5, at each road's
 // newest sweep of the $7 seconds to $6, in force at $6, the segments of one
@@ -90,19 +107,14 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
     from unnest($1::float8[], $2::float8[]) with ordinality as c(lon, lat, ord)
     left join lateral (
   with near as materialized (
-    select e.road, e.geom from autobahn_events e
-     where e.observed_at > $6::timestamptz - make_interval(secs => $7::int) and e.observed_at <= $6::timestamptz and e.geom is not null
+    select e.road, e.geom from `+operatorMessages(jamsSeen("true", "true"))+` e
+     where e.geom is not null
        and e.kind = 'warning' and e.abnormal_traffic_type = any(array['QUEUING_TRAFFIC', 'STATIONARY_TRAFFIC', 'SLOW_TRAFFIC', 'HEAVY_TRAFFIC']::text[])
-       and e.geom::geometry && ST_Expand(ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326), $3::float8 / 60000.0)
+       and e.place && ST_Expand(ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326), $3::float8 / 60000.0)
   ),
   roads as (
     select distinct n.road from near n
      where ST_DWithin(n.geom, ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326)::geography, $3::float8)
-  ),
-  ticks as (
-    select a.road, max(a.observed_at) as t from autobahn_events a
-     where a.road in (select road from roads) and a.observed_at > $6::timestamptz - make_interval(secs => $7::int) and a.observed_at <= $6::timestamptz
-     group by a.road
   ),
   m as (
     select distinct on (e.ext_id)
@@ -111,8 +123,7 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
            ST_Distance(e.geom, ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326)::geography)::int as distance_m,
            rr.raw->>'startTimestamp' as start_ts,
            k.site
-    from autobahn_events e
-    join ticks p on p.road = e.road and p.t = e.observed_at
+    from `+operatorMessages(jamsNewest)+` e
     `+autobahnRawResolved+`
     cross join lateral (
     select e.derived_starts_at as starts_at, e.derived_future as future where e.derived_future is not null

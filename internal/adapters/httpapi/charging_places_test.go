@@ -37,7 +37,7 @@ func placesAnswer() features.PlacesAnswer {
 			{PointKey: "k3", ConnectorTypes: []string{"iec62196T2COMBO"}, MaxPowerKw: fp(300)},
 		}}
 	lsr := energy.PlaceRecord{Source: "src-lsr-energy", SiteID: "r1", SiteIDs: []string{"r1", "r2", "a"}, Location: at, DistanceM: 20, SourceVersion: sp("2026-09-01"),
-		Points: []energy.PlacePoint{{PointKey: "k4", ConnectorTypes: []string{"iec62196T2COMBO"}}}}
+		Points: []energy.PlacePoint{{PointKey: "k4", SiteID: sp("r2"), ConnectorTypes: []string{"iec62196T2COMBO"}}}}
 	reported := geo.Point{Lat: 52.6, Lon: 13.1}
 	far := energy.PlaceRecord{Source: "src-lsr-energy", SiteID: "q", Postcode: sp("80331"), City: sp("München"), Location: at, Reported: &reported, DistanceM: 900,
 		SourceVersion: sp("2026-10-01"), Points: []energy.PlacePoint{{PointKey: "k5"}}}
@@ -92,7 +92,7 @@ func TestChargingOptionsByPlace(t *testing.T) {
 			DistanceM    int
 			OperatorKey  *string
 			ChargePoints []struct {
-				ID           string
+				ID, RecordID string
 				Availability *struct{ State, ObservedAt string }
 				Terms        struct{ Open247, Card, Free, Public *bool }
 			}
@@ -124,6 +124,13 @@ func TestChargingOptionsByPlace(t *testing.T) {
 	if d0.ChargePoints[0].ID != "DE*QPK*E1" || d0.ChargePoints[1].ID != "src-alpha-energy:k2" || d0.ChargePoints[0].Availability.State != "available" ||
 		d0.ChargePoints[2].Availability.State != "out_of_order" || d0.ChargePoints[3].Availability != nil {
 		t.Errorf("the points: %+v", d0.ChargePoints)
+	}
+	// Each point names its own record: the place's first record may be one
+	// that reports nothing.
+	for i, want := range []string{"src-alpha-energy:a", "src-alpha-energy:a", "src-alpha-energy:a", "src-lsr-energy:r2"} {
+		if got := d0.ChargePoints[i].RecordID; got != want {
+			t.Errorf("point %d is of the record %q, want %q", i, got, want)
+		}
 	}
 	if tm := d0.ChargePoints[0].Terms; tm.Public == nil || !*tm.Public || tm.Free == nil || *tm.Free || tm.Card != nil || tm.Open247 != nil ||
 		d0.OperatorKey == nil || *d0.OperatorKey != "park" {

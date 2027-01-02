@@ -230,7 +230,7 @@ func (s *Store) indexCharging(ctx context.Context, tx pgx.Tx, b *energy.IndexBui
 		if sites == nil {
 			sites = make([]energy.IndexSite, 0, min(total, 1<<20)) // as many as the list says it has, within reason
 		}
-		v := energy.IndexSite{Family: names.of(feed), Slug: slug, Records: []string{feed + ":" + id}}
+		v := energy.IndexSite{Family: names.of(feed), Slug: slug, Records: []string{energy.SiteRef(feed, id)}}
 		if day != nil {
 			v.Day, _ = time.Parse(time.DateOnly, *day) // the zero time, unknown, for one that is no day
 		}
@@ -282,7 +282,8 @@ func (t texts) at(text string) *string {
 // else the first that another one names. A place whose record is no longer open
 // has no records then.
 func (f *indexSource) place(v *energy.IndexSite) *string {
-	page, ok := f.byID[v.Records[0][len(v.Family)+1:]]
+	_, lead0, _ := strings.Cut(v.Records[0], ":")
+	page, ok := f.byID[lead0]
 	if !ok {
 		v.Records = nil
 		return nil
@@ -296,7 +297,7 @@ func (f *indexSource) place(v *energy.IndexSite) *string {
 			continue
 		}
 		r := &f.records[n]
-		v.Records = append(v.Records, v.Family+":"+r.id)
+		v.Records = append(v.Records, energy.SiteRef(v.Family, r.id))
 		for _, p := range r.points {
 			v.Points = energy.AddIndexPoints(v.Points, p)
 		}

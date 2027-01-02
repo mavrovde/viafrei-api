@@ -83,18 +83,19 @@ var statusCopied = copiedByNumber("$20::jsonb", "$16", "$17", "$18",
 
 // autobahnStartByPayload is when the operator's entry e begins and whether it is
 // marked as future, out of its payload, for a row its writer derived neither for.
-const autobahnStartByPayload = `select x.starts_at, x.future from autobahn_starts_at(autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) x where e.derived_site_key is null`
+const autobahnStartByPayload = `select x.starts_at, x.future from autobahn_starts_at(autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) x where e.derived_future is null`
 
 // operatorWorksNow are the works the operator lists on the road ($2) at its
 // newest sweep $5 and that are in force then, as operatorWorks states them: by
 // the start each row was written with, or for a row without one by its payload.
 var operatorWorksNow = `(select coalesce(jsonb_agg(distinct jsonb_build_object('number', regexp_replace(e.ext_id, '(--|#).*$', ''),
            'starts', coalesce(s.starts_at, e.observed_at), 'closes', e.kind = 'closure' or coalesce(e.is_blocked, false))), '[]')
-    from autobahn_events e
-    cross join lateral (select e.derived_starts_at starts_at, e.derived_future future where e.derived_site_key is not null
+    from ` + operatorMessages(operatorAsked{now: "$3::timestamptz", where: `a.road = any($2::text[]) and a.observed_at = $5::timestamptz`,
+	state: `r.road_number = any($2::text[])`}) + ` e
+    cross join lateral (select e.derived_starts_at starts_at, e.derived_future future where e.derived_future is not null
       union all
       ` + autobahnStartByPayload + `) s
-   where e.road = any($2::text[]) and e.observed_at = $5::timestamptz and e.kind in ('closure', 'roadworks')
+   where e.kind in ('closure', 'roadworks')
      and not coalesce(s.future, false) and coalesce(s.starts_at <= $3::timestamptz, true) and not ` + exitSweepOutOfForce + `)`
 
 // planNowCopied is copiedByNumber for the plan's works in force e of a motorway

@@ -29,9 +29,20 @@ func IsStationSlug(id string) bool {
 
 // StationSlug is the page slug of the station a stop place id names: the
 // current slug (the newest assigned) of the DB register station whose IFOPT
-// is the stop place's DHID, and the register family it was read from.
+// is the stop place's DHID, the register family it was read from, and the
+// station's name there.
 type StationSlug struct {
-	ID, Slug, Family string
+	ID, Slug, Family, Name string
+}
+
+// NameOf is the name a reader is given a stop under: its own, or, where that
+// says only that it is a station ("Hauptbahnhof" of Stuttgart), the one its
+// station has in DB's register.
+func (s StationSlug) NameOf(stop string) string {
+	if s.Name != "" && SaysOnlyStation(stop) {
+		return s.Name
+	}
+	return stop
 }
 
 // stationNumber is the shape of DB's register number and of an EVA number:

@@ -562,3 +562,30 @@ func TestWithKeptRetryReachesEveryKeeper(t *testing.T) {
 		}
 	}
 }
+
+// A request's own read that failed is noted once, rests as long as a failed
+// read of the keeper, and is a first failure again when it was due; where
+// nothing can be noted every failure is a first.
+func TestAFailedReadOfARequestRestsAsTheKeepersDo(t *testing.T) {
+	k, c, _ := newTestKept(t)
+	k.setRetry(10*time.Second, time.Minute)
+	if !k.failed("a") || k.resting("a") {
+		t.Error("a key nobody asked rests")
+	}
+	k.lookup("a", func(context.Context) (int, error) { return 1, nil }, false)
+	if k.resting("a") || !k.failed("a") || !k.resting("a") || k.failed("a") {
+		t.Error("the first failure is not noted once")
+	}
+	c.add(5 * time.Second)
+	if k.resting("a") || !k.failed("a") {
+		t.Error("the read is not due after its rest")
+	}
+	c.add(5 * time.Second)
+	if !k.resting("a") {
+		t.Error("the second failure does not rest longer")
+	}
+	var none *kept[int]
+	if none.resting("a") || !none.failed("a") {
+		t.Error("without a keeper something rests")
+	}
+}

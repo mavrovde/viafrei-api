@@ -84,9 +84,10 @@ func nearListOf[T any](ctx context.Context, s *Store, k *kept[keptValue[nearList
 // asked for (nearAskedNow).
 var sweepPlaces = named("api_sweep_places", `
 select distinct e.road, st_y(e.geom::geometry), st_x(e.geom::geometry)
-from autobahn_events e
-join (select distinct s.road, s.observed_at at from autobahn_sweeps s
-       where s.observed_at > (select $1::timestamptz - interval '30 minutes' - make_interval(secs => $2::float8))) n on n.road = e.road and n.at = e.observed_at
+from `+operatorMessages(operatorAsked{now: "$1::timestamptz", window: "(select " + operatorWindow + " + make_interval(secs => $2::float8))", from: `autobahn_events a
+      join (select distinct s.road, s.observed_at at from autobahn_sweeps s
+             where s.observed_at > (select $1::timestamptz - interval '30 minutes' - make_interval(secs => $2::float8))) n on n.road = a.road and n.at = a.observed_at`,
+	where: "true", state: "true"})+` e
 where e.geom is not null`, "timestamptz", "float8")
 
 // nearAskedNow is whether what is near at now may be answered from a near
@@ -160,9 +161,9 @@ func boxAround(at geo.Point, radiusM float64) func(geo.Point) bool {
 // ofSweepRoads is the situations q (trafficEventsOf) with the Autobahn rows of
 // the roads in (text[]) alone, their sweeps not looked at when it names none.
 func ofSweepRoads(q, in string) string {
-	const kinds = `where s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit'])`
-	return replaceOnce(q, kinds+`) x`, kinds+`
-      and (select cardinality(`+in+`)) > 0 and s.road = any(`+in+`)) x`)
+	return onOperatorRoads(q, func(road string) string {
+		return `(select cardinality(` + in + `)) > 0 and ` + road + ` = any(` + in + `)`
+	})
 }
 
 // openAlertNames reads what each open service alert names that is in force at

@@ -28,6 +28,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // placeCard is one card of a place page as the site reads it: the
@@ -74,6 +75,9 @@ func cardParking(at geo.Point) []parking.Query {
 // place page's motorways card), and the everyday needs.
 const placeNeeds = "junction,motorways,groceries,health,money,food,lodging,garage,police,toilets"
 
+// cardRules is the topic of the driving rules' card: the low-emission zones.
+const cardRules = "lez"
+
 func atQuery(pairs ...string) func(string, *PlaceCardsInput) url.Values {
 	return func(at string, _ *PlaceCardsInput) url.Values {
 		q := url.Values{"at": {at}}
@@ -116,7 +120,7 @@ var placeCards = []placeCard{
 	{name: "roadContext", late: true, op: "listRoadContext", path: "/v1/road-context", query: atQuery("limit", "3")},
 	{name: "coaches", late: true, op: "listCoachDepartures", path: "/v1/coach-departures", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "rules", op: "getDrivingRules", path: "/v1/driving-rules", query: func(at string, in *PlaceCardsInput) url.Values {
-		q := url.Values{"topic": {"lez"}, "at": {at}}
+		q := url.Values{"topic": {cardRules}, "at": {at}}
 		if in.City != "" {
 			q.Set("city", in.City)
 		}
@@ -188,17 +192,18 @@ type PlaceCardsData struct {
 	Neighbours  *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
 	// CardTexts is additive: the stops card is one for every page language but
 	// German, and the road context's for the languages its kinds have no names
-	// in; their publishers' texts are here in the page's own.
-	CardTexts []CardText `json:"cardTexts,omitempty" doc:"The German texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), and the road context's detail. A client shows translation where the card named by card (data.stops, data.roadContext) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published; absent when lang is German or not asked, or when none may be."`
+	// in; their publishers' texts are here in the page's own. So are the
+	// driving rules', curated in the languages of rules.TextLanguages.
+	CardTexts []CardText `json:"cardTexts,omitempty" doc:"The texts of the cards that are the same for several page languages, in the language asked (lang), each once by its card: the stops card's service alerts' headlines (header) and where its lifts and escalators are (position), the road context's detail, and the driving rules' title, text, basisNote and unconfirmed. A client shows translation where the card named by card (data.stops, data.roadContext, data.rules) has the text original, not the card's own translation, which may be another language's. A text that may not be translated is not here, nor one that a source of the same card publishes too and does not let translate: it stays as published. The driving rules are held in ru, bg, uk, ro and tr by the service itself (machine false; no translator takes part): original is the text as the card gives it, English on a page that is not German; none says that the wording is not held yet. Absent when lang is German or not asked, or when none may be."`
 }
 
-// CardText is one German text of a card and its translation.
+// CardText is one text of a card and its translation.
 type CardText struct {
-	Card string `json:"card" enum:"stops,roadContext" doc:"The card that gives the text: a field of data."`
+	Card string `json:"card" enum:"stops,roadContext,rules" doc:"The card that gives the text: a field of data."`
 	TranslatedText
 }
 
-// TranslatedText is one German text of an answer and its translation.
+// TranslatedText is one text of an answer and its translation.
 type TranslatedText struct {
 	Original    string              `json:"original" doc:"The text as published, as the answer gives it."`
 	Translation *MessageTranslation `json:"translation" doc:"It in the language asked, names as published: done, pending or none. A machine translation is marked as one, with the German text at hand; under a share-alike licence it is passed on under the same licence, with the same credit."`
@@ -488,14 +493,15 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 			}()
 			w := &cardWriter{header: http.Header{}}
 			s.cards.ServeHTTP(w, r)
-			if c.name != "stops" && c.name != "roadContext" || w.status != http.StatusOK || pageLanguage == "" || pageLanguage == "de" {
+			texts := s.textsOf(c.name)
+			if texts == nil || w.status != http.StatusOK || pageLanguage == "" || pageLanguage == "de" {
 				answered(i, w)
 				return
 			}
 			// The card is ready before its texts: these hold no card back.
 			a := cardAnswer{status: w.status, header: w.header, body: w.body.Bytes(), awaited: true}
 			put(i, a)
-			a.texts, a.changed = s.cardTexts(rctx, placeCards[i].name, a.body)
+			a.texts, a.changed = texts(rctx, a.body)
 			a.awaited = false
 			put(i, a)
 		})
@@ -519,6 +525,50 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 	}
 	s.logFailedCards(ctx, got)
 	return got, short
+}
+
+// textsOf is how the texts of the card name are given in the page's own
+// language beside it, one card for several languages: by its publishers'
+// translations (cardTexts), or from the curated table of the driving rules
+// (ruleTexts); nil for a card that is asked in the page's language itself.
+func (s *server) textsOf(name string) func(context.Context, []byte) ([]CardText, map[string]string) {
+	switch name {
+	case "stops", "roadContext":
+		return func(ctx context.Context, card []byte) ([]CardText, map[string]string) {
+			return s.cardTexts(ctx, name, card)
+		}
+	case "rules":
+		return func(ctx context.Context, _ []byte) ([]CardText, map[string]string) {
+			return s.ruleTexts(ctx, name), nil
+		}
+	}
+	return nil
+}
+
+// ruleTexts are the texts of the driving rules' card as it gives them, each
+// once, in the page's language: what getDrivingRules states beside them
+// (rules.Topic.Translate), from the release itself, so no translator is asked
+// and no credit changes. None in a language the rules are not held in.
+func (s *server) ruleTexts(ctx context.Context, name string) []CardText {
+	t, _, err := s.features.DrivingRules(ctx, principalFrom(ctx).Key, cardRules)
+	if err != nil {
+		s.log.WarnContext(ctx, "the driving rules' card is not given in the page's language: they could not be read", "kind", "card_texts_failed", "err", err.Error())
+		return nil
+	}
+	var out []CardText
+	add := func(original *string, in *translation.Result) {
+		if original != nil && in != nil && !slices.ContainsFunc(out, func(h CardText) bool { return h.Original == *original }) {
+			out = append(out, CardText{Card: name, TranslatedText: TranslatedText{Original: *original, Translation: messageTranslation(in)}})
+		}
+	}
+	add(&t.Title, t.TitleTranslation)
+	for i := range t.Rules {
+		r := &t.Rules[i]
+		add(&r.Text, r.TextTranslation)
+		add(r.LegalBasisNote, r.NoteTranslation)
+		add(r.ToVerify, r.VerifyTranslation)
+	}
+	return out
 }
 
 // cardTexts are the German texts of a card that is one for several page

@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.43.0](https://github.com/mavrovde/viafrei-api/compare/v2.42.1...v2.43.0) (2027-01-02)
+
+
+### Added
+
+* motorway messages from either of their two tables, and the main station of a town ([#662](https://github.com/mavrovde/viafrei-api/issues/662)) ([f3b0434](https://github.com/mavrovde/viafrei-api/commit/f3b0434ee7b8cd18d5bef2c04eee9d6ece4a8750))
+
 ## [2.42.1](https://github.com/mavrovde/viafrei-api/compare/v2.42.0...v2.42.1) (2027-01-01)
 
 

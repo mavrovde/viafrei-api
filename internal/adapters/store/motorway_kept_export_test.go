@@ -17,6 +17,15 @@ func (s *Store) KeepMotorwaysAt(at time.Time) *Store {
 	return s
 }
 
+// KeepMotorwaysOn is KeepMotorwaysAt with the keeper on the clock now, with wait before a failed
+// read is begun again.
+func (s *Store) KeepMotorwaysOn(now func() time.Time, wait time.Duration) *Store {
+	s.KeepMotorwaysAt(now())
+	s.motorwayKept.now = now
+	s.motorwayKept.setRetry(wait, time.Hour)
+	return s
+}
+
 // KeptMotorwayKeys are the motorway keeper's keys.
 func (s *Store) KeptMotorwayKeys() []string {
 	s.motorwayKept.mu.Lock()

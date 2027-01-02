@@ -25,9 +25,9 @@ func TestTheMotorwayCatalogueIsAnsweredFromItsKeptRead(t *testing.T) {
 	s := keptStore(clock)
 	var asked []roads.CatalogueQuery
 	var readFor []access.Audience
-	read := func(ctx context.Context, q roads.CatalogueQuery, _ []string, _ time.Time) ([]roads.Motorway, []string, error) {
+	read := func(ctx context.Context, q roads.CatalogueQuery, _ []string, _ time.Time) (motorwayList, error) {
 		asked, readFor = append(asked, q), append(readFor, access.AudienceOf(ctx))
-		return []roads.Motorway{{Road: "A1"}}, []string{"f1"}, nil
+		return motorwayList{ms: []roads.Motorway{{Road: "A1"}}, counted: []string{"f1"}}, nil
 	}
 	ctx := access.WithAudience(context.Background(), access.AudienceOwn)
 	q := roads.CatalogueQuery{Limit: 200, SummaryFresh: 30 * time.Minute}
@@ -231,8 +231,8 @@ func TestKeptServiceAlertsAnswerOnlyThoseStillInForce(t *testing.T) {
 func keptNewReads(s *Store, ctx context.Context) {
 	s.keptStateAlerts(ctx, []string{"a"}, func(context.Context, time.Time) ([]transit.StateAlertRow, error) { return nil, nil })
 	s.keptProvenance(provenance.WithKept(ctx), []string{"a"}, "de", func(context.Context, []string, string) ([]provenance.Family, error) { return nil, nil })
-	s.keptMotorways(ctx, roads.CatalogueQuery{}, []string{"a"}, func(context.Context, roads.CatalogueQuery, []string, time.Time) ([]roads.Motorway, []string, error) {
-		return nil, nil, nil
+	s.keptMotorways(ctx, roads.CatalogueQuery{}, []string{"a"}, func(context.Context, roads.CatalogueQuery, []string, time.Time) (motorwayList, error) {
+		return motorwayList{}, nil
 	})
 	s.keptLamps(ctx, []string{"A1"}, roads.Families{}, func(context.Context, []string, roads.Families, time.Time) (map[string]roads.Page, error) {
 		return nil, nil

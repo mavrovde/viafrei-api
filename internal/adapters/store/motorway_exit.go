@@ -58,17 +58,24 @@ func (s *Store) MotorwayExit(ctx context.Context, road string, now time.Time, fr
 	if err != nil || summed {
 		return out, err
 	}
-	own, _, err := motorwayKeptRead(ctx, s, "motorway_live", []string{road}, now, func(ctx context.Context, at time.Time) (roads.ExitRead, error) {
+	own, err := ownRead(ctx, s, "motorway_live", []string{road}, now, func(ctx context.Context, at time.Time) (roads.ExitRead, error) {
 		return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.ExitRead, error) { return readExitOwn(ctx, tx, road, at) })
-	}, func(r roads.ExitRead) roads.ExitRead {
-		r.Listing, r.Warnings = slices.Clone(r.Listing), slices.Clone(r.Warnings)
-		return r
 	})
 	if err != nil {
 		out.LiveFailed = err
 		return out, ctx.Err()
 	}
-	own.Register = out.Register
+	own.Register, own.Listing, own.Warnings = out.Register, slices.Clone(own.Listing), slices.Clone(own.Warnings)
+	if own.Live.Tick.IsZero() {
+		return own, nil
+	}
+	// The road's counts are the country's (ownCounts), read once for all roads;
+	// without them the warnings listed tell that something stands on the road.
+	if c, ok := s.ownCounts(ctx, []string{roads.MotorwayFamily}, now)[road]; ok {
+		own.Live.Counts = slices.Clone(c.rows)
+	} else if n := len(own.Warnings); n > 0 {
+		own.Live.Counts = []roads.MotorwayCountRow{{Kind: "warning", N: n}}
+	}
 	return own, nil
 }
 
@@ -97,7 +104,7 @@ func readExitSummary(ctx context.Context, tx pgx.Tx, road string, now time.Time,
 }
 
 // readExitOwn reads the live half of an exit's page from the road operator's
-// messages, the register left out.
+// messages, the register and the counts left out.
 func readExitOwn(ctx context.Context, tx pgx.Tx, road string, now time.Time) (out roads.ExitRead, err error) {
 	rows, _ := run(ctx, tx, roadStatusTicks, []string{road}, now)
 	ticks, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (time.Time, error) {
@@ -112,13 +119,7 @@ func readExitOwn(ctx context.Context, tx pgx.Tx, road string, now time.Time) (ou
 		return out, runRow(ctx, tx, autobahnNewestTick, now).Scan(&out.Live.Newest)
 	}
 	out.Live.Tick = ticks[0]
-	rows, _ = run(ctx, tx, motorwayCounts, []string{road}, ticks, now)
-	out.Live.Counts, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.MotorwayCountRow, error) {
-		var v roads.MotorwayCountRow
-		var name string
-		return v, r.Scan(&name, &v.Kind, &v.N, &v.Jams, &v.Announced, &v.AnnouncedFrom)
-	})
-	err = errors.Join(err, readExitLists(ctx, tx, road, out.Live.Tick, now, &out))
+	err = readExitLists(ctx, tx, road, out.Live.Tick, now, &out)
 	return out, err
 }
 

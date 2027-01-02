@@ -5,7 +5,6 @@ package store_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -84,7 +83,7 @@ func TestMotorwayExitReadsTheRegisterAndTheLiveHalf(t *testing.T) {
 	for name, at := range map[string]time.Time{"fallback": now, "no sweep": now.Add(29 * time.Minute)} {
 		failEach(t, fst, f, "MotorwayExit "+name, func(ctx context.Context, s *store.Store) error {
 			r, err := s.MotorwayExit(ctx, "A99", at, fresh, true)
-			return errors.Join(err, r.LiveFailed)
+			return wholeExit(r, err)
 		})
 	}
 	ownerExec(t, pdb, `insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, sources)

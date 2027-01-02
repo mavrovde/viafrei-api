@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -92,13 +93,92 @@ func countedWithoutASummary(t *testing.T, st *store.Store, db *pgtest.DB) {
 	}
 }
 
-func TestTheOwnCountsSurfaceEveryFailingStatement(t *testing.T) {
+// The questions that state the counts of A99, each answering whether it has the
+// motorway and its counts.
+var countQuestions = map[string]func(context.Context, *store.Store) (found, counted bool, err error){
+	"the map": func(ctx context.Context, st *store.Store) (bool, bool, error) {
+		c, err := st.MotorwayCountsNow(ctx, []string{"autobahn", "bast_lcl"}, time.Now(), 30*time.Minute)
+		return c != nil, c["A99"].Jams == 2, err
+	},
+	"the list":     func(ctx context.Context, st *store.Store) (bool, bool, error) { return countedA99(ctx, st, "") },
+	"a road's row": func(ctx context.Context, st *store.Store) (bool, bool, error) { return countedA99(ctx, st, "A99") },
+}
+
+func countedA99(ctx context.Context, st *store.Store, road string) (found, counted bool, err error) {
+	ms, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: road, Limit: 500, SummaryFresh: 30 * time.Minute}, []string{"autobahn", "bast_lcl"}, time.Now())
+	i := slices.IndexFunc(ms, func(m roads.Motorway) bool { return m.Road == "A99" })
+	return i >= 0, i >= 0 && ms[i].Counts != nil, err
+}
+
+// A count that fails leaves the answer without counts, and says why in the log;
+// it is not kept, nor begun again by the next question before its time, and
+// then the counts are there, beside a list kept meanwhile too.
+func TestAFailedCountLeavesTheAnswerWithoutCounts(t *testing.T) {
 	_, db := private(t, unsummed...)
-	st, f := faultyOn(t, db.ReaderURL)
-	failEach(t, st, f, "MotorwayCountsNow", func(ctx context.Context, s *store.Store) error {
-		_, err := s.MotorwayCountsNow(ctx, []string{"autobahn"}, time.Now(), 30*time.Minute)
-		return err
-	})
+	for name, ask := range countQuestions {
+		for _, statement := range []string{"api_motorways_counted", "api_motorway_latest_ticks", "api_motorway_counts_now"} {
+			t.Run(name+" "+statement, func(t *testing.T) {
+				var ahead time.Duration
+				var log syncBuffer
+				st, f := faultyOn(t, db.ReaderURL)
+				st.WithLogger(slog.New(slog.NewTextHandler(&log, nil))).KeepMotorwaysOn(func() time.Time { return time.Now().Add(ahead) }, time.Minute)
+				f.armNamed(statement)
+				if found, counted, err := ask(bounded(t), st); err != nil || !found || counted || !f.hasFired() {
+					t.Fatalf("failed: found %t, counted %t, %v", found, counted, err)
+				}
+				if l := log.String(); !strings.Contains(l, "could not be read") || !strings.Contains(l, errInjected.Error()) {
+					t.Errorf("the log has no cause: %s", l)
+				}
+				f.armNamedAt("api_motorways_counted", 0)
+				if found, counted, err := ask(bounded(t), st); err != nil || !found || counted || f.runsOf() != 0 {
+					t.Errorf("the next question: found %t, counted %t, %v, read %d times", found, counted, err, f.runsOf())
+				}
+				ahead = time.Minute
+				if _, counted, err := ask(bounded(t), st); err != nil || !counted {
+					t.Errorf("when it is due: counted %t, %v", counted, err)
+				}
+				if cold := st.WarmKept(lapped(t)); len(cold) != 0 {
+					t.Fatalf("cold: %v", cold)
+				}
+				f.armNamedAt("api_motorways_counted", 0)
+				if _, counted, err := ask(bounded(t), st); err != nil || !counted || f.runsOf() != 0 {
+					t.Errorf("kept: counted %t, %v, read %d times", counted, err, f.runsOf())
+				}
+			})
+		}
+	}
+}
+
+// A count the database does not answer takes half of the request's time at most:
+// the answer goes without it.
+func TestACountThatHangsLeavesTheAnswerItsTime(t *testing.T) {
+	st, db := private(t, unsummed...)
+	// Its connection is open and its statements prepared before the lock.
+	if c, err := st.MotorwayCountsNow(bounded(t), []string{"autobahn"}, time.Now(), 30*time.Minute); err != nil || len(c) == 0 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	conn, err := db.Owner(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	if _, err := conn.Exec(bounded(t), `begin; lock table public.autobahn_roads in access exclusive mode`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	if c, err := st.MotorwayCountsNow(ctx, []string{"autobahn"}, time.Now(), 30*time.Minute); err != nil || len(c) != 0 || ctx.Err() != nil {
+		t.Errorf("%+v %v %v", c, err, ctx.Err())
+	}
+}
+
+// wholeExit is the failure of a motorway's page: the read's, that of its live
+// half, or of the country's counts, in whose place the warnings listed stand.
+func wholeExit(r roads.ExitRead, err error) error {
+	if err == nil && r.LiveFailed == nil && len(r.Warnings) > 0 && roads.CountsOf(r.Live.Counts).Jams == 0 {
+		err = errors.New("the page has no counts")
+	}
+	return errors.Join(err, r.LiveFailed)
 }
 
 // A motorway's page lists what the road operator says now when the summary's
@@ -129,8 +209,13 @@ func TestAMotorwaysPageIsLiveWithAnOldSummary(t *testing.T) {
 			if r.LiveFailed != nil && len(r.Register.Junctions) != 2 {
 				t.Errorf("no register beside %v", r.LiveFailed)
 			}
-			return errors.Join(err, r.LiveFailed)
+			return wholeExit(r, err)
 		})
+		// Without the country's counts the page still lists, and is live.
+		f.armNamed("api_motorway_counts_now")
+		if r, err := fst.MotorwayExit(bounded(t), "A99", now, fresh, true); err != nil || r.LiveFailed != nil || len(r.Listing) == 0 || !f.hasFired() || roads.ExitLiveOf(r.Live, now, fresh) != roads.ExitLiveRead {
+			t.Errorf("without the counts: %+v %v", r.Live, err)
+		}
 		// A fresh row of a road no reading named: quiet, and nothing else asked.
 		ownerExec(t, db, `update public.motorway_summary set read_at = now(), tick = null, closures = 0, jams = 0, roadworks = 0 where road = 'A99'`)
 		if r, err := st.MotorwayExit(bounded(t), "A99", time.Now(), fresh, true); err != nil || r.Live.Summary == nil || r.Listing != nil || roads.ExitLiveOf(r.Live, time.Now(), fresh) != roads.ExitLiveQuiet {

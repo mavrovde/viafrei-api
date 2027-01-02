@@ -39,16 +39,19 @@ import (
 // that read.
 func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) (ms []roads.Motorway, counted []string, readAt time.Time, err error) {
 	if r, ok := s.keptMotorways(ctx, q, families, s.motorwaysAt); ok {
-		return slices.Clone(r.v.ms), slices.Clone(r.v.counted), r.at, nil
+		r.v.ms = slices.Clone(r.v.ms)
+		s.ownCounted(ctx, r.v, families, now, q.SummaryFresh)
+		return r.v.ms, slices.Clone(r.v.counted), r.at, nil
 	}
 	if q.Road != "" && q.Near == nil {
 		return s.motorwayRow(ctx, q, families, now)
 	}
 	l, err := liveOnce(ctx, s, "motorways", []any{q, familiesKey(families)}, func(ctx context.Context) (motorwayList, error) {
-		ms, counted, err := s.motorwaysAt(ctx, q, families, now)
-		return motorwayList{ms: ms, counted: counted}, err
+		return s.motorwaysAt(ctx, q, families, now)
 	})
-	return slices.Clone(l.ms), slices.Clone(l.counted), time.Time{}, err
+	l.ms = slices.Clone(l.ms)
+	s.ownCounted(ctx, l, families, now, q.SummaryFresh)
+	return l.ms, slices.Clone(l.counted), time.Time{}, err
 }
 
 // everyMotorway is more roads than the register can hold: a motorway's number
@@ -66,13 +69,11 @@ func (s *Store) motorwayRow(ctx context.Context, q roads.CatalogueQuery, familie
 	inputs := []string{"state=" + q.State, "fresh=" + strconv.Itoa(int(q.SummaryFresh.Seconds())), familiesKey(families)}
 	l, at, err := motorwayKeptOr(ctx, s, "motorway_list", inputs,
 		func(ctx context.Context, at time.Time) (motorwayList, error) {
-			ms, counted, err := s.motorwaysAt(ctx, every, families, at)
-			return motorwayList{ms: ms, counted: counted}, err
+			return s.motorwaysAt(ctx, every, families, at)
 		},
 		func(ctx context.Context) (motorwayList, error) {
 			return liveOnce(ctx, s, "motorway_row", []any{q, familiesKey(families)}, func(ctx context.Context) (motorwayList, error) {
-				ms, counted, err := s.motorwaysAt(ctx, q, families, now)
-				return motorwayList{ms: ms, counted: counted}, err
+				return s.motorwaysAt(ctx, q, families, now)
 			})
 		})
 	ms := []roads.Motorway{}
@@ -81,14 +82,16 @@ func (s *Store) motorwayRow(ctx context.Context, q roads.CatalogueQuery, familie
 			ms = append(ms, m)
 		}
 	}
+	l.ms = ms
+	s.ownCounted(ctx, l, families, now, q.SummaryFresh)
 	return ms, slices.Clone(l.counted), at, err
 }
 
 // motorwaysAt reads the catalogue q asks at now (Motorways).
-func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) ([]roads.Motorway, []string, error) {
+func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) (motorwayList, error) {
 	shapes, err := s.roadShapes(ctx)
 	if err != nil {
-		return nil, nil, err
+		return motorwayList{}, err
 	}
 	// The junction Länder of every road, while the background read of them
 	// is current; else the list derives them live, in its own read.
@@ -113,21 +116,18 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		exits = motorwayExitsWarm
 	}
 	copies := answers.Current().Copies()
-	var (
-		counted []string
-		summed  bool
-	)
-	ms, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Motorway, error) {
+	var l motorwayList
+	l.ms, err = ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Motorway, error) {
 		// The situations in force are read once, grouped by road, not twice
 		// per road, and the families counted come from the same read
 		// (motorwaysOf).
 		res, _ := run(ctx, tx, list, families, q.State, q.Road, q.Limit, now, inState, copies.Source, copies.Of, copies.By, copies.Worded)
 		ms, c, err := collectMotorways(res, shapes)
-		counted = c
+		l.counted = c
 		if err != nil || len(ms) == 0 {
 			return ms, err
 		}
-		if summed, err = summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil {
+		if l.summed, err = summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil {
 			return ms, err
 		}
 		if err := readMeets(ctx, tx, ms); err != nil || (q.Road == "" && !q.WithExits) {
@@ -152,16 +152,7 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		roads.PlaceExits(shapes[q.Road].register, ms[0].Exits)
 		return ms, err
 	})
-	if err != nil || summed || len(ms) == 0 || q.SummaryFresh <= 0 {
-		return ms, counted, err
-	}
-	own, err := s.ownCounts(ctx, families, now)
-	for i := range ms {
-		if c, ok := own[ms[i].Road]; ok {
-			ms[i].Counts, ms[i].WorstDelayS = &c.counts, c.worst
-		}
-	}
-	return ms, counted, err
+	return l, err
 }
 
 // collectMotorways reads the rows of motorwaysOf: the roads, each with its

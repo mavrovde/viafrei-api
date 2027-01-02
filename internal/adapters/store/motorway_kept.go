@@ -57,6 +57,11 @@ func motorwayKeptRead[T any](ctx context.Context, s *Store, read string, inputs 
 	return clone(v), readAt, nil
 }
 
+// motorwayKey is the motorways' keeper's key of a read for the audience of ctx.
+func motorwayKey(ctx context.Context, read string, inputs []string) string {
+	return strings.Join(append([]string{string(access.AudienceOf(ctx)), read}, inputs...), "|")
+}
+
 // motorwayKeptOr is motorwayKeptRead with the read of a request that finds
 // nothing kept its own (now), which need not be the kept one (live): a kept
 // read may hold more than a request asks. The value is every request's.
@@ -66,8 +71,7 @@ func motorwayKeptOr[T any](ctx context.Context, s *Store, read string, inputs []
 		v, err := now(ctx)
 		return v, time.Time{}, err
 	}
-	aud := access.AudienceOf(ctx)
-	key := strings.Join(append([]string{string(aud), read}, inputs...), "|")
+	aud, key := access.AudienceOf(ctx), motorwayKey(ctx, read, inputs)
 	r, readAt, ok := s.motorwayKept.lookup(key, func(ctx context.Context) (keptValue[any], error) {
 		ctx = access.WithAudience(ctx, aud)
 		now := s.motorwayKept.now() // the keeper's clock

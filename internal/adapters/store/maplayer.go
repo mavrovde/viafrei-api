@@ -168,11 +168,10 @@ func (s *Store) MotorwayCountsNow(ctx context.Context, families []string, now ti
 	if err != nil || len(out) > 0 {
 		return out, err
 	}
-	own, err := s.ownCounts(ctx, families, now)
-	for road, c := range own {
+	for road, c := range s.ownCounts(ctx, families, now) {
 		out[road] = c.counts
 	}
-	return out, err
+	return out, nil
 }
 
 // MotorwayFrame returns the counts of each road of refs at the past

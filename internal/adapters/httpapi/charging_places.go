@@ -208,13 +208,13 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 	}
 	for i, p := range a.Items {
 		lead := p.Members[0]
-		label := p.Label
+		label, ref := p.Label, energy.SiteRef(lead.Record.Source, lead.Record.SiteID)
 		item := ChargingSite{
-			ID: energy.SiteRef(lead.Record.Source, lead.Record.SiteID), Name: &label, Operator: lead.Record.Operator, OperatorKey: operatorKeyOf(lead.Record.Operator),
+			ID: ref, Name: &label, Operator: lead.Record.Operator, OperatorKey: operatorKeyOf(lead.Record.Operator),
 			Location: position(lead.Record.Location), DistanceM: int(math.Round(lead.Record.DistanceM)),
 			Access: string(energy.AccessPublic), ChargePoints: []ChargePoint{}, SourceFamily: lead.Record.Source,
 			Slug: lead.Record.Slug, Address: *addressOf(lead.Record), SourceVersion: lead.Record.SourceVersion,
-			StatedHours: statedHours(ctx, lead.Record.Source+":"+lead.Record.SiteID, p.Facts.Hours, a.At), SharedFacts: sharedFacts(p.Facts),
+			StatedHours: statedHours(ctx, ref, p.Facts.Hours, a.At), SharedFacts: sharedFacts(p.Facts),
 		}
 		place := ChargingPlace{SiteID: lead.Record.SiteID, Address: addressOf(lead.Record), SourceEnded: lead.Ended,
 			Status: placeStatus(p), Price: placePrice(p), Connectors: placeConnectors(p, a.Lang)}

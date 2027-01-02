@@ -449,6 +449,14 @@ union all select 'none'`),
 	"api_motorway_exit_held_warnings": casesOf(`select 'A1' union all select 'A999'`),
 	// The newest sweep of any road: at the fixture's newest, and before any.
 	"api_autobahn_newest_tick": casesOf(`select coalesce(max(observed_at), now()) from public.autobahn_events union all select timestamptz '2000-01-01'`),
+	// every road with a planted message at its newest sweep, and no road
+	"api_motorway_counts_now": casesOf(`select array_agg(x.road order by x.road), array_agg(x.t order by x.road), max(x.t)
+  from (select road, max(observed_at) t from public.autobahn_events group by road) x
+union all select '{}'::text[], '{}'::timestamptz[], now()`),
+	"api_motorway_frame_ticks": casesOf(`select array_agg(distinct road order by road), max(observed_at) from public.autobahn_events
+union all select array_agg(distinct road order by road), timestamptz '2000-01-01' from public.autobahn_events
+union all select '{}'::text[], now()`),
+	"api_motorways_counted": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	"api_motorway_summary": casesOf(`select ` + platformlessFamilies + `, now(), 1800 union all select ` + platformlessFamilies + `, now(), 1000000000
 union all select '{}'::text[], now(), 1000000000`),
 	"api_now_jams_autobahn": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -873,6 +881,9 @@ select 'charging', 'vf-was-' || v, 'vf_retired', v, now() from unnest(array['clo
 	"api_stations_near_named": platformlessCopy(`update public.db_stations d set geom = s.geom::geography from public.stops s
   where s.id = d.ifopt and s.geom is not null`),
 	// A summary of two roads, as TestMotorwaysCarryTheirEndsAndTheSummarysCounts plants it.
+	// The motorways' messages TestMotorwaysAreCountedWithoutASummary plants.
+	"api_motorway_counts_now":  platformlessCopy(unsummed...),
+	"api_motorway_frame_ticks": platformlessCopy(unsummed...),
 	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),

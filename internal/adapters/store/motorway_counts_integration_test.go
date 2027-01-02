@@ -119,6 +119,10 @@ func TestAMotorwaysPageIsLiveWithAnOldSummary(t *testing.T) {
 		if s := roads.ExitLiveOf(r.Live, now, fresh); s != roads.ExitLiveRead {
 			t.Errorf("the page is %s", s)
 		}
+		// The next question is answered from the motorways' keeper.
+		keptMotorwayIsLive(t, storeOn(t, db), now, func(ctx context.Context, s *store.Store) (roads.ExitRead, error) {
+			return s.MotorwayExit(ctx, "A99", now, fresh, true)
+		}, r)
 		fst, f := faultyOn(t, db.ReaderURL)
 		failEach(t, fst, f, "MotorwayExit", func(ctx context.Context, s *store.Store) error {
 			r, err := s.MotorwayExit(ctx, "A99", now, fresh, true)

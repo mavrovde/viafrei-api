@@ -176,7 +176,6 @@ func TestTheMotorwayAnswersAreTheSameFromEitherTable(t *testing.T) {
 			}
 		}
 	}
-	// The first read of road_events beside the last snapshot, a moment after it.
 	exec := func(sql ...string) {
 		t.Helper()
 		conn, err := db.Owner(bounded(t))
@@ -191,8 +190,9 @@ func TestTheMotorwayAnswersAreTheSameFromEitherTable(t *testing.T) {
 		}
 	}
 	exec(toState[:len(toState)-2]...)
-	exec(`update autobahn_sweeps set observed_at = observed_at - interval '1 second'`)
-	compare("both tables filled")
+	compare("both tables filled, the snapshots still written")
+	exec(`update autobahn_sweeps set observed_at = observed_at - interval '11 minutes'`)
+	compare("both tables filled, the snapshots written no more")
 	exec(toState[len(toState)-2:]...)
 	compare("road_events alone")
 }

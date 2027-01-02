@@ -247,6 +247,41 @@ func TestAMessageOfStateStandsWhileItIsOpenAndSeen(t *testing.T) {
 	}
 }
 
+// TestTheTableIsLeftForOneSeenClearlyLater: a row of road_events beside the
+// snapshots changes nothing while they are written, also when one is late; the
+// operator's messages are read there once one was seen ten minutes after the
+// newest snapshot, which stands until then, and here again with the next one.
+func TestTheTableIsLeftForOneSeenClearlyLater(t *testing.T) {
+	beside := func(age string) []string {
+		return []string{
+			`update autobahn_events set observed_at = now() - interval '` + age + `' where observed_at > now() - interval '2 minutes'`, `delete from autobahn_sweeps`, oneReading[2],
+			`insert into road_events (feed_key, source_feed, source_id, publication_id, version, publisher, event_type, road_number, geom, overall_start, payload, first_seen_at, last_seen_at, updated_at)
+			 values ('autobahn', 'autobahn', 'autobahn:A8:closure', 's1', 1, 'Autobahn GmbH des Bundes', 'closure', 'A8', 'SRID=4326;POINT(11.65 48.15)', now() - interval '1 day',
+			         '{"identifier": "s1", "title": "A8 | Probe", "isBlocked": "true"}', now(), now(), now())`,
+		}
+	}
+	again := `insert into autobahn_events (observed_at, road, kind, ext_id, title, source) values (now(), 'A8', 'closure', 'f9', 'A8 | Wieder', 'autobahn')`
+	for name, c := range map[string]struct {
+		rows []string
+		want string
+	}{
+		"a sweep 5 minutes old":  {beside("5 minutes"), "f2"},
+		"a sweep 9 minutes old":  {beside("9 minutes"), "f2"},
+		"a sweep 11 minutes old": {beside("11 minutes"), "s1"},
+		"the way back":           {append(beside("11 minutes"), again), "f9"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			st, _ := private(t, slices.Concat(motorwaySeed, stretchSeed, oneReading, c.rows)...)
+			got := onRoadAt(t, st, "A8", time.Now())
+			for _, id := range []string{"f2", "s1", "f9"} {
+				if slices.Contains(got, id) != (id == c.want) {
+					t.Errorf("the A8 has %v, want %s alone of the three", got, c.want)
+				}
+			}
+		})
+	}
+}
+
 // TestStoredValidityWindowsDecideAsTheWordsDo: a message of road_events is in
 // force by its stored windows (valid_windows), whatever its words say, and
 // without any by its words.

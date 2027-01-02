@@ -26,14 +26,22 @@ const operatorWindow = `interval '30 minutes'`
 const operatorKinds = `array['warning', 'roadworks', 'closure', 'closure_entry_exit']`
 
 // operatorMoved is whether road_events holds the operator's messages: one is
-// open there that was seen after the newest snapshot. It names no row of the
+// open there that was seen operatorLead after the newest snapshot, so not while
+// the snapshots are still written and a row is there beside them. Until then
+// the last snapshot stands, which it does longer than that (operatorWindow); a
+// new snapshot is the way back at once. It names no row of the
 // statement around it, so it is tested once, by one entry of the open
 // messages' index by family, and the arm it rules out is never run. A read is
 // written in one transaction, so the answer changes for all messages at once;
 // until the first one the last snapshot stands as long as any does.
 const operatorMoved = `(select exists (select from road_events g
         where g.feed_key = '` + autobahnFamily + `' and g.closed_at is null and g.deleted_at is null
-          and g.last_seen_at > (select coalesce(max(gs.observed_at), '-infinity') from autobahn_sweeps gs)))`
+          and g.last_seen_at > (select coalesce(max(gs.observed_at), '-infinity') from autobahn_sweeps gs) + ` + operatorLead + `))`
+
+// operatorLead is how much later than the newest snapshot a message of
+// road_events must have been seen for that table to have the operator's
+// messages: two readings (operatorCadence), less than operatorWindow.
+const operatorLead = `interval '10 minutes'`
 
 // notOperators is whether the traffic message e is another's than the road
 // operator's. The operator's are read from operatorMessages alone, never as

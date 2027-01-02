@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -58,8 +59,8 @@ func TestMotorwayExitReadsTheRegisterAndTheLiveHalf(t *testing.T) {
 	if r, err = st.MotorwayExit(bounded(t), "A99", now, fresh, false); err != nil || r.Live.Summary != nil || r.Listing != nil || len(r.Register.Junctions) != 2 {
 		t.Errorf("not live %+v %v", r, err)
 	}
-	// A stale row lists nothing.
-	if r, err = st.MotorwayExit(bounded(t), "A99", now.Add(time.Hour), fresh, true); err != nil || r.Live.Summary == nil || r.Listing != nil || r.Warnings != nil {
+	// A stale row says nothing, and nothing was read since: no list.
+	if r, err = st.MotorwayExit(bounded(t), "A99", now.Add(time.Hour), fresh, true); err != nil || r.Live.Summary != nil || r.Listing != nil || r.Warnings != nil || roads.ExitLiveOf(r.Live, now.Add(time.Hour), fresh) != roads.ExitLiveUnread {
 		t.Errorf("stale %+v %v", r.Live, err)
 	}
 	// A road the register does not hold.
@@ -82,8 +83,8 @@ func TestMotorwayExitReadsTheRegisterAndTheLiveHalf(t *testing.T) {
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	for name, at := range map[string]time.Time{"fallback": now, "no sweep": now.Add(29 * time.Minute)} {
 		failEach(t, fst, f, "MotorwayExit "+name, func(ctx context.Context, s *store.Store) error {
-			_, err := s.MotorwayExit(ctx, "A99", at, fresh, true)
-			return err
+			r, err := s.MotorwayExit(ctx, "A99", at, fresh, true)
+			return errors.Join(err, r.LiveFailed)
 		})
 	}
 	ownerExec(t, pdb, `insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, sources)

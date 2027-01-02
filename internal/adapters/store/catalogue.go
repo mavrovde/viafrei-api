@@ -113,7 +113,10 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		exits = motorwayExitsWarm
 	}
 	copies := answers.Current().Copies()
-	var counted []string
+	var (
+		counted []string
+		summed  bool
+	)
 	ms, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Motorway, error) {
 		// The situations in force are read once, grouped by road, not twice
 		// per road, and the families counted come from the same read
@@ -124,7 +127,7 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		if err != nil || len(ms) == 0 {
 			return ms, err
 		}
-		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil {
+		if summed, err = summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil {
 			return ms, err
 		}
 		if err := readMeets(ctx, tx, ms); err != nil || (q.Road == "" && !q.WithExits) {
@@ -149,6 +152,15 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		roads.PlaceExits(shapes[q.Road].register, ms[0].Exits)
 		return ms, err
 	})
+	if err != nil || summed || len(ms) == 0 || q.SummaryFresh <= 0 {
+		return ms, counted, err
+	}
+	own, err := s.ownCounts(ctx, families, now)
+	for i := range ms {
+		if c, ok := own[ms[i].Road]; ok {
+			ms[i].Counts, ms[i].WorstDelayS = &c.counts, c.worst
+		}
+	}
 	return ms, counted, err
 }
 
@@ -203,8 +215,8 @@ where s.newest >= $2::timestamptz - make_interval(secs => $3::int) and s.newest 
 
 // summaryCounts sets the counts and the worst delay of each motorway of ms
 // the motorway summary counts (motorwaySummary), while it is at most fresh
-// old.
-func summaryCounts(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, families []string, now time.Time, fresh time.Duration) error {
+// old, and answers whether it counts any.
+func summaryCounts(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, families []string, now time.Time, fresh time.Duration) (bool, error) {
 	at := map[string]int{}
 	for i, m := range ms {
 		at[m.Road] = i
@@ -215,7 +227,7 @@ func summaryCounts(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, families
 		c     roads.SituationCounts
 		worst *int
 	)
-	_, err := pgx.ForEachRow(res, []any{&road, &c.Closures, &c.Jams, &c.Warnings, &c.Roadworks, &worst}, func() error {
+	tag, err := pgx.ForEachRow(res, []any{&road, &c.Closures, &c.Jams, &c.Warnings, &c.Roadworks, &worst}, func() error {
 		if i, ok := at[road]; ok {
 			counts := c
 			ms[i].Counts, ms[i].WorstDelayS = &counts, nil
@@ -226,7 +238,7 @@ func summaryCounts(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, families
 		}
 		return nil
 	})
-	return err
+	return tag.RowsAffected() > 0, err
 }
 
 // motorwaysOf reads the roads of the register, by length of reference then

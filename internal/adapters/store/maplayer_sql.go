@@ -12,12 +12,25 @@ package store
 // the key the page folds by: the stored one of a row filed on its own road,
 // else the same key computed; in force is the stored validity where it is
 // current, else the description's.
-var motorwayCountsEvery = namedOpaque("api_motorway_counts_every", `
+var motorwayCountsEvery = countsEvery("api_motorway_counts_every", ``)
+
+// motorwayCountsNow is motorwayCountsEvery with the delay the first item of the
+// kind states: a jam before another warning, then in the order of the page
+// (motorwayEvents).
+var motorwayCountsNow = countsEvery("api_motorway_counts_now", `,
+         (array_agg(e.delay_s order by e.abnormal_traffic_type is null,
+                    case e.abnormal_traffic_type when 'QUEUING_TRAFFIC' then 0 when 'STATIONARY_TRAFFIC' then 1 when 'HEAVY_TRAFFIC' then 2 when 'SLOW_TRAFFIC' then 3 else 4 end,
+                    e.delay_s desc nulls last, e.title, e.ext_id) filter (where not nf.off))[1] as worst_delay_s`)
+
+// countsEvery is the statement of motorwayCountsEvery, named name, with more
+// columns.
+func countsEvery(name, more string) stmt {
+	return namedOpaque(name, `
   select e.road, e.kind,
          (count(distinct k.site) filter (where not nf.off))::int as n,
          (count(distinct k.site) filter (where e.abnormal_traffic_type is not null and not nf.off))::int as jams,
          (count(distinct k.site) filter (where nf.off and ((s.future or coalesce(s.starts_at > $3::timestamptz, false)) or not coalesce(not autobahn_validity_overlaps(rr.raw->'description', $3::timestamptz, 'infinity'::timestamptz), false))))::int as announced,
-         min(s.starts_at) filter (where s.starts_at > $3::timestamptz) as announced_from
+         min(s.starts_at) filter (where s.starts_at > $3::timestamptz) as announced_from`+more+`
   from (
 `+motorwayFrameRows+`
 `+autobahnRawResolved+`
@@ -69,6 +82,7 @@ var motorwayCountsEvery = namedOpaque("api_motorway_counts_every", `
       else coalesce(not autobahn_validity_overlaps(rr.raw->'description', $3::timestamptz, $3::timestamptz), false) end)) as off offset 0) nf
   where e.road = any($1::text[])
   group by e.road, e.kind`, "text[]", "timestamptz[]", "timestamptz")
+}
 
 // motorwayFrameTicks are the roads of $1 with a reading in the half hour before
 // the past instant $2, each with its newest (motorwayLatest at that instant).

@@ -201,9 +201,12 @@ const roadPageInForce = `road_event_in_force(e.overall_start, e.overall_end, e.p
 
 // catalogueStatesTick is the newest motorway summary's tick, when $1 holds
 // the road operator's family: the instant the Land pages' traffic last
-// changed.
+// changed. Once the operator's messages are kept as they stand, the last sight
+// of one counts too: the summary may be written no more.
 var catalogueStatesTick = namedOpaque("api_catalogue_states_tick", `
-select max(s.tick) from motorway_summary s where 'autobahn' = any((`+ruledFamilies("$1::text[]")+`)::text[])`, "text[]")
+select case when `+autobahnRuled+` then greatest((select max(s.tick) from motorway_summary s),
+                (select max(r.last_seen_at) from road_events r
+                  where `+operatorMoved+` and r.feed_key = 'autobahn' and r.closed_at is null and r.deleted_at is null)) end`, "text[]")
 
 // roadFreshCadences is how many of its cadences a family may be unchecked
 // and its situations still be active (the platform's freshness factor).

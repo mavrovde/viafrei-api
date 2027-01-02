@@ -149,9 +149,9 @@ func (s *Store) readMapLines(ctx context.Context) ([]roads.MapLine, error) {
 // MotorwayCountsNow returns the counts of each motorway the motorway
 // summary counts at now (motorwaySummary), while it is at most fresh old
 // and its sources are families of families; a road without a row is
-// absent.
+// absent. With none, the counts are this API's own (ownCounts).
 func (s *Store) MotorwayCountsNow(ctx context.Context, families []string, now time.Time, fresh time.Duration) (map[string]roads.SituationCounts, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]roads.SituationCounts, error) {
+	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]roads.SituationCounts, error) {
 		out := map[string]roads.SituationCounts{}
 		rows, _ := run(ctx, tx, motorwaySummary, families, now, int(fresh/time.Second))
 		var (
@@ -165,6 +165,14 @@ func (s *Store) MotorwayCountsNow(ctx context.Context, families []string, now ti
 		})
 		return out, err
 	})
+	if err != nil || len(out) > 0 {
+		return out, err
+	}
+	own, err := s.ownCounts(ctx, families, now)
+	for road, c := range own {
+		out[road] = c.counts
+	}
+	return out, err
 }
 
 // MotorwayFrame returns the counts of each road of refs at the past
@@ -190,22 +198,16 @@ func (s *Store) motorwayFrame(ctx context.Context, refs []string, at time.Time, 
 // readFrame reads the frame MotorwayFrame answers.
 func (s *Store) readFrame(ctx context.Context, refs []string, at time.Time) (map[string]roads.SituationCounts, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]roads.SituationCounts, error) {
-		rows, _ := run(ctx, tx, motorwayFrameTicks, refs, at)
-		var (
-			swept []string
-			ticks []time.Time
-			road  string
-			t     time.Time
-		)
-		if _, err := pgx.ForEachRow(rows, []any{&road, &t}, func() error {
-			swept, ticks = append(swept, road), append(ticks, t)
-			return nil
-		}); err != nil || len(swept) == 0 {
+		swept, ticks, err := readingsOf(ctx, tx, motorwayFrameTicks, refs, at)
+		if err != nil || len(swept) == 0 {
 			return nil, err
 		}
 		byRoad := map[string][]roads.MotorwayCountRow{}
-		rows, _ = run(ctx, tx, motorwayCountsEvery, swept, ticks, at)
-		var r roads.MotorwayCountRow
+		rows, _ := run(ctx, tx, motorwayCountsEvery, swept, ticks, at)
+		var (
+			road string
+			r    roads.MotorwayCountRow
+		)
 		if _, err := pgx.ForEachRow(rows, []any{&road, &r.Kind, &r.N, &r.Jams, &r.Announced, &r.AnnouncedFrom}, func() error {
 			byRoad[road] = append(byRoad[road], r)
 			return nil

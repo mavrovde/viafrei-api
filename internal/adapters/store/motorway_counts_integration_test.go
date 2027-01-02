@@ -127,6 +127,11 @@ func TestAMotorwaysPageIsLiveWithAnOldSummary(t *testing.T) {
 			}
 			return errors.Join(err, r.LiveFailed)
 		})
+		// A fresh row of a road no reading named: quiet, and nothing else asked.
+		ownerExec(t, db, `update public.motorway_summary set read_at = now(), tick = null, closures = 0, jams = 0, roadworks = 0 where road = 'A99'`)
+		if r, err := st.MotorwayExit(bounded(t), "A99", time.Now(), fresh, true); err != nil || r.Live.Summary == nil || r.Listing != nil || roads.ExitLiveOf(r.Live, time.Now(), fresh) != roads.ExitLiveQuiet {
+			t.Errorf("no reading of the road: %+v %v", r.Live, err)
+		}
 	})
 }
 

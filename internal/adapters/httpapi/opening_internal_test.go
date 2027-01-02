@@ -76,3 +76,18 @@ func TestTheOpeningNoteOfAChargingPlaceNamesItsItem(t *testing.T) {
 		}
 	}
 }
+
+// TestTheRecordOfAChargePointIsNamedAsItsSiteIs: of the point's own site
+// where it has one, else of the record's, by the public name of the source.
+func TestTheRecordOfAChargePointIsNamedAsItsSiteIs(t *testing.T) {
+	own := "29805"
+	for source, public := range map[string]string{"autobahn": "autobahn", "autobahn_charging": "autobahn", "src-alpha-energy": "src-alpha-energy"} {
+		r := energy.PlaceRecord{Source: source, SiteID: "29804"}
+		if got := *recordID(r, energy.PlacePoint{}); got != public+":29804" {
+			t.Errorf("%s: %q", source, got)
+		}
+		if got := *recordID(r, energy.PlacePoint{SiteID: &own}); got != public+":29805" {
+			t.Errorf("%s, a point with a site of its own: %q", source, got)
+		}
+	}
+}

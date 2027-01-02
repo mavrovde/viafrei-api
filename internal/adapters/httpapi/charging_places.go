@@ -297,9 +297,9 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 // recordID is the id of the record a point of a place belongs to, as a site
 // is asked by it: the point's own where its record folds several.
 func recordID(r energy.PlaceRecord, pt energy.PlacePoint) *string {
-	id := r.Source + ":" + r.SiteID
+	id := energy.SiteRef(r.Source, r.SiteID)
 	if pt.SiteID != nil {
-		id = r.Source + ":" + *pt.SiteID
+		id = energy.SiteRef(r.Source, *pt.SiteID)
 	}
 	return &id
 }

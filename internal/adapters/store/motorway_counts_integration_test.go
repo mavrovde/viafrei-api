@@ -165,7 +165,7 @@ func TestACountThatHangsLeavesTheAnswerItsTime(t *testing.T) {
 	if _, err := conn.Exec(bounded(t), `begin; lock table public.autobahn_roads in access exclusive mode`); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	if c, err := st.MotorwayCountsNow(ctx, []string{"autobahn"}, time.Now(), 30*time.Minute); err != nil || len(c) != 0 || ctx.Err() != nil {
 		t.Errorf("%+v %v %v", c, err, ctx.Err())

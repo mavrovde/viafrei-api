@@ -24,7 +24,7 @@ func TestOneStatementServesEveryChargingRead(t *testing.T) {
 	p14 := `\(\(select \$14::text\)::text\)::text`
 	for what, re := range map[string]string{
 		"the ring without a site": `st_dwithin\(c\.geom, here\.g, \(\(select \$4::float8\)::float8\)\) and ` + p14 + ` = ''`,
-		"the site by its key":     p14 + ` <> '' and c\.source_feed = split_part\(` + p14,
+		"the site by its key":     p14 + ` <> '' and c\.source_feed = any\(array\[split_part\(` + p14,
 		"the pages under $15":     `k\s+where \(\(select \$15::bool\)::bool\)::boolean\)`,
 		"the ring read once":      `ring as materialized \(`, //nolint:misspell // the SQL keyword
 		"the total of the ring":   `then \(select count\(\*\)::int from ring r\)`,

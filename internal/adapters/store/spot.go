@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/spot"
 )
 
@@ -38,7 +39,7 @@ func spotSubtypes() string {
 // an exists here is planned as a semi-join driven from every key of the
 // list (84 816 on prod), each probing its site, before the distance test.
 func spotCharging(open string) string {
-	return `(select 'charging'::text kind, s.source_feed || ':' || s.site_id key, st_distance(s.geom, ` + atPosition + `) metres, null::int category,
+	return `(select 'charging'::text kind, ` + energy.SiteRefSQL("s.source_feed", "s.site_id") + ` key, st_distance(s.geom, ` + atPosition + `) metres, null::int category,
         s.operator who, s.name, s.street, s.city, s.site_id site,
         (select eps.slug from energy_page_slugs eps where eps.kind = 'charging' and eps.source_feed = s.source_feed and eps.item_id = s.site_id) slug,
         null::text road, s.source_feed family, s.geom <-> ` + atPosition + ` near

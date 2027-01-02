@@ -491,5 +491,6 @@ denylist	internal/adapters/store/energy_index.go	-	owner decision 2026-11-23: th
 denylist	internal/adapters/store/motorway_counts.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 vocabulary	internal/adapters/store/energy_index.go	feed	owner decision 2026-11-23: the platform's column names this file's statements read carry this word
 denylist	internal/adapters/store/energy_index_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
+denylist	internal/adapters/store/charging_reference_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/motorway_counts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/testkit/examplerun/examples_integration_test.go	-	owner decision 2026-11-23: the service reads the platform's tables directly, and this run plants the rows of the town its examples ask about

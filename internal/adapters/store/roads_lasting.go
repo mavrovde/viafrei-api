@@ -12,6 +12,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 )
 
 // roadMotorwayNear is the condition of a named motorway junction m of the
@@ -166,7 +167,7 @@ o as materialized (
 n as materialized (
   select o.kind, o.id, o.family, o.metres, count(*) over (partition by o.kind) total, row_number() over (partition by o.kind order by o.metres, o.family, o.id) rn from o)
 select n.kind, n.total, (select array_agg(distinct x.family order by x.family) from o x where x.kind = n.kind), n.family, n.metres,
-       case n.kind when 'charging' then n.family || ':' || n.id when 'parking' then 'p:' || n.id else n.id end,
+       case n.kind when 'charging' then `+energy.SiteRefSQL("n.family", "n.id")+` when 'parking' then 'p:' || n.id else n.id end,
        coalesce(f.name, c.name, k.name), coalesce(f.brand, c.operator, k.operator), coalesce(f.city, c.city),
        (select e.slug from energy_page_slugs e where e.kind = n.kind and e.item_id = n.id and e.source_feed = case n.kind when 'charging' then n.family else '' end),
        st_y(g.g), st_x(g.g)

@@ -210,7 +210,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 		lead := p.Members[0]
 		label := p.Label
 		item := ChargingSite{
-			ID: lead.Record.Source + ":" + lead.Record.SiteID, Name: &label, Operator: lead.Record.Operator, OperatorKey: operatorKeyOf(lead.Record.Operator),
+			ID: energy.SiteRef(lead.Record.Source, lead.Record.SiteID), Name: &label, Operator: lead.Record.Operator, OperatorKey: operatorKeyOf(lead.Record.Operator),
 			Location: position(lead.Record.Location), DistanceM: int(math.Round(lead.Record.DistanceM)),
 			Access: string(energy.AccessPublic), ChargePoints: []ChargePoint{}, SourceFamily: lead.Record.Source,
 			Slug: lead.Record.Slug, Address: *addressOf(lead.Record), SourceVersion: lead.Record.SourceVersion,
@@ -245,7 +245,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 				}
 			}
 			for k, pt := range m.Record.Points {
-				cp := ChargePoint{ID: m.Record.Source + ":" + pt.PointKey, MaxPowerKw: pt.MaxPowerKw,
+				cp := ChargePoint{ID: energy.SiteRef(m.Record.Source, pt.PointKey), MaxPowerKw: pt.MaxPowerKw,
 					Connectors: pointConnectors(energy.ChargePoint{MaxPowerKw: pt.MaxPowerKw, ConnectorTypes: pt.ConnectorTypes}, a.Lang),
 					Terms:      chargeTermsOf(pt.Terms, pt.TermsSaid), FurtherFee: pt.FurtherFee, Prices: chargePrices(pt.Prices)}
 				place.FurtherFee = place.FurtherFee || pt.FurtherFee
